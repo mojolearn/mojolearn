@@ -9704,7 +9704,7 @@ def to_mlab_linkage(Z, *, device=_FD_F_cluster_hierarchy_to_mlab_linkage[0]):
     """
     return _function_call(_F_cluster_hierarchy_to_mlab_linkage, (('Z', Z),), (('device', device, _FD_F_cluster_hierarchy_to_mlab_linkage[0]),))
 
-_F_cluster_hierarchy_to_tree = _Function('cluster.hierarchy.to_tree', {}, result_class=('ClusterNode', ('id', 'left', 'right', 'dist', 'count', 'pre_order'), ()))
+_F_cluster_hierarchy_to_tree = _Function('cluster.hierarchy.to_tree', {}, omits=('nodes',), result_class=('ClusterNode', ('id', 'left', 'right', 'dist', 'count', 'pre_order'), ()), fn_forms={'python_second': {'output': 'nodes', 'fields': ['id', 'left', 'right', 'dist', 'count'], 'whole': ['id', 'left', 'right', 'count']}})
 _FD_F_cluster_hierarchy_to_tree = (False, None)
 
 
@@ -9713,16 +9713,16 @@ def to_tree(Z, rd=_FD_F_cluster_hierarchy_to_tree[0], *, device=_FD_F_cluster_hi
     whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n +
     i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1
     for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left
-    to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these
-    fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1,
-    -1, -1, 1, 3].
+    to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left,
+    right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0,
+    2] and right [-1, -1, -1, 1, 3].
 
     Parameters
     ----------
     Z : array (F64)
         The linkage matrix, (n - 1) x 4 (linkage's answer).
     rd : bool, default=False
-        Must be False: the answer holds every node.
+        Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -9741,6 +9741,8 @@ def to_tree(Z, rd=_FD_F_cluster_hierarchy_to_tree[0], *, device=_FD_F_cluster_hi
         The observations below each node, (2 n - 1,).
     pre_order : I32
         The observations left to right, (n,).
+    nodes : F64
+        With rd: a row (id, left, right, dist, count) for each node, in the order of their numbers, (2 n - 1, 5).
     """
     return _function_call(_F_cluster_hierarchy_to_tree, (('Z', Z),), (('rd', rd, _FD_F_cluster_hierarchy_to_tree[0]), ('device', device, _FD_F_cluster_hierarchy_to_tree[1])))
 
@@ -16487,10 +16489,9 @@ def qr(a, overwrite_a=_FD_F_linalg_qr[0], lwork=_FD_F_linalg_qr[1], mode=_FD_F_l
     is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the
     signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the
     last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which
-    SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises
-    ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or
-    NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777,
-    4.4271887], [0, 0.6324555]].
+    SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two
+    dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278,
+    0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 
     Parameters
     ----------
@@ -16505,7 +16506,8 @@ def qr(a, overwrite_a=_FD_F_linalg_qr[0], lwork=_FD_F_linalg_qr[1], mode=_FD_F_l
         'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw'
         (((qr, tau), R)).
     pivoting : bool, default=False
-        False: no column pivoting. The column-pivoted factorization is refused.
+        True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest
+        remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3).
     check_finite : bool, default=True
         Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan.
     device : str or None, default=None
@@ -16513,12 +16515,15 @@ def qr(a, overwrite_a=_FD_F_linalg_qr[0], lwork=_FD_F_linalg_qr[1], mode=_FD_F_l
 
     Returns
     -------
-    a tuple of its outputs (Q, R); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (Q, R, P); an output given only for some arguments is left out otherwise
     Q : F32
         Q: (M, M) for 'full', (M, K) for 'economic' (K = min(M, N)); for 'raw' the tuple (qr, tau): qr (M, N)
         geqrf's factored matrix, tau (K,). Absent for 'r'.
     R : F32
-        R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N).
+        R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N), or with
+        pivoting R itself.
+    P : I32
+        With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
     """
     return _function_call(_F_linalg_qr, (('a', a),), (('overwrite_a', overwrite_a, _FD_F_linalg_qr[0]), ('lwork', lwork, _FD_F_linalg_qr[1]), ('mode', mode, _FD_F_linalg_qr[2]), ('pivoting', pivoting, _FD_F_linalg_qr[3]), ('check_finite', check_finite, _FD_F_linalg_qr[4]), ('device', device, _FD_F_linalg_qr[5])))
 
@@ -16531,24 +16536,24 @@ def eigh(a, b=None, *, lower=_FD_F_linalg_eigh[0], eigvals_only=_FD_F_linalg_eig
     order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower
     (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices
     (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (...,
-    N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed
+    N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the
+    generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the
+    vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed
     order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32
     (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest
     magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one
-    method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is
-    refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular
-    and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them;
-    an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]])
-    gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651],
-    [0.850651, 0.525731]].
+    method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision
+    drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v =
+    eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v =
+    [[-0.525731, 0.850651], [0.850651, 0.525731]].
 
     Parameters
     ----------
     a : array (F32/I32/I64/BF16/I8)
         The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
     b : array (F32/I32/I64/BF16/I8), optional
-        The generalized problem's matrix: checked as SciPy checks it, then refused (this library has no generalized
-        symmetric eigensolver; the refusal names the steps that solve it). None: the standard problem.
+        The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts
+        with a's; only the triangle lower names is read. None: the standard problem.
     lower : bool, default=True
         Read the lower triangle of a (True) or the upper one (False).
     eigvals_only : bool, default=False
@@ -16558,7 +16563,8 @@ def eigh(a, b=None, *, lower=_FD_F_linalg_eigh[0], eigvals_only=_FD_F_linalg_eig
     overwrite_b : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and b is never written.
     type : int, default=1
-        The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+        Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is
+        not used, as in SciPy.
     check_finite : bool, default=True
         Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in
         this library's words: the Jacobi has no answer for it.
@@ -16568,9 +16574,9 @@ def eigh(a, b=None, *, lower=_FD_F_linalg_eigh[0], eigvals_only=_FD_F_linalg_eig
     subset_by_value : tuple or list or array or None, default=None
         (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
     driver : str or None, default=None
-        SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy
-        checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method
-        here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused.
+        SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The
+        words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives
+        the same decomposition by one method here, a Jacobi iteration.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -16591,22 +16597,23 @@ _FD_F_linalg_eigvalsh = (True, False, False, 1, True, None, None, None, None)
 
 
 def eigvalsh(a, b=None, *, lower=_FD_F_linalg_eigvalsh[0], overwrite_a=_FD_F_linalg_eigvalsh[1], overwrite_b=_FD_F_linalg_eigvalsh[2], type=_FD_F_linalg_eigvalsh[3], check_finite=_FD_F_linalg_eigvalsh[4], subset_by_index=_FD_F_linalg_eigvalsh[5], subset_by_value=_FD_F_linalg_eigvalsh[6], driver=_FD_F_linalg_eigvalsh[7], device=_FD_F_linalg_eigvalsh[8]):
-    """The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same
-    computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based),
-    subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of
-    matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences
-    from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same
-    decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized
-    problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an
-    infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1,
-    5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+    """The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the
+    generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end)
+    keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open
+    interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order
+    gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a
+    is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration;
+    subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with
+    check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about
+    [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 
     Parameters
     ----------
     a : array (F32/I32/I64/BF16/I8)
         The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
     b : array (F32/I32/I64/BF16/I8), optional
-        The generalized problem's matrix: checked as SciPy checks it, then refused. None: the standard problem.
+        The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts
+        with a's; only the triangle lower names is read. None: the standard problem.
     lower : bool, default=True
         Read the lower triangle of a (True) or the upper one (False).
     overwrite_a : bool, default=False
@@ -16614,7 +16621,8 @@ def eigvalsh(a, b=None, *, lower=_FD_F_linalg_eigvalsh[0], overwrite_a=_FD_F_lin
     overwrite_b : bool, default=False
         A hint for speed in SciPy: the value does not change the result, and b is never written.
     type : int, default=1
-        The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+        Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is
+        not used, as in SciPy.
     check_finite : bool, default=True
         Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in
         this library's words.
@@ -16624,9 +16632,9 @@ def eigvalsh(a, b=None, *, lower=_FD_F_linalg_eigvalsh[0], overwrite_a=_FD_F_lin
     subset_by_value : tuple or list or array or None, default=None
         (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
     driver : str or None, default=None
-        SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy
-        checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method
-        here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused.
+        SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The
+        words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives
+        the same decomposition by one method here, a Jacobi iteration.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -17029,7 +17037,7 @@ def solve(a, b, lower=_FD_F_linalg_solve[0], overwrite_a=_FD_F_linalg_solve[1], 
     """
     return _function_call(_F_linalg_solve, (('a', a), ('b', b)), (('lower', lower, _FD_F_linalg_solve[0]), ('overwrite_a', overwrite_a, _FD_F_linalg_solve[1]), ('overwrite_b', overwrite_b, _FD_F_linalg_solve[2]), ('check_finite', check_finite, _FD_F_linalg_solve[3]), ('assume_a', assume_a, _FD_F_linalg_solve[4]), ('transposed', transposed, _FD_F_linalg_solve[5]), ('numeric_mode', numeric_mode, _FD_F_linalg_solve[6]), ('device', device, _FD_F_linalg_solve[7])))
 
-_F_linalg_lstsq = _Function('linalg.lstsq', {})
+_F_linalg_lstsq = _Function('linalg.lstsq', {}, omits=('s',), forms={'s': {'optional': True}})
 _FD_F_linalg_lstsq = (None, False, False, True, None, None, None)
 
 
@@ -17065,8 +17073,9 @@ def lstsq(a, b, cond=_FD_F_linalg_lstsq[0], overwrite_a=_FD_F_linalg_lstsq[1], o
         Refuse an infinity or NaN in a or b before solving; False skips the scan.
     lapack_driver : str or None, default=None
         None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every
-        driver word gives the same decomposition by one method here. 'gelsy' is refused: it ranks a by a
-        column-pivoted QR factorization, whose answer for a rank-deficient a differs.
+        driver word gives the same decomposition by one method here. 'gelsy' solves by a column-pivoted QR
+        factorization: the same x at full rank, the one of least norm below it, the rank from an estimate of the
+        leading triangle's condition number against 1 / cond; residues are then empty and s is None, as in SciPy.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -17083,7 +17092,7 @@ def lstsq(a, b, cond=_FD_F_linalg_lstsq[0], overwrite_a=_FD_F_linalg_lstsq[1], o
     rank : I64
         Effective rank of a: an int64 scalar, or one per matrix of a stack.
     s : F32
-        Singular values of a, descending.
+        Singular values of a, descending; None with lapack_driver='gelsy'.
     """
     return _function_call(_F_linalg_lstsq, (('a', a), ('b', b)), (('cond', cond, _FD_F_linalg_lstsq[0]), ('overwrite_a', overwrite_a, _FD_F_linalg_lstsq[1]), ('overwrite_b', overwrite_b, _FD_F_linalg_lstsq[2]), ('check_finite', check_finite, _FD_F_linalg_lstsq[3]), ('lapack_driver', lapack_driver, _FD_F_linalg_lstsq[4]), ('numeric_mode', numeric_mode, _FD_F_linalg_lstsq[5]), ('device', device, _FD_F_linalg_lstsq[6])))
 
@@ -18630,9 +18639,9 @@ def qr_multiply(a, c, mode=_FD_F_linalg_qr_multiply[0], pivoting=_FD_F_linalg_qr
     GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is
     1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place
     product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays
-    (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for
-    an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2,
-    0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+    (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an
+    infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2],
+    [0, 0.4]]).
 
     Parameters
     ----------
@@ -18643,7 +18652,7 @@ def qr_multiply(a, c, mode=_FD_F_linalg_qr_multiply[0], pivoting=_FD_F_linalg_qr
     mode : str, default='right'
         'right' gives c @ Q, 'left' gives Q @ c.
     pivoting : bool, default=False
-        False: no column pivoting. The column-pivoted factorization is refused.
+        True factors a[:, P] as linalg.qr does with pivoting, and returns P, the order of the columns, last.
     conjugate : bool, default=False
         Multiply with the conjugate of Q; a real Q is its own conjugate.
     overwrite_a : bool, default=False
@@ -18656,11 +18665,13 @@ def qr_multiply(a, c, mode=_FD_F_linalg_qr_multiply[0], pivoting=_FD_F_linalg_qr
 
     Returns
     -------
-    a tuple of its outputs (CQ, R); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (CQ, R, P); an output given only for some arguments is left out otherwise
     CQ : entry
         The product c @ Q or Q @ c, float32.
     R : entry
         The upper triangular factor (K, N), float32.
+    P : I32
+        With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
     """
     return _function_call(_F_linalg_qr_multiply, (('a', a), ('c', c)), (('mode', mode, _FD_F_linalg_qr_multiply[0]), ('pivoting', pivoting, _FD_F_linalg_qr_multiply[1]), ('conjugate', conjugate, _FD_F_linalg_qr_multiply[2]), ('overwrite_a', overwrite_a, _FD_F_linalg_qr_multiply[3]), ('overwrite_c', overwrite_c, _FD_F_linalg_qr_multiply[4]), ('device', device, _FD_F_linalg_qr_multiply[5])))
 
@@ -26475,11 +26486,11 @@ def model(path, *, inputs=_FD_F_verification_model[0], expect=_FD_F_verification
     """
     return _function_call(_F_verification_model, (), (('path', path, _REQUIRED), ('inputs', inputs, _FD_F_verification_model[0]), ('expect', expect, _FD_F_verification_model[1]), ('numeric_mode', numeric_mode, _FD_F_verification_model[2]), ('device', device, _FD_F_verification_model[3]), ('no_sidecar', no_sidecar, _FD_F_verification_model[4])))
 
-_F_ndimage_zoom = _Function('ndimage.zoom', {'output': 'None|array'})
-_FD_F_ndimage_zoom = (None, 3, 'constant', 0.0, True, False, None, None)
+_F_ndimage_zoom = _Function('ndimage.zoom', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_zoom = (3, 'constant', 0.0, True, False, None, None)
 
 
-def zoom(input, zoom, output=_FD_F_ndimage_zoom[0], order=_FD_F_ndimage_zoom[1], mode=_FD_F_ndimage_zoom[2], cval=_FD_F_ndimage_zoom[3], prefilter=_FD_F_ndimage_zoom[4], *, grid_mode=_FD_F_ndimage_zoom[5], numeric_mode=_FD_F_ndimage_zoom[6], device=_FD_F_ndimage_zoom[7]):
+def zoom(input, zoom, output=None, order=_FD_F_ndimage_zoom[0], mode=_FD_F_ndimage_zoom[1], cval=_FD_F_ndimage_zoom[2], prefilter=_FD_F_ndimage_zoom[3], *, grid_mode=_FD_F_ndimage_zoom[4], numeric_mode=_FD_F_ndimage_zoom[5], device=_FD_F_ndimage_zoom[6]):
     """Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64
     for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every
     device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in
@@ -26489,11 +26500,13 @@ def zoom(input, zoom, output=_FD_F_ndimage_zoom[0], order=_FD_F_ndimage_zoom[1],
     ----------
     input : array (labels/U8/U32)
         The input, 1 to 5 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     zoom : int or float or list or tuple
         The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank
         above 1 is refused, as scipy refuses it).
-    output : None or array, default=None
-        Only None: the result is a new array.
     order : int, default=3
         Spline order 0 to 5; another value is refused with scipy's message.
     mode : str, default='constant'
@@ -26517,13 +26530,13 @@ def zoom(input, zoom, output=_FD_F_ndimage_zoom[0], order=_FD_F_ndimage_zoom[1],
         else float32; the arithmetic is float32 on every device, so a float64 answer holds float32 values widened
         exactly, where scipy computes in float64).
     """
-    return _function_call(_F_ndimage_zoom, (('input', input),), (('zoom', zoom, _REQUIRED), ('output', output, _FD_F_ndimage_zoom[0]), ('order', order, _FD_F_ndimage_zoom[1]), ('mode', mode, _FD_F_ndimage_zoom[2]), ('cval', cval, _FD_F_ndimage_zoom[3]), ('prefilter', prefilter, _FD_F_ndimage_zoom[4]), ('grid_mode', grid_mode, _FD_F_ndimage_zoom[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_zoom[6]), ('device', device, _FD_F_ndimage_zoom[7])))
+    return _function_call(_F_ndimage_zoom, (('input', input), ('output', output)), (('zoom', zoom, _REQUIRED), ('order', order, _FD_F_ndimage_zoom[0]), ('mode', mode, _FD_F_ndimage_zoom[1]), ('cval', cval, _FD_F_ndimage_zoom[2]), ('prefilter', prefilter, _FD_F_ndimage_zoom[3]), ('grid_mode', grid_mode, _FD_F_ndimage_zoom[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_zoom[5]), ('device', device, _FD_F_ndimage_zoom[6])))
 
-_F_ndimage_map_coordinates = _Function('ndimage.map_coordinates', {'output': 'None|array'})
-_FD_F_ndimage_map_coordinates = (None, 3, 'constant', 0.0, True, None, None)
+_F_ndimage_map_coordinates = _Function('ndimage.map_coordinates', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_map_coordinates = (3, 'constant', 0.0, True, None, None)
 
 
-def map_coordinates(input, coordinates, output=_FD_F_ndimage_map_coordinates[0], order=_FD_F_ndimage_map_coordinates[1], mode=_FD_F_ndimage_map_coordinates[2], cval=_FD_F_ndimage_map_coordinates[3], prefilter=_FD_F_ndimage_map_coordinates[4], *, numeric_mode=_FD_F_ndimage_map_coordinates[5], device=_FD_F_ndimage_map_coordinates[6]):
+def map_coordinates(input, coordinates, output=None, order=_FD_F_ndimage_map_coordinates[0], mode=_FD_F_ndimage_map_coordinates[1], cval=_FD_F_ndimage_map_coordinates[2], prefilter=_FD_F_ndimage_map_coordinates[3], *, numeric_mode=_FD_F_ndimage_map_coordinates[4], device=_FD_F_ndimage_map_coordinates[5]):
     """Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float
     dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on
     each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
@@ -26534,8 +26547,10 @@ def map_coordinates(input, coordinates, output=_FD_F_ndimage_map_coordinates[0],
         The input, 1 to 5 dimensions.
     coordinates : array (labels)
         Shape (input.ndim, ...): the position of each output element in input index units.
-    output : None or array, default=None
-        Only None.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     order : int, default=3
         Spline order 0 to 5.
     mode : str, default='constant'
@@ -26555,13 +26570,13 @@ def map_coordinates(input, coordinates, output=_FD_F_ndimage_map_coordinates[0],
     out : F32
         The interpolated values, of shape coordinates.shape[1:], in the input's float dtype.
     """
-    return _function_call(_F_ndimage_map_coordinates, (('input', input), ('coordinates', coordinates)), (('output', output, _FD_F_ndimage_map_coordinates[0]), ('order', order, _FD_F_ndimage_map_coordinates[1]), ('mode', mode, _FD_F_ndimage_map_coordinates[2]), ('cval', cval, _FD_F_ndimage_map_coordinates[3]), ('prefilter', prefilter, _FD_F_ndimage_map_coordinates[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_map_coordinates[5]), ('device', device, _FD_F_ndimage_map_coordinates[6])))
+    return _function_call(_F_ndimage_map_coordinates, (('input', input), ('coordinates', coordinates), ('output', output)), (('order', order, _FD_F_ndimage_map_coordinates[0]), ('mode', mode, _FD_F_ndimage_map_coordinates[1]), ('cval', cval, _FD_F_ndimage_map_coordinates[2]), ('prefilter', prefilter, _FD_F_ndimage_map_coordinates[3]), ('numeric_mode', numeric_mode, _FD_F_ndimage_map_coordinates[4]), ('device', device, _FD_F_ndimage_map_coordinates[5])))
 
-_F_ndimage_spline_filter = _Function('ndimage.spline_filter', {'output': 'None|array'})
-_FD_F_ndimage_spline_filter = (3, None, 'mirror', None, None)
+_F_ndimage_spline_filter = _Function('ndimage.spline_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_spline_filter = (3, 'mirror', None, None)
 
 
-def ndimage__spline_filter(input, order=_FD_F_ndimage_spline_filter[0], output=_FD_F_ndimage_spline_filter[1], mode=_FD_F_ndimage_spline_filter[2], *, numeric_mode=_FD_F_ndimage_spline_filter[3], device=_FD_F_ndimage_spline_filter[4]):
+def ndimage__spline_filter(input, order=_FD_F_ndimage_spline_filter[0], output=None, mode=_FD_F_ndimage_spline_filter[1], *, numeric_mode=_FD_F_ndimage_spline_filter[2], device=_FD_F_ndimage_spline_filter[3]):
     """The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float
     dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The
     arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened
@@ -26571,10 +26586,12 @@ def ndimage__spline_filter(input, order=_FD_F_ndimage_spline_filter[0], output=_
     ----------
     input : array (labels/U8/U32)
         The input, 1 to 5 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     order : int, default=3
         Spline order 0 to 5; orders 0 and 1 return the input's values.
-    output : None or array, default=None
-        Only None.
     mode : str, default='mirror'
         The boundary the coefficients assume.
     numeric_mode : str or None, default=None
@@ -26588,16 +26605,16 @@ def ndimage__spline_filter(input, order=_FD_F_ndimage_spline_filter[0], output=_
     out : F32
         The coefficients, the input's shape, in the input's float dtype.
     """
-    return _function_call(_F_ndimage_spline_filter, (('input', input),), (('order', order, _FD_F_ndimage_spline_filter[0]), ('output', output, _FD_F_ndimage_spline_filter[1]), ('mode', mode, _FD_F_ndimage_spline_filter[2]), ('numeric_mode', numeric_mode, _FD_F_ndimage_spline_filter[3]), ('device', device, _FD_F_ndimage_spline_filter[4])))
+    return _function_call(_F_ndimage_spline_filter, (('input', input), ('output', output)), (('order', order, _FD_F_ndimage_spline_filter[0]), ('mode', mode, _FD_F_ndimage_spline_filter[1]), ('numeric_mode', numeric_mode, _FD_F_ndimage_spline_filter[2]), ('device', device, _FD_F_ndimage_spline_filter[3])))
 
 
 ndimage__spline_filter.__name__ = ndimage__spline_filter.__qualname__ = 'spline_filter'
 
-_F_ndimage_spline_filter1d = _Function('ndimage.spline_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_spline_filter1d = (3, -1, None, 'mirror', None, None)
+_F_ndimage_spline_filter1d = _Function('ndimage.spline_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_spline_filter1d = (3, -1, 'mirror', None, None)
 
 
-def spline_filter1d(input, order=_FD_F_ndimage_spline_filter1d[0], axis=_FD_F_ndimage_spline_filter1d[1], output=_FD_F_ndimage_spline_filter1d[2], mode=_FD_F_ndimage_spline_filter1d[3], *, numeric_mode=_FD_F_ndimage_spline_filter1d[4], device=_FD_F_ndimage_spline_filter1d[5]):
+def spline_filter1d(input, order=_FD_F_ndimage_spline_filter1d[0], axis=_FD_F_ndimage_spline_filter1d[1], output=None, mode=_FD_F_ndimage_spline_filter1d[2], *, numeric_mode=_FD_F_ndimage_spline_filter1d[3], device=_FD_F_ndimage_spline_filter1d[4]):
     """The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float
     dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The
     arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened
@@ -26607,12 +26624,14 @@ def spline_filter1d(input, order=_FD_F_ndimage_spline_filter1d[0], axis=_FD_F_nd
     ----------
     input : array (labels/U8/U32)
         The input, 1 to 5 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     order : int, default=3
         Spline order 0 to 5.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None.
     mode : str, default='mirror'
         The boundary the coefficients assume.
     numeric_mode : str or None, default=None
@@ -26626,13 +26645,13 @@ def spline_filter1d(input, order=_FD_F_ndimage_spline_filter1d[0], axis=_FD_F_nd
     out : F32
         The coefficients, the input's shape, in the input's float dtype.
     """
-    return _function_call(_F_ndimage_spline_filter1d, (('input', input),), (('order', order, _FD_F_ndimage_spline_filter1d[0]), ('axis', axis, _FD_F_ndimage_spline_filter1d[1]), ('output', output, _FD_F_ndimage_spline_filter1d[2]), ('mode', mode, _FD_F_ndimage_spline_filter1d[3]), ('numeric_mode', numeric_mode, _FD_F_ndimage_spline_filter1d[4]), ('device', device, _FD_F_ndimage_spline_filter1d[5])))
+    return _function_call(_F_ndimage_spline_filter1d, (('input', input), ('output', output)), (('order', order, _FD_F_ndimage_spline_filter1d[0]), ('axis', axis, _FD_F_ndimage_spline_filter1d[1]), ('mode', mode, _FD_F_ndimage_spline_filter1d[2]), ('numeric_mode', numeric_mode, _FD_F_ndimage_spline_filter1d[3]), ('device', device, _FD_F_ndimage_spline_filter1d[4])))
 
-_F_ndimage_affine_transform = _Function('ndimage.affine_transform', {'offset': 'int|float|list|tuple|array', 'output': 'None|array'})
-_FD_F_ndimage_affine_transform = (0.0, None, None, 3, 'constant', 0.0, True, None, None)
+_F_ndimage_affine_transform = _Function('ndimage.affine_transform', {'offset': 'int|float|list|tuple|array'}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_affine_transform = (0.0, None, 3, 'constant', 0.0, True, None, None)
 
 
-def affine_transform(input, matrix, offset=_FD_F_ndimage_affine_transform[0], output_shape=_FD_F_ndimage_affine_transform[1], output=_FD_F_ndimage_affine_transform[2], order=_FD_F_ndimage_affine_transform[3], mode=_FD_F_ndimage_affine_transform[4], cval=_FD_F_ndimage_affine_transform[5], prefilter=_FD_F_ndimage_affine_transform[6], *, numeric_mode=_FD_F_ndimage_affine_transform[7], device=_FD_F_ndimage_affine_transform[8]):
+def affine_transform(input, matrix, offset=_FD_F_ndimage_affine_transform[0], output_shape=_FD_F_ndimage_affine_transform[1], output=None, order=_FD_F_ndimage_affine_transform[2], mode=_FD_F_ndimage_affine_transform[3], cval=_FD_F_ndimage_affine_transform[4], prefilter=_FD_F_ndimage_affine_transform[5], *, numeric_mode=_FD_F_ndimage_affine_transform[6], device=_FD_F_ndimage_affine_transform[7]):
     """Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o +
     offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is
     float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy
@@ -26645,12 +26664,14 @@ def affine_transform(input, matrix, offset=_FD_F_ndimage_affine_transform[0], ou
     matrix : array (F32)
         (ndim,) diagonal, (ndim, ndim), or with the offset as its last column (ndim, ndim + 1) or (ndim + 1, ndim +
         1), whose last row is then 0, .., 0, 1.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array that the answer is written into, in its dtype (toward zero for an integer one), and which the call
+        then returns; its shape is the answer's when output_shape is None. None: a new array. A dtype in its place
+        is not taken: give an array of that dtype.
     offset : int or float or list or tuple or array, default=0.0
         One value or one per axis (ignored with a homogeneous matrix).
     output_shape : int or list or tuple or None, default=None
         The output's lengths (None: the input's).
-    output : None or array, default=None
-        Only None.
     order : int, default=3
         Spline order 0 to 5.
     mode : str, default='constant'
@@ -26670,13 +26691,13 @@ def affine_transform(input, matrix, offset=_FD_F_ndimage_affine_transform[0], ou
     out : F32
         The transformed image, of output_shape, in the input's float dtype.
     """
-    return _function_call(_F_ndimage_affine_transform, (('input', input), ('matrix', matrix)), (('offset', offset, _FD_F_ndimage_affine_transform[0]), ('output_shape', output_shape, _FD_F_ndimage_affine_transform[1]), ('output', output, _FD_F_ndimage_affine_transform[2]), ('order', order, _FD_F_ndimage_affine_transform[3]), ('mode', mode, _FD_F_ndimage_affine_transform[4]), ('cval', cval, _FD_F_ndimage_affine_transform[5]), ('prefilter', prefilter, _FD_F_ndimage_affine_transform[6]), ('numeric_mode', numeric_mode, _FD_F_ndimage_affine_transform[7]), ('device', device, _FD_F_ndimage_affine_transform[8])))
+    return _function_call(_F_ndimage_affine_transform, (('input', input), ('matrix', matrix), ('output', output)), (('offset', offset, _FD_F_ndimage_affine_transform[0]), ('output_shape', output_shape, _FD_F_ndimage_affine_transform[1]), ('order', order, _FD_F_ndimage_affine_transform[2]), ('mode', mode, _FD_F_ndimage_affine_transform[3]), ('cval', cval, _FD_F_ndimage_affine_transform[4]), ('prefilter', prefilter, _FD_F_ndimage_affine_transform[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_affine_transform[6]), ('device', device, _FD_F_ndimage_affine_transform[7])))
 
-_F_ndimage_binary_fill_holes = _Function('ndimage.binary_fill_holes', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_fill_holes = (None, 0, None, None, None)
+_F_ndimage_binary_fill_holes = _Function('ndimage.binary_fill_holes', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_fill_holes = (0, None, None, None)
 
 
-def binary_fill_holes(input, structure=None, output=_FD_F_ndimage_binary_fill_holes[0], origin=_FD_F_ndimage_binary_fill_holes[1], *, axes=_FD_F_ndimage_binary_fill_holes[2], numeric_mode=_FD_F_ndimage_binary_fill_holes[3], device=_FD_F_ndimage_binary_fill_holes[4]):
+def binary_fill_holes(input, structure=None, output=None, origin=_FD_F_ndimage_binary_fill_holes[0], *, axes=_FD_F_ndimage_binary_fill_holes[1], numeric_mode=_FD_F_ndimage_binary_fill_holes[2], device=_FD_F_ndimage_binary_fill_holes[3]):
     """Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
 
     Parameters
@@ -26685,8 +26706,9 @@ def binary_fill_holes(input, structure=None, output=_FD_F_ndimage_binary_fill_ho
         The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: the face cross).
-    output : None or array, default=None
-        Only None.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array.
     origin : int or float or list or tuple, default=0
         Where the structure's centre lies from its middle element, one whole number or one for each filtered axis.
     axes : int or tuple or list or None, default=None
@@ -26702,13 +26724,13 @@ def binary_fill_holes(input, structure=None, output=_FD_F_ndimage_binary_fill_ho
     out : U8
         The filled mask, bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_fill_holes, (('input', input), ('structure', structure)), (('output', output, _FD_F_ndimage_binary_fill_holes[0]), ('origin', origin, _FD_F_ndimage_binary_fill_holes[1]), ('axes', axes, _FD_F_ndimage_binary_fill_holes[2]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_fill_holes[3]), ('device', device, _FD_F_ndimage_binary_fill_holes[4])))
+    return _function_call(_F_ndimage_binary_fill_holes, (('input', input), ('structure', structure), ('output', output)), (('origin', origin, _FD_F_ndimage_binary_fill_holes[0]), ('axes', axes, _FD_F_ndimage_binary_fill_holes[1]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_fill_holes[2]), ('device', device, _FD_F_ndimage_binary_fill_holes[3])))
 
-_F_ndimage_binary_erosion = _Function('ndimage.binary_erosion', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_erosion = (1, None, 0, 0, False, None, None, None)
+_F_ndimage_binary_erosion = _Function('ndimage.binary_erosion', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_erosion = (1, 0, 0, False, None, None, None)
 
 
-def binary_erosion(input, structure=None, iterations=_FD_F_ndimage_binary_erosion[0], mask=None, output=_FD_F_ndimage_binary_erosion[1], border_value=_FD_F_ndimage_binary_erosion[2], origin=_FD_F_ndimage_binary_erosion[3], brute_force=_FD_F_ndimage_binary_erosion[4], *, axes=_FD_F_ndimage_binary_erosion[5], numeric_mode=_FD_F_ndimage_binary_erosion[6], device=_FD_F_ndimage_binary_erosion[7]):
+def binary_erosion(input, structure=None, iterations=_FD_F_ndimage_binary_erosion[0], mask=None, output=None, border_value=_FD_F_ndimage_binary_erosion[1], origin=_FD_F_ndimage_binary_erosion[2], brute_force=_FD_F_ndimage_binary_erosion[3], *, axes=_FD_F_ndimage_binary_erosion[4], numeric_mode=_FD_F_ndimage_binary_erosion[5], device=_FD_F_ndimage_binary_erosion[6]):
     """Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
 
     Parameters
@@ -26720,10 +26742,11 @@ def binary_erosion(input, structure=None, iterations=_FD_F_ndimage_binary_erosio
         face cross).
     mask : array (F32), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array.
     iterations : int, default=1
         How many times the erosion is applied; below 1, until nothing changes.
-    output : None or array, default=None
-        Only None.
     border_value : int or bool, default=0
         The value read outside the image (its truth).
     origin : int or list or tuple, default=0
@@ -26743,13 +26766,13 @@ def binary_erosion(input, structure=None, iterations=_FD_F_ndimage_binary_erosio
     out : U8
         The eroded mask, bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_erosion, (('input', input), ('structure', structure), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_erosion[0]), ('output', output, _FD_F_ndimage_binary_erosion[1]), ('border_value', border_value, _FD_F_ndimage_binary_erosion[2]), ('origin', origin, _FD_F_ndimage_binary_erosion[3]), ('brute_force', brute_force, _FD_F_ndimage_binary_erosion[4]), ('axes', axes, _FD_F_ndimage_binary_erosion[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_erosion[6]), ('device', device, _FD_F_ndimage_binary_erosion[7])))
+    return _function_call(_F_ndimage_binary_erosion, (('input', input), ('structure', structure), ('mask', mask), ('output', output)), (('iterations', iterations, _FD_F_ndimage_binary_erosion[0]), ('border_value', border_value, _FD_F_ndimage_binary_erosion[1]), ('origin', origin, _FD_F_ndimage_binary_erosion[2]), ('brute_force', brute_force, _FD_F_ndimage_binary_erosion[3]), ('axes', axes, _FD_F_ndimage_binary_erosion[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_erosion[5]), ('device', device, _FD_F_ndimage_binary_erosion[6])))
 
-_F_ndimage_binary_dilation = _Function('ndimage.binary_dilation', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_dilation = (1, None, 0, 0, False, None, None, None)
+_F_ndimage_binary_dilation = _Function('ndimage.binary_dilation', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_dilation = (1, 0, 0, False, None, None, None)
 
 
-def binary_dilation(input, structure=None, iterations=_FD_F_ndimage_binary_dilation[0], mask=None, output=_FD_F_ndimage_binary_dilation[1], border_value=_FD_F_ndimage_binary_dilation[2], origin=_FD_F_ndimage_binary_dilation[3], brute_force=_FD_F_ndimage_binary_dilation[4], *, axes=_FD_F_ndimage_binary_dilation[5], numeric_mode=_FD_F_ndimage_binary_dilation[6], device=_FD_F_ndimage_binary_dilation[7]):
+def binary_dilation(input, structure=None, iterations=_FD_F_ndimage_binary_dilation[0], mask=None, output=None, border_value=_FD_F_ndimage_binary_dilation[1], origin=_FD_F_ndimage_binary_dilation[2], brute_force=_FD_F_ndimage_binary_dilation[3], *, axes=_FD_F_ndimage_binary_dilation[4], numeric_mode=_FD_F_ndimage_binary_dilation[5], device=_FD_F_ndimage_binary_dilation[6]):
     """Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
 
     Parameters
@@ -26761,10 +26784,11 @@ def binary_dilation(input, structure=None, iterations=_FD_F_ndimage_binary_dilat
         face cross).
     mask : array (F32), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array.
     iterations : int, default=1
         How many times the dilation is applied; below 1, until nothing changes.
-    output : None or array, default=None
-        Only None.
     border_value : int or bool, default=0
         The value read outside the image (its truth).
     origin : int or list or tuple, default=0
@@ -26784,13 +26808,13 @@ def binary_dilation(input, structure=None, iterations=_FD_F_ndimage_binary_dilat
     out : U8
         The dilated mask, bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_dilation, (('input', input), ('structure', structure), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_dilation[0]), ('output', output, _FD_F_ndimage_binary_dilation[1]), ('border_value', border_value, _FD_F_ndimage_binary_dilation[2]), ('origin', origin, _FD_F_ndimage_binary_dilation[3]), ('brute_force', brute_force, _FD_F_ndimage_binary_dilation[4]), ('axes', axes, _FD_F_ndimage_binary_dilation[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_dilation[6]), ('device', device, _FD_F_ndimage_binary_dilation[7])))
+    return _function_call(_F_ndimage_binary_dilation, (('input', input), ('structure', structure), ('mask', mask), ('output', output)), (('iterations', iterations, _FD_F_ndimage_binary_dilation[0]), ('border_value', border_value, _FD_F_ndimage_binary_dilation[1]), ('origin', origin, _FD_F_ndimage_binary_dilation[2]), ('brute_force', brute_force, _FD_F_ndimage_binary_dilation[3]), ('axes', axes, _FD_F_ndimage_binary_dilation[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_dilation[5]), ('device', device, _FD_F_ndimage_binary_dilation[6])))
 
-_F_ndimage_binary_opening = _Function('ndimage.binary_opening', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_opening = (1, None, 0, 0, False, None, None, None)
+_F_ndimage_binary_opening = _Function('ndimage.binary_opening', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_opening = (1, 0, 0, False, None, None, None)
 
 
-def binary_opening(input, structure=None, iterations=_FD_F_ndimage_binary_opening[0], output=_FD_F_ndimage_binary_opening[1], origin=_FD_F_ndimage_binary_opening[2], mask=None, border_value=_FD_F_ndimage_binary_opening[3], brute_force=_FD_F_ndimage_binary_opening[4], *, axes=_FD_F_ndimage_binary_opening[5], numeric_mode=_FD_F_ndimage_binary_opening[6], device=_FD_F_ndimage_binary_opening[7]):
+def binary_opening(input, structure=None, iterations=_FD_F_ndimage_binary_opening[0], output=None, origin=_FD_F_ndimage_binary_opening[1], mask=None, border_value=_FD_F_ndimage_binary_opening[2], brute_force=_FD_F_ndimage_binary_opening[3], *, axes=_FD_F_ndimage_binary_opening[4], numeric_mode=_FD_F_ndimage_binary_opening[5], device=_FD_F_ndimage_binary_opening[6]):
     """Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool
     array.
 
@@ -26803,10 +26827,11 @@ def binary_opening(input, structure=None, iterations=_FD_F_ndimage_binary_openin
         face cross).
     mask : array (F32), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array.
     iterations : int, default=1
         How many erosions (then dilations).
-    output : None or array, default=None
-        Only None.
     origin : int or list or tuple, default=0
         The structure's placement, one value or one for each filtered axis (0: centred).
     border_value : int or bool, default=0
@@ -26826,13 +26851,13 @@ def binary_opening(input, structure=None, iterations=_FD_F_ndimage_binary_openin
     out : U8
         The opened mask, bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_opening, (('input', input), ('structure', structure), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_opening[0]), ('output', output, _FD_F_ndimage_binary_opening[1]), ('origin', origin, _FD_F_ndimage_binary_opening[2]), ('border_value', border_value, _FD_F_ndimage_binary_opening[3]), ('brute_force', brute_force, _FD_F_ndimage_binary_opening[4]), ('axes', axes, _FD_F_ndimage_binary_opening[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_opening[6]), ('device', device, _FD_F_ndimage_binary_opening[7])))
+    return _function_call(_F_ndimage_binary_opening, (('input', input), ('structure', structure), ('output', output), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_opening[0]), ('origin', origin, _FD_F_ndimage_binary_opening[1]), ('border_value', border_value, _FD_F_ndimage_binary_opening[2]), ('brute_force', brute_force, _FD_F_ndimage_binary_opening[3]), ('axes', axes, _FD_F_ndimage_binary_opening[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_opening[5]), ('device', device, _FD_F_ndimage_binary_opening[6])))
 
-_F_ndimage_binary_closing = _Function('ndimage.binary_closing', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_closing = (1, None, 0, 0, False, None, None, None)
+_F_ndimage_binary_closing = _Function('ndimage.binary_closing', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_closing = (1, 0, 0, False, None, None, None)
 
 
-def binary_closing(input, structure=None, iterations=_FD_F_ndimage_binary_closing[0], output=_FD_F_ndimage_binary_closing[1], origin=_FD_F_ndimage_binary_closing[2], mask=None, border_value=_FD_F_ndimage_binary_closing[3], brute_force=_FD_F_ndimage_binary_closing[4], *, axes=_FD_F_ndimage_binary_closing[5], numeric_mode=_FD_F_ndimage_binary_closing[6], device=_FD_F_ndimage_binary_closing[7]):
+def binary_closing(input, structure=None, iterations=_FD_F_ndimage_binary_closing[0], output=None, origin=_FD_F_ndimage_binary_closing[1], mask=None, border_value=_FD_F_ndimage_binary_closing[2], brute_force=_FD_F_ndimage_binary_closing[3], *, axes=_FD_F_ndimage_binary_closing[4], numeric_mode=_FD_F_ndimage_binary_closing[5], device=_FD_F_ndimage_binary_closing[6]):
     """Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool
     array.
 
@@ -26845,10 +26870,11 @@ def binary_closing(input, structure=None, iterations=_FD_F_ndimage_binary_closin
         face cross).
     mask : array (F32), optional
         Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array.
     iterations : int, default=1
         How many dilations (then erosions).
-    output : None or array, default=None
-        Only None.
     origin : int or list or tuple, default=0
         The structure's placement, one value or one for each filtered axis (0: centred).
     border_value : int or bool, default=0
@@ -26868,13 +26894,13 @@ def binary_closing(input, structure=None, iterations=_FD_F_ndimage_binary_closin
     out : U8
         The closed mask, bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_closing, (('input', input), ('structure', structure), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_closing[0]), ('output', output, _FD_F_ndimage_binary_closing[1]), ('origin', origin, _FD_F_ndimage_binary_closing[2]), ('border_value', border_value, _FD_F_ndimage_binary_closing[3]), ('brute_force', brute_force, _FD_F_ndimage_binary_closing[4]), ('axes', axes, _FD_F_ndimage_binary_closing[5]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_closing[6]), ('device', device, _FD_F_ndimage_binary_closing[7])))
+    return _function_call(_F_ndimage_binary_closing, (('input', input), ('structure', structure), ('output', output), ('mask', mask)), (('iterations', iterations, _FD_F_ndimage_binary_closing[0]), ('origin', origin, _FD_F_ndimage_binary_closing[1]), ('border_value', border_value, _FD_F_ndimage_binary_closing[2]), ('brute_force', brute_force, _FD_F_ndimage_binary_closing[3]), ('axes', axes, _FD_F_ndimage_binary_closing[4]), ('numeric_mode', numeric_mode, _FD_F_ndimage_binary_closing[5]), ('device', device, _FD_F_ndimage_binary_closing[6])))
 
-_F_ndimage_label = _Function('ndimage.label', {})
-_FD_F_ndimage_label = (None, None, None)
+_F_ndimage_label = _Function('ndimage.label', {}, omits=('labeled',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_label = (None, None)
 
 
-def ndimage__label(input, structure=None, output=_FD_F_ndimage_label[0], *, numeric_mode=_FD_F_ndimage_label[1], device=_FD_F_ndimage_label[2]):
+def ndimage__label(input, structure=None, output=None, *, numeric_mode=_FD_F_ndimage_label[0], device=_FD_F_ndimage_label[1]):
     """Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets
     one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
 
@@ -26885,8 +26911,10 @@ def ndimage__label(input, structure=None, output=_FD_F_ndimage_label[0], *, nume
     structure : array (F32), optional
         Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that
         join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
-    output : None, default=None
-        scipy's destination or dtype of labeled: only None (a new int32 array).
+    output : array (F32/F64/I32/I64/U8/U32), optional
+        An array of the input's shape that the labels are written into, in its dtype; the answer is then
+        num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that
+        dtype.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -26900,16 +26928,16 @@ def ndimage__label(input, structure=None, output=_FD_F_ndimage_label[0], *, nume
     num_features : I64
         How many features were found, a rank-0 int (scipy's (labeled, num_features) tuple).
     """
-    return _function_call(_F_ndimage_label, (('input', input), ('structure', structure)), (('output', output, _FD_F_ndimage_label[0]), ('numeric_mode', numeric_mode, _FD_F_ndimage_label[1]), ('device', device, _FD_F_ndimage_label[2])))
+    return _function_call(_F_ndimage_label, (('input', input), ('structure', structure), ('output', output)), (('numeric_mode', numeric_mode, _FD_F_ndimage_label[0]), ('device', device, _FD_F_ndimage_label[1])))
 
 
 ndimage__label.__name__ = ndimage__label.__qualname__ = 'label'
 
-_F_ndimage_binary_hit_or_miss = _Function('ndimage.binary_hit_or_miss', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_hit_or_miss = (None, 0, None, None, None)
+_F_ndimage_binary_hit_or_miss = _Function('ndimage.binary_hit_or_miss', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_hit_or_miss = (0, None, None, None)
 
 
-def binary_hit_or_miss(input, structure1=None, structure2=None, output=_FD_F_ndimage_binary_hit_or_miss[0], origin1=_FD_F_ndimage_binary_hit_or_miss[1], origin2=_FD_F_ndimage_binary_hit_or_miss[2], *, axes=_FD_F_ndimage_binary_hit_or_miss[3], device=_FD_F_ndimage_binary_hit_or_miss[4]):
+def binary_hit_or_miss(input, structure1=None, structure2=None, output=None, origin1=_FD_F_ndimage_binary_hit_or_miss[0], origin2=_FD_F_ndimage_binary_hit_or_miss[1], *, axes=_FD_F_ndimage_binary_hit_or_miss[2], device=_FD_F_ndimage_binary_hit_or_miss[3]):
     """Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on
     the image and every element of structure2 on its background.
 
@@ -26917,12 +26945,13 @@ def binary_hit_or_miss(input, structure1=None, structure2=None, output=_FD_F_ndi
     ----------
     input : array (F32)
         The binary image, 1 to 8 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     structure1 : array (F32), optional
         The elements that must lie on the image (None: generate_binary_structure(n, 1)).
     structure2 : array (F32), optional
         The elements that must lie on the background (None: those structure1 leaves out).
-    output : None or array, default=None
-        Only None: the result is a new array.
     origin1 : int or tuple or list, default=0
         structure1's placement, one value or one for each filtered axis.
     origin2 : int or tuple or list or None, default=None
@@ -26938,13 +26967,13 @@ def binary_hit_or_miss(input, structure1=None, structure2=None, output=_FD_F_ndi
     out : U8
         bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_hit_or_miss, (('input', input), ('structure1', structure1), ('structure2', structure2)), (('output', output, _FD_F_ndimage_binary_hit_or_miss[0]), ('origin1', origin1, _FD_F_ndimage_binary_hit_or_miss[1]), ('origin2', origin2, _FD_F_ndimage_binary_hit_or_miss[2]), ('axes', axes, _FD_F_ndimage_binary_hit_or_miss[3]), ('device', device, _FD_F_ndimage_binary_hit_or_miss[4])))
+    return _function_call(_F_ndimage_binary_hit_or_miss, (('input', input), ('structure1', structure1), ('structure2', structure2), ('output', output)), (('origin1', origin1, _FD_F_ndimage_binary_hit_or_miss[0]), ('origin2', origin2, _FD_F_ndimage_binary_hit_or_miss[1]), ('axes', axes, _FD_F_ndimage_binary_hit_or_miss[2]), ('device', device, _FD_F_ndimage_binary_hit_or_miss[3])))
 
-_F_ndimage_binary_propagation = _Function('ndimage.binary_propagation', {'output': 'None|array'}, texts={'out': 'bool'})
-_FD_F_ndimage_binary_propagation = (None, 0, 0, None, None)
+_F_ndimage_binary_propagation = _Function('ndimage.binary_propagation', {}, omits=('out',), texts={'out': 'bool'}, fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_binary_propagation = (0, 0, None, None)
 
 
-def binary_propagation(input, structure=None, mask=None, output=_FD_F_ndimage_binary_propagation[0], border_value=_FD_F_ndimage_binary_propagation[1], origin=_FD_F_ndimage_binary_propagation[2], *, axes=_FD_F_ndimage_binary_propagation[3], device=_FD_F_ndimage_binary_propagation[4]):
+def binary_propagation(input, structure=None, mask=None, output=None, border_value=_FD_F_ndimage_binary_propagation[0], origin=_FD_F_ndimage_binary_propagation[1], *, axes=_FD_F_ndimage_binary_propagation[2], device=_FD_F_ndimage_binary_propagation[3]):
     """Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with
     iterations below 1. A structure that never settles is refused.
 
@@ -26952,12 +26981,13 @@ def binary_propagation(input, structure=None, mask=None, output=_FD_F_ndimage_bi
     ----------
     input : array (F32)
         The binary image, 1 to 8 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     structure : array (F32), optional
         The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
     mask : array (F32), optional
         The elements the image may grow into (not 0), of the input's shape.
-    output : None or array, default=None
-        Only None: the result is a new array.
     border_value : int or bool, default=0
         The value read past the edges (its truth).
     origin : int or tuple or list, default=0
@@ -26973,7 +27003,7 @@ def binary_propagation(input, structure=None, mask=None, output=_FD_F_ndimage_bi
     out : U8
         bool, the input's shape.
     """
-    return _function_call(_F_ndimage_binary_propagation, (('input', input), ('structure', structure), ('mask', mask)), (('output', output, _FD_F_ndimage_binary_propagation[0]), ('border_value', border_value, _FD_F_ndimage_binary_propagation[1]), ('origin', origin, _FD_F_ndimage_binary_propagation[2]), ('axes', axes, _FD_F_ndimage_binary_propagation[3]), ('device', device, _FD_F_ndimage_binary_propagation[4])))
+    return _function_call(_F_ndimage_binary_propagation, (('input', input), ('structure', structure), ('mask', mask), ('output', output)), (('border_value', border_value, _FD_F_ndimage_binary_propagation[0]), ('origin', origin, _FD_F_ndimage_binary_propagation[1]), ('axes', axes, _FD_F_ndimage_binary_propagation[2]), ('device', device, _FD_F_ndimage_binary_propagation[3])))
 
 _F_ndimage_generate_binary_structure = _Function('ndimage.generate_binary_structure', {}, texts={'out': 'bool'})
 
@@ -27269,11 +27299,11 @@ def labeled_comprehension(input, labels, index, func, out_dtype, default, pass_p
     """
     return _function_call(_F_ndimage_labeled_comprehension, (('input', input),), (('labels', labels, _REQUIRED), ('index', index, _REQUIRED), ('func', func, _REQUIRED), ('out_dtype', out_dtype, _REQUIRED), ('default', default, _REQUIRED), ('pass_positions', pass_positions, _FD_F_ndimage_labeled_comprehension[0]), ('device', device, _FD_F_ndimage_labeled_comprehension[1])))
 
-_F_ndimage_distance_transform_edt = _Function('ndimage.distance_transform_edt', {'distances': 'None|array', 'indices': 'None|array'}, omits=('distance_transform', 'feature_transform'))
-_FD_F_ndimage_distance_transform_edt = (None, True, False, None, None, None)
+_F_ndimage_distance_transform_edt = _Function('ndimage.distance_transform_edt', {}, omits=('distance_transform', 'feature_transform'), fn_forms={'inplace': ('distances', 'indices')})
+_FD_F_ndimage_distance_transform_edt = (None, True, False, None)
 
 
-def distance_transform_edt(input, sampling=_FD_F_ndimage_distance_transform_edt[0], return_distances=_FD_F_ndimage_distance_transform_edt[1], return_indices=_FD_F_ndimage_distance_transform_edt[2], distances=_FD_F_ndimage_distance_transform_edt[3], indices=_FD_F_ndimage_distance_transform_edt[4], *, device=_FD_F_ndimage_distance_transform_edt[5]):
+def distance_transform_edt(input, sampling=_FD_F_ndimage_distance_transform_edt[0], return_distances=_FD_F_ndimage_distance_transform_edt[1], return_indices=_FD_F_ndimage_distance_transform_edt[2], distances=None, indices=None, *, device=_FD_F_ndimage_distance_transform_edt[3]):
     """Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0
     to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
 
@@ -27281,16 +27311,19 @@ def distance_transform_edt(input, sampling=_FD_F_ndimage_distance_transform_edt[
     ----------
     input : array (F32)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    distances : array (F64/I32/U32), optional
+        An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
+        then without them. Only with return_distances. None: a new array.
+    indices : array (I32), optional
+        An int32 array, one array of the input's shape for each axis, which the positions are written into; the
+        answer is then without them. Only with return_indices. None: a new array.
     sampling : int or float or tuple or list or None, default=None
-        The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric.
+        The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean
+        metric, as in SciPy: distance_transform_bf's other two count steps.
     return_distances : bool, default=True
         Return the distances.
     return_indices : bool, default=False
         Return the position of each element's nearest 0.
-    distances : None or array, default=None
-        Only None: the result is a new array.
-    indices : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -27305,13 +27338,13 @@ def distance_transform_edt(input, sampling=_FD_F_ndimage_distance_transform_edt[
         along the axis before it, and so on; distance_transform_bf the last in row-major order;
         distance_transform_cdt the one its two passes reach first.
     """
-    return _function_call(_F_ndimage_distance_transform_edt, (('input', input),), (('sampling', sampling, _FD_F_ndimage_distance_transform_edt[0]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_edt[1]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_edt[2]), ('distances', distances, _FD_F_ndimage_distance_transform_edt[3]), ('indices', indices, _FD_F_ndimage_distance_transform_edt[4]), ('device', device, _FD_F_ndimage_distance_transform_edt[5])))
+    return _function_call(_F_ndimage_distance_transform_edt, (('input', input), ('distances', distances), ('indices', indices)), (('sampling', sampling, _FD_F_ndimage_distance_transform_edt[0]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_edt[1]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_edt[2]), ('device', device, _FD_F_ndimage_distance_transform_edt[3])))
 
-_F_ndimage_distance_transform_cdt = _Function('ndimage.distance_transform_cdt', {'metric': 'str|list|tuple|array', 'distances': 'None|array', 'indices': 'None|array'}, omits=('distance_transform', 'feature_transform'))
-_FD_F_ndimage_distance_transform_cdt = ('chessboard', True, False, None, None, None)
+_F_ndimage_distance_transform_cdt = _Function('ndimage.distance_transform_cdt', {'metric': 'str|list|tuple|array'}, omits=('distance_transform', 'feature_transform'), fn_forms={'inplace': ('distances', 'indices')})
+_FD_F_ndimage_distance_transform_cdt = ('chessboard', True, False, None)
 
 
-def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0], return_distances=_FD_F_ndimage_distance_transform_cdt[1], return_indices=_FD_F_ndimage_distance_transform_cdt[2], distances=_FD_F_ndimage_distance_transform_cdt[3], indices=_FD_F_ndimage_distance_transform_cdt[4], *, device=_FD_F_ndimage_distance_transform_cdt[5]):
+def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0], return_distances=_FD_F_ndimage_distance_transform_cdt[1], return_indices=_FD_F_ndimage_distance_transform_cdt[2], distances=None, indices=None, *, device=_FD_F_ndimage_distance_transform_cdt[3]):
     """Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each
     element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
 
@@ -27319,6 +27352,12 @@ def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0]
     ----------
     input : array (F32)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    distances : array (F64/I32/U32), optional
+        An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
+        then without them. Only with return_distances. None: a new array.
+    indices : array (I32), optional
+        An int32 array, one array of the input's shape for each axis, which the positions are written into; the
+        answer is then without them. Only with return_indices. None: a new array.
     metric : str or list or tuple or array, default='chessboard'
         'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock',
         'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the
@@ -27328,10 +27367,6 @@ def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0]
         Return the distances.
     return_indices : bool, default=False
         Return the position of each element's nearest 0.
-    distances : None or array, default=None
-        Only None: the result is a new array.
-    indices : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -27346,13 +27381,13 @@ def distance_transform_cdt(input, metric=_FD_F_ndimage_distance_transform_cdt[0]
         along the axis before it, and so on; distance_transform_bf the last in row-major order;
         distance_transform_cdt the one its two passes reach first.
     """
-    return _function_call(_F_ndimage_distance_transform_cdt, (('input', input),), (('metric', metric, _FD_F_ndimage_distance_transform_cdt[0]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_cdt[1]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_cdt[2]), ('distances', distances, _FD_F_ndimage_distance_transform_cdt[3]), ('indices', indices, _FD_F_ndimage_distance_transform_cdt[4]), ('device', device, _FD_F_ndimage_distance_transform_cdt[5])))
+    return _function_call(_F_ndimage_distance_transform_cdt, (('input', input), ('distances', distances), ('indices', indices)), (('metric', metric, _FD_F_ndimage_distance_transform_cdt[0]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_cdt[1]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_cdt[2]), ('device', device, _FD_F_ndimage_distance_transform_cdt[3])))
 
-_F_ndimage_distance_transform_bf = _Function('ndimage.distance_transform_bf', {'distances': 'None|array', 'indices': 'None|array'}, omits=('distance_transform', 'feature_transform'))
-_FD_F_ndimage_distance_transform_bf = ('euclidean', None, True, False, None, None, None)
+_F_ndimage_distance_transform_bf = _Function('ndimage.distance_transform_bf', {}, omits=('distance_transform', 'feature_transform'), fn_forms={'inplace': ('distances', 'indices')})
+_FD_F_ndimage_distance_transform_bf = ('euclidean', None, True, False, None)
 
 
-def distance_transform_bf(input, metric=_FD_F_ndimage_distance_transform_bf[0], sampling=_FD_F_ndimage_distance_transform_bf[1], return_distances=_FD_F_ndimage_distance_transform_bf[2], return_indices=_FD_F_ndimage_distance_transform_bf[3], distances=_FD_F_ndimage_distance_transform_bf[4], indices=_FD_F_ndimage_distance_transform_bf[5], *, device=_FD_F_ndimage_distance_transform_bf[6]):
+def distance_transform_bf(input, metric=_FD_F_ndimage_distance_transform_bf[0], sampling=_FD_F_ndimage_distance_transform_bf[1], return_distances=_FD_F_ndimage_distance_transform_bf[2], return_indices=_FD_F_ndimage_distance_transform_bf[3], distances=None, indices=None, *, device=_FD_F_ndimage_distance_transform_bf[4]):
     """Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is
     not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
 
@@ -27360,18 +27395,21 @@ def distance_transform_bf(input, metric=_FD_F_ndimage_distance_transform_bf[0], 
     ----------
     input : array (F32)
         The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    distances : array (F64/I32/U32), optional
+        An array of the input's shape and of the distances' own dtype, which they are written into; the answer is
+        then without them. Only with return_distances. None: a new array.
+    indices : array (I32), optional
+        An int32 array, one array of the input's shape for each axis, which the positions are written into; the
+        answer is then without them. Only with return_indices. None: a new array.
     metric : str, default='euclidean'
         'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'.
     sampling : int or float or tuple or list or None, default=None
-        The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric.
+        The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean
+        metric, as in SciPy: distance_transform_bf's other two count steps.
     return_distances : bool, default=True
         Return the distances.
     return_indices : bool, default=False
         Return the position of each element's nearest 0.
-    distances : None or array, default=None
-        Only None: the result is a new array.
-    indices : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -27386,13 +27424,13 @@ def distance_transform_bf(input, metric=_FD_F_ndimage_distance_transform_bf[0], 
         along the axis before it, and so on; distance_transform_bf the last in row-major order;
         distance_transform_cdt the one its two passes reach first.
     """
-    return _function_call(_F_ndimage_distance_transform_bf, (('input', input),), (('metric', metric, _FD_F_ndimage_distance_transform_bf[0]), ('sampling', sampling, _FD_F_ndimage_distance_transform_bf[1]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_bf[2]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_bf[3]), ('distances', distances, _FD_F_ndimage_distance_transform_bf[4]), ('indices', indices, _FD_F_ndimage_distance_transform_bf[5]), ('device', device, _FD_F_ndimage_distance_transform_bf[6])))
+    return _function_call(_F_ndimage_distance_transform_bf, (('input', input), ('distances', distances), ('indices', indices)), (('metric', metric, _FD_F_ndimage_distance_transform_bf[0]), ('sampling', sampling, _FD_F_ndimage_distance_transform_bf[1]), ('return_distances', return_distances, _FD_F_ndimage_distance_transform_bf[2]), ('return_indices', return_indices, _FD_F_ndimage_distance_transform_bf[3]), ('device', device, _FD_F_ndimage_distance_transform_bf[4])))
 
-_F_ndimage_correlate1d = _Function('ndimage.correlate1d', {'output': 'None|array'})
-_FD_F_ndimage_correlate1d = (-1, None, 'reflect', 0.0, 0, None)
+_F_ndimage_correlate1d = _Function('ndimage.correlate1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_correlate1d = (-1, 'reflect', 0.0, 0, None)
 
 
-def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=_FD_F_ndimage_correlate1d[1], mode=_FD_F_ndimage_correlate1d[2], cval=_FD_F_ndimage_correlate1d[3], origin=_FD_F_ndimage_correlate1d[4], *, device=_FD_F_ndimage_correlate1d[5]):
+def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=None, mode=_FD_F_ndimage_correlate1d[1], cval=_FD_F_ndimage_correlate1d[2], origin=_FD_F_ndimage_correlate1d[3], *, device=_FD_F_ndimage_correlate1d[4]):
     """Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example:
     correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
 
@@ -27403,10 +27441,12 @@ def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=_FD_F_
         minimum, maximum, rank and grey morphology filters refuse it.
     weights : array (F32/C64)
         The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27427,13 +27467,13 @@ def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=_FD_F_
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_correlate1d, (('input', input), ('weights', weights)), (('axis', axis, _FD_F_ndimage_correlate1d[0]), ('output', output, _FD_F_ndimage_correlate1d[1]), ('mode', mode, _FD_F_ndimage_correlate1d[2]), ('cval', cval, _FD_F_ndimage_correlate1d[3]), ('origin', origin, _FD_F_ndimage_correlate1d[4]), ('device', device, _FD_F_ndimage_correlate1d[5])))
+    return _function_call(_F_ndimage_correlate1d, (('input', input), ('weights', weights), ('output', output)), (('axis', axis, _FD_F_ndimage_correlate1d[0]), ('mode', mode, _FD_F_ndimage_correlate1d[1]), ('cval', cval, _FD_F_ndimage_correlate1d[2]), ('origin', origin, _FD_F_ndimage_correlate1d[3]), ('device', device, _FD_F_ndimage_correlate1d[4])))
 
-_F_ndimage_convolve1d = _Function('ndimage.convolve1d', {'output': 'None|array'})
-_FD_F_ndimage_convolve1d = (-1, None, 'reflect', 0.0, 0, None)
+_F_ndimage_convolve1d = _Function('ndimage.convolve1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_convolve1d = (-1, 'reflect', 0.0, 0, None)
 
 
-def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=_FD_F_ndimage_convolve1d[1], mode=_FD_F_ndimage_convolve1d[2], cval=_FD_F_ndimage_convolve1d[3], origin=_FD_F_ndimage_convolve1d[4], *, device=_FD_F_ndimage_convolve1d[5]):
+def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=None, mode=_FD_F_ndimage_convolve1d[1], cval=_FD_F_ndimage_convolve1d[2], origin=_FD_F_ndimage_convolve1d[3], *, device=_FD_F_ndimage_convolve1d[4]):
     """Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example:
     convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
 
@@ -27444,10 +27484,12 @@ def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=_FD_F_nd
         minimum, maximum, rank and grey morphology filters refuse it.
     weights : array (F32/C64)
         The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27468,13 +27510,13 @@ def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=_FD_F_nd
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_convolve1d, (('input', input), ('weights', weights)), (('axis', axis, _FD_F_ndimage_convolve1d[0]), ('output', output, _FD_F_ndimage_convolve1d[1]), ('mode', mode, _FD_F_ndimage_convolve1d[2]), ('cval', cval, _FD_F_ndimage_convolve1d[3]), ('origin', origin, _FD_F_ndimage_convolve1d[4]), ('device', device, _FD_F_ndimage_convolve1d[5])))
+    return _function_call(_F_ndimage_convolve1d, (('input', input), ('weights', weights), ('output', output)), (('axis', axis, _FD_F_ndimage_convolve1d[0]), ('mode', mode, _FD_F_ndimage_convolve1d[1]), ('cval', cval, _FD_F_ndimage_convolve1d[2]), ('origin', origin, _FD_F_ndimage_convolve1d[3]), ('device', device, _FD_F_ndimage_convolve1d[4])))
 
-_F_ndimage_correlate = _Function('ndimage.correlate', {'output': 'None|array'})
-_FD_F_ndimage_correlate = (None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_correlate = _Function('ndimage.correlate', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_correlate = ('reflect', 0.0, 0, None, None)
 
 
-def ndimage__correlate(input, weights, output=_FD_F_ndimage_correlate[0], mode=_FD_F_ndimage_correlate[1], cval=_FD_F_ndimage_correlate[2], origin=_FD_F_ndimage_correlate[3], *, axes=_FD_F_ndimage_correlate[4], device=_FD_F_ndimage_correlate[5]):
+def ndimage__correlate(input, weights, output=None, mode=_FD_F_ndimage_correlate[0], cval=_FD_F_ndimage_correlate[1], origin=_FD_F_ndimage_correlate[2], *, axes=_FD_F_ndimage_correlate[3], device=_FD_F_ndimage_correlate[4]):
     """Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its
     window's elements times the weights, in the weights' row-major order.
 
@@ -27485,8 +27527,10 @@ def ndimage__correlate(input, weights, output=_FD_F_ndimage_correlate[0], mode=_
         minimum, maximum, rank and grey morphology filters refuse it.
     weights : array (F32/C64)
         The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27510,16 +27554,16 @@ def ndimage__correlate(input, weights, output=_FD_F_ndimage_correlate[0], mode=_
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_correlate, (('input', input), ('weights', weights)), (('output', output, _FD_F_ndimage_correlate[0]), ('mode', mode, _FD_F_ndimage_correlate[1]), ('cval', cval, _FD_F_ndimage_correlate[2]), ('origin', origin, _FD_F_ndimage_correlate[3]), ('axes', axes, _FD_F_ndimage_correlate[4]), ('device', device, _FD_F_ndimage_correlate[5])))
+    return _function_call(_F_ndimage_correlate, (('input', input), ('weights', weights), ('output', output)), (('mode', mode, _FD_F_ndimage_correlate[0]), ('cval', cval, _FD_F_ndimage_correlate[1]), ('origin', origin, _FD_F_ndimage_correlate[2]), ('axes', axes, _FD_F_ndimage_correlate[3]), ('device', device, _FD_F_ndimage_correlate[4])))
 
 
 ndimage__correlate.__name__ = ndimage__correlate.__qualname__ = 'correlate'
 
-_F_ndimage_convolve = _Function('ndimage.convolve', {'output': 'None|array'})
-_FD_F_ndimage_convolve = (None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_convolve = _Function('ndimage.convolve', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_convolve = ('reflect', 0.0, 0, None, None)
 
 
-def ndimage__convolve(input, weights, output=_FD_F_ndimage_convolve[0], mode=_FD_F_ndimage_convolve[1], cval=_FD_F_ndimage_convolve[2], origin=_FD_F_ndimage_convolve[3], *, axes=_FD_F_ndimage_convolve[4], device=_FD_F_ndimage_convolve[5]):
+def ndimage__convolve(input, weights, output=None, mode=_FD_F_ndimage_convolve[0], cval=_FD_F_ndimage_convolve[1], origin=_FD_F_ndimage_convolve[2], *, axes=_FD_F_ndimage_convolve[3], device=_FD_F_ndimage_convolve[4]):
     """Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel
     reversed on every axis.
 
@@ -27530,8 +27574,10 @@ def ndimage__convolve(input, weights, output=_FD_F_ndimage_convolve[0], mode=_FD
         minimum, maximum, rank and grey morphology filters refuse it.
     weights : array (F32/C64)
         The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27555,16 +27601,16 @@ def ndimage__convolve(input, weights, output=_FD_F_ndimage_convolve[0], mode=_FD
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_convolve, (('input', input), ('weights', weights)), (('output', output, _FD_F_ndimage_convolve[0]), ('mode', mode, _FD_F_ndimage_convolve[1]), ('cval', cval, _FD_F_ndimage_convolve[2]), ('origin', origin, _FD_F_ndimage_convolve[3]), ('axes', axes, _FD_F_ndimage_convolve[4]), ('device', device, _FD_F_ndimage_convolve[5])))
+    return _function_call(_F_ndimage_convolve, (('input', input), ('weights', weights), ('output', output)), (('mode', mode, _FD_F_ndimage_convolve[0]), ('cval', cval, _FD_F_ndimage_convolve[1]), ('origin', origin, _FD_F_ndimage_convolve[2]), ('axes', axes, _FD_F_ndimage_convolve[3]), ('device', device, _FD_F_ndimage_convolve[4])))
 
 
 ndimage__convolve.__name__ = ndimage__convolve.__qualname__ = 'convolve'
 
-_F_ndimage_gaussian_filter1d = _Function('ndimage.gaussian_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_gaussian_filter1d = (-1, 0, None, 'reflect', 0.0, 4.0, None, None)
+_F_ndimage_gaussian_filter1d = _Function('ndimage.gaussian_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_gaussian_filter1d = (-1, 0, 'reflect', 0.0, 4.0, None, None)
 
 
-def gaussian_filter1d(input, sigma, axis=_FD_F_ndimage_gaussian_filter1d[0], order=_FD_F_ndimage_gaussian_filter1d[1], output=_FD_F_ndimage_gaussian_filter1d[2], mode=_FD_F_ndimage_gaussian_filter1d[3], cval=_FD_F_ndimage_gaussian_filter1d[4], truncate=_FD_F_ndimage_gaussian_filter1d[5], *, radius=_FD_F_ndimage_gaussian_filter1d[6], device=_FD_F_ndimage_gaussian_filter1d[7]):
+def gaussian_filter1d(input, sigma, axis=_FD_F_ndimage_gaussian_filter1d[0], order=_FD_F_ndimage_gaussian_filter1d[1], output=None, mode=_FD_F_ndimage_gaussian_filter1d[2], cval=_FD_F_ndimage_gaussian_filter1d[3], truncate=_FD_F_ndimage_gaussian_filter1d[4], *, radius=_FD_F_ndimage_gaussian_filter1d[5], device=_FD_F_ndimage_gaussian_filter1d[6]):
     """Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves
     with that derivative of the Gaussian.
 
@@ -27573,14 +27619,16 @@ def gaussian_filter1d(input, sigma, axis=_FD_F_ndimage_gaussian_filter1d[0], ord
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     sigma : int or float
         The standard deviation of the Gaussian, above 0.
     axis : int, default=-1
         The axis to filter along.
     order : int, default=0
         0 for the Gaussian, k for its k-th derivative.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27602,13 +27650,13 @@ def gaussian_filter1d(input, sigma, axis=_FD_F_ndimage_gaussian_filter1d[0], ord
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_gaussian_filter1d, (('input', input),), (('sigma', sigma, _REQUIRED), ('axis', axis, _FD_F_ndimage_gaussian_filter1d[0]), ('order', order, _FD_F_ndimage_gaussian_filter1d[1]), ('output', output, _FD_F_ndimage_gaussian_filter1d[2]), ('mode', mode, _FD_F_ndimage_gaussian_filter1d[3]), ('cval', cval, _FD_F_ndimage_gaussian_filter1d[4]), ('truncate', truncate, _FD_F_ndimage_gaussian_filter1d[5]), ('radius', radius, _FD_F_ndimage_gaussian_filter1d[6]), ('device', device, _FD_F_ndimage_gaussian_filter1d[7])))
+    return _function_call(_F_ndimage_gaussian_filter1d, (('input', input), ('output', output)), (('sigma', sigma, _REQUIRED), ('axis', axis, _FD_F_ndimage_gaussian_filter1d[0]), ('order', order, _FD_F_ndimage_gaussian_filter1d[1]), ('mode', mode, _FD_F_ndimage_gaussian_filter1d[2]), ('cval', cval, _FD_F_ndimage_gaussian_filter1d[3]), ('truncate', truncate, _FD_F_ndimage_gaussian_filter1d[4]), ('radius', radius, _FD_F_ndimage_gaussian_filter1d[5]), ('device', device, _FD_F_ndimage_gaussian_filter1d[6])))
 
-_F_ndimage_gaussian_filter = _Function('ndimage.gaussian_filter', {'output': 'None|array'})
-_FD_F_ndimage_gaussian_filter = (0, None, 'reflect', 0.0, 4.0, None, None, None)
+_F_ndimage_gaussian_filter = _Function('ndimage.gaussian_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_gaussian_filter = (0, 'reflect', 0.0, 4.0, None, None, None)
 
 
-def gaussian_filter(input, sigma, order=_FD_F_ndimage_gaussian_filter[0], output=_FD_F_ndimage_gaussian_filter[1], mode=_FD_F_ndimage_gaussian_filter[2], cval=_FD_F_ndimage_gaussian_filter[3], truncate=_FD_F_ndimage_gaussian_filter[4], *, radius=_FD_F_ndimage_gaussian_filter[5], axes=_FD_F_ndimage_gaussian_filter[6], device=_FD_F_ndimage_gaussian_filter[7]):
+def gaussian_filter(input, sigma, order=_FD_F_ndimage_gaussian_filter[0], output=None, mode=_FD_F_ndimage_gaussian_filter[1], cval=_FD_F_ndimage_gaussian_filter[2], truncate=_FD_F_ndimage_gaussian_filter[3], *, radius=_FD_F_ndimage_gaussian_filter[4], axes=_FD_F_ndimage_gaussian_filter[5], device=_FD_F_ndimage_gaussian_filter[6]):
     """Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered
     axis, in their order. An axis whose sigma is 0 is left as it is.
 
@@ -27617,12 +27665,14 @@ def gaussian_filter(input, sigma, order=_FD_F_ndimage_gaussian_filter[0], output
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
     order : int or tuple or list, default=0
         0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27648,13 +27698,13 @@ def gaussian_filter(input, sigma, order=_FD_F_ndimage_gaussian_filter[0], output
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_gaussian_filter, (('input', input),), (('sigma', sigma, _REQUIRED), ('order', order, _FD_F_ndimage_gaussian_filter[0]), ('output', output, _FD_F_ndimage_gaussian_filter[1]), ('mode', mode, _FD_F_ndimage_gaussian_filter[2]), ('cval', cval, _FD_F_ndimage_gaussian_filter[3]), ('truncate', truncate, _FD_F_ndimage_gaussian_filter[4]), ('radius', radius, _FD_F_ndimage_gaussian_filter[5]), ('axes', axes, _FD_F_ndimage_gaussian_filter[6]), ('device', device, _FD_F_ndimage_gaussian_filter[7])))
+    return _function_call(_F_ndimage_gaussian_filter, (('input', input), ('output', output)), (('sigma', sigma, _REQUIRED), ('order', order, _FD_F_ndimage_gaussian_filter[0]), ('mode', mode, _FD_F_ndimage_gaussian_filter[1]), ('cval', cval, _FD_F_ndimage_gaussian_filter[2]), ('truncate', truncate, _FD_F_ndimage_gaussian_filter[3]), ('radius', radius, _FD_F_ndimage_gaussian_filter[4]), ('axes', axes, _FD_F_ndimage_gaussian_filter[5]), ('device', device, _FD_F_ndimage_gaussian_filter[6])))
 
-_F_ndimage_uniform_filter1d = _Function('ndimage.uniform_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_uniform_filter1d = (-1, None, 'reflect', 0.0, 0, None)
+_F_ndimage_uniform_filter1d = _Function('ndimage.uniform_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_uniform_filter1d = (-1, 'reflect', 0.0, 0, None)
 
 
-def uniform_filter1d(input, size, axis=_FD_F_ndimage_uniform_filter1d[0], output=_FD_F_ndimage_uniform_filter1d[1], mode=_FD_F_ndimage_uniform_filter1d[2], cval=_FD_F_ndimage_uniform_filter1d[3], origin=_FD_F_ndimage_uniform_filter1d[4], *, device=_FD_F_ndimage_uniform_filter1d[5]):
+def uniform_filter1d(input, size, axis=_FD_F_ndimage_uniform_filter1d[0], output=None, mode=_FD_F_ndimage_uniform_filter1d[1], cval=_FD_F_ndimage_uniform_filter1d[2], origin=_FD_F_ndimage_uniform_filter1d[3], *, device=_FD_F_ndimage_uniform_filter1d[4]):
     """Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over
     its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333,
     6, 3].
@@ -27664,12 +27714,14 @@ def uniform_filter1d(input, size, axis=_FD_F_ndimage_uniform_filter1d[0], output
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int
         The window's length.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27690,13 +27742,13 @@ def uniform_filter1d(input, size, axis=_FD_F_ndimage_uniform_filter1d[0], output
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_uniform_filter1d, (('input', input),), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_uniform_filter1d[0]), ('output', output, _FD_F_ndimage_uniform_filter1d[1]), ('mode', mode, _FD_F_ndimage_uniform_filter1d[2]), ('cval', cval, _FD_F_ndimage_uniform_filter1d[3]), ('origin', origin, _FD_F_ndimage_uniform_filter1d[4]), ('device', device, _FD_F_ndimage_uniform_filter1d[5])))
+    return _function_call(_F_ndimage_uniform_filter1d, (('input', input), ('output', output)), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_uniform_filter1d[0]), ('mode', mode, _FD_F_ndimage_uniform_filter1d[1]), ('cval', cval, _FD_F_ndimage_uniform_filter1d[2]), ('origin', origin, _FD_F_ndimage_uniform_filter1d[3]), ('device', device, _FD_F_ndimage_uniform_filter1d[4])))
 
-_F_ndimage_uniform_filter = _Function('ndimage.uniform_filter', {'output': 'None|array'})
-_FD_F_ndimage_uniform_filter = (3, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_uniform_filter = _Function('ndimage.uniform_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_uniform_filter = (3, 'reflect', 0.0, 0, None, None)
 
 
-def uniform_filter(input, size=_FD_F_ndimage_uniform_filter[0], output=_FD_F_ndimage_uniform_filter[1], mode=_FD_F_ndimage_uniform_filter[2], cval=_FD_F_ndimage_uniform_filter[3], origin=_FD_F_ndimage_uniform_filter[4], *, axes=_FD_F_ndimage_uniform_filter[5], device=_FD_F_ndimage_uniform_filter[6]):
+def uniform_filter(input, size=_FD_F_ndimage_uniform_filter[0], output=None, mode=_FD_F_ndimage_uniform_filter[1], cval=_FD_F_ndimage_uniform_filter[2], origin=_FD_F_ndimage_uniform_filter[3], *, axes=_FD_F_ndimage_uniform_filter[4], device=_FD_F_ndimage_uniform_filter[5]):
     """Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each
     filtered axis.
 
@@ -27705,10 +27757,12 @@ def uniform_filter(input, size=_FD_F_ndimage_uniform_filter[0], output=_FD_F_ndi
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list, default=3
         The box's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27732,13 +27786,13 @@ def uniform_filter(input, size=_FD_F_ndimage_uniform_filter[0], output=_FD_F_ndi
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_uniform_filter, (('input', input),), (('size', size, _FD_F_ndimage_uniform_filter[0]), ('output', output, _FD_F_ndimage_uniform_filter[1]), ('mode', mode, _FD_F_ndimage_uniform_filter[2]), ('cval', cval, _FD_F_ndimage_uniform_filter[3]), ('origin', origin, _FD_F_ndimage_uniform_filter[4]), ('axes', axes, _FD_F_ndimage_uniform_filter[5]), ('device', device, _FD_F_ndimage_uniform_filter[6])))
+    return _function_call(_F_ndimage_uniform_filter, (('input', input), ('output', output)), (('size', size, _FD_F_ndimage_uniform_filter[0]), ('mode', mode, _FD_F_ndimage_uniform_filter[1]), ('cval', cval, _FD_F_ndimage_uniform_filter[2]), ('origin', origin, _FD_F_ndimage_uniform_filter[3]), ('axes', axes, _FD_F_ndimage_uniform_filter[4]), ('device', device, _FD_F_ndimage_uniform_filter[5])))
 
-_F_ndimage_prewitt = _Function('ndimage.prewitt', {'output': 'None|array'})
-_FD_F_ndimage_prewitt = (-1, None, 'reflect', 0.0, None)
+_F_ndimage_prewitt = _Function('ndimage.prewitt', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_prewitt = (-1, 'reflect', 0.0, None)
 
 
-def prewitt(input, axis=_FD_F_ndimage_prewitt[0], output=_FD_F_ndimage_prewitt[1], mode=_FD_F_ndimage_prewitt[2], cval=_FD_F_ndimage_prewitt[3], *, device=_FD_F_ndimage_prewitt[4]):
+def prewitt(input, axis=_FD_F_ndimage_prewitt[0], output=None, mode=_FD_F_ndimage_prewitt[1], cval=_FD_F_ndimage_prewitt[2], *, device=_FD_F_ndimage_prewitt[3]):
     """Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every
     other axis.
 
@@ -27747,10 +27801,12 @@ def prewitt(input, axis=_FD_F_ndimage_prewitt[0], output=_FD_F_ndimage_prewitt[1
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27768,13 +27824,13 @@ def prewitt(input, axis=_FD_F_ndimage_prewitt[0], output=_FD_F_ndimage_prewitt[1
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_prewitt, (('input', input),), (('axis', axis, _FD_F_ndimage_prewitt[0]), ('output', output, _FD_F_ndimage_prewitt[1]), ('mode', mode, _FD_F_ndimage_prewitt[2]), ('cval', cval, _FD_F_ndimage_prewitt[3]), ('device', device, _FD_F_ndimage_prewitt[4])))
+    return _function_call(_F_ndimage_prewitt, (('input', input), ('output', output)), (('axis', axis, _FD_F_ndimage_prewitt[0]), ('mode', mode, _FD_F_ndimage_prewitt[1]), ('cval', cval, _FD_F_ndimage_prewitt[2]), ('device', device, _FD_F_ndimage_prewitt[3])))
 
-_F_ndimage_sobel = _Function('ndimage.sobel', {'output': 'None|array'})
-_FD_F_ndimage_sobel = (-1, None, 'reflect', 0.0, None)
+_F_ndimage_sobel = _Function('ndimage.sobel', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_sobel = (-1, 'reflect', 0.0, None)
 
 
-def sobel(input, axis=_FD_F_ndimage_sobel[0], output=_FD_F_ndimage_sobel[1], mode=_FD_F_ndimage_sobel[2], cval=_FD_F_ndimage_sobel[3], *, device=_FD_F_ndimage_sobel[4]):
+def sobel(input, axis=_FD_F_ndimage_sobel[0], output=None, mode=_FD_F_ndimage_sobel[1], cval=_FD_F_ndimage_sobel[2], *, device=_FD_F_ndimage_sobel[3]):
     """Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every
     other axis.
 
@@ -27783,10 +27839,12 @@ def sobel(input, axis=_FD_F_ndimage_sobel[0], output=_FD_F_ndimage_sobel[1], mod
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27804,13 +27862,13 @@ def sobel(input, axis=_FD_F_ndimage_sobel[0], output=_FD_F_ndimage_sobel[1], mod
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_sobel, (('input', input),), (('axis', axis, _FD_F_ndimage_sobel[0]), ('output', output, _FD_F_ndimage_sobel[1]), ('mode', mode, _FD_F_ndimage_sobel[2]), ('cval', cval, _FD_F_ndimage_sobel[3]), ('device', device, _FD_F_ndimage_sobel[4])))
+    return _function_call(_F_ndimage_sobel, (('input', input), ('output', output)), (('axis', axis, _FD_F_ndimage_sobel[0]), ('mode', mode, _FD_F_ndimage_sobel[1]), ('cval', cval, _FD_F_ndimage_sobel[2]), ('device', device, _FD_F_ndimage_sobel[3])))
 
-_F_ndimage_laplace = _Function('ndimage.laplace', {'output': 'None|array'})
-_FD_F_ndimage_laplace = (None, 'reflect', 0.0, None, None)
+_F_ndimage_laplace = _Function('ndimage.laplace', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_laplace = ('reflect', 0.0, None, None)
 
 
-def laplace(input, output=_FD_F_ndimage_laplace[0], mode=_FD_F_ndimage_laplace[1], cval=_FD_F_ndimage_laplace[2], *, axes=_FD_F_ndimage_laplace[3], device=_FD_F_ndimage_laplace[4]):
+def laplace(input, output=None, mode=_FD_F_ndimage_laplace[0], cval=_FD_F_ndimage_laplace[1], *, axes=_FD_F_ndimage_laplace[2], device=_FD_F_ndimage_laplace[3]):
     """Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line
     filter [1, -2, 1].
 
@@ -27819,8 +27877,10 @@ def laplace(input, output=_FD_F_ndimage_laplace[0], mode=_FD_F_ndimage_laplace[1
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
-    output : None or array, default=None
-        Only None: the result is a new array.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27841,13 +27901,13 @@ def laplace(input, output=_FD_F_ndimage_laplace[0], mode=_FD_F_ndimage_laplace[1
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_laplace, (('input', input),), (('output', output, _FD_F_ndimage_laplace[0]), ('mode', mode, _FD_F_ndimage_laplace[1]), ('cval', cval, _FD_F_ndimage_laplace[2]), ('axes', axes, _FD_F_ndimage_laplace[3]), ('device', device, _FD_F_ndimage_laplace[4])))
+    return _function_call(_F_ndimage_laplace, (('input', input), ('output', output)), (('mode', mode, _FD_F_ndimage_laplace[0]), ('cval', cval, _FD_F_ndimage_laplace[1]), ('axes', axes, _FD_F_ndimage_laplace[2]), ('device', device, _FD_F_ndimage_laplace[3])))
 
-_F_ndimage_gaussian_laplace = _Function('ndimage.gaussian_laplace', {'output': 'None|array'})
-_FD_F_ndimage_gaussian_laplace = (None, 'reflect', 0.0, None, 4.0, None, None)
+_F_ndimage_gaussian_laplace = _Function('ndimage.gaussian_laplace', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_gaussian_laplace = ('reflect', 0.0, None, 4.0, None, None)
 
 
-def gaussian_laplace(input, sigma, output=_FD_F_ndimage_gaussian_laplace[0], mode=_FD_F_ndimage_gaussian_laplace[1], cval=_FD_F_ndimage_gaussian_laplace[2], *, axes=_FD_F_ndimage_gaussian_laplace[3], truncate=_FD_F_ndimage_gaussian_laplace[4], radius=_FD_F_ndimage_gaussian_laplace[5], device=_FD_F_ndimage_gaussian_laplace[6]):
+def gaussian_laplace(input, sigma, output=None, mode=_FD_F_ndimage_gaussian_laplace[0], cval=_FD_F_ndimage_gaussian_laplace[1], *, axes=_FD_F_ndimage_gaussian_laplace[2], truncate=_FD_F_ndimage_gaussian_laplace[3], radius=_FD_F_ndimage_gaussian_laplace[4], device=_FD_F_ndimage_gaussian_laplace[5]):
     """Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes
     of gaussian_filter with order 2 on that axis.
 
@@ -27856,10 +27916,12 @@ def gaussian_laplace(input, sigma, output=_FD_F_ndimage_gaussian_laplace[0], mod
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27885,13 +27947,13 @@ def gaussian_laplace(input, sigma, output=_FD_F_ndimage_gaussian_laplace[0], mod
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_gaussian_laplace, (('input', input),), (('sigma', sigma, _REQUIRED), ('output', output, _FD_F_ndimage_gaussian_laplace[0]), ('mode', mode, _FD_F_ndimage_gaussian_laplace[1]), ('cval', cval, _FD_F_ndimage_gaussian_laplace[2]), ('axes', axes, _FD_F_ndimage_gaussian_laplace[3]), ('truncate', truncate, _FD_F_ndimage_gaussian_laplace[4]), ('radius', radius, _FD_F_ndimage_gaussian_laplace[5]), ('device', device, _FD_F_ndimage_gaussian_laplace[6])))
+    return _function_call(_F_ndimage_gaussian_laplace, (('input', input), ('output', output)), (('sigma', sigma, _REQUIRED), ('mode', mode, _FD_F_ndimage_gaussian_laplace[0]), ('cval', cval, _FD_F_ndimage_gaussian_laplace[1]), ('axes', axes, _FD_F_ndimage_gaussian_laplace[2]), ('truncate', truncate, _FD_F_ndimage_gaussian_laplace[3]), ('radius', radius, _FD_F_ndimage_gaussian_laplace[4]), ('device', device, _FD_F_ndimage_gaussian_laplace[5])))
 
-_F_ndimage_generic_gradient_magnitude = _Function('ndimage.generic_gradient_magnitude', {'output': 'None|array'})
-_FD_F_ndimage_generic_gradient_magnitude = (None, 'reflect', 0.0, None, None)
+_F_ndimage_generic_gradient_magnitude = _Function('ndimage.generic_gradient_magnitude', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_generic_gradient_magnitude = ('reflect', 0.0, None, None)
 
 
-def generic_gradient_magnitude(input, derivative, output=_FD_F_ndimage_generic_gradient_magnitude[0], mode=_FD_F_ndimage_generic_gradient_magnitude[1], cval=_FD_F_ndimage_generic_gradient_magnitude[2], *, axes=_FD_F_ndimage_generic_gradient_magnitude[3], device=_FD_F_ndimage_generic_gradient_magnitude[4]):
+def generic_gradient_magnitude(input, derivative, output=None, mode=_FD_F_ndimage_generic_gradient_magnitude[0], cval=_FD_F_ndimage_generic_gradient_magnitude[1], *, axes=_FD_F_ndimage_generic_gradient_magnitude[2], device=_FD_F_ndimage_generic_gradient_magnitude[3]):
     """Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the
     sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where
     scipy takes a function.
@@ -27901,10 +27963,12 @@ def generic_gradient_magnitude(input, derivative, output=_FD_F_ndimage_generic_g
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     derivative : str
         The derivative along an axis: 'sobel' or 'prewitt'.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27925,13 +27989,13 @@ def generic_gradient_magnitude(input, derivative, output=_FD_F_ndimage_generic_g
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_generic_gradient_magnitude, (('input', input),), (('derivative', derivative, _REQUIRED), ('output', output, _FD_F_ndimage_generic_gradient_magnitude[0]), ('mode', mode, _FD_F_ndimage_generic_gradient_magnitude[1]), ('cval', cval, _FD_F_ndimage_generic_gradient_magnitude[2]), ('axes', axes, _FD_F_ndimage_generic_gradient_magnitude[3]), ('device', device, _FD_F_ndimage_generic_gradient_magnitude[4])))
+    return _function_call(_F_ndimage_generic_gradient_magnitude, (('input', input), ('output', output)), (('derivative', derivative, _REQUIRED), ('mode', mode, _FD_F_ndimage_generic_gradient_magnitude[0]), ('cval', cval, _FD_F_ndimage_generic_gradient_magnitude[1]), ('axes', axes, _FD_F_ndimage_generic_gradient_magnitude[2]), ('device', device, _FD_F_ndimage_generic_gradient_magnitude[3])))
 
-_F_ndimage_gaussian_gradient_magnitude = _Function('ndimage.gaussian_gradient_magnitude', {'output': 'None|array'})
-_FD_F_ndimage_gaussian_gradient_magnitude = (None, 'reflect', 0.0, None, 4.0, None, None)
+_F_ndimage_gaussian_gradient_magnitude = _Function('ndimage.gaussian_gradient_magnitude', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_gaussian_gradient_magnitude = ('reflect', 0.0, None, 4.0, None, None)
 
 
-def gaussian_gradient_magnitude(input, sigma, output=_FD_F_ndimage_gaussian_gradient_magnitude[0], mode=_FD_F_ndimage_gaussian_gradient_magnitude[1], cval=_FD_F_ndimage_gaussian_gradient_magnitude[2], *, axes=_FD_F_ndimage_gaussian_gradient_magnitude[3], truncate=_FD_F_ndimage_gaussian_gradient_magnitude[4], radius=_FD_F_ndimage_gaussian_gradient_magnitude[5], device=_FD_F_ndimage_gaussian_gradient_magnitude[6]):
+def gaussian_gradient_magnitude(input, sigma, output=None, mode=_FD_F_ndimage_gaussian_gradient_magnitude[0], cval=_FD_F_ndimage_gaussian_gradient_magnitude[1], *, axes=_FD_F_ndimage_gaussian_gradient_magnitude[2], truncate=_FD_F_ndimage_gaussian_gradient_magnitude[3], radius=_FD_F_ndimage_gaussian_gradient_magnitude[4], device=_FD_F_ndimage_gaussian_gradient_magnitude[5]):
     """Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the
     sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
 
@@ -27940,10 +28004,12 @@ def gaussian_gradient_magnitude(input, sigma, output=_FD_F_ndimage_gaussian_grad
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     sigma : int or float or tuple or list
         The standard deviation of the Gaussian, one value or one for each filtered axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -27969,13 +28035,13 @@ def gaussian_gradient_magnitude(input, sigma, output=_FD_F_ndimage_gaussian_grad
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_gaussian_gradient_magnitude, (('input', input),), (('sigma', sigma, _REQUIRED), ('output', output, _FD_F_ndimage_gaussian_gradient_magnitude[0]), ('mode', mode, _FD_F_ndimage_gaussian_gradient_magnitude[1]), ('cval', cval, _FD_F_ndimage_gaussian_gradient_magnitude[2]), ('axes', axes, _FD_F_ndimage_gaussian_gradient_magnitude[3]), ('truncate', truncate, _FD_F_ndimage_gaussian_gradient_magnitude[4]), ('radius', radius, _FD_F_ndimage_gaussian_gradient_magnitude[5]), ('device', device, _FD_F_ndimage_gaussian_gradient_magnitude[6])))
+    return _function_call(_F_ndimage_gaussian_gradient_magnitude, (('input', input), ('output', output)), (('sigma', sigma, _REQUIRED), ('mode', mode, _FD_F_ndimage_gaussian_gradient_magnitude[0]), ('cval', cval, _FD_F_ndimage_gaussian_gradient_magnitude[1]), ('axes', axes, _FD_F_ndimage_gaussian_gradient_magnitude[2]), ('truncate', truncate, _FD_F_ndimage_gaussian_gradient_magnitude[3]), ('radius', radius, _FD_F_ndimage_gaussian_gradient_magnitude[4]), ('device', device, _FD_F_ndimage_gaussian_gradient_magnitude[5])))
 
-_F_ndimage_minimum_filter1d = _Function('ndimage.minimum_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_minimum_filter1d = (-1, None, 'reflect', 0.0, 0, None)
+_F_ndimage_minimum_filter1d = _Function('ndimage.minimum_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_minimum_filter1d = (-1, 'reflect', 0.0, 0, None)
 
 
-def minimum_filter1d(input, size, axis=_FD_F_ndimage_minimum_filter1d[0], output=_FD_F_ndimage_minimum_filter1d[1], mode=_FD_F_ndimage_minimum_filter1d[2], cval=_FD_F_ndimage_minimum_filter1d[3], origin=_FD_F_ndimage_minimum_filter1d[4], *, device=_FD_F_ndimage_minimum_filter1d[5]):
+def minimum_filter1d(input, size, axis=_FD_F_ndimage_minimum_filter1d[0], output=None, mode=_FD_F_ndimage_minimum_filter1d[1], cval=_FD_F_ndimage_minimum_filter1d[2], origin=_FD_F_ndimage_minimum_filter1d[3], *, device=_FD_F_ndimage_minimum_filter1d[4]):
     """Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4,
     1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
 
@@ -27984,12 +28050,14 @@ def minimum_filter1d(input, size, axis=_FD_F_ndimage_minimum_filter1d[0], output
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int
         The window's length.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28010,13 +28078,13 @@ def minimum_filter1d(input, size, axis=_FD_F_ndimage_minimum_filter1d[0], output
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_minimum_filter1d, (('input', input),), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_minimum_filter1d[0]), ('output', output, _FD_F_ndimage_minimum_filter1d[1]), ('mode', mode, _FD_F_ndimage_minimum_filter1d[2]), ('cval', cval, _FD_F_ndimage_minimum_filter1d[3]), ('origin', origin, _FD_F_ndimage_minimum_filter1d[4]), ('device', device, _FD_F_ndimage_minimum_filter1d[5])))
+    return _function_call(_F_ndimage_minimum_filter1d, (('input', input), ('output', output)), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_minimum_filter1d[0]), ('mode', mode, _FD_F_ndimage_minimum_filter1d[1]), ('cval', cval, _FD_F_ndimage_minimum_filter1d[2]), ('origin', origin, _FD_F_ndimage_minimum_filter1d[3]), ('device', device, _FD_F_ndimage_minimum_filter1d[4])))
 
-_F_ndimage_maximum_filter1d = _Function('ndimage.maximum_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_maximum_filter1d = (-1, None, 'reflect', 0.0, 0, None)
+_F_ndimage_maximum_filter1d = _Function('ndimage.maximum_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_maximum_filter1d = (-1, 'reflect', 0.0, 0, None)
 
 
-def maximum_filter1d(input, size, axis=_FD_F_ndimage_maximum_filter1d[0], output=_FD_F_ndimage_maximum_filter1d[1], mode=_FD_F_ndimage_maximum_filter1d[2], cval=_FD_F_ndimage_maximum_filter1d[3], origin=_FD_F_ndimage_maximum_filter1d[4], *, device=_FD_F_ndimage_maximum_filter1d[5]):
+def maximum_filter1d(input, size, axis=_FD_F_ndimage_maximum_filter1d[0], output=None, mode=_FD_F_ndimage_maximum_filter1d[1], cval=_FD_F_ndimage_maximum_filter1d[2], origin=_FD_F_ndimage_maximum_filter1d[3], *, device=_FD_F_ndimage_maximum_filter1d[4]):
     """Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4,
     1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
 
@@ -28025,12 +28093,14 @@ def maximum_filter1d(input, size, axis=_FD_F_ndimage_maximum_filter1d[0], output
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the
         minimum, maximum, rank and grey morphology filters refuse it.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int
         The window's length.
     axis : int, default=-1
         The axis to filter along.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28051,13 +28121,13 @@ def maximum_filter1d(input, size, axis=_FD_F_ndimage_maximum_filter1d[0], output
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_maximum_filter1d, (('input', input),), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_maximum_filter1d[0]), ('output', output, _FD_F_ndimage_maximum_filter1d[1]), ('mode', mode, _FD_F_ndimage_maximum_filter1d[2]), ('cval', cval, _FD_F_ndimage_maximum_filter1d[3]), ('origin', origin, _FD_F_ndimage_maximum_filter1d[4]), ('device', device, _FD_F_ndimage_maximum_filter1d[5])))
+    return _function_call(_F_ndimage_maximum_filter1d, (('input', input), ('output', output)), (('size', size, _REQUIRED), ('axis', axis, _FD_F_ndimage_maximum_filter1d[0]), ('mode', mode, _FD_F_ndimage_maximum_filter1d[1]), ('cval', cval, _FD_F_ndimage_maximum_filter1d[2]), ('origin', origin, _FD_F_ndimage_maximum_filter1d[3]), ('device', device, _FD_F_ndimage_maximum_filter1d[4])))
 
-_F_ndimage_minimum_filter = _Function('ndimage.minimum_filter', {'output': 'None|array'})
-_FD_F_ndimage_minimum_filter = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_minimum_filter = _Function('ndimage.minimum_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_minimum_filter = (None, 'reflect', 0.0, 0, None, None)
 
 
-def minimum_filter(input, size=_FD_F_ndimage_minimum_filter[0], footprint=None, output=_FD_F_ndimage_minimum_filter[1], mode=_FD_F_ndimage_minimum_filter[2], cval=_FD_F_ndimage_minimum_filter[3], origin=_FD_F_ndimage_minimum_filter[4], *, axes=_FD_F_ndimage_minimum_filter[5], device=_FD_F_ndimage_minimum_filter[6]):
+def minimum_filter(input, size=_FD_F_ndimage_minimum_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_minimum_filter[1], cval=_FD_F_ndimage_minimum_filter[2], origin=_FD_F_ndimage_minimum_filter[3], *, axes=_FD_F_ndimage_minimum_filter[4], device=_FD_F_ndimage_minimum_filter[5]):
     """Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by
     its size or its footprint.
 
@@ -28069,10 +28139,12 @@ def minimum_filter(input, size=_FD_F_ndimage_minimum_filter[0], footprint=None, 
     footprint : array (F32), optional
         The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give
         size or footprint; with both, size is ignored.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28096,13 +28168,13 @@ def minimum_filter(input, size=_FD_F_ndimage_minimum_filter[0], footprint=None, 
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_minimum_filter, (('input', input), ('footprint', footprint)), (('size', size, _FD_F_ndimage_minimum_filter[0]), ('output', output, _FD_F_ndimage_minimum_filter[1]), ('mode', mode, _FD_F_ndimage_minimum_filter[2]), ('cval', cval, _FD_F_ndimage_minimum_filter[3]), ('origin', origin, _FD_F_ndimage_minimum_filter[4]), ('axes', axes, _FD_F_ndimage_minimum_filter[5]), ('device', device, _FD_F_ndimage_minimum_filter[6])))
+    return _function_call(_F_ndimage_minimum_filter, (('input', input), ('footprint', footprint), ('output', output)), (('size', size, _FD_F_ndimage_minimum_filter[0]), ('mode', mode, _FD_F_ndimage_minimum_filter[1]), ('cval', cval, _FD_F_ndimage_minimum_filter[2]), ('origin', origin, _FD_F_ndimage_minimum_filter[3]), ('axes', axes, _FD_F_ndimage_minimum_filter[4]), ('device', device, _FD_F_ndimage_minimum_filter[5])))
 
-_F_ndimage_maximum_filter = _Function('ndimage.maximum_filter', {'output': 'None|array'})
-_FD_F_ndimage_maximum_filter = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_maximum_filter = _Function('ndimage.maximum_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_maximum_filter = (None, 'reflect', 0.0, 0, None, None)
 
 
-def maximum_filter(input, size=_FD_F_ndimage_maximum_filter[0], footprint=None, output=_FD_F_ndimage_maximum_filter[1], mode=_FD_F_ndimage_maximum_filter[2], cval=_FD_F_ndimage_maximum_filter[3], origin=_FD_F_ndimage_maximum_filter[4], *, axes=_FD_F_ndimage_maximum_filter[5], device=_FD_F_ndimage_maximum_filter[6]):
+def maximum_filter(input, size=_FD_F_ndimage_maximum_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_maximum_filter[1], cval=_FD_F_ndimage_maximum_filter[2], origin=_FD_F_ndimage_maximum_filter[3], *, axes=_FD_F_ndimage_maximum_filter[4], device=_FD_F_ndimage_maximum_filter[5]):
     """Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its
     size or its footprint.
 
@@ -28114,10 +28186,12 @@ def maximum_filter(input, size=_FD_F_ndimage_maximum_filter[0], footprint=None, 
     footprint : array (F32), optional
         The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give
         size or footprint; with both, size is ignored.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28141,13 +28215,13 @@ def maximum_filter(input, size=_FD_F_ndimage_maximum_filter[0], footprint=None, 
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_maximum_filter, (('input', input), ('footprint', footprint)), (('size', size, _FD_F_ndimage_maximum_filter[0]), ('output', output, _FD_F_ndimage_maximum_filter[1]), ('mode', mode, _FD_F_ndimage_maximum_filter[2]), ('cval', cval, _FD_F_ndimage_maximum_filter[3]), ('origin', origin, _FD_F_ndimage_maximum_filter[4]), ('axes', axes, _FD_F_ndimage_maximum_filter[5]), ('device', device, _FD_F_ndimage_maximum_filter[6])))
+    return _function_call(_F_ndimage_maximum_filter, (('input', input), ('footprint', footprint), ('output', output)), (('size', size, _FD_F_ndimage_maximum_filter[0]), ('mode', mode, _FD_F_ndimage_maximum_filter[1]), ('cval', cval, _FD_F_ndimage_maximum_filter[2]), ('origin', origin, _FD_F_ndimage_maximum_filter[3]), ('axes', axes, _FD_F_ndimage_maximum_filter[4]), ('device', device, _FD_F_ndimage_maximum_filter[5])))
 
-_F_ndimage_rank_filter = _Function('ndimage.rank_filter', {'output': 'None|array'})
-_FD_F_ndimage_rank_filter = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_rank_filter = _Function('ndimage.rank_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_rank_filter = (None, 'reflect', 0.0, 0, None, None)
 
 
-def rank_filter(input, rank, size=_FD_F_ndimage_rank_filter[0], footprint=None, output=_FD_F_ndimage_rank_filter[1], mode=_FD_F_ndimage_rank_filter[2], cval=_FD_F_ndimage_rank_filter[3], origin=_FD_F_ndimage_rank_filter[4], *, axes=_FD_F_ndimage_rank_filter[5], device=_FD_F_ndimage_rank_filter[6]):
+def rank_filter(input, rank, size=_FD_F_ndimage_rank_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_rank_filter[1], cval=_FD_F_ndimage_rank_filter[2], origin=_FD_F_ndimage_rank_filter[3], *, axes=_FD_F_ndimage_rank_filter[4], device=_FD_F_ndimage_rank_filter[5]):
     """Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's
     sorted elements.
 
@@ -28159,12 +28233,14 @@ def rank_filter(input, rank, size=_FD_F_ndimage_rank_filter[0], footprint=None, 
     footprint : array (F32), optional
         The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give
         size or footprint; with both, size is ignored.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     rank : int
         The rank, 0 for the smallest; a negative one counts from the largest (-1).
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28188,13 +28264,13 @@ def rank_filter(input, rank, size=_FD_F_ndimage_rank_filter[0], footprint=None, 
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_rank_filter, (('input', input), ('footprint', footprint)), (('rank', rank, _REQUIRED), ('size', size, _FD_F_ndimage_rank_filter[0]), ('output', output, _FD_F_ndimage_rank_filter[1]), ('mode', mode, _FD_F_ndimage_rank_filter[2]), ('cval', cval, _FD_F_ndimage_rank_filter[3]), ('origin', origin, _FD_F_ndimage_rank_filter[4]), ('axes', axes, _FD_F_ndimage_rank_filter[5]), ('device', device, _FD_F_ndimage_rank_filter[6])))
+    return _function_call(_F_ndimage_rank_filter, (('input', input), ('footprint', footprint), ('output', output)), (('rank', rank, _REQUIRED), ('size', size, _FD_F_ndimage_rank_filter[0]), ('mode', mode, _FD_F_ndimage_rank_filter[1]), ('cval', cval, _FD_F_ndimage_rank_filter[2]), ('origin', origin, _FD_F_ndimage_rank_filter[3]), ('axes', axes, _FD_F_ndimage_rank_filter[4]), ('device', device, _FD_F_ndimage_rank_filter[5])))
 
-_F_ndimage_median_filter = _Function('ndimage.median_filter', {'output': 'None|array'})
-_FD_F_ndimage_median_filter = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_median_filter = _Function('ndimage.median_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_median_filter = (None, 'reflect', 0.0, 0, None, None)
 
 
-def median_filter(input, size=_FD_F_ndimage_median_filter[0], footprint=None, output=_FD_F_ndimage_median_filter[1], mode=_FD_F_ndimage_median_filter[2], cval=_FD_F_ndimage_median_filter[3], origin=_FD_F_ndimage_median_filter[4], *, axes=_FD_F_ndimage_median_filter[5], device=_FD_F_ndimage_median_filter[6]):
+def median_filter(input, size=_FD_F_ndimage_median_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_median_filter[1], cval=_FD_F_ndimage_median_filter[2], origin=_FD_F_ndimage_median_filter[3], *, axes=_FD_F_ndimage_median_filter[4], device=_FD_F_ndimage_median_filter[5]):
     """Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n
     elements.
 
@@ -28206,10 +28282,12 @@ def median_filter(input, size=_FD_F_ndimage_median_filter[0], footprint=None, ou
     footprint : array (F32), optional
         The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give
         size or footprint; with both, size is ignored.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28233,13 +28311,13 @@ def median_filter(input, size=_FD_F_ndimage_median_filter[0], footprint=None, ou
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_median_filter, (('input', input), ('footprint', footprint)), (('size', size, _FD_F_ndimage_median_filter[0]), ('output', output, _FD_F_ndimage_median_filter[1]), ('mode', mode, _FD_F_ndimage_median_filter[2]), ('cval', cval, _FD_F_ndimage_median_filter[3]), ('origin', origin, _FD_F_ndimage_median_filter[4]), ('axes', axes, _FD_F_ndimage_median_filter[5]), ('device', device, _FD_F_ndimage_median_filter[6])))
+    return _function_call(_F_ndimage_median_filter, (('input', input), ('footprint', footprint), ('output', output)), (('size', size, _FD_F_ndimage_median_filter[0]), ('mode', mode, _FD_F_ndimage_median_filter[1]), ('cval', cval, _FD_F_ndimage_median_filter[2]), ('origin', origin, _FD_F_ndimage_median_filter[3]), ('axes', axes, _FD_F_ndimage_median_filter[4]), ('device', device, _FD_F_ndimage_median_filter[5])))
 
-_F_ndimage_percentile_filter = _Function('ndimage.percentile_filter', {'output': 'None|array'})
-_FD_F_ndimage_percentile_filter = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_percentile_filter = _Function('ndimage.percentile_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_percentile_filter = (None, 'reflect', 0.0, 0, None, None)
 
 
-def percentile_filter(input, percentile, size=_FD_F_ndimage_percentile_filter[0], footprint=None, output=_FD_F_ndimage_percentile_filter[1], mode=_FD_F_ndimage_percentile_filter[2], cval=_FD_F_ndimage_percentile_filter[3], origin=_FD_F_ndimage_percentile_filter[4], *, axes=_FD_F_ndimage_percentile_filter[5], device=_FD_F_ndimage_percentile_filter[6]):
+def percentile_filter(input, percentile, size=_FD_F_ndimage_percentile_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_percentile_filter[1], cval=_FD_F_ndimage_percentile_filter[2], origin=_FD_F_ndimage_percentile_filter[3], *, axes=_FD_F_ndimage_percentile_filter[4], device=_FD_F_ndimage_percentile_filter[5]):
     """Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile /
     100) among each window's n elements (the largest for 100).
 
@@ -28251,12 +28329,14 @@ def percentile_filter(input, percentile, size=_FD_F_ndimage_percentile_filter[0]
     footprint : array (F32), optional
         The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give
         size or footprint; with both, size is ignored.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     percentile : int or float
         The percentile, 0 to 100; a negative one counts from 100 (-20 is 80).
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28280,13 +28360,13 @@ def percentile_filter(input, percentile, size=_FD_F_ndimage_percentile_filter[0]
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_percentile_filter, (('input', input), ('footprint', footprint)), (('percentile', percentile, _REQUIRED), ('size', size, _FD_F_ndimage_percentile_filter[0]), ('output', output, _FD_F_ndimage_percentile_filter[1]), ('mode', mode, _FD_F_ndimage_percentile_filter[2]), ('cval', cval, _FD_F_ndimage_percentile_filter[3]), ('origin', origin, _FD_F_ndimage_percentile_filter[4]), ('axes', axes, _FD_F_ndimage_percentile_filter[5]), ('device', device, _FD_F_ndimage_percentile_filter[6])))
+    return _function_call(_F_ndimage_percentile_filter, (('input', input), ('footprint', footprint), ('output', output)), (('percentile', percentile, _REQUIRED), ('size', size, _FD_F_ndimage_percentile_filter[0]), ('mode', mode, _FD_F_ndimage_percentile_filter[1]), ('cval', cval, _FD_F_ndimage_percentile_filter[2]), ('origin', origin, _FD_F_ndimage_percentile_filter[3]), ('axes', axes, _FD_F_ndimage_percentile_filter[4]), ('device', device, _FD_F_ndimage_percentile_filter[5])))
 
-_F_ndimage_grey_erosion = _Function('ndimage.grey_erosion', {'output': 'None|array'})
-_FD_F_ndimage_grey_erosion = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_grey_erosion = _Function('ndimage.grey_erosion', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_grey_erosion = (None, 'reflect', 0.0, 0, None, None)
 
 
-def grey_erosion(input, size=_FD_F_ndimage_grey_erosion[0], footprint=None, structure=None, output=_FD_F_ndimage_grey_erosion[1], mode=_FD_F_ndimage_grey_erosion[2], cval=_FD_F_ndimage_grey_erosion[3], origin=_FD_F_ndimage_grey_erosion[4], *, axes=_FD_F_ndimage_grey_erosion[5], device=_FD_F_ndimage_grey_erosion[6]):
+def grey_erosion(input, size=_FD_F_ndimage_grey_erosion[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_grey_erosion[1], cval=_FD_F_ndimage_grey_erosion[2], origin=_FD_F_ndimage_grey_erosion[3], *, axes=_FD_F_ndimage_grey_erosion[4], device=_FD_F_ndimage_grey_erosion[5]):
     """Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values
     where one is given.
 
@@ -28300,10 +28380,12 @@ def grey_erosion(input, size=_FD_F_ndimage_grey_erosion[0], footprint=None, stru
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28327,13 +28409,13 @@ def grey_erosion(input, size=_FD_F_ndimage_grey_erosion[0], footprint=None, stru
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_grey_erosion, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_grey_erosion[0]), ('output', output, _FD_F_ndimage_grey_erosion[1]), ('mode', mode, _FD_F_ndimage_grey_erosion[2]), ('cval', cval, _FD_F_ndimage_grey_erosion[3]), ('origin', origin, _FD_F_ndimage_grey_erosion[4]), ('axes', axes, _FD_F_ndimage_grey_erosion[5]), ('device', device, _FD_F_ndimage_grey_erosion[6])))
+    return _function_call(_F_ndimage_grey_erosion, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_grey_erosion[0]), ('mode', mode, _FD_F_ndimage_grey_erosion[1]), ('cval', cval, _FD_F_ndimage_grey_erosion[2]), ('origin', origin, _FD_F_ndimage_grey_erosion[3]), ('axes', axes, _FD_F_ndimage_grey_erosion[4]), ('device', device, _FD_F_ndimage_grey_erosion[5])))
 
-_F_ndimage_grey_dilation = _Function('ndimage.grey_dilation', {'output': 'None|array'})
-_FD_F_ndimage_grey_dilation = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_grey_dilation = _Function('ndimage.grey_dilation', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_grey_dilation = (None, 'reflect', 0.0, 0, None, None)
 
 
-def grey_dilation(input, size=_FD_F_ndimage_grey_dilation[0], footprint=None, structure=None, output=_FD_F_ndimage_grey_dilation[1], mode=_FD_F_ndimage_grey_dilation[2], cval=_FD_F_ndimage_grey_dilation[3], origin=_FD_F_ndimage_grey_dilation[4], *, axes=_FD_F_ndimage_grey_dilation[5], device=_FD_F_ndimage_grey_dilation[6]):
+def grey_dilation(input, size=_FD_F_ndimage_grey_dilation[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_grey_dilation[1], cval=_FD_F_ndimage_grey_dilation[2], origin=_FD_F_ndimage_grey_dilation[3], *, axes=_FD_F_ndimage_grey_dilation[4], device=_FD_F_ndimage_grey_dilation[5]):
     """Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's
     values where one is given, the window reversed on every axis.
 
@@ -28347,10 +28429,12 @@ def grey_dilation(input, size=_FD_F_ndimage_grey_dilation[0], footprint=None, st
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28374,13 +28458,13 @@ def grey_dilation(input, size=_FD_F_ndimage_grey_dilation[0], footprint=None, st
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_grey_dilation, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_grey_dilation[0]), ('output', output, _FD_F_ndimage_grey_dilation[1]), ('mode', mode, _FD_F_ndimage_grey_dilation[2]), ('cval', cval, _FD_F_ndimage_grey_dilation[3]), ('origin', origin, _FD_F_ndimage_grey_dilation[4]), ('axes', axes, _FD_F_ndimage_grey_dilation[5]), ('device', device, _FD_F_ndimage_grey_dilation[6])))
+    return _function_call(_F_ndimage_grey_dilation, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_grey_dilation[0]), ('mode', mode, _FD_F_ndimage_grey_dilation[1]), ('cval', cval, _FD_F_ndimage_grey_dilation[2]), ('origin', origin, _FD_F_ndimage_grey_dilation[3]), ('axes', axes, _FD_F_ndimage_grey_dilation[4]), ('device', device, _FD_F_ndimage_grey_dilation[5])))
 
-_F_ndimage_grey_opening = _Function('ndimage.grey_opening', {'output': 'None|array'})
-_FD_F_ndimage_grey_opening = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_grey_opening = _Function('ndimage.grey_opening', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_grey_opening = (None, 'reflect', 0.0, 0, None, None)
 
 
-def grey_opening(input, size=_FD_F_ndimage_grey_opening[0], footprint=None, structure=None, output=_FD_F_ndimage_grey_opening[1], mode=_FD_F_ndimage_grey_opening[2], cval=_FD_F_ndimage_grey_opening[3], origin=_FD_F_ndimage_grey_opening[4], *, axes=_FD_F_ndimage_grey_opening[5], device=_FD_F_ndimage_grey_opening[6]):
+def grey_opening(input, size=_FD_F_ndimage_grey_opening[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_grey_opening[1], cval=_FD_F_ndimage_grey_opening[2], origin=_FD_F_ndimage_grey_opening[3], *, axes=_FD_F_ndimage_grey_opening[4], device=_FD_F_ndimage_grey_opening[5]):
     """Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
 
     Parameters
@@ -28393,10 +28477,12 @@ def grey_opening(input, size=_FD_F_ndimage_grey_opening[0], footprint=None, stru
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28420,13 +28506,13 @@ def grey_opening(input, size=_FD_F_ndimage_grey_opening[0], footprint=None, stru
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_grey_opening, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_grey_opening[0]), ('output', output, _FD_F_ndimage_grey_opening[1]), ('mode', mode, _FD_F_ndimage_grey_opening[2]), ('cval', cval, _FD_F_ndimage_grey_opening[3]), ('origin', origin, _FD_F_ndimage_grey_opening[4]), ('axes', axes, _FD_F_ndimage_grey_opening[5]), ('device', device, _FD_F_ndimage_grey_opening[6])))
+    return _function_call(_F_ndimage_grey_opening, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_grey_opening[0]), ('mode', mode, _FD_F_ndimage_grey_opening[1]), ('cval', cval, _FD_F_ndimage_grey_opening[2]), ('origin', origin, _FD_F_ndimage_grey_opening[3]), ('axes', axes, _FD_F_ndimage_grey_opening[4]), ('device', device, _FD_F_ndimage_grey_opening[5])))
 
-_F_ndimage_grey_closing = _Function('ndimage.grey_closing', {'output': 'None|array'})
-_FD_F_ndimage_grey_closing = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_grey_closing = _Function('ndimage.grey_closing', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_grey_closing = (None, 'reflect', 0.0, 0, None, None)
 
 
-def grey_closing(input, size=_FD_F_ndimage_grey_closing[0], footprint=None, structure=None, output=_FD_F_ndimage_grey_closing[1], mode=_FD_F_ndimage_grey_closing[2], cval=_FD_F_ndimage_grey_closing[3], origin=_FD_F_ndimage_grey_closing[4], *, axes=_FD_F_ndimage_grey_closing[5], device=_FD_F_ndimage_grey_closing[6]):
+def grey_closing(input, size=_FD_F_ndimage_grey_closing[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_grey_closing[1], cval=_FD_F_ndimage_grey_closing[2], origin=_FD_F_ndimage_grey_closing[3], *, axes=_FD_F_ndimage_grey_closing[4], device=_FD_F_ndimage_grey_closing[5]):
     """Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
 
     Parameters
@@ -28439,10 +28525,12 @@ def grey_closing(input, size=_FD_F_ndimage_grey_closing[0], footprint=None, stru
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28466,13 +28554,13 @@ def grey_closing(input, size=_FD_F_ndimage_grey_closing[0], footprint=None, stru
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_grey_closing, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_grey_closing[0]), ('output', output, _FD_F_ndimage_grey_closing[1]), ('mode', mode, _FD_F_ndimage_grey_closing[2]), ('cval', cval, _FD_F_ndimage_grey_closing[3]), ('origin', origin, _FD_F_ndimage_grey_closing[4]), ('axes', axes, _FD_F_ndimage_grey_closing[5]), ('device', device, _FD_F_ndimage_grey_closing[6])))
+    return _function_call(_F_ndimage_grey_closing, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_grey_closing[0]), ('mode', mode, _FD_F_ndimage_grey_closing[1]), ('cval', cval, _FD_F_ndimage_grey_closing[2]), ('origin', origin, _FD_F_ndimage_grey_closing[3]), ('axes', axes, _FD_F_ndimage_grey_closing[4]), ('device', device, _FD_F_ndimage_grey_closing[5])))
 
-_F_ndimage_morphological_gradient = _Function('ndimage.morphological_gradient', {'output': 'None|array'})
-_FD_F_ndimage_morphological_gradient = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_morphological_gradient = _Function('ndimage.morphological_gradient', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_morphological_gradient = (None, 'reflect', 0.0, 0, None, None)
 
 
-def morphological_gradient(input, size=_FD_F_ndimage_morphological_gradient[0], footprint=None, structure=None, output=_FD_F_ndimage_morphological_gradient[1], mode=_FD_F_ndimage_morphological_gradient[2], cval=_FD_F_ndimage_morphological_gradient[3], origin=_FD_F_ndimage_morphological_gradient[4], *, axes=_FD_F_ndimage_morphological_gradient[5], device=_FD_F_ndimage_morphological_gradient[6]):
+def morphological_gradient(input, size=_FD_F_ndimage_morphological_gradient[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_morphological_gradient[1], cval=_FD_F_ndimage_morphological_gradient[2], origin=_FD_F_ndimage_morphological_gradient[3], *, axes=_FD_F_ndimage_morphological_gradient[4], device=_FD_F_ndimage_morphological_gradient[5]):
     """Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
 
     Parameters
@@ -28485,10 +28573,12 @@ def morphological_gradient(input, size=_FD_F_ndimage_morphological_gradient[0], 
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28512,13 +28602,13 @@ def morphological_gradient(input, size=_FD_F_ndimage_morphological_gradient[0], 
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_morphological_gradient, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_morphological_gradient[0]), ('output', output, _FD_F_ndimage_morphological_gradient[1]), ('mode', mode, _FD_F_ndimage_morphological_gradient[2]), ('cval', cval, _FD_F_ndimage_morphological_gradient[3]), ('origin', origin, _FD_F_ndimage_morphological_gradient[4]), ('axes', axes, _FD_F_ndimage_morphological_gradient[5]), ('device', device, _FD_F_ndimage_morphological_gradient[6])))
+    return _function_call(_F_ndimage_morphological_gradient, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_morphological_gradient[0]), ('mode', mode, _FD_F_ndimage_morphological_gradient[1]), ('cval', cval, _FD_F_ndimage_morphological_gradient[2]), ('origin', origin, _FD_F_ndimage_morphological_gradient[3]), ('axes', axes, _FD_F_ndimage_morphological_gradient[4]), ('device', device, _FD_F_ndimage_morphological_gradient[5])))
 
-_F_ndimage_morphological_laplace = _Function('ndimage.morphological_laplace', {'output': 'None|array'})
-_FD_F_ndimage_morphological_laplace = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_morphological_laplace = _Function('ndimage.morphological_laplace', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_morphological_laplace = (None, 'reflect', 0.0, 0, None, None)
 
 
-def morphological_laplace(input, size=_FD_F_ndimage_morphological_laplace[0], footprint=None, structure=None, output=_FD_F_ndimage_morphological_laplace[1], mode=_FD_F_ndimage_morphological_laplace[2], cval=_FD_F_ndimage_morphological_laplace[3], origin=_FD_F_ndimage_morphological_laplace[4], *, axes=_FD_F_ndimage_morphological_laplace[5], device=_FD_F_ndimage_morphological_laplace[6]):
+def morphological_laplace(input, size=_FD_F_ndimage_morphological_laplace[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_morphological_laplace[1], cval=_FD_F_ndimage_morphological_laplace[2], origin=_FD_F_ndimage_morphological_laplace[3], *, axes=_FD_F_ndimage_morphological_laplace[4], device=_FD_F_ndimage_morphological_laplace[5]):
     """Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion,
     less twice the input.
 
@@ -28532,10 +28622,12 @@ def morphological_laplace(input, size=_FD_F_ndimage_morphological_laplace[0], fo
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28559,13 +28651,13 @@ def morphological_laplace(input, size=_FD_F_ndimage_morphological_laplace[0], fo
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_morphological_laplace, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_morphological_laplace[0]), ('output', output, _FD_F_ndimage_morphological_laplace[1]), ('mode', mode, _FD_F_ndimage_morphological_laplace[2]), ('cval', cval, _FD_F_ndimage_morphological_laplace[3]), ('origin', origin, _FD_F_ndimage_morphological_laplace[4]), ('axes', axes, _FD_F_ndimage_morphological_laplace[5]), ('device', device, _FD_F_ndimage_morphological_laplace[6])))
+    return _function_call(_F_ndimage_morphological_laplace, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_morphological_laplace[0]), ('mode', mode, _FD_F_ndimage_morphological_laplace[1]), ('cval', cval, _FD_F_ndimage_morphological_laplace[2]), ('origin', origin, _FD_F_ndimage_morphological_laplace[3]), ('axes', axes, _FD_F_ndimage_morphological_laplace[4]), ('device', device, _FD_F_ndimage_morphological_laplace[5])))
 
-_F_ndimage_white_tophat = _Function('ndimage.white_tophat', {'output': 'None|array'})
-_FD_F_ndimage_white_tophat = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_white_tophat = _Function('ndimage.white_tophat', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_white_tophat = (None, 'reflect', 0.0, 0, None, None)
 
 
-def white_tophat(input, size=_FD_F_ndimage_white_tophat[0], footprint=None, structure=None, output=_FD_F_ndimage_white_tophat[1], mode=_FD_F_ndimage_white_tophat[2], cval=_FD_F_ndimage_white_tophat[3], origin=_FD_F_ndimage_white_tophat[4], *, axes=_FD_F_ndimage_white_tophat[5], device=_FD_F_ndimage_white_tophat[6]):
+def white_tophat(input, size=_FD_F_ndimage_white_tophat[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_white_tophat[1], cval=_FD_F_ndimage_white_tophat[2], origin=_FD_F_ndimage_white_tophat[3], *, axes=_FD_F_ndimage_white_tophat[4], device=_FD_F_ndimage_white_tophat[5]):
     """White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details
     smaller than the window.
 
@@ -28579,10 +28671,12 @@ def white_tophat(input, size=_FD_F_ndimage_white_tophat[0], footprint=None, stru
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28606,13 +28700,13 @@ def white_tophat(input, size=_FD_F_ndimage_white_tophat[0], footprint=None, stru
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_white_tophat, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_white_tophat[0]), ('output', output, _FD_F_ndimage_white_tophat[1]), ('mode', mode, _FD_F_ndimage_white_tophat[2]), ('cval', cval, _FD_F_ndimage_white_tophat[3]), ('origin', origin, _FD_F_ndimage_white_tophat[4]), ('axes', axes, _FD_F_ndimage_white_tophat[5]), ('device', device, _FD_F_ndimage_white_tophat[6])))
+    return _function_call(_F_ndimage_white_tophat, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_white_tophat[0]), ('mode', mode, _FD_F_ndimage_white_tophat[1]), ('cval', cval, _FD_F_ndimage_white_tophat[2]), ('origin', origin, _FD_F_ndimage_white_tophat[3]), ('axes', axes, _FD_F_ndimage_white_tophat[4]), ('device', device, _FD_F_ndimage_white_tophat[5])))
 
-_F_ndimage_black_tophat = _Function('ndimage.black_tophat', {'output': 'None|array'})
-_FD_F_ndimage_black_tophat = (None, None, 'reflect', 0.0, 0, None, None)
+_F_ndimage_black_tophat = _Function('ndimage.black_tophat', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_black_tophat = (None, 'reflect', 0.0, 0, None, None)
 
 
-def black_tophat(input, size=_FD_F_ndimage_black_tophat[0], footprint=None, structure=None, output=_FD_F_ndimage_black_tophat[1], mode=_FD_F_ndimage_black_tophat[2], cval=_FD_F_ndimage_black_tophat[3], origin=_FD_F_ndimage_black_tophat[4], *, axes=_FD_F_ndimage_black_tophat[5], device=_FD_F_ndimage_black_tophat[6]):
+def black_tophat(input, size=_FD_F_ndimage_black_tophat[0], footprint=None, structure=None, output=None, mode=_FD_F_ndimage_black_tophat[1], cval=_FD_F_ndimage_black_tophat[2], origin=_FD_F_ndimage_black_tophat[3], *, axes=_FD_F_ndimage_black_tophat[4], device=_FD_F_ndimage_black_tophat[5]):
     """Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details
     smaller than the window.
 
@@ -28626,10 +28720,12 @@ def black_tophat(input, size=_FD_F_ndimage_black_tophat[0], footprint=None, stru
         size or footprint; with both, size is ignored.
     structure : array (F32), optional
         The structuring element's values, added by a dilation and subtracted by an erosion.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     size : int or tuple or list or None, default=None
         The window's length on every filtered axis, or one length for each of them.
-    output : None or array, default=None
-        Only None: the result is a new array.
     mode : str or tuple or list, default='reflect'
         How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
         'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
@@ -28653,13 +28749,13 @@ def black_tophat(input, size=_FD_F_ndimage_black_tophat[0], footprint=None, stru
         The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or
         complex weights complex128 or complex64.
     """
-    return _function_call(_F_ndimage_black_tophat, (('input', input), ('footprint', footprint), ('structure', structure)), (('size', size, _FD_F_ndimage_black_tophat[0]), ('output', output, _FD_F_ndimage_black_tophat[1]), ('mode', mode, _FD_F_ndimage_black_tophat[2]), ('cval', cval, _FD_F_ndimage_black_tophat[3]), ('origin', origin, _FD_F_ndimage_black_tophat[4]), ('axes', axes, _FD_F_ndimage_black_tophat[5]), ('device', device, _FD_F_ndimage_black_tophat[6])))
+    return _function_call(_F_ndimage_black_tophat, (('input', input), ('footprint', footprint), ('structure', structure), ('output', output)), (('size', size, _FD_F_ndimage_black_tophat[0]), ('mode', mode, _FD_F_ndimage_black_tophat[1]), ('cval', cval, _FD_F_ndimage_black_tophat[2]), ('origin', origin, _FD_F_ndimage_black_tophat[3]), ('axes', axes, _FD_F_ndimage_black_tophat[4]), ('device', device, _FD_F_ndimage_black_tophat[5])))
 
-_F_ndimage_fourier_gaussian = _Function('ndimage.fourier_gaussian', {'output': 'None|array'})
-_FD_F_ndimage_fourier_gaussian = (-1, -1, None, None)
+_F_ndimage_fourier_gaussian = _Function('ndimage.fourier_gaussian', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_fourier_gaussian = (-1, -1, None)
 
 
-def fourier_gaussian(input, sigma, n=_FD_F_ndimage_fourier_gaussian[0], axis=_FD_F_ndimage_fourier_gaussian[1], output=_FD_F_ndimage_fourier_gaussian[2], *, device=_FD_F_ndimage_fourier_gaussian[3]):
+def fourier_gaussian(input, sigma, n=_FD_F_ndimage_fourier_gaussian[0], axis=_FD_F_ndimage_fourier_gaussian[1], output=None, *, device=_FD_F_ndimage_fourier_gaussian[2]):
     """Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f
     / n)^2) at frequency f of an axis of length n.
 
@@ -28667,6 +28763,10 @@ def fourier_gaussian(input, sigma, n=_FD_F_ndimage_fourier_gaussian[0], axis=_FD
     ----------
     input : array (F32/C64)
         The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    output : array (F32/F64/C64/C128), optional
+        An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer),
+        and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that
+        dtype.
     sigma : int or float or tuple or list
         The Gaussian's standard deviation, one value or one for each axis.
     n : int, default=-1
@@ -28674,8 +28774,6 @@ def fourier_gaussian(input, sigma, n=_FD_F_ndimage_fourier_gaussian[0], axis=_FD
         axis before the transform.
     axis : int, default=-1
         The axis of the real transform.
-    output : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -28685,13 +28783,13 @@ def fourier_gaussian(input, sigma, n=_FD_F_ndimage_fourier_gaussian[0], axis=_FD
     out : entry
         The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     """
-    return _function_call(_F_ndimage_fourier_gaussian, (('input', input),), (('sigma', sigma, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_gaussian[0]), ('axis', axis, _FD_F_ndimage_fourier_gaussian[1]), ('output', output, _FD_F_ndimage_fourier_gaussian[2]), ('device', device, _FD_F_ndimage_fourier_gaussian[3])))
+    return _function_call(_F_ndimage_fourier_gaussian, (('input', input), ('output', output)), (('sigma', sigma, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_gaussian[0]), ('axis', axis, _FD_F_ndimage_fourier_gaussian[1]), ('device', device, _FD_F_ndimage_fourier_gaussian[2])))
 
-_F_ndimage_fourier_uniform = _Function('ndimage.fourier_uniform', {'output': 'None|array'})
-_FD_F_ndimage_fourier_uniform = (-1, -1, None, None)
+_F_ndimage_fourier_uniform = _Function('ndimage.fourier_uniform', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_fourier_uniform = (-1, -1, None)
 
 
-def fourier_uniform(input, size, n=_FD_F_ndimage_fourier_uniform[0], axis=_FD_F_ndimage_fourier_uniform[1], output=_FD_F_ndimage_fourier_uniform[2], *, device=_FD_F_ndimage_fourier_uniform[3]):
+def fourier_uniform(input, size, n=_FD_F_ndimage_fourier_uniform[0], axis=_FD_F_ndimage_fourier_uniform[1], output=None, *, device=_FD_F_ndimage_fourier_uniform[2]):
     """Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the
     axes of sin(pi size f / n) / (pi size f / n).
 
@@ -28699,6 +28797,10 @@ def fourier_uniform(input, size, n=_FD_F_ndimage_fourier_uniform[0], axis=_FD_F_
     ----------
     input : array (F32/C64)
         The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    output : array (F32/F64/C64/C128), optional
+        An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer),
+        and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that
+        dtype.
     size : int or float or tuple or list
         The filter's size, one value or one for each axis.
     n : int, default=-1
@@ -28706,8 +28808,6 @@ def fourier_uniform(input, size, n=_FD_F_ndimage_fourier_uniform[0], axis=_FD_F_
         axis before the transform.
     axis : int, default=-1
         The axis of the real transform.
-    output : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -28717,13 +28817,13 @@ def fourier_uniform(input, size, n=_FD_F_ndimage_fourier_uniform[0], axis=_FD_F_
     out : entry
         The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     """
-    return _function_call(_F_ndimage_fourier_uniform, (('input', input),), (('size', size, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_uniform[0]), ('axis', axis, _FD_F_ndimage_fourier_uniform[1]), ('output', output, _FD_F_ndimage_fourier_uniform[2]), ('device', device, _FD_F_ndimage_fourier_uniform[3])))
+    return _function_call(_F_ndimage_fourier_uniform, (('input', input), ('output', output)), (('size', size, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_uniform[0]), ('axis', axis, _FD_F_ndimage_fourier_uniform[1]), ('device', device, _FD_F_ndimage_fourier_uniform[2])))
 
-_F_ndimage_fourier_ellipsoid = _Function('ndimage.fourier_ellipsoid', {'output': 'None|array'})
-_FD_F_ndimage_fourier_ellipsoid = (-1, -1, None, None)
+_F_ndimage_fourier_ellipsoid = _Function('ndimage.fourier_ellipsoid', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_fourier_ellipsoid = (-1, -1, None)
 
 
-def fourier_ellipsoid(input, size, n=_FD_F_ndimage_fourier_ellipsoid[0], axis=_FD_F_ndimage_fourier_ellipsoid[1], output=_FD_F_ndimage_fourier_ellipsoid[2], *, device=_FD_F_ndimage_fourier_ellipsoid[3]):
+def fourier_ellipsoid(input, size, n=_FD_F_ndimage_fourier_ellipsoid[0], axis=_FD_F_ndimage_fourier_ellipsoid[1], output=None, *, device=_FD_F_ndimage_fourier_ellipsoid[2]):
     """Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid
     (scipy.ndimage.fourier_ellipsoid).
 
@@ -28731,6 +28831,10 @@ def fourier_ellipsoid(input, size, n=_FD_F_ndimage_fourier_ellipsoid[0], axis=_F
     ----------
     input : array (F32/C64)
         The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    output : array (F32/F64/C64/C128), optional
+        An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer),
+        and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that
+        dtype.
     size : int or float or tuple or list
         The filter's size, one value or one for each axis.
     n : int, default=-1
@@ -28738,8 +28842,6 @@ def fourier_ellipsoid(input, size, n=_FD_F_ndimage_fourier_ellipsoid[0], axis=_F
         axis before the transform.
     axis : int, default=-1
         The axis of the real transform.
-    output : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -28749,13 +28851,13 @@ def fourier_ellipsoid(input, size, n=_FD_F_ndimage_fourier_ellipsoid[0], axis=_F
     out : entry
         The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     """
-    return _function_call(_F_ndimage_fourier_ellipsoid, (('input', input),), (('size', size, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_ellipsoid[0]), ('axis', axis, _FD_F_ndimage_fourier_ellipsoid[1]), ('output', output, _FD_F_ndimage_fourier_ellipsoid[2]), ('device', device, _FD_F_ndimage_fourier_ellipsoid[3])))
+    return _function_call(_F_ndimage_fourier_ellipsoid, (('input', input), ('output', output)), (('size', size, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_ellipsoid[0]), ('axis', axis, _FD_F_ndimage_fourier_ellipsoid[1]), ('device', device, _FD_F_ndimage_fourier_ellipsoid[2])))
 
-_F_ndimage_fourier_shift = _Function('ndimage.fourier_shift', {'output': 'None|array'})
-_FD_F_ndimage_fourier_shift = (-1, -1, None, None)
+_F_ndimage_fourier_shift = _Function('ndimage.fourier_shift', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_fourier_shift = (-1, -1, None)
 
 
-def fourier_shift(input, shift, n=_FD_F_ndimage_fourier_shift[0], axis=_FD_F_ndimage_fourier_shift[1], output=_FD_F_ndimage_fourier_shift[2], *, device=_FD_F_ndimage_fourier_shift[3]):
+def fourier_shift(input, shift, n=_FD_F_ndimage_fourier_shift[0], axis=_FD_F_ndimage_fourier_shift[1], output=None, *, device=_FD_F_ndimage_fourier_shift[2]):
     """Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift /
     n), summed over the axes. The answer is complex64 for a real input too.
 
@@ -28763,6 +28865,10 @@ def fourier_shift(input, shift, n=_FD_F_ndimage_fourier_shift[0], axis=_FD_F_ndi
     ----------
     input : array (F32/C64)
         The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    output : array (F32/F64/C64/C128), optional
+        An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer),
+        and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that
+        dtype.
     shift : int or float or tuple or list
         The shift in elements, one value or one for each axis.
     n : int, default=-1
@@ -28770,8 +28876,6 @@ def fourier_shift(input, shift, n=_FD_F_ndimage_fourier_shift[0], axis=_FD_F_ndi
         axis before the transform.
     axis : int, default=-1
         The axis of the real transform.
-    output : None or array, default=None
-        Only None: the result is a new array.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -28781,13 +28885,13 @@ def fourier_shift(input, shift, n=_FD_F_ndimage_fourier_shift[0], axis=_FD_F_ndi
     out : C64
         The shifted array's transform, complex64, of the input's shape.
     """
-    return _function_call(_F_ndimage_fourier_shift, (('input', input),), (('shift', shift, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_shift[0]), ('axis', axis, _FD_F_ndimage_fourier_shift[1]), ('output', output, _FD_F_ndimage_fourier_shift[2]), ('device', device, _FD_F_ndimage_fourier_shift[3])))
+    return _function_call(_F_ndimage_fourier_shift, (('input', input), ('output', output)), (('shift', shift, _REQUIRED), ('n', n, _FD_F_ndimage_fourier_shift[0]), ('axis', axis, _FD_F_ndimage_fourier_shift[1]), ('device', device, _FD_F_ndimage_fourier_shift[2])))
 
-_F_ndimage_shift = _Function('ndimage.shift', {'output': 'None|array'})
-_FD_F_ndimage_shift = (None, 3, 'constant', 0.0, True, None)
+_F_ndimage_shift = _Function('ndimage.shift', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_shift = (3, 'constant', 0.0, True, None)
 
 
-def shift(input, shift, output=_FD_F_ndimage_shift[0], order=_FD_F_ndimage_shift[1], mode=_FD_F_ndimage_shift[2], cval=_FD_F_ndimage_shift[3], prefilter=_FD_F_ndimage_shift[4], *, device=_FD_F_ndimage_shift[5]):
+def shift(input, shift, output=None, order=_FD_F_ndimage_shift[0], mode=_FD_F_ndimage_shift[1], cval=_FD_F_ndimage_shift[2], prefilter=_FD_F_ndimage_shift[3], *, device=_FD_F_ndimage_shift[4]):
     """Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at
     o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
 
@@ -28796,10 +28900,12 @@ def shift(input, shift, output=_FD_F_ndimage_shift[0], order=_FD_F_ndimage_shift
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part
         alike.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     shift : int or float or tuple or list
         The shift in elements, one value or one for each axis.
-    output : None or array, default=None
-        Only None: the result is a new array.
     order : int, default=3
         Spline order 0 to 5.
     mode : str, default='constant'
@@ -28818,13 +28924,13 @@ def shift(input, shift, output=_FD_F_ndimage_shift[0], order=_FD_F_ndimage_shift
     out : entry
         The shifted array, of the input's shape, in the input's float (or complex) dtype.
     """
-    return _function_call(_F_ndimage_shift, (('input', input),), (('shift', shift, _REQUIRED), ('output', output, _FD_F_ndimage_shift[0]), ('order', order, _FD_F_ndimage_shift[1]), ('mode', mode, _FD_F_ndimage_shift[2]), ('cval', cval, _FD_F_ndimage_shift[3]), ('prefilter', prefilter, _FD_F_ndimage_shift[4]), ('device', device, _FD_F_ndimage_shift[5])))
+    return _function_call(_F_ndimage_shift, (('input', input), ('output', output)), (('shift', shift, _REQUIRED), ('order', order, _FD_F_ndimage_shift[0]), ('mode', mode, _FD_F_ndimage_shift[1]), ('cval', cval, _FD_F_ndimage_shift[2]), ('prefilter', prefilter, _FD_F_ndimage_shift[3]), ('device', device, _FD_F_ndimage_shift[4])))
 
-_F_ndimage_rotate = _Function('ndimage.rotate', {'output': 'None|array'})
-_FD_F_ndimage_rotate = ((1, 0), True, None, 3, 'constant', 0.0, True, None)
+_F_ndimage_rotate = _Function('ndimage.rotate', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_rotate = ((1, 0), True, 3, 'constant', 0.0, True, None)
 
 
-def rotate(input, angle, axes=_FD_F_ndimage_rotate[0], reshape=_FD_F_ndimage_rotate[1], output=_FD_F_ndimage_rotate[2], order=_FD_F_ndimage_rotate[3], mode=_FD_F_ndimage_rotate[4], cval=_FD_F_ndimage_rotate[5], prefilter=_FD_F_ndimage_rotate[6], *, device=_FD_F_ndimage_rotate[7]):
+def rotate(input, angle, axes=_FD_F_ndimage_rotate[0], reshape=_FD_F_ndimage_rotate[1], output=None, order=_FD_F_ndimage_rotate[2], mode=_FD_F_ndimage_rotate[3], cval=_FD_F_ndimage_rotate[4], prefilter=_FD_F_ndimage_rotate[5], *, device=_FD_F_ndimage_rotate[6]):
     """Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of
     a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the
     real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
@@ -28834,14 +28940,16 @@ def rotate(input, angle, axes=_FD_F_ndimage_rotate[0], reshape=_FD_F_ndimage_rot
     input : array (labels/U8/U32/C64/C128)
         The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part
         alike.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
     angle : int or float
         The angle in degrees.
     axes : tuple or list, default=[1, 0]
         The two axes of the plane of rotation.
     reshape : bool, default=True
         True: the result is large enough to hold the whole rotated input; False: it has the input's shape.
-    output : None or array, default=None
-        Only None: the result is a new array.
     order : int, default=3
         Spline order 0 to 5.
     mode : str, default='constant'
@@ -28860,7 +28968,7 @@ def rotate(input, angle, axes=_FD_F_ndimage_rotate[0], reshape=_FD_F_ndimage_rot
     out : entry
         The rotated array, in the input's float (or complex) dtype.
     """
-    return _function_call(_F_ndimage_rotate, (('input', input),), (('angle', angle, _REQUIRED), ('axes', axes, _FD_F_ndimage_rotate[0]), ('reshape', reshape, _FD_F_ndimage_rotate[1]), ('output', output, _FD_F_ndimage_rotate[2]), ('order', order, _FD_F_ndimage_rotate[3]), ('mode', mode, _FD_F_ndimage_rotate[4]), ('cval', cval, _FD_F_ndimage_rotate[5]), ('prefilter', prefilter, _FD_F_ndimage_rotate[6]), ('device', device, _FD_F_ndimage_rotate[7])))
+    return _function_call(_F_ndimage_rotate, (('input', input), ('output', output)), (('angle', angle, _REQUIRED), ('axes', axes, _FD_F_ndimage_rotate[0]), ('reshape', reshape, _FD_F_ndimage_rotate[1]), ('order', order, _FD_F_ndimage_rotate[2]), ('mode', mode, _FD_F_ndimage_rotate[3]), ('cval', cval, _FD_F_ndimage_rotate[4]), ('prefilter', prefilter, _FD_F_ndimage_rotate[5]), ('device', device, _FD_F_ndimage_rotate[6])))
 
 _F_ndimage_sum_labels = _Function('ndimage.sum_labels', {'index': 'int|float|list|tuple|array|None'})
 _FD_F_ndimage_sum_labels = (None, None)
@@ -29251,11 +29359,11 @@ def value_indices(arr, *, ignore_value=_FD_F_ndimage_value_indices[0], device=_F
     """
     return _function_call(_F_ndimage_value_indices, (('arr', arr),), (('ignore_value', ignore_value, _FD_F_ndimage_value_indices[0]), ('device', device, _FD_F_ndimage_value_indices[1])))
 
-_F_ndimage_watershed_ift = _Function('ndimage.watershed_ift', {'output': 'None|array'})
-_FD_F_ndimage_watershed_ift = (None, None)
+_F_ndimage_watershed_ift = _Function('ndimage.watershed_ift', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_watershed_ift = (None,)
 
 
-def watershed_ift(input, markers, structure=None, output=_FD_F_ndimage_watershed_ift[0], *, device=_FD_F_ndimage_watershed_ift[1]):
+def watershed_ift(input, markers, structure=None, output=None, *, device=_FD_F_ndimage_watershed_ift[0]):
     """Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the
     marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties
     is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example:
@@ -29270,8 +29378,9 @@ def watershed_ift(input, markers, structure=None, output=_FD_F_ndimage_watershed
         after the others.
     structure : array (F32), optional
         The neighbours an element is reached from, 3 on every axis (None: the ones along the axes).
-    output : None or array, default=None
-        Only None: the result is a new array.
+    output : array (F32/F64/I32/I64/U8/U32), optional
+        An array of the input's shape that the answer is written into, in its dtype, and which the call then
+        returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -29281,7 +29390,7 @@ def watershed_ift(input, markers, structure=None, output=_FD_F_ndimage_watershed
     out : I64
         The marker each element takes, int64, of the input's shape.
     """
-    return _function_call(_F_ndimage_watershed_ift, (('input', input), ('markers', markers), ('structure', structure)), (('output', output, _FD_F_ndimage_watershed_ift[0]), ('device', device, _FD_F_ndimage_watershed_ift[1])))
+    return _function_call(_F_ndimage_watershed_ift, (('input', input), ('markers', markers), ('structure', structure), ('output', output)), (('device', device, _FD_F_ndimage_watershed_ift[0]),))
 
 _F_neighbors_kneighbors_graph = _Function('neighbors.kneighbors_graph', {}, sparse_outputs=('graph',))
 _FD_F_neighbors_kneighbors_graph = ('connectivity', 'minkowski', 2.0, None, False, None, None, None)
@@ -47018,7 +47127,7 @@ def spsolve(A, b, permc_spec=_FD_F_sparse_linalg_spsolve[0], use_umfpack=_FD_F_s
     """
     return _function_call(_F_sparse_linalg_spsolve, (('A', A), ('b', b)), (('permc_spec', permc_spec, _FD_F_sparse_linalg_spsolve[0]), ('use_umfpack', use_umfpack, _FD_F_sparse_linalg_spsolve[1]), ('device', device, _FD_F_sparse_linalg_spsolve[2])))
 
-_F_sparse_linalg_splu = _Function('sparse.linalg.splu', {}, sparse_outputs=('L', 'U'), result_class=('SuperLU', ('L', 'U', 'perm_r', 'perm_c', 'shape', 'nnz', 'execution'), ()))
+_F_sparse_linalg_splu = _Function('sparse.linalg.splu', {}, sparse_outputs=('L', 'U'), result_class=('SuperLU', ('L', 'U', 'perm_r', 'perm_c', 'shape', 'nnz', 'execution'), ()), json_text=('options',))
 _FD_F_sparse_linalg_splu = (None, None, None, None, None, None)
 
 
@@ -47031,9 +47140,9 @@ def splu(A, permc_spec=_FD_F_sparse_linalg_splu[0], diag_pivot_thresh=_FD_F_spar
     diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The
     arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column
     ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L
-    and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a
-    singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2,
-    3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+    and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is
+    exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]],
+    permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
 
     Parameters
     ----------
@@ -47053,9 +47162,13 @@ def splu(A, permc_spec=_FD_F_sparse_linalg_splu[0], diag_pivot_thresh=_FD_F_spar
     panel_size : int or None, default=None
         How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the
         answer.
-    options : None, default=None
-        SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that
-        decide the factors.
+    options : dict or None, default=None
+        SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax,
+        PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and
+        for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what
+        is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat,
+        ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change
+        nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take.
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -47082,7 +47195,7 @@ def splu(A, permc_spec=_FD_F_sparse_linalg_splu[0], diag_pivot_thresh=_FD_F_spar
     """
     return _function_call(_F_sparse_linalg_splu, (('A', A),), (('permc_spec', permc_spec, _FD_F_sparse_linalg_splu[0]), ('diag_pivot_thresh', diag_pivot_thresh, _FD_F_sparse_linalg_splu[1]), ('relax', relax, _FD_F_sparse_linalg_splu[2]), ('panel_size', panel_size, _FD_F_sparse_linalg_splu[3]), ('options', options, _FD_F_sparse_linalg_splu[4]), ('device', device, _FD_F_sparse_linalg_splu[5])))
 
-_F_sparse_linalg_spilu = _Function('sparse.linalg.spilu', {}, sparse_outputs=('L', 'U'), result_class=('SuperLU', ('L', 'U', 'perm_r', 'perm_c', 'shape', 'nnz', 'execution'), ()))
+_F_sparse_linalg_spilu = _Function('sparse.linalg.spilu', {}, sparse_outputs=('L', 'U'), result_class=('SuperLU', ('L', 'U', 'perm_r', 'perm_c', 'shape', 'nnz', 'execution'), ()), json_text=('options',))
 _FD_F_sparse_linalg_spilu = (None, None, None, None, None, None, None, None, None)
 
 
@@ -47097,10 +47210,10 @@ def spilu(A, drop_tol=_FD_F_sparse_linalg_spilu[0], fill_factor=_FD_F_sparse_lin
     elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same
     bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what
     each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped
-    by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError
-    when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule
-    with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0],
-    [0, 1]] and U = [[4, 1], [0, 2]].
+    by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is
+    zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word.
+    Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4,
+    1], [0, 2]].
 
     Parameters
     ----------
@@ -47132,9 +47245,13 @@ def spilu(A, drop_tol=_FD_F_sparse_linalg_spilu[0], fill_factor=_FD_F_sparse_lin
         the value changes nothing.
     panel_size : int or None, default=None
         SuperLU's count of columns taken together for speed; as relax, the value changes nothing here.
-    options : None, default=None
-        SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that
-        decide the factors.
+    options : dict or None, default=None
+        SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax,
+        PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and
+        for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what
+        is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat,
+        ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change
+        nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take.
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
@@ -47811,8 +47928,9 @@ def gmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gmres[0], atol=_FD_F_sparse
         10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
     callback : None, default=None
         SciPy's per-iteration callback: only None is taken.
-    callback_type : None, default=None
-        SciPy's kind of callback: only None is taken.
+    callback_type : str or None, default=None
+        What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here,
+        it changes nothing, as in SciPy.
     preconditioner : str or None, default=None
         A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's
         diagonal. This library's own keyword; SciPy takes M alone.
@@ -48180,17 +48298,17 @@ def tfqmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_tfqmr[0], atol=_FD_F_sparse
     return _function_call(_F_sparse_linalg_tfqmr, (('A', A), ('b', b), ('x0', x0), ('M', M)), (('rtol', rtol, _FD_F_sparse_linalg_tfqmr[0]), ('atol', atol, _FD_F_sparse_linalg_tfqmr[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_tfqmr[2]), ('callback', callback, _FD_F_sparse_linalg_tfqmr[3]), ('show', show, _FD_F_sparse_linalg_tfqmr[4]), ('preconditioner', preconditioner, _FD_F_sparse_linalg_tfqmr[5]), ('device', device, _FD_F_sparse_linalg_tfqmr[6])))
 
 _F_sparse_linalg_qmr = _Function('sparse.linalg.qmr', {})
-_FD_F_sparse_linalg_qmr = (1e-05, 0.0, None, None, None, None, None)
+_FD_F_sparse_linalg_qmr = (1e-05, 0.0, None, None, None)
 
 
-def qmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_qmr[0], atol=_FD_F_sparse_linalg_qmr[1], maxiter=_FD_F_sparse_linalg_qmr[2], M1=_FD_F_sparse_linalg_qmr[3], M2=_FD_F_sparse_linalg_qmr[4], callback=_FD_F_sparse_linalg_qmr[5], device=_FD_F_sparse_linalg_qmr[6]):
+def qmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_qmr[0], atol=_FD_F_sparse_linalg_qmr[1], maxiter=_FD_F_sparse_linalg_qmr[2], M1=None, M2=None, callback=_FD_F_sparse_linalg_qmr[3], device=_FD_F_sparse_linalg_qmr[4]):
     """Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which
     multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when
     norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to
     -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input
-    is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy:
-    M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4,
-    1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+    is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1
+    and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at
+    the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
 
     Parameters
     ----------
@@ -48200,6 +48318,11 @@ def qmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_qmr[0], atol=_FD_F_sparse_lin
         The right side, (M,) or (M, 1).
     x0 : array (F32), optional
         The start, (N,) or (N, 1); None is zero.
+    M1 : array (F32), optional
+        The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2
+        together stand for A's inverse, M2 @ M1. None: the identity.
+    M2 : array (F32), optional
+        The right preconditioner, likewise.
     rtol : float, default=1e-05
         Relative tolerance of the stopping test.
     atol : float, default=0.0
@@ -48208,10 +48331,6 @@ def qmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_qmr[0], atol=_FD_F_sparse_lin
         The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs
         (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds
         10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
-    M1 : None, default=None
-        SciPy's left preconditioner: only None is taken.
-    M2 : None, default=None
-        SciPy's right preconditioner: only None is taken.
     callback : None, default=None
         SciPy's per-iteration callback: only None is taken.
     device : str or None, default=None
@@ -48226,20 +48345,20 @@ def qmr(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_qmr[0], atol=_FD_F_sparse_lin
     info : I64
         0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown.
     """
-    return _function_call(_F_sparse_linalg_qmr, (('A', A), ('b', b), ('x0', x0)), (('rtol', rtol, _FD_F_sparse_linalg_qmr[0]), ('atol', atol, _FD_F_sparse_linalg_qmr[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_qmr[2]), ('M1', M1, _FD_F_sparse_linalg_qmr[3]), ('M2', M2, _FD_F_sparse_linalg_qmr[4]), ('callback', callback, _FD_F_sparse_linalg_qmr[5]), ('device', device, _FD_F_sparse_linalg_qmr[6])))
+    return _function_call(_F_sparse_linalg_qmr, (('A', A), ('b', b), ('x0', x0), ('M1', M1), ('M2', M2)), (('rtol', rtol, _FD_F_sparse_linalg_qmr[0]), ('atol', atol, _FD_F_sparse_linalg_qmr[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_qmr[2]), ('callback', callback, _FD_F_sparse_linalg_qmr[3]), ('device', device, _FD_F_sparse_linalg_qmr[4])))
 
-_F_sparse_linalg_lgmres = _Function('sparse.linalg.lgmres', {})
-_FD_F_sparse_linalg_lgmres = (1e-05, 0.0, 1000, None, 30, 3, None, True, False, None, None)
+_F_sparse_linalg_lgmres = _Function('sparse.linalg.lgmres', {}, omits=('outer_v_next', 'outer_Av_next'), fn_forms={'python_carry': {'param': 'outer_v', 'vector': 0, 'image': 1, 'images': 'outer_Av', 'outputs': ['outer_v_next', 'outer_Av_next']}})
+_FD_F_sparse_linalg_lgmres = (1e-05, 0.0, 1000, None, 30, 3, True, False, None, None)
 
 
-def lgmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_lgmres[0], atol=_FD_F_sparse_linalg_lgmres[1], maxiter=_FD_F_sparse_linalg_lgmres[2], M=None, callback=_FD_F_sparse_linalg_lgmres[3], inner_m=_FD_F_sparse_linalg_lgmres[4], outer_k=_FD_F_sparse_linalg_lgmres[5], outer_v=_FD_F_sparse_linalg_lgmres[6], store_outer_Av=_FD_F_sparse_linalg_lgmres[7], prepend_outer_v=_FD_F_sparse_linalg_lgmres[8], preconditioner=_FD_F_sparse_linalg_lgmres[9], device=_FD_F_sparse_linalg_lgmres[10]):
+def lgmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_lgmres[0], atol=_FD_F_sparse_linalg_lgmres[1], maxiter=_FD_F_sparse_linalg_lgmres[2], M=None, callback=_FD_F_sparse_linalg_lgmres[3], inner_m=_FD_F_sparse_linalg_lgmres[4], outer_k=_FD_F_sparse_linalg_lgmres[5], outer_v=None, store_outer_Av=_FD_F_sparse_linalg_lgmres[6], prepend_outer_v=_FD_F_sparse_linalg_lgmres[7], preconditioner=_FD_F_sparse_linalg_lgmres[8], device=_FD_F_sparse_linalg_lgmres[9]):
     """Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose
     cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32;
     info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a
     CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out
     on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one,
-    callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example:
-    lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+    callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1],
+    [1, 0]], [1, 2]) is ([2, 1], 0).
 
     Parameters
     ----------
@@ -48252,6 +48371,12 @@ def lgmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_lgmres[0], atol=_FD_F_spar
     M : array (F32), optional
         The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array.
         None: none.
+    outer_v : array (F32), optional
+        The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In
+        Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so
+        the next one, for a like system, may be given it.
+    outer_Av : array (F32), optional
+        The images M A v of the last rows of outer_v, one a row; those of the others are made again.
     rtol : float, default=1e-05
         Relative tolerance of the stopping test.
     atol : float, default=0.0
@@ -48264,8 +48389,6 @@ def lgmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_lgmres[0], atol=_FD_F_spar
         The steps of a cycle.
     outer_k : int, default=3
         The corrections kept from one cycle to the next; 0 is restarted GMRES.
-    outer_v : None, default=None
-        SciPy's list of vectors carried between calls: only None is taken.
     store_outer_Av : bool, default=True
         Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less
         memory).
@@ -48277,29 +48400,36 @@ def lgmres(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_lgmres[0], atol=_FD_F_spar
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
+    return_vectors : bool, default=False
+        Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then
+        changed in place).
 
     Returns
     -------
-    a tuple of its outputs (x, info); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (x, info, outer_v_next, outer_Av_next); an output given only for some arguments is left out otherwise
     x : F32
         The solution, (N,).
     info : I64
         0: converged; more than 0: not converged, maxiter.
+    outer_v_next : F32
+        With return_vectors: the corrections kept, one a row, oldest first.
+    outer_Av_next : F32
+        With return_vectors: the images of the last of them.
     """
-    return _function_call(_F_sparse_linalg_lgmres, (('A', A), ('b', b), ('x0', x0), ('M', M)), (('rtol', rtol, _FD_F_sparse_linalg_lgmres[0]), ('atol', atol, _FD_F_sparse_linalg_lgmres[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_lgmres[2]), ('callback', callback, _FD_F_sparse_linalg_lgmres[3]), ('inner_m', inner_m, _FD_F_sparse_linalg_lgmres[4]), ('outer_k', outer_k, _FD_F_sparse_linalg_lgmres[5]), ('outer_v', outer_v, _FD_F_sparse_linalg_lgmres[6]), ('store_outer_Av', store_outer_Av, _FD_F_sparse_linalg_lgmres[7]), ('prepend_outer_v', prepend_outer_v, _FD_F_sparse_linalg_lgmres[8]), ('preconditioner', preconditioner, _FD_F_sparse_linalg_lgmres[9]), ('device', device, _FD_F_sparse_linalg_lgmres[10])))
+    return _function_call(_F_sparse_linalg_lgmres, (('A', A), ('b', b), ('x0', x0), ('M', M), ('outer_v', outer_v)), (('rtol', rtol, _FD_F_sparse_linalg_lgmres[0]), ('atol', atol, _FD_F_sparse_linalg_lgmres[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_lgmres[2]), ('callback', callback, _FD_F_sparse_linalg_lgmres[3]), ('inner_m', inner_m, _FD_F_sparse_linalg_lgmres[4]), ('outer_k', outer_k, _FD_F_sparse_linalg_lgmres[5]), ('store_outer_Av', store_outer_Av, _FD_F_sparse_linalg_lgmres[6]), ('prepend_outer_v', prepend_outer_v, _FD_F_sparse_linalg_lgmres[7]), ('preconditioner', preconditioner, _FD_F_sparse_linalg_lgmres[8]), ('device', device, _FD_F_sparse_linalg_lgmres[9])))
 
-_F_sparse_linalg_gcrotmk = _Function('sparse.linalg.gcrotmk', {})
-_FD_F_sparse_linalg_gcrotmk = (1e-05, 0.0, 1000, None, 20, None, None, False, 'oldest', None, None)
+_F_sparse_linalg_gcrotmk = _Function('sparse.linalg.gcrotmk', {}, omits=('U_next', 'C_next'), fn_forms={'python_carry': {'param': 'CU', 'vector': 1, 'image': 0, 'images': 'CU_images', 'outputs': ['U_next', 'C_next'], 'imaged_first': True}})
+_FD_F_sparse_linalg_gcrotmk = (1e-05, 0.0, 1000, None, 20, None, False, 'oldest', None, None)
 
 
-def gcrotmk(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gcrotmk[0], atol=_FD_F_sparse_linalg_gcrotmk[1], maxiter=_FD_F_sparse_linalg_gcrotmk[2], M=None, callback=_FD_F_sparse_linalg_gcrotmk[3], m=_FD_F_sparse_linalg_gcrotmk[4], k=_FD_F_sparse_linalg_gcrotmk[5], CU=_FD_F_sparse_linalg_gcrotmk[6], discard_C=_FD_F_sparse_linalg_gcrotmk[7], truncate=_FD_F_sparse_linalg_gcrotmk[8], preconditioner=_FD_F_sparse_linalg_gcrotmk[9], device=_FD_F_sparse_linalg_gcrotmk[10]):
+def gcrotmk(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gcrotmk[0], atol=_FD_F_sparse_linalg_gcrotmk[1], maxiter=_FD_F_sparse_linalg_gcrotmk[2], M=None, callback=_FD_F_sparse_linalg_gcrotmk[3], m=_FD_F_sparse_linalg_gcrotmk[4], k=_FD_F_sparse_linalg_gcrotmk[5], CU=None, discard_C=_FD_F_sparse_linalg_gcrotmk[6], truncate=_FD_F_sparse_linalg_gcrotmk[7], preconditioner=_FD_F_sparse_linalg_gcrotmk[8], device=_FD_F_sparse_linalg_gcrotmk[9]):
     """Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles
     of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x,
     info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of
     cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to
     float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and
-    preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a
-    row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+    preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance
+    ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
 
     Parameters
     ----------
@@ -48312,6 +48442,13 @@ def gcrotmk(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gcrotmk[0], atol=_FD_F_sp
     M : array (F32), optional
         The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array.
         None: none.
+    CU : array (F32), optional
+        The vectors u an earlier call left, one a row, those without an image first: their images are made
+        orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs
+        (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as
+        the last pair (None, x).
+    CU_images : array (F32), optional
+        The images c = A u of the last rows of CU, one a row; those of the others are made again.
     rtol : float, default=1e-05
         Relative tolerance of the stopping test.
     atol : float, default=0.0
@@ -48324,10 +48461,8 @@ def gcrotmk(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gcrotmk[0], atol=_FD_F_sp
         The steps of a cycle (and k less the vectors held so far in the first ones).
     k : int or None, default=None
         The vectors kept from one cycle to the next; None is m.
-    CU : None, default=None
-        SciPy's list of vectors carried between calls: only None is taken.
     discard_C : bool, default=False
-        Must be False.
+        Leave no image C = A U in CU, for a next call with another A: it makes them again.
     truncate : str, default='oldest'
         Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value.
     preconditioner : str or None, default=None
@@ -48336,22 +48471,29 @@ def gcrotmk(A, b, x0=None, *, rtol=_FD_F_sparse_linalg_gcrotmk[0], atol=_FD_F_sp
     device : str or None, default=None
         Where the computation runs: None uses this library's device; another device is refused naming the library
         that serves it.
+    return_vectors : bool, default=False
+        Answer the vectors left, for the next call's CU (Python: set when CU is a list, which is then changed in
+        place).
 
     Returns
     -------
-    a tuple of its outputs (x, info); an output given only for some arguments is left out otherwise
+    a tuple of its outputs (x, info, U_next, C_next); an output given only for some arguments is left out otherwise
     x : F32
         The solution, (N,).
     info : I64
         0: converged; more than 0: not converged, the number of cycles.
+    U_next : F32
+        With return_vectors: the solution and the vectors kept, one a row (discard_C: the solution last).
+    C_next : F32
+        With return_vectors: the images of the last of them; no row with discard_C.
     """
-    return _function_call(_F_sparse_linalg_gcrotmk, (('A', A), ('b', b), ('x0', x0), ('M', M)), (('rtol', rtol, _FD_F_sparse_linalg_gcrotmk[0]), ('atol', atol, _FD_F_sparse_linalg_gcrotmk[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_gcrotmk[2]), ('callback', callback, _FD_F_sparse_linalg_gcrotmk[3]), ('m', m, _FD_F_sparse_linalg_gcrotmk[4]), ('k', k, _FD_F_sparse_linalg_gcrotmk[5]), ('CU', CU, _FD_F_sparse_linalg_gcrotmk[6]), ('discard_C', discard_C, _FD_F_sparse_linalg_gcrotmk[7]), ('truncate', truncate, _FD_F_sparse_linalg_gcrotmk[8]), ('preconditioner', preconditioner, _FD_F_sparse_linalg_gcrotmk[9]), ('device', device, _FD_F_sparse_linalg_gcrotmk[10])))
+    return _function_call(_F_sparse_linalg_gcrotmk, (('A', A), ('b', b), ('x0', x0), ('M', M), ('CU', CU)), (('rtol', rtol, _FD_F_sparse_linalg_gcrotmk[0]), ('atol', atol, _FD_F_sparse_linalg_gcrotmk[1]), ('maxiter', maxiter, _FD_F_sparse_linalg_gcrotmk[2]), ('callback', callback, _FD_F_sparse_linalg_gcrotmk[3]), ('m', m, _FD_F_sparse_linalg_gcrotmk[4]), ('k', k, _FD_F_sparse_linalg_gcrotmk[5]), ('discard_C', discard_C, _FD_F_sparse_linalg_gcrotmk[6]), ('truncate', truncate, _FD_F_sparse_linalg_gcrotmk[7]), ('preconditioner', preconditioner, _FD_F_sparse_linalg_gcrotmk[8]), ('device', device, _FD_F_sparse_linalg_gcrotmk[9])))
 
 _F_sparse_linalg_eigsh = _Function('sparse.linalg.eigsh', {}, omits=('v',))
-_FD_F_sparse_linalg_eigsh = (6, None, None, 'LM', None, None, 0, True, None, None, 'normal', None, None)
+_FD_F_sparse_linalg_eigsh = (6, None, 'LM', None, None, 0, True, 'normal', None, None)
 
 
-def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=_FD_F_sparse_linalg_eigsh[1], sigma=_FD_F_sparse_linalg_eigsh[2], which=_FD_F_sparse_linalg_eigsh[3], v0=None, ncv=_FD_F_sparse_linalg_eigsh[4], maxiter=_FD_F_sparse_linalg_eigsh[5], tol=_FD_F_sparse_linalg_eigsh[6], return_eigenvectors=_FD_F_sparse_linalg_eigsh[7], Minv=_FD_F_sparse_linalg_eigsh[8], OPinv=_FD_F_sparse_linalg_eigsh[9], mode=_FD_F_sparse_linalg_eigsh[10], rng=_FD_F_sparse_linalg_eigsh[11], *, device=_FD_F_sparse_linalg_eigsh[12]):
+def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=None, sigma=_FD_F_sparse_linalg_eigsh[1], which=_FD_F_sparse_linalg_eigsh[2], v0=None, ncv=_FD_F_sparse_linalg_eigsh[3], maxiter=_FD_F_sparse_linalg_eigsh[4], tol=_FD_F_sparse_linalg_eigsh[5], return_eigenvectors=_FD_F_sparse_linalg_eigsh[6], Minv=None, OPinv=None, mode=_FD_F_sparse_linalg_eigsh[7], rng=_FD_F_sparse_linalg_eigsh[8], *, device=_FD_F_sparse_linalg_eigsh[9]):
     """Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w
     alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the
     columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in
@@ -48361,21 +48503,31 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=_FD_F_sparse_linalg_eigsh[1], sig
     symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on
     every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with
     mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest
-    sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and
-    OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that
-    did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or
-    linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+    sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and
+    OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError
+    without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it
+    occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]],
+    k=1)[0] is [2 + sqrt(2)].
 
     Parameters
     ----------
     A : array (F32)
         The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+    M : array (F32), optional
+        The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with
+        sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A
+        CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340
+        rows. None: the identity.
     v0 : array (F32), optional
         The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+    Minv : array (F32), optional
+        The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without
+        sigma.
+    OPinv : array (F32), optional
+        The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with
+        sigma.
     k : int, default=6
         How many are wanted.
-    M : None, default=None
-        SciPy's matrix of the generalized problem: only None is taken.
     sigma : float or None, default=None
         Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so
         'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340
@@ -48393,10 +48545,6 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=_FD_F_sparse_linalg_eigsh[1], sig
         The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
     return_eigenvectors : bool, default=True
         Return the eigenvectors too.
-    Minv : None, default=None
-        SciPy's inverse of the generalized problem's M: only None is taken.
-    OPinv : None, default=None
-        SciPy's operator of the shift-invert mode: only None is taken.
     mode : str, default='normal'
         Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need
         a sigma other than 0.
@@ -48416,13 +48564,13 @@ def eigsh(A, k=_FD_F_sparse_linalg_eigsh[0], M=_FD_F_sparse_linalg_eigsh[1], sig
     v : F32
         The unit eigenvectors, v[:, i] for w[i], (N, k).
     """
-    return _function_call(_F_sparse_linalg_eigsh, (('A', A), ('v0', v0)), (('k', k, _FD_F_sparse_linalg_eigsh[0]), ('M', M, _FD_F_sparse_linalg_eigsh[1]), ('sigma', sigma, _FD_F_sparse_linalg_eigsh[2]), ('which', which, _FD_F_sparse_linalg_eigsh[3]), ('ncv', ncv, _FD_F_sparse_linalg_eigsh[4]), ('maxiter', maxiter, _FD_F_sparse_linalg_eigsh[5]), ('tol', tol, _FD_F_sparse_linalg_eigsh[6]), ('return_eigenvectors', return_eigenvectors, _FD_F_sparse_linalg_eigsh[7]), ('Minv', Minv, _FD_F_sparse_linalg_eigsh[8]), ('OPinv', OPinv, _FD_F_sparse_linalg_eigsh[9]), ('mode', mode, _FD_F_sparse_linalg_eigsh[10]), ('rng', rng, _FD_F_sparse_linalg_eigsh[11]), ('device', device, _FD_F_sparse_linalg_eigsh[12])))
+    return _function_call(_F_sparse_linalg_eigsh, (('A', A), ('M', M), ('v0', v0), ('Minv', Minv), ('OPinv', OPinv)), (('k', k, _FD_F_sparse_linalg_eigsh[0]), ('sigma', sigma, _FD_F_sparse_linalg_eigsh[1]), ('which', which, _FD_F_sparse_linalg_eigsh[2]), ('ncv', ncv, _FD_F_sparse_linalg_eigsh[3]), ('maxiter', maxiter, _FD_F_sparse_linalg_eigsh[4]), ('tol', tol, _FD_F_sparse_linalg_eigsh[5]), ('return_eigenvectors', return_eigenvectors, _FD_F_sparse_linalg_eigsh[6]), ('mode', mode, _FD_F_sparse_linalg_eigsh[7]), ('rng', rng, _FD_F_sparse_linalg_eigsh[8]), ('device', device, _FD_F_sparse_linalg_eigsh[9])))
 
 _F_sparse_linalg_eigs = _Function('sparse.linalg.eigs', {}, omits=('v',))
-_FD_F_sparse_linalg_eigs = (6, None, 'LM', None, None, 0, True, None, None, None, None, None)
+_FD_F_sparse_linalg_eigs = (6, 'LM', None, None, 0, True, None, None, None)
 
 
-def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=_FD_F_sparse_linalg_eigs[1], which=_FD_F_sparse_linalg_eigs[2], v0=None, ncv=_FD_F_sparse_linalg_eigs[3], maxiter=_FD_F_sparse_linalg_eigs[4], tol=_FD_F_sparse_linalg_eigs[5], return_eigenvectors=_FD_F_sparse_linalg_eigs[6], Minv=_FD_F_sparse_linalg_eigs[7], OPinv=_FD_F_sparse_linalg_eigs[8], OPpart=_FD_F_sparse_linalg_eigs[9], rng=_FD_F_sparse_linalg_eigs[10], *, device=_FD_F_sparse_linalg_eigs[11]):
+def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=None, which=_FD_F_sparse_linalg_eigs[1], v0=None, ncv=_FD_F_sparse_linalg_eigs[2], maxiter=_FD_F_sparse_linalg_eigs[3], tol=_FD_F_sparse_linalg_eigs[4], return_eigenvectors=_FD_F_sparse_linalg_eigs[5], Minv=None, OPinv=None, OPpart=_FD_F_sparse_linalg_eigs[6], rng=_FD_F_sparse_linalg_eigs[7], *, device=_FD_F_sparse_linalg_eigs[8]):
     """Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w
     alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v,
     (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them
@@ -48433,15 +48581,24 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=_FD_F_sparse_linalg_eig
     or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out
     on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds
     the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver.
-    Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv,
-    OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError
-    without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0,
-    1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+    Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are
+    matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the
+    pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0,
+    0, 1, 0]] with k=1, which='LR' is w = [1].
 
     Parameters
     ----------
     A : array (F32)
         The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+    Minv : array (F32), optional
+        The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without
+        sigma.
+    OPinv : array (F32), optional
+        The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with
+        sigma.
+    sigma : array (F32/F64/C64/C128), optional
+        Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the
+        imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
     M : array (F32), optional
         The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense
         array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows.
@@ -48450,10 +48607,6 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=_FD_F_sparse_linalg_eig
         The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
     k : int, default=6
         How many are wanted.
-    sigma : float or None, default=None
-        Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so
-        'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340
-        rows.
     which : str, default='LM'
         'LM', 'SM', 'LR', 'SR', 'LI' or 'SI'.
     ncv : int or None, default=None
@@ -48467,12 +48620,9 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=_FD_F_sparse_linalg_eig
         The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
     return_eigenvectors : bool, default=True
         Return the eigenvectors too.
-    Minv : None, default=None
-        SciPy's inverse of the generalized problem's M: only None is taken.
-    OPinv : None, default=None
-        SciPy's operator of the shift-invert mode: only None is taken.
-    OPpart : None, default=None
-        SciPy's part of the shift-invert operator: only None is taken.
+    OPpart : str or None, default=None
+        Which part of the shift-invert operator is used with a complex sigma: 'r', the real part, which None means
+        too, or 'i', the imaginary part, which is refused for a real sigma, as in SciPy.
     rng : int or None or estimator, default=None
         Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every
         time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each
@@ -48489,7 +48639,7 @@ def eigs(A, k=_FD_F_sparse_linalg_eigs[0], M=None, sigma=_FD_F_sparse_linalg_eig
     v : C64
         The unit eigenvectors, v[:, i] for w[i], complex64, (N, k).
     """
-    return _function_call(_F_sparse_linalg_eigs, (('A', A), ('M', M), ('v0', v0)), (('k', k, _FD_F_sparse_linalg_eigs[0]), ('sigma', sigma, _FD_F_sparse_linalg_eigs[1]), ('which', which, _FD_F_sparse_linalg_eigs[2]), ('ncv', ncv, _FD_F_sparse_linalg_eigs[3]), ('maxiter', maxiter, _FD_F_sparse_linalg_eigs[4]), ('tol', tol, _FD_F_sparse_linalg_eigs[5]), ('return_eigenvectors', return_eigenvectors, _FD_F_sparse_linalg_eigs[6]), ('Minv', Minv, _FD_F_sparse_linalg_eigs[7]), ('OPinv', OPinv, _FD_F_sparse_linalg_eigs[8]), ('OPpart', OPpart, _FD_F_sparse_linalg_eigs[9]), ('rng', rng, _FD_F_sparse_linalg_eigs[10]), ('device', device, _FD_F_sparse_linalg_eigs[11])))
+    return _function_call(_F_sparse_linalg_eigs, (('A', A), ('M', M), ('sigma', sigma), ('v0', v0), ('Minv', Minv), ('OPinv', OPinv)), (('k', k, _FD_F_sparse_linalg_eigs[0]), ('which', which, _FD_F_sparse_linalg_eigs[1]), ('ncv', ncv, _FD_F_sparse_linalg_eigs[2]), ('maxiter', maxiter, _FD_F_sparse_linalg_eigs[3]), ('tol', tol, _FD_F_sparse_linalg_eigs[4]), ('return_eigenvectors', return_eigenvectors, _FD_F_sparse_linalg_eigs[5]), ('OPpart', OPpart, _FD_F_sparse_linalg_eigs[6]), ('rng', rng, _FD_F_sparse_linalg_eigs[7]), ('device', device, _FD_F_sparse_linalg_eigs[8])))
 
 _F_sparse_linalg_svds = _Function('sparse.linalg.svds', {}, omits=('u', 'vh'))
 _FD_F_sparse_linalg_svds = (6, None, 0, 'LM', None, True, 'arpack', None, None, None)
@@ -48506,8 +48656,8 @@ def svds(A, k=_FD_F_sparse_linalg_svds[0], ncv=_FD_F_sparse_linalg_svds[1], tol=
     factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD,
     whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is
     converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is
-    fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them;
-    options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+    fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a
+    warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
 
     Parameters
     ----------
@@ -48515,11 +48665,13 @@ def svds(A, k=_FD_F_sparse_linalg_svds[0], ncv=_FD_F_sparse_linalg_svds[1], tol=
         The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
     v0 : array (F32), optional
         The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+        It has min(M, N) entries and starts the shorter side for solver 'arpack', and for 'lobpcg' with k = 1; with
+        a larger k 'lobpcg' does not use it, as in SciPy. For 'propack' it has M entries and starts the left side.
     k : int, default=6
         How many are wanted.
     ncv : int or None, default=None
-        The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N)
-        for N). A basis as large as the matrix is replaced by the dense factorization.
+        The vectors of the iteration's basis with solver 'arpack', more than k and fewer than min(M, N); None is
+        min(M, N, max(2 k + 1, 20)). Solvers 'lobpcg' and 'propack' do not use it, as in SciPy.
     tol : float, default=0
         The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
     which : str, default='LM'
@@ -48878,7 +49030,7 @@ def procrustes(data1, data2, *, device=_FD_F_spatial_procrustes[0]):
     """
     return _function_call(_F_spatial_procrustes, (('data1', data1), ('data2', data2)), (('device', device, _FD_F_spatial_procrustes[0]),))
 
-_F_spatial_ConvexHull = _Function('spatial.ConvexHull', {}, result_object=True, result_class=('ConvexHullResult', None, ()))
+_F_spatial_ConvexHull = _Function('spatial.ConvexHull', {}, result_object=True, omits=('points',), result_class=('ConvexHullResult', None, ()), fn_forms={'python_grows': {'rows': 'points', 'added': 'added', 'method': 'add_points'}})
 _FD_F_spatial_ConvexHull = (False, None, None)
 
 
@@ -48894,8 +49046,12 @@ def ConvexHull(points, incremental=_FD_F_spatial_ConvexHull[0], qhull_options=_F
     ----------
     points : array (F64)
         The points, (npoints, ndim), finite, of two or more dimensions.
+    added : array (F64), optional
+        With incremental=True: rows that come after the first array's. The answer is that of all of them together
+        (Python: add_points).
     incremental : bool, default=False
-        False only: the result takes no further points.
+        Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces
+        for halfspaces) makes it the answer of all of them together, until close().
     qhull_options : str or None, default=None
         None only: Qhull is not used.
     device : str or None, default=None
@@ -48903,7 +49059,7 @@ def ConvexHull(points, incremental=_FD_F_spatial_ConvexHull[0], qhull_options=_F
 
     Returns
     -------
-    one result object with the attributes vertices, simplices, neighbors, equations, area, volume
+    one result object with the attributes vertices, simplices, neighbors, equations, area, volume, points
     vertices : I32
         The corners: in the plane counterclockwise from the lowest number, else ascending.
     simplices : I32
@@ -48916,10 +49072,12 @@ def ConvexHull(points, incremental=_FD_F_spatial_ConvexHull[0], qhull_options=_F
         The size of the hull's surface.
     volume : F64
         The size of the hull.
+    points : F64
+        With incremental: every point, those added last.
     """
     return _function_call(_F_spatial_ConvexHull, (('points', points),), (('incremental', incremental, _FD_F_spatial_ConvexHull[0]), ('qhull_options', qhull_options, _FD_F_spatial_ConvexHull[1]), ('device', device, _FD_F_spatial_ConvexHull[2])))
 
-_F_spatial_Delaunay = _Function('spatial.Delaunay', {}, result_object=True, result_class=('DelaunayResult', None, ()))
+_F_spatial_Delaunay = _Function('spatial.Delaunay', {}, result_object=True, omits=('points',), result_class=('DelaunayResult', None, ()), fn_forms={'python_grows': {'rows': 'points', 'added': 'added', 'method': 'add_points'}})
 _FD_F_spatial_Delaunay = (False, False, None, None)
 
 
@@ -48936,11 +49094,15 @@ def Delaunay(points, furthest_site=_FD_F_spatial_Delaunay[0], incremental=_FD_F_
     ----------
     points : array (F64)
         The points, (npoints, ndim), finite, of two or more dimensions.
+    added : array (F64), optional
+        With incremental=True: rows that come after the first array's. The answer is that of all of them together
+        (Python: add_points).
     furthest_site : bool or int or float or str or None, default=False
         The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies
         farthest from a point. Only corners of the points' hull take part.
     incremental : bool, default=False
-        False only: the result takes no further points.
+        Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces
+        for halfspaces) makes it the answer of all of them together, until close().
     qhull_options : str or None, default=None
         None only: Qhull is not used.
     device : str or None, default=None
@@ -48948,7 +49110,7 @@ def Delaunay(points, furthest_site=_FD_F_spatial_Delaunay[0], incremental=_FD_F_
 
     Returns
     -------
-    one result object with the attributes simplices, neighbors, convex_hull, vertex_to_simplex, vertex_neighbor_indptr, vertex_neighbor_indices
+    one result object with the attributes simplices, neighbors, convex_hull, vertex_to_simplex, vertex_neighbor_indptr, vertex_neighbor_indices, points
     simplices : I32
         The points of each simplex, (nsimplex, ndim + 1).
     neighbors : I32
@@ -48963,10 +49125,12 @@ def Delaunay(points, furthest_site=_FD_F_spatial_Delaunay[0], incremental=_FD_F_
         1]] (the first of SciPy's pair vertex_neighbor_vertices).
     vertex_neighbor_indices : I32
         The points that share a simplex with each point, ascending (the second of that pair).
+    points : F64
+        With incremental: every point, those added last.
     """
     return _function_call(_F_spatial_Delaunay, (('points', points),), (('furthest_site', furthest_site, _FD_F_spatial_Delaunay[0]), ('incremental', incremental, _FD_F_spatial_Delaunay[1]), ('qhull_options', qhull_options, _FD_F_spatial_Delaunay[2]), ('device', device, _FD_F_spatial_Delaunay[3])))
 
-_F_spatial_Voronoi = _Function('spatial.Voronoi', {}, result_object=True, result_class=('VoronoiResult', None, ()))
+_F_spatial_Voronoi = _Function('spatial.Voronoi', {}, result_object=True, omits=('points',), result_class=('VoronoiResult', None, ()), fn_forms={'python_grows': {'rows': 'points', 'added': 'added', 'method': 'add_points'}})
 _FD_F_spatial_Voronoi = (False, False, None, None)
 
 
@@ -48985,11 +49149,15 @@ def Voronoi(points, furthest_site=_FD_F_spatial_Voronoi[0], incremental=_FD_F_sp
     ----------
     points : array (F64)
         The points, (npoints, ndim), finite, of two or more dimensions.
+    added : array (F64), optional
+        With incremental=True: rows that come after the first array's. The answer is that of all of them together
+        (Python: add_points).
     furthest_site : bool or int or float or str or None, default=False
         The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies
         farthest from a point. Only corners of the points' hull take part.
     incremental : bool, default=False
-        False only: the result takes no further points.
+        Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces
+        for halfspaces) makes it the answer of all of them together, until close().
     qhull_options : str or None, default=None
         None only: Qhull is not used.
     device : str or None, default=None
@@ -48997,7 +49165,7 @@ def Voronoi(points, furthest_site=_FD_F_spatial_Voronoi[0], incremental=_FD_F_sp
 
     Returns
     -------
-    one result object with the attributes vertices, ridge_points, ridge_vertices, ridge_indptr, regions, region_indptr
+    one result object with the attributes vertices, ridge_points, ridge_vertices, ridge_indptr, regions, region_indptr, points
     vertices : F64
         The coordinates of the Voronoi vertices, (nvertices, ndim).
     ridge_points : I32
@@ -49010,6 +49178,8 @@ def Voronoi(points, furthest_site=_FD_F_spatial_Voronoi[0], incremental=_FD_F_sp
         The vertices of the points' regions, one list after another.
     region_indptr : I32
         Where each point's list begins, (npoints + 1,).
+    points : F64
+        With incremental: every point, those added last.
     """
     return _function_call(_F_spatial_Voronoi, (('points', points),), (('furthest_site', furthest_site, _FD_F_spatial_Voronoi[0]), ('incremental', incremental, _FD_F_spatial_Voronoi[1]), ('qhull_options', qhull_options, _FD_F_spatial_Voronoi[2]), ('device', device, _FD_F_spatial_Voronoi[3])))
 
@@ -49063,7 +49233,7 @@ def SphericalVoronoi(points, radius=_FD_F_spatial_SphericalVoronoi[0], center=No
     """
     return _function_call(_F_spatial_SphericalVoronoi, (('points', points), ('center', center)), (('radius', radius, _FD_F_spatial_SphericalVoronoi[0]), ('threshold', threshold, _FD_F_spatial_SphericalVoronoi[1]), ('device', device, _FD_F_spatial_SphericalVoronoi[2])))
 
-_F_spatial_HalfspaceIntersection = _Function('spatial.HalfspaceIntersection', {}, result_object=True, result_class=('HalfspaceIntersectionResult', None, ()))
+_F_spatial_HalfspaceIntersection = _Function('spatial.HalfspaceIntersection', {}, result_object=True, omits=('halfspaces',), result_class=('HalfspaceIntersectionResult', None, ()), fn_forms={'python_grows': {'rows': 'halfspaces', 'added': 'added', 'method': 'add_halfspaces', 'beside': ['interior_point']}})
 _FD_F_spatial_HalfspaceIntersection = (False, None, None)
 
 
@@ -49083,12 +49253,16 @@ def HalfspaceIntersection(halfspaces, interior_point, incremental=_FD_F_spatial_
 
     Parameters
     ----------
+    added : array (F64), optional
+        With incremental=True: rows that come after the first array's. The answer is that of all of them together
+        (Python: add_points).
     halfspaces : array (F64)
         The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0.
     interior_point : array (F64)
         A point strictly inside every halfspace, (ndim,).
     incremental : bool, default=False
-        False only: the result takes no further points.
+        Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces
+        for halfspaces) makes it the answer of all of them together, until close().
     qhull_options : str or None, default=None
         None only: Qhull is not used.
     device : str or None, default=None
@@ -49096,7 +49270,9 @@ def HalfspaceIntersection(halfspaces, interior_point, incremental=_FD_F_spatial_
 
     Returns
     -------
-    one result object with the attributes intersections, dual_points, dual_facets, dual_facet_indptr, dual_vertices, dual_equations, dual_area, dual_volume
+    one result object with the attributes halfspaces, intersections, dual_points, dual_facets, dual_facet_indptr, dual_vertices, dual_equations, dual_area, dual_volume
+    halfspaces : F64
+        With incremental: every halfspace, those added last.
     intersections : F64
         The points where the halfspaces meet, (ninter, ndim).
     dual_points : F64
@@ -49146,7 +49322,7 @@ def tsearch(tri, xi, *, device=_FD_F_spatial_tsearch[0]):
     """
     return _function_call(_F_spatial_tsearch, (('tri', tri), ('xi', xi)), (('device', device, _FD_F_spatial_tsearch[0]),))
 
-_F_spatial_kdtree_query = _Function('spatial.kdtree_query', {'k': 'int|list|tuple|array'})
+_F_spatial_kdtree_query = _Function('spatial.kdtree_query', {'k': 'int|list|tuple|array', 'boxsize': 'float|list|tuple|array|None'})
 _FD_F_spatial_kdtree_query = (1, 0.0, 2.0, _INF, 1, 10, True, False, True, None, None)
 
 
@@ -49186,8 +49362,10 @@ def kdtree_query(data, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdt
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -49201,7 +49379,7 @@ def kdtree_query(data, x, k=_FD_F_spatial_kdtree_query[0], eps=_FD_F_spatial_kdt
     """
     return _function_call(_F_spatial_kdtree_query, (('data', data), ('x', x)), (('k', k, _FD_F_spatial_kdtree_query[0]), ('eps', eps, _FD_F_spatial_kdtree_query[1]), ('p', p, _FD_F_spatial_kdtree_query[2]), ('distance_upper_bound', distance_upper_bound, _FD_F_spatial_kdtree_query[3]), ('workers', workers, _FD_F_spatial_kdtree_query[4]), ('leafsize', leafsize, _FD_F_spatial_kdtree_query[5]), ('compact_nodes', compact_nodes, _FD_F_spatial_kdtree_query[6]), ('copy_data', copy_data, _FD_F_spatial_kdtree_query[7]), ('balanced_tree', balanced_tree, _FD_F_spatial_kdtree_query[8]), ('boxsize', boxsize, _FD_F_spatial_kdtree_query[9]), ('device', device, _FD_F_spatial_kdtree_query[10])))
 
-_F_spatial_kdtree_query_ball_point = _Function('spatial.kdtree_query_ball_point', {})
+_F_spatial_kdtree_query_ball_point = _Function('spatial.kdtree_query_ball_point', {'boxsize': 'float|list|tuple|array|None'})
 _FD_F_spatial_kdtree_query_ball_point = (2.0, 0.0, 1, None, False, 10, True, False, True, None, None)
 
 
@@ -49242,8 +49420,10 @@ def kdtree_query_ball_point(data, x, r, p=_FD_F_spatial_kdtree_query_ball_point[
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -49257,7 +49437,7 @@ def kdtree_query_ball_point(data, x, r, p=_FD_F_spatial_kdtree_query_ball_point[
     """
     return _function_call(_F_spatial_kdtree_query_ball_point, (('data', data), ('x', x), ('r', r)), (('p', p, _FD_F_spatial_kdtree_query_ball_point[0]), ('eps', eps, _FD_F_spatial_kdtree_query_ball_point[1]), ('workers', workers, _FD_F_spatial_kdtree_query_ball_point[2]), ('return_sorted', return_sorted, _FD_F_spatial_kdtree_query_ball_point[3]), ('return_length', return_length, _FD_F_spatial_kdtree_query_ball_point[4]), ('leafsize', leafsize, _FD_F_spatial_kdtree_query_ball_point[5]), ('compact_nodes', compact_nodes, _FD_F_spatial_kdtree_query_ball_point[6]), ('copy_data', copy_data, _FD_F_spatial_kdtree_query_ball_point[7]), ('balanced_tree', balanced_tree, _FD_F_spatial_kdtree_query_ball_point[8]), ('boxsize', boxsize, _FD_F_spatial_kdtree_query_ball_point[9]), ('device', device, _FD_F_spatial_kdtree_query_ball_point[10])))
 
-_F_spatial_kdtree_query_ball_tree = _Function('spatial.kdtree_query_ball_tree', {})
+_F_spatial_kdtree_query_ball_tree = _Function('spatial.kdtree_query_ball_tree', {'boxsize': 'float|list|tuple|array|None'})
 _FD_F_spatial_kdtree_query_ball_tree = (2.0, 0.0, 10, True, False, True, None, None)
 
 
@@ -49290,8 +49470,10 @@ def kdtree_query_ball_tree(data, other, r, p=_FD_F_spatial_kdtree_query_ball_tre
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -49306,7 +49488,7 @@ def kdtree_query_ball_tree(data, other, r, p=_FD_F_spatial_kdtree_query_ball_tre
     other, other = _object_given(other, other)
     return _function_call(_F_spatial_kdtree_query_ball_tree, (('data', data), ('other', other), ('r', r)), (('p', p, _FD_F_spatial_kdtree_query_ball_tree[0]), ('eps', eps, _FD_F_spatial_kdtree_query_ball_tree[1]), ('leafsize', leafsize, _FD_F_spatial_kdtree_query_ball_tree[2]), ('compact_nodes', compact_nodes, _FD_F_spatial_kdtree_query_ball_tree[3]), ('copy_data', copy_data, _FD_F_spatial_kdtree_query_ball_tree[4]), ('balanced_tree', balanced_tree, _FD_F_spatial_kdtree_query_ball_tree[5]), ('boxsize', boxsize, _FD_F_spatial_kdtree_query_ball_tree[6]), ('device', device, _FD_F_spatial_kdtree_query_ball_tree[7])))
 
-_F_spatial_kdtree_query_pairs = _Function('spatial.kdtree_query_pairs', {})
+_F_spatial_kdtree_query_pairs = _Function('spatial.kdtree_query_pairs', {'boxsize': 'float|list|tuple|array|None'})
 _FD_F_spatial_kdtree_query_pairs = (2.0, 0.0, 'set', 10, True, False, True, None, None)
 
 
@@ -49338,8 +49520,10 @@ def kdtree_query_pairs(data, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -49351,7 +49535,7 @@ def kdtree_query_pairs(data, r, p=_FD_F_spatial_kdtree_query_pairs[0], eps=_FD_F
     """
     return _function_call(_F_spatial_kdtree_query_pairs, (('data', data), ('r', r)), (('p', p, _FD_F_spatial_kdtree_query_pairs[0]), ('eps', eps, _FD_F_spatial_kdtree_query_pairs[1]), ('output_type', output_type, _FD_F_spatial_kdtree_query_pairs[2]), ('leafsize', leafsize, _FD_F_spatial_kdtree_query_pairs[3]), ('compact_nodes', compact_nodes, _FD_F_spatial_kdtree_query_pairs[4]), ('copy_data', copy_data, _FD_F_spatial_kdtree_query_pairs[5]), ('balanced_tree', balanced_tree, _FD_F_spatial_kdtree_query_pairs[6]), ('boxsize', boxsize, _FD_F_spatial_kdtree_query_pairs[7]), ('device', device, _FD_F_spatial_kdtree_query_pairs[8])))
 
-_F_spatial_kdtree_count_neighbors = _Function('spatial.kdtree_count_neighbors', {})
+_F_spatial_kdtree_count_neighbors = _Function('spatial.kdtree_count_neighbors', {'boxsize': 'float|list|tuple|array|None'})
 _FD_F_spatial_kdtree_count_neighbors = (2.0, True, 10, True, False, True, None, None)
 
 
@@ -49393,8 +49577,10 @@ def kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbor
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -49408,7 +49594,7 @@ def kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbor
     other, other = _object_given(other, other)
     return _function_call(_F_spatial_kdtree_count_neighbors, (('data', data), ('other', other), ('r', r), ('weights', _item(_tuple_of(weights, 2), 0)), ('other_weights', _item(_tuple_of(weights, 2), 1))), (('p', p, _FD_F_spatial_kdtree_count_neighbors[0]), ('cumulative', cumulative, _FD_F_spatial_kdtree_count_neighbors[1]), ('leafsize', leafsize, _FD_F_spatial_kdtree_count_neighbors[2]), ('compact_nodes', compact_nodes, _FD_F_spatial_kdtree_count_neighbors[3]), ('copy_data', copy_data, _FD_F_spatial_kdtree_count_neighbors[4]), ('balanced_tree', balanced_tree, _FD_F_spatial_kdtree_count_neighbors[5]), ('boxsize', boxsize, _FD_F_spatial_kdtree_count_neighbors[6]), ('device', device, _FD_F_spatial_kdtree_count_neighbors[7])))
 
-_F_spatial_kdtree_sparse_distance_matrix = _Function('spatial.kdtree_sparse_distance_matrix', {}, sparse_outputs=('matrix',))
+_F_spatial_kdtree_sparse_distance_matrix = _Function('spatial.kdtree_sparse_distance_matrix', {'boxsize': 'float|list|tuple|array|None'}, sparse_outputs=('matrix',))
 _FD_F_spatial_kdtree_sparse_distance_matrix = (2.0, 'dok_matrix', 10, True, False, True, None, None)
 
 
@@ -49441,8 +49627,10 @@ def kdtree_sparse_distance_matrix(data, other, max_distance, p=_FD_F_spatial_kdt
         Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     balanced_tree : bool, default=True
         Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-    boxsize : float or list or None, default=None
-        None only: the space is not periodic.
+    boxsize : float or list or tuple or array or None, default=None
+        The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic);
+        None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each
+        coordinate's difference is the shorter way round.
     device : str or None, default=None
         Which library answers: None uses this one.
 
@@ -50292,11 +50480,11 @@ def yule(u, v, w=None, *, device=_FD_F_spatial_distance_yule[0]):
     """
     return _function_call(_F_spatial_distance_yule, (('u', u), ('v', v), ('w', w)), (('device', device, _FD_F_spatial_distance_yule[0]),))
 
-_F_special_erf = _Function('special.erf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erf = (True, 'same_kind', None)
+_F_special_erf = _Function('special.erf', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erf = ('same_kind', None)
 
 
-def erf(z, out=None, *, where=_FD_F_special_erf[0], casting=_FD_F_special_erf[1], device=_FD_F_special_erf[2]):
+def erf(z, out=None, *, where=None, casting=_FD_F_special_erf[0], device=_FD_F_special_erf[1]):
     """The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element
     (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32
     erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's
@@ -50309,8 +50497,9 @@ def erf(z, out=None, *, where=_FD_F_special_erf[0], casting=_FD_F_special_erf[1]
         number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50324,13 +50513,13 @@ def erf(z, out=None, *, where=_FD_F_special_erf[0], casting=_FD_F_special_erf[1]
         erf of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_erf, (('z', z), ('out', out)), (('where', where, _FD_F_special_erf[0]), ('casting', casting, _FD_F_special_erf[1]), ('device', device, _FD_F_special_erf[2])))
+    return _function_call(_F_special_erf, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erf[0]), ('device', device, _FD_F_special_erf[1])))
 
-_F_special_erfc = _Function('special.erfc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erfc = (True, 'same_kind', None)
+_F_special_erfc = _Function('special.erfc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erfc = ('same_kind', None)
 
 
-def erfc(x, out=None, *, where=_FD_F_special_erfc[0], casting=_FD_F_special_erfc[1], device=_FD_F_special_erfc[2]):
+def erfc(x, out=None, *, where=None, casting=_FD_F_special_erfc[0], device=_FD_F_special_erfc[1]):
     """The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper
     tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for
     NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above);
@@ -50342,8 +50531,9 @@ def erfc(x, out=None, *, where=_FD_F_special_erfc[0], casting=_FD_F_special_erfc
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50357,13 +50547,13 @@ def erfc(x, out=None, *, where=_FD_F_special_erfc[0], casting=_FD_F_special_erfc
         erfc of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_erfc, (('x', x), ('out', out)), (('where', where, _FD_F_special_erfc[0]), ('casting', casting, _FD_F_special_erfc[1]), ('device', device, _FD_F_special_erfc[2])))
+    return _function_call(_F_special_erfc, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erfc[0]), ('device', device, _FD_F_special_erfc[1])))
 
-_F_special_ndtr = _Function('special.ndtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ndtr = (True, 'same_kind', None)
+_F_special_ndtr = _Function('special.ndtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ndtr = ('same_kind', None)
 
 
-def ndtr(x, out=None, *, where=_FD_F_special_ndtr[0], casting=_FD_F_special_ndtr[1], device=_FD_F_special_ndtr[2]):
+def ndtr(x, out=None, *, where=None, casting=_FD_F_special_ndtr[0], device=_FD_F_special_ndtr[1]):
     """The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element
     (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at
     +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32
@@ -50376,8 +50566,9 @@ def ndtr(x, out=None, *, where=_FD_F_special_ndtr[0], casting=_FD_F_special_ndtr
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50391,13 +50582,13 @@ def ndtr(x, out=None, *, where=_FD_F_special_ndtr[0], casting=_FD_F_special_ndtr
         The normal CDF of every element, of the broadcast shape: float32 for float32 array input (a Python number
         does not widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_ndtr, (('x', x), ('out', out)), (('where', where, _FD_F_special_ndtr[0]), ('casting', casting, _FD_F_special_ndtr[1]), ('device', device, _FD_F_special_ndtr[2])))
+    return _function_call(_F_special_ndtr, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ndtr[0]), ('device', device, _FD_F_special_ndtr[1])))
 
-_F_special_ndtri = _Function('special.ndtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ndtri = (True, 'same_kind', None)
+_F_special_ndtri = _Function('special.ndtri', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ndtri = ('same_kind', None)
 
 
-def ndtri(y, out=None, *, where=_FD_F_special_ndtri[0], casting=_FD_F_special_ndtri[1], device=_FD_F_special_ndtri[2]):
+def ndtri(y, out=None, *, where=None, casting=_FD_F_special_ndtri[0], device=_FD_F_special_ndtri[1]):
     """The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri).
     -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's
     float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives
@@ -50409,8 +50600,9 @@ def ndtri(y, out=None, *, where=_FD_F_special_ndtri[0], casting=_FD_F_special_nd
         Probabilities in [0, 1], an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50424,13 +50616,13 @@ def ndtri(y, out=None, *, where=_FD_F_special_ndtri[0], casting=_FD_F_special_nd
         The normal quantile of every element, of the broadcast shape: float32 for float32 array input (a Python
         number does not widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_ndtri, (('y', y), ('out', out)), (('where', where, _FD_F_special_ndtri[0]), ('casting', casting, _FD_F_special_ndtri[1]), ('device', device, _FD_F_special_ndtri[2])))
+    return _function_call(_F_special_ndtri, (('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ndtri[0]), ('device', device, _FD_F_special_ndtri[1])))
 
-_F_special_gammaln = _Function('special.gammaln', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammaln = (True, 'same_kind', None)
+_F_special_gammaln = _Function('special.gammaln', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gammaln = ('same_kind', None)
 
 
-def gammaln(x, out=None, *, where=_FD_F_special_gammaln[0], casting=_FD_F_special_gammaln[1], device=_FD_F_special_gammaln[2]):
+def gammaln(x, out=None, *, where=None, casting=_FD_F_special_gammaln[0], device=_FD_F_special_gammaln[1]):
     """The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element
     (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection
     formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use
@@ -50445,8 +50637,9 @@ def gammaln(x, out=None, *, where=_FD_F_special_gammaln[0], casting=_FD_F_specia
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50460,13 +50653,13 @@ def gammaln(x, out=None, *, where=_FD_F_special_gammaln[0], casting=_FD_F_specia
         log|Gamma| of every element, of the broadcast shape: float32 for float32 array input (a Python number does
         not widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_gammaln, (('x', x), ('out', out)), (('where', where, _FD_F_special_gammaln[0]), ('casting', casting, _FD_F_special_gammaln[1]), ('device', device, _FD_F_special_gammaln[2])))
+    return _function_call(_F_special_gammaln, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammaln[0]), ('device', device, _FD_F_special_gammaln[1])))
 
-_F_special_digamma = _Function('special.digamma', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_digamma = (True, 'same_kind', None)
+_F_special_digamma = _Function('special.digamma', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_digamma = ('same_kind', None)
 
 
-def digamma(z, out=None, *, where=_FD_F_special_digamma[0], casting=_FD_F_special_digamma[1], device=_FD_F_special_digamma[2]):
+def digamma(z, out=None, *, where=None, casting=_FD_F_special_digamma[0], device=_FD_F_special_digamma[1]):
     """The digamma function psi(z), the logarithmic derivative of the gamma function, element by element
     (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and
     at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from
@@ -50482,8 +50675,9 @@ def digamma(z, out=None, *, where=_FD_F_special_digamma[0], casting=_FD_F_specia
         number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50497,13 +50691,13 @@ def digamma(z, out=None, *, where=_FD_F_special_digamma[0], casting=_FD_F_specia
         psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_digamma, (('z', z), ('out', out)), (('where', where, _FD_F_special_digamma[0]), ('casting', casting, _FD_F_special_digamma[1]), ('device', device, _FD_F_special_digamma[2])))
+    return _function_call(_F_special_digamma, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_digamma[0]), ('device', device, _FD_F_special_digamma[1])))
 
-_F_special_psi = _Function('special.psi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_psi = (True, 'same_kind', None)
+_F_special_psi = _Function('special.psi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_psi = ('same_kind', None)
 
 
-def psi(z, out=None, *, where=_FD_F_special_psi[0], casting=_FD_F_special_psi[1], device=_FD_F_special_psi[2]):
+def psi(z, out=None, *, where=None, casting=_FD_F_special_psi[0], device=_FD_F_special_psi[1]):
     """The digamma function psi(z), the logarithmic derivative of the gamma function, element by element
     (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and
     at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from
@@ -50517,8 +50711,9 @@ def psi(z, out=None, *, where=_FD_F_special_psi[0], casting=_FD_F_special_psi[1]
         number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50532,13 +50727,13 @@ def psi(z, out=None, *, where=_FD_F_special_psi[0], casting=_FD_F_special_psi[1]
         psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_psi, (('z', z), ('out', out)), (('where', where, _FD_F_special_psi[0]), ('casting', casting, _FD_F_special_psi[1]), ('device', device, _FD_F_special_psi[2])))
+    return _function_call(_F_special_psi, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_psi[0]), ('device', device, _FD_F_special_psi[1])))
 
-_F_special_expit = _Function('special.expit', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_expit = (True, 'same_kind', None)
+_F_special_expit = _Function('special.expit', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_expit = ('same_kind', None)
 
 
-def expit(x, out=None, *, where=_FD_F_special_expit[0], casting=_FD_F_special_expit[1], device=_FD_F_special_expit[2]):
+def expit(x, out=None, *, where=None, casting=_FD_F_special_expit[0], device=_FD_F_special_expit[1]):
     """The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at
     +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the
     library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951,
@@ -50550,8 +50745,9 @@ def expit(x, out=None, *, where=_FD_F_special_expit[0], casting=_FD_F_special_ex
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50565,13 +50761,13 @@ def expit(x, out=None, *, where=_FD_F_special_expit[0], casting=_FD_F_special_ex
         expit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_expit, (('x', x), ('out', out)), (('where', where, _FD_F_special_expit[0]), ('casting', casting, _FD_F_special_expit[1]), ('device', device, _FD_F_special_expit[2])))
+    return _function_call(_F_special_expit, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_expit[0]), ('device', device, _FD_F_special_expit[1])))
 
-_F_special_logit = _Function('special.logit', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_logit = (True, 'same_kind', None)
+_F_special_logit = _Function('special.logit', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_logit = ('same_kind', None)
 
 
-def logit(x, out=None, *, where=_FD_F_special_logit[0], casting=_FD_F_special_logit[1], device=_FD_F_special_logit[2]):
+def logit(x, out=None, *, where=None, casting=_FD_F_special_logit[0], device=_FD_F_special_logit[1]):
     """The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3
     and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at
     0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result
@@ -50583,8 +50779,9 @@ def logit(x, out=None, *, where=_FD_F_special_logit[0], casting=_FD_F_special_lo
         Probabilities in [0, 1], an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50598,13 +50795,13 @@ def logit(x, out=None, *, where=_FD_F_special_logit[0], casting=_FD_F_special_lo
         logit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_logit, (('x', x), ('out', out)), (('where', where, _FD_F_special_logit[0]), ('casting', casting, _FD_F_special_logit[1]), ('device', device, _FD_F_special_logit[2])))
+    return _function_call(_F_special_logit, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_logit[0]), ('device', device, _FD_F_special_logit[1])))
 
-_F_special_log_expit = _Function('special.log_expit', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_log_expit = (True, 'same_kind', None)
+_F_special_log_expit = _Function('special.log_expit', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log_expit = ('same_kind', None)
 
 
-def log_expit(x, out=None, *, where=_FD_F_special_log_expit[0], casting=_FD_F_special_log_expit[1], device=_FD_F_special_log_expit[2]):
+def log_expit(x, out=None, *, where=None, casting=_FD_F_special_log_expit[0], device=_FD_F_special_log_expit[1]):
     """The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element
     (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for
     NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example:
@@ -50616,8 +50813,9 @@ def log_expit(x, out=None, *, where=_FD_F_special_log_expit[0], casting=_FD_F_sp
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50631,13 +50829,13 @@ def log_expit(x, out=None, *, where=_FD_F_special_log_expit[0], casting=_FD_F_sp
         log(expit) of every element, of the broadcast shape: float32 for float32 array input (a Python number does
         not widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_log_expit, (('x', x), ('out', out)), (('where', where, _FD_F_special_log_expit[0]), ('casting', casting, _FD_F_special_log_expit[1]), ('device', device, _FD_F_special_log_expit[2])))
+    return _function_call(_F_special_log_expit, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_log_expit[0]), ('device', device, _FD_F_special_log_expit[1])))
 
-_F_special_log1p = _Function('special.log1p', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_log1p = (True, 'same_kind', None)
+_F_special_log1p = _Function('special.log1p', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log1p = ('same_kind', None)
 
 
-def log1p(x, out=None, *, where=_FD_F_special_log1p[0], casting=_FD_F_special_log1p[1], device=_FD_F_special_log1p[2]):
+def log1p(x, out=None, *, where=None, casting=_FD_F_special_log1p[0], device=_FD_F_special_log1p[1]):
     """log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values.
     -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p
     the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)).
@@ -50649,8 +50847,9 @@ def log1p(x, out=None, *, where=_FD_F_special_log1p[0], casting=_FD_F_special_lo
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50664,13 +50863,13 @@ def log1p(x, out=None, *, where=_FD_F_special_log1p[0], casting=_FD_F_special_lo
         log1p of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_log1p, (('x', x), ('out', out)), (('where', where, _FD_F_special_log1p[0]), ('casting', casting, _FD_F_special_log1p[1]), ('device', device, _FD_F_special_log1p[2])))
+    return _function_call(_F_special_log1p, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_log1p[0]), ('device', device, _FD_F_special_log1p[1])))
 
-_F_special_expm1 = _Function('special.expm1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_expm1 = (True, 'same_kind', None)
+_F_special_expm1 = _Function('special.expm1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_expm1 = ('same_kind', None)
 
 
-def expm1(x, out=None, *, where=_FD_F_special_expm1[0], casting=_FD_F_special_expm1[1], device=_FD_F_special_expm1[2]):
+def expm1(x, out=None, *, where=None, casting=_FD_F_special_expm1[0], device=_FD_F_special_expm1[1]):
     """exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values.
     -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x));
     a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
@@ -50681,8 +50880,9 @@ def expm1(x, out=None, *, where=_FD_F_special_expm1[0], casting=_FD_F_special_ex
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50696,13 +50896,13 @@ def expm1(x, out=None, *, where=_FD_F_special_expm1[0], casting=_FD_F_special_ex
         expm1 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_expm1, (('x', x), ('out', out)), (('where', where, _FD_F_special_expm1[0]), ('casting', casting, _FD_F_special_expm1[1]), ('device', device, _FD_F_special_expm1[2])))
+    return _function_call(_F_special_expm1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_expm1[0]), ('device', device, _FD_F_special_expm1[1])))
 
-_F_special_xlogy = _Function('special.xlogy', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_xlogy = (True, 'same_kind', None)
+_F_special_xlogy = _Function('special.xlogy', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_xlogy = ('same_kind', None)
 
 
-def xlogy(x, y, out=None, *, where=_FD_F_special_xlogy[0], casting=_FD_F_special_xlogy[1], device=_FD_F_special_xlogy[2]):
+def xlogy(x, y, out=None, *, where=None, casting=_FD_F_special_xlogy[0], device=_FD_F_special_xlogy[1]):
     """x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments
     (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64
     result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
@@ -50715,8 +50915,9 @@ def xlogy(x, y, out=None, *, where=_FD_F_special_xlogy[0], casting=_FD_F_special
         Argument of the logarithm, real or complex, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50729,13 +50930,13 @@ def xlogy(x, y, out=None, *, where=_FD_F_special_xlogy[0], casting=_FD_F_special
     result : entry
         x log(y) of every broadcast element: float32 when every argument is float32, else float64.
     """
-    return _function_call(_F_special_xlogy, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_xlogy[0]), ('casting', casting, _FD_F_special_xlogy[1]), ('device', device, _FD_F_special_xlogy[2])))
+    return _function_call(_F_special_xlogy, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_xlogy[0]), ('device', device, _FD_F_special_xlogy[1])))
 
-_F_special_xlog1py = _Function('special.xlog1py', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_xlog1py = (True, 'same_kind', None)
+_F_special_xlog1py = _Function('special.xlog1py', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_xlog1py = ('same_kind', None)
 
 
-def xlog1py(x, y, out=None, *, where=_FD_F_special_xlog1py[0], casting=_FD_F_special_xlog1py[1], device=_FD_F_special_xlog1py[2]):
+def xlog1py(x, y, out=None, *, where=None, casting=_FD_F_special_xlog1py[0], device=_FD_F_special_xlog1py[1]):
     """x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments
     (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the
     float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
@@ -50748,8 +50949,9 @@ def xlog1py(x, y, out=None, *, where=_FD_F_special_xlog1py[0], casting=_FD_F_spe
         Argument of log1p, real or complex, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50762,13 +50964,13 @@ def xlog1py(x, y, out=None, *, where=_FD_F_special_xlog1py[0], casting=_FD_F_spe
     result : entry
         x log1p(y) of every broadcast element: float32 when every argument is float32, else float64.
     """
-    return _function_call(_F_special_xlog1py, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_xlog1py[0]), ('casting', casting, _FD_F_special_xlog1py[1]), ('device', device, _FD_F_special_xlog1py[2])))
+    return _function_call(_F_special_xlog1py, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_xlog1py[0]), ('device', device, _FD_F_special_xlog1py[1])))
 
-_F_special_entr = _Function('special.entr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_entr = (True, 'same_kind', None)
+_F_special_entr = _Function('special.entr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_entr = ('same_kind', None)
 
 
-def entr(x, out=None, *, where=_FD_F_special_entr[0], casting=_FD_F_special_entr[1], device=_FD_F_special_entr[2]):
+def entr(x, out=None, *, where=None, casting=_FD_F_special_entr[0], device=_FD_F_special_entr[1]):
     """The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr);
     summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array
     gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264,
@@ -50780,8 +50982,9 @@ def entr(x, out=None, *, where=_FD_F_special_entr[0], casting=_FD_F_special_entr
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50795,13 +50998,13 @@ def entr(x, out=None, *, where=_FD_F_special_entr[0], casting=_FD_F_special_entr
         -x log(x) of every element, of the broadcast shape: float32 for float32 array input (a Python number does
         not widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_entr, (('x', x), ('out', out)), (('where', where, _FD_F_special_entr[0]), ('casting', casting, _FD_F_special_entr[1]), ('device', device, _FD_F_special_entr[2])))
+    return _function_call(_F_special_entr, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_entr[0]), ('device', device, _FD_F_special_entr[1])))
 
-_F_special_rel_entr = _Function('special.rel_entr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_rel_entr = (True, 'same_kind', None)
+_F_special_rel_entr = _Function('special.rel_entr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_rel_entr = ('same_kind', None)
 
 
-def rel_entr(x, y, out=None, *, where=_FD_F_special_rel_entr[0], casting=_FD_F_special_rel_entr[1], device=_FD_F_special_rel_entr[2]):
+def rel_entr(x, y, out=None, *, where=None, casting=_FD_F_special_rel_entr[0], device=_FD_F_special_rel_entr[1]):
     """The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise,
     NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the
     Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once
@@ -50815,8 +51018,9 @@ def rel_entr(x, y, out=None, *, where=_FD_F_special_rel_entr[0], casting=_FD_F_s
         Second distribution's values, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50829,13 +51033,13 @@ def rel_entr(x, y, out=None, *, where=_FD_F_special_rel_entr[0], casting=_FD_F_s
     result : entry
         x log(x / y) of every broadcast element: float32 when every argument is float32, else float64.
     """
-    return _function_call(_F_special_rel_entr, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_rel_entr[0]), ('casting', casting, _FD_F_special_rel_entr[1]), ('device', device, _FD_F_special_rel_entr[2])))
+    return _function_call(_F_special_rel_entr, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_rel_entr[0]), ('device', device, _FD_F_special_rel_entr[1])))
 
-_F_special_softplus = _Function('special.softplus', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_softplus = (True, 'same_kind', None)
+_F_special_softplus = _Function('special.softplus', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_softplus = ('same_kind', None)
 
 
-def softplus(x, out=None, *, where=_FD_F_special_softplus[0], casting=_FD_F_special_softplus[1], device=_FD_F_special_softplus[2]):
+def softplus(x, out=None, *, where=None, casting=_FD_F_special_softplus[0], device=_FD_F_special_softplus[1]):
     """The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at
     +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's
     float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x +
@@ -50848,8 +51052,9 @@ def softplus(x, out=None, *, where=_FD_F_special_softplus[0], casting=_FD_F_spec
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50863,13 +51068,13 @@ def softplus(x, out=None, *, where=_FD_F_special_softplus[0], casting=_FD_F_spec
         softplus of every element, of the broadcast shape: float32 for float32 array input (a Python number does not
         widen it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_softplus, (('x', x), ('out', out)), (('where', where, _FD_F_special_softplus[0]), ('casting', casting, _FD_F_special_softplus[1]), ('device', device, _FD_F_special_softplus[2])))
+    return _function_call(_F_special_softplus, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_softplus[0]), ('device', device, _FD_F_special_softplus[1])))
 
-_F_special_i0 = _Function('special.i0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_i0 = (True, 'same_kind', None)
+_F_special_i0 = _Function('special.i0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_i0 = ('same_kind', None)
 
 
-def i0(x, out=None, *, where=_FD_F_special_i0[0], casting=_FD_F_special_i0[1], device=_FD_F_special_i0[2]):
+def i0(x, out=None, *, where=None, casting=_FD_F_special_i0[0], device=_FD_F_special_i0[1]):
     """The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in
     x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power
     series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result
@@ -50881,8 +51086,9 @@ def i0(x, out=None, *, where=_FD_F_special_i0[0], casting=_FD_F_special_i0[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -50896,7 +51102,7 @@ def i0(x, out=None, *, where=_FD_F_special_i0[0], casting=_FD_F_special_i0[1], d
         I0 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen
         it, as in NumPy 2), else float64.
     """
-    return _function_call(_F_special_i0, (('x', x), ('out', out)), (('where', where, _FD_F_special_i0[0]), ('casting', casting, _FD_F_special_i0[1]), ('device', device, _FD_F_special_i0[2])))
+    return _function_call(_F_special_i0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_i0[0]), ('device', device, _FD_F_special_i0[1])))
 
 _F_special_zeta = _Function('special.zeta', {}, fn_forms={'inplace': ('out',)})
 _FD_F_special_zeta = (None,)
@@ -51095,11 +51301,11 @@ def kvp(v, z, n=_FD_F_special_kvp[0], *, device=_FD_F_special_kvp[1]):
     """
     return _function_call(_F_special_kvp, (('v', v), ('z', z)), (('n', n, _FD_F_special_kvp[0]), ('device', device, _FD_F_special_kvp[1])))
 
-_F_special_hankel1 = _Function('special.hankel1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hankel1 = (True, 'same_kind', None)
+_F_special_hankel1 = _Function('special.hankel1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hankel1 = ('same_kind', None)
 
 
-def hankel1(v, z, out=None, *, where=_FD_F_special_hankel1[0], casting=_FD_F_special_hankel1[1], device=_FD_F_special_hankel1[2]):
+def hankel1(v, z, out=None, *, where=None, casting=_FD_F_special_hankel1[0], device=_FD_F_special_hankel1[1]):
     """The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex,
     element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the
     branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
@@ -51113,8 +51319,9 @@ def hankel1(v, z, out=None, *, where=_FD_F_special_hankel1[0], casting=_FD_F_spe
         broadcast with the order.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51129,13 +51336,13 @@ def hankel1(v, z, out=None, *, where=_FD_F_special_hankel1[0], casting=_FD_F_spe
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hankel1, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_hankel1[0]), ('casting', casting, _FD_F_special_hankel1[1]), ('device', device, _FD_F_special_hankel1[2])))
+    return _function_call(_F_special_hankel1, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hankel1[0]), ('device', device, _FD_F_special_hankel1[1])))
 
-_F_special_hankel1e = _Function('special.hankel1e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hankel1e = (True, 'same_kind', None)
+_F_special_hankel1e = _Function('special.hankel1e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hankel1e = ('same_kind', None)
 
 
-def hankel1e(v, z, out=None, *, where=_FD_F_special_hankel1e[0], casting=_FD_F_special_hankel1e[1], device=_FD_F_special_hankel1e[2]):
+def hankel1e(v, z, out=None, *, where=None, casting=_FD_F_special_hankel1e[0], device=_FD_F_special_hankel1e[1]):
     """The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex
     argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0)
     is -i sqrt(2 / pi).
@@ -51149,8 +51356,9 @@ def hankel1e(v, z, out=None, *, where=_FD_F_special_hankel1e[0], casting=_FD_F_s
         broadcast with the order.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51165,13 +51373,13 @@ def hankel1e(v, z, out=None, *, where=_FD_F_special_hankel1e[0], casting=_FD_F_s
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hankel1e, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_hankel1e[0]), ('casting', casting, _FD_F_special_hankel1e[1]), ('device', device, _FD_F_special_hankel1e[2])))
+    return _function_call(_F_special_hankel1e, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hankel1e[0]), ('device', device, _FD_F_special_hankel1e[1])))
 
-_F_special_hankel2 = _Function('special.hankel2', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hankel2 = (True, 'same_kind', None)
+_F_special_hankel2 = _Function('special.hankel2', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hankel2 = ('same_kind', None)
 
 
-def hankel2(v, z, out=None, *, where=_FD_F_special_hankel2[0], casting=_FD_F_special_hankel2[1], device=_FD_F_special_hankel2[2]):
+def hankel2(v, z, out=None, *, where=None, casting=_FD_F_special_hankel2[0], device=_FD_F_special_hankel2[1]):
     """The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex,
     element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0)
     is sqrt(2 / pi) (sin(1) + i cos(1)).
@@ -51185,8 +51393,9 @@ def hankel2(v, z, out=None, *, where=_FD_F_special_hankel2[0], casting=_FD_F_spe
         broadcast with the order.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51201,13 +51410,13 @@ def hankel2(v, z, out=None, *, where=_FD_F_special_hankel2[0], casting=_FD_F_spe
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hankel2, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_hankel2[0]), ('casting', casting, _FD_F_special_hankel2[1]), ('device', device, _FD_F_special_hankel2[2])))
+    return _function_call(_F_special_hankel2, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hankel2[0]), ('device', device, _FD_F_special_hankel2[1])))
 
-_F_special_hankel2e = _Function('special.hankel2e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hankel2e = (True, 'same_kind', None)
+_F_special_hankel2e = _Function('special.hankel2e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hankel2e = ('same_kind', None)
 
 
-def hankel2e(v, z, out=None, *, where=_FD_F_special_hankel2e[0], casting=_FD_F_special_hankel2e[1], device=_FD_F_special_hankel2e[2]):
+def hankel2e(v, z, out=None, *, where=None, casting=_FD_F_special_hankel2e[0], device=_FD_F_special_hankel2e[1]):
     """The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex
     argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0)
     is i sqrt(2 / pi).
@@ -51221,8 +51430,9 @@ def hankel2e(v, z, out=None, *, where=_FD_F_special_hankel2e[0], casting=_FD_F_s
         broadcast with the order.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51237,7 +51447,7 @@ def hankel2e(v, z, out=None, *, where=_FD_F_special_hankel2e[0], casting=_FD_F_s
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hankel2e, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_hankel2e[0]), ('casting', casting, _FD_F_special_hankel2e[1]), ('device', device, _FD_F_special_hankel2e[2])))
+    return _function_call(_F_special_hankel2e, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hankel2e[0]), ('device', device, _FD_F_special_hankel2e[1])))
 
 _F_special_h1vp = _Function('special.h1vp', {})
 _FD_F_special_h1vp = (1, None)
@@ -51430,11 +51640,11 @@ def spherical_kn(n, z, derivative=_FD_F_special_spherical_kn[0], *, device=_FD_F
     """
     return _function_call(_F_special_spherical_kn, (('n', n), ('z', z)), (('derivative', derivative, _FD_F_special_spherical_kn[0]), ('device', device, _FD_F_special_spherical_kn[1])))
 
-_F_special_airy = _Function('special.airy', {'where': 'bool|array'})
-_FD_F_special_airy = (None, True, 'same_kind', None)
+_F_special_airy = _Function('special.airy', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_airy = ('same_kind', None)
 
 
-def airy(z, out=_FD_F_special_airy[0], *, where=_FD_F_special_airy[1], casting=_FD_F_special_airy[2], device=_FD_F_special_airy[3]):
+def airy(z, *out, where=None, casting=_FD_F_special_airy[0], device=_FD_F_special_airy[1]):
     """The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex
     argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for
     z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is
@@ -51444,10 +51654,12 @@ def airy(z, out=_FD_F_special_airy[0], *, where=_FD_F_special_airy[1], casting=_
     ----------
     z : array (F32/F64/C64/C128)
         Real or complex argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51456,7 +51668,7 @@ def airy(z, out=_FD_F_special_airy[0], *, where=_FD_F_special_airy[1], casting=_
 
     Returns
     -------
-    a tuple of its outputs (Ai, Aip, Bi, Bip); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     Ai : entry
         Ai of every element, float32 for a float32 array, else float64.
     Aip : entry
@@ -51466,13 +51678,13 @@ def airy(z, out=_FD_F_special_airy[0], *, where=_FD_F_special_airy[1], casting=_
     Bip : entry
         Its derivative, as Ai.
     """
-    return _function_call(_F_special_airy, (('z', z),), (('out', out, _FD_F_special_airy[0]), ('where', where, _FD_F_special_airy[1]), ('casting', casting, _FD_F_special_airy[2]), ('device', device, _FD_F_special_airy[3])))
+    return _function_call(_F_special_airy, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_airy[0]), ('device', device, _FD_F_special_airy[1])))
 
-_F_special_airye = _Function('special.airye', {'where': 'bool|array'})
-_FD_F_special_airye = (None, True, 'same_kind', None)
+_F_special_airye = _Function('special.airye', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_airye = ('same_kind', None)
 
 
-def airye(z, out=_FD_F_special_airye[0], *, where=_FD_F_special_airye[1], casting=_FD_F_special_airye[2], device=_FD_F_special_airye[3]):
+def airye(z, *out, where=None, casting=_FD_F_special_airye[0], device=_FD_F_special_airye[1]):
     """The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element
     (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z
     < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in
@@ -51482,10 +51694,12 @@ def airye(z, out=_FD_F_special_airye[0], *, where=_FD_F_special_airye[1], castin
     ----------
     z : array (F32/F64/C64/C128)
         Real or complex argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51494,7 +51708,7 @@ def airye(z, out=_FD_F_special_airye[0], *, where=_FD_F_special_airye[1], castin
 
     Returns
     -------
-    a tuple of its outputs (eAi, eAip, eBi, eBip); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     eAi : entry
         The scaled Ai of every element, float32 for a float32 array, else float64.
     eAip : entry
@@ -51504,13 +51718,13 @@ def airye(z, out=_FD_F_special_airye[0], *, where=_FD_F_special_airye[1], castin
     eBip : entry
         The scaled derivative, as eAi.
     """
-    return _function_call(_F_special_airye, (('z', z),), (('out', out, _FD_F_special_airye[0]), ('where', where, _FD_F_special_airye[1]), ('casting', casting, _FD_F_special_airye[2]), ('device', device, _FD_F_special_airye[3])))
+    return _function_call(_F_special_airye, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_airye[0]), ('device', device, _FD_F_special_airye[1])))
 
-_F_special_struve = _Function('special.struve', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_struve = (True, 'same_kind', None)
+_F_special_struve = _Function('special.struve', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_struve = ('same_kind', None)
 
 
-def struve(v, x, out=None, *, where=_FD_F_special_struve[0], casting=_FD_F_special_struve[1], device=_FD_F_special_struve[2]):
+def struve(v, x, out=None, *, where=None, casting=_FD_F_special_struve[0], device=_FD_F_special_struve[1]):
     """The Struve function H_v(x) of real arguments, element by element over the broadcast arguments
     (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for
     v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it.
@@ -51524,8 +51738,9 @@ def struve(v, x, out=None, *, where=_FD_F_special_struve[0], casting=_FD_F_speci
         Real argument, broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51540,13 +51755,13 @@ def struve(v, x, out=None, *, where=_FD_F_special_struve[0], casting=_FD_F_speci
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_struve, (('v', v), ('x', x), ('out', out)), (('where', where, _FD_F_special_struve[0]), ('casting', casting, _FD_F_special_struve[1]), ('device', device, _FD_F_special_struve[2])))
+    return _function_call(_F_special_struve, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_struve[0]), ('device', device, _FD_F_special_struve[1])))
 
-_F_special_modstruve = _Function('special.modstruve', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_modstruve = (True, 'same_kind', None)
+_F_special_modstruve = _Function('special.modstruve', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_modstruve = ('same_kind', None)
 
 
-def modstruve(v, x, out=None, *, where=_FD_F_special_modstruve[0], casting=_FD_F_special_modstruve[1], device=_FD_F_special_modstruve[2]):
+def modstruve(v, x, out=None, *, where=None, casting=_FD_F_special_modstruve[0], device=_FD_F_special_modstruve[1]):
     """The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments
     (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example:
     modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.
@@ -51559,8 +51774,9 @@ def modstruve(v, x, out=None, *, where=_FD_F_special_modstruve[0], casting=_FD_F
         Real argument, broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51575,7 +51791,7 @@ def modstruve(v, x, out=None, *, where=_FD_F_special_modstruve[0], casting=_FD_F
         not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May
         hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_modstruve, (('v', v), ('x', x), ('out', out)), (('where', where, _FD_F_special_modstruve[0]), ('casting', casting, _FD_F_special_modstruve[1]), ('device', device, _FD_F_special_modstruve[2])))
+    return _function_call(_F_special_modstruve, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_modstruve[0]), ('device', device, _FD_F_special_modstruve[1])))
 
 _F_special_jn_zeros = _Function('special.jn_zeros', {})
 _FD_F_special_jn_zeros = (None,)
@@ -51861,11 +52077,11 @@ def bi_zeros(nt, *, device=_FD_F_special_bi_zeros[0]):
     """
     return _function_call(_F_special_bi_zeros, (('nt', nt),), (('device', device, _FD_F_special_bi_zeros[0]),))
 
-_F_special_bdtr = _Function('special.bdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bdtr = (True, 'same_kind', None)
+_F_special_bdtr = _Function('special.bdtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtr = ('same_kind', None)
 
 
-def bdtr(k, n, p, out=None, *, where=_FD_F_special_bdtr[0], casting=_FD_F_special_bdtr[1], device=_FD_F_special_bdtr[2]):
+def bdtr(k, n, p, out=None, *, where=None, casting=_FD_F_special_bdtr[0], device=_FD_F_special_bdtr[1]):
     """The binomial distribution function, the sum of the probabilities of 0 to floor(k) successes in n trials of
     probability p, element by element over the broadcast arguments (scipy.special.bdtr), through the incomplete beta
     function. NaN for k < 0, n < floor(k) and p outside [0, 1]. Example: bdtr(1, 3, 0.5) is 0.5.
@@ -51880,8 +52096,9 @@ def bdtr(k, n, p, out=None, *, where=_FD_F_special_bdtr[0], casting=_FD_F_specia
         The probability of a success, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51895,13 +52112,13 @@ def bdtr(k, n, p, out=None, *, where=_FD_F_special_bdtr[0], casting=_FD_F_specia
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bdtr, (('k', k), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtr[0]), ('casting', casting, _FD_F_special_bdtr[1]), ('device', device, _FD_F_special_bdtr[2])))
+    return _function_call(_F_special_bdtr, (('k', k), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bdtr[0]), ('device', device, _FD_F_special_bdtr[1])))
 
-_F_special_bdtrc = _Function('special.bdtrc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bdtrc = (True, 'same_kind', None)
+_F_special_bdtrc = _Function('special.bdtrc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtrc = ('same_kind', None)
 
 
-def bdtrc(k, n, p, out=None, *, where=_FD_F_special_bdtrc[0], casting=_FD_F_special_bdtrc[1], device=_FD_F_special_bdtrc[2]):
+def bdtrc(k, n, p, out=None, *, where=None, casting=_FD_F_special_bdtrc[0], device=_FD_F_special_bdtrc[1]):
     """The binomial survival function, the probability of more than floor(k) successes in n trials of probability p,
     element by element over the broadcast arguments (scipy.special.bdtrc); a small one keeps its digits. 1 for k <
     0. Example: bdtrc(1, 3, 0.5) is 0.5.
@@ -51916,8 +52133,9 @@ def bdtrc(k, n, p, out=None, *, where=_FD_F_special_bdtrc[0], casting=_FD_F_spec
         The probability of a success, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51931,13 +52149,13 @@ def bdtrc(k, n, p, out=None, *, where=_FD_F_special_bdtrc[0], casting=_FD_F_spec
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bdtrc, (('k', k), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtrc[0]), ('casting', casting, _FD_F_special_bdtrc[1]), ('device', device, _FD_F_special_bdtrc[2])))
+    return _function_call(_F_special_bdtrc, (('k', k), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bdtrc[0]), ('device', device, _FD_F_special_bdtrc[1])))
 
-_F_special_bdtri = _Function('special.bdtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bdtri = (True, 'same_kind', None)
+_F_special_bdtri = _Function('special.bdtri', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtri = ('same_kind', None)
 
 
-def bdtri(k, n, y, out=None, *, where=_FD_F_special_bdtri[0], casting=_FD_F_special_bdtri[1], device=_FD_F_special_bdtri[2]):
+def bdtri(k, n, y, out=None, *, where=None, casting=_FD_F_special_bdtri[0], device=_FD_F_special_bdtri[1]):
     """The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element by element over the broadcast
     arguments (scipy.special.bdtri). Example: bdtri(0, 2, 0.25) is 0.5.
 
@@ -51951,8 +52169,9 @@ def bdtri(k, n, y, out=None, *, where=_FD_F_special_bdtri[0], casting=_FD_F_spec
         The cumulative probability, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -51966,13 +52185,13 @@ def bdtri(k, n, y, out=None, *, where=_FD_F_special_bdtri[0], casting=_FD_F_spec
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bdtri, (('k', k), ('n', n), ('y', y), ('out', out)), (('where', where, _FD_F_special_bdtri[0]), ('casting', casting, _FD_F_special_bdtri[1]), ('device', device, _FD_F_special_bdtri[2])))
+    return _function_call(_F_special_bdtri, (('k', k), ('n', n), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bdtri[0]), ('device', device, _FD_F_special_bdtri[1])))
 
-_F_special_nbdtr = _Function('special.nbdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nbdtr = (True, 'same_kind', None)
+_F_special_nbdtr = _Function('special.nbdtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtr = ('same_kind', None)
 
 
-def nbdtr(k, n, p, out=None, *, where=_FD_F_special_nbdtr[0], casting=_FD_F_special_nbdtr[1], device=_FD_F_special_nbdtr[2]):
+def nbdtr(k, n, p, out=None, *, where=None, casting=_FD_F_special_nbdtr[0], device=_FD_F_special_nbdtr[1]):
     """The negative binomial distribution function, the probability of at most floor(k) failures before the n-th
     success of probability p, element by element over the broadcast arguments (scipy.special.nbdtr). Example:
     nbdtr(1, 2, 0.5) is 0.5.
@@ -51987,8 +52206,9 @@ def nbdtr(k, n, p, out=None, *, where=_FD_F_special_nbdtr[0], casting=_FD_F_spec
         The probability of a success, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52002,13 +52222,13 @@ def nbdtr(k, n, p, out=None, *, where=_FD_F_special_nbdtr[0], casting=_FD_F_spec
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nbdtr, (('k', k), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtr[0]), ('casting', casting, _FD_F_special_nbdtr[1]), ('device', device, _FD_F_special_nbdtr[2])))
+    return _function_call(_F_special_nbdtr, (('k', k), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nbdtr[0]), ('device', device, _FD_F_special_nbdtr[1])))
 
-_F_special_nbdtrc = _Function('special.nbdtrc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nbdtrc = (True, 'same_kind', None)
+_F_special_nbdtrc = _Function('special.nbdtrc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtrc = ('same_kind', None)
 
 
-def nbdtrc(k, n, p, out=None, *, where=_FD_F_special_nbdtrc[0], casting=_FD_F_special_nbdtrc[1], device=_FD_F_special_nbdtrc[2]):
+def nbdtrc(k, n, p, out=None, *, where=None, casting=_FD_F_special_nbdtrc[0], device=_FD_F_special_nbdtrc[1]):
     """The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a small value, element by element
     over the broadcast arguments (scipy.special.nbdtrc). Example: nbdtrc(1, 2, 0.5) is 0.5.
 
@@ -52022,8 +52242,9 @@ def nbdtrc(k, n, p, out=None, *, where=_FD_F_special_nbdtrc[0], casting=_FD_F_sp
         The probability of a success, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52037,13 +52258,13 @@ def nbdtrc(k, n, p, out=None, *, where=_FD_F_special_nbdtrc[0], casting=_FD_F_sp
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nbdtrc, (('k', k), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtrc[0]), ('casting', casting, _FD_F_special_nbdtrc[1]), ('device', device, _FD_F_special_nbdtrc[2])))
+    return _function_call(_F_special_nbdtrc, (('k', k), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nbdtrc[0]), ('device', device, _FD_F_special_nbdtrc[1])))
 
-_F_special_nbdtri = _Function('special.nbdtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nbdtri = (True, 'same_kind', None)
+_F_special_nbdtri = _Function('special.nbdtri', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtri = ('same_kind', None)
 
 
-def nbdtri(k, n, y, out=None, *, where=_FD_F_special_nbdtri[0], casting=_FD_F_special_nbdtri[1], device=_FD_F_special_nbdtri[2]):
+def nbdtri(k, n, y, out=None, *, where=None, casting=_FD_F_special_nbdtri[0], device=_FD_F_special_nbdtri[1]):
     """The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, element by element over the broadcast
     arguments (scipy.special.nbdtri). Example: nbdtri(0, 2, 0.25) is 0.5.
 
@@ -52057,8 +52278,9 @@ def nbdtri(k, n, y, out=None, *, where=_FD_F_special_nbdtri[0], casting=_FD_F_sp
         The cumulative probability, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52072,13 +52294,13 @@ def nbdtri(k, n, y, out=None, *, where=_FD_F_special_nbdtri[0], casting=_FD_F_sp
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nbdtri, (('k', k), ('n', n), ('y', y), ('out', out)), (('where', where, _FD_F_special_nbdtri[0]), ('casting', casting, _FD_F_special_nbdtri[1]), ('device', device, _FD_F_special_nbdtri[2])))
+    return _function_call(_F_special_nbdtri, (('k', k), ('n', n), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nbdtri[0]), ('device', device, _FD_F_special_nbdtri[1])))
 
-_F_special_pdtr = _Function('special.pdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pdtr = (True, 'same_kind', None)
+_F_special_pdtr = _Function('special.pdtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pdtr = ('same_kind', None)
 
 
-def pdtr(k, m, out=None, *, where=_FD_F_special_pdtr[0], casting=_FD_F_special_pdtr[1], device=_FD_F_special_pdtr[2]):
+def pdtr(k, m, out=None, *, where=None, casting=_FD_F_special_pdtr[0], device=_FD_F_special_pdtr[1]):
     """The Poisson distribution function, the sum of the probabilities of 0 to floor(k) events at the mean m, element
     by element over the broadcast arguments (scipy.special.pdtr). NaN for a negative argument. Example: pdtr(1, 1.0)
     is 2 / e = 0.7357588823428847.
@@ -52091,8 +52313,9 @@ def pdtr(k, m, out=None, *, where=_FD_F_special_pdtr[0], casting=_FD_F_special_p
         The mean, not negative, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52106,13 +52329,13 @@ def pdtr(k, m, out=None, *, where=_FD_F_special_pdtr[0], casting=_FD_F_special_p
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_pdtr, (('k', k), ('m', m), ('out', out)), (('where', where, _FD_F_special_pdtr[0]), ('casting', casting, _FD_F_special_pdtr[1]), ('device', device, _FD_F_special_pdtr[2])))
+    return _function_call(_F_special_pdtr, (('k', k), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pdtr[0]), ('device', device, _FD_F_special_pdtr[1])))
 
-_F_special_pdtrc = _Function('special.pdtrc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pdtrc = (True, 'same_kind', None)
+_F_special_pdtrc = _Function('special.pdtrc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pdtrc = ('same_kind', None)
 
 
-def pdtrc(k, m, out=None, *, where=_FD_F_special_pdtrc[0], casting=_FD_F_special_pdtrc[1], device=_FD_F_special_pdtrc[2]):
+def pdtrc(k, m, out=None, *, where=None, casting=_FD_F_special_pdtrc[0], device=_FD_F_special_pdtrc[1]):
     """The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, element by element over the
     broadcast arguments (scipy.special.pdtrc). Example: pdtrc(0, 1.0) is 1 - 1 / e = 0.6321205588285577.
 
@@ -52124,8 +52347,9 @@ def pdtrc(k, m, out=None, *, where=_FD_F_special_pdtrc[0], casting=_FD_F_special
         The mean, not negative, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52139,13 +52363,13 @@ def pdtrc(k, m, out=None, *, where=_FD_F_special_pdtrc[0], casting=_FD_F_special
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_pdtrc, (('k', k), ('m', m), ('out', out)), (('where', where, _FD_F_special_pdtrc[0]), ('casting', casting, _FD_F_special_pdtrc[1]), ('device', device, _FD_F_special_pdtrc[2])))
+    return _function_call(_F_special_pdtrc, (('k', k), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pdtrc[0]), ('device', device, _FD_F_special_pdtrc[1])))
 
-_F_special_pdtri = _Function('special.pdtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pdtri = (True, 'same_kind', None)
+_F_special_pdtri = _Function('special.pdtri', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pdtri = ('same_kind', None)
 
 
-def pdtri(k, y, out=None, *, where=_FD_F_special_pdtri[0], casting=_FD_F_special_pdtri[1], device=_FD_F_special_pdtri[2]):
+def pdtri(k, y, out=None, *, where=None, casting=_FD_F_special_pdtri[0], device=_FD_F_special_pdtri[1]):
     """The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, element by element over the broadcast
     arguments (scipy.special.pdtri). Example: pdtri(0, 0.5) is log(2) = 0.6931471805599453.
 
@@ -52157,8 +52381,9 @@ def pdtri(k, y, out=None, *, where=_FD_F_special_pdtri[0], casting=_FD_F_special
         The cumulative probability, 0 to 1, broadcast with k.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52172,13 +52397,13 @@ def pdtri(k, y, out=None, *, where=_FD_F_special_pdtri[0], casting=_FD_F_special
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_pdtri, (('k', k), ('y', y), ('out', out)), (('where', where, _FD_F_special_pdtri[0]), ('casting', casting, _FD_F_special_pdtri[1]), ('device', device, _FD_F_special_pdtri[2])))
+    return _function_call(_F_special_pdtri, (('k', k), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pdtri[0]), ('device', device, _FD_F_special_pdtri[1])))
 
-_F_special_kolmogorov = _Function('special.kolmogorov', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kolmogorov = (True, 'same_kind', None)
+_F_special_kolmogorov = _Function('special.kolmogorov', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kolmogorov = ('same_kind', None)
 
 
-def kolmogorov(y, out=None, *, where=_FD_F_special_kolmogorov[0], casting=_FD_F_special_kolmogorov[1], device=_FD_F_special_kolmogorov[2]):
+def kolmogorov(y, out=None, *, where=None, casting=_FD_F_special_kolmogorov[0], device=_FD_F_special_kolmogorov[1]):
     """The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the
     two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place.
     Example: kolmogorov(1.0) is 0.26999967167735456.
@@ -52189,8 +52414,9 @@ def kolmogorov(y, out=None, *, where=_FD_F_special_kolmogorov[0], casting=_FD_F_
         The scaled distance, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52204,13 +52430,13 @@ def kolmogorov(y, out=None, *, where=_FD_F_special_kolmogorov[0], casting=_FD_F_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kolmogorov, (('y', y), ('out', out)), (('where', where, _FD_F_special_kolmogorov[0]), ('casting', casting, _FD_F_special_kolmogorov[1]), ('device', device, _FD_F_special_kolmogorov[2])))
+    return _function_call(_F_special_kolmogorov, (('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kolmogorov[0]), ('device', device, _FD_F_special_kolmogorov[1])))
 
-_F_special_kolmogi = _Function('special.kolmogi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kolmogi = (True, 'same_kind', None)
+_F_special_kolmogi = _Function('special.kolmogi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kolmogi = ('same_kind', None)
 
 
-def kolmogi(p, out=None, *, where=_FD_F_special_kolmogi[0], casting=_FD_F_special_kolmogi[1], device=_FD_F_special_kolmogi[2]):
+def kolmogi(p, out=None, *, where=None, casting=_FD_F_special_kolmogi[0], device=_FD_F_special_kolmogi[1]):
     """The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at
     0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
 
@@ -52220,8 +52446,9 @@ def kolmogi(p, out=None, *, where=_FD_F_special_kolmogi[0], casting=_FD_F_specia
         The probability, 0 to 1, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52235,13 +52462,13 @@ def kolmogi(p, out=None, *, where=_FD_F_special_kolmogi[0], casting=_FD_F_specia
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kolmogi, (('p', p), ('out', out)), (('where', where, _FD_F_special_kolmogi[0]), ('casting', casting, _FD_F_special_kolmogi[1]), ('device', device, _FD_F_special_kolmogi[2])))
+    return _function_call(_F_special_kolmogi, (('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kolmogi[0]), ('device', device, _FD_F_special_kolmogi[1])))
 
-_F_special_smirnov = _Function('special.smirnov', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_smirnov = (True, 'same_kind', None)
+_F_special_smirnov = _Function('special.smirnov', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_smirnov = ('same_kind', None)
 
 
-def smirnov(n, d, out=None, *, where=_FD_F_special_smirnov[0], casting=_FD_F_special_smirnov[1], device=_FD_F_special_smirnov[2]):
+def smirnov(n, d, out=None, *, where=None, casting=_FD_F_special_smirnov[0], device=_FD_F_special_smirnov[1]):
     """The survival function of the one-sided Kolmogorov-Smirnov distance of n samples, the probability that it is d or
     more, element by element over the broadcast arguments (scipy.special.smirnov): the exact sum, whose work grows
     with n. NaN for an n that is no whole number from 1 to 10^6. Example: smirnov(2, 0.25) is 0.6875.
@@ -52254,8 +52481,9 @@ def smirnov(n, d, out=None, *, where=_FD_F_special_smirnov[0], casting=_FD_F_spe
         The distance between the two distribution functions, 0 to 1, broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52269,13 +52497,13 @@ def smirnov(n, d, out=None, *, where=_FD_F_special_smirnov[0], casting=_FD_F_spe
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_smirnov, (('n', n), ('d', d), ('out', out)), (('where', where, _FD_F_special_smirnov[0]), ('casting', casting, _FD_F_special_smirnov[1]), ('device', device, _FD_F_special_smirnov[2])))
+    return _function_call(_F_special_smirnov, (('n', n), ('d', d), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_smirnov[0]), ('device', device, _FD_F_special_smirnov[1])))
 
-_F_special_smirnovi = _Function('special.smirnovi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_smirnovi = (True, 'same_kind', None)
+_F_special_smirnovi = _Function('special.smirnovi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_smirnovi = ('same_kind', None)
 
 
-def smirnovi(n, p, out=None, *, where=_FD_F_special_smirnovi[0], casting=_FD_F_special_smirnovi[1], device=_FD_F_special_smirnovi[2]):
+def smirnovi(n, p, out=None, *, where=None, casting=_FD_F_special_smirnovi[0], device=_FD_F_special_smirnovi[1]):
     """The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element by element over the broadcast
     arguments (scipy.special.smirnovi). Example: smirnovi(2, 0.6875) is 0.25.
 
@@ -52287,8 +52515,9 @@ def smirnovi(n, p, out=None, *, where=_FD_F_special_smirnovi[0], casting=_FD_F_s
         The probability, 0 to 1, broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52302,13 +52531,13 @@ def smirnovi(n, p, out=None, *, where=_FD_F_special_smirnovi[0], casting=_FD_F_s
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_smirnovi, (('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_smirnovi[0]), ('casting', casting, _FD_F_special_smirnovi[1]), ('device', device, _FD_F_special_smirnovi[2])))
+    return _function_call(_F_special_smirnovi, (('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_smirnovi[0]), ('device', device, _FD_F_special_smirnovi[1])))
 
-_F_special_owens_t = _Function('special.owens_t', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_owens_t = (True, 'same_kind', None)
+_F_special_owens_t = _Function('special.owens_t', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_owens_t = ('same_kind', None)
 
 
-def owens_t(h, a, out=None, *, where=_FD_F_special_owens_t[0], casting=_FD_F_special_owens_t[1], device=_FD_F_special_owens_t[2]):
+def owens_t(h, a, out=None, *, where=None, casting=_FD_F_special_owens_t[0], device=_FD_F_special_owens_t[1]):
     """Owen's T function, the probability that X > h and 0 < Y < a X for two independent standard normal variables,
     element by element over the broadcast arguments (scipy.special.owens_t); even in h and odd in a. About 1e-15
     relative. Example: owens_t(0.0, 1.0) is 0.125.
@@ -52321,8 +52550,9 @@ def owens_t(h, a, out=None, *, where=_FD_F_special_owens_t[0], casting=_FD_F_spe
         Real argument, broadcast with h.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52336,13 +52566,13 @@ def owens_t(h, a, out=None, *, where=_FD_F_special_owens_t[0], casting=_FD_F_spe
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_owens_t, (('h', h), ('a', a), ('out', out)), (('where', where, _FD_F_special_owens_t[0]), ('casting', casting, _FD_F_special_owens_t[1]), ('device', device, _FD_F_special_owens_t[2])))
+    return _function_call(_F_special_owens_t, (('h', h), ('a', a), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_owens_t[0]), ('device', device, _FD_F_special_owens_t[1])))
 
-_F_special_boxcox = _Function('special.boxcox', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_boxcox = (True, 'same_kind', None)
+_F_special_boxcox = _Function('special.boxcox', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_boxcox = ('same_kind', None)
 
 
-def special__boxcox(x, lmbda, out=None, *, where=_FD_F_special_boxcox[0], casting=_FD_F_special_boxcox[1], device=_FD_F_special_boxcox[2]):
+def special__boxcox(x, lmbda, out=None, *, where=None, casting=_FD_F_special_boxcox[0], device=_FD_F_special_boxcox[1]):
     """The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by element over the broadcast
     arguments (scipy.special.boxcox), without loss beside lmbda = 0. NaN for x < 0, -inf at x = 0 for lmbda <= 0.
     Example: boxcox(4.0, 0.5) is 2.0.
@@ -52355,8 +52585,9 @@ def special__boxcox(x, lmbda, out=None, *, where=_FD_F_special_boxcox[0], castin
         The power parameter of the transform, broadcast with the first argument.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52370,16 +52601,16 @@ def special__boxcox(x, lmbda, out=None, *, where=_FD_F_special_boxcox[0], castin
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_boxcox, (('x', x), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_boxcox[0]), ('casting', casting, _FD_F_special_boxcox[1]), ('device', device, _FD_F_special_boxcox[2])))
+    return _function_call(_F_special_boxcox, (('x', x), ('lmbda', lmbda), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_boxcox[0]), ('device', device, _FD_F_special_boxcox[1])))
 
 
 special__boxcox.__name__ = special__boxcox.__qualname__ = 'boxcox'
 
-_F_special_boxcox1p = _Function('special.boxcox1p', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_boxcox1p = (True, 'same_kind', None)
+_F_special_boxcox1p = _Function('special.boxcox1p', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_boxcox1p = ('same_kind', None)
 
 
-def boxcox1p(x, lmbda, out=None, *, where=_FD_F_special_boxcox1p[0], casting=_FD_F_special_boxcox1p[1], device=_FD_F_special_boxcox1p[2]):
+def boxcox1p(x, lmbda, out=None, *, where=None, casting=_FD_F_special_boxcox1p[0], device=_FD_F_special_boxcox1p[1]):
     """The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda = 0, element by element over the
     broadcast arguments (scipy.special.boxcox1p). NaN for x < -1. Example: boxcox1p(3.0, 0.5) is 2.0.
 
@@ -52391,8 +52622,9 @@ def boxcox1p(x, lmbda, out=None, *, where=_FD_F_special_boxcox1p[0], casting=_FD
         The power parameter of the transform, broadcast with the first argument.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52406,13 +52638,13 @@ def boxcox1p(x, lmbda, out=None, *, where=_FD_F_special_boxcox1p[0], casting=_FD
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_boxcox1p, (('x', x), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_boxcox1p[0]), ('casting', casting, _FD_F_special_boxcox1p[1]), ('device', device, _FD_F_special_boxcox1p[2])))
+    return _function_call(_F_special_boxcox1p, (('x', x), ('lmbda', lmbda), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_boxcox1p[0]), ('device', device, _FD_F_special_boxcox1p[1])))
 
-_F_special_inv_boxcox = _Function('special.inv_boxcox', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_inv_boxcox = (True, 'same_kind', None)
+_F_special_inv_boxcox = _Function('special.inv_boxcox', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_inv_boxcox = ('same_kind', None)
 
 
-def inv_boxcox(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox[0], casting=_FD_F_special_inv_boxcox[1], device=_FD_F_special_inv_boxcox[2]):
+def inv_boxcox(y, lmbda, out=None, *, where=None, casting=_FD_F_special_inv_boxcox[0], device=_FD_F_special_inv_boxcox[1]):
     """The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element by element over the broadcast
     arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.
 
@@ -52424,8 +52656,9 @@ def inv_boxcox(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox[0], casting
         The power parameter of the transform, broadcast with the first argument.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52439,13 +52672,13 @@ def inv_boxcox(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox[0], casting
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_inv_boxcox, (('y', y), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_inv_boxcox[0]), ('casting', casting, _FD_F_special_inv_boxcox[1]), ('device', device, _FD_F_special_inv_boxcox[2])))
+    return _function_call(_F_special_inv_boxcox, (('y', y), ('lmbda', lmbda), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_inv_boxcox[0]), ('device', device, _FD_F_special_inv_boxcox[1])))
 
-_F_special_inv_boxcox1p = _Function('special.inv_boxcox1p', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_inv_boxcox1p = (True, 'same_kind', None)
+_F_special_inv_boxcox1p = _Function('special.inv_boxcox1p', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_inv_boxcox1p = ('same_kind', None)
 
 
-def inv_boxcox1p(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox1p[0], casting=_FD_F_special_inv_boxcox1p[1], device=_FD_F_special_inv_boxcox1p[2]):
+def inv_boxcox1p(y, lmbda, out=None, *, where=None, casting=_FD_F_special_inv_boxcox1p[0], device=_FD_F_special_inv_boxcox1p[1]):
     """The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, element by element over the
     broadcast arguments (scipy.special.inv_boxcox1p); a small value keeps its digits. Example: inv_boxcox1p(2.0,
     0.5) is 3.0.
@@ -52458,8 +52691,9 @@ def inv_boxcox1p(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox1p[0], cas
         The power parameter of the transform, broadcast with the first argument.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52473,13 +52707,13 @@ def inv_boxcox1p(y, lmbda, out=None, *, where=_FD_F_special_inv_boxcox1p[0], cas
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_inv_boxcox1p, (('y', y), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_inv_boxcox1p[0]), ('casting', casting, _FD_F_special_inv_boxcox1p[1]), ('device', device, _FD_F_special_inv_boxcox1p[2])))
+    return _function_call(_F_special_inv_boxcox1p, (('y', y), ('lmbda', lmbda), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_inv_boxcox1p[0]), ('device', device, _FD_F_special_inv_boxcox1p[1])))
 
-_F_special_zetac = _Function('special.zetac', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_zetac = (True, 'same_kind', None)
+_F_special_zetac = _Function('special.zetac', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_zetac = ('same_kind', None)
 
 
-def zetac(x, out=None, *, where=_FD_F_special_zetac[0], casting=_FD_F_special_zetac[1], device=_FD_F_special_zetac[2]):
+def zetac(x, out=None, *, where=None, casting=_FD_F_special_zetac[0], device=_FD_F_special_zetac[1]):
     """The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value
     where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
 
@@ -52489,8 +52723,9 @@ def zetac(x, out=None, *, where=_FD_F_special_zetac[0], casting=_FD_F_special_ze
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52504,13 +52739,13 @@ def zetac(x, out=None, *, where=_FD_F_special_zetac[0], casting=_FD_F_special_ze
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_zetac, (('x', x), ('out', out)), (('where', where, _FD_F_special_zetac[0]), ('casting', casting, _FD_F_special_zetac[1]), ('device', device, _FD_F_special_zetac[2])))
+    return _function_call(_F_special_zetac, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_zetac[0]), ('device', device, _FD_F_special_zetac[1])))
 
-_F_special_wrightomega = _Function('special.wrightomega', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_wrightomega = (True, 'same_kind', None)
+_F_special_wrightomega = _Function('special.wrightomega', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_wrightomega = ('same_kind', None)
 
 
-def wrightomega(z, out=None, *, where=_FD_F_special_wrightomega[0], casting=_FD_F_special_wrightomega[1], device=_FD_F_special_wrightomega[2]):
+def wrightomega(z, out=None, *, where=None, casting=_FD_F_special_wrightomega[0], device=_FD_F_special_wrightomega[1]):
     """The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for
     a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place.
     Example: wrightomega(1.0) is 1.0.
@@ -52521,8 +52756,9 @@ def wrightomega(z, out=None, *, where=_FD_F_special_wrightomega[0], casting=_FD_
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52536,7 +52772,7 @@ def wrightomega(z, out=None, *, where=_FD_F_special_wrightomega[0], casting=_FD_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_wrightomega, (('z', z), ('out', out)), (('where', where, _FD_F_special_wrightomega[0]), ('casting', casting, _FD_F_special_wrightomega[1]), ('device', device, _FD_F_special_wrightomega[2])))
+    return _function_call(_F_special_wrightomega, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_wrightomega[0]), ('device', device, _FD_F_special_wrightomega[1])))
 
 _F_special_lambertw = _Function('special.lambertw', {})
 _FD_F_special_lambertw = (None,)
@@ -52618,11 +52854,11 @@ def euler(n, *, device=_FD_F_special_euler[0]):
     """
     return _function_call(_F_special_euler, (('n', n),), (('device', device, _FD_F_special_euler[0]),))
 
-_F_special_gamma = _Function('special.gamma', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gamma = (True, 'same_kind', None)
+_F_special_gamma = _Function('special.gamma', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gamma = ('same_kind', None)
 
 
-def special__gamma(z, out=None, *, where=_FD_F_special_gamma[0], casting=_FD_F_special_gamma[1], device=_FD_F_special_gamma[2]):
+def special__gamma(z, out=None, *, where=None, casting=_FD_F_special_gamma[0], device=_FD_F_special_gamma[1]):
     """The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and
     -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190
     factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for
@@ -52636,8 +52872,9 @@ def special__gamma(z, out=None, *, where=_FD_F_special_gamma[0], casting=_FD_F_s
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52652,16 +52889,16 @@ def special__gamma(z, out=None, *, where=_FD_F_special_gamma[0], casting=_FD_F_s
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_gamma, (('z', z), ('out', out)), (('where', where, _FD_F_special_gamma[0]), ('casting', casting, _FD_F_special_gamma[1]), ('device', device, _FD_F_special_gamma[2])))
+    return _function_call(_F_special_gamma, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gamma[0]), ('device', device, _FD_F_special_gamma[1])))
 
 
 special__gamma.__name__ = special__gamma.__qualname__ = 'gamma'
 
-_F_special_loggamma = _Function('special.loggamma', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_loggamma = (True, 'same_kind', None)
+_F_special_loggamma = _Function('special.loggamma', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_loggamma = ('same_kind', None)
 
 
-def loggamma(z, out=None, *, where=_FD_F_special_loggamma[0], casting=_FD_F_special_loggamma[1], device=_FD_F_special_loggamma[2]):
+def loggamma(z, out=None, *, where=None, casting=_FD_F_special_loggamma[0], device=_FD_F_special_loggamma[1]):
     """The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for
     x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is
     real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part
@@ -52673,8 +52910,9 @@ def loggamma(z, out=None, *, where=_FD_F_special_loggamma[0], casting=_FD_F_spec
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52689,13 +52927,13 @@ def loggamma(z, out=None, *, where=_FD_F_special_loggamma[0], casting=_FD_F_spec
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_loggamma, (('z', z), ('out', out)), (('where', where, _FD_F_special_loggamma[0]), ('casting', casting, _FD_F_special_loggamma[1]), ('device', device, _FD_F_special_loggamma[2])))
+    return _function_call(_F_special_loggamma, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_loggamma[0]), ('device', device, _FD_F_special_loggamma[1])))
 
-_F_special_rgamma = _Function('special.rgamma', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_rgamma = (True, 'same_kind', None)
+_F_special_rgamma = _Function('special.rgamma', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_rgamma = ('same_kind', None)
 
 
-def rgamma(z, out=None, *, where=_FD_F_special_rgamma[0], casting=_FD_F_special_rgamma[1], device=_FD_F_special_rgamma[2]):
+def rgamma(z, out=None, *, where=None, casting=_FD_F_special_rgamma[0], device=_FD_F_special_rgamma[1]):
     """The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2,
     ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value.
     Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
@@ -52706,8 +52944,9 @@ def rgamma(z, out=None, *, where=_FD_F_special_rgamma[0], casting=_FD_F_special_
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52722,13 +52961,13 @@ def rgamma(z, out=None, *, where=_FD_F_special_rgamma[0], casting=_FD_F_special_
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_rgamma, (('z', z), ('out', out)), (('where', where, _FD_F_special_rgamma[0]), ('casting', casting, _FD_F_special_rgamma[1]), ('device', device, _FD_F_special_rgamma[2])))
+    return _function_call(_F_special_rgamma, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_rgamma[0]), ('device', device, _FD_F_special_rgamma[1])))
 
-_F_special_gammasgn = _Function('special.gammasgn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammasgn = (True, 'same_kind', None)
+_F_special_gammasgn = _Function('special.gammasgn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gammasgn = ('same_kind', None)
 
 
-def gammasgn(x, out=None, *, where=_FD_F_special_gammasgn[0], casting=_FD_F_special_gammasgn[1], device=_FD_F_special_gammasgn[2]):
+def gammasgn(x, out=None, *, where=None, casting=_FD_F_special_gammasgn[0], device=_FD_F_special_gammasgn[1]):
     """The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero
     at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is
     gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
@@ -52739,8 +52978,9 @@ def gammasgn(x, out=None, *, where=_FD_F_special_gammasgn[0], casting=_FD_F_spec
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52755,13 +52995,13 @@ def gammasgn(x, out=None, *, where=_FD_F_special_gammasgn[0], casting=_FD_F_spec
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_gammasgn, (('x', x), ('out', out)), (('where', where, _FD_F_special_gammasgn[0]), ('casting', casting, _FD_F_special_gammasgn[1]), ('device', device, _FD_F_special_gammasgn[2])))
+    return _function_call(_F_special_gammasgn, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammasgn[0]), ('device', device, _FD_F_special_gammasgn[1])))
 
-_F_special_beta = _Function('special.beta', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_beta = (True, 'same_kind', None)
+_F_special_beta = _Function('special.beta', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_beta = ('same_kind', None)
 
 
-def beta(a, b, out=None, *, where=_FD_F_special_beta[0], casting=_FD_F_special_beta[1], device=_FD_F_special_beta[2]):
+def beta(a, b, out=None, *, where=None, casting=_FD_F_special_beta[0], device=_FD_F_special_beta[1]):
     """The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments
     (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole
     other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error
@@ -52775,8 +53015,9 @@ def beta(a, b, out=None, *, where=_FD_F_special_beta[0], casting=_FD_F_special_b
         The second argument, real, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52791,13 +53032,13 @@ def beta(a, b, out=None, *, where=_FD_F_special_beta[0], casting=_FD_F_special_b
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_beta, (('a', a), ('b', b), ('out', out)), (('where', where, _FD_F_special_beta[0]), ('casting', casting, _FD_F_special_beta[1]), ('device', device, _FD_F_special_beta[2])))
+    return _function_call(_F_special_beta, (('a', a), ('b', b), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_beta[0]), ('device', device, _FD_F_special_beta[1])))
 
-_F_special_betaln = _Function('special.betaln', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_betaln = (True, 'same_kind', None)
+_F_special_betaln = _Function('special.betaln', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_betaln = ('same_kind', None)
 
 
-def betaln(a, b, out=None, *, where=_FD_F_special_betaln[0], casting=_FD_F_special_betaln[1], device=_FD_F_special_betaln[2]):
+def betaln(a, b, out=None, *, where=None, casting=_FD_F_special_betaln[0], device=_FD_F_special_betaln[1]):
     """The logarithm of the absolute value of the beta function, element by element over the broadcast arguments
     (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never
     subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0,
@@ -52811,8 +53052,9 @@ def betaln(a, b, out=None, *, where=_FD_F_special_betaln[0], casting=_FD_F_speci
         The second argument, real, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52827,13 +53069,13 @@ def betaln(a, b, out=None, *, where=_FD_F_special_betaln[0], casting=_FD_F_speci
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_betaln, (('a', a), ('b', b), ('out', out)), (('where', where, _FD_F_special_betaln[0]), ('casting', casting, _FD_F_special_betaln[1]), ('device', device, _FD_F_special_betaln[2])))
+    return _function_call(_F_special_betaln, (('a', a), ('b', b), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_betaln[0]), ('device', device, _FD_F_special_betaln[1])))
 
-_F_special_poch = _Function('special.poch', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_poch = (True, 'same_kind', None)
+_F_special_poch = _Function('special.poch', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_poch = ('same_kind', None)
 
 
-def poch(z, m, out=None, *, where=_FD_F_special_poch[0], casting=_FD_F_special_poch[1], device=_FD_F_special_poch[2]):
+def poch(z, m, out=None, *, where=None, casting=_FD_F_special_poch[0], device=_FD_F_special_poch[1]):
     """The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the
     broadcast arguments (scipy.special.poch); z (z + 1) ... (z + m - 1) for a whole m > 0, exact while it is a whole
     number below 2^53. inf where only z + m is a pole of gamma, 0 where only z is. Below 1e-13 relative. Example:
@@ -52847,8 +53089,9 @@ def poch(z, m, out=None, *, where=_FD_F_special_poch[0], casting=_FD_F_special_p
         The second argument, real, broadcast with the first.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52863,7 +53106,7 @@ def poch(z, m, out=None, *, where=_FD_F_special_poch[0], casting=_FD_F_special_p
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_poch, (('z', z), ('m', m), ('out', out)), (('where', where, _FD_F_special_poch[0]), ('casting', casting, _FD_F_special_poch[1]), ('device', device, _FD_F_special_poch[2])))
+    return _function_call(_F_special_poch, (('z', z), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_poch[0]), ('device', device, _FD_F_special_poch[1])))
 
 _F_special_multigammaln = _Function('special.multigammaln', {})
 _FD_F_special_multigammaln = (None,)
@@ -52895,11 +53138,11 @@ def multigammaln(a, d, *, device=_FD_F_special_multigammaln[0]):
     """
     return _function_call(_F_special_multigammaln, (('a', a), ('d', d)), (('device', device, _FD_F_special_multigammaln[0]),))
 
-_F_special_binom = _Function('special.binom', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_binom = (True, 'same_kind', None)
+_F_special_binom = _Function('special.binom', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_binom = ('same_kind', None)
 
 
-def binom(x, y, out=None, *, where=_FD_F_special_binom[0], casting=_FD_F_special_binom[1], device=_FD_F_special_binom[2]):
+def binom(x, y, out=None, *, where=None, casting=_FD_F_special_binom[0], device=_FD_F_special_binom[1]):
     """The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element
     over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product
     of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13
@@ -52913,8 +53156,9 @@ def binom(x, y, out=None, *, where=_FD_F_special_binom[0], casting=_FD_F_special
         The second argument, real, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -52929,7 +53173,7 @@ def binom(x, y, out=None, *, where=_FD_F_special_binom[0], casting=_FD_F_special
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_binom, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_binom[0]), ('casting', casting, _FD_F_special_binom[1]), ('device', device, _FD_F_special_binom[2])))
+    return _function_call(_F_special_binom, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_binom[0]), ('device', device, _FD_F_special_binom[1])))
 
 _F_special_comb = _Function('special.comb', {})
 _FD_F_special_comb = (False, False, None)
@@ -53108,11 +53352,11 @@ def factorialk(n, k, exact=_FD_F_special_factorialk[0], extend=_FD_F_special_fac
     """
     return _function_call(_F_special_factorialk, (('n', n), ('k', k)), (('exact', exact, _FD_F_special_factorialk[0]), ('extend', extend, _FD_F_special_factorialk[1]), ('device', device, _FD_F_special_factorialk[2])))
 
-_F_special_erfinv = _Function('special.erfinv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erfinv = (True, 'same_kind', None)
+_F_special_erfinv = _Function('special.erfinv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erfinv = ('same_kind', None)
 
 
-def erfinv(y, out=None, *, where=_FD_F_special_erfinv[0], casting=_FD_F_special_erfinv[1], device=_FD_F_special_erfinv[2]):
+def erfinv(y, out=None, *, where=None, casting=_FD_F_special_erfinv[0], device=_FD_F_special_erfinv[1]):
     """The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1,
     inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example:
     erfinv(0.5) is 0.4769362762044699.
@@ -53123,8 +53367,9 @@ def erfinv(y, out=None, *, where=_FD_F_special_erfinv[0], casting=_FD_F_special_
         Argument in [-1, 1], an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53139,13 +53384,13 @@ def erfinv(y, out=None, *, where=_FD_F_special_erfinv[0], casting=_FD_F_special_
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_erfinv, (('y', y), ('out', out)), (('where', where, _FD_F_special_erfinv[0]), ('casting', casting, _FD_F_special_erfinv[1]), ('device', device, _FD_F_special_erfinv[2])))
+    return _function_call(_F_special_erfinv, (('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erfinv[0]), ('device', device, _FD_F_special_erfinv[1])))
 
-_F_special_erfcinv = _Function('special.erfcinv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erfcinv = (True, 'same_kind', None)
+_F_special_erfcinv = _Function('special.erfcinv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erfcinv = ('same_kind', None)
 
 
-def erfcinv(y, out=None, *, where=_FD_F_special_erfcinv[0], casting=_FD_F_special_erfcinv[1], device=_FD_F_special_erfcinv[2]):
+def erfcinv(y, out=None, *, where=None, casting=_FD_F_special_erfcinv[0], device=_FD_F_special_erfcinv[1]):
     """The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x)
     = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them.
     Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is
@@ -53157,8 +53402,9 @@ def erfcinv(y, out=None, *, where=_FD_F_special_erfcinv[0], casting=_FD_F_specia
         Argument in [0, 2], an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53173,13 +53419,13 @@ def erfcinv(y, out=None, *, where=_FD_F_special_erfcinv[0], casting=_FD_F_specia
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_erfcinv, (('y', y), ('out', out)), (('where', where, _FD_F_special_erfcinv[0]), ('casting', casting, _FD_F_special_erfcinv[1]), ('device', device, _FD_F_special_erfcinv[2])))
+    return _function_call(_F_special_erfcinv, (('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erfcinv[0]), ('device', device, _FD_F_special_erfcinv[1])))
 
-_F_special_erfcx = _Function('special.erfcx', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erfcx = (True, 'same_kind', None)
+_F_special_erfcx = _Function('special.erfcx', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erfcx = ('same_kind', None)
 
 
-def erfcx(x, out=None, *, where=_FD_F_special_erfcx[0], casting=_FD_F_special_erfcx[1], device=_FD_F_special_erfcx[2]):
+def erfcx(x, out=None, *, where=None, casting=_FD_F_special_erfcx[0], device=_FD_F_special_erfcx[1]):
     """The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an
     ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative.
     A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].
@@ -53190,8 +53436,9 @@ def erfcx(x, out=None, *, where=_FD_F_special_erfcx[0], casting=_FD_F_special_er
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53205,13 +53452,13 @@ def erfcx(x, out=None, *, where=_FD_F_special_erfcx[0], casting=_FD_F_special_er
         The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128
         for a complex argument, as given. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_erfcx, (('x', x), ('out', out)), (('where', where, _FD_F_special_erfcx[0]), ('casting', casting, _FD_F_special_erfcx[1]), ('device', device, _FD_F_special_erfcx[2])))
+    return _function_call(_F_special_erfcx, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erfcx[0]), ('device', device, _FD_F_special_erfcx[1])))
 
-_F_special_erfi = _Function('special.erfi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_erfi = (True, 'same_kind', None)
+_F_special_erfi = _Function('special.erfi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_erfi = ('same_kind', None)
 
 
-def erfi(z, out=None, *, where=_FD_F_special_erfi[0], casting=_FD_F_special_erfi[1], device=_FD_F_special_erfi[2]):
+def erfi(z, out=None, *, where=None, casting=_FD_F_special_erfi[0], device=_FD_F_special_erfi[1]):
     """The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by
     element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex
     value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428.
@@ -53222,8 +53469,9 @@ def erfi(z, out=None, *, where=_FD_F_special_erfi[0], casting=_FD_F_special_erfi
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53237,13 +53485,13 @@ def erfi(z, out=None, *, where=_FD_F_special_erfi[0], casting=_FD_F_special_erfi
         The function of every element, z's shape: float32 for a float32 array, else float64; complex64 or complex128
         for a complex argument, as given. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_erfi, (('z', z), ('out', out)), (('where', where, _FD_F_special_erfi[0]), ('casting', casting, _FD_F_special_erfi[1]), ('device', device, _FD_F_special_erfi[2])))
+    return _function_call(_F_special_erfi, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_erfi[0]), ('device', device, _FD_F_special_erfi[1])))
 
-_F_special_dawsn = _Function('special.dawsn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_dawsn = (True, 'same_kind', None)
+_F_special_dawsn = _Function('special.dawsn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_dawsn = ('same_kind', None)
 
 
-def dawsn(x, out=None, *, where=_FD_F_special_dawsn[0], casting=_FD_F_special_dawsn[1], device=_FD_F_special_dawsn[2]):
+def dawsn(x, out=None, *, where=None, casting=_FD_F_special_dawsn[0], device=_FD_F_special_dawsn[1]):
     """Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element
     (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a
     complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684.
@@ -53254,8 +53502,9 @@ def dawsn(x, out=None, *, where=_FD_F_special_dawsn[0], casting=_FD_F_special_da
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53269,13 +53518,13 @@ def dawsn(x, out=None, *, where=_FD_F_special_dawsn[0], casting=_FD_F_special_da
         The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128
         for a complex argument, as given. NaN for NaN.
     """
-    return _function_call(_F_special_dawsn, (('x', x), ('out', out)), (('where', where, _FD_F_special_dawsn[0]), ('casting', casting, _FD_F_special_dawsn[1]), ('device', device, _FD_F_special_dawsn[2])))
+    return _function_call(_F_special_dawsn, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_dawsn[0]), ('device', device, _FD_F_special_dawsn[1])))
 
-_F_special_wofz = _Function('special.wofz', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_wofz = (True, 'same_kind', None)
+_F_special_wofz = _Function('special.wofz', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_wofz = ('same_kind', None)
 
 
-def wofz(z, out=None, *, where=_FD_F_special_wofz[0], casting=_FD_F_special_wofz[1], device=_FD_F_special_wofz[2]):
+def wofz(z, out=None, *, where=None, casting=_FD_F_special_wofz[0], device=_FD_F_special_wofz[1]):
     """The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is
     complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64.
     About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its
@@ -53288,8 +53537,9 @@ def wofz(z, out=None, *, where=_FD_F_special_wofz[0], casting=_FD_F_special_wofz
         Complex or real argument, an array of any rank or a number.
     out : array (C64/C128), optional
         Optional destination of z's shape and the result's dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53303,13 +53553,13 @@ def wofz(z, out=None, *, where=_FD_F_special_wofz[0], casting=_FD_F_special_wofz
         w of every element, z's shape: complex64 for a complex64 or float32 array, else complex128. May hold NaN or
         an infinity where the function does.
     """
-    return _function_call(_F_special_wofz, (('z', z), ('out', out)), (('where', where, _FD_F_special_wofz[0]), ('casting', casting, _FD_F_special_wofz[1]), ('device', device, _FD_F_special_wofz[2])))
+    return _function_call(_F_special_wofz, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_wofz[0]), ('device', device, _FD_F_special_wofz[1])))
 
-_F_special_voigt_profile = _Function('special.voigt_profile', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_voigt_profile = (True, 'same_kind', None)
+_F_special_voigt_profile = _Function('special.voigt_profile', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_voigt_profile = ('same_kind', None)
 
 
-def voigt_profile(x, sigma, gamma, out=None, *, where=_FD_F_special_voigt_profile[0], casting=_FD_F_special_voigt_profile[1], device=_FD_F_special_voigt_profile[2]):
+def voigt_profile(x, sigma, gamma, out=None, *, where=None, casting=_FD_F_special_voigt_profile[0], device=_FD_F_special_voigt_profile[1]):
     """Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution
     of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at
     gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14
@@ -53325,8 +53575,9 @@ def voigt_profile(x, sigma, gamma, out=None, *, where=_FD_F_special_voigt_profil
         The half width at half maximum of the Cauchy part.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53341,13 +53592,13 @@ def voigt_profile(x, sigma, gamma, out=None, *, where=_FD_F_special_voigt_profil
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_voigt_profile, (('x', x), ('sigma', sigma), ('gamma', gamma), ('out', out)), (('where', where, _FD_F_special_voigt_profile[0]), ('casting', casting, _FD_F_special_voigt_profile[1]), ('device', device, _FD_F_special_voigt_profile[2])))
+    return _function_call(_F_special_voigt_profile, (('x', x), ('sigma', sigma), ('gamma', gamma), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_voigt_profile[0]), ('device', device, _FD_F_special_voigt_profile[1])))
 
-_F_special_fresnel = _Function('special.fresnel', {'where': 'bool|array'})
-_FD_F_special_fresnel = (None, True, 'same_kind', None)
+_F_special_fresnel = _Function('special.fresnel', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_fresnel = ('same_kind', None)
 
 
-def fresnel(z, out=_FD_F_special_fresnel[0], *, where=_FD_F_special_fresnel[1], casting=_FD_F_special_fresnel[2], device=_FD_F_special_fresnel[3]):
+def fresnel(z, *out, where=None, casting=_FD_F_special_fresnel[0], device=_FD_F_special_fresnel[1]):
     """The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and
     cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives
     complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548,
@@ -53357,10 +53608,12 @@ def fresnel(z, out=_FD_F_special_fresnel[0], *, where=_FD_F_special_fresnel[1], 
     ----------
     z : array (F32/F64/C64/C128)
         Real or complex argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's pair of output arrays: only None (the two results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53369,19 +53622,19 @@ def fresnel(z, out=_FD_F_special_fresnel[0], *, where=_FD_F_special_fresnel[1], 
 
     Returns
     -------
-    a tuple of its outputs (S, C); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     S : entry
         The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
     C : entry
         The cosine integral of every element, as S. NaN for NaN.
     """
-    return _function_call(_F_special_fresnel, (('z', z),), (('out', out, _FD_F_special_fresnel[0]), ('where', where, _FD_F_special_fresnel[1]), ('casting', casting, _FD_F_special_fresnel[2]), ('device', device, _FD_F_special_fresnel[3])))
+    return _function_call(_F_special_fresnel, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_fresnel[0]), ('device', device, _FD_F_special_fresnel[1])))
 
-_F_special_kl_div = _Function('special.kl_div', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kl_div = (True, 'same_kind', None)
+_F_special_kl_div = _Function('special.kl_div', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kl_div = ('same_kind', None)
 
 
-def kl_div(x, y, out=None, *, where=_FD_F_special_kl_div[0], casting=_FD_F_special_kl_div[1], device=_FD_F_special_kl_div[2]):
+def kl_div(x, y, out=None, *, where=None, casting=_FD_F_special_kl_div[0], device=_FD_F_special_kl_div[1]):
     """The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the
     broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative.
     Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
@@ -53394,8 +53647,9 @@ def kl_div(x, y, out=None, *, where=_FD_F_special_kl_div[0], casting=_FD_F_speci
         The second argument, real, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53410,13 +53664,13 @@ def kl_div(x, y, out=None, *, where=_FD_F_special_kl_div[0], casting=_FD_F_speci
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_kl_div, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_kl_div[0]), ('casting', casting, _FD_F_special_kl_div[1]), ('device', device, _FD_F_special_kl_div[2])))
+    return _function_call(_F_special_kl_div, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kl_div[0]), ('device', device, _FD_F_special_kl_div[1])))
 
-_F_special_huber = _Function('special.huber', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_huber = (True, 'same_kind', None)
+_F_special_huber = _Function('special.huber', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_huber = ('same_kind', None)
 
 
-def huber(delta, r, out=None, *, where=_FD_F_special_huber[0], casting=_FD_F_special_huber[1], device=_FD_F_special_huber[2]):
+def huber(delta, r, out=None, *, where=None, casting=_FD_F_special_huber[0], device=_FD_F_special_huber[1]):
     """Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta,
     delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5].
 
@@ -53428,8 +53682,9 @@ def huber(delta, r, out=None, *, where=_FD_F_special_huber[0], casting=_FD_F_spe
         The residual, real, broadcast with delta.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53444,13 +53699,13 @@ def huber(delta, r, out=None, *, where=_FD_F_special_huber[0], casting=_FD_F_spe
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_huber, (('delta', delta), ('r', r), ('out', out)), (('where', where, _FD_F_special_huber[0]), ('casting', casting, _FD_F_special_huber[1]), ('device', device, _FD_F_special_huber[2])))
+    return _function_call(_F_special_huber, (('delta', delta), ('r', r), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_huber[0]), ('device', device, _FD_F_special_huber[1])))
 
-_F_special_pseudo_huber = _Function('special.pseudo_huber', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pseudo_huber = (True, 'same_kind', None)
+_F_special_pseudo_huber = _Function('special.pseudo_huber', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pseudo_huber = ('same_kind', None)
 
 
-def pseudo_huber(delta, r, out=None, *, where=_FD_F_special_pseudo_huber[0], casting=_FD_F_special_pseudo_huber[1], device=_FD_F_special_pseudo_huber[2]):
+def pseudo_huber(delta, r, out=None, *, where=None, casting=_FD_F_special_pseudo_huber[0], device=_FD_F_special_pseudo_huber[1]):
     """The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments
     (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place
     for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0.
@@ -53463,8 +53718,9 @@ def pseudo_huber(delta, r, out=None, *, where=_FD_F_special_pseudo_huber[0], cas
         The residual, real, broadcast with delta.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53479,13 +53735,13 @@ def pseudo_huber(delta, r, out=None, *, where=_FD_F_special_pseudo_huber[0], cas
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_pseudo_huber, (('delta', delta), ('r', r), ('out', out)), (('where', where, _FD_F_special_pseudo_huber[0]), ('casting', casting, _FD_F_special_pseudo_huber[1]), ('device', device, _FD_F_special_pseudo_huber[2])))
+    return _function_call(_F_special_pseudo_huber, (('delta', delta), ('r', r), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pseudo_huber[0]), ('device', device, _FD_F_special_pseudo_huber[1])))
 
-_F_special_cbrt = _Function('special.cbrt', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_cbrt = (True, 'same_kind', None)
+_F_special_cbrt = _Function('special.cbrt', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_cbrt = ('same_kind', None)
 
 
-def cbrt(x, out=None, *, where=_FD_F_special_cbrt[0], casting=_FD_F_special_cbrt[1], device=_FD_F_special_cbrt[2]):
+def cbrt(x, out=None, *, where=None, casting=_FD_F_special_cbrt[0], device=_FD_F_special_cbrt[1]):
     """The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last
     place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
 
@@ -53495,8 +53751,9 @@ def cbrt(x, out=None, *, where=_FD_F_special_cbrt[0], casting=_FD_F_special_cbrt
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53511,13 +53768,13 @@ def cbrt(x, out=None, *, where=_FD_F_special_cbrt[0], casting=_FD_F_special_cbrt
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_cbrt, (('x', x), ('out', out)), (('where', where, _FD_F_special_cbrt[0]), ('casting', casting, _FD_F_special_cbrt[1]), ('device', device, _FD_F_special_cbrt[2])))
+    return _function_call(_F_special_cbrt, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_cbrt[0]), ('device', device, _FD_F_special_cbrt[1])))
 
-_F_special_exp2 = _Function('special.exp2', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_exp2 = (True, 'same_kind', None)
+_F_special_exp2 = _Function('special.exp2', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_exp2 = ('same_kind', None)
 
 
-def exp2(x, out=None, *, where=_FD_F_special_exp2[0], casting=_FD_F_special_exp2[1], device=_FD_F_special_exp2[2]):
+def exp2(x, out=None, *, where=None, casting=_FD_F_special_exp2[0], device=_FD_F_special_exp2[1]):
     """2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise;
     inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
 
@@ -53527,8 +53784,9 @@ def exp2(x, out=None, *, where=_FD_F_special_exp2[0], casting=_FD_F_special_exp2
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53543,13 +53801,13 @@ def exp2(x, out=None, *, where=_FD_F_special_exp2[0], casting=_FD_F_special_exp2
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_exp2, (('x', x), ('out', out)), (('where', where, _FD_F_special_exp2[0]), ('casting', casting, _FD_F_special_exp2[1]), ('device', device, _FD_F_special_exp2[2])))
+    return _function_call(_F_special_exp2, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_exp2[0]), ('device', device, _FD_F_special_exp2[1])))
 
-_F_special_exp10 = _Function('special.exp10', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_exp10 = (True, 'same_kind', None)
+_F_special_exp10 = _Function('special.exp10', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_exp10 = ('same_kind', None)
 
 
-def exp10(x, out=None, *, where=_FD_F_special_exp10[0], casting=_FD_F_special_exp10[1], device=_FD_F_special_exp10[2]):
+def exp10(x, out=None, *, where=None, casting=_FD_F_special_exp10[0], device=_FD_F_special_exp10[1]):
     """10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative
     otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
 
@@ -53559,8 +53817,9 @@ def exp10(x, out=None, *, where=_FD_F_special_exp10[0], casting=_FD_F_special_ex
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53575,13 +53834,13 @@ def exp10(x, out=None, *, where=_FD_F_special_exp10[0], casting=_FD_F_special_ex
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_exp10, (('x', x), ('out', out)), (('where', where, _FD_F_special_exp10[0]), ('casting', casting, _FD_F_special_exp10[1]), ('device', device, _FD_F_special_exp10[2])))
+    return _function_call(_F_special_exp10, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_exp10[0]), ('device', device, _FD_F_special_exp10[1])))
 
-_F_special_cosm1 = _Function('special.cosm1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_cosm1 = (True, 'same_kind', None)
+_F_special_cosm1 = _Function('special.cosm1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_cosm1 = ('same_kind', None)
 
 
-def cosm1(x, out=None, *, where=_FD_F_special_cosm1[0], casting=_FD_F_special_cosm1[1], device=_FD_F_special_cosm1[2]):
+def cosm1(x, out=None, *, where=None, casting=_FD_F_special_cosm1[0], device=_FD_F_special_cosm1[1]):
     """cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the
     last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1
     is 0.
@@ -53592,8 +53851,9 @@ def cosm1(x, out=None, *, where=_FD_F_special_cosm1[0], casting=_FD_F_special_co
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53608,13 +53868,13 @@ def cosm1(x, out=None, *, where=_FD_F_special_cosm1[0], casting=_FD_F_special_co
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_cosm1, (('x', x), ('out', out)), (('where', where, _FD_F_special_cosm1[0]), ('casting', casting, _FD_F_special_cosm1[1]), ('device', device, _FD_F_special_cosm1[2])))
+    return _function_call(_F_special_cosm1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_cosm1[0]), ('device', device, _FD_F_special_cosm1[1])))
 
-_F_special_powm1 = _Function('special.powm1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_powm1 = (True, 'same_kind', None)
+_F_special_powm1 = _Function('special.powm1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_powm1 = ('same_kind', None)
 
 
-def powm1(x, y, out=None, *, where=_FD_F_special_powm1[0], casting=_FD_F_special_powm1[1], device=_FD_F_special_powm1[2]):
+def powm1(x, y, out=None, *, where=None, casting=_FD_F_special_powm1[0], device=_FD_F_special_powm1[1]):
     """x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments
     (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0.
     About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2,
@@ -53628,8 +53888,9 @@ def powm1(x, y, out=None, *, where=_FD_F_special_powm1[0], casting=_FD_F_special
         The second argument, real, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53644,7 +53905,7 @@ def powm1(x, y, out=None, *, where=_FD_F_special_powm1[0], casting=_FD_F_special
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_powm1, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_powm1[0]), ('casting', casting, _FD_F_special_powm1[1]), ('device', device, _FD_F_special_powm1[2])))
+    return _function_call(_F_special_powm1, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_powm1[0]), ('device', device, _FD_F_special_powm1[1])))
 
 _F_special_sinc = _Function('special.sinc', {})
 _FD_F_special_sinc = (None,)
@@ -53673,11 +53934,11 @@ def sinc(x, *, device=_FD_F_special_sinc[0]):
     """
     return _function_call(_F_special_sinc, (('x', x),), (('device', device, _FD_F_special_sinc[0]),))
 
-_F_special_exprel = _Function('special.exprel', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_exprel = (True, 'same_kind', None)
+_F_special_exprel = _Function('special.exprel', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_exprel = ('same_kind', None)
 
 
-def exprel(x, out=None, *, where=_FD_F_special_exprel[0], casting=_FD_F_special_exprel[1], device=_FD_F_special_exprel[2]):
+def exprel(x, out=None, *, where=None, casting=_FD_F_special_exprel[0], device=_FD_F_special_exprel[1]):
     """The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf,
     inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
 
@@ -53687,8 +53948,9 @@ def exprel(x, out=None, *, where=_FD_F_special_exprel[0], casting=_FD_F_special_
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53703,13 +53965,13 @@ def exprel(x, out=None, *, where=_FD_F_special_exprel[0], casting=_FD_F_special_
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_exprel, (('x', x), ('out', out)), (('where', where, _FD_F_special_exprel[0]), ('casting', casting, _FD_F_special_exprel[1]), ('device', device, _FD_F_special_exprel[2])))
+    return _function_call(_F_special_exprel, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_exprel[0]), ('device', device, _FD_F_special_exprel[1])))
 
-_F_special_sindg = _Function('special.sindg', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_sindg = (True, 'same_kind', None)
+_F_special_sindg = _Function('special.sindg', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_sindg = ('same_kind', None)
 
 
-def sindg(x, out=None, *, where=_FD_F_special_sindg[0], casting=_FD_F_special_sindg[1], device=_FD_F_special_sindg[2]):
+def sindg(x, out=None, *, where=None, casting=_FD_F_special_sindg[0], device=_FD_F_special_sindg[1]):
     """The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly,
     whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine
     is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0,
@@ -53721,8 +53983,9 @@ def sindg(x, out=None, *, where=_FD_F_special_sindg[0], casting=_FD_F_special_si
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53737,13 +54000,13 @@ def sindg(x, out=None, *, where=_FD_F_special_sindg[0], casting=_FD_F_special_si
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_sindg, (('x', x), ('out', out)), (('where', where, _FD_F_special_sindg[0]), ('casting', casting, _FD_F_special_sindg[1]), ('device', device, _FD_F_special_sindg[2])))
+    return _function_call(_F_special_sindg, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_sindg[0]), ('device', device, _FD_F_special_sindg[1])))
 
-_F_special_cosdg = _Function('special.cosdg', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_cosdg = (True, 'same_kind', None)
+_F_special_cosdg = _Function('special.cosdg', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_cosdg = ('same_kind', None)
 
 
-def cosdg(x, out=None, *, where=_FD_F_special_cosdg[0], casting=_FD_F_special_cosdg[1], device=_FD_F_special_cosdg[2]):
+def cosdg(x, out=None, *, where=None, casting=_FD_F_special_cosdg[0], device=_FD_F_special_cosdg[1]):
     """The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly,
     whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose
     cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example:
@@ -53755,8 +54018,9 @@ def cosdg(x, out=None, *, where=_FD_F_special_cosdg[0], casting=_FD_F_special_co
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53771,13 +54035,13 @@ def cosdg(x, out=None, *, where=_FD_F_special_cosdg[0], casting=_FD_F_special_co
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_cosdg, (('x', x), ('out', out)), (('where', where, _FD_F_special_cosdg[0]), ('casting', casting, _FD_F_special_cosdg[1]), ('device', device, _FD_F_special_cosdg[2])))
+    return _function_call(_F_special_cosdg, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_cosdg[0]), ('device', device, _FD_F_special_cosdg[1])))
 
-_F_special_tandg = _Function('special.tandg', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_tandg = (True, 'same_kind', None)
+_F_special_tandg = _Function('special.tandg', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_tandg = ('same_kind', None)
 
 
-def tandg(x, out=None, *, where=_FD_F_special_tandg[0], casting=_FD_F_special_tandg[1], device=_FD_F_special_tandg[2]):
+def tandg(x, out=None, *, where=None, casting=_FD_F_special_tandg[0], device=_FD_F_special_tandg[1]):
     """The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the
     multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size
     (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is
@@ -53789,8 +54053,9 @@ def tandg(x, out=None, *, where=_FD_F_special_tandg[0], casting=_FD_F_special_ta
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53805,13 +54070,13 @@ def tandg(x, out=None, *, where=_FD_F_special_tandg[0], casting=_FD_F_special_ta
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_tandg, (('x', x), ('out', out)), (('where', where, _FD_F_special_tandg[0]), ('casting', casting, _FD_F_special_tandg[1]), ('device', device, _FD_F_special_tandg[2])))
+    return _function_call(_F_special_tandg, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_tandg[0]), ('device', device, _FD_F_special_tandg[1])))
 
-_F_special_cotdg = _Function('special.cotdg', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_cotdg = (True, 'same_kind', None)
+_F_special_cotdg = _Function('special.cotdg', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_cotdg = ('same_kind', None)
 
 
-def cotdg(x, out=None, *, where=_FD_F_special_cotdg[0], casting=_FD_F_special_cotdg[1], device=_FD_F_special_cotdg[2]):
+def cotdg(x, out=None, *, where=None, casting=_FD_F_special_cotdg[0], device=_FD_F_special_cotdg[1]):
     """The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the
     multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size
     (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0,
@@ -53823,8 +54088,9 @@ def cotdg(x, out=None, *, where=_FD_F_special_cotdg[0], casting=_FD_F_special_co
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53839,13 +54105,13 @@ def cotdg(x, out=None, *, where=_FD_F_special_cotdg[0], casting=_FD_F_special_co
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_cotdg, (('x', x), ('out', out)), (('where', where, _FD_F_special_cotdg[0]), ('casting', casting, _FD_F_special_cotdg[1]), ('device', device, _FD_F_special_cotdg[2])))
+    return _function_call(_F_special_cotdg, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_cotdg[0]), ('device', device, _FD_F_special_cotdg[1])))
 
-_F_special_radian = _Function('special.radian', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_radian = (True, 'same_kind', None)
+_F_special_radian = _Function('special.radian', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_radian = ('same_kind', None)
 
 
-def radian(d, m, s, out=None, *, where=_FD_F_special_radian[0], casting=_FD_F_special_radian[1], device=_FD_F_special_radian[2]):
+def radian(d, m, s, out=None, *, where=None, casting=_FD_F_special_radian[0], device=_FD_F_special_radian[1]):
     """An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments
     (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793.
 
@@ -53859,8 +54125,9 @@ def radian(d, m, s, out=None, *, where=_FD_F_special_radian[0], casting=_FD_F_sp
         Seconds of arc.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53875,13 +54142,13 @@ def radian(d, m, s, out=None, *, where=_FD_F_special_radian[0], casting=_FD_F_sp
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_radian, (('d', d), ('m', m), ('s', s), ('out', out)), (('where', where, _FD_F_special_radian[0]), ('casting', casting, _FD_F_special_radian[1]), ('device', device, _FD_F_special_radian[2])))
+    return _function_call(_F_special_radian, (('d', d), ('m', m), ('s', s), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_radian[0]), ('device', device, _FD_F_special_radian[1])))
 
-_F_special_agm = _Function('special.agm', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_agm = (True, 'same_kind', None)
+_F_special_agm = _Function('special.agm', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_agm = ('same_kind', None)
 
 
-def agm(a, b, out=None, *, where=_FD_F_special_agm[0], casting=_FD_F_special_agm[1], device=_FD_F_special_agm[2]):
+def agm(a, b, out=None, *, where=None, casting=_FD_F_special_agm[0], device=_FD_F_special_agm[1]):
     """The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one
     argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A
     few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
@@ -53894,8 +54161,9 @@ def agm(a, b, out=None, *, where=_FD_F_special_agm[0], casting=_FD_F_special_agm
         The second argument, real, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53910,13 +54178,13 @@ def agm(a, b, out=None, *, where=_FD_F_special_agm[0], casting=_FD_F_special_agm
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_agm, (('a', a), ('b', b), ('out', out)), (('where', where, _FD_F_special_agm[0]), ('casting', casting, _FD_F_special_agm[1]), ('device', device, _FD_F_special_agm[2])))
+    return _function_call(_F_special_agm, (('a', a), ('b', b), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_agm[0]), ('device', device, _FD_F_special_agm[1])))
 
-_F_special_expi = _Function('special.expi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_expi = (True, 'same_kind', None)
+_F_special_expi = _Function('special.expi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_expi = ('same_kind', None)
 
 
-def expi(x, out=None, *, where=_FD_F_special_expi[0], casting=_FD_F_special_expi[1], device=_FD_F_special_expi[2]):
+def expi(x, out=None, *, where=None, casting=_FD_F_special_expi[0], device=_FD_F_special_expi[1]):
     """The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by
     element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725,
     where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the
@@ -53928,8 +54196,9 @@ def expi(x, out=None, *, where=_FD_F_special_expi[0], casting=_FD_F_special_expi
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53944,13 +54213,13 @@ def expi(x, out=None, *, where=_FD_F_special_expi[0], casting=_FD_F_special_expi
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_expi, (('x', x), ('out', out)), (('where', where, _FD_F_special_expi[0]), ('casting', casting, _FD_F_special_expi[1]), ('device', device, _FD_F_special_expi[2])))
+    return _function_call(_F_special_expi, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_expi[0]), ('device', device, _FD_F_special_expi[1])))
 
-_F_special_exp1 = _Function('special.exp1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_exp1 = (True, 'same_kind', None)
+_F_special_exp1 = _Function('special.exp1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_exp1 = ('same_kind', None)
 
 
-def exp1(z, out=None, *, where=_FD_F_special_exp1[0], casting=_FD_F_special_exp1[1], device=_FD_F_special_exp1[2]):
+def exp1(z, out=None, *, where=None, casting=_FD_F_special_exp1[0], device=_FD_F_special_exp1[1]):
     """The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element
     (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It
     is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14
@@ -53962,8 +54231,9 @@ def exp1(z, out=None, *, where=_FD_F_special_exp1[0], casting=_FD_F_special_exp1
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -53978,13 +54248,13 @@ def exp1(z, out=None, *, where=_FD_F_special_exp1[0], casting=_FD_F_special_exp1
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_exp1, (('z', z), ('out', out)), (('where', where, _FD_F_special_exp1[0]), ('casting', casting, _FD_F_special_exp1[1]), ('device', device, _FD_F_special_exp1[2])))
+    return _function_call(_F_special_exp1, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_exp1[0]), ('device', device, _FD_F_special_exp1[1])))
 
-_F_special_expn = _Function('special.expn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_expn = (True, 'same_kind', None)
+_F_special_expn = _Function('special.expn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_expn = ('same_kind', None)
 
 
-def expn(n, x, out=None, *, where=_FD_F_special_expn[0], casting=_FD_F_special_expn[1], device=_FD_F_special_expn[2]):
+def expn(n, x, out=None, *, where=None, casting=_FD_F_special_expn[0], device=_FD_F_special_expn[1]):
     """The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element
     over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a
     fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below
@@ -53998,8 +54268,9 @@ def expn(n, x, out=None, *, where=_FD_F_special_expn[0], casting=_FD_F_special_e
         Real argument, not negative, broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54014,13 +54285,13 @@ def expn(n, x, out=None, *, where=_FD_F_special_expn[0], casting=_FD_F_special_e
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_expn, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_expn[0]), ('casting', casting, _FD_F_special_expn[1]), ('device', device, _FD_F_special_expn[2])))
+    return _function_call(_F_special_expn, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_expn[0]), ('device', device, _FD_F_special_expn[1])))
 
-_F_special_shichi = _Function('special.shichi', {'where': 'bool|array'})
-_FD_F_special_shichi = (None, True, 'same_kind', None)
+_F_special_shichi = _Function('special.shichi', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_shichi = ('same_kind', None)
 
 
-def shichi(x, out=_FD_F_special_shichi[0], *, where=_FD_F_special_shichi[1], casting=_FD_F_special_shichi[2], device=_FD_F_special_shichi[3]):
+def shichi(x, *out, where=None, casting=_FD_F_special_shichi[0], device=_FD_F_special_shichi[1]):
     """The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t
     from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is
     even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the
@@ -54031,10 +54302,12 @@ def shichi(x, out=_FD_F_special_shichi[0], *, where=_FD_F_special_shichi[1], cas
     ----------
     x : array (F32/F64/C64/C128)
         Real or complex argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's pair of output arrays: only None (the two results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54043,20 +54316,20 @@ def shichi(x, out=_FD_F_special_shichi[0], *, where=_FD_F_special_shichi[1], cas
 
     Returns
     -------
-    a tuple of its outputs (si, ci); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     si : entry
         The hyperbolic sine integral of every element, float32 for a float32 array, else float64. May hold NaN or an
         infinity.
     ci : entry
         The hyperbolic cosine integral of every element, as si. May hold NaN or an infinity.
     """
-    return _function_call(_F_special_shichi, (('x', x),), (('out', out, _FD_F_special_shichi[0]), ('where', where, _FD_F_special_shichi[1]), ('casting', casting, _FD_F_special_shichi[2]), ('device', device, _FD_F_special_shichi[3])))
+    return _function_call(_F_special_shichi, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_shichi[0]), ('device', device, _FD_F_special_shichi[1])))
 
-_F_special_sici = _Function('special.sici', {'where': 'bool|array'})
-_FD_F_special_sici = (None, True, 'same_kind', None)
+_F_special_sici = _Function('special.sici', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_sici = ('same_kind', None)
 
 
-def sici(x, out=_FD_F_special_sici[0], *, where=_FD_F_special_sici[1], casting=_FD_F_special_sici[2], device=_FD_F_special_sici[3]):
+def sici(x, *out, where=None, casting=_FD_F_special_sici[0], device=_FD_F_special_sici[1]):
     """The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x,
     and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is
     even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A
@@ -54067,10 +54340,12 @@ def sici(x, out=_FD_F_special_sici[0], *, where=_FD_F_special_sici[1], casting=_
     ----------
     x : array (F32/F64/C64/C128)
         Real or complex argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's pair of output arrays: only None (the two results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54079,19 +54354,19 @@ def sici(x, out=_FD_F_special_sici[0], *, where=_FD_F_special_sici[1], casting=_
 
     Returns
     -------
-    a tuple of its outputs (si, ci); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     si : entry
         The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
     ci : entry
         The cosine integral of every element, as si. May hold NaN or an infinity.
     """
-    return _function_call(_F_special_sici, (('x', x),), (('out', out, _FD_F_special_sici[0]), ('where', where, _FD_F_special_sici[1]), ('casting', casting, _FD_F_special_sici[2]), ('device', device, _FD_F_special_sici[3])))
+    return _function_call(_F_special_sici, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_sici[0]), ('device', device, _FD_F_special_sici[1])))
 
-_F_special_spence = _Function('special.spence', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_spence = (True, 'same_kind', None)
+_F_special_spence = _Function('special.spence', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_spence = ('same_kind', None)
 
 
-def spence(z, out=None, *, where=_FD_F_special_spence[0], casting=_FD_F_special_spence[1], device=_FD_F_special_spence[2]):
+def spence(z, out=None, *, where=None, casting=_FD_F_special_spence[0], device=_FD_F_special_spence[1]):
     """Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the
     dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives
     a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last
@@ -54103,8 +54378,9 @@ def spence(z, out=None, *, where=_FD_F_special_spence[0], casting=_FD_F_special_
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54119,13 +54395,13 @@ def spence(z, out=None, *, where=_FD_F_special_spence[0], casting=_FD_F_special_
         not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an
         infinity where the function does.
     """
-    return _function_call(_F_special_spence, (('z', z), ('out', out)), (('where', where, _FD_F_special_spence[0]), ('casting', casting, _FD_F_special_spence[1]), ('device', device, _FD_F_special_spence[2])))
+    return _function_call(_F_special_spence, (('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_spence[0]), ('device', device, _FD_F_special_spence[1])))
 
-_F_special_jv = _Function('special.jv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_jv = (True, 'same_kind', None)
+_F_special_jv = _Function('special.jv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_jv = ('same_kind', None)
 
 
-def jv(v, z, out=None, *, where=_FD_F_special_jv[0], casting=_FD_F_special_jv[1], device=_FD_F_special_jv[2]):
+def jv(v, z, out=None, *, where=None, casting=_FD_F_special_jv[0], device=_FD_F_special_jv[1]):
     """The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments
     (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and
     argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and
@@ -54142,8 +54418,9 @@ def jv(v, z, out=None, *, where=_FD_F_special_jv[0], casting=_FD_F_special_jv[1]
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54157,13 +54434,13 @@ def jv(v, z, out=None, *, where=_FD_F_special_jv[0], casting=_FD_F_special_jv[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_jv, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_jv[0]), ('casting', casting, _FD_F_special_jv[1]), ('device', device, _FD_F_special_jv[2])))
+    return _function_call(_F_special_jv, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_jv[0]), ('device', device, _FD_F_special_jv[1])))
 
-_F_special_jve = _Function('special.jve', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_jve = (True, 'same_kind', None)
+_F_special_jve = _Function('special.jve', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_jve = ('same_kind', None)
 
 
-def jve(v, z, out=None, *, where=_FD_F_special_jve[0], casting=_FD_F_special_jve[1], device=_FD_F_special_jve[2]):
+def jve(v, z, out=None, *, where=None, casting=_FD_F_special_jve[0], device=_FD_F_special_jve[1]):
     """The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the
     broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example:
     jve(0.5, 1.0) is 0.6713967071418031.
@@ -54177,8 +54454,9 @@ def jve(v, z, out=None, *, where=_FD_F_special_jve[0], casting=_FD_F_special_jve
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54192,13 +54470,13 @@ def jve(v, z, out=None, *, where=_FD_F_special_jve[0], casting=_FD_F_special_jve
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_jve, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_jve[0]), ('casting', casting, _FD_F_special_jve[1]), ('device', device, _FD_F_special_jve[2])))
+    return _function_call(_F_special_jve, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_jve[0]), ('device', device, _FD_F_special_jve[1])))
 
-_F_special_jn = _Function('special.jn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_jn = (True, 'same_kind', None)
+_F_special_jn = _Function('special.jn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_jn = ('same_kind', None)
 
 
-def jn(v, z, out=None, *, where=_FD_F_special_jn[0], casting=_FD_F_special_jn[1], device=_FD_F_special_jn[2]):
+def jn(v, z, out=None, *, where=None, casting=_FD_F_special_jn[0], device=_FD_F_special_jn[1]):
     """The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments
     (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is
     0.5767248077568734.
@@ -54212,8 +54490,9 @@ def jn(v, z, out=None, *, where=_FD_F_special_jn[0], casting=_FD_F_special_jn[1]
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54227,13 +54506,13 @@ def jn(v, z, out=None, *, where=_FD_F_special_jn[0], casting=_FD_F_special_jn[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_jn, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_jn[0]), ('casting', casting, _FD_F_special_jn[1]), ('device', device, _FD_F_special_jn[2])))
+    return _function_call(_F_special_jn, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_jn[0]), ('device', device, _FD_F_special_jn[1])))
 
-_F_special_yv = _Function('special.yv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_yv = (True, 'same_kind', None)
+_F_special_yv = _Function('special.yv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_yv = ('same_kind', None)
 
 
-def yv(v, z, out=None, *, where=_FD_F_special_yv[0], casting=_FD_F_special_yv[1], device=_FD_F_special_yv[2]):
+def yv(v, z, out=None, *, where=None, casting=_FD_F_special_yv[0], device=_FD_F_special_yv[1]):
     """The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments
     (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an
     answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
@@ -54247,8 +54526,9 @@ def yv(v, z, out=None, *, where=_FD_F_special_yv[0], casting=_FD_F_special_yv[1]
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54262,13 +54542,13 @@ def yv(v, z, out=None, *, where=_FD_F_special_yv[0], casting=_FD_F_special_yv[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_yv, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_yv[0]), ('casting', casting, _FD_F_special_yv[1]), ('device', device, _FD_F_special_yv[2])))
+    return _function_call(_F_special_yv, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_yv[0]), ('device', device, _FD_F_special_yv[1])))
 
-_F_special_yve = _Function('special.yve', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_yve = (True, 'same_kind', None)
+_F_special_yve = _Function('special.yve', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_yve = ('same_kind', None)
 
 
-def yve(v, z, out=None, *, where=_FD_F_special_yve[0], casting=_FD_F_special_yve[1], device=_FD_F_special_yve[2]):
+def yve(v, z, out=None, *, where=None, casting=_FD_F_special_yve[0], device=_FD_F_special_yve[1]):
     """The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the
     broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example:
     yve(0.5, 1.0) is -0.4310988680183761.
@@ -54282,8 +54562,9 @@ def yve(v, z, out=None, *, where=_FD_F_special_yve[0], casting=_FD_F_special_yve
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54297,13 +54578,13 @@ def yve(v, z, out=None, *, where=_FD_F_special_yve[0], casting=_FD_F_special_yve
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_yve, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_yve[0]), ('casting', casting, _FD_F_special_yve[1]), ('device', device, _FD_F_special_yve[2])))
+    return _function_call(_F_special_yve, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_yve[0]), ('device', device, _FD_F_special_yve[1])))
 
-_F_special_yn = _Function('special.yn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_yn = (True, 'same_kind', None)
+_F_special_yn = _Function('special.yn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_yn = ('same_kind', None)
 
 
-def yn(n, x, out=None, *, where=_FD_F_special_yn[0], casting=_FD_F_special_yn[1], device=_FD_F_special_yn[2]):
+def yn(n, x, out=None, *, where=None, casting=_FD_F_special_yn[0], device=_FD_F_special_yn[1]):
     """The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments
     (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with
     a warning. Example: yn(1, 1.0) is -0.7812128213002887.
@@ -54316,8 +54597,9 @@ def yn(n, x, out=None, *, where=_FD_F_special_yn[0], casting=_FD_F_special_yn[1]
         Real argument, broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54331,13 +54613,13 @@ def yn(n, x, out=None, *, where=_FD_F_special_yn[0], casting=_FD_F_special_yn[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_yn, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_yn[0]), ('casting', casting, _FD_F_special_yn[1]), ('device', device, _FD_F_special_yn[2])))
+    return _function_call(_F_special_yn, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_yn[0]), ('device', device, _FD_F_special_yn[1])))
 
-_F_special_iv = _Function('special.iv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_iv = (True, 'same_kind', None)
+_F_special_iv = _Function('special.iv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_iv = ('same_kind', None)
 
 
-def iv(v, z, out=None, *, where=_FD_F_special_iv[0], casting=_FD_F_special_iv[1], device=_FD_F_special_iv[2]):
+def iv(v, z, out=None, *, where=None, casting=_FD_F_special_iv[0], device=_FD_F_special_iv[1]):
     """The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast
     arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf
     above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of
@@ -54352,8 +54634,9 @@ def iv(v, z, out=None, *, where=_FD_F_special_iv[0], casting=_FD_F_special_iv[1]
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54367,13 +54650,13 @@ def iv(v, z, out=None, *, where=_FD_F_special_iv[0], casting=_FD_F_special_iv[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_iv, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_iv[0]), ('casting', casting, _FD_F_special_iv[1]), ('device', device, _FD_F_special_iv[2])))
+    return _function_call(_F_special_iv, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_iv[0]), ('device', device, _FD_F_special_iv[1])))
 
-_F_special_ive = _Function('special.ive', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ive = (True, 'same_kind', None)
+_F_special_ive = _Function('special.ive', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ive = ('same_kind', None)
 
 
-def ive(v, z, out=None, *, where=_FD_F_special_ive[0], casting=_FD_F_special_ive[1], device=_FD_F_special_ive[2]):
+def ive(v, z, out=None, *, where=None, casting=_FD_F_special_ive[0], device=_FD_F_special_ive[1]):
     """The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over
     the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large
     z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
@@ -54387,8 +54670,9 @@ def ive(v, z, out=None, *, where=_FD_F_special_ive[0], casting=_FD_F_special_ive
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54402,13 +54686,13 @@ def ive(v, z, out=None, *, where=_FD_F_special_ive[0], casting=_FD_F_special_ive
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ive, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_ive[0]), ('casting', casting, _FD_F_special_ive[1]), ('device', device, _FD_F_special_ive[2])))
+    return _function_call(_F_special_ive, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ive[0]), ('device', device, _FD_F_special_ive[1])))
 
-_F_special_kv = _Function('special.kv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kv = (True, 'same_kind', None)
+_F_special_kv = _Function('special.kv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kv = ('same_kind', None)
 
 
-def kv(v, z, out=None, *, where=_FD_F_special_kv[0], casting=_FD_F_special_kv[1], device=_FD_F_special_kv[2]):
+def kv(v, z, out=None, *, where=None, casting=_FD_F_special_kv[0], device=_FD_F_special_kv[1]):
     """The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast
     arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative
     z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the
@@ -54423,8 +54707,9 @@ def kv(v, z, out=None, *, where=_FD_F_special_kv[0], casting=_FD_F_special_kv[1]
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54438,13 +54723,13 @@ def kv(v, z, out=None, *, where=_FD_F_special_kv[0], casting=_FD_F_special_kv[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kv, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_kv[0]), ('casting', casting, _FD_F_special_kv[1]), ('device', device, _FD_F_special_kv[2])))
+    return _function_call(_F_special_kv, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kv[0]), ('device', device, _FD_F_special_kv[1])))
 
-_F_special_kve = _Function('special.kve', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kve = (True, 'same_kind', None)
+_F_special_kve = _Function('special.kve', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kve = ('same_kind', None)
 
 
-def kve(v, z, out=None, *, where=_FD_F_special_kve[0], casting=_FD_F_special_kve[1], device=_FD_F_special_kve[2]):
+def kve(v, z, out=None, *, where=None, casting=_FD_F_special_kve[0], device=_FD_F_special_kve[1]):
     """The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the
     broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf
     at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 =
@@ -54459,8 +54744,9 @@ def kve(v, z, out=None, *, where=_FD_F_special_kve[0], casting=_FD_F_special_kve
         broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54474,13 +54760,13 @@ def kve(v, z, out=None, *, where=_FD_F_special_kve[0], casting=_FD_F_special_kve
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kve, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_kve[0]), ('casting', casting, _FD_F_special_kve[1]), ('device', device, _FD_F_special_kve[2])))
+    return _function_call(_F_special_kve, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kve[0]), ('device', device, _FD_F_special_kve[1])))
 
-_F_special_kn = _Function('special.kn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kn = (True, 'same_kind', None)
+_F_special_kn = _Function('special.kn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kn = ('same_kind', None)
 
 
-def kn(n, x, out=None, *, where=_FD_F_special_kn[0], casting=_FD_F_special_kn[1], device=_FD_F_special_kn[2]):
+def kn(n, x, out=None, *, where=None, casting=_FD_F_special_kn[0], device=_FD_F_special_kn[1]):
     """The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast
     arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly
     with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example:
@@ -54494,8 +54780,9 @@ def kn(n, x, out=None, *, where=_FD_F_special_kn[0], casting=_FD_F_special_kn[1]
         Real argument, not negative, broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54509,13 +54796,13 @@ def kn(n, x, out=None, *, where=_FD_F_special_kn[0], casting=_FD_F_special_kn[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kn, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_kn[0]), ('casting', casting, _FD_F_special_kn[1]), ('device', device, _FD_F_special_kn[2])))
+    return _function_call(_F_special_kn, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kn[0]), ('device', device, _FD_F_special_kn[1])))
 
-_F_special_j0 = _Function('special.j0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_j0 = (True, 'same_kind', None)
+_F_special_j0 = _Function('special.j0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_j0 = ('same_kind', None)
 
 
-def j0(x, out=None, *, where=_FD_F_special_j0[0], casting=_FD_F_special_j0[1], device=_FD_F_special_j0[2]):
+def j0(x, out=None, *, where=None, casting=_FD_F_special_j0[0], device=_FD_F_special_j0[1]):
     """The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is
     jv(0, x). Example: j0(1.0) is 0.7651976865579666.
 
@@ -54525,8 +54812,9 @@ def j0(x, out=None, *, where=_FD_F_special_j0[0], casting=_FD_F_special_j0[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54540,13 +54828,13 @@ def j0(x, out=None, *, where=_FD_F_special_j0[0], casting=_FD_F_special_j0[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_j0, (('x', x), ('out', out)), (('where', where, _FD_F_special_j0[0]), ('casting', casting, _FD_F_special_j0[1]), ('device', device, _FD_F_special_j0[2])))
+    return _function_call(_F_special_j0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_j0[0]), ('device', device, _FD_F_special_j0[1])))
 
-_F_special_j1 = _Function('special.j1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_j1 = (True, 'same_kind', None)
+_F_special_j1 = _Function('special.j1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_j1 = ('same_kind', None)
 
 
-def j1(x, out=None, *, where=_FD_F_special_j1[0], casting=_FD_F_special_j1[1], device=_FD_F_special_j1[2]):
+def j1(x, out=None, *, where=None, casting=_FD_F_special_j1[0], device=_FD_F_special_j1[1]):
     """The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is
     jv(1, x). Example: j1(1.0) is 0.4400505857449335.
 
@@ -54556,8 +54844,9 @@ def j1(x, out=None, *, where=_FD_F_special_j1[0], casting=_FD_F_special_j1[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54571,13 +54860,13 @@ def j1(x, out=None, *, where=_FD_F_special_j1[0], casting=_FD_F_special_j1[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_j1, (('x', x), ('out', out)), (('where', where, _FD_F_special_j1[0]), ('casting', casting, _FD_F_special_j1[1]), ('device', device, _FD_F_special_j1[2])))
+    return _function_call(_F_special_j1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_j1[0]), ('device', device, _FD_F_special_j1[1])))
 
-_F_special_y0 = _Function('special.y0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_y0 = (True, 'same_kind', None)
+_F_special_y0 = _Function('special.y0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_y0 = ('same_kind', None)
 
 
-def y0(x, out=None, *, where=_FD_F_special_y0[0], casting=_FD_F_special_y0[1], device=_FD_F_special_y0[2]):
+def y0(x, out=None, *, where=None, casting=_FD_F_special_y0[0], device=_FD_F_special_y0[1]):
     """The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN
     for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
 
@@ -54587,8 +54876,9 @@ def y0(x, out=None, *, where=_FD_F_special_y0[0], casting=_FD_F_special_y0[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54602,13 +54892,13 @@ def y0(x, out=None, *, where=_FD_F_special_y0[0], casting=_FD_F_special_y0[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_y0, (('x', x), ('out', out)), (('where', where, _FD_F_special_y0[0]), ('casting', casting, _FD_F_special_y0[1]), ('device', device, _FD_F_special_y0[2])))
+    return _function_call(_F_special_y0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_y0[0]), ('device', device, _FD_F_special_y0[1])))
 
-_F_special_y1 = _Function('special.y1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_y1 = (True, 'same_kind', None)
+_F_special_y1 = _Function('special.y1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_y1 = ('same_kind', None)
 
 
-def y1(x, out=None, *, where=_FD_F_special_y1[0], casting=_FD_F_special_y1[1], device=_FD_F_special_y1[2]):
+def y1(x, out=None, *, where=None, casting=_FD_F_special_y1[0], device=_FD_F_special_y1[1]):
     """The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN
     for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
 
@@ -54618,8 +54908,9 @@ def y1(x, out=None, *, where=_FD_F_special_y1[0], casting=_FD_F_special_y1[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54633,13 +54924,13 @@ def y1(x, out=None, *, where=_FD_F_special_y1[0], casting=_FD_F_special_y1[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_y1, (('x', x), ('out', out)), (('where', where, _FD_F_special_y1[0]), ('casting', casting, _FD_F_special_y1[1]), ('device', device, _FD_F_special_y1[2])))
+    return _function_call(_F_special_y1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_y1[0]), ('device', device, _FD_F_special_y1[1])))
 
-_F_special_i0e = _Function('special.i0e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_i0e = (True, 'same_kind', None)
+_F_special_i0e = _Function('special.i0e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_i0e = ('same_kind', None)
 
 
-def i0e(x, out=None, *, where=_FD_F_special_i0e[0], casting=_FD_F_special_i0e[1], device=_FD_F_special_i0e[2]):
+def i0e(x, out=None, *, where=None, casting=_FD_F_special_i0e[0], device=_FD_F_special_i0e[1]):
     """The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by
     element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
 
@@ -54649,8 +54940,9 @@ def i0e(x, out=None, *, where=_FD_F_special_i0e[0], casting=_FD_F_special_i0e[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54664,13 +54956,13 @@ def i0e(x, out=None, *, where=_FD_F_special_i0e[0], casting=_FD_F_special_i0e[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_i0e, (('x', x), ('out', out)), (('where', where, _FD_F_special_i0e[0]), ('casting', casting, _FD_F_special_i0e[1]), ('device', device, _FD_F_special_i0e[2])))
+    return _function_call(_F_special_i0e, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_i0e[0]), ('device', device, _FD_F_special_i0e[1])))
 
-_F_special_i1 = _Function('special.i1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_i1 = (True, 'same_kind', None)
+_F_special_i1 = _Function('special.i1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_i1 = ('same_kind', None)
 
 
-def i1(x, out=None, *, where=_FD_F_special_i1[0], casting=_FD_F_special_i1[1], device=_FD_F_special_i1[2]):
+def i1(x, out=None, *, where=None, casting=_FD_F_special_i1[0], device=_FD_F_special_i1[1]):
     """The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd.
     It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
 
@@ -54680,8 +54972,9 @@ def i1(x, out=None, *, where=_FD_F_special_i1[0], casting=_FD_F_special_i1[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54695,13 +54988,13 @@ def i1(x, out=None, *, where=_FD_F_special_i1[0], casting=_FD_F_special_i1[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_i1, (('x', x), ('out', out)), (('where', where, _FD_F_special_i1[0]), ('casting', casting, _FD_F_special_i1[1]), ('device', device, _FD_F_special_i1[2])))
+    return _function_call(_F_special_i1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_i1[0]), ('device', device, _FD_F_special_i1[1])))
 
-_F_special_i1e = _Function('special.i1e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_i1e = (True, 'same_kind', None)
+_F_special_i1e = _Function('special.i1e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_i1e = ('same_kind', None)
 
 
-def i1e(x, out=None, *, where=_FD_F_special_i1e[0], casting=_FD_F_special_i1e[1], device=_FD_F_special_i1e[2]):
+def i1e(x, out=None, *, where=None, casting=_FD_F_special_i1e[0], device=_FD_F_special_i1e[1]):
     """The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by
     element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
 
@@ -54711,8 +55004,9 @@ def i1e(x, out=None, *, where=_FD_F_special_i1e[0], casting=_FD_F_special_i1e[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54726,13 +55020,13 @@ def i1e(x, out=None, *, where=_FD_F_special_i1e[0], casting=_FD_F_special_i1e[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_i1e, (('x', x), ('out', out)), (('where', where, _FD_F_special_i1e[0]), ('casting', casting, _FD_F_special_i1e[1]), ('device', device, _FD_F_special_i1e[2])))
+    return _function_call(_F_special_i1e, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_i1e[0]), ('device', device, _FD_F_special_i1e[1])))
 
-_F_special_k0 = _Function('special.k0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_k0 = (True, 'same_kind', None)
+_F_special_k0 = _Function('special.k0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_k0 = ('same_kind', None)
 
 
-def k0(x, out=None, *, where=_FD_F_special_k0[0], casting=_FD_F_special_k0[1], device=_FD_F_special_k0[2]):
+def k0(x, out=None, *, where=None, casting=_FD_F_special_k0[0], device=_FD_F_special_k0[1]):
     """The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf
     at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
 
@@ -54742,8 +55036,9 @@ def k0(x, out=None, *, where=_FD_F_special_k0[0], casting=_FD_F_special_k0[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54757,13 +55052,13 @@ def k0(x, out=None, *, where=_FD_F_special_k0[0], casting=_FD_F_special_k0[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_k0, (('x', x), ('out', out)), (('where', where, _FD_F_special_k0[0]), ('casting', casting, _FD_F_special_k0[1]), ('device', device, _FD_F_special_k0[2])))
+    return _function_call(_F_special_k0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_k0[0]), ('device', device, _FD_F_special_k0[1])))
 
-_F_special_k1 = _Function('special.k1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_k1 = (True, 'same_kind', None)
+_F_special_k1 = _Function('special.k1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_k1 = ('same_kind', None)
 
 
-def k1(x, out=None, *, where=_FD_F_special_k1[0], casting=_FD_F_special_k1[1], device=_FD_F_special_k1[2]):
+def k1(x, out=None, *, where=None, casting=_FD_F_special_k1[0], device=_FD_F_special_k1[1]):
     """The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf
     at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
 
@@ -54773,8 +55068,9 @@ def k1(x, out=None, *, where=_FD_F_special_k1[0], casting=_FD_F_special_k1[1], d
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54788,13 +55084,13 @@ def k1(x, out=None, *, where=_FD_F_special_k1[0], casting=_FD_F_special_k1[1], d
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_k1, (('x', x), ('out', out)), (('where', where, _FD_F_special_k1[0]), ('casting', casting, _FD_F_special_k1[1]), ('device', device, _FD_F_special_k1[2])))
+    return _function_call(_F_special_k1, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_k1[0]), ('device', device, _FD_F_special_k1[1])))
 
-_F_special_k0e = _Function('special.k0e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_k0e = (True, 'same_kind', None)
+_F_special_k0e = _Function('special.k0e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_k0e = ('same_kind', None)
 
 
-def k0e(x, out=None, *, where=_FD_F_special_k0e[0], casting=_FD_F_special_k0e[1], device=_FD_F_special_k0e[2]):
+def k0e(x, out=None, *, where=None, casting=_FD_F_special_k0e[0], device=_FD_F_special_k0e[1]):
     """The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by
     element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0)
     is 1.1444630798068947.
@@ -54805,8 +55101,9 @@ def k0e(x, out=None, *, where=_FD_F_special_k0e[0], casting=_FD_F_special_k0e[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54820,13 +55117,13 @@ def k0e(x, out=None, *, where=_FD_F_special_k0e[0], casting=_FD_F_special_k0e[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_k0e, (('x', x), ('out', out)), (('where', where, _FD_F_special_k0e[0]), ('casting', casting, _FD_F_special_k0e[1]), ('device', device, _FD_F_special_k0e[2])))
+    return _function_call(_F_special_k0e, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_k0e[0]), ('device', device, _FD_F_special_k0e[1])))
 
-_F_special_k1e = _Function('special.k1e', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_k1e = (True, 'same_kind', None)
+_F_special_k1e = _Function('special.k1e', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_k1e = ('same_kind', None)
 
 
-def k1e(x, out=None, *, where=_FD_F_special_k1e[0], casting=_FD_F_special_k1e[1], device=_FD_F_special_k1e[2]):
+def k1e(x, out=None, *, where=None, casting=_FD_F_special_k1e[0], device=_FD_F_special_k1e[1]):
     """The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by
     element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0)
     is 1.636153486263258.
@@ -54837,8 +55134,9 @@ def k1e(x, out=None, *, where=_FD_F_special_k1e[0], casting=_FD_F_special_k1e[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54852,13 +55150,13 @@ def k1e(x, out=None, *, where=_FD_F_special_k1e[0], casting=_FD_F_special_k1e[1]
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_k1e, (('x', x), ('out', out)), (('where', where, _FD_F_special_k1e[0]), ('casting', casting, _FD_F_special_k1e[1]), ('device', device, _FD_F_special_k1e[2])))
+    return _function_call(_F_special_k1e, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_k1e[0]), ('device', device, _FD_F_special_k1e[1])))
 
-_F_special_ellipk = _Function('special.ellipk', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ellipk = (True, 'same_kind', None)
+_F_special_ellipk = _Function('special.ellipk', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipk = ('same_kind', None)
 
 
-def ellipk(m, out=None, *, where=_FD_F_special_ellipk[0], casting=_FD_F_special_ellipk[1], device=_FD_F_special_ellipk[2]):
+def ellipk(m, out=None, *, where=None, casting=_FD_F_special_ellipk[0], device=_FD_F_special_ellipk[1]):
     """The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi /
     2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m
     is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
@@ -54869,8 +55167,9 @@ def ellipk(m, out=None, *, where=_FD_F_special_ellipk[0], casting=_FD_F_special_
         The parameter m = k^2 of the integral, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54884,13 +55183,13 @@ def ellipk(m, out=None, *, where=_FD_F_special_ellipk[0], casting=_FD_F_special_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ellipk, (('m', m), ('out', out)), (('where', where, _FD_F_special_ellipk[0]), ('casting', casting, _FD_F_special_ellipk[1]), ('device', device, _FD_F_special_ellipk[2])))
+    return _function_call(_F_special_ellipk, (('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipk[0]), ('device', device, _FD_F_special_ellipk[1])))
 
-_F_special_ellipkm1 = _Function('special.ellipkm1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ellipkm1 = (True, 'same_kind', None)
+_F_special_ellipkm1 = _Function('special.ellipkm1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipkm1 = ('same_kind', None)
 
 
-def ellipkm1(p, out=None, *, where=_FD_F_special_ellipkm1[0], casting=_FD_F_special_ellipkm1[1], device=_FD_F_special_ellipkm1[2]):
+def ellipkm1(p, out=None, *, where=None, casting=_FD_F_special_ellipkm1[0], device=_FD_F_special_ellipkm1[1]):
     """The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element
     (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the
     last place. Example: ellipkm1(0.5) is 1.8540746773013719.
@@ -54901,8 +55200,9 @@ def ellipkm1(p, out=None, *, where=_FD_F_special_ellipkm1[0], casting=_FD_F_spec
         1 - m, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54916,13 +55216,13 @@ def ellipkm1(p, out=None, *, where=_FD_F_special_ellipkm1[0], casting=_FD_F_spec
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ellipkm1, (('p', p), ('out', out)), (('where', where, _FD_F_special_ellipkm1[0]), ('casting', casting, _FD_F_special_ellipkm1[1]), ('device', device, _FD_F_special_ellipkm1[2])))
+    return _function_call(_F_special_ellipkm1, (('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipkm1[0]), ('device', device, _FD_F_special_ellipkm1[1])))
 
-_F_special_ellipkinc = _Function('special.ellipkinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ellipkinc = (True, 'same_kind', None)
+_F_special_ellipkinc = _Function('special.ellipkinc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipkinc = ('same_kind', None)
 
 
-def ellipkinc(phi, m, out=None, *, where=_FD_F_special_ellipkinc[0], casting=_FD_F_special_ellipkinc[1], device=_FD_F_special_ellipkinc[2]):
+def ellipkinc(phi, m, out=None, *, where=None, casting=_FD_F_special_ellipkinc[0], device=_FD_F_special_ellipkinc[1]):
     """The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0
     to phi, element by element over the broadcast arguments (scipy.special.ellipkinc); odd in phi. NaN for m > 1.
     About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example:
@@ -54936,8 +55236,9 @@ def ellipkinc(phi, m, out=None, *, where=_FD_F_special_ellipkinc[0], casting=_FD
         The parameter m = k^2, broadcast with phi.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54951,13 +55252,13 @@ def ellipkinc(phi, m, out=None, *, where=_FD_F_special_ellipkinc[0], casting=_FD
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ellipkinc, (('phi', phi), ('m', m), ('out', out)), (('where', where, _FD_F_special_ellipkinc[0]), ('casting', casting, _FD_F_special_ellipkinc[1]), ('device', device, _FD_F_special_ellipkinc[2])))
+    return _function_call(_F_special_ellipkinc, (('phi', phi), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipkinc[0]), ('device', device, _FD_F_special_ellipkinc[1])))
 
-_F_special_ellipe = _Function('special.ellipe', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ellipe = (True, 'same_kind', None)
+_F_special_ellipe = _Function('special.ellipe', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipe = ('same_kind', None)
 
 
-def ellipe(m, out=None, *, where=_FD_F_special_ellipe[0], casting=_FD_F_special_ellipe[1], device=_FD_F_special_ellipe[2]):
+def ellipe(m, out=None, *, where=None, casting=_FD_F_special_ellipe[0], device=_FD_F_special_ellipe[1]):
     """The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2,
     element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example:
     ellipe(0.5) is 1.3506438810476755.
@@ -54968,8 +55269,9 @@ def ellipe(m, out=None, *, where=_FD_F_special_ellipe[0], casting=_FD_F_special_
         The parameter m = k^2 of the integral, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -54983,13 +55285,13 @@ def ellipe(m, out=None, *, where=_FD_F_special_ellipe[0], casting=_FD_F_special_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ellipe, (('m', m), ('out', out)), (('where', where, _FD_F_special_ellipe[0]), ('casting', casting, _FD_F_special_ellipe[1]), ('device', device, _FD_F_special_ellipe[2])))
+    return _function_call(_F_special_ellipe, (('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipe[0]), ('device', device, _FD_F_special_ellipe[1])))
 
-_F_special_ellipeinc = _Function('special.ellipeinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ellipeinc = (True, 'same_kind', None)
+_F_special_ellipeinc = _Function('special.ellipeinc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipeinc = ('same_kind', None)
 
 
-def ellipeinc(phi, m, out=None, *, where=_FD_F_special_ellipeinc[0], casting=_FD_F_special_ellipeinc[1], device=_FD_F_special_ellipeinc[2]):
+def ellipeinc(phi, m, out=None, *, where=None, casting=_FD_F_special_ellipeinc[0], device=_FD_F_special_ellipeinc[1]):
     """The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to
     phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About
     1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5,
@@ -55003,8 +55305,9 @@ def ellipeinc(phi, m, out=None, *, where=_FD_F_special_ellipeinc[0], casting=_FD
         The parameter m = k^2, broadcast with phi.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55018,13 +55321,13 @@ def ellipeinc(phi, m, out=None, *, where=_FD_F_special_ellipeinc[0], casting=_FD
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ellipeinc, (('phi', phi), ('m', m), ('out', out)), (('where', where, _FD_F_special_ellipeinc[0]), ('casting', casting, _FD_F_special_ellipeinc[1]), ('device', device, _FD_F_special_ellipeinc[2])))
+    return _function_call(_F_special_ellipeinc, (('phi', phi), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipeinc[0]), ('device', device, _FD_F_special_ellipeinc[1])))
 
-_F_special_ellipj = _Function('special.ellipj', {'where': 'bool|array'})
-_FD_F_special_ellipj = (None, True, 'same_kind', None)
+_F_special_ellipj = _Function('special.ellipj', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_ellipj = ('same_kind', None)
 
 
-def ellipj(u, m, out=_FD_F_special_ellipj[0], *, where=_FD_F_special_ellipj[1], casting=_FD_F_special_ellipj[2], device=_FD_F_special_ellipj[3]):
+def ellipj(u, m, *out, where=None, casting=_FD_F_special_ellipj[0], device=_FD_F_special_ellipj[1]):
     """Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast
     arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn =
     cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u.
@@ -55036,10 +55339,12 @@ def ellipj(u, m, out=_FD_F_special_ellipj[0], *, where=_FD_F_special_ellipj[1], 
         Real argument, an array of any rank or a number.
     m : array (F32/F64)
         The parameter m = k^2, 0 to 1, broadcast with u.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55048,7 +55353,7 @@ def ellipj(u, m, out=_FD_F_special_ellipj[0], *, where=_FD_F_special_ellipj[1], 
 
     Returns
     -------
-    a tuple of its outputs (sn, cn, dn, ph); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     sn : entry
         sn(u, m) of every broadcast element, float32 when every array argument is float32, else float64.
     cn : entry
@@ -55058,13 +55363,13 @@ def ellipj(u, m, out=_FD_F_special_ellipj[0], *, where=_FD_F_special_ellipj[1], 
     ph : entry
         The amplitude in radians, as sn.
     """
-    return _function_call(_F_special_ellipj, (('u', u), ('m', m)), (('out', out, _FD_F_special_ellipj[0]), ('where', where, _FD_F_special_ellipj[1]), ('casting', casting, _FD_F_special_ellipj[2]), ('device', device, _FD_F_special_ellipj[3])))
+    return _function_call(_F_special_ellipj, (('u', u), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ellipj[0]), ('device', device, _FD_F_special_ellipj[1])))
 
-_F_special_elliprc = _Function('special.elliprc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_elliprc = (True, 'same_kind', None)
+_F_special_elliprc = _Function('special.elliprc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_elliprc = ('same_kind', None)
 
 
-def elliprc(x, y, out=None, *, where=_FD_F_special_elliprc[0], casting=_FD_F_special_elliprc[1], device=_FD_F_special_elliprc[2]):
+def elliprc(x, y, out=None, *, where=None, casting=_FD_F_special_elliprc[0], device=_FD_F_special_elliprc[1]):
     """Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast
     arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few
     units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
@@ -55078,8 +55383,9 @@ def elliprc(x, y, out=None, *, where=_FD_F_special_elliprc[0], casting=_FD_F_spe
         The second argument, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55093,13 +55399,13 @@ def elliprc(x, y, out=None, *, where=_FD_F_special_elliprc[0], casting=_FD_F_spe
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_elliprc, (('x', x), ('y', y), ('out', out)), (('where', where, _FD_F_special_elliprc[0]), ('casting', casting, _FD_F_special_elliprc[1]), ('device', device, _FD_F_special_elliprc[2])))
+    return _function_call(_F_special_elliprc, (('x', x), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_elliprc[0]), ('device', device, _FD_F_special_elliprc[1])))
 
-_F_special_elliprd = _Function('special.elliprd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_elliprd = (True, 'same_kind', None)
+_F_special_elliprd = _Function('special.elliprd', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_elliprd = ('same_kind', None)
 
 
-def elliprd(x, y, z, out=None, *, where=_FD_F_special_elliprd[0], casting=_FD_F_special_elliprd[1], device=_FD_F_special_elliprd[2]):
+def elliprd(x, y, z, out=None, *, where=None, casting=_FD_F_special_elliprd[0], device=_FD_F_special_elliprd[1]):
     """Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast
     arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument,
     inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
@@ -55115,8 +55421,9 @@ def elliprd(x, y, z, out=None, *, where=_FD_F_special_elliprd[0], casting=_FD_F_
         The third argument, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55130,13 +55437,13 @@ def elliprd(x, y, z, out=None, *, where=_FD_F_special_elliprd[0], casting=_FD_F_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_elliprd, (('x', x), ('y', y), ('z', z), ('out', out)), (('where', where, _FD_F_special_elliprd[0]), ('casting', casting, _FD_F_special_elliprd[1]), ('device', device, _FD_F_special_elliprd[2])))
+    return _function_call(_F_special_elliprd, (('x', x), ('y', y), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_elliprd[0]), ('device', device, _FD_F_special_elliprd[1])))
 
-_F_special_elliprf = _Function('special.elliprf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_elliprf = (True, 'same_kind', None)
+_F_special_elliprf = _Function('special.elliprf', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_elliprf = ('same_kind', None)
 
 
-def elliprf(x, y, z, out=None, *, where=_FD_F_special_elliprf[0], casting=_FD_F_special_elliprf[1], device=_FD_F_special_elliprf[2]):
+def elliprf(x, y, z, out=None, *, where=None, casting=_FD_F_special_elliprf[0], device=_FD_F_special_elliprf[1]):
     """Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the
     broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A
     few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
@@ -55152,8 +55459,9 @@ def elliprf(x, y, z, out=None, *, where=_FD_F_special_elliprf[0], casting=_FD_F_
         The third argument, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55167,13 +55475,13 @@ def elliprf(x, y, z, out=None, *, where=_FD_F_special_elliprf[0], casting=_FD_F_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_elliprf, (('x', x), ('y', y), ('z', z), ('out', out)), (('where', where, _FD_F_special_elliprf[0]), ('casting', casting, _FD_F_special_elliprf[1]), ('device', device, _FD_F_special_elliprf[2])))
+    return _function_call(_F_special_elliprf, (('x', x), ('y', y), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_elliprf[0]), ('device', device, _FD_F_special_elliprf[1])))
 
-_F_special_elliprg = _Function('special.elliprg', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_elliprg = (True, 'same_kind', None)
+_F_special_elliprg = _Function('special.elliprg', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_elliprg = ('same_kind', None)
 
 
-def elliprg(x, y, z, out=None, *, where=_FD_F_special_elliprg[0], casting=_FD_F_special_elliprg[1], device=_FD_F_special_elliprg[2]):
+def elliprg(x, y, z, out=None, *, where=None, casting=_FD_F_special_elliprg[0], device=_FD_F_special_elliprg[1]):
     """Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the
     broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place.
     Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
@@ -55189,8 +55497,9 @@ def elliprg(x, y, z, out=None, *, where=_FD_F_special_elliprg[0], casting=_FD_F_
         The third argument, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55204,13 +55513,13 @@ def elliprg(x, y, z, out=None, *, where=_FD_F_special_elliprg[0], casting=_FD_F_
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_elliprg, (('x', x), ('y', y), ('z', z), ('out', out)), (('where', where, _FD_F_special_elliprg[0]), ('casting', casting, _FD_F_special_elliprg[1]), ('device', device, _FD_F_special_elliprg[2])))
+    return _function_call(_F_special_elliprg, (('x', x), ('y', y), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_elliprg[0]), ('device', device, _FD_F_special_elliprg[1])))
 
-_F_special_elliprj = _Function('special.elliprj', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_elliprj = (True, 'same_kind', None)
+_F_special_elliprj = _Function('special.elliprj', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_elliprj = ('same_kind', None)
 
 
-def elliprj(x, y, z, p, out=None, *, where=_FD_F_special_elliprj[0], casting=_FD_F_special_elliprj[1], device=_FD_F_special_elliprj[2]):
+def elliprj(x, y, z, p, out=None, *, where=None, casting=_FD_F_special_elliprj[0], device=_FD_F_special_elliprj[1]):
     """Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast
     arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal
     value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the
@@ -55232,8 +55541,9 @@ def elliprj(x, y, z, p, out=None, *, where=_FD_F_special_elliprj[0], casting=_FD
         The fourth argument, any number but 0, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55247,13 +55557,13 @@ def elliprj(x, y, z, p, out=None, *, where=_FD_F_special_elliprj[0], casting=_FD
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_elliprj, (('x', x), ('y', y), ('z', z), ('p', p), ('out', out)), (('where', where, _FD_F_special_elliprj[0]), ('casting', casting, _FD_F_special_elliprj[1]), ('device', device, _FD_F_special_elliprj[2])))
+    return _function_call(_F_special_elliprj, (('x', x), ('y', y), ('z', z), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_elliprj[0]), ('device', device, _FD_F_special_elliprj[1])))
 
-_F_special_hyp0f1 = _Function('special.hyp0f1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hyp0f1 = (True, 'same_kind', None)
+_F_special_hyp0f1 = _Function('special.hyp0f1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hyp0f1 = ('same_kind', None)
 
 
-def hyp0f1(v, z, out=None, *, where=_FD_F_special_hyp0f1[0], casting=_FD_F_special_hyp0f1[1], device=_FD_F_special_hyp0f1[2]):
+def hyp0f1(v, z, out=None, *, where=None, casting=_FD_F_special_hyp0f1[0], device=_FD_F_special_hyp0f1[1]):
     """The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over
     the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14
     relative where the function does not oscillate; for a large negative z the error is relative to the size of its
@@ -55267,8 +55577,9 @@ def hyp0f1(v, z, out=None, *, where=_FD_F_special_hyp0f1[0], casting=_FD_F_speci
         Real or complex argument, broadcast with v.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55282,13 +55593,13 @@ def hyp0f1(v, z, out=None, *, where=_FD_F_special_hyp0f1[0], casting=_FD_F_speci
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hyp0f1, (('v', v), ('z', z), ('out', out)), (('where', where, _FD_F_special_hyp0f1[0]), ('casting', casting, _FD_F_special_hyp0f1[1]), ('device', device, _FD_F_special_hyp0f1[2])))
+    return _function_call(_F_special_hyp0f1, (('v', v), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hyp0f1[0]), ('device', device, _FD_F_special_hyp0f1[1])))
 
-_F_special_hyp1f1 = _Function('special.hyp1f1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hyp1f1 = (True, 'same_kind', None)
+_F_special_hyp1f1 = _Function('special.hyp1f1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hyp1f1 = ('same_kind', None)
 
 
-def hyp1f1(a, b, x, out=None, *, where=_FD_F_special_hyp1f1[0], casting=_FD_F_special_hyp1f1[1], device=_FD_F_special_hyp1f1[2]):
+def hyp1f1(a, b, x, out=None, *, where=None, casting=_FD_F_special_hyp1f1[0], device=_FD_F_special_hyp1f1[1]):
     """Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element
     over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for
     the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some
@@ -55305,8 +55616,9 @@ def hyp1f1(a, b, x, out=None, *, where=_FD_F_special_hyp1f1[0], casting=_FD_F_sp
         Real or complex argument (a complex one gives complex values), broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55320,13 +55632,13 @@ def hyp1f1(a, b, x, out=None, *, where=_FD_F_special_hyp1f1[0], casting=_FD_F_sp
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hyp1f1, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_hyp1f1[0]), ('casting', casting, _FD_F_special_hyp1f1[1]), ('device', device, _FD_F_special_hyp1f1[2])))
+    return _function_call(_F_special_hyp1f1, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hyp1f1[0]), ('device', device, _FD_F_special_hyp1f1[1])))
 
-_F_special_hyp2f1 = _Function('special.hyp2f1', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hyp2f1 = (True, 'same_kind', None)
+_F_special_hyp2f1 = _Function('special.hyp2f1', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hyp2f1 = ('same_kind', None)
 
 
-def hyp2f1(a, b, c, z, out=None, *, where=_FD_F_special_hyp2f1[0], casting=_FD_F_special_hyp2f1[1], device=_FD_F_special_hyp2f1[2]):
+def hyp2f1(a, b, c, z, out=None, *, where=None, casting=_FD_F_special_hyp2f1[0], device=_FD_F_special_hyp2f1[1]):
     """Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments
     (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before;
     at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of
@@ -55347,8 +55659,9 @@ def hyp2f1(a, b, c, z, out=None, *, where=_FD_F_special_hyp2f1[0], casting=_FD_F
         Real or complex argument, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55362,13 +55675,13 @@ def hyp2f1(a, b, c, z, out=None, *, where=_FD_F_special_hyp2f1[0], casting=_FD_F
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hyp2f1, (('a', a), ('b', b), ('c', c), ('z', z), ('out', out)), (('where', where, _FD_F_special_hyp2f1[0]), ('casting', casting, _FD_F_special_hyp2f1[1]), ('device', device, _FD_F_special_hyp2f1[2])))
+    return _function_call(_F_special_hyp2f1, (('a', a), ('b', b), ('c', c), ('z', z), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hyp2f1[0]), ('device', device, _FD_F_special_hyp2f1[1])))
 
-_F_special_hyperu = _Function('special.hyperu', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_hyperu = (True, 'same_kind', None)
+_F_special_hyperu = _Function('special.hyperu', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_hyperu = ('same_kind', None)
 
 
-def hyperu(a, b, x, out=None, *, where=_FD_F_special_hyperu[0], casting=_FD_F_special_hyperu[1], device=_FD_F_special_hyperu[2]):
+def hyperu(a, b, x, out=None, *, where=None, casting=_FD_F_special_hyperu[0], device=_FD_F_special_hyperu[1]):
     """Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a)
     at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0.
     About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 =
@@ -55384,8 +55697,9 @@ def hyperu(a, b, x, out=None, *, where=_FD_F_special_hyperu[0], casting=_FD_F_sp
         Real argument, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55399,7 +55713,7 @@ def hyperu(a, b, x, out=None, *, where=_FD_F_special_hyperu[0], casting=_FD_F_sp
         The function of every broadcast element: float32 when every array argument is float32 (a Python number does
         not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_hyperu, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_hyperu[0]), ('casting', casting, _FD_F_special_hyperu[1]), ('device', device, _FD_F_special_hyperu[2])))
+    return _function_call(_F_special_hyperu, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_hyperu[0]), ('device', device, _FD_F_special_hyperu[1])))
 
 _F_special_lqn = _Function('special.lqn', {})
 _FD_F_special_lqn = (None,)
@@ -55432,11 +55746,11 @@ def lqn(n, z, *, device=_FD_F_special_lqn[0]):
     """
     return _function_call(_F_special_lqn, (('n', n), ('z', z)), (('device', device, _FD_F_special_lqn[0]),))
 
-_F_special_ber = _Function('special.ber', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ber = (True, 'same_kind', None)
+_F_special_ber = _Function('special.ber', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ber = ('same_kind', None)
 
 
-def ber(x, out=None, *, where=_FD_F_special_ber[0], casting=_FD_F_special_ber[1], device=_FD_F_special_ber[2]):
+def ber(x, out=None, *, where=None, casting=_FD_F_special_ber[0], device=_FD_F_special_ber[1]):
     """The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The
     error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.
 
@@ -55446,8 +55760,9 @@ def ber(x, out=None, *, where=_FD_F_special_ber[0], casting=_FD_F_special_ber[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55461,13 +55776,13 @@ def ber(x, out=None, *, where=_FD_F_special_ber[0], casting=_FD_F_special_ber[1]
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ber, (('x', x), ('out', out)), (('where', where, _FD_F_special_ber[0]), ('casting', casting, _FD_F_special_ber[1]), ('device', device, _FD_F_special_ber[2])))
+    return _function_call(_F_special_ber, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ber[0]), ('device', device, _FD_F_special_ber[1])))
 
-_F_special_bei = _Function('special.bei', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bei = (True, 'same_kind', None)
+_F_special_bei = _Function('special.bei', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bei = ('same_kind', None)
 
 
-def bei(x, out=None, *, where=_FD_F_special_bei[0], casting=_FD_F_special_bei[1], device=_FD_F_special_bei[2]):
+def bei(x, out=None, *, where=None, casting=_FD_F_special_bei[0], device=_FD_F_special_bei[1]):
     """The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element
     (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004.
 
@@ -55477,8 +55792,9 @@ def bei(x, out=None, *, where=_FD_F_special_bei[0], casting=_FD_F_special_bei[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55492,13 +55808,13 @@ def bei(x, out=None, *, where=_FD_F_special_bei[0], casting=_FD_F_special_bei[1]
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bei, (('x', x), ('out', out)), (('where', where, _FD_F_special_bei[0]), ('casting', casting, _FD_F_special_bei[1]), ('device', device, _FD_F_special_bei[2])))
+    return _function_call(_F_special_bei, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bei[0]), ('device', device, _FD_F_special_bei[1])))
 
-_F_special_ker = _Function('special.ker', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ker = (True, 'same_kind', None)
+_F_special_ker = _Function('special.ker', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ker = ('same_kind', None)
 
 
-def ker(x, out=None, *, where=_FD_F_special_ker[0], casting=_FD_F_special_ker[1], device=_FD_F_special_ker[2]):
+def ker(x, out=None, *, where=None, casting=_FD_F_special_ker[0], device=_FD_F_special_ker[1]):
     """The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf
     at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is
     0.28670620874.
@@ -55509,8 +55825,9 @@ def ker(x, out=None, *, where=_FD_F_special_ker[0], casting=_FD_F_special_ker[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55524,13 +55841,13 @@ def ker(x, out=None, *, where=_FD_F_special_ker[0], casting=_FD_F_special_ker[1]
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ker, (('x', x), ('out', out)), (('where', where, _FD_F_special_ker[0]), ('casting', casting, _FD_F_special_ker[1]), ('device', device, _FD_F_special_ker[2])))
+    return _function_call(_F_special_ker, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ker[0]), ('device', device, _FD_F_special_ker[1])))
 
-_F_special_kei = _Function('special.kei', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kei = (True, 'same_kind', None)
+_F_special_kei = _Function('special.kei', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kei = ('same_kind', None)
 
 
-def kei(x, out=None, *, where=_FD_F_special_kei[0], casting=_FD_F_special_kei[1], device=_FD_F_special_kei[2]):
+def kei(x, out=None, *, where=None, casting=_FD_F_special_kei[0], device=_FD_F_special_kei[1]):
     """The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei):
     -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652.
 
@@ -55540,8 +55857,9 @@ def kei(x, out=None, *, where=_FD_F_special_kei[0], casting=_FD_F_special_kei[1]
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55555,13 +55873,13 @@ def kei(x, out=None, *, where=_FD_F_special_kei[0], casting=_FD_F_special_kei[1]
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kei, (('x', x), ('out', out)), (('where', where, _FD_F_special_kei[0]), ('casting', casting, _FD_F_special_kei[1]), ('device', device, _FD_F_special_kei[2])))
+    return _function_call(_F_special_kei, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kei[0]), ('device', device, _FD_F_special_kei[1])))
 
-_F_special_berp = _Function('special.berp', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_berp = (True, 'same_kind', None)
+_F_special_berp = _Function('special.berp', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_berp = ('same_kind', None)
 
 
-def berp(x, out=None, *, where=_FD_F_special_berp[0], casting=_FD_F_special_berp[1], device=_FD_F_special_berp[2]):
+def berp(x, out=None, *, where=None, casting=_FD_F_special_berp[0], device=_FD_F_special_berp[1]):
     """The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0)
     is -0.06244575214.
 
@@ -55571,8 +55889,9 @@ def berp(x, out=None, *, where=_FD_F_special_berp[0], casting=_FD_F_special_berp
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55586,13 +55905,13 @@ def berp(x, out=None, *, where=_FD_F_special_berp[0], casting=_FD_F_special_berp
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_berp, (('x', x), ('out', out)), (('where', where, _FD_F_special_berp[0]), ('casting', casting, _FD_F_special_berp[1]), ('device', device, _FD_F_special_berp[2])))
+    return _function_call(_F_special_berp, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_berp[0]), ('device', device, _FD_F_special_berp[1])))
 
-_F_special_beip = _Function('special.beip', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_beip = (True, 'same_kind', None)
+_F_special_beip = _Function('special.beip', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_beip = ('same_kind', None)
 
 
-def beip(x, out=None, *, where=_FD_F_special_beip[0], casting=_FD_F_special_beip[1], device=_FD_F_special_beip[2]):
+def beip(x, out=None, *, where=None, casting=_FD_F_special_beip[0], device=_FD_F_special_beip[1]):
     """The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0)
     is 0.49739651147.
 
@@ -55602,8 +55921,9 @@ def beip(x, out=None, *, where=_FD_F_special_beip[0], casting=_FD_F_special_beip
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55617,13 +55937,13 @@ def beip(x, out=None, *, where=_FD_F_special_beip[0], casting=_FD_F_special_beip
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_beip, (('x', x), ('out', out)), (('where', where, _FD_F_special_beip[0]), ('casting', casting, _FD_F_special_beip[1]), ('device', device, _FD_F_special_beip[2])))
+    return _function_call(_F_special_beip, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_beip[0]), ('device', device, _FD_F_special_beip[1])))
 
-_F_special_kerp = _Function('special.kerp', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_kerp = (True, 'same_kind', None)
+_F_special_kerp = _Function('special.kerp', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_kerp = ('same_kind', None)
 
 
-def kerp(x, out=None, *, where=_FD_F_special_kerp[0], casting=_FD_F_special_kerp[1], device=_FD_F_special_kerp[2]):
+def kerp(x, out=None, *, where=None, casting=_FD_F_special_kerp[0], device=_FD_F_special_kerp[1]):
     """The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As
     ker. Example: kerp(1.0) is -0.6946038911.
 
@@ -55633,8 +55953,9 @@ def kerp(x, out=None, *, where=_FD_F_special_kerp[0], casting=_FD_F_special_kerp
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55648,13 +55969,13 @@ def kerp(x, out=None, *, where=_FD_F_special_kerp[0], casting=_FD_F_special_kerp
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_kerp, (('x', x), ('out', out)), (('where', where, _FD_F_special_kerp[0]), ('casting', casting, _FD_F_special_kerp[1]), ('device', device, _FD_F_special_kerp[2])))
+    return _function_call(_F_special_kerp, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kerp[0]), ('device', device, _FD_F_special_kerp[1])))
 
-_F_special_keip = _Function('special.keip', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_keip = (True, 'same_kind', None)
+_F_special_keip = _Function('special.keip', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_keip = ('same_kind', None)
 
 
-def keip(x, out=None, *, where=_FD_F_special_keip[0], casting=_FD_F_special_keip[1], device=_FD_F_special_keip[2]):
+def keip(x, out=None, *, where=None, casting=_FD_F_special_keip[0], device=_FD_F_special_keip[1]):
     """The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As
     ker. Example: keip(1.0) is 0.3523699134.
 
@@ -55664,8 +55985,9 @@ def keip(x, out=None, *, where=_FD_F_special_keip[0], casting=_FD_F_special_keip
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55679,13 +56001,13 @@ def keip(x, out=None, *, where=_FD_F_special_keip[0], casting=_FD_F_special_keip
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_keip, (('x', x), ('out', out)), (('where', where, _FD_F_special_keip[0]), ('casting', casting, _FD_F_special_keip[1]), ('device', device, _FD_F_special_keip[2])))
+    return _function_call(_F_special_keip, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_keip[0]), ('device', device, _FD_F_special_keip[1])))
 
-_F_special_kelvin = _Function('special.kelvin', {'where': 'bool|array'})
-_FD_F_special_kelvin = (None, True, 'same_kind', None)
+_F_special_kelvin = _Function('special.kelvin', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_kelvin = ('same_kind', None)
 
 
-def kelvin(x, out=_FD_F_special_kelvin[0], *, where=_FD_F_special_kelvin[1], casting=_FD_F_special_kelvin[2], device=_FD_F_special_kelvin[3]):
+def kelvin(x, *out, where=None, casting=_FD_F_special_kelvin[0], device=_FD_F_special_kelvin[1]):
     """The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i
     bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
 
@@ -55693,10 +56015,12 @@ def kelvin(x, out=_FD_F_special_kelvin[0], *, where=_FD_F_special_kelvin[1], cas
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55705,7 +56029,7 @@ def kelvin(x, out=_FD_F_special_kelvin[0], *, where=_FD_F_special_kelvin[1], cas
 
     Returns
     -------
-    a tuple of its outputs (Be, Ke, Bep, Kep); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     Be : entry
         ber + i bei of every element, complex64 for a float32 array, else complex128.
     Ke : entry
@@ -55715,13 +56039,13 @@ def kelvin(x, out=_FD_F_special_kelvin[0], *, where=_FD_F_special_kelvin[1], cas
     Kep : entry
         The derivative of Ke.
     """
-    return _function_call(_F_special_kelvin, (('x', x),), (('out', out, _FD_F_special_kelvin[0]), ('where', where, _FD_F_special_kelvin[1]), ('casting', casting, _FD_F_special_kelvin[2]), ('device', device, _FD_F_special_kelvin[3])))
+    return _function_call(_F_special_kelvin, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_kelvin[0]), ('device', device, _FD_F_special_kelvin[1])))
 
-_F_special_itj0y0 = _Function('special.itj0y0', {'where': 'bool|array'})
-_FD_F_special_itj0y0 = (None, True, 'same_kind', None)
+_F_special_itj0y0 = _Function('special.itj0y0', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_itj0y0 = ('same_kind', None)
 
 
-def itj0y0(x, out=_FD_F_special_itj0y0[0], *, where=_FD_F_special_itj0y0[1], casting=_FD_F_special_itj0y0[2], device=_FD_F_special_itj0y0[3]):
+def itj0y0(x, *out, where=None, casting=_FD_F_special_itj0y0[0], device=_FD_F_special_itj0y0[1]):
     """The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0
     the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
 
@@ -55729,10 +56053,12 @@ def itj0y0(x, out=_FD_F_special_itj0y0[0], *, where=_FD_F_special_itj0y0[1], cas
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55741,19 +56067,19 @@ def itj0y0(x, out=_FD_F_special_itj0y0[0], *, where=_FD_F_special_itj0y0[1], cas
 
     Returns
     -------
-    a tuple of its outputs (ij0, iy0); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     ij0 : entry
         The integral of J_0, float32 for a float32 array, else float64.
     iy0 : entry
         The integral of Y_0, as ij0.
     """
-    return _function_call(_F_special_itj0y0, (('x', x),), (('out', out, _FD_F_special_itj0y0[0]), ('where', where, _FD_F_special_itj0y0[1]), ('casting', casting, _FD_F_special_itj0y0[2]), ('device', device, _FD_F_special_itj0y0[3])))
+    return _function_call(_F_special_itj0y0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_itj0y0[0]), ('device', device, _FD_F_special_itj0y0[1])))
 
-_F_special_it2j0y0 = _Function('special.it2j0y0', {'where': 'bool|array'})
-_FD_F_special_it2j0y0 = (None, True, 'same_kind', None)
+_F_special_it2j0y0 = _Function('special.it2j0y0', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_it2j0y0 = ('same_kind', None)
 
 
-def it2j0y0(x, out=_FD_F_special_it2j0y0[0], *, where=_FD_F_special_it2j0y0[1], casting=_FD_F_special_it2j0y0[2], device=_FD_F_special_it2j0y0[3]):
+def it2j0y0(x, *out, where=None, casting=_FD_F_special_it2j0y0[0], device=_FD_F_special_it2j0y0[1]):
     """The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by
     element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example:
     it2j0y0(1.0) is (0.121165247, 0.3952729017).
@@ -55762,10 +56088,12 @@ def it2j0y0(x, out=_FD_F_special_it2j0y0[0], *, where=_FD_F_special_it2j0y0[1], 
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55774,19 +56102,19 @@ def it2j0y0(x, out=_FD_F_special_it2j0y0[0], *, where=_FD_F_special_it2j0y0[1], 
 
     Returns
     -------
-    a tuple of its outputs (ij0, iy0); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     ij0 : entry
         The first integral, float32 for a float32 array, else float64.
     iy0 : entry
         The second integral, as ij0.
     """
-    return _function_call(_F_special_it2j0y0, (('x', x),), (('out', out, _FD_F_special_it2j0y0[0]), ('where', where, _FD_F_special_it2j0y0[1]), ('casting', casting, _FD_F_special_it2j0y0[2]), ('device', device, _FD_F_special_it2j0y0[3])))
+    return _function_call(_F_special_it2j0y0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_it2j0y0[0]), ('device', device, _FD_F_special_it2j0y0[1])))
 
-_F_special_iti0k0 = _Function('special.iti0k0', {'where': 'bool|array'})
-_FD_F_special_iti0k0 = (None, True, 'same_kind', None)
+_F_special_iti0k0 = _Function('special.iti0k0', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_iti0k0 = ('same_kind', None)
 
 
-def iti0k0(x, out=_FD_F_special_iti0k0[0], *, where=_FD_F_special_iti0k0[1], casting=_FD_F_special_iti0k0[2], device=_FD_F_special_iti0k0[3]):
+def iti0k0(x, *out, where=None, casting=_FD_F_special_iti0k0[0], device=_FD_F_special_iti0k0[1]):
     """The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays
     (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is
     (1.0865210970, 1.2425098486).
@@ -55795,10 +56123,12 @@ def iti0k0(x, out=_FD_F_special_iti0k0[0], *, where=_FD_F_special_iti0k0[1], cas
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55807,19 +56137,19 @@ def iti0k0(x, out=_FD_F_special_iti0k0[0], *, where=_FD_F_special_iti0k0[1], cas
 
     Returns
     -------
-    a tuple of its outputs (ii0, ik0); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     ii0 : entry
         The integral of I_0, float32 for a float32 array, else float64.
     ik0 : entry
         The integral of K_0, as ii0.
     """
-    return _function_call(_F_special_iti0k0, (('x', x),), (('out', out, _FD_F_special_iti0k0[0]), ('where', where, _FD_F_special_iti0k0[1]), ('casting', casting, _FD_F_special_iti0k0[2]), ('device', device, _FD_F_special_iti0k0[3])))
+    return _function_call(_F_special_iti0k0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_iti0k0[0]), ('device', device, _FD_F_special_iti0k0[1])))
 
-_F_special_it2i0k0 = _Function('special.it2i0k0', {'where': 'bool|array'})
-_FD_F_special_it2i0k0 = (None, True, 'same_kind', None)
+_F_special_it2i0k0 = _Function('special.it2i0k0', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_it2i0k0 = ('same_kind', None)
 
 
-def it2i0k0(x, out=_FD_F_special_it2i0k0[0], *, where=_FD_F_special_it2i0k0[1], casting=_FD_F_special_it2i0k0[2], device=_FD_F_special_it2i0k0[3]):
+def it2i0k0(x, *out, where=None, casting=_FD_F_special_it2i0k0[0], device=_FD_F_special_it2i0k0[1]):
     """The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by
     element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example:
     it2i0k0(1.0) is (0.1289794425, 0.2085182909).
@@ -55828,10 +56158,12 @@ def it2i0k0(x, out=_FD_F_special_it2i0k0[0], *, where=_FD_F_special_it2i0k0[1], 
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55840,19 +56172,19 @@ def it2i0k0(x, out=_FD_F_special_it2i0k0[0], *, where=_FD_F_special_it2i0k0[1], 
 
     Returns
     -------
-    a tuple of its outputs (ii0, ik0); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     ii0 : entry
         The first integral, float32 for a float32 array, else float64.
     ik0 : entry
         The second integral, as ii0.
     """
-    return _function_call(_F_special_it2i0k0, (('x', x),), (('out', out, _FD_F_special_it2i0k0[0]), ('where', where, _FD_F_special_it2i0k0[1]), ('casting', casting, _FD_F_special_it2i0k0[2]), ('device', device, _FD_F_special_it2i0k0[3])))
+    return _function_call(_F_special_it2i0k0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_it2i0k0[0]), ('device', device, _FD_F_special_it2i0k0[1])))
 
-_F_special_itstruve0 = _Function('special.itstruve0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_itstruve0 = (True, 'same_kind', None)
+_F_special_itstruve0 = _Function('special.itstruve0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_itstruve0 = ('same_kind', None)
 
 
-def itstruve0(x, out=None, *, where=_FD_F_special_itstruve0[0], casting=_FD_F_special_itstruve0[1], device=_FD_F_special_itstruve0[2]):
+def itstruve0(x, out=None, *, where=None, casting=_FD_F_special_itstruve0[0], device=_FD_F_special_itstruve0[1]):
     """The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x.
     About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267.
 
@@ -55862,8 +56194,9 @@ def itstruve0(x, out=None, *, where=_FD_F_special_itstruve0[0], casting=_FD_F_sp
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55877,13 +56210,13 @@ def itstruve0(x, out=None, *, where=_FD_F_special_itstruve0[0], casting=_FD_F_sp
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_itstruve0, (('x', x), ('out', out)), (('where', where, _FD_F_special_itstruve0[0]), ('casting', casting, _FD_F_special_itstruve0[1]), ('device', device, _FD_F_special_itstruve0[2])))
+    return _function_call(_F_special_itstruve0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_itstruve0[0]), ('device', device, _FD_F_special_itstruve0[1])))
 
-_F_special_it2struve0 = _Function('special.it2struve0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_it2struve0 = (True, 'same_kind', None)
+_F_special_it2struve0 = _Function('special.it2struve0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_it2struve0 = ('same_kind', None)
 
 
-def it2struve0(x, out=None, *, where=_FD_F_special_it2struve0[0], casting=_FD_F_special_it2struve0[1], device=_FD_F_special_it2struve0[2]):
+def it2struve0(x, out=None, *, where=None, casting=_FD_F_special_it2struve0[0], device=_FD_F_special_it2struve0[1]):
     """The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About
     1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506.
 
@@ -55893,8 +56226,9 @@ def it2struve0(x, out=None, *, where=_FD_F_special_it2struve0[0], casting=_FD_F_
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55908,13 +56242,13 @@ def it2struve0(x, out=None, *, where=_FD_F_special_it2struve0[0], casting=_FD_F_
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_it2struve0, (('x', x), ('out', out)), (('where', where, _FD_F_special_it2struve0[0]), ('casting', casting, _FD_F_special_it2struve0[1]), ('device', device, _FD_F_special_it2struve0[2])))
+    return _function_call(_F_special_it2struve0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_it2struve0[0]), ('device', device, _FD_F_special_it2struve0[1])))
 
-_F_special_itmodstruve0 = _Function('special.itmodstruve0', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_itmodstruve0 = (True, 'same_kind', None)
+_F_special_itmodstruve0 = _Function('special.itmodstruve0', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_itmodstruve0 = ('same_kind', None)
 
 
-def itmodstruve0(x, out=None, *, where=_FD_F_special_itmodstruve0[0], casting=_FD_F_special_itmodstruve0[1], device=_FD_F_special_itmodstruve0[2]):
+def itmodstruve0(x, out=None, *, where=None, casting=_FD_F_special_itmodstruve0[0], device=_FD_F_special_itmodstruve0[1]):
     """The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0),
     even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286.
 
@@ -55924,8 +56258,9 @@ def itmodstruve0(x, out=None, *, where=_FD_F_special_itmodstruve0[0], casting=_F
         Real argument, an array of any rank or a number.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55939,13 +56274,13 @@ def itmodstruve0(x, out=None, *, where=_FD_F_special_itmodstruve0[0], casting=_F
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_itmodstruve0, (('x', x), ('out', out)), (('where', where, _FD_F_special_itmodstruve0[0]), ('casting', casting, _FD_F_special_itmodstruve0[1]), ('device', device, _FD_F_special_itmodstruve0[2])))
+    return _function_call(_F_special_itmodstruve0, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_itmodstruve0[0]), ('device', device, _FD_F_special_itmodstruve0[1])))
 
-_F_special_besselpoly = _Function('special.besselpoly', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_besselpoly = (True, 'same_kind', None)
+_F_special_besselpoly = _Function('special.besselpoly', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_besselpoly = ('same_kind', None)
 
 
-def besselpoly(a, lmb, nu, out=None, *, where=_FD_F_special_besselpoly[0], casting=_FD_F_special_besselpoly[1], device=_FD_F_special_besselpoly[2]):
+def besselpoly(a, lmb, nu, out=None, *, where=None, casting=_FD_F_special_besselpoly[0], device=_FD_F_special_besselpoly[1]):
     """The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast
     arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About
     1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367.
@@ -55960,8 +56295,9 @@ def besselpoly(a, lmb, nu, out=None, *, where=_FD_F_special_besselpoly[0], casti
         The order of the Bessel function, broadcast with a.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -55975,7 +56311,7 @@ def besselpoly(a, lmb, nu, out=None, *, where=_FD_F_special_besselpoly[0], casti
         The function of every element: float32 when every array argument is float32 (a Python number does not widen
         it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_besselpoly, (('a', a), ('lmb', lmb), ('nu', nu), ('out', out)), (('where', where, _FD_F_special_besselpoly[0]), ('casting', casting, _FD_F_special_besselpoly[1]), ('device', device, _FD_F_special_besselpoly[2])))
+    return _function_call(_F_special_besselpoly, (('a', a), ('lmb', lmb), ('nu', nu), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_besselpoly[0]), ('device', device, _FD_F_special_besselpoly[1])))
 
 _F_special_jnjnp_zeros = _Function('special.jnjnp_zeros', {})
 _FD_F_special_jnjnp_zeros = (None,)
@@ -56009,11 +56345,11 @@ def jnjnp_zeros(nt, *, device=_FD_F_special_jnjnp_zeros[0]):
     """
     return _function_call(_F_special_jnjnp_zeros, (('nt', nt),), (('device', device, _FD_F_special_jnjnp_zeros[0]),))
 
-_F_special_lpmv = _Function('special.lpmv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_lpmv = (True, 'same_kind', None)
+_F_special_lpmv = _Function('special.lpmv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_lpmv = ('same_kind', None)
 
 
-def lpmv(m, v, x, out=None, *, where=_FD_F_special_lpmv[0], casting=_FD_F_special_lpmv[1], device=_FD_F_special_lpmv[2]):
+def lpmv(m, v, x, out=None, *, where=None, casting=_FD_F_special_lpmv[0], device=_FD_F_special_lpmv[1]):
     """The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m,
     element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN
     beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v.
@@ -56029,8 +56365,9 @@ def lpmv(m, v, x, out=None, *, where=_FD_F_special_lpmv[0], casting=_FD_F_specia
         Argument in [-1, 1], broadcast with m.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56044,7 +56381,7 @@ def lpmv(m, v, x, out=None, *, where=_FD_F_special_lpmv[0], casting=_FD_F_specia
         The function of every broadcast element: float32 when every array argument is float32, else float64. May
         hold NaN.
     """
-    return _function_call(_F_special_lpmv, (('m', m), ('v', v), ('x', x), ('out', out)), (('where', where, _FD_F_special_lpmv[0]), ('casting', casting, _FD_F_special_lpmv[1]), ('device', device, _FD_F_special_lpmv[2])))
+    return _function_call(_F_special_lpmv, (('m', m), ('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_lpmv[0]), ('device', device, _FD_F_special_lpmv[1])))
 
 _F_special_legendre_p = _Function('special.legendre_p', {})
 _FD_F_special_legendre_p = (0, None)
@@ -56436,11 +56773,11 @@ def log_softmax(x, axis=_FD_F_special_log_softmax[0], *, device=_FD_F_special_lo
     """
     return _function_call(_F_special_log_softmax, (('x', x),), (('axis', axis, _FD_F_special_log_softmax[0]), ('device', device, _FD_F_special_log_softmax[1])))
 
-_F_special_log_ndtr = _Function('special.log_ndtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_log_ndtr = (True, 'same_kind', None)
+_F_special_log_ndtr = _Function('special.log_ndtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log_ndtr = ('same_kind', None)
 
 
-def log_ndtr(x, out=None, *, where=_FD_F_special_log_ndtr[0], casting=_FD_F_special_log_ndtr[1], device=_FD_F_special_log_ndtr[2]):
+def log_ndtr(x, out=None, *, where=None, casting=_FD_F_special_log_ndtr[0], device=_FD_F_special_log_ndtr[1]):
     """The logarithm of the standard normal cumulative distribution function, element by element
     (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where
     log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills'
@@ -56453,8 +56790,9 @@ def log_ndtr(x, out=None, *, where=_FD_F_special_log_ndtr[0], casting=_FD_F_spec
         Real or complex argument, an array of any rank or a number.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56468,13 +56806,13 @@ def log_ndtr(x, out=None, *, where=_FD_F_special_log_ndtr[0], casting=_FD_F_spec
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_log_ndtr, (('x', x), ('out', out)), (('where', where, _FD_F_special_log_ndtr[0]), ('casting', casting, _FD_F_special_log_ndtr[1]), ('device', device, _FD_F_special_log_ndtr[2])))
+    return _function_call(_F_special_log_ndtr, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_log_ndtr[0]), ('device', device, _FD_F_special_log_ndtr[1])))
 
-_F_special_mathieu_modcem1 = _Function('special.mathieu_modcem1', {'where': 'bool|array'})
-_FD_F_special_mathieu_modcem1 = (None, True, 'same_kind', None)
+_F_special_mathieu_modcem1 = _Function('special.mathieu_modcem1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_modcem1 = ('same_kind', None)
 
 
-def mathieu_modcem1(m, q, x, out=_FD_F_special_mathieu_modcem1[0], *, where=_FD_F_special_mathieu_modcem1[1], casting=_FD_F_special_mathieu_modcem1[2], device=_FD_F_special_mathieu_modcem1[3]):
+def mathieu_modcem1(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_modcem1[0], device=_FD_F_special_mathieu_modcem1[1]):
     """The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element
     over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x
     (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example:
@@ -56488,10 +56826,12 @@ def mathieu_modcem1(m, q, x, out=_FD_F_special_mathieu_modcem1[0], *, where=_FD_
         The parameter, not negative.
     x : array (F32/F64)
         The argument, real (in radians).
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56500,19 +56840,19 @@ def mathieu_modcem1(m, q, x, out=_FD_F_special_mathieu_modcem1[0], *, where=_FD_
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_modcem1, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modcem1[0]), ('where', where, _FD_F_special_mathieu_modcem1[1]), ('casting', casting, _FD_F_special_mathieu_modcem1[2]), ('device', device, _FD_F_special_mathieu_modcem1[3])))
+    return _function_call(_F_special_mathieu_modcem1, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_modcem1[0]), ('device', device, _FD_F_special_mathieu_modcem1[1])))
 
-_F_special_mathieu_modsem1 = _Function('special.mathieu_modsem1', {'where': 'bool|array'})
-_FD_F_special_mathieu_modsem1 = (None, True, 'same_kind', None)
+_F_special_mathieu_modsem1 = _Function('special.mathieu_modsem1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_modsem1 = ('same_kind', None)
 
 
-def mathieu_modsem1(m, q, x, out=_FD_F_special_mathieu_modsem1[0], *, where=_FD_F_special_mathieu_modsem1[1], casting=_FD_F_special_mathieu_modsem1[2], device=_FD_F_special_mathieu_modsem1[3]):
+def mathieu_modsem1(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_modsem1[0], device=_FD_F_special_mathieu_modsem1[1]):
     """The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element
     over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
 
@@ -56524,10 +56864,12 @@ def mathieu_modsem1(m, q, x, out=_FD_F_special_mathieu_modsem1[0], *, where=_FD_
         The parameter, not negative.
     x : array (F32/F64)
         The argument, real (in radians).
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56536,19 +56878,19 @@ def mathieu_modsem1(m, q, x, out=_FD_F_special_mathieu_modsem1[0], *, where=_FD_
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_modsem1, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modsem1[0]), ('where', where, _FD_F_special_mathieu_modsem1[1]), ('casting', casting, _FD_F_special_mathieu_modsem1[2]), ('device', device, _FD_F_special_mathieu_modsem1[3])))
+    return _function_call(_F_special_mathieu_modsem1, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_modsem1[0]), ('device', device, _FD_F_special_mathieu_modsem1[1])))
 
-_F_special_mathieu_modcem2 = _Function('special.mathieu_modcem2', {'where': 'bool|array'})
-_FD_F_special_mathieu_modcem2 = (None, True, 'same_kind', None)
+_F_special_mathieu_modcem2 = _Function('special.mathieu_modcem2', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_modcem2 = ('same_kind', None)
 
 
-def mathieu_modcem2(m, q, x, out=_FD_F_special_mathieu_modcem2[0], *, where=_FD_F_special_mathieu_modcem2[1], casting=_FD_F_special_mathieu_modcem2[2], device=_FD_F_special_mathieu_modcem2[3]):
+def mathieu_modcem2(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_modcem2[0], device=_FD_F_special_mathieu_modcem2[1]):
     """The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element
     over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has
     the Wronskian 2 / pi.
@@ -56561,10 +56903,12 @@ def mathieu_modcem2(m, q, x, out=_FD_F_special_mathieu_modcem2[0], *, where=_FD_
         The parameter, not negative.
     x : array (F32/F64)
         The argument, real (in radians).
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56573,19 +56917,19 @@ def mathieu_modcem2(m, q, x, out=_FD_F_special_mathieu_modcem2[0], *, where=_FD_
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_modcem2, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modcem2[0]), ('where', where, _FD_F_special_mathieu_modcem2[1]), ('casting', casting, _FD_F_special_mathieu_modcem2[2]), ('device', device, _FD_F_special_mathieu_modcem2[3])))
+    return _function_call(_F_special_mathieu_modcem2, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_modcem2[0]), ('device', device, _FD_F_special_mathieu_modcem2[1])))
 
-_F_special_mathieu_modsem2 = _Function('special.mathieu_modsem2', {'where': 'bool|array'})
-_FD_F_special_mathieu_modsem2 = (None, True, 'same_kind', None)
+_F_special_mathieu_modsem2 = _Function('special.mathieu_modsem2', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_modsem2 = ('same_kind', None)
 
 
-def mathieu_modsem2(m, q, x, out=_FD_F_special_mathieu_modsem2[0], *, where=_FD_F_special_mathieu_modsem2[1], casting=_FD_F_special_mathieu_modsem2[2], device=_FD_F_special_mathieu_modsem2[3]):
+def mathieu_modsem2(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_modsem2[0], device=_FD_F_special_mathieu_modsem2[1]):
     """The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element
     over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
 
@@ -56597,10 +56941,12 @@ def mathieu_modsem2(m, q, x, out=_FD_F_special_mathieu_modsem2[0], *, where=_FD_
         The parameter, not negative.
     x : array (F32/F64)
         The argument, real (in radians).
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56609,19 +56955,19 @@ def mathieu_modsem2(m, q, x, out=_FD_F_special_mathieu_modsem2[0], *, where=_FD_
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_modsem2, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_modsem2[0]), ('where', where, _FD_F_special_mathieu_modsem2[1]), ('casting', casting, _FD_F_special_mathieu_modsem2[2]), ('device', device, _FD_F_special_mathieu_modsem2[3])))
+    return _function_call(_F_special_mathieu_modsem2, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_modsem2[0]), ('device', device, _FD_F_special_mathieu_modsem2[1])))
 
-_F_special_pro_rad2 = _Function('special.pro_rad2', {'where': 'bool|array'})
-_FD_F_special_pro_rad2 = (None, True, 'same_kind', None)
+_F_special_pro_rad2 = _Function('special.pro_rad2', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_rad2 = ('same_kind', None)
 
 
-def pro_rad2(m, n, c, x, out=_FD_F_special_pro_rad2[0], *, where=_FD_F_special_pro_rad2[1], casting=_FD_F_special_pro_rad2[2], device=_FD_F_special_pro_rad2[3]):
+def pro_rad2(m, n, c, x, *out, where=None, casting=_FD_F_special_pro_rad2[0], device=_FD_F_special_pro_rad2[1]):
     """The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element
     by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are
     whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
@@ -56636,10 +56982,12 @@ def pro_rad2(m, n, c, x, out=_FD_F_special_pro_rad2[0], *, where=_FD_F_special_p
         The spheroidal parameter.
     x : array (F32/F64)
         Real argument.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56648,19 +56996,19 @@ def pro_rad2(m, n, c, x, out=_FD_F_special_pro_rad2[0], *, where=_FD_F_special_p
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_rad2, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_pro_rad2[0]), ('where', where, _FD_F_special_pro_rad2[1]), ('casting', casting, _FD_F_special_pro_rad2[2]), ('device', device, _FD_F_special_pro_rad2[3])))
+    return _function_call(_F_special_pro_rad2, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_rad2[0]), ('device', device, _FD_F_special_pro_rad2[1])))
 
-_F_special_obl_rad2 = _Function('special.obl_rad2', {'where': 'bool|array'})
-_FD_F_special_obl_rad2 = (None, True, 'same_kind', None)
+_F_special_obl_rad2 = _Function('special.obl_rad2', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_rad2 = ('same_kind', None)
 
 
-def obl_rad2(m, n, c, x, out=_FD_F_special_obl_rad2[0], *, where=_FD_F_special_obl_rad2[1], casting=_FD_F_special_obl_rad2[2], device=_FD_F_special_obl_rad2[3]):
+def obl_rad2(m, n, c, x, *out, where=None, casting=_FD_F_special_obl_rad2[0], device=_FD_F_special_obl_rad2[1]):
     """The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by
     element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the
     Wronskian 1 / (c (x^2 + 1)).
@@ -56675,10 +57023,12 @@ def obl_rad2(m, n, c, x, out=_FD_F_special_obl_rad2[0], *, where=_FD_F_special_o
         The spheroidal parameter.
     x : array (F32/F64)
         Real argument, not negative.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56687,19 +57037,19 @@ def obl_rad2(m, n, c, x, out=_FD_F_special_obl_rad2[0], *, where=_FD_F_special_o
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_rad2, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_obl_rad2[0]), ('where', where, _FD_F_special_obl_rad2[1]), ('casting', casting, _FD_F_special_obl_rad2[2]), ('device', device, _FD_F_special_obl_rad2[3])))
+    return _function_call(_F_special_obl_rad2, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_rad2[0]), ('device', device, _FD_F_special_obl_rad2[1])))
 
-_F_special_pro_ang1_cv = _Function('special.pro_ang1_cv', {'where': 'bool|array'})
-_FD_F_special_pro_ang1_cv = (None, True, 'same_kind', None)
+_F_special_pro_ang1_cv = _Function('special.pro_ang1_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_ang1_cv = ('same_kind', None)
 
 
-def pro_ang1_cv(m, n, c, cv, x, out=_FD_F_special_pro_ang1_cv[0], *, where=_FD_F_special_pro_ang1_cv[1], casting=_FD_F_special_pro_ang1_cv[2], device=_FD_F_special_pro_ang1_cv[3]):
+def pro_ang1_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_pro_ang1_cv[0], device=_FD_F_special_pro_ang1_cv[1]):
     """pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.pro_ang1_cv).
 
@@ -56715,10 +57065,12 @@ def pro_ang1_cv(m, n, c, cv, x, out=_FD_F_special_pro_ang1_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument, below 1 in size.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56727,19 +57079,19 @@ def pro_ang1_cv(m, n, c, cv, x, out=_FD_F_special_pro_ang1_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_ang1_cv[0]), ('where', where, _FD_F_special_pro_ang1_cv[1]), ('casting', casting, _FD_F_special_pro_ang1_cv[2]), ('device', device, _FD_F_special_pro_ang1_cv[3])))
+    return _function_call(_F_special_pro_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_ang1_cv[0]), ('device', device, _FD_F_special_pro_ang1_cv[1])))
 
-_F_special_obl_ang1_cv = _Function('special.obl_ang1_cv', {'where': 'bool|array'})
-_FD_F_special_obl_ang1_cv = (None, True, 'same_kind', None)
+_F_special_obl_ang1_cv = _Function('special.obl_ang1_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_ang1_cv = ('same_kind', None)
 
 
-def obl_ang1_cv(m, n, c, cv, x, out=_FD_F_special_obl_ang1_cv[0], *, where=_FD_F_special_obl_ang1_cv[1], casting=_FD_F_special_obl_ang1_cv[2], device=_FD_F_special_obl_ang1_cv[3]):
+def obl_ang1_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_obl_ang1_cv[0], device=_FD_F_special_obl_ang1_cv[1]):
     """obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.obl_ang1_cv).
 
@@ -56755,10 +57107,12 @@ def obl_ang1_cv(m, n, c, cv, x, out=_FD_F_special_obl_ang1_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument, below 1 in size.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56767,19 +57121,19 @@ def obl_ang1_cv(m, n, c, cv, x, out=_FD_F_special_obl_ang1_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_ang1_cv[0]), ('where', where, _FD_F_special_obl_ang1_cv[1]), ('casting', casting, _FD_F_special_obl_ang1_cv[2]), ('device', device, _FD_F_special_obl_ang1_cv[3])))
+    return _function_call(_F_special_obl_ang1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_ang1_cv[0]), ('device', device, _FD_F_special_obl_ang1_cv[1])))
 
-_F_special_pro_rad1_cv = _Function('special.pro_rad1_cv', {'where': 'bool|array'})
-_FD_F_special_pro_rad1_cv = (None, True, 'same_kind', None)
+_F_special_pro_rad1_cv = _Function('special.pro_rad1_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_rad1_cv = ('same_kind', None)
 
 
-def pro_rad1_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad1_cv[0], *, where=_FD_F_special_pro_rad1_cv[1], casting=_FD_F_special_pro_rad1_cv[2], device=_FD_F_special_pro_rad1_cv[3]):
+def pro_rad1_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_pro_rad1_cv[0], device=_FD_F_special_pro_rad1_cv[1]):
     """pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.pro_rad1_cv).
 
@@ -56795,10 +57149,12 @@ def pro_rad1_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad1_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument above 1.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56807,19 +57163,19 @@ def pro_rad1_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad1_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_rad1_cv[0]), ('where', where, _FD_F_special_pro_rad1_cv[1]), ('casting', casting, _FD_F_special_pro_rad1_cv[2]), ('device', device, _FD_F_special_pro_rad1_cv[3])))
+    return _function_call(_F_special_pro_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_rad1_cv[0]), ('device', device, _FD_F_special_pro_rad1_cv[1])))
 
-_F_special_obl_rad1_cv = _Function('special.obl_rad1_cv', {'where': 'bool|array'})
-_FD_F_special_obl_rad1_cv = (None, True, 'same_kind', None)
+_F_special_obl_rad1_cv = _Function('special.obl_rad1_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_rad1_cv = ('same_kind', None)
 
 
-def obl_rad1_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad1_cv[0], *, where=_FD_F_special_obl_rad1_cv[1], casting=_FD_F_special_obl_rad1_cv[2], device=_FD_F_special_obl_rad1_cv[3]):
+def obl_rad1_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_obl_rad1_cv[0], device=_FD_F_special_obl_rad1_cv[1]):
     """obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.obl_rad1_cv).
 
@@ -56835,10 +57191,12 @@ def obl_rad1_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad1_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument, not negative.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56847,19 +57205,19 @@ def obl_rad1_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad1_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_rad1_cv[0]), ('where', where, _FD_F_special_obl_rad1_cv[1]), ('casting', casting, _FD_F_special_obl_rad1_cv[2]), ('device', device, _FD_F_special_obl_rad1_cv[3])))
+    return _function_call(_F_special_obl_rad1_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_rad1_cv[0]), ('device', device, _FD_F_special_obl_rad1_cv[1])))
 
-_F_special_pro_rad2_cv = _Function('special.pro_rad2_cv', {'where': 'bool|array'})
-_FD_F_special_pro_rad2_cv = (None, True, 'same_kind', None)
+_F_special_pro_rad2_cv = _Function('special.pro_rad2_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_rad2_cv = ('same_kind', None)
 
 
-def pro_rad2_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad2_cv[0], *, where=_FD_F_special_pro_rad2_cv[1], casting=_FD_F_special_pro_rad2_cv[2], device=_FD_F_special_pro_rad2_cv[3]):
+def pro_rad2_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_pro_rad2_cv[0], device=_FD_F_special_pro_rad2_cv[1]):
     """pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.pro_rad2_cv).
 
@@ -56875,10 +57233,12 @@ def pro_rad2_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad2_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument above 1.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56887,19 +57247,19 @@ def pro_rad2_cv(m, n, c, cv, x, out=_FD_F_special_pro_rad2_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_pro_rad2_cv[0]), ('where', where, _FD_F_special_pro_rad2_cv[1]), ('casting', casting, _FD_F_special_pro_rad2_cv[2]), ('device', device, _FD_F_special_pro_rad2_cv[3])))
+    return _function_call(_F_special_pro_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_rad2_cv[0]), ('device', device, _FD_F_special_pro_rad2_cv[1])))
 
-_F_special_obl_rad2_cv = _Function('special.obl_rad2_cv', {'where': 'bool|array'})
-_FD_F_special_obl_rad2_cv = (None, True, 'same_kind', None)
+_F_special_obl_rad2_cv = _Function('special.obl_rad2_cv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_rad2_cv = ('same_kind', None)
 
 
-def obl_rad2_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad2_cv[0], *, where=_FD_F_special_obl_rad2_cv[1], casting=_FD_F_special_obl_rad2_cv[2], device=_FD_F_special_obl_rad2_cv[3]):
+def obl_rad2_cv(m, n, c, cv, x, *out, where=None, casting=_FD_F_special_obl_rad2_cv[0], device=_FD_F_special_obl_rad2_cv[1]):
     """obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast
     arguments, two arrays (scipy.special.obl_rad2_cv).
 
@@ -56915,10 +57275,12 @@ def obl_rad2_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad2_cv[0], *, where=_FD_F
         The characteristic value.
     x : array (F32/F64)
         Real argument, not negative.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -56927,13 +57289,13 @@ def obl_rad2_cv(m, n, c, cv, x, out=_FD_F_special_obl_rad2_cv[0], *, where=_FD_F
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x)), (('out', out, _FD_F_special_obl_rad2_cv[0]), ('where', where, _FD_F_special_obl_rad2_cv[1]), ('casting', casting, _FD_F_special_obl_rad2_cv[2]), ('device', device, _FD_F_special_obl_rad2_cv[3])))
+    return _function_call(_F_special_obl_rad2_cv, (('m', m), ('n', n), ('c', c), ('cv', cv), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_rad2_cv[0]), ('device', device, _FD_F_special_obl_rad2_cv[1])))
 
 _F_special_pro_cv_seq = _Function('special.pro_cv_seq', {})
 _FD_F_special_pro_cv_seq = (None,)
@@ -57044,11 +57406,11 @@ def mathieu_odd_coef(m, q, *, device=_FD_F_special_mathieu_odd_coef[0]):
     """
     return _function_call(_F_special_mathieu_odd_coef, (('m', m), ('q', q)), (('device', device, _FD_F_special_mathieu_odd_coef[0]),))
 
-_F_special_modfresnelp = _Function('special.modfresnelp', {'where': 'bool|array'})
-_FD_F_special_modfresnelp = (None, True, 'same_kind', None)
+_F_special_modfresnelp = _Function('special.modfresnelp', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_modfresnelp = ('same_kind', None)
 
 
-def modfresnelp(x, out=_FD_F_special_modfresnelp[0], *, where=_FD_F_special_modfresnelp[1], casting=_FD_F_special_modfresnelp[2], device=_FD_F_special_modfresnelp[3]):
+def modfresnelp(x, *out, where=None, casting=_FD_F_special_modfresnelp[0], device=_FD_F_special_modfresnelp[1]):
     """The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi /
     4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example:
     modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
@@ -57057,10 +57419,12 @@ def modfresnelp(x, out=_FD_F_special_modfresnelp[0], *, where=_FD_F_special_modf
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -57069,19 +57433,19 @@ def modfresnelp(x, out=_FD_F_special_modfresnelp[0], *, where=_FD_F_special_modf
 
     Returns
     -------
-    a tuple of its outputs (f, k); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     f : entry
         F+, complex64 for a float32 array, else complex128.
     k : entry
         K+, as f.
     """
-    return _function_call(_F_special_modfresnelp, (('x', x),), (('out', out, _FD_F_special_modfresnelp[0]), ('where', where, _FD_F_special_modfresnelp[1]), ('casting', casting, _FD_F_special_modfresnelp[2]), ('device', device, _FD_F_special_modfresnelp[3])))
+    return _function_call(_F_special_modfresnelp, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_modfresnelp[0]), ('device', device, _FD_F_special_modfresnelp[1])))
 
-_F_special_modfresnelm = _Function('special.modfresnelm', {'where': 'bool|array'})
-_FD_F_special_modfresnelm = (None, True, 'same_kind', None)
+_F_special_modfresnelm = _Function('special.modfresnelm', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_modfresnelm = ('same_kind', None)
 
 
-def modfresnelm(x, out=_FD_F_special_modfresnelm[0], *, where=_FD_F_special_modfresnelm[1], casting=_FD_F_special_modfresnelm[2], device=_FD_F_special_modfresnelm[3]):
+def modfresnelm(x, *out, where=None, casting=_FD_F_special_modfresnelm[0], device=_FD_F_special_modfresnelm[1]):
     """The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element
     by element, two complex arrays (scipy.special.modfresnelm).
 
@@ -57089,10 +57453,12 @@ def modfresnelm(x, out=_FD_F_special_modfresnelm[0], *, where=_FD_F_special_modf
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -57101,19 +57467,19 @@ def modfresnelm(x, out=_FD_F_special_modfresnelm[0], *, where=_FD_F_special_modf
 
     Returns
     -------
-    a tuple of its outputs (f, k); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     f : entry
         F-, complex64 for a float32 array, else complex128.
     k : entry
         K-, as f.
     """
-    return _function_call(_F_special_modfresnelm, (('x', x),), (('out', out, _FD_F_special_modfresnelm[0]), ('where', where, _FD_F_special_modfresnelm[1]), ('casting', casting, _FD_F_special_modfresnelm[2]), ('device', device, _FD_F_special_modfresnelm[3])))
+    return _function_call(_F_special_modfresnelm, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_modfresnelm[0]), ('device', device, _FD_F_special_modfresnelm[1])))
 
-_F_special_itairy = _Function('special.itairy', {'where': 'bool|array'})
-_FD_F_special_itairy = (None, True, 'same_kind', None)
+_F_special_itairy = _Function('special.itairy', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_itairy = ('same_kind', None)
 
 
-def itairy(x, out=_FD_F_special_itairy[0], *, where=_FD_F_special_itairy[1], casting=_FD_F_special_itairy[2], device=_FD_F_special_itairy[3]):
+def itairy(x, *out, where=None, casting=_FD_F_special_itairy[0], device=_FD_F_special_itairy[1]):
     """The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays
     (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
 
@@ -57121,10 +57487,12 @@ def itairy(x, out=_FD_F_special_itairy[0], *, where=_FD_F_special_itairy[1], cas
     ----------
     x : array (F32/F64)
         Real argument, an array of any rank or a number.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -57133,7 +57501,7 @@ def itairy(x, out=_FD_F_special_itairy[0], *, where=_FD_F_special_itairy[1], cas
 
     Returns
     -------
-    a tuple of its outputs (Apt, Bpt, Ant, Bnt); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     Apt : entry
         The integral of Ai(t), float32 for a float32 array, else float64.
     Bpt : entry
@@ -57143,7 +57511,7 @@ def itairy(x, out=_FD_F_special_itairy[0], *, where=_FD_F_special_itairy[1], cas
     Bnt : entry
         The integral of Bi(-t), as Apt.
     """
-    return _function_call(_F_special_itairy, (('x', x),), (('out', out, _FD_F_special_itairy[0]), ('where', where, _FD_F_special_itairy[1]), ('casting', casting, _FD_F_special_itairy[2]), ('device', device, _FD_F_special_itairy[3])))
+    return _function_call(_F_special_itairy, (('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_itairy[0]), ('device', device, _FD_F_special_itairy[1])))
 
 _F_special_ber_zeros = _Function('special.ber_zeros', {})
 _FD_F_special_ber_zeros = (None,)
@@ -57712,11 +58080,11 @@ def diric(x, n, *, device=_FD_F_special_diric[0]):
     """
     return _function_call(_F_special_diric, (('x', x), ('n', n)), (('device', device, _FD_F_special_diric[0]),))
 
-_F_special_tklmbda = _Function('special.tklmbda', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_tklmbda = (True, 'same_kind', None)
+_F_special_tklmbda = _Function('special.tklmbda', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_tklmbda = ('same_kind', None)
 
 
-def tklmbda(x, lmbda, out=None, *, where=_FD_F_special_tklmbda[0], casting=_FD_F_special_tklmbda[1], device=_FD_F_special_tklmbda[2]):
+def tklmbda(x, lmbda, out=None, *, where=None, casting=_FD_F_special_tklmbda[0], device=_FD_F_special_tklmbda[1]):
     """The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast
     arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at
     lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
@@ -57729,8 +58097,9 @@ def tklmbda(x, lmbda, out=None, *, where=_FD_F_special_tklmbda[0], casting=_FD_F
         The shape parameter, broadcast with x.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -57744,7 +58113,7 @@ def tklmbda(x, lmbda, out=None, *, where=_FD_F_special_tklmbda[0], casting=_FD_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_tklmbda, (('x', x), ('lmbda', lmbda), ('out', out)), (('where', where, _FD_F_special_tklmbda[0]), ('casting', casting, _FD_F_special_tklmbda[1]), ('device', device, _FD_F_special_tklmbda[2])))
+    return _function_call(_F_special_tklmbda, (('x', x), ('lmbda', lmbda), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_tklmbda[0]), ('device', device, _FD_F_special_tklmbda[1])))
 
 _F_special_lmbda = _Function('special.lmbda', {})
 _FD_F_special_lmbda = (None,)
@@ -58054,11 +58423,11 @@ def ellip_normal(h2, k2, n, p, *, device=_FD_F_special_ellip_normal[0]):
     """
     return _function_call(_F_special_ellip_normal, (('h2', h2), ('k2', k2), ('n', n), ('p', p)), (('device', device, _FD_F_special_ellip_normal[0]),))
 
-_F_special_bdtrik = _Function('special.bdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bdtrik = (True, 'same_kind', None)
+_F_special_bdtrik = _Function('special.bdtrik', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtrik = ('same_kind', None)
 
 
-def bdtrik(y, n, p, out=None, *, where=_FD_F_special_bdtrik[0], casting=_FD_F_special_bdtrik[1], device=_FD_F_special_bdtrik[2]):
+def bdtrik(y, n, p, out=None, *, where=None, casting=_FD_F_special_bdtrik[0], device=_FD_F_special_bdtrik[1]):
     """The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y,
     element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN
     outside the domain. Found by halving, to about 1e-14 over the function's slope.
@@ -58073,8 +58442,9 @@ def bdtrik(y, n, p, out=None, *, where=_FD_F_special_bdtrik[0], casting=_FD_F_sp
         The probability of a success.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58088,13 +58458,13 @@ def bdtrik(y, n, p, out=None, *, where=_FD_F_special_bdtrik[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bdtrik, (('y', y), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtrik[0]), ('casting', casting, _FD_F_special_bdtrik[1]), ('device', device, _FD_F_special_bdtrik[2])))
+    return _function_call(_F_special_bdtrik, (('y', y), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bdtrik[0]), ('device', device, _FD_F_special_bdtrik[1])))
 
-_F_special_bdtrin = _Function('special.bdtrin', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_bdtrin = (True, 'same_kind', None)
+_F_special_bdtrin = _Function('special.bdtrin', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_bdtrin = ('same_kind', None)
 
 
-def bdtrin(k, y, p, out=None, *, where=_FD_F_special_bdtrin[0], casting=_FD_F_special_bdtrin[1], device=_FD_F_special_bdtrin[2]):
+def bdtrin(k, y, p, out=None, *, where=None, casting=_FD_F_special_bdtrin[0], device=_FD_F_special_bdtrin[1]):
     """The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element
     by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
 
@@ -58108,8 +58478,9 @@ def bdtrin(k, y, p, out=None, *, where=_FD_F_special_bdtrin[0], casting=_FD_F_sp
         The probability of a success.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58123,13 +58494,13 @@ def bdtrin(k, y, p, out=None, *, where=_FD_F_special_bdtrin[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_bdtrin, (('k', k), ('y', y), ('p', p), ('out', out)), (('where', where, _FD_F_special_bdtrin[0]), ('casting', casting, _FD_F_special_bdtrin[1]), ('device', device, _FD_F_special_bdtrin[2])))
+    return _function_call(_F_special_bdtrin, (('k', k), ('y', y), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_bdtrin[0]), ('device', device, _FD_F_special_bdtrin[1])))
 
-_F_special_btdtria = _Function('special.btdtria', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_btdtria = (True, 'same_kind', None)
+_F_special_btdtria = _Function('special.btdtria', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_btdtria = ('same_kind', None)
 
 
-def btdtria(p, b, x, out=None, *, where=_FD_F_special_btdtria[0], casting=_FD_F_special_btdtria[1], device=_FD_F_special_btdtria[2]):
+def btdtria(p, b, x, out=None, *, where=None, casting=_FD_F_special_btdtria[0], device=_FD_F_special_btdtria[1]):
     """The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast
     arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
 
@@ -58143,8 +58514,9 @@ def btdtria(p, b, x, out=None, *, where=_FD_F_special_btdtria[0], casting=_FD_F_
         The quantile, in [0, 1].
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58158,13 +58530,13 @@ def btdtria(p, b, x, out=None, *, where=_FD_F_special_btdtria[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_btdtria, (('p', p), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_btdtria[0]), ('casting', casting, _FD_F_special_btdtria[1]), ('device', device, _FD_F_special_btdtria[2])))
+    return _function_call(_F_special_btdtria, (('p', p), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_btdtria[0]), ('device', device, _FD_F_special_btdtria[1])))
 
-_F_special_btdtrib = _Function('special.btdtrib', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_btdtrib = (True, 'same_kind', None)
+_F_special_btdtrib = _Function('special.btdtrib', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_btdtrib = ('same_kind', None)
 
 
-def btdtrib(a, p, x, out=None, *, where=_FD_F_special_btdtrib[0], casting=_FD_F_special_btdtrib[1], device=_FD_F_special_btdtrib[2]):
+def btdtrib(a, p, x, out=None, *, where=None, casting=_FD_F_special_btdtrib[0], device=_FD_F_special_btdtrib[1]):
     """The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast
     arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
 
@@ -58178,8 +58550,9 @@ def btdtrib(a, p, x, out=None, *, where=_FD_F_special_btdtrib[0], casting=_FD_F_
         The quantile, in [0, 1].
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58193,13 +58566,13 @@ def btdtrib(a, p, x, out=None, *, where=_FD_F_special_btdtrib[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_btdtrib, (('a', a), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_btdtrib[0]), ('casting', casting, _FD_F_special_btdtrib[1]), ('device', device, _FD_F_special_btdtrib[2])))
+    return _function_call(_F_special_btdtrib, (('a', a), ('p', p), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_btdtrib[0]), ('device', device, _FD_F_special_btdtrib[1])))
 
-_F_special_fdtridfd = _Function('special.fdtridfd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_fdtridfd = (True, 'same_kind', None)
+_F_special_fdtridfd = _Function('special.fdtridfd', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_fdtridfd = ('same_kind', None)
 
 
-def fdtridfd(dfn, p, x, out=None, *, where=_FD_F_special_fdtridfd[0], casting=_FD_F_special_fdtridfd[1], device=_FD_F_special_fdtridfd[2]):
+def fdtridfd(dfn, p, x, out=None, *, where=None, casting=_FD_F_special_fdtridfd[0], device=_FD_F_special_fdtridfd[1]):
     """The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by
     element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
 
@@ -58213,8 +58586,9 @@ def fdtridfd(dfn, p, x, out=None, *, where=_FD_F_special_fdtridfd[0], casting=_F
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58228,13 +58602,13 @@ def fdtridfd(dfn, p, x, out=None, *, where=_FD_F_special_fdtridfd[0], casting=_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_fdtridfd, (('dfn', dfn), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_fdtridfd[0]), ('casting', casting, _FD_F_special_fdtridfd[1]), ('device', device, _FD_F_special_fdtridfd[2])))
+    return _function_call(_F_special_fdtridfd, (('dfn', dfn), ('p', p), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_fdtridfd[0]), ('device', device, _FD_F_special_fdtridfd[1])))
 
-_F_special_nbdtrik = _Function('special.nbdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nbdtrik = (True, 'same_kind', None)
+_F_special_nbdtrik = _Function('special.nbdtrik', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtrik = ('same_kind', None)
 
 
-def nbdtrik(y, n, p, out=None, *, where=_FD_F_special_nbdtrik[0], casting=_FD_F_special_nbdtrik[1], device=_FD_F_special_nbdtrik[2]):
+def nbdtrik(y, n, p, out=None, *, where=None, casting=_FD_F_special_nbdtrik[0], device=_FD_F_special_nbdtrik[1]):
     """The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is
     y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
 
@@ -58248,8 +58622,9 @@ def nbdtrik(y, n, p, out=None, *, where=_FD_F_special_nbdtrik[0], casting=_FD_F_
         The probability of a success.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58263,13 +58638,13 @@ def nbdtrik(y, n, p, out=None, *, where=_FD_F_special_nbdtrik[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nbdtrik, (('y', y), ('n', n), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtrik[0]), ('casting', casting, _FD_F_special_nbdtrik[1]), ('device', device, _FD_F_special_nbdtrik[2])))
+    return _function_call(_F_special_nbdtrik, (('y', y), ('n', n), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nbdtrik[0]), ('device', device, _FD_F_special_nbdtrik[1])))
 
-_F_special_nbdtrin = _Function('special.nbdtrin', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nbdtrin = (True, 'same_kind', None)
+_F_special_nbdtrin = _Function('special.nbdtrin', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nbdtrin = ('same_kind', None)
 
 
-def nbdtrin(k, y, p, out=None, *, where=_FD_F_special_nbdtrin[0], casting=_FD_F_special_nbdtrin[1], device=_FD_F_special_nbdtrin[2]):
+def nbdtrin(k, y, p, out=None, *, where=None, casting=_FD_F_special_nbdtrin[0], device=_FD_F_special_nbdtrin[1]):
     """The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is
     y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
 
@@ -58283,8 +58658,9 @@ def nbdtrin(k, y, p, out=None, *, where=_FD_F_special_nbdtrin[0], casting=_FD_F_
         The probability of a success.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58298,13 +58674,13 @@ def nbdtrin(k, y, p, out=None, *, where=_FD_F_special_nbdtrin[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nbdtrin, (('k', k), ('y', y), ('p', p), ('out', out)), (('where', where, _FD_F_special_nbdtrin[0]), ('casting', casting, _FD_F_special_nbdtrin[1]), ('device', device, _FD_F_special_nbdtrin[2])))
+    return _function_call(_F_special_nbdtrin, (('k', k), ('y', y), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nbdtrin[0]), ('device', device, _FD_F_special_nbdtrin[1])))
 
-_F_special_stdtridf = _Function('special.stdtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_stdtridf = (True, 'same_kind', None)
+_F_special_stdtridf = _Function('special.stdtridf', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_stdtridf = ('same_kind', None)
 
 
-def stdtridf(p, t, out=None, *, where=_FD_F_special_stdtridf[0], casting=_FD_F_special_stdtridf[1], device=_FD_F_special_stdtridf[2]):
+def stdtridf(p, t, out=None, *, where=None, casting=_FD_F_special_stdtridf[0], device=_FD_F_special_stdtridf[1]):
     """The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the
     broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0)
     is 1.0.
@@ -58317,8 +58693,9 @@ def stdtridf(p, t, out=None, *, where=_FD_F_special_stdtridf[0], casting=_FD_F_s
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58332,13 +58709,13 @@ def stdtridf(p, t, out=None, *, where=_FD_F_special_stdtridf[0], casting=_FD_F_s
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_stdtridf, (('p', p), ('t', t), ('out', out)), (('where', where, _FD_F_special_stdtridf[0]), ('casting', casting, _FD_F_special_stdtridf[1]), ('device', device, _FD_F_special_stdtridf[2])))
+    return _function_call(_F_special_stdtridf, (('p', p), ('t', t), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_stdtridf[0]), ('device', device, _FD_F_special_stdtridf[1])))
 
-_F_special_gdtrib = _Function('special.gdtrib', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gdtrib = (True, 'same_kind', None)
+_F_special_gdtrib = _Function('special.gdtrib', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtrib = ('same_kind', None)
 
 
-def gdtrib(a, p, x, out=None, *, where=_FD_F_special_gdtrib[0], casting=_FD_F_special_gdtrib[1], device=_FD_F_special_gdtrib[2]):
+def gdtrib(a, p, x, out=None, *, where=None, casting=_FD_F_special_gdtrib[0], device=_FD_F_special_gdtrib[1]):
     """The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
     arguments (scipy.special.gdtrib). As bdtrik.
 
@@ -58352,8 +58729,9 @@ def gdtrib(a, p, x, out=None, *, where=_FD_F_special_gdtrib[0], casting=_FD_F_sp
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58367,13 +58745,13 @@ def gdtrib(a, p, x, out=None, *, where=_FD_F_special_gdtrib[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_gdtrib, (('a', a), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtrib[0]), ('casting', casting, _FD_F_special_gdtrib[1]), ('device', device, _FD_F_special_gdtrib[2])))
+    return _function_call(_F_special_gdtrib, (('a', a), ('p', p), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gdtrib[0]), ('device', device, _FD_F_special_gdtrib[1])))
 
-_F_special_pdtrik = _Function('special.pdtrik', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pdtrik = (True, 'same_kind', None)
+_F_special_pdtrik = _Function('special.pdtrik', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pdtrik = ('same_kind', None)
 
 
-def pdtrik(p, m, out=None, *, where=_FD_F_special_pdtrik[0], casting=_FD_F_special_pdtrik[1], device=_FD_F_special_pdtrik[2]):
+def pdtrik(p, m, out=None, *, where=None, casting=_FD_F_special_pdtrik[0], device=_FD_F_special_pdtrik[1]):
     """The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the
     broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
 
@@ -58385,8 +58763,9 @@ def pdtrik(p, m, out=None, *, where=_FD_F_special_pdtrik[0], casting=_FD_F_speci
         The mean, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58400,13 +58779,13 @@ def pdtrik(p, m, out=None, *, where=_FD_F_special_pdtrik[0], casting=_FD_F_speci
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_pdtrik, (('p', p), ('m', m), ('out', out)), (('where', where, _FD_F_special_pdtrik[0]), ('casting', casting, _FD_F_special_pdtrik[1]), ('device', device, _FD_F_special_pdtrik[2])))
+    return _function_call(_F_special_pdtrik, (('p', p), ('m', m), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pdtrik[0]), ('device', device, _FD_F_special_pdtrik[1])))
 
-_F_special_chdtriv = _Function('special.chdtriv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chdtriv = (True, 'same_kind', None)
+_F_special_chdtriv = _Function('special.chdtriv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chdtriv = ('same_kind', None)
 
 
-def chdtriv(p, x, out=None, *, where=_FD_F_special_chdtriv[0], casting=_FD_F_special_chdtriv[1], device=_FD_F_special_chdtriv[2]):
+def chdtriv(p, x, out=None, *, where=None, casting=_FD_F_special_chdtriv[0], device=_FD_F_special_chdtriv[1]):
     """The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over
     the broadcast arguments (scipy.special.chdtriv). As bdtrik.
 
@@ -58418,8 +58797,9 @@ def chdtriv(p, x, out=None, *, where=_FD_F_special_chdtriv[0], casting=_FD_F_spe
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58433,13 +58813,13 @@ def chdtriv(p, x, out=None, *, where=_FD_F_special_chdtriv[0], casting=_FD_F_spe
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_chdtriv, (('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_chdtriv[0]), ('casting', casting, _FD_F_special_chdtriv[1]), ('device', device, _FD_F_special_chdtriv[2])))
+    return _function_call(_F_special_chdtriv, (('p', p), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chdtriv[0]), ('device', device, _FD_F_special_chdtriv[1])))
 
-_F_special_chndtr = _Function('special.chndtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chndtr = (True, 'same_kind', None)
+_F_special_chndtr = _Function('special.chndtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtr = ('same_kind', None)
 
 
-def chndtr(x, df, nc, out=None, *, where=_FD_F_special_chndtr[0], casting=_FD_F_special_chndtr[1], device=_FD_F_special_chndtr[2]):
+def chndtr(x, df, nc, out=None, *, where=None, casting=_FD_F_special_chndtr[0], device=_FD_F_special_chndtr[1]):
     """The distribution function of the noncentral chi-square distribution, element by element over the broadcast
     arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
 
@@ -58453,8 +58833,9 @@ def chndtr(x, df, nc, out=None, *, where=_FD_F_special_chndtr[0], casting=_FD_F_
         The noncentrality, not negative.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58468,13 +58849,13 @@ def chndtr(x, df, nc, out=None, *, where=_FD_F_special_chndtr[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_chndtr, (('x', x), ('df', df), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtr[0]), ('casting', casting, _FD_F_special_chndtr[1]), ('device', device, _FD_F_special_chndtr[2])))
+    return _function_call(_F_special_chndtr, (('x', x), ('df', df), ('nc', nc), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chndtr[0]), ('device', device, _FD_F_special_chndtr[1])))
 
-_F_special_chndtrix = _Function('special.chndtrix', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chndtrix = (True, 'same_kind', None)
+_F_special_chndtrix = _Function('special.chndtrix', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtrix = ('same_kind', None)
 
 
-def chndtrix(p, df, nc, out=None, *, where=_FD_F_special_chndtrix[0], casting=_FD_F_special_chndtrix[1], device=_FD_F_special_chndtrix[2]):
+def chndtrix(p, df, nc, out=None, *, where=None, casting=_FD_F_special_chndtrix[0], device=_FD_F_special_chndtrix[1]):
     """The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix).
     As bdtrik.
 
@@ -58488,8 +58869,9 @@ def chndtrix(p, df, nc, out=None, *, where=_FD_F_special_chndtrix[0], casting=_F
         The noncentrality, not negative.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58503,13 +58885,13 @@ def chndtrix(p, df, nc, out=None, *, where=_FD_F_special_chndtrix[0], casting=_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_chndtrix, (('p', p), ('df', df), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtrix[0]), ('casting', casting, _FD_F_special_chndtrix[1]), ('device', device, _FD_F_special_chndtrix[2])))
+    return _function_call(_F_special_chndtrix, (('p', p), ('df', df), ('nc', nc), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chndtrix[0]), ('device', device, _FD_F_special_chndtrix[1])))
 
-_F_special_chndtridf = _Function('special.chndtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chndtridf = (True, 'same_kind', None)
+_F_special_chndtridf = _Function('special.chndtridf', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtridf = ('same_kind', None)
 
 
-def chndtridf(x, p, nc, out=None, *, where=_FD_F_special_chndtridf[0], casting=_FD_F_special_chndtridf[1], device=_FD_F_special_chndtridf[2]):
+def chndtridf(x, p, nc, out=None, *, where=None, casting=_FD_F_special_chndtridf[0], device=_FD_F_special_chndtridf[1]):
     """The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments
     (scipy.special.chndtridf). As bdtrik.
 
@@ -58523,8 +58905,9 @@ def chndtridf(x, p, nc, out=None, *, where=_FD_F_special_chndtridf[0], casting=_
         The noncentrality, not negative.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58538,13 +58921,13 @@ def chndtridf(x, p, nc, out=None, *, where=_FD_F_special_chndtridf[0], casting=_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_chndtridf, (('x', x), ('p', p), ('nc', nc), ('out', out)), (('where', where, _FD_F_special_chndtridf[0]), ('casting', casting, _FD_F_special_chndtridf[1]), ('device', device, _FD_F_special_chndtridf[2])))
+    return _function_call(_F_special_chndtridf, (('x', x), ('p', p), ('nc', nc), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chndtridf[0]), ('device', device, _FD_F_special_chndtridf[1])))
 
-_F_special_chndtrinc = _Function('special.chndtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chndtrinc = (True, 'same_kind', None)
+_F_special_chndtrinc = _Function('special.chndtrinc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_chndtrinc = ('same_kind', None)
 
 
-def chndtrinc(x, df, p, out=None, *, where=_FD_F_special_chndtrinc[0], casting=_FD_F_special_chndtrinc[1], device=_FD_F_special_chndtrinc[2]):
+def chndtrinc(x, df, p, out=None, *, where=None, casting=_FD_F_special_chndtrinc[0], device=_FD_F_special_chndtrinc[1]):
     """The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments
     (scipy.special.chndtrinc). As bdtrik.
 
@@ -58558,8 +58941,9 @@ def chndtrinc(x, df, p, out=None, *, where=_FD_F_special_chndtrinc[0], casting=_
         The probability.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58573,13 +58957,13 @@ def chndtrinc(x, df, p, out=None, *, where=_FD_F_special_chndtrinc[0], casting=_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_chndtrinc, (('x', x), ('df', df), ('p', p), ('out', out)), (('where', where, _FD_F_special_chndtrinc[0]), ('casting', casting, _FD_F_special_chndtrinc[1]), ('device', device, _FD_F_special_chndtrinc[2])))
+    return _function_call(_F_special_chndtrinc, (('x', x), ('df', df), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chndtrinc[0]), ('device', device, _FD_F_special_chndtrinc[1])))
 
-_F_special_nctdtr = _Function('special.nctdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nctdtr = (True, 'same_kind', None)
+_F_special_nctdtr = _Function('special.nctdtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtr = ('same_kind', None)
 
 
-def nctdtr(df, nc, t, out=None, *, where=_FD_F_special_nctdtr[0], casting=_FD_F_special_nctdtr[1], device=_FD_F_special_nctdtr[2]):
+def nctdtr(df, nc, t, out=None, *, where=None, casting=_FD_F_special_nctdtr[0], device=_FD_F_special_nctdtr[1]):
     """The distribution function of the noncentral t distribution, element by element over the broadcast arguments
     (scipy.special.nctdtr); the body of stats.nct.cdf.
 
@@ -58593,8 +58977,9 @@ def nctdtr(df, nc, t, out=None, *, where=_FD_F_special_nctdtr[0], casting=_FD_F_
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58608,13 +58993,13 @@ def nctdtr(df, nc, t, out=None, *, where=_FD_F_special_nctdtr[0], casting=_FD_F_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nctdtr, (('df', df), ('nc', nc), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtr[0]), ('casting', casting, _FD_F_special_nctdtr[1]), ('device', device, _FD_F_special_nctdtr[2])))
+    return _function_call(_F_special_nctdtr, (('df', df), ('nc', nc), ('t', t), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nctdtr[0]), ('device', device, _FD_F_special_nctdtr[1])))
 
-_F_special_nctdtrit = _Function('special.nctdtrit', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nctdtrit = (True, 'same_kind', None)
+_F_special_nctdtrit = _Function('special.nctdtrit', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtrit = ('same_kind', None)
 
 
-def nctdtrit(df, nc, p, out=None, *, where=_FD_F_special_nctdtrit[0], casting=_FD_F_special_nctdtrit[1], device=_FD_F_special_nctdtrit[2]):
+def nctdtrit(df, nc, p, out=None, *, where=None, casting=_FD_F_special_nctdtrit[0], device=_FD_F_special_nctdtrit[1]):
     """The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit).
     As bdtrik.
 
@@ -58628,8 +59013,9 @@ def nctdtrit(df, nc, p, out=None, *, where=_FD_F_special_nctdtrit[0], casting=_F
         The probability.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58643,13 +59029,13 @@ def nctdtrit(df, nc, p, out=None, *, where=_FD_F_special_nctdtrit[0], casting=_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nctdtrit, (('df', df), ('nc', nc), ('p', p), ('out', out)), (('where', where, _FD_F_special_nctdtrit[0]), ('casting', casting, _FD_F_special_nctdtrit[1]), ('device', device, _FD_F_special_nctdtrit[2])))
+    return _function_call(_F_special_nctdtrit, (('df', df), ('nc', nc), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nctdtrit[0]), ('device', device, _FD_F_special_nctdtrit[1])))
 
-_F_special_nctdtridf = _Function('special.nctdtridf', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nctdtridf = (True, 'same_kind', None)
+_F_special_nctdtridf = _Function('special.nctdtridf', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtridf = ('same_kind', None)
 
 
-def nctdtridf(p, nc, t, out=None, *, where=_FD_F_special_nctdtridf[0], casting=_FD_F_special_nctdtridf[1], device=_FD_F_special_nctdtridf[2]):
+def nctdtridf(p, nc, t, out=None, *, where=None, casting=_FD_F_special_nctdtridf[0], device=_FD_F_special_nctdtridf[1]):
     """The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments
     (scipy.special.nctdtridf). As bdtrik.
 
@@ -58663,8 +59049,9 @@ def nctdtridf(p, nc, t, out=None, *, where=_FD_F_special_nctdtridf[0], casting=_
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58678,13 +59065,13 @@ def nctdtridf(p, nc, t, out=None, *, where=_FD_F_special_nctdtridf[0], casting=_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nctdtridf, (('p', p), ('nc', nc), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtridf[0]), ('casting', casting, _FD_F_special_nctdtridf[1]), ('device', device, _FD_F_special_nctdtridf[2])))
+    return _function_call(_F_special_nctdtridf, (('p', p), ('nc', nc), ('t', t), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nctdtridf[0]), ('device', device, _FD_F_special_nctdtridf[1])))
 
-_F_special_nctdtrinc = _Function('special.nctdtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nctdtrinc = (True, 'same_kind', None)
+_F_special_nctdtrinc = _Function('special.nctdtrinc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nctdtrinc = ('same_kind', None)
 
 
-def nctdtrinc(df, p, t, out=None, *, where=_FD_F_special_nctdtrinc[0], casting=_FD_F_special_nctdtrinc[1], device=_FD_F_special_nctdtrinc[2]):
+def nctdtrinc(df, p, t, out=None, *, where=None, casting=_FD_F_special_nctdtrinc[0], device=_FD_F_special_nctdtrinc[1]):
     """The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments
     (scipy.special.nctdtrinc). As bdtrik.
 
@@ -58698,8 +59085,9 @@ def nctdtrinc(df, p, t, out=None, *, where=_FD_F_special_nctdtrinc[0], casting=_
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58713,13 +59101,13 @@ def nctdtrinc(df, p, t, out=None, *, where=_FD_F_special_nctdtrinc[0], casting=_
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nctdtrinc, (('df', df), ('p', p), ('t', t), ('out', out)), (('where', where, _FD_F_special_nctdtrinc[0]), ('casting', casting, _FD_F_special_nctdtrinc[1]), ('device', device, _FD_F_special_nctdtrinc[2])))
+    return _function_call(_F_special_nctdtrinc, (('df', df), ('p', p), ('t', t), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nctdtrinc[0]), ('device', device, _FD_F_special_nctdtrinc[1])))
 
-_F_special_ncfdtr = _Function('special.ncfdtr', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ncfdtr = (True, 'same_kind', None)
+_F_special_ncfdtr = _Function('special.ncfdtr', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtr = ('same_kind', None)
 
 
-def ncfdtr(dfn, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtr[0], casting=_FD_F_special_ncfdtr[1], device=_FD_F_special_ncfdtr[2]):
+def ncfdtr(dfn, dfd, nc, f, out=None, *, where=None, casting=_FD_F_special_ncfdtr[0], device=_FD_F_special_ncfdtr[1]):
     """The distribution function of the noncentral F distribution, element by element over the broadcast arguments
     (scipy.special.ncfdtr); the body of stats.ncf.cdf.
 
@@ -58735,8 +59123,9 @@ def ncfdtr(dfn, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtr[0], casting=
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58750,13 +59139,13 @@ def ncfdtr(dfn, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtr[0], casting=
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ncfdtr, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtr[0]), ('casting', casting, _FD_F_special_ncfdtr[1]), ('device', device, _FD_F_special_ncfdtr[2])))
+    return _function_call(_F_special_ncfdtr, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ncfdtr[0]), ('device', device, _FD_F_special_ncfdtr[1])))
 
-_F_special_ncfdtri = _Function('special.ncfdtri', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ncfdtri = (True, 'same_kind', None)
+_F_special_ncfdtri = _Function('special.ncfdtri', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtri = ('same_kind', None)
 
 
-def ncfdtri(dfn, dfd, nc, p, out=None, *, where=_FD_F_special_ncfdtri[0], casting=_FD_F_special_ncfdtri[1], device=_FD_F_special_ncfdtri[2]):
+def ncfdtri(dfn, dfd, nc, p, out=None, *, where=None, casting=_FD_F_special_ncfdtri[0], device=_FD_F_special_ncfdtri[1]):
     """The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments
     (scipy.special.ncfdtri). As bdtrik.
 
@@ -58772,8 +59161,9 @@ def ncfdtri(dfn, dfd, nc, p, out=None, *, where=_FD_F_special_ncfdtri[0], castin
         The probability.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58787,13 +59177,13 @@ def ncfdtri(dfn, dfd, nc, p, out=None, *, where=_FD_F_special_ncfdtri[0], castin
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ncfdtri, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('p', p), ('out', out)), (('where', where, _FD_F_special_ncfdtri[0]), ('casting', casting, _FD_F_special_ncfdtri[1]), ('device', device, _FD_F_special_ncfdtri[2])))
+    return _function_call(_F_special_ncfdtri, (('dfn', dfn), ('dfd', dfd), ('nc', nc), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ncfdtri[0]), ('device', device, _FD_F_special_ncfdtri[1])))
 
-_F_special_ncfdtridfn = _Function('special.ncfdtridfn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ncfdtridfn = (True, 'same_kind', None)
+_F_special_ncfdtridfn = _Function('special.ncfdtridfn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtridfn = ('same_kind', None)
 
 
-def ncfdtridfn(p, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtridfn[0], casting=_FD_F_special_ncfdtridfn[1], device=_FD_F_special_ncfdtridfn[2]):
+def ncfdtridfn(p, dfd, nc, f, out=None, *, where=None, casting=_FD_F_special_ncfdtridfn[0], device=_FD_F_special_ncfdtridfn[1]):
     """The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast
     arguments (scipy.special.ncfdtridfn). As bdtrik.
 
@@ -58809,8 +59199,9 @@ def ncfdtridfn(p, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtridfn[0], ca
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58824,13 +59215,13 @@ def ncfdtridfn(p, dfd, nc, f, out=None, *, where=_FD_F_special_ncfdtridfn[0], ca
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ncfdtridfn, (('p', p), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtridfn[0]), ('casting', casting, _FD_F_special_ncfdtridfn[1]), ('device', device, _FD_F_special_ncfdtridfn[2])))
+    return _function_call(_F_special_ncfdtridfn, (('p', p), ('dfd', dfd), ('nc', nc), ('f', f), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ncfdtridfn[0]), ('device', device, _FD_F_special_ncfdtridfn[1])))
 
-_F_special_ncfdtridfd = _Function('special.ncfdtridfd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ncfdtridfd = (True, 'same_kind', None)
+_F_special_ncfdtridfd = _Function('special.ncfdtridfd', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtridfd = ('same_kind', None)
 
 
-def ncfdtridfd(dfn, p, nc, f, out=None, *, where=_FD_F_special_ncfdtridfd[0], casting=_FD_F_special_ncfdtridfd[1], device=_FD_F_special_ncfdtridfd[2]):
+def ncfdtridfd(dfn, p, nc, f, out=None, *, where=None, casting=_FD_F_special_ncfdtridfd[0], device=_FD_F_special_ncfdtridfd[1]):
     """The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast
     arguments (scipy.special.ncfdtridfd). As bdtrik.
 
@@ -58846,8 +59237,9 @@ def ncfdtridfd(dfn, p, nc, f, out=None, *, where=_FD_F_special_ncfdtridfd[0], ca
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58861,13 +59253,13 @@ def ncfdtridfd(dfn, p, nc, f, out=None, *, where=_FD_F_special_ncfdtridfd[0], ca
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ncfdtridfd, (('dfn', dfn), ('p', p), ('nc', nc), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtridfd[0]), ('casting', casting, _FD_F_special_ncfdtridfd[1]), ('device', device, _FD_F_special_ncfdtridfd[2])))
+    return _function_call(_F_special_ncfdtridfd, (('dfn', dfn), ('p', p), ('nc', nc), ('f', f), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ncfdtridfd[0]), ('device', device, _FD_F_special_ncfdtridfd[1])))
 
-_F_special_ncfdtrinc = _Function('special.ncfdtrinc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ncfdtrinc = (True, 'same_kind', None)
+_F_special_ncfdtrinc = _Function('special.ncfdtrinc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ncfdtrinc = ('same_kind', None)
 
 
-def ncfdtrinc(dfn, dfd, p, f, out=None, *, where=_FD_F_special_ncfdtrinc[0], casting=_FD_F_special_ncfdtrinc[1], device=_FD_F_special_ncfdtrinc[2]):
+def ncfdtrinc(dfn, dfd, p, f, out=None, *, where=None, casting=_FD_F_special_ncfdtrinc[0], device=_FD_F_special_ncfdtrinc[1]):
     """The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments
     (scipy.special.ncfdtrinc). As bdtrik.
 
@@ -58883,8 +59275,9 @@ def ncfdtrinc(dfn, dfd, p, f, out=None, *, where=_FD_F_special_ncfdtrinc[0], cas
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58898,13 +59291,13 @@ def ncfdtrinc(dfn, dfd, p, f, out=None, *, where=_FD_F_special_ncfdtrinc[0], cas
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ncfdtrinc, (('dfn', dfn), ('dfd', dfd), ('p', p), ('f', f), ('out', out)), (('where', where, _FD_F_special_ncfdtrinc[0]), ('casting', casting, _FD_F_special_ncfdtrinc[1]), ('device', device, _FD_F_special_ncfdtrinc[2])))
+    return _function_call(_F_special_ncfdtrinc, (('dfn', dfn), ('dfd', dfd), ('p', p), ('f', f), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ncfdtrinc[0]), ('device', device, _FD_F_special_ncfdtrinc[1])))
 
-_F_special_nrdtrimn = _Function('special.nrdtrimn', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nrdtrimn = (True, 'same_kind', None)
+_F_special_nrdtrimn = _Function('special.nrdtrimn', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nrdtrimn = ('same_kind', None)
 
 
-def nrdtrimn(p, std, x, out=None, *, where=_FD_F_special_nrdtrimn[0], casting=_FD_F_special_nrdtrimn[1], device=_FD_F_special_nrdtrimn[2]):
+def nrdtrimn(p, std, x, out=None, *, where=None, casting=_FD_F_special_nrdtrimn[0], device=_FD_F_special_nrdtrimn[1]):
     """The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by
     element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0,
     3.0) is 3.0.
@@ -58919,8 +59312,9 @@ def nrdtrimn(p, std, x, out=None, *, where=_FD_F_special_nrdtrimn[0], casting=_F
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58934,13 +59328,13 @@ def nrdtrimn(p, std, x, out=None, *, where=_FD_F_special_nrdtrimn[0], casting=_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nrdtrimn, (('p', p), ('std', std), ('x', x), ('out', out)), (('where', where, _FD_F_special_nrdtrimn[0]), ('casting', casting, _FD_F_special_nrdtrimn[1]), ('device', device, _FD_F_special_nrdtrimn[2])))
+    return _function_call(_F_special_nrdtrimn, (('p', p), ('std', std), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nrdtrimn[0]), ('device', device, _FD_F_special_nrdtrimn[1])))
 
-_F_special_nrdtrisd = _Function('special.nrdtrisd', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_nrdtrisd = (True, 'same_kind', None)
+_F_special_nrdtrisd = _Function('special.nrdtrisd', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_nrdtrisd = ('same_kind', None)
 
 
-def nrdtrisd(mn, p, x, out=None, *, where=_FD_F_special_nrdtrisd[0], casting=_FD_F_special_nrdtrisd[1], device=_FD_F_special_nrdtrisd[2]):
+def nrdtrisd(mn, p, x, out=None, *, where=None, casting=_FD_F_special_nrdtrisd[0], device=_FD_F_special_nrdtrisd[1]):
     """The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by
     element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
 
@@ -58954,8 +59348,9 @@ def nrdtrisd(mn, p, x, out=None, *, where=_FD_F_special_nrdtrisd[0], casting=_FD
         The quantile.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -58969,13 +59364,13 @@ def nrdtrisd(mn, p, x, out=None, *, where=_FD_F_special_nrdtrisd[0], casting=_FD
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_nrdtrisd, (('mn', mn), ('p', p), ('x', x), ('out', out)), (('where', where, _FD_F_special_nrdtrisd[0]), ('casting', casting, _FD_F_special_nrdtrisd[1]), ('device', device, _FD_F_special_nrdtrisd[2])))
+    return _function_call(_F_special_nrdtrisd, (('mn', mn), ('p', p), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_nrdtrisd[0]), ('device', device, _FD_F_special_nrdtrisd[1])))
 
-_F_special_ndtri_exp = _Function('special.ndtri_exp', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_ndtri_exp = (True, 'same_kind', None)
+_F_special_ndtri_exp = _Function('special.ndtri_exp', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_ndtri_exp = ('same_kind', None)
 
 
-def ndtri_exp(y, out=None, *, where=_FD_F_special_ndtri_exp[0], casting=_FD_F_special_ndtri_exp[1], device=_FD_F_special_ndtri_exp[2]):
+def ndtri_exp(y, out=None, *, where=None, casting=_FD_F_special_ndtri_exp[0], device=_FD_F_special_ndtri_exp[1]):
     """The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too
     small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
 
@@ -58985,8 +59380,9 @@ def ndtri_exp(y, out=None, *, where=_FD_F_special_ndtri_exp[0], casting=_FD_F_sp
         The logarithm of a probability, at most 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59000,13 +59396,13 @@ def ndtri_exp(y, out=None, *, where=_FD_F_special_ndtri_exp[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_ndtri_exp, (('y', y), ('out', out)), (('where', where, _FD_F_special_ndtri_exp[0]), ('casting', casting, _FD_F_special_ndtri_exp[1]), ('device', device, _FD_F_special_ndtri_exp[2])))
+    return _function_call(_F_special_ndtri_exp, (('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_ndtri_exp[0]), ('device', device, _FD_F_special_ndtri_exp[1])))
 
-_F_special_gdtria = _Function('special.gdtria', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gdtria = (True, 'same_kind', None)
+_F_special_gdtria = _Function('special.gdtria', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtria = ('same_kind', None)
 
 
-def gdtria(p, b, x, out=None, *, where=_FD_F_special_gdtria[0], casting=_FD_F_special_gdtria[1], device=_FD_F_special_gdtria[2]):
+def gdtria(p, b, x, out=None, *, where=None, casting=_FD_F_special_gdtria[0], device=_FD_F_special_gdtria[1]):
     """The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
     arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
 
@@ -59020,8 +59416,9 @@ def gdtria(p, b, x, out=None, *, where=_FD_F_special_gdtria[0], casting=_FD_F_sp
         The quantile, above 0.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59035,13 +59432,13 @@ def gdtria(p, b, x, out=None, *, where=_FD_F_special_gdtria[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_gdtria, (('p', p), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtria[0]), ('casting', casting, _FD_F_special_gdtria[1]), ('device', device, _FD_F_special_gdtria[2])))
+    return _function_call(_F_special_gdtria, (('p', p), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gdtria[0]), ('device', device, _FD_F_special_gdtria[1])))
 
-_F_special_gdtrix = _Function('special.gdtrix', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gdtrix = (True, 'same_kind', None)
+_F_special_gdtrix = _Function('special.gdtrix', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_gdtrix = ('same_kind', None)
 
 
-def gdtrix(a, b, p, out=None, *, where=_FD_F_special_gdtrix[0], casting=_FD_F_special_gdtrix[1], device=_FD_F_special_gdtrix[2]):
+def gdtrix(a, b, p, out=None, *, where=None, casting=_FD_F_special_gdtrix[0], device=_FD_F_special_gdtrix[1]):
     """The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast
     arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
 
@@ -59055,8 +59452,9 @@ def gdtrix(a, b, p, out=None, *, where=_FD_F_special_gdtrix[0], casting=_FD_F_sp
         The probability.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59070,13 +59468,13 @@ def gdtrix(a, b, p, out=None, *, where=_FD_F_special_gdtrix[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_gdtrix, (('a', a), ('b', b), ('p', p), ('out', out)), (('where', where, _FD_F_special_gdtrix[0]), ('casting', casting, _FD_F_special_gdtrix[1]), ('device', device, _FD_F_special_gdtrix[2])))
+    return _function_call(_F_special_gdtrix, (('a', a), ('b', b), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gdtrix[0]), ('device', device, _FD_F_special_gdtrix[1])))
 
-_F_special_wright_bessel = _Function('special.wright_bessel', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_wright_bessel = (True, 'same_kind', None)
+_F_special_wright_bessel = _Function('special.wright_bessel', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_wright_bessel = ('same_kind', None)
 
 
-def wright_bessel(a, b, x, out=None, *, where=_FD_F_special_wright_bessel[0], casting=_FD_F_special_wright_bessel[1], device=_FD_F_special_wright_bessel[2]):
+def wright_bessel(a, b, x, out=None, *, where=None, casting=_FD_F_special_wright_bessel[0], device=_FD_F_special_wright_bessel[1]):
     """Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others),
     element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing
     with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
@@ -59091,8 +59489,9 @@ def wright_bessel(a, b, x, out=None, *, where=_FD_F_special_wright_bessel[0], ca
         Not negative, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59106,13 +59505,13 @@ def wright_bessel(a, b, x, out=None, *, where=_FD_F_special_wright_bessel[0], ca
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_wright_bessel[0]), ('casting', casting, _FD_F_special_wright_bessel[1]), ('device', device, _FD_F_special_wright_bessel[2])))
+    return _function_call(_F_special_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_wright_bessel[0]), ('device', device, _FD_F_special_wright_bessel[1])))
 
-_F_special_log_wright_bessel = _Function('special.log_wright_bessel', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_log_wright_bessel = (True, 'same_kind', None)
+_F_special_log_wright_bessel = _Function('special.log_wright_bessel', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_log_wright_bessel = ('same_kind', None)
 
 
-def log_wright_bessel(a, b, x, out=None, *, where=_FD_F_special_log_wright_bessel[0], casting=_FD_F_special_log_wright_bessel[1], device=_FD_F_special_log_wright_bessel[2]):
+def log_wright_bessel(a, b, x, out=None, *, where=None, casting=_FD_F_special_log_wright_bessel[0], device=_FD_F_special_log_wright_bessel[1]):
     """The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments
     (scipy.special.log_wright_bessel), finite where the function itself overflows.
 
@@ -59126,8 +59525,9 @@ def log_wright_bessel(a, b, x, out=None, *, where=_FD_F_special_log_wright_besse
         Not negative, broadcast with a.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59141,13 +59541,13 @@ def log_wright_bessel(a, b, x, out=None, *, where=_FD_F_special_log_wright_besse
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     """
-    return _function_call(_F_special_log_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_log_wright_bessel[0]), ('casting', casting, _FD_F_special_log_wright_bessel[1]), ('device', device, _FD_F_special_log_wright_bessel[2])))
+    return _function_call(_F_special_log_wright_bessel, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_log_wright_bessel[0]), ('device', device, _FD_F_special_log_wright_bessel[1])))
 
-_F_special_eval_legendre = _Function('special.eval_legendre', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_legendre = (True, 'same_kind', None)
+_F_special_eval_legendre = _Function('special.eval_legendre', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_legendre = ('same_kind', None)
 
 
-def eval_legendre(n, x, out=None, *, where=_FD_F_special_eval_legendre[0], casting=_FD_F_special_eval_legendre[1], device=_FD_F_special_eval_legendre[2]):
+def eval_legendre(n, x, out=None, *, where=None, casting=_FD_F_special_eval_legendre[0], device=_FD_F_special_eval_legendre[1]):
     """The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre);
     for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex,
     its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example:
@@ -59162,8 +59562,9 @@ def eval_legendre(n, x, out=None, *, where=_FD_F_special_eval_legendre[0], casti
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59177,13 +59578,13 @@ def eval_legendre(n, x, out=None, *, where=_FD_F_special_eval_legendre[0], casti
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_legendre, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_legendre[0]), ('casting', casting, _FD_F_special_eval_legendre[1]), ('device', device, _FD_F_special_eval_legendre[2])))
+    return _function_call(_F_special_eval_legendre, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_legendre[0]), ('device', device, _FD_F_special_eval_legendre[1])))
 
-_F_special_eval_sh_legendre = _Function('special.eval_sh_legendre', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_sh_legendre = (True, 'same_kind', None)
+_F_special_eval_sh_legendre = _Function('special.eval_sh_legendre', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_sh_legendre = ('same_kind', None)
 
 
-def eval_sh_legendre(n, x, out=None, *, where=_FD_F_special_eval_sh_legendre[0], casting=_FD_F_special_eval_sh_legendre[1], device=_FD_F_special_eval_sh_legendre[2]):
+def eval_sh_legendre(n, x, out=None, *, where=None, casting=_FD_F_special_eval_sh_legendre[0], device=_FD_F_special_eval_sh_legendre[1]):
     """The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast
     arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
 
@@ -59196,8 +59597,9 @@ def eval_sh_legendre(n, x, out=None, *, where=_FD_F_special_eval_sh_legendre[0],
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59211,13 +59613,13 @@ def eval_sh_legendre(n, x, out=None, *, where=_FD_F_special_eval_sh_legendre[0],
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_sh_legendre, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_sh_legendre[0]), ('casting', casting, _FD_F_special_eval_sh_legendre[1]), ('device', device, _FD_F_special_eval_sh_legendre[2])))
+    return _function_call(_F_special_eval_sh_legendre, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_sh_legendre[0]), ('device', device, _FD_F_special_eval_sh_legendre[1])))
 
-_F_special_eval_chebyt = _Function('special.eval_chebyt', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_chebyt = (True, 'same_kind', None)
+_F_special_eval_chebyt = _Function('special.eval_chebyt', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_chebyt = ('same_kind', None)
 
 
-def eval_chebyt(n, x, out=None, *, where=_FD_F_special_eval_chebyt[0], casting=_FD_F_special_eval_chebyt[1], device=_FD_F_special_eval_chebyt[2]):
+def eval_chebyt(n, x, out=None, *, where=None, casting=_FD_F_special_eval_chebyt[0], device=_FD_F_special_eval_chebyt[1]):
     """The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast
     arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a
     fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
@@ -59231,8 +59633,9 @@ def eval_chebyt(n, x, out=None, *, where=_FD_F_special_eval_chebyt[0], casting=_
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59246,13 +59649,13 @@ def eval_chebyt(n, x, out=None, *, where=_FD_F_special_eval_chebyt[0], casting=_
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_chebyt, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_chebyt[0]), ('casting', casting, _FD_F_special_eval_chebyt[1]), ('device', device, _FD_F_special_eval_chebyt[2])))
+    return _function_call(_F_special_eval_chebyt, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_chebyt[0]), ('device', device, _FD_F_special_eval_chebyt[1])))
 
-_F_special_eval_chebyc = _Function('special.eval_chebyc', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_chebyc = (True, 'same_kind', None)
+_F_special_eval_chebyc = _Function('special.eval_chebyc', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_chebyc = ('same_kind', None)
 
 
-def eval_chebyc(n, x, out=None, *, where=_FD_F_special_eval_chebyc[0], casting=_FD_F_special_eval_chebyc[1], device=_FD_F_special_eval_chebyc[2]):
+def eval_chebyc(n, x, out=None, *, where=None, casting=_FD_F_special_eval_chebyc[0], device=_FD_F_special_eval_chebyc[1]):
     """The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the
     broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
 
@@ -59265,8 +59668,9 @@ def eval_chebyc(n, x, out=None, *, where=_FD_F_special_eval_chebyc[0], casting=_
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59280,13 +59684,13 @@ def eval_chebyc(n, x, out=None, *, where=_FD_F_special_eval_chebyc[0], casting=_
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_chebyc, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_chebyc[0]), ('casting', casting, _FD_F_special_eval_chebyc[1]), ('device', device, _FD_F_special_eval_chebyc[2])))
+    return _function_call(_F_special_eval_chebyc, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_chebyc[0]), ('device', device, _FD_F_special_eval_chebyc[1])))
 
-_F_special_eval_sh_chebyt = _Function('special.eval_sh_chebyt', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_sh_chebyt = (True, 'same_kind', None)
+_F_special_eval_sh_chebyt = _Function('special.eval_sh_chebyt', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_sh_chebyt = ('same_kind', None)
 
 
-def eval_sh_chebyt(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyt[0], casting=_FD_F_special_eval_sh_chebyt[1], device=_FD_F_special_eval_sh_chebyt[2]):
+def eval_sh_chebyt(n, x, out=None, *, where=None, casting=_FD_F_special_eval_sh_chebyt[0], device=_FD_F_special_eval_sh_chebyt[1]):
     """The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments
     (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
 
@@ -59299,8 +59703,9 @@ def eval_sh_chebyt(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyt[0], cas
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59314,13 +59719,13 @@ def eval_sh_chebyt(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyt[0], cas
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_sh_chebyt, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_sh_chebyt[0]), ('casting', casting, _FD_F_special_eval_sh_chebyt[1]), ('device', device, _FD_F_special_eval_sh_chebyt[2])))
+    return _function_call(_F_special_eval_sh_chebyt, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_sh_chebyt[0]), ('device', device, _FD_F_special_eval_sh_chebyt[1])))
 
-_F_special_eval_chebyu = _Function('special.eval_chebyu', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_chebyu = (True, 'same_kind', None)
+_F_special_eval_chebyu = _Function('special.eval_chebyu', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_chebyu = ('same_kind', None)
 
 
-def eval_chebyu(n, x, out=None, *, where=_FD_F_special_eval_chebyu[0], casting=_FD_F_special_eval_chebyu[1], device=_FD_F_special_eval_chebyu[2]):
+def eval_chebyu(n, x, out=None, *, where=None, casting=_FD_F_special_eval_chebyu[0], device=_FD_F_special_eval_chebyu[1]):
     """The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element
     over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1,
     relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part.
@@ -59335,8 +59740,9 @@ def eval_chebyu(n, x, out=None, *, where=_FD_F_special_eval_chebyu[0], casting=_
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59350,13 +59756,13 @@ def eval_chebyu(n, x, out=None, *, where=_FD_F_special_eval_chebyu[0], casting=_
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_chebyu, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_chebyu[0]), ('casting', casting, _FD_F_special_eval_chebyu[1]), ('device', device, _FD_F_special_eval_chebyu[2])))
+    return _function_call(_F_special_eval_chebyu, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_chebyu[0]), ('device', device, _FD_F_special_eval_chebyu[1])))
 
-_F_special_eval_chebys = _Function('special.eval_chebys', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_chebys = (True, 'same_kind', None)
+_F_special_eval_chebys = _Function('special.eval_chebys', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_chebys = ('same_kind', None)
 
 
-def eval_chebys(n, x, out=None, *, where=_FD_F_special_eval_chebys[0], casting=_FD_F_special_eval_chebys[1], device=_FD_F_special_eval_chebys[2]):
+def eval_chebys(n, x, out=None, *, where=None, casting=_FD_F_special_eval_chebys[0], device=_FD_F_special_eval_chebys[1]):
     """The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the
     broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
 
@@ -59369,8 +59775,9 @@ def eval_chebys(n, x, out=None, *, where=_FD_F_special_eval_chebys[0], casting=_
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59384,13 +59791,13 @@ def eval_chebys(n, x, out=None, *, where=_FD_F_special_eval_chebys[0], casting=_
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_chebys, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_chebys[0]), ('casting', casting, _FD_F_special_eval_chebys[1]), ('device', device, _FD_F_special_eval_chebys[2])))
+    return _function_call(_F_special_eval_chebys, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_chebys[0]), ('device', device, _FD_F_special_eval_chebys[1])))
 
-_F_special_eval_sh_chebyu = _Function('special.eval_sh_chebyu', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_sh_chebyu = (True, 'same_kind', None)
+_F_special_eval_sh_chebyu = _Function('special.eval_sh_chebyu', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_sh_chebyu = ('same_kind', None)
 
 
-def eval_sh_chebyu(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyu[0], casting=_FD_F_special_eval_sh_chebyu[1], device=_FD_F_special_eval_sh_chebyu[2]):
+def eval_sh_chebyu(n, x, out=None, *, where=None, casting=_FD_F_special_eval_sh_chebyu[0], device=_FD_F_special_eval_sh_chebyu[1]):
     """The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast
     arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
 
@@ -59403,8 +59810,9 @@ def eval_sh_chebyu(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyu[0], cas
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59418,13 +59826,13 @@ def eval_sh_chebyu(n, x, out=None, *, where=_FD_F_special_eval_sh_chebyu[0], cas
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_sh_chebyu, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_sh_chebyu[0]), ('casting', casting, _FD_F_special_eval_sh_chebyu[1]), ('device', device, _FD_F_special_eval_sh_chebyu[2])))
+    return _function_call(_F_special_eval_sh_chebyu, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_sh_chebyu[0]), ('device', device, _FD_F_special_eval_sh_chebyu[1])))
 
-_F_special_eval_jacobi = _Function('special.eval_jacobi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_jacobi = (True, 'same_kind', None)
+_F_special_eval_jacobi = _Function('special.eval_jacobi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_jacobi = ('same_kind', None)
 
 
-def eval_jacobi(n, alpha, beta, x, out=None, *, where=_FD_F_special_eval_jacobi[0], casting=_FD_F_special_eval_jacobi[1], device=_FD_F_special_eval_jacobi[2]):
+def eval_jacobi(n, alpha, beta, x, out=None, *, where=None, casting=_FD_F_special_eval_jacobi[0], device=_FD_F_special_eval_jacobi[1]):
     """The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast
     arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n +
     alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example:
@@ -59443,8 +59851,9 @@ def eval_jacobi(n, alpha, beta, x, out=None, *, where=_FD_F_special_eval_jacobi[
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59458,13 +59867,13 @@ def eval_jacobi(n, alpha, beta, x, out=None, *, where=_FD_F_special_eval_jacobi[
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_jacobi, (('n', n), ('alpha', alpha), ('beta', beta), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_jacobi[0]), ('casting', casting, _FD_F_special_eval_jacobi[1]), ('device', device, _FD_F_special_eval_jacobi[2])))
+    return _function_call(_F_special_eval_jacobi, (('n', n), ('alpha', alpha), ('beta', beta), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_jacobi[0]), ('device', device, _FD_F_special_eval_jacobi[1])))
 
-_F_special_eval_sh_jacobi = _Function('special.eval_sh_jacobi', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_sh_jacobi = (True, 'same_kind', None)
+_F_special_eval_sh_jacobi = _Function('special.eval_sh_jacobi', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_sh_jacobi = ('same_kind', None)
 
 
-def eval_sh_jacobi(n, p, q, x, out=None, *, where=_FD_F_special_eval_sh_jacobi[0], casting=_FD_F_special_eval_sh_jacobi[1], device=_FD_F_special_eval_sh_jacobi[2]):
+def eval_sh_jacobi(n, p, q, x, out=None, *, where=None, casting=_FD_F_special_eval_sh_jacobi[0], device=_FD_F_special_eval_sh_jacobi[1]):
     """The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1
     over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments
     (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
@@ -59482,8 +59891,9 @@ def eval_sh_jacobi(n, p, q, x, out=None, *, where=_FD_F_special_eval_sh_jacobi[0
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59497,13 +59907,13 @@ def eval_sh_jacobi(n, p, q, x, out=None, *, where=_FD_F_special_eval_sh_jacobi[0
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_sh_jacobi, (('n', n), ('p', p), ('q', q), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_sh_jacobi[0]), ('casting', casting, _FD_F_special_eval_sh_jacobi[1]), ('device', device, _FD_F_special_eval_sh_jacobi[2])))
+    return _function_call(_F_special_eval_sh_jacobi, (('n', n), ('p', p), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_sh_jacobi[0]), ('device', device, _FD_F_special_eval_sh_jacobi[1])))
 
-_F_special_eval_gegenbauer = _Function('special.eval_gegenbauer', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_gegenbauer = (True, 'same_kind', None)
+_F_special_eval_gegenbauer = _Function('special.eval_gegenbauer', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_gegenbauer = ('same_kind', None)
 
 
-def eval_gegenbauer(n, alpha, x, out=None, *, where=_FD_F_special_eval_gegenbauer[0], casting=_FD_F_special_eval_gegenbauer[1], device=_FD_F_special_eval_gegenbauer[2]):
+def eval_gegenbauer(n, alpha, x, out=None, *, where=None, casting=_FD_F_special_eval_gegenbauer[0], device=_FD_F_special_eval_gegenbauer[1]):
     """The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the
     broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a
     fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5)
@@ -59520,8 +59930,9 @@ def eval_gegenbauer(n, alpha, x, out=None, *, where=_FD_F_special_eval_gegenbaue
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59535,13 +59946,13 @@ def eval_gegenbauer(n, alpha, x, out=None, *, where=_FD_F_special_eval_gegenbaue
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_gegenbauer, (('n', n), ('alpha', alpha), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_gegenbauer[0]), ('casting', casting, _FD_F_special_eval_gegenbauer[1]), ('device', device, _FD_F_special_eval_gegenbauer[2])))
+    return _function_call(_F_special_eval_gegenbauer, (('n', n), ('alpha', alpha), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_gegenbauer[0]), ('device', device, _FD_F_special_eval_gegenbauer[1])))
 
-_F_special_eval_laguerre = _Function('special.eval_laguerre', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_laguerre = (True, 'same_kind', None)
+_F_special_eval_laguerre = _Function('special.eval_laguerre', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_laguerre = ('same_kind', None)
 
 
-def eval_laguerre(n, x, out=None, *, where=_FD_F_special_eval_laguerre[0], casting=_FD_F_special_eval_laguerre[1], device=_FD_F_special_eval_laguerre[2]):
+def eval_laguerre(n, x, out=None, *, where=None, casting=_FD_F_special_eval_laguerre[0], device=_FD_F_special_eval_laguerre[1]):
     """The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0
     for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6.
     Example: eval_laguerre(2, 1.0) is -0.5.
@@ -59555,8 +59966,9 @@ def eval_laguerre(n, x, out=None, *, where=_FD_F_special_eval_laguerre[0], casti
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59570,13 +59982,13 @@ def eval_laguerre(n, x, out=None, *, where=_FD_F_special_eval_laguerre[0], casti
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_laguerre, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_laguerre[0]), ('casting', casting, _FD_F_special_eval_laguerre[1]), ('device', device, _FD_F_special_eval_laguerre[2])))
+    return _function_call(_F_special_eval_laguerre, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_laguerre[0]), ('device', device, _FD_F_special_eval_laguerre[1])))
 
-_F_special_eval_genlaguerre = _Function('special.eval_genlaguerre', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_genlaguerre = (True, 'same_kind', None)
+_F_special_eval_genlaguerre = _Function('special.eval_genlaguerre', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_genlaguerre = ('same_kind', None)
 
 
-def eval_genlaguerre(n, alpha, x, out=None, *, where=_FD_F_special_eval_genlaguerre[0], casting=_FD_F_special_eval_genlaguerre[1], device=_FD_F_special_eval_genlaguerre[2]):
+def eval_genlaguerre(n, alpha, x, out=None, *, where=None, casting=_FD_F_special_eval_genlaguerre[0], device=_FD_F_special_eval_genlaguerre[1]):
     """The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the
     broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n +
     alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example:
@@ -59593,8 +60005,9 @@ def eval_genlaguerre(n, alpha, x, out=None, *, where=_FD_F_special_eval_genlague
         broadcast with n.
     out : array (F32/F64/C64/C128), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59608,13 +60021,13 @@ def eval_genlaguerre(n, alpha, x, out=None, *, where=_FD_F_special_eval_genlague
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_genlaguerre, (('n', n), ('alpha', alpha), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_genlaguerre[0]), ('casting', casting, _FD_F_special_eval_genlaguerre[1]), ('device', device, _FD_F_special_eval_genlaguerre[2])))
+    return _function_call(_F_special_eval_genlaguerre, (('n', n), ('alpha', alpha), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_genlaguerre[0]), ('device', device, _FD_F_special_eval_genlaguerre[1])))
 
-_F_special_eval_hermite = _Function('special.eval_hermite', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_hermite = (True, 'same_kind', None)
+_F_special_eval_hermite = _Function('special.eval_hermite', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_hermite = ('same_kind', None)
 
 
-def eval_hermite(n, x, out=None, *, where=_FD_F_special_eval_hermite[0], casting=_FD_F_special_eval_hermite[1], device=_FD_F_special_eval_hermite[2]):
+def eval_hermite(n, x, out=None, *, where=None, casting=_FD_F_special_eval_hermite[0], device=_FD_F_special_eval_hermite[1]):
     """The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2), element by element over the
     broadcast arguments (scipy.special.eval_hermite); 0 for a whole n < 0, NaN for a fractional one and for a degree
     above 10^6. Exact while the values are whole numbers below 2^53. Example: eval_hermite(3, 0.5) is -5.0.
@@ -59627,8 +60040,9 @@ def eval_hermite(n, x, out=None, *, where=_FD_F_special_eval_hermite[0], casting
         Real argument, broadcast with n.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59642,13 +60056,13 @@ def eval_hermite(n, x, out=None, *, where=_FD_F_special_eval_hermite[0], casting
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_hermite, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_hermite[0]), ('casting', casting, _FD_F_special_eval_hermite[1]), ('device', device, _FD_F_special_eval_hermite[2])))
+    return _function_call(_F_special_eval_hermite, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_hermite[0]), ('device', device, _FD_F_special_eval_hermite[1])))
 
-_F_special_eval_hermitenorm = _Function('special.eval_hermitenorm', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_eval_hermitenorm = (True, 'same_kind', None)
+_F_special_eval_hermitenorm = _Function('special.eval_hermitenorm', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_eval_hermitenorm = ('same_kind', None)
 
 
-def eval_hermitenorm(n, x, out=None, *, where=_FD_F_special_eval_hermitenorm[0], casting=_FD_F_special_eval_hermitenorm[1], device=_FD_F_special_eval_hermitenorm[2]):
+def eval_hermitenorm(n, x, out=None, *, where=None, casting=_FD_F_special_eval_hermitenorm[0], device=_FD_F_special_eval_hermitenorm[1]):
     """The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over
     the broadcast arguments (scipy.special.eval_hermitenorm). As eval_hermite. Example: eval_hermitenorm(3, 2.0) is
     2.0.
@@ -59661,8 +60075,9 @@ def eval_hermitenorm(n, x, out=None, *, where=_FD_F_special_eval_hermitenorm[0],
         Real argument, broadcast with n.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -59676,7 +60091,7 @@ def eval_hermitenorm(n, x, out=None, *, where=_FD_F_special_eval_hermitenorm[0],
         The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number
         does not widen it, as in NumPy 2), else float64. NaN for NaN.
     """
-    return _function_call(_F_special_eval_hermitenorm, (('n', n), ('x', x), ('out', out)), (('where', where, _FD_F_special_eval_hermitenorm[0]), ('casting', casting, _FD_F_special_eval_hermitenorm[1]), ('device', device, _FD_F_special_eval_hermitenorm[2])))
+    return _function_call(_F_special_eval_hermitenorm, (('n', n), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_eval_hermitenorm[0]), ('device', device, _FD_F_special_eval_hermitenorm[1])))
 
 _F_special_roots_jacobi = _Function('special.roots_jacobi', {}, omits=('mu',))
 _FD_F_special_roots_jacobi = (False, None)
@@ -59971,10 +60386,10 @@ def roots_legendre(n, mu=_FD_F_special_roots_legendre[0], *, device=_FD_F_specia
     return _function_call(_F_special_roots_legendre, (), (('n', n, _REQUIRED), ('mu', mu, _FD_F_special_roots_legendre[0]), ('device', device, _FD_F_special_roots_legendre[1])))
 
 _F_special_betainc = _Function('special.betainc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_betainc = (True, 'same_kind', None)
+_FD_F_special_betainc = ('same_kind', None)
 
 
-def betainc(a, b, x, out=None, *, where=_FD_F_special_betainc[0], casting=_FD_F_special_betainc[1], device=_FD_F_special_betainc[2]):
+def betainc(a, b, x, out=None, *, where=None, casting=_FD_F_special_betainc[0], device=_FD_F_special_betainc[1]):
     """Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of
     t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the
     broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits
@@ -59991,8 +60406,9 @@ def betainc(a, b, x, out=None, *, where=_FD_F_special_betainc[0], casting=_FD_F_
         Upper limit of integration, 0 <= x <= 1 (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60006,13 +60422,13 @@ def betainc(a, b, x, out=None, *, where=_FD_F_special_betainc[0], casting=_FD_F_
         I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen
         it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_betainc, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_betainc[0]), ('casting', casting, _FD_F_special_betainc[1]), ('device', device, _FD_F_special_betainc[2])))
+    return _function_call(_F_special_betainc, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_betainc[0]), ('device', device, _FD_F_special_betainc[1])))
 
 _F_special_betaincc = _Function('special.betaincc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_betaincc = (True, 'same_kind', None)
+_FD_F_special_betaincc = ('same_kind', None)
 
 
-def betaincc(a, b, x, out=None, *, where=_FD_F_special_betaincc[0], casting=_FD_F_special_betaincc[1], device=_FD_F_special_betaincc[2]):
+def betaincc(a, b, x, out=None, *, where=None, casting=_FD_F_special_betaincc[0], device=_FD_F_special_betaincc[1]):
     """Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed
     directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc.
     Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
@@ -60027,8 +60443,9 @@ def betaincc(a, b, x, out=None, *, where=_FD_F_special_betaincc[0], casting=_FD_
         Upper limit of integration, 0 <= x <= 1 (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60042,13 +60459,13 @@ def betaincc(a, b, x, out=None, *, where=_FD_F_special_betaincc[0], casting=_FD_
         1 - I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not
         widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_betaincc, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_betaincc[0]), ('casting', casting, _FD_F_special_betaincc[1]), ('device', device, _FD_F_special_betaincc[2])))
+    return _function_call(_F_special_betaincc, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_betaincc[0]), ('device', device, _FD_F_special_betaincc[1])))
 
 _F_special_betaincinv = _Function('special.betaincinv', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_betaincinv = (True, 'same_kind', None)
+_FD_F_special_betaincinv = ('same_kind', None)
 
 
-def betaincinv(a, b, y, out=None, *, where=_FD_F_special_betaincinv[0], casting=_FD_F_special_betaincinv[1], device=_FD_F_special_betaincinv[2]):
+def betaincinv(a, b, y, out=None, *, where=None, casting=_FD_F_special_betaincinv[0], device=_FD_F_special_betaincinv[1]):
     """Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y,
     elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside.
     Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.
@@ -60063,8 +60480,9 @@ def betaincinv(a, b, y, out=None, *, where=_FD_F_special_betaincinv[0], casting=
         The value of betainc to invert, 0 <= y <= 1 (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60078,13 +60496,13 @@ def betaincinv(a, b, y, out=None, *, where=_FD_F_special_betaincinv[0], casting=
         x with I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_betaincinv, (('a', a), ('b', b), ('y', y), ('out', out)), (('where', where, _FD_F_special_betaincinv[0]), ('casting', casting, _FD_F_special_betaincinv[1]), ('device', device, _FD_F_special_betaincinv[2])))
+    return _function_call(_F_special_betaincinv, (('a', a), ('b', b), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_betaincinv[0]), ('device', device, _FD_F_special_betaincinv[1])))
 
 _F_special_betainccinv = _Function('special.betainccinv', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_betainccinv = (True, 'same_kind', None)
+_FD_F_special_betainccinv = ('same_kind', None)
 
 
-def betainccinv(a, b, y, out=None, *, where=_FD_F_special_betainccinv[0], casting=_FD_F_special_betainccinv[1], device=_FD_F_special_betainccinv[2]):
+def betainccinv(a, b, y, out=None, *, where=None, casting=_FD_F_special_betainccinv[0], device=_FD_F_special_betainccinv[1]):
     """Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with
     betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits.
     Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
@@ -60099,8 +60517,9 @@ def betainccinv(a, b, y, out=None, *, where=_FD_F_special_betainccinv[0], castin
         The value of betaincc to invert, 0 <= y <= 1 (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60114,13 +60533,13 @@ def betainccinv(a, b, y, out=None, *, where=_FD_F_special_betainccinv[0], castin
         x with 1 - I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_betainccinv, (('a', a), ('b', b), ('y', y), ('out', out)), (('where', where, _FD_F_special_betainccinv[0]), ('casting', casting, _FD_F_special_betainccinv[1]), ('device', device, _FD_F_special_betainccinv[2])))
+    return _function_call(_F_special_betainccinv, (('a', a), ('b', b), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_betainccinv[0]), ('device', device, _FD_F_special_betainccinv[1])))
 
 _F_special_gammainc = _Function('special.gammainc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammainc = (True, 'same_kind', None)
+_FD_F_special_gammainc = ('same_kind', None)
 
 
-def gammainc(a, x, out=None, *, where=_FD_F_special_gammainc[0], casting=_FD_F_special_gammainc[1], device=_FD_F_special_gammainc[2]):
+def gammainc(a, x, out=None, *, where=None, casting=_FD_F_special_gammainc[0], device=_FD_F_special_gammainc[1]):
     """Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as
     scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at
     a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.
@@ -60133,8 +60552,9 @@ def gammainc(a, x, out=None, *, where=_FD_F_special_gammainc[0], casting=_FD_F_s
         Nonnegative argument (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60148,13 +60568,13 @@ def gammainc(a, x, out=None, *, where=_FD_F_special_gammainc[0], casting=_FD_F_s
         P(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen
         it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gammainc, (('a', a), ('x', x), ('out', out)), (('where', where, _FD_F_special_gammainc[0]), ('casting', casting, _FD_F_special_gammainc[1]), ('device', device, _FD_F_special_gammainc[2])))
+    return _function_call(_F_special_gammainc, (('a', a), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammainc[0]), ('device', device, _FD_F_special_gammainc[1])))
 
 _F_special_gammaincc = _Function('special.gammaincc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammaincc = (True, 'same_kind', None)
+_FD_F_special_gammaincc = ('same_kind', None)
 
 
-def gammaincc(a, x, out=None, *, where=_FD_F_special_gammaincc[0], casting=_FD_F_special_gammaincc[1], device=_FD_F_special_gammaincc[2]):
+def gammaincc(a, x, out=None, *, where=None, casting=_FD_F_special_gammaincc[0], device=_FD_F_special_gammaincc[1]):
     """Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly
     (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example:
     gammaincc(0.5, 0.4) is 0.37109336952269756.
@@ -60167,8 +60587,9 @@ def gammaincc(a, x, out=None, *, where=_FD_F_special_gammaincc[0], casting=_FD_F
         Nonnegative argument (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60182,13 +60603,13 @@ def gammaincc(a, x, out=None, *, where=_FD_F_special_gammaincc[0], casting=_FD_F
         Q(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen
         it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gammaincc, (('a', a), ('x', x), ('out', out)), (('where', where, _FD_F_special_gammaincc[0]), ('casting', casting, _FD_F_special_gammaincc[1]), ('device', device, _FD_F_special_gammaincc[2])))
+    return _function_call(_F_special_gammaincc, (('a', a), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammaincc[0]), ('device', device, _FD_F_special_gammaincc[1])))
 
 _F_special_gammaincinv = _Function('special.gammaincinv', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammaincinv = (True, 'same_kind', None)
+_FD_F_special_gammaincinv = ('same_kind', None)
 
 
-def gammaincinv(a, y, out=None, *, where=_FD_F_special_gammaincinv[0], casting=_FD_F_special_gammaincinv[1], device=_FD_F_special_gammaincinv[2]):
+def gammaincinv(a, y, out=None, *, where=None, casting=_FD_F_special_gammaincinv[0], device=_FD_F_special_gammaincinv[1]):
     """Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x)
     = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside.
     Example: gammaincinv(0.5, 0.5) is 0.22746821.
@@ -60201,8 +60622,9 @@ def gammaincinv(a, y, out=None, *, where=_FD_F_special_gammaincinv[0], casting=_
         Argument between 0 and 1, inclusive (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60216,13 +60638,13 @@ def gammaincinv(a, y, out=None, *, where=_FD_F_special_gammaincinv[0], casting=_
         x with P(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does
         not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gammaincinv, (('a', a), ('y', y), ('out', out)), (('where', where, _FD_F_special_gammaincinv[0]), ('casting', casting, _FD_F_special_gammaincinv[1]), ('device', device, _FD_F_special_gammaincinv[2])))
+    return _function_call(_F_special_gammaincinv, (('a', a), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammaincinv[0]), ('device', device, _FD_F_special_gammaincinv[1])))
 
 _F_special_gammainccinv = _Function('special.gammainccinv', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gammainccinv = (True, 'same_kind', None)
+_FD_F_special_gammainccinv = ('same_kind', None)
 
 
-def gammainccinv(a, y, out=None, *, where=_FD_F_special_gammainccinv[0], casting=_FD_F_special_gammainccinv[1], device=_FD_F_special_gammainccinv[2]):
+def gammainccinv(a, y, out=None, *, where=None, casting=_FD_F_special_gammainccinv[0], device=_FD_F_special_gammainccinv[1]):
     """Inverse of the regularized upper incomplete gamma function, as scipy.special.gammainccinv: x with gammaincc(a,
     x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example:
     gammainccinv(0.5, 0.1) is 1.35277173.
@@ -60235,8 +60657,9 @@ def gammainccinv(a, y, out=None, *, where=_FD_F_special_gammainccinv[0], casting
         Argument between 0 and 1, inclusive (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60250,13 +60673,13 @@ def gammainccinv(a, y, out=None, *, where=_FD_F_special_gammainccinv[0], casting
         x with Q(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does
         not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gammainccinv, (('a', a), ('y', y), ('out', out)), (('where', where, _FD_F_special_gammainccinv[0]), ('casting', casting, _FD_F_special_gammainccinv[1]), ('device', device, _FD_F_special_gammainccinv[2])))
+    return _function_call(_F_special_gammainccinv, (('a', a), ('y', y), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gammainccinv[0]), ('device', device, _FD_F_special_gammainccinv[1])))
 
 _F_special_stdtr = _Function('special.stdtr', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_stdtr = (True, 'same_kind', None)
+_FD_F_special_stdtr = ('same_kind', None)
 
 
-def stdtr(df, t, out=None, *, where=_FD_F_special_stdtr[0], casting=_FD_F_special_stdtr[1], device=_FD_F_special_stdtr[2]):
+def stdtr(df, t, out=None, *, where=None, casting=_FD_F_special_stdtr[0], device=_FD_F_special_stdtr[1]):
     """Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of
     the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an
     infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
@@ -60269,8 +60692,9 @@ def stdtr(df, t, out=None, *, where=_FD_F_special_stdtr[0], casting=_FD_F_specia
         Upper bound of the integral (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60284,13 +60708,13 @@ def stdtr(df, t, out=None, *, where=_FD_F_special_stdtr[0], casting=_FD_F_specia
         The Student t CDF at t, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_stdtr, (('df', df), ('t', t), ('out', out)), (('where', where, _FD_F_special_stdtr[0]), ('casting', casting, _FD_F_special_stdtr[1]), ('device', device, _FD_F_special_stdtr[2])))
+    return _function_call(_F_special_stdtr, (('df', df), ('t', t), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_stdtr[0]), ('device', device, _FD_F_special_stdtr[1])))
 
 _F_special_stdtrit = _Function('special.stdtrit', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_stdtrit = (True, 'same_kind', None)
+_FD_F_special_stdtrit = ('same_kind', None)
 
 
-def stdtrit(df, p, out=None, *, where=_FD_F_special_stdtrit[0], casting=_FD_F_special_stdtrit[1], device=_FD_F_special_stdtrit[2]):
+def stdtrit(df, p, out=None, *, where=None, casting=_FD_F_special_stdtrit[0], device=_FD_F_special_stdtrit[1]):
     """The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t with stdtr(df, t) = p (-inf at p =
     0, +inf at p = 1), elementwise over the broadcast of df and p. Example: stdtrit(3, stdtr(3, 1)) is 1.
 
@@ -60302,8 +60726,9 @@ def stdtrit(df, p, out=None, *, where=_FD_F_special_stdtrit[0], casting=_FD_F_sp
         Probability (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60317,13 +60742,13 @@ def stdtrit(df, p, out=None, *, where=_FD_F_special_stdtrit[0], casting=_FD_F_sp
         t with stdtr(df, t) = p, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_stdtrit, (('df', df), ('p', p), ('out', out)), (('where', where, _FD_F_special_stdtrit[0]), ('casting', casting, _FD_F_special_stdtrit[1]), ('device', device, _FD_F_special_stdtrit[2])))
+    return _function_call(_F_special_stdtrit, (('df', df), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_stdtrit[0]), ('device', device, _FD_F_special_stdtrit[1])))
 
 _F_special_chdtr = _Function('special.chdtr', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chdtr = (True, 'same_kind', None)
+_FD_F_special_chdtr = ('same_kind', None)
 
 
-def chdtr(v, x, out=None, *, where=_FD_F_special_chdtr[0], casting=_FD_F_special_chdtr[1], device=_FD_F_special_chdtr[2]):
+def chdtr(v, x, out=None, *, where=None, casting=_FD_F_special_chdtr[0], device=_FD_F_special_chdtr[1]):
     """Chi square cumulative distribution function, as scipy.special.chdtr: the area under the left tail (0 to x) of
     the chi-square density with v degrees of freedom, gammainc(v / 2, x / 2), elementwise over the broadcast of v
     and x. Example: chdtr(1, 1) is 0.68268949.
@@ -60336,8 +60761,9 @@ def chdtr(v, x, out=None, *, where=_FD_F_special_chdtr[0], casting=_FD_F_special
         Upper bound of the integral (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60351,13 +60777,13 @@ def chdtr(v, x, out=None, *, where=_FD_F_special_chdtr[0], casting=_FD_F_special
         The chi-square CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_chdtr, (('v', v), ('x', x), ('out', out)), (('where', where, _FD_F_special_chdtr[0]), ('casting', casting, _FD_F_special_chdtr[1]), ('device', device, _FD_F_special_chdtr[2])))
+    return _function_call(_F_special_chdtr, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chdtr[0]), ('device', device, _FD_F_special_chdtr[1])))
 
 _F_special_chdtrc = _Function('special.chdtrc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chdtrc = (True, 'same_kind', None)
+_FD_F_special_chdtrc = ('same_kind', None)
 
 
-def chdtrc(v, x, out=None, *, where=_FD_F_special_chdtrc[0], casting=_FD_F_special_chdtrc[1], device=_FD_F_special_chdtrc[2]):
+def chdtrc(v, x, out=None, *, where=None, casting=_FD_F_special_chdtrc[0], device=_FD_F_special_chdtrc[1]):
     """Chi square survival function, as scipy.special.chdtrc: the area under the right tail (x to inf) of the
     chi-square density with v degrees of freedom, gammaincc(v / 2, x / 2), computed directly. Example: chdtrc(1, 1)
     is 0.31731051.
@@ -60370,8 +60796,9 @@ def chdtrc(v, x, out=None, *, where=_FD_F_special_chdtrc[0], casting=_FD_F_speci
         Lower bound of the integral (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60385,13 +60812,13 @@ def chdtrc(v, x, out=None, *, where=_FD_F_special_chdtrc[0], casting=_FD_F_speci
         The chi-square survival function at x, of the broadcast shape; float32 when every array input is float32 (a
         Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_chdtrc, (('v', v), ('x', x), ('out', out)), (('where', where, _FD_F_special_chdtrc[0]), ('casting', casting, _FD_F_special_chdtrc[1]), ('device', device, _FD_F_special_chdtrc[2])))
+    return _function_call(_F_special_chdtrc, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chdtrc[0]), ('device', device, _FD_F_special_chdtrc[1])))
 
 _F_special_chdtri = _Function('special.chdtri', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_chdtri = (True, 'same_kind', None)
+_FD_F_special_chdtri = ('same_kind', None)
 
 
-def chdtri(v, p, out=None, *, where=_FD_F_special_chdtri[0], casting=_FD_F_special_chdtri[1], device=_FD_F_special_chdtri[2]):
+def chdtri(v, p, out=None, *, where=None, casting=_FD_F_special_chdtri[0], device=_FD_F_special_chdtri[1]):
     """Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p),
     elementwise over the broadcast of v and p. Example: chdtri(2, 0.5) is 2 log 2 = 1.3862943611198906.
 
@@ -60403,8 +60830,9 @@ def chdtri(v, p, out=None, *, where=_FD_F_special_chdtri[0], casting=_FD_F_speci
         Probability (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60418,13 +60846,13 @@ def chdtri(v, p, out=None, *, where=_FD_F_special_chdtri[0], casting=_FD_F_speci
         x with chdtrc(v, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python number
         does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_chdtri, (('v', v), ('p', p), ('out', out)), (('where', where, _FD_F_special_chdtri[0]), ('casting', casting, _FD_F_special_chdtri[1]), ('device', device, _FD_F_special_chdtri[2])))
+    return _function_call(_F_special_chdtri, (('v', v), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_chdtri[0]), ('device', device, _FD_F_special_chdtri[1])))
 
 _F_special_fdtr = _Function('special.fdtr', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_fdtr = (True, 'same_kind', None)
+_FD_F_special_fdtr = ('same_kind', None)
 
 
-def fdtr(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtr[0], casting=_FD_F_special_fdtr[1], device=_FD_F_special_fdtr[2]):
+def fdtr(dfn, dfd, x, out=None, *, where=None, casting=_FD_F_special_fdtr[0], device=_FD_F_special_fdtr[1]):
     """F cumulative distribution function, as scipy.special.fdtr: the CDF of the F distribution with dfn and dfd
     degrees of freedom at x, betainc(dfn / 2, dfd / 2, dfn x / (dfd + dfn x)) with the complement formed directly,
     elementwise over the broadcast of dfn, dfd and x. Example: fdtr(1, 2, 1) is 0.5773502691896258.
@@ -60439,8 +60867,9 @@ def fdtr(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtr[0], casting=_FD_F_sp
         Argument (nonnegative float, array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60454,13 +60883,13 @@ def fdtr(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtr[0], casting=_FD_F_sp
         The F CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not
         widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_fdtr, (('dfn', dfn), ('dfd', dfd), ('x', x), ('out', out)), (('where', where, _FD_F_special_fdtr[0]), ('casting', casting, _FD_F_special_fdtr[1]), ('device', device, _FD_F_special_fdtr[2])))
+    return _function_call(_F_special_fdtr, (('dfn', dfn), ('dfd', dfd), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_fdtr[0]), ('device', device, _FD_F_special_fdtr[1])))
 
 _F_special_fdtrc = _Function('special.fdtrc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_fdtrc = (True, 'same_kind', None)
+_FD_F_special_fdtrc = ('same_kind', None)
 
 
-def fdtrc(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtrc[0], casting=_FD_F_special_fdtrc[1], device=_FD_F_special_fdtrc[2]):
+def fdtrc(dfn, dfd, x, out=None, *, where=None, casting=_FD_F_special_fdtrc[0], device=_FD_F_special_fdtrc[1]):
     """F survival function, as scipy.special.fdtrc: the complemented F distribution function (the integral of the
     density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn,
     dfd and x. Example: fdtrc(1, 2, 1) is 0.42264973081037427.
@@ -60475,8 +60904,9 @@ def fdtrc(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtrc[0], casting=_FD_F_
         Argument (nonnegative float, array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60490,13 +60920,13 @@ def fdtrc(dfn, dfd, x, out=None, *, where=_FD_F_special_fdtrc[0], casting=_FD_F_
         The F survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python
         number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_fdtrc, (('dfn', dfn), ('dfd', dfd), ('x', x), ('out', out)), (('where', where, _FD_F_special_fdtrc[0]), ('casting', casting, _FD_F_special_fdtrc[1]), ('device', device, _FD_F_special_fdtrc[2])))
+    return _function_call(_F_special_fdtrc, (('dfn', dfn), ('dfd', dfd), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_fdtrc[0]), ('device', device, _FD_F_special_fdtrc[1])))
 
 _F_special_fdtri = _Function('special.fdtri', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_fdtri = (True, 'same_kind', None)
+_FD_F_special_fdtri = ('same_kind', None)
 
 
-def fdtri(dfn, dfd, p, out=None, *, where=_FD_F_special_fdtri[0], casting=_FD_F_special_fdtri[1], device=_FD_F_special_fdtri[2]):
+def fdtri(dfn, dfd, p, out=None, *, where=None, casting=_FD_F_special_fdtri[0], device=_FD_F_special_fdtri[1]):
     """The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf
     at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) =
     sqrt(x / (x + 2))).
@@ -60511,8 +60941,9 @@ def fdtri(dfn, dfd, p, out=None, *, where=_FD_F_special_fdtri[0], casting=_FD_F_
         Cumulative probability, in [0, 1] (array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60526,13 +60957,13 @@ def fdtri(dfn, dfd, p, out=None, *, where=_FD_F_special_fdtri[0], casting=_FD_F_
         x with fdtr(dfn, dfd, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python
         number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_fdtri, (('dfn', dfn), ('dfd', dfd), ('p', p), ('out', out)), (('where', where, _FD_F_special_fdtri[0]), ('casting', casting, _FD_F_special_fdtri[1]), ('device', device, _FD_F_special_fdtri[2])))
+    return _function_call(_F_special_fdtri, (('dfn', dfn), ('dfd', dfd), ('p', p), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_fdtri[0]), ('device', device, _FD_F_special_fdtri[1])))
 
 _F_special_gdtr = _Function('special.gdtr', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gdtr = (True, 'same_kind', None)
+_FD_F_special_gdtr = ('same_kind', None)
 
 
-def gdtr(a, b, x, out=None, *, where=_FD_F_special_gdtr[0], casting=_FD_F_special_gdtr[1], device=_FD_F_special_gdtr[2]):
+def gdtr(a, b, x, out=None, *, where=None, casting=_FD_F_special_gdtr[0], device=_FD_F_special_gdtr[1]):
     """Gamma distribution cumulative distribution function, as scipy.special.gdtr: the integral from 0 to x of the
     gamma density with rate a and shape b, gammainc(b, a x), elementwise over the broadcast of a, b and x. Example:
     gdtr(1, 2, 5) is 0.9595723180054873.
@@ -60547,8 +60978,9 @@ def gdtr(a, b, x, out=None, *, where=_FD_F_special_gdtr[0], casting=_FD_F_specia
         The quantile (upper limit of integration; array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60562,13 +60994,13 @@ def gdtr(a, b, x, out=None, *, where=_FD_F_special_gdtr[0], casting=_FD_F_specia
         The gamma CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does
         not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gdtr, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtr[0]), ('casting', casting, _FD_F_special_gdtr[1]), ('device', device, _FD_F_special_gdtr[2])))
+    return _function_call(_F_special_gdtr, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gdtr[0]), ('device', device, _FD_F_special_gdtr[1])))
 
 _F_special_gdtrc = _Function('special.gdtrc', {}, fn_forms={'inplace': ('out',)})
-_FD_F_special_gdtrc = (True, 'same_kind', None)
+_FD_F_special_gdtrc = ('same_kind', None)
 
 
-def gdtrc(a, b, x, out=None, *, where=_FD_F_special_gdtrc[0], casting=_FD_F_special_gdtrc[1], device=_FD_F_special_gdtrc[2]):
+def gdtrc(a, b, x, out=None, *, where=None, casting=_FD_F_special_gdtrc[0], device=_FD_F_special_gdtrc[1]):
     """Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density
     with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2,
     5) is 0.04042768199451279.
@@ -60583,8 +61015,9 @@ def gdtrc(a, b, x, out=None, *, where=_FD_F_special_gdtrc[0], casting=_FD_F_spec
         The quantile (lower limit of integration; array_like).
     out : array (F64/F32), optional
         Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-    where : bool, default=True
-        NumPy's ufunc mask; only True (every element computed).
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule; only 'same_kind'.
     device : str or None, default=None
@@ -60598,7 +61031,7 @@ def gdtrc(a, b, x, out=None, *, where=_FD_F_special_gdtrc[0], casting=_FD_F_spec
         The gamma survival function at x, of the broadcast shape; float32 when every array input is float32 (a
         Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     """
-    return _function_call(_F_special_gdtrc, (('a', a), ('b', b), ('x', x), ('out', out)), (('where', where, _FD_F_special_gdtrc[0]), ('casting', casting, _FD_F_special_gdtrc[1]), ('device', device, _FD_F_special_gdtrc[2])))
+    return _function_call(_F_special_gdtrc, (('a', a), ('b', b), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_gdtrc[0]), ('device', device, _FD_F_special_gdtrc[1])))
 
 _F_special_stirling2 = _Function('special.stirling2', {})
 _FD_F_special_stirling2 = (False, None)
@@ -60632,11 +61065,11 @@ def stirling2(N, K, *, exact=_FD_F_special_stirling2[0], device=_FD_F_special_st
     """
     return _function_call(_F_special_stirling2, (('N', N), ('K', K)), (('exact', exact, _FD_F_special_stirling2[0]), ('device', device, _FD_F_special_stirling2[1])))
 
-_F_special_mathieu_a = _Function('special.mathieu_a', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_mathieu_a = (True, 'same_kind', None)
+_F_special_mathieu_a = _Function('special.mathieu_a', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_a = ('same_kind', None)
 
 
-def mathieu_a(m, q, out=None, *, where=_FD_F_special_mathieu_a[0], casting=_FD_F_special_mathieu_a[1], device=_FD_F_special_mathieu_a[2]):
+def mathieu_a(m, q, out=None, *, where=None, casting=_FD_F_special_mathieu_a[0], device=_FD_F_special_mathieu_a[1]):
     """The characteristic value a_m(q) of the even Mathieu function ce_m, element by element over the broadcast
     arguments (scipy.special.mathieu_a), of a whole m >= 0 (NaN for another) and any real q. About 1e-15 times the
     larger of m^2 and |q|. Example: mathieu_a(0, 5.0) is -5.800046.
@@ -60649,8 +61082,9 @@ def mathieu_a(m, q, out=None, *, where=_FD_F_special_mathieu_a[0], casting=_FD_F
         The parameter, real, broadcast with m.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60664,13 +61098,13 @@ def mathieu_a(m, q, out=None, *, where=_FD_F_special_mathieu_a[0], casting=_FD_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN.
     """
-    return _function_call(_F_special_mathieu_a, (('m', m), ('q', q), ('out', out)), (('where', where, _FD_F_special_mathieu_a[0]), ('casting', casting, _FD_F_special_mathieu_a[1]), ('device', device, _FD_F_special_mathieu_a[2])))
+    return _function_call(_F_special_mathieu_a, (('m', m), ('q', q), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_a[0]), ('device', device, _FD_F_special_mathieu_a[1])))
 
-_F_special_mathieu_b = _Function('special.mathieu_b', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_mathieu_b = (True, 'same_kind', None)
+_F_special_mathieu_b = _Function('special.mathieu_b', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_b = ('same_kind', None)
 
 
-def mathieu_b(m, q, out=None, *, where=_FD_F_special_mathieu_b[0], casting=_FD_F_special_mathieu_b[1], device=_FD_F_special_mathieu_b[2]):
+def mathieu_b(m, q, out=None, *, where=None, casting=_FD_F_special_mathieu_b[0], device=_FD_F_special_mathieu_b[1]):
     """The characteristic value b_m(q) of the odd Mathieu function se_m, element by element over the broadcast
     arguments (scipy.special.mathieu_b), of a whole m >= 1 (NaN for another) and any real q. As mathieu_a. Example:
     mathieu_b(1, 5.0) is -5.7900806.
@@ -60683,8 +61117,9 @@ def mathieu_b(m, q, out=None, *, where=_FD_F_special_mathieu_b[0], casting=_FD_F
         The parameter, real, broadcast with m.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60698,13 +61133,13 @@ def mathieu_b(m, q, out=None, *, where=_FD_F_special_mathieu_b[0], casting=_FD_F
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN.
     """
-    return _function_call(_F_special_mathieu_b, (('m', m), ('q', q), ('out', out)), (('where', where, _FD_F_special_mathieu_b[0]), ('casting', casting, _FD_F_special_mathieu_b[1]), ('device', device, _FD_F_special_mathieu_b[2])))
+    return _function_call(_F_special_mathieu_b, (('m', m), ('q', q), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_b[0]), ('device', device, _FD_F_special_mathieu_b[1])))
 
-_F_special_mathieu_cem = _Function('special.mathieu_cem', {'where': 'bool|array'})
-_FD_F_special_mathieu_cem = (None, True, 'same_kind', None)
+_F_special_mathieu_cem = _Function('special.mathieu_cem', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_cem = ('same_kind', None)
 
 
-def mathieu_cem(m, q, x, out=_FD_F_special_mathieu_cem[0], *, where=_FD_F_special_mathieu_cem[1], casting=_FD_F_special_mathieu_cem[2], device=_FD_F_special_mathieu_cem[3]):
+def mathieu_cem(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_cem[0], device=_FD_F_special_mathieu_cem[1]):
     """The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an x in degrees, element by
     element over the broadcast arguments, two arrays (scipy.special.mathieu_cem). Normalized so that the integral of
     its square over a period is pi, and positive at 0. NaN for an m that is no whole number >= 0. Example:
@@ -60718,10 +61153,12 @@ def mathieu_cem(m, q, x, out=_FD_F_special_mathieu_cem[0], *, where=_FD_F_specia
         The parameter, real, broadcast with m.
     x : array (F32/F64)
         The angle in degrees, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60730,19 +61167,19 @@ def mathieu_cem(m, q, x, out=_FD_F_special_mathieu_cem[0], *, where=_FD_F_specia
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_cem, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_cem[0]), ('where', where, _FD_F_special_mathieu_cem[1]), ('casting', casting, _FD_F_special_mathieu_cem[2]), ('device', device, _FD_F_special_mathieu_cem[3])))
+    return _function_call(_F_special_mathieu_cem, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_cem[0]), ('device', device, _FD_F_special_mathieu_cem[1])))
 
-_F_special_mathieu_sem = _Function('special.mathieu_sem', {'where': 'bool|array'})
-_FD_F_special_mathieu_sem = (None, True, 'same_kind', None)
+_F_special_mathieu_sem = _Function('special.mathieu_sem', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_mathieu_sem = ('same_kind', None)
 
 
-def mathieu_sem(m, q, x, out=_FD_F_special_mathieu_sem[0], *, where=_FD_F_special_mathieu_sem[1], casting=_FD_F_special_mathieu_sem[2], device=_FD_F_special_mathieu_sem[3]):
+def mathieu_sem(m, q, x, *out, where=None, casting=_FD_F_special_mathieu_sem[0], device=_FD_F_special_mathieu_sem[1]):
     """The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element
     over the broadcast arguments, two arrays (scipy.special.mathieu_sem); its slope at 0 is positive. NaN for an m
     that is no whole number >= 1. As mathieu_cem.
@@ -60755,10 +61192,12 @@ def mathieu_sem(m, q, x, out=_FD_F_special_mathieu_sem[0], *, where=_FD_F_specia
         The parameter, real, broadcast with m.
     x : array (F32/F64)
         The angle in degrees, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60767,19 +61206,19 @@ def mathieu_sem(m, q, x, out=_FD_F_special_mathieu_sem[0], *, where=_FD_F_specia
 
     Returns
     -------
-    a tuple of its outputs (y, yp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     y : entry
         The function, float32 when every array argument is float32, else float64.
     yp : entry
         Its derivative, as y.
     """
-    return _function_call(_F_special_mathieu_sem, (('m', m), ('q', q), ('x', x)), (('out', out, _FD_F_special_mathieu_sem[0]), ('where', where, _FD_F_special_mathieu_sem[1]), ('casting', casting, _FD_F_special_mathieu_sem[2]), ('device', device, _FD_F_special_mathieu_sem[3])))
+    return _function_call(_F_special_mathieu_sem, (('m', m), ('q', q), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_mathieu_sem[0]), ('device', device, _FD_F_special_mathieu_sem[1])))
 
-_F_special_pro_cv = _Function('special.pro_cv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_pro_cv = (True, 'same_kind', None)
+_F_special_pro_cv = _Function('special.pro_cv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_cv = ('same_kind', None)
 
 
-def pro_cv(m, n, c, out=None, *, where=_FD_F_special_pro_cv[0], casting=_FD_F_special_pro_cv[1], device=_FD_F_special_pro_cv[2]):
+def pro_cv(m, n, c, out=None, *, where=None, casting=_FD_F_special_pro_cv[0], device=_FD_F_special_pro_cv[1]):
     """The characteristic value of the prolate spheroidal wave functions of order m and degree n, element by element
     over the broadcast arguments (scipy.special.pro_cv): n (n + 1) at c = 0. NaN unless 0 <= m <= n <= 1000 are
     whole and |c| <= 1000. Example: pro_cv(0, 0, 1.0) is 0.31900005515.
@@ -60794,8 +61233,9 @@ def pro_cv(m, n, c, out=None, *, where=_FD_F_special_pro_cv[0], casting=_FD_F_sp
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60809,13 +61249,13 @@ def pro_cv(m, n, c, out=None, *, where=_FD_F_special_pro_cv[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN.
     """
-    return _function_call(_F_special_pro_cv, (('m', m), ('n', n), ('c', c), ('out', out)), (('where', where, _FD_F_special_pro_cv[0]), ('casting', casting, _FD_F_special_pro_cv[1]), ('device', device, _FD_F_special_pro_cv[2])))
+    return _function_call(_F_special_pro_cv, (('m', m), ('n', n), ('c', c), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_cv[0]), ('device', device, _FD_F_special_pro_cv[1])))
 
-_F_special_obl_cv = _Function('special.obl_cv', {'where': 'bool|array'}, fn_forms={'inplace': ('out',)})
-_FD_F_special_obl_cv = (True, 'same_kind', None)
+_F_special_obl_cv = _Function('special.obl_cv', {}, fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_cv = ('same_kind', None)
 
 
-def obl_cv(m, n, c, out=None, *, where=_FD_F_special_obl_cv[0], casting=_FD_F_special_obl_cv[1], device=_FD_F_special_obl_cv[2]):
+def obl_cv(m, n, c, out=None, *, where=None, casting=_FD_F_special_obl_cv[0], device=_FD_F_special_obl_cv[1]):
     """The characteristic value of the oblate spheroidal wave functions of order m and degree n, element by element
     over the broadcast arguments (scipy.special.obl_cv). As pro_cv. Example: obl_cv(0, 0, 1.0) is -0.348602399.
 
@@ -60829,8 +61269,9 @@ def obl_cv(m, n, c, out=None, *, where=_FD_F_special_obl_cv[0], casting=_FD_F_sp
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     out : array (F32/F64), optional
         Optional destination of the result's shape and dtype, written in place; the call then returns it.
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60844,13 +61285,13 @@ def obl_cv(m, n, c, out=None, *, where=_FD_F_special_obl_cv[0], casting=_FD_F_sp
         The value of every broadcast element: float32 when every array argument is float32 (a Python number does not
         widen it, as in NumPy 2), else float64. May hold NaN.
     """
-    return _function_call(_F_special_obl_cv, (('m', m), ('n', n), ('c', c), ('out', out)), (('where', where, _FD_F_special_obl_cv[0]), ('casting', casting, _FD_F_special_obl_cv[1]), ('device', device, _FD_F_special_obl_cv[2])))
+    return _function_call(_F_special_obl_cv, (('m', m), ('n', n), ('c', c), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_cv[0]), ('device', device, _FD_F_special_obl_cv[1])))
 
-_F_special_pro_ang1 = _Function('special.pro_ang1', {'where': 'bool|array'})
-_FD_F_special_pro_ang1 = (None, True, 'same_kind', None)
+_F_special_pro_ang1 = _Function('special.pro_ang1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_ang1 = ('same_kind', None)
 
 
-def pro_ang1(m, n, c, x, out=_FD_F_special_pro_ang1[0], *, where=_FD_F_special_pro_ang1[1], casting=_FD_F_special_pro_ang1[2], device=_FD_F_special_pro_ang1[3]):
+def pro_ang1(m, n, c, x, *out, where=None, casting=_FD_F_special_pro_ang1[0], device=_FD_F_special_pro_ang1[1]):
     """The prolate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere),
     element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1), in Flammer's
     normalization: at 0 the function (or its slope, for an odd n - m) is the associated Legendre function's, without
@@ -60866,10 +61307,12 @@ def pro_ang1(m, n, c, x, out=_FD_F_special_pro_ang1[0], *, where=_FD_F_special_p
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     x : array (F32/F64)
         Real argument, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60878,19 +61321,19 @@ def pro_ang1(m, n, c, x, out=_FD_F_special_pro_ang1[0], *, where=_FD_F_special_p
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_ang1, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_pro_ang1[0]), ('where', where, _FD_F_special_pro_ang1[1]), ('casting', casting, _FD_F_special_pro_ang1[2]), ('device', device, _FD_F_special_pro_ang1[3])))
+    return _function_call(_F_special_pro_ang1, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_ang1[0]), ('device', device, _FD_F_special_pro_ang1[1])))
 
-_F_special_obl_ang1 = _Function('special.obl_ang1', {'where': 'bool|array'})
-_FD_F_special_obl_ang1 = (None, True, 'same_kind', None)
+_F_special_obl_ang1 = _Function('special.obl_ang1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_ang1 = ('same_kind', None)
 
 
-def obl_ang1(m, n, c, x, out=_FD_F_special_obl_ang1[0], *, where=_FD_F_special_obl_ang1[1], casting=_FD_F_special_obl_ang1[2], device=_FD_F_special_obl_ang1[3]):
+def obl_ang1(m, n, c, x, *out, where=None, casting=_FD_F_special_obl_ang1[0], device=_FD_F_special_obl_ang1[1]):
     """The oblate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere),
     element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1). As pro_ang1; for a large c
     the function is small at 0, where it is normalized, and digits fall with its size there.
@@ -60905,10 +61348,12 @@ def obl_ang1(m, n, c, x, out=_FD_F_special_obl_ang1[0], *, where=_FD_F_special_o
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     x : array (F32/F64)
         Real argument, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60917,19 +61362,19 @@ def obl_ang1(m, n, c, x, out=_FD_F_special_obl_ang1[0], *, where=_FD_F_special_o
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_ang1, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_obl_ang1[0]), ('where', where, _FD_F_special_obl_ang1[1]), ('casting', casting, _FD_F_special_obl_ang1[2]), ('device', device, _FD_F_special_obl_ang1[3])))
+    return _function_call(_F_special_obl_ang1, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_ang1[0]), ('device', device, _FD_F_special_obl_ang1[1])))
 
-_F_special_pro_rad1 = _Function('special.pro_rad1', {'where': 'bool|array'})
-_FD_F_special_pro_rad1 = (None, True, 'same_kind', None)
+_F_special_pro_rad1 = _Function('special.pro_rad1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pro_rad1 = ('same_kind', None)
 
 
-def pro_rad1(m, n, c, x, out=_FD_F_special_pro_rad1[0], *, where=_FD_F_special_pro_rad1[1], casting=_FD_F_special_pro_rad1[2], device=_FD_F_special_pro_rad1[3]):
+def pro_rad1(m, n, c, x, *out, where=None, casting=_FD_F_special_pro_rad1[0], device=_FD_F_special_pro_rad1[1]):
     """The prolate spheroidal radial function of the first kind and its derivative, of x > 1 (NaN elsewhere), element
     by element over the broadcast arguments, two arrays (scipy.special.pro_rad1). m, n and c as pro_cv. Example:
     pro_rad1(0, 0, 1.0, 2.0)[0] is 0.5322604.
@@ -60944,10 +61389,12 @@ def pro_rad1(m, n, c, x, out=_FD_F_special_pro_rad1[0], *, where=_FD_F_special_p
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     x : array (F32/F64)
         Real argument, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60956,19 +61403,19 @@ def pro_rad1(m, n, c, x, out=_FD_F_special_pro_rad1[0], *, where=_FD_F_special_p
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_pro_rad1, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_pro_rad1[0]), ('where', where, _FD_F_special_pro_rad1[1]), ('casting', casting, _FD_F_special_pro_rad1[2]), ('device', device, _FD_F_special_pro_rad1[3])))
+    return _function_call(_F_special_pro_rad1, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pro_rad1[0]), ('device', device, _FD_F_special_pro_rad1[1])))
 
-_F_special_obl_rad1 = _Function('special.obl_rad1', {'where': 'bool|array'})
-_FD_F_special_obl_rad1 = (None, True, 'same_kind', None)
+_F_special_obl_rad1 = _Function('special.obl_rad1', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_obl_rad1 = ('same_kind', None)
 
 
-def obl_rad1(m, n, c, x, out=_FD_F_special_obl_rad1[0], *, where=_FD_F_special_obl_rad1[1], casting=_FD_F_special_obl_rad1[2], device=_FD_F_special_obl_rad1[3]):
+def obl_rad1(m, n, c, x, *out, where=None, casting=_FD_F_special_obl_rad1[0], device=_FD_F_special_obl_rad1[1]):
     """The oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by
     element over the broadcast arguments, two arrays (scipy.special.obl_rad1). m, n and c as pro_cv. Example:
     obl_rad1(0, 0, 1.0, 0.0) is (0.895646985, 0.0).
@@ -60983,10 +61430,12 @@ def obl_rad1(m, n, c, x, out=_FD_F_special_obl_rad1[0], *, where=_FD_F_special_o
         The spheroidal parameter, at most 1000 in size, broadcast with m.
     x : array (F32/F64)
         Real argument, broadcast with m.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -60995,19 +61444,19 @@ def obl_rad1(m, n, c, x, out=_FD_F_special_obl_rad1[0], *, where=_FD_F_special_o
 
     Returns
     -------
-    a tuple of its outputs (s, sp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     s : entry
         The function, float32 when every array argument is float32, else float64.
     sp : entry
         Its derivative, as s.
     """
-    return _function_call(_F_special_obl_rad1, (('m', m), ('n', n), ('c', c), ('x', x)), (('out', out, _FD_F_special_obl_rad1[0]), ('where', where, _FD_F_special_obl_rad1[1]), ('casting', casting, _FD_F_special_obl_rad1[2]), ('device', device, _FD_F_special_obl_rad1[3])))
+    return _function_call(_F_special_obl_rad1, (('m', m), ('n', n), ('c', c), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_obl_rad1[0]), ('device', device, _FD_F_special_obl_rad1[1])))
 
-_F_special_pbdv = _Function('special.pbdv', {'where': 'bool|array'})
-_FD_F_special_pbdv = (None, True, 'same_kind', None)
+_F_special_pbdv = _Function('special.pbdv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pbdv = ('same_kind', None)
 
 
-def pbdv(v, x, out=_FD_F_special_pbdv[0], *, where=_FD_F_special_pbdv[1], casting=_FD_F_special_pbdv[2], device=_FD_F_special_pbdv[3]):
+def pbdv(v, x, *out, where=None, casting=_FD_F_special_pbdv[0], device=_FD_F_special_pbdv[1]):
     """The parabolic cylinder function D_v(x) and its derivative, element by element over the broadcast arguments, two
     arrays (scipy.special.pbdv). About 1e-13 relative away from its zeros for moderate v. Example: pbdv(1.0, 1.0) is
     (exp(-1/4), exp(-1/4) / 2).
@@ -61018,10 +61467,12 @@ def pbdv(v, x, out=_FD_F_special_pbdv[0], *, where=_FD_F_special_pbdv[1], castin
         The order, any real number, an array of any rank or a number.
     x : array (F32/F64)
         Real argument, broadcast with v.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -61030,19 +61481,19 @@ def pbdv(v, x, out=_FD_F_special_pbdv[0], *, where=_FD_F_special_pbdv[1], castin
 
     Returns
     -------
-    a tuple of its outputs (d, dp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     d : entry
         The function, float32 when every array argument is float32, else float64.
     dp : entry
         Its derivative, as d.
     """
-    return _function_call(_F_special_pbdv, (('v', v), ('x', x)), (('out', out, _FD_F_special_pbdv[0]), ('where', where, _FD_F_special_pbdv[1]), ('casting', casting, _FD_F_special_pbdv[2]), ('device', device, _FD_F_special_pbdv[3])))
+    return _function_call(_F_special_pbdv, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pbdv[0]), ('device', device, _FD_F_special_pbdv[1])))
 
-_F_special_pbvv = _Function('special.pbvv', {'where': 'bool|array'})
-_FD_F_special_pbvv = (None, True, 'same_kind', None)
+_F_special_pbvv = _Function('special.pbvv', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pbvv = ('same_kind', None)
 
 
-def pbvv(v, x, out=_FD_F_special_pbvv[0], *, where=_FD_F_special_pbvv[1], casting=_FD_F_special_pbvv[2], device=_FD_F_special_pbvv[3]):
+def pbvv(v, x, *out, where=None, casting=_FD_F_special_pbvv[0], device=_FD_F_special_pbvv[1]):
     """The parabolic cylinder function V_v(x) and its derivative, element by element over the broadcast arguments, two
     arrays (scipy.special.pbvv); V_v(x) is V(-v - 1/2, x) of Abramowitz and Stegun. As pbdv. Example: pbvv(0.0, 0.0)
     is (0.0, sqrt(2 / pi)).
@@ -61053,10 +61504,12 @@ def pbvv(v, x, out=_FD_F_special_pbvv[0], *, where=_FD_F_special_pbvv[1], castin
         The order, any real number, an array of any rank or a number.
     x : array (F32/F64)
         Real argument, broadcast with v.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -61065,19 +61518,19 @@ def pbvv(v, x, out=_FD_F_special_pbvv[0], *, where=_FD_F_special_pbvv[1], castin
 
     Returns
     -------
-    a tuple of its outputs (pv, pvp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     pv : entry
         The function, float32 when every array argument is float32, else float64.
     pvp : entry
         Its derivative, as pv.
     """
-    return _function_call(_F_special_pbvv, (('v', v), ('x', x)), (('out', out, _FD_F_special_pbvv[0]), ('where', where, _FD_F_special_pbvv[1]), ('casting', casting, _FD_F_special_pbvv[2]), ('device', device, _FD_F_special_pbvv[3])))
+    return _function_call(_F_special_pbvv, (('v', v), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pbvv[0]), ('device', device, _FD_F_special_pbvv[1])))
 
-_F_special_pbwa = _Function('special.pbwa', {'where': 'bool|array'})
-_FD_F_special_pbwa = (None, True, 'same_kind', None)
+_F_special_pbwa = _Function('special.pbwa', {}, lists={'out': 'list'}, star='out', fn_forms={'inplace': ('out',)})
+_FD_F_special_pbwa = ('same_kind', None)
 
 
-def pbwa(a, x, out=_FD_F_special_pbwa[0], *, where=_FD_F_special_pbwa[1], casting=_FD_F_special_pbwa[2], device=_FD_F_special_pbwa[3]):
+def pbwa(a, x, *out, where=None, casting=_FD_F_special_pbwa[0], device=_FD_F_special_pbwa[1]):
     """The parabolic cylinder function W(a, x) and its derivative, element by element over the broadcast arguments, two
     arrays (scipy.special.pbwa). Served where x^2 / 4 + sqrt(|a|) |x| <= 34, NaN beyond (SciPy: |a| and |x| at most
     5). About 1e-14 relative away from its zeros. Example: pbwa(0.0, 0.0) is (1.0227656721, -0.4888705337).
@@ -61088,10 +61541,12 @@ def pbwa(a, x, out=_FD_F_special_pbwa[0], *, where=_FD_F_special_pbwa[1], castin
         The parameter, real, an array of any rank or a number.
     x : array (F32/F64)
         Real argument, broadcast with a.
-    out : tuple or None, default=None
-        SciPy's tuple of output arrays: only None (the results are returned).
-    where : bool or array, default=True
-        NumPy's ufunc mask: only True (every element) is supported.
+    *out : arrays, each a positional argument (F32/F64/C64/C128), optional
+        Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place;
+        the call then returns it.
+    where : array (BOOL/F64), optional
+        NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is
+        left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     casting : str, default='same_kind'
         NumPy's ufunc casting rule: only 'same_kind' is supported.
     device : str or None, default=None
@@ -61100,13 +61555,13 @@ def pbwa(a, x, out=_FD_F_special_pbwa[0], *, where=_FD_F_special_pbwa[1], castin
 
     Returns
     -------
-    a tuple of its outputs (w, wp); an output given only for some arguments is left out otherwise
+    a list: for each array its , in order
     w : entry
         The function, float32 when every array argument is float32, else float64.
     wp : entry
         Its derivative, as w.
     """
-    return _function_call(_F_special_pbwa, (('a', a), ('x', x)), (('out', out, _FD_F_special_pbwa[0]), ('where', where, _FD_F_special_pbwa[1]), ('casting', casting, _FD_F_special_pbwa[2]), ('device', device, _FD_F_special_pbwa[3])))
+    return _function_call(_F_special_pbwa, (('a', a), ('x', x), ('out', out), ('where', where)), (('casting', casting, _FD_F_special_pbwa[0]), ('device', device, _FD_F_special_pbwa[1])))
 
 _F_stats_mannwhitneyu = _Function('stats.mannwhitneyu', {}, result_object=True, omits=('zstatistic',), fn_forms={'python_bunch': {'name': 'MannwhitneyuResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_stats_mannwhitneyu = (True, 'two-sided', 0, 'auto', 'propagate', False, None)
@@ -67909,11 +68364,11 @@ def binned_statistic_2d(x, y, values, statistic=_FD_F_stats_binned_statistic_2d[
     """
     return _function_call(_F_stats_binned_statistic_2d, (('x', x), ('y', y), ('values', values), ('bin_edges', bin_edges)), (('statistic', statistic, _FD_F_stats_binned_statistic_2d[0]), ('bins', bins, _FD_F_stats_binned_statistic_2d[1]), ('range', range, _FD_F_stats_binned_statistic_2d[2]), ('expand_binnumbers', expand_binnumbers, _FD_F_stats_binned_statistic_2d[3]), ('device', device, _FD_F_stats_binned_statistic_2d[4])))
 
-_F_stats_binned_statistic_dd = _Function('stats.binned_statistic_dd', {}, result_object=True, lists={'bin_edges': 'list'}, list_outputs={'bin_edges': 'bin_edges.'}, fn_forms={'python_bunch': {'name': 'BinnedStatisticddResult', 'tuple': ['statistic', 'bin_edges', 'binnumber']}})
-_FD_F_stats_binned_statistic_dd = ('mean', 10, None, False, None, None)
+_F_stats_binned_statistic_dd = _Function('stats.binned_statistic_dd', {}, result_object=True, lists={'bin_edges': 'list', 'binned_statistic_result': 'list'}, list_outputs={'bin_edges': 'bin_edges.'}, fn_forms={'python_bunch': {'name': 'BinnedStatisticddResult', 'tuple': ['statistic', 'bin_edges', 'binnumber']}, 'from_result': {'binned_statistic_result': 'bin_edges'}})
+_FD_F_stats_binned_statistic_dd = ('mean', 10, None, False, None)
 
 
-def binned_statistic_dd(sample, values, statistic=_FD_F_stats_binned_statistic_dd[0], bins=_FD_F_stats_binned_statistic_dd[1], range=_FD_F_stats_binned_statistic_dd[2], expand_binnumbers=_FD_F_stats_binned_statistic_dd[3], binned_statistic_result=_FD_F_stats_binned_statistic_dd[4], *, bin_edges=None, device=_FD_F_stats_binned_statistic_dd[5]):
+def binned_statistic_dd(sample, values, statistic=_FD_F_stats_binned_statistic_dd[0], bins=_FD_F_stats_binned_statistic_dd[1], range=_FD_F_stats_binned_statistic_dd[2], expand_binnumbers=_FD_F_stats_binned_statistic_dd[3], binned_statistic_result=None, *, bin_edges=None, device=_FD_F_stats_binned_statistic_dd[4]):
     """A statistic of the values of the points in each bin of up to seven coordinates
     (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.
 
@@ -67926,6 +68381,9 @@ def binned_statistic_dd(sample, values, statistic=_FD_F_stats_binned_statistic_d
     bin_edges : list of arrays (F32), optional
         The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins
         and range are not read then.
+    binned_statistic_result : list of arrays (F32), optional
+        An earlier answer of this function for the same points, whose bins are used again; bins, range and bin_edges
+        are not read then. Where a result object cannot be given, its list of edges.
     statistic : str, default='mean'
         The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without
         a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN.
@@ -67935,8 +68393,6 @@ def binned_statistic_dd(sample, values, statistic=_FD_F_stats_binned_statistic_d
         The first and last edge of each dimension, one pair after the other (None: the points' own range).
     expand_binnumbers : bool, default=False
         Answer the points' bins one row a dimension, not as one number.
-    binned_statistic_result : None, default=None
-        Only None: give an earlier result's edges as bin_edges.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -67951,7 +68407,7 @@ def binned_statistic_dd(sample, values, statistic=_FD_F_stats_binned_statistic_d
         The bin of each point: one number over the bins and the outer ones in C order, or with expand_binnumbers a
         row a dimension.
     """
-    return _function_call(_F_stats_binned_statistic_dd, (('sample', sample), ('values', values), ('bin_edges', bin_edges)), (('statistic', statistic, _FD_F_stats_binned_statistic_dd[0]), ('bins', bins, _FD_F_stats_binned_statistic_dd[1]), ('range', range, _FD_F_stats_binned_statistic_dd[2]), ('expand_binnumbers', expand_binnumbers, _FD_F_stats_binned_statistic_dd[3]), ('binned_statistic_result', binned_statistic_result, _FD_F_stats_binned_statistic_dd[4]), ('device', device, _FD_F_stats_binned_statistic_dd[5])))
+    return _function_call(_F_stats_binned_statistic_dd, (('sample', sample), ('values', values), ('binned_statistic_result', binned_statistic_result), ('bin_edges', bin_edges)), (('statistic', statistic, _FD_F_stats_binned_statistic_dd[0]), ('bins', bins, _FD_F_stats_binned_statistic_dd[1]), ('range', range, _FD_F_stats_binned_statistic_dd[2]), ('expand_binnumbers', expand_binnumbers, _FD_F_stats_binned_statistic_dd[3]), ('device', device, _FD_F_stats_binned_statistic_dd[4])))
 
 _F_stats_boltzmann_pmf = _Function('stats.boltzmann.pmf', {})
 _FD_F_stats_boltzmann_pmf = (None,)
@@ -72719,7 +73175,7 @@ def stats_chi__nnlf(theta, x, *, device=_FD_F_stats_chi_nnlf[0]):
 
 stats_chi__nnlf.__name__ = stats_chi__nnlf.__qualname__ = 'nnlf'
 
-_F_stats_contingency_crosstab = _Function('stats.contingency.crosstab', {}, result_object=True, lists={'args': 'list', 'levels': 'list'}, list_outputs={'elements': 'elements.'}, star='args', fn_forms={'python_bunch': {'name': 'CrosstabResult', 'tuple': ['elements', 'count']}})
+_F_stats_contingency_crosstab = _Function('stats.contingency.crosstab', {}, result_object=True, lists={'args': 'list', 'levels': 'list'}, list_outputs={'elements': 'elements.'}, sparse_outputs=('count',), star='args', fn_forms={'python_bunch': {'name': 'CrosstabResult', 'tuple': ['elements', 'count']}})
 _FD_F_stats_contingency_crosstab = (False, None)
 
 
@@ -72737,7 +73193,7 @@ def crosstab(*args, levels=None, sparse=_FD_F_stats_contingency_crosstab[0], dev
         The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty
         sequence for one variable: the same for it). An observation with another value is in no cell.
     sparse : bool, default=False
-        Only False: the table is dense.
+        Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -72747,7 +73203,7 @@ def crosstab(*args, levels=None, sparse=_FD_F_stats_contingency_crosstab[0], dev
     elements : F64
         The values of each variable, one array a variable, in the order of the table's axis.
     count : I64
-        The counts, an axis a variable.
+        The counts, an axis a variable; a CSR matrix with sparse=True.
     """
     return _function_call(_F_stats_contingency_crosstab, (('args', args), ('levels', levels)), (('sparse', sparse, _FD_F_stats_contingency_crosstab[0]), ('device', device, _FD_F_stats_contingency_crosstab[1])))
 
@@ -147230,8 +147686,8 @@ def kstest(rvs, cdf, args=_FD_F_stats_kstest[0], N=_FD_F_stats_kstest[1], altern
         The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and
         scale.
     N : int, default=20
-        SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the
-        default is taken.
+        The size of the sample SciPy draws when rvs is a name or a callable; it is not used when rvs is a sample, as
+        in SciPy, and rvs is always one here.
     alternative : str, default='two-sided'
         'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater'
         (above).

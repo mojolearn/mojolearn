@@ -6154,7 +6154,7 @@ struct cKDTree(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var data: FunctionArray, leafsize: Optional[Int] = None, compact_nodes: Optional[Bool] = None, copy_data: Optional[Bool] = None, balanced_tree: Optional[Bool] = None, boxsize: Optional[Float64] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var data: FunctionArray, leafsize: Optional[Int] = None, compact_nodes: Optional[Bool] = None, copy_data: Optional[Bool] = None, balanced_tree: Optional[Bool] = None, boxsize: Optional[Value] = None, device: Optional[String] = None) raises:
         """Holds the arguments: data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("data", data^)
@@ -6167,7 +6167,7 @@ struct cKDTree(Movable):
         if balanced_tree:
             held.put("balanced_tree", named_bool(balanced_tree.value()))
         if boxsize:
-            held.put("boxsize", named_float(boxsize.value()))
+            held.put("boxsize", boxsize.value().named())
         if device:
             held.put("device", named_text(device.value()))
         var holds: List[String] = ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]
@@ -6358,7 +6358,7 @@ struct KDTree(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var data: FunctionArray, leafsize: Optional[Int] = None, compact_nodes: Optional[Bool] = None, copy_data: Optional[Bool] = None, balanced_tree: Optional[Bool] = None, boxsize: Optional[Float64] = None, device: Optional[String] = None) raises:
+    def __init__(out self, var data: FunctionArray, leafsize: Optional[Int] = None, compact_nodes: Optional[Bool] = None, copy_data: Optional[Bool] = None, balanced_tree: Optional[Bool] = None, boxsize: Optional[Value] = None, device: Optional[String] = None) raises:
         """Holds the arguments: data, leafsize, compact_nodes, copy_data, balanced_tree, boxsize, device; the arrays are moved in."""
         var held = HeldFit()
         held.put_array("data", data^)
@@ -6371,7 +6371,7 @@ struct KDTree(Movable):
         if balanced_tree:
             held.put("balanced_tree", named_bool(balanced_tree.value()))
         if boxsize:
-            held.put("boxsize", named_float(boxsize.value()))
+            held.put("boxsize", boxsize.value().named())
         if device:
             held.put("device", named_text(device.value()))
         var holds: List[String] = ["data", "leafsize", "compact_nodes", "copy_data", "balanced_tree", "boxsize", "device"]

@@ -1,10 +1,9 @@
 function varargout = fresnel(varargin)
 %FRESNEL  The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
-%   [S, C] = mojolearn.special.fresnel(z, out, Name, Value, ...)
+%   [S, C] = mojolearn.special.fresnel(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     z: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-%     out: SciPy's pair of output arrays: only None (the two results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: S, C

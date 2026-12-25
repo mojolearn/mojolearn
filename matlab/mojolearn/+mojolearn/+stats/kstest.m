@@ -5,7 +5,7 @@ function varargout = kstest(varargin)
 %     rvs: an array (F32). The sample, of any rank (tested slice by slice along axis).
 %     cdf: The reference distribution by its name in this module, or a second sample of any rank, broadcastable with rvs apart from axis, along which the two may have different lengths (str|list|tuple|array, required).
 %     args: The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale (tuple|list|array, default []).
-%     N: SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken (int, default 20).
+%     N: The size of the sample SciPy draws when rvs is a name or a callable; it is not used when rvs is a sample, as in SciPy, and rvs is always one here (int, default 20).
 %     alternative: 'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above) (str, default "two-sided").
 %     method: How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it (str, default "auto").
 %     axis: The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample) (int|bool|tuple|list|None, default 0).

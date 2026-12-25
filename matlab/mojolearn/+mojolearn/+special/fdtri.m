@@ -5,7 +5,7 @@ function varargout = fdtri(varargin)
 %     dfn: an array (F64/F32). First parameter (positive float, array_like).
 %     dfd: an array (F64/F32). Second parameter (positive float, array_like).
 %     p: an array (F64/F32). Cumulative probability, in [0, 1] (array_like).
-%     where: NumPy's ufunc mask; only True (every element computed) (bool, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule; only 'same_kind' (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

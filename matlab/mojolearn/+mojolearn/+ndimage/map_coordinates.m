@@ -1,10 +1,9 @@
 function varargout = map_coordinates(varargin)
 %MAP_COORDINATES  Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-%   [out] = mojolearn.ndimage.map_coordinates(input, coordinates, output, order, mode, cval, prefilter, Name, Value, ...)
+%   [out] = mojolearn.ndimage.map_coordinates(input, coordinates, order, mode, cval, prefilter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32). The input, 1 to 5 dimensions.
 %     coordinates: an array (labels). Shape (input.ndim, ...): the position of each output element in input index units.
-%     output: Only None (None|array, default null).
 %     order: Spline order 0 to 5 (int, default 3).
 %     mode: The boundary mode (str, default "constant").
 %     cval: The value outside the input for the constant modes (int|float, default 0.0).

@@ -1,12 +1,11 @@
 function varargout = mathieu_modcem1(varargin)
 %MATHIEU_MODCEM1  The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
-%   [y, yp] = mojolearn.special.mathieu_modcem1(m, q, x, out, Name, Value, ...)
+%   [y, yp] = mojolearn.special.mathieu_modcem1(m, q, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The order, whole numbers.
 %     q: an array (F32/F64). The parameter, not negative.
 %     x: an array (F32/F64). The argument, real (in radians).
-%     out: SciPy's tuple of output arrays: only None (the results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: y, yp

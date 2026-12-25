@@ -1,10 +1,9 @@
 function varargout = iti0k0(varargin)
 %ITI0K0  The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
-%   [ii0, ik0] = mojolearn.special.iti0k0(x, out, Name, Value, ...)
+%   [ii0, ik0] = mojolearn.special.iti0k0(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64). Real argument, an array of any rank or a number.
-%     out: SciPy's tuple of output arrays: only None (the results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: ii0, ik0

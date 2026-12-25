@@ -1,10 +1,9 @@
 function varargout = airye(varargin)
 %AIRYE  The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
-%   [eAi, eAip, eBi, eBip] = mojolearn.special.airye(z, out, Name, Value, ...)
+%   [eAi, eAip, eBi, eBip] = mojolearn.special.airye(z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     z: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-%     out: SciPy's tuple of output arrays: only None (the results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: eAi, eAip, eBi, eBip

@@ -1,13 +1,11 @@
 function varargout = distance_transform_cdt(varargin)
 %DISTANCE_TRANSFORM_CDT  Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
-%   [distance_transform, feature_transform] = mojolearn.ndimage.distance_transform_cdt(input, metric, return_distances, return_indices, distances, indices, Name, Value, ...)
+%   [distance_transform, feature_transform] = mojolearn.ndimage.distance_transform_cdt(input, metric, return_distances, return_indices, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
 %     metric: 'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do (str|list|tuple|array, default "chessboard").
 %     return_distances: Return the distances (bool, default true).
 %     return_indices: Return the position of each element's nearest 0 (bool, default false).
-%     distances: Only None: the result is a new array (None|array, default null).
-%     indices: Only None: the result is a new array (None|array, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: distance_transform, feature_transform
 %     distance_transform: The distances, of the input's shape (return_distances).

@@ -477,7 +477,7 @@ const _F_linalg_matmul_int8 = _Function("linalg.matmul_int8"; dst_of = Dict{Stri
 const _F_linalg_quantize_int15 = _Function("linalg.quantize_int15")
 const _F_linalg_dequantize_int15 = _Function("linalg.dequantize_int15")
 const _F_linalg_matmul_int15 = _Function("linalg.matmul_int15"; dst_of = Dict{String,String}("out" => "product"))
-const _F_linalg_qr = _Function("linalg.qr")
+const _F_linalg_qr = _Function("linalg.qr"; positions = String["P"])
 const _F_linalg_eigh = _Function("linalg.eigh")
 const _F_linalg_eigvalsh = _Function("linalg.eigvalsh")
 const _F_linalg_svdvals = _Function("linalg.svdvals")
@@ -530,7 +530,7 @@ const _F_linalg_solve_discrete_are = _Function("linalg.solve_discrete_are")
 const _F_linalg_qz = _Function("linalg.qz")
 const _F_linalg_ordqz = _Function("linalg.ordqz")
 const _F_linalg_rsf2csf = _Function("linalg.rsf2csf")
-const _F_linalg_qr_multiply = _Function("linalg.qr_multiply")
+const _F_linalg_qr_multiply = _Function("linalg.qr_multiply"; positions = String["P"])
 const _F_linalg_rq = _Function("linalg.rq")
 const _F_linalg_pinvh = _Function("linalg.pinvh")
 const _F_linalg_subspace_angles = _Function("linalg.subspace_angles")
@@ -1383,8 +1383,8 @@ const _F_special_spherical_jn = _Function("special.spherical_jn")
 const _F_special_spherical_yn = _Function("special.spherical_yn")
 const _F_special_spherical_in = _Function("special.spherical_in")
 const _F_special_spherical_kn = _Function("special.spherical_kn")
-const _F_special_airy = _Function("special.airy")
-const _F_special_airye = _Function("special.airye")
+const _F_special_airy = _Function("special.airy"; lists = String["out"])
+const _F_special_airye = _Function("special.airye"; lists = String["out"])
 const _F_special_struve = _Function("special.struve")
 const _F_special_modstruve = _Function("special.modstruve")
 const _F_special_jn_zeros = _Function("special.jn_zeros")
@@ -1441,7 +1441,7 @@ const _F_special_erfi = _Function("special.erfi")
 const _F_special_dawsn = _Function("special.dawsn")
 const _F_special_wofz = _Function("special.wofz")
 const _F_special_voigt_profile = _Function("special.voigt_profile")
-const _F_special_fresnel = _Function("special.fresnel")
+const _F_special_fresnel = _Function("special.fresnel"; lists = String["out"])
 const _F_special_kl_div = _Function("special.kl_div")
 const _F_special_huber = _Function("special.huber")
 const _F_special_pseudo_huber = _Function("special.pseudo_huber")
@@ -1461,8 +1461,8 @@ const _F_special_agm = _Function("special.agm")
 const _F_special_expi = _Function("special.expi")
 const _F_special_exp1 = _Function("special.exp1")
 const _F_special_expn = _Function("special.expn")
-const _F_special_shichi = _Function("special.shichi")
-const _F_special_sici = _Function("special.sici")
+const _F_special_shichi = _Function("special.shichi"; lists = String["out"])
+const _F_special_sici = _Function("special.sici"; lists = String["out"])
 const _F_special_spence = _Function("special.spence")
 const _F_special_jv = _Function("special.jv")
 const _F_special_jve = _Function("special.jve")
@@ -1491,7 +1491,7 @@ const _F_special_ellipkm1 = _Function("special.ellipkm1")
 const _F_special_ellipkinc = _Function("special.ellipkinc")
 const _F_special_ellipe = _Function("special.ellipe")
 const _F_special_ellipeinc = _Function("special.ellipeinc")
-const _F_special_ellipj = _Function("special.ellipj")
+const _F_special_ellipj = _Function("special.ellipj"; lists = String["out"])
 const _F_special_elliprc = _Function("special.elliprc")
 const _F_special_elliprd = _Function("special.elliprd")
 const _F_special_elliprf = _Function("special.elliprf")
@@ -1510,11 +1510,11 @@ const _F_special_berp = _Function("special.berp")
 const _F_special_beip = _Function("special.beip")
 const _F_special_kerp = _Function("special.kerp")
 const _F_special_keip = _Function("special.keip")
-const _F_special_kelvin = _Function("special.kelvin")
-const _F_special_itj0y0 = _Function("special.itj0y0")
-const _F_special_it2j0y0 = _Function("special.it2j0y0")
-const _F_special_iti0k0 = _Function("special.iti0k0")
-const _F_special_it2i0k0 = _Function("special.it2i0k0")
+const _F_special_kelvin = _Function("special.kelvin"; lists = String["out"])
+const _F_special_itj0y0 = _Function("special.itj0y0"; lists = String["out"])
+const _F_special_it2j0y0 = _Function("special.it2j0y0"; lists = String["out"])
+const _F_special_iti0k0 = _Function("special.iti0k0"; lists = String["out"])
+const _F_special_it2i0k0 = _Function("special.it2i0k0"; lists = String["out"])
 const _F_special_itstruve0 = _Function("special.itstruve0")
 const _F_special_it2struve0 = _Function("special.it2struve0")
 const _F_special_itmodstruve0 = _Function("special.itmodstruve0")
@@ -1533,25 +1533,25 @@ const _F_special_logsumexp = _Function("special.logsumexp")
 const _F_special_softmax = _Function("special.softmax")
 const _F_special_log_softmax = _Function("special.log_softmax")
 const _F_special_log_ndtr = _Function("special.log_ndtr")
-const _F_special_mathieu_modcem1 = _Function("special.mathieu_modcem1")
-const _F_special_mathieu_modsem1 = _Function("special.mathieu_modsem1")
-const _F_special_mathieu_modcem2 = _Function("special.mathieu_modcem2")
-const _F_special_mathieu_modsem2 = _Function("special.mathieu_modsem2")
-const _F_special_pro_rad2 = _Function("special.pro_rad2")
-const _F_special_obl_rad2 = _Function("special.obl_rad2")
-const _F_special_pro_ang1_cv = _Function("special.pro_ang1_cv")
-const _F_special_obl_ang1_cv = _Function("special.obl_ang1_cv")
-const _F_special_pro_rad1_cv = _Function("special.pro_rad1_cv")
-const _F_special_obl_rad1_cv = _Function("special.obl_rad1_cv")
-const _F_special_pro_rad2_cv = _Function("special.pro_rad2_cv")
-const _F_special_obl_rad2_cv = _Function("special.obl_rad2_cv")
+const _F_special_mathieu_modcem1 = _Function("special.mathieu_modcem1"; lists = String["out"])
+const _F_special_mathieu_modsem1 = _Function("special.mathieu_modsem1"; lists = String["out"])
+const _F_special_mathieu_modcem2 = _Function("special.mathieu_modcem2"; lists = String["out"])
+const _F_special_mathieu_modsem2 = _Function("special.mathieu_modsem2"; lists = String["out"])
+const _F_special_pro_rad2 = _Function("special.pro_rad2"; lists = String["out"])
+const _F_special_obl_rad2 = _Function("special.obl_rad2"; lists = String["out"])
+const _F_special_pro_ang1_cv = _Function("special.pro_ang1_cv"; lists = String["out"])
+const _F_special_obl_ang1_cv = _Function("special.obl_ang1_cv"; lists = String["out"])
+const _F_special_pro_rad1_cv = _Function("special.pro_rad1_cv"; lists = String["out"])
+const _F_special_obl_rad1_cv = _Function("special.obl_rad1_cv"; lists = String["out"])
+const _F_special_pro_rad2_cv = _Function("special.pro_rad2_cv"; lists = String["out"])
+const _F_special_obl_rad2_cv = _Function("special.obl_rad2_cv"; lists = String["out"])
 const _F_special_pro_cv_seq = _Function("special.pro_cv_seq")
 const _F_special_obl_cv_seq = _Function("special.obl_cv_seq")
 const _F_special_mathieu_even_coef = _Function("special.mathieu_even_coef")
 const _F_special_mathieu_odd_coef = _Function("special.mathieu_odd_coef")
-const _F_special_modfresnelp = _Function("special.modfresnelp")
-const _F_special_modfresnelm = _Function("special.modfresnelm")
-const _F_special_itairy = _Function("special.itairy")
+const _F_special_modfresnelp = _Function("special.modfresnelp"; lists = String["out"])
+const _F_special_modfresnelm = _Function("special.modfresnelm"; lists = String["out"])
+const _F_special_itairy = _Function("special.itairy"; lists = String["out"])
 const _F_special_ber_zeros = _Function("special.ber_zeros")
 const _F_special_bei_zeros = _Function("special.bei_zeros")
 const _F_special_ker_zeros = _Function("special.ker_zeros")
@@ -1660,17 +1660,17 @@ const _F_special_gdtrc = _Function("special.gdtrc")
 const _F_special_stirling2 = _Function("special.stirling2")
 const _F_special_mathieu_a = _Function("special.mathieu_a")
 const _F_special_mathieu_b = _Function("special.mathieu_b")
-const _F_special_mathieu_cem = _Function("special.mathieu_cem")
-const _F_special_mathieu_sem = _Function("special.mathieu_sem")
+const _F_special_mathieu_cem = _Function("special.mathieu_cem"; lists = String["out"])
+const _F_special_mathieu_sem = _Function("special.mathieu_sem"; lists = String["out"])
 const _F_special_pro_cv = _Function("special.pro_cv")
 const _F_special_obl_cv = _Function("special.obl_cv")
-const _F_special_pro_ang1 = _Function("special.pro_ang1")
-const _F_special_obl_ang1 = _Function("special.obl_ang1")
-const _F_special_pro_rad1 = _Function("special.pro_rad1")
-const _F_special_obl_rad1 = _Function("special.obl_rad1")
-const _F_special_pbdv = _Function("special.pbdv")
-const _F_special_pbvv = _Function("special.pbvv")
-const _F_special_pbwa = _Function("special.pbwa")
+const _F_special_pro_ang1 = _Function("special.pro_ang1"; lists = String["out"])
+const _F_special_obl_ang1 = _Function("special.obl_ang1"; lists = String["out"])
+const _F_special_pro_rad1 = _Function("special.pro_rad1"; lists = String["out"])
+const _F_special_obl_rad1 = _Function("special.obl_rad1"; lists = String["out"])
+const _F_special_pbdv = _Function("special.pbdv"; lists = String["out"])
+const _F_special_pbvv = _Function("special.pbvv"; lists = String["out"])
+const _F_special_pbwa = _Function("special.pbwa"; lists = String["out"])
 const _F_stats_mannwhitneyu = _Function("stats.mannwhitneyu")
 const _F_stats_ranksums = _Function("stats.ranksums")
 const _F_stats_wilcoxon = _Function("stats.wilcoxon")
@@ -1862,7 +1862,7 @@ const _F_stats_ecdf_evaluate = _Function("stats.ecdf_evaluate")
 const _F_stats_ecdf_confidence_interval = _Function("stats.ecdf_confidence_interval")
 const _F_stats_binned_statistic = _Function("stats.binned_statistic")
 const _F_stats_binned_statistic_2d = _Function("stats.binned_statistic_2d"; lists = String["bin_edges"])
-const _F_stats_binned_statistic_dd = _Function("stats.binned_statistic_dd"; lists = String["bin_edges"])
+const _F_stats_binned_statistic_dd = _Function("stats.binned_statistic_dd"; lists = String["bin_edges", "binned_statistic_result"])
 const _F_stats_boltzmann_pmf = _Function("stats.boltzmann.pmf")
 const _F_stats_boltzmann_logpmf = _Function("stats.boltzmann.logpmf")
 const _F_stats_boltzmann_cdf = _Function("stats.boltzmann.cdf")
@@ -11663,13 +11663,13 @@ to_mlab_linkage(Z; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_c
 """
     to_tree(Z; rd, device, kwargs...)
 
-The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
 
 - `Z`: an array (F64). The linkage matrix, (n - 1) x 4 (linkage's answer).
-- `rd` (default `false`): Must be False: the answer holds every node.
+- `rd` (default `false`): Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (id, left, right, dist, count, pre_order).
+Returns its output, or a NamedTuple of its outputs by name (id, left, right, dist, count, pre_order, nodes).
 
 - returns `id`: The root's number, 2 n - 2.
 - returns `left`: Each node's first child, (2 n - 1,); -1 for an observation.
@@ -11677,6 +11677,7 @@ Returns its output, or a NamedTuple of its outputs by name (id, left, right, dis
 - returns `dist`: Each node's distance, (2 n - 1,); 0 for an observation.
 - returns `count`: The observations below each node, (2 n - 1,).
 - returns `pre_order`: The observations left to right, (n,).
+- returns `nodes`: With rd: a row (id, left, right, dist, count) for each node, in the order of their numbers, (2 n - 1, 5).
 """
 to_tree(Z; rd = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_hierarchy_to_tree, (Z = Z,), (rd = rd, device = device), kwargs)
 
@@ -15811,39 +15812,40 @@ matmul_int15(a, b; out = nothing, device = Mojolearn._UNSET, kwargs...) = Mojole
 """
     qr(a; overwrite_a, lwork, mode, pivoting, check_finite, device, kwargs...)
 
-Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 
 - `a`: an array (F32/I32/I64/BF16/I8). The float32 matrix (M, N).
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and a is never written.
 - `lwork` (default `nothing`): The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result.
 - `mode` (default `"full"`): 'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R)).
-- `pivoting` (default `false`): False: no column pivoting. The column-pivoted factorization is refused.
+- `pivoting` (default `false`): True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3).
 - `check_finite` (default `true`): Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (Q, R).
+Returns its output, or a NamedTuple of its outputs by name (Q, R, P).
 
 - returns `Q`: Q: (M, M) for 'full', (M, K) for 'economic' (K = min(M, N)); for 'raw' the tuple (qr, tau): qr (M, N) geqrf's factored matrix, tau (K,). Absent for 'r'.
-- returns `R`: R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N).
+- returns `R`: R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N), or with pivoting R itself.
+- returns `P`: With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
 """
 qr(a; overwrite_a = Mojolearn._UNSET, lwork = Mojolearn._UNSET, mode = Mojolearn._UNSET, pivoting = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_qr, (a = a,), (overwrite_a = overwrite_a, lwork = lwork, mode = mode, pivoting = pivoting, check_finite = check_finite, device = device), kwargs)
 
 """
     eigh(a; b, lower, eigvals_only, overwrite_a, overwrite_b, var"type", check_finite, subset_by_index, subset_by_value, driver, device, kwargs...)
 
-Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 
 - `a`: an array (F32/I32/I64/BF16/I8). The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
-- `b`: an array (F32/I32/I64/BF16/I8), optional. The generalized problem's matrix: checked as SciPy checks it, then refused (this library has no generalized symmetric eigensolver; the refusal names the steps that solve it). None: the standard problem.
+- `b`: an array (F32/I32/I64/BF16/I8), optional. The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
 - `lower` (default `true`): Read the lower triangle of a (True) or the upper one (False).
 - `eigvals_only` (default `false`): Compute only the eigenvalues (w alone is returned); by default the eigenvectors too.
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and a is never written.
 - `overwrite_b` (default `false`): A hint for speed in SciPy: the value does not change the result, and b is never written.
-- `type` (default `1`): The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+- `type` (default `1`): Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy.
 - `check_finite` (default `true`): Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the Jacobi has no answer for it.
 - `subset_by_index` (default `nothing`): (start, end): keep the eigenvalues (and vectors) of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it.
 - `subset_by_value` (default `nothing`): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
-- `driver` (default `nothing`): SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused.
+- `driver` (default `nothing`): SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (w, v).
@@ -15856,18 +15858,18 @@ eigh(a; b = nothing, lower = Mojolearn._UNSET, eigvals_only = Mojolearn._UNSET, 
 """
     eigvalsh(a; b, lower, overwrite_a, overwrite_b, var"type", check_finite, subset_by_index, subset_by_value, driver, device, kwargs...)
 
-The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 
 - `a`: an array (F32/I32/I64/BF16/I8). The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
-- `b`: an array (F32/I32/I64/BF16/I8), optional. The generalized problem's matrix: checked as SciPy checks it, then refused. None: the standard problem.
+- `b`: an array (F32/I32/I64/BF16/I8), optional. The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
 - `lower` (default `true`): Read the lower triangle of a (True) or the upper one (False).
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and a is never written.
 - `overwrite_b` (default `false`): A hint for speed in SciPy: the value does not change the result, and b is never written.
-- `type` (default `1`): The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
+- `type` (default `1`): Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy.
 - `check_finite` (default `true`): Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words.
 - `subset_by_index` (default `nothing`): (start, end): keep the eigenvalues of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it.
 - `subset_by_value` (default `nothing`): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds.
-- `driver` (default `nothing`): SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused.
+- `driver` (default `nothing`): SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (w).
@@ -16048,7 +16050,7 @@ Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and a is never written.
 - `overwrite_b` (default `false`): A hint for speed in SciPy: the value does not change the result, and b is never written.
 - `check_finite` (default `true`): Refuse an infinity or NaN in a or b before solving; False skips the scan.
-- `lapack_driver` (default `nothing`): None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' is refused: it ranks a by a column-pivoted QR factorization, whose answer for a rank-deficient a differs.
+- `lapack_driver` (default `nothing`): None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' solves by a column-pivoted QR factorization: the same x at full rank, the one of least norm below it, the rank from an estimate of the leading triangle's condition number against 1 / cond; residues are then empty and s is None, as in SciPy.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -16057,7 +16059,7 @@ Returns its output, or a NamedTuple of its outputs by name (x, residuals, rank, 
 - returns `x`: The solution, (N,) or (N, K) (a stack: the broadcast stack's extents first).
 - returns `residuals`: SciPy's residues: the squared column norms of b - a x when M > N (NaN for rank below N), else an empty array.
 - returns `rank`: Effective rank of a: an int64 scalar, or one per matrix of a stack.
-- returns `s`: Singular values of a, descending.
+- returns `s`: Singular values of a, descending; None with lapack_driver='gelsy'.
 """
 lstsq(a, b; cond = Mojolearn._UNSET, overwrite_a = Mojolearn._UNSET, overwrite_b = Mojolearn._UNSET, check_finite = Mojolearn._UNSET, lapack_driver = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_lstsq, (a = a, b = b), (cond = cond, overwrite_a = overwrite_a, overwrite_b = overwrite_b, check_finite = check_finite, lapack_driver = lapack_driver, numeric_mode = numeric_mode, device = device), kwargs)
 
@@ -16775,21 +16777,22 @@ rsf2csf(T, Z; check_finite = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs
 """
     qr_multiply(a, c; mode, pivoting, conjugate, overwrite_a, overwrite_c, device, kwargs...)
 
-Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 
 - `a`: an array (F32/C64). The matrix a, or a stack of matrices (its last two extents are the matrix).
 - `c`: an array (F32/C64). The matrix Q is multiplied with: (P, M) for 'right', (K, P) for 'left', or 1-D.
 - `mode` (default `"right"`): 'right' gives c @ Q, 'left' gives Q @ c.
-- `pivoting` (default `false`): False: no column pivoting. The column-pivoted factorization is refused.
+- `pivoting` (default `false`): True factors a[:, P] as linalg.qr does with pivoting, and returns P, the order of the columns, last.
 - `conjugate` (default `false`): Multiply with the conjugate of Q; a real Q is its own conjugate.
 - `overwrite_a` (default `false`): A hint for speed in SciPy: the value does not change the result, and the array is never written.
 - `overwrite_c` (default `false`): With mode 'left' and M > N: c has M rows (of which SciPy's in-place product overwrites the first N). c is never written.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
-Returns its output, or a NamedTuple of its outputs by name (CQ, R).
+Returns its output, or a NamedTuple of its outputs by name (CQ, R, P).
 
 - returns `CQ`: The product c @ Q or Q @ c, float32.
 - returns `R`: The upper triangular factor (K, N), float32.
+- returns `P`: With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
 """
 qr_multiply(a, c; mode = Mojolearn._UNSET, pivoting = Mojolearn._UNSET, conjugate = Mojolearn._UNSET, overwrite_a = Mojolearn._UNSET, overwrite_c = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linalg_qr_multiply, (a = a, c = c), (mode = mode, pivoting = pivoting, conjugate = conjugate, overwrite_a = overwrite_a, overwrite_c = overwrite_c, device = device), kwargs)
 
@@ -21064,8 +21067,8 @@ end # @eval ModelSelection
 Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
 
 - `input`: an array (labels/U8/U32). The input, 1 to 5 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `zoom` (required): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it).
-- `output` (default `nothing`): Only None: the result is a new array.
 - `order` (default `3`): Spline order 0 to 5; another value is refused with scipy's message.
 - `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names).
 - `cval` (default `0.0`): The value outside the input for the constant modes.
@@ -21078,7 +21081,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The zoomed array, round(n * zoom) along each axis, in the input's float dtype (float64 for a float64 input, else float32; the arithmetic is float32 on every device, so a float64 answer holds float32 values widened exactly, where scipy computes in float64).
 """
-zoom(input; zoom, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, grid_mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_zoom, (input = input,), (zoom = zoom, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, grid_mode = grid_mode, numeric_mode = numeric_mode, device = device), kwargs)
+zoom(input; zoom, output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, grid_mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_zoom, (input = input, output = output), (zoom = zoom, order = order, mode = mode, cval = cval, prefilter = prefilter, grid_mode = grid_mode, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     map_coordinates(input, coordinates; output, order, mode, cval, prefilter, numeric_mode, device, kwargs...)
@@ -21087,7 +21090,7 @@ Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The r
 
 - `input`: an array (labels/U8/U32). The input, 1 to 5 dimensions.
 - `coordinates`: an array (labels). Shape (input.ndim, ...): the position of each output element in input index units.
-- `output` (default `nothing`): Only None.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `order` (default `3`): Spline order 0 to 5.
 - `mode` (default `"constant"`): The boundary mode.
 - `cval` (default `0.0`): The value outside the input for the constant modes.
@@ -21099,7 +21102,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The interpolated values, of shape coordinates.shape[1:], in the input's float dtype.
 """
-map_coordinates(input, coordinates; output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_map_coordinates, (input = input, coordinates = coordinates), (output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
+map_coordinates(input, coordinates; output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_map_coordinates, (input = input, coordinates = coordinates, output = output), (order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     spline_filter(input; order, output, mode, numeric_mode, device, kwargs...)
@@ -21107,8 +21110,8 @@ map_coordinates(input, coordinates; output = Mojolearn._UNSET, order = Mojolearn
 The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
 
 - `input`: an array (labels/U8/U32). The input, 1 to 5 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `order` (default `3`): Spline order 0 to 5; orders 0 and 1 return the input's values.
-- `output` (default `nothing`): Only None.
 - `mode` (default `"mirror"`): The boundary the coefficients assume.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -21117,7 +21120,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The coefficients, the input's shape, in the input's float dtype.
 """
-spline_filter(input; order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_spline_filter, (input = input,), (order = order, output = output, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
+spline_filter(input; order = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_spline_filter, (input = input, output = output), (order = order, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     spline_filter1d(input; order, axis, output, mode, numeric_mode, device, kwargs...)
@@ -21125,9 +21128,9 @@ spline_filter(input; order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode =
 The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
 
 - `input`: an array (labels/U8/U32). The input, 1 to 5 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `order` (default `3`): Spline order 0 to 5.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None.
 - `mode` (default `"mirror"`): The boundary the coefficients assume.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -21136,7 +21139,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The coefficients, the input's shape, in the input's float dtype.
 """
-spline_filter1d(input; order = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_spline_filter1d, (input = input,), (order = order, axis = axis, output = output, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
+spline_filter1d(input; order = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_spline_filter1d, (input = input, output = output), (order = order, axis = axis, mode = mode, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     affine_transform(input, matrix; offset, output_shape, output, order, mode, cval, prefilter, numeric_mode, device, kwargs...)
@@ -21145,9 +21148,9 @@ Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads
 
 - `input`: an array (F32). The image, 1 to 3 dimensions.
 - `matrix`: an array (F32). (ndim,) diagonal, (ndim, ndim), or with the offset as its last column (ndim, ndim + 1) or (ndim + 1, ndim + 1), whose last row is then 0, .., 0, 1.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns; its shape is the answer's when output_shape is None. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `offset` (default `0.0`): One value or one per axis (ignored with a homogeneous matrix).
 - `output_shape` (default `nothing`): The output's lengths (None: the input's).
-- `output` (default `nothing`): Only None.
 - `order` (default `3`): Spline order 0 to 5.
 - `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names).
 - `cval` (default `0.0`): The value outside the input for the constant modes.
@@ -21159,7 +21162,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The transformed image, of output_shape, in the input's float dtype.
 """
-affine_transform(input, matrix; offset = Mojolearn._UNSET, output_shape = Mojolearn._UNSET, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_affine_transform, (input = input, matrix = matrix), (offset = offset, output_shape = output_shape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
+affine_transform(input, matrix; offset = Mojolearn._UNSET, output_shape = Mojolearn._UNSET, output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_affine_transform, (input = input, matrix = matrix, output = output), (offset = offset, output_shape = output_shape, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_fill_holes(input; structure, output, origin, axes, numeric_mode, device, kwargs...)
@@ -21168,7 +21171,7 @@ Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result i
 
 - `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: the face cross).
-- `output` (default `nothing`): Only None.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `origin` (default `0`): Where the structure's centre lies from its middle element, one whole number or one for each filtered axis.
 - `axes` (default `nothing`): The axes the structure acts over (None: every axis).
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -21178,7 +21181,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filled mask, bool, the input's shape.
 """
-binary_fill_holes(input; structure = nothing, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_fill_holes, (input = input, structure = structure), (output = output, origin = origin, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
+binary_fill_holes(input; structure = nothing, output = nothing, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_fill_holes, (input = input, structure = structure, output = output), (origin = origin, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_erosion(input; structure, iterations, mask, output, border_value, origin, brute_force, axes, numeric_mode, device, kwargs...)
@@ -21188,8 +21191,8 @@ Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
 - `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
 - `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many times the erosion is applied; below 1, until nothing changes.
-- `output` (default `nothing`): Only None.
 - `border_value` (default `0`): The value read outside the image (its truth).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
 - `brute_force` (default `false`): Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
@@ -21201,7 +21204,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The eroded mask, bool, the input's shape.
 """
-binary_erosion(input; structure = nothing, iterations = Mojolearn._UNSET, mask = nothing, output = Mojolearn._UNSET, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_erosion, (input = input, structure = structure, mask = mask), (iterations = iterations, output = output, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
+binary_erosion(input; structure = nothing, iterations = Mojolearn._UNSET, mask = nothing, output = nothing, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_erosion, (input = input, structure = structure, mask = mask, output = output), (iterations = iterations, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_dilation(input; structure, iterations, mask, output, border_value, origin, brute_force, axes, numeric_mode, device, kwargs...)
@@ -21211,8 +21214,8 @@ Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
 - `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
 - `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many times the dilation is applied; below 1, until nothing changes.
-- `output` (default `nothing`): Only None.
 - `border_value` (default `0`): The value read outside the image (its truth).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
 - `brute_force` (default `false`): Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
@@ -21224,7 +21227,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The dilated mask, bool, the input's shape.
 """
-binary_dilation(input; structure = nothing, iterations = Mojolearn._UNSET, mask = nothing, output = Mojolearn._UNSET, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_dilation, (input = input, structure = structure, mask = mask), (iterations = iterations, output = output, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
+binary_dilation(input; structure = nothing, iterations = Mojolearn._UNSET, mask = nothing, output = nothing, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_dilation, (input = input, structure = structure, mask = mask, output = output), (iterations = iterations, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_opening(input; structure, iterations, output, origin, mask, border_value, brute_force, axes, numeric_mode, device, kwargs...)
@@ -21234,8 +21237,8 @@ Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many
 - `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
 - `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many erosions (then dilations).
-- `output` (default `nothing`): Only None.
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
 - `border_value` (default `0`): The value read outside the image (its truth).
 - `brute_force` (default `false`): Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
@@ -21247,7 +21250,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The opened mask, bool, the input's shape.
 """
-binary_opening(input; structure = nothing, iterations = Mojolearn._UNSET, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, mask = nothing, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_opening, (input = input, structure = structure, mask = mask), (iterations = iterations, output = output, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
+binary_opening(input; structure = nothing, iterations = Mojolearn._UNSET, output = nothing, origin = Mojolearn._UNSET, mask = nothing, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_opening, (input = input, structure = structure, mask = mask, output = output), (iterations = iterations, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_closing(input; structure, iterations, output, origin, mask, border_value, brute_force, axes, numeric_mode, device, kwargs...)
@@ -21257,8 +21260,8 @@ Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as man
 - `input`: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
 - `mask`: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
 - `iterations` (default `1`): How many dilations (then erosions).
-- `output` (default `nothing`): Only None.
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis (0: centred).
 - `border_value` (default `0`): The value read outside the image (its truth).
 - `brute_force` (default `false`): Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer).
@@ -21270,7 +21273,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The closed mask, bool, the input's shape.
 """
-binary_closing(input; structure = nothing, iterations = Mojolearn._UNSET, output = Mojolearn._UNSET, origin = Mojolearn._UNSET, mask = nothing, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_closing, (input = input, structure = structure, mask = mask), (iterations = iterations, output = output, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
+binary_closing(input; structure = nothing, iterations = Mojolearn._UNSET, output = nothing, origin = Mojolearn._UNSET, mask = nothing, border_value = Mojolearn._UNSET, brute_force = Mojolearn._UNSET, axes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_closing, (input = input, structure = structure, mask = mask, output = output), (iterations = iterations, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     label(input; structure, output, numeric_mode, device, kwargs...)
@@ -21279,7 +21282,7 @@ Label the connected features of an array (scipy.ndimage.label): every connected 
 
 - `input`: an array (F32). The array to label, 1 to 8 dimensions: its non-zero elements are the features.
 - `structure`: an array (F32), optional. Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
-- `output` (default `nothing`): scipy's destination or dtype of labeled: only None (a new int32 array).
+- `output`: an array (F32/F64/I32/I64/U8/U32), optional. An array of the input's shape that the labels are written into, in its dtype; the answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -21288,7 +21291,7 @@ Returns its output, or a NamedTuple of its outputs by name (labeled, num_feature
 - returns `labeled`: int32 labels, the input's shape (0: background).
 - returns `num_features`: How many features were found, a rank-0 int (scipy's (labeled, num_features) tuple).
 """
-label(input; structure = nothing, output = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_label, (input = input, structure = structure), (output = output, numeric_mode = numeric_mode, device = device), kwargs)
+label(input; structure = nothing, output = nothing, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_label, (input = input, structure = structure, output = output), (numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     binary_hit_or_miss(input; structure1, structure2, output, origin1, origin2, axes, device, kwargs...)
@@ -21296,9 +21299,9 @@ label(input; structure = nothing, output = Mojolearn._UNSET, numeric_mode = Mojo
 Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
 
 - `input`: an array (F32). The binary image, 1 to 8 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `structure1`: an array (F32), optional. The elements that must lie on the image (None: generate_binary_structure(n, 1)).
 - `structure2`: an array (F32), optional. The elements that must lie on the background (None: those structure1 leaves out).
-- `output` (default `nothing`): Only None: the result is a new array.
 - `origin1` (default `0`): structure1's placement, one value or one for each filtered axis.
 - `origin2` (default `nothing`): structure2's placement (None: origin1).
 - `axes` (default `nothing`): The axes the structure acts over (None: every axis).
@@ -21308,7 +21311,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: bool, the input's shape.
 """
-binary_hit_or_miss(input; structure1 = nothing, structure2 = nothing, output = Mojolearn._UNSET, origin1 = Mojolearn._UNSET, origin2 = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_hit_or_miss, (input = input, structure1 = structure1, structure2 = structure2), (output = output, origin1 = origin1, origin2 = origin2, axes = axes, device = device), kwargs)
+binary_hit_or_miss(input; structure1 = nothing, structure2 = nothing, output = nothing, origin1 = Mojolearn._UNSET, origin2 = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_hit_or_miss, (input = input, output = output, structure1 = structure1, structure2 = structure2), (origin1 = origin1, origin2 = origin2, axes = axes, device = device), kwargs)
 
 """
     binary_propagation(input; structure, mask, output, border_value, origin, axes, device, kwargs...)
@@ -21316,9 +21319,9 @@ binary_hit_or_miss(input; structure1 = nothing, structure2 = nothing, output = M
 Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
 
 - `input`: an array (F32). The binary image, 1 to 8 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `structure`: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
 - `mask`: an array (F32), optional. The elements the image may grow into (not 0), of the input's shape.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `border_value` (default `0`): The value read past the edges (its truth).
 - `origin` (default `0`): The structure's placement, one value or one for each filtered axis.
 - `axes` (default `nothing`): The axes the structure acts over (None: every axis).
@@ -21328,7 +21331,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: bool, the input's shape.
 """
-binary_propagation(input; structure = nothing, mask = nothing, output = Mojolearn._UNSET, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_propagation, (input = input, structure = structure, mask = mask), (output = output, border_value = border_value, origin = origin, axes = axes, device = device), kwargs)
+binary_propagation(input; structure = nothing, mask = nothing, output = nothing, border_value = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_binary_propagation, (input = input, output = output, structure = structure, mask = mask), (border_value = border_value, origin = origin, axes = axes, device = device), kwargs)
 
 """
     generate_binary_structure(; rank, connectivity, kwargs...)
@@ -21501,11 +21504,11 @@ labeled_comprehension(input; labels, index, func, out_dtype, default, pass_posit
 Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
 
 - `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
-- `sampling` (default `nothing`): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric.
+- `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+- `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
+- `sampling` (default `nothing`): The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps.
 - `return_distances` (default `true`): Return the distances.
 - `return_indices` (default `false`): Return the position of each element's nearest 0.
-- `distances` (default `nothing`): Only None: the result is a new array.
-- `indices` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (distance_transform, feature_transform).
@@ -21513,7 +21516,7 @@ Returns its output, or a NamedTuple of its outputs by name (distance_transform, 
 - returns `distance_transform`: The distances, of the input's shape (return_distances).
 - returns `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
 """
-distance_transform_edt(input; sampling = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = Mojolearn._UNSET, indices = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_edt, (input = input,), (sampling = sampling, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device), kwargs)
+distance_transform_edt(input; sampling = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = nothing, indices = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_edt, (input = input, distances = distances, indices = indices), (sampling = sampling, return_distances = return_distances, return_indices = return_indices, device = device), kwargs)
 
 """
     distance_transform_cdt(input; metric, return_distances, return_indices, distances, indices, device, kwargs...)
@@ -21521,11 +21524,11 @@ distance_transform_edt(input; sampling = Mojolearn._UNSET, return_distances = Mo
 Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
 
 - `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+- `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+- `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
 - `metric` (default `"chessboard"`): 'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do.
 - `return_distances` (default `true`): Return the distances.
 - `return_indices` (default `false`): Return the position of each element's nearest 0.
-- `distances` (default `nothing`): Only None: the result is a new array.
-- `indices` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (distance_transform, feature_transform).
@@ -21533,7 +21536,7 @@ Returns its output, or a NamedTuple of its outputs by name (distance_transform, 
 - returns `distance_transform`: The distances, of the input's shape (return_distances).
 - returns `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
 """
-distance_transform_cdt(input; metric = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = Mojolearn._UNSET, indices = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_cdt, (input = input,), (metric = metric, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device), kwargs)
+distance_transform_cdt(input; metric = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = nothing, indices = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_cdt, (input = input, distances = distances, indices = indices), (metric = metric, return_distances = return_distances, return_indices = return_indices, device = device), kwargs)
 
 """
     distance_transform_bf(input; metric, sampling, return_distances, return_indices, distances, indices, device, kwargs...)
@@ -21541,12 +21544,12 @@ distance_transform_cdt(input; metric = Mojolearn._UNSET, return_distances = Mojo
 Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
 
 - `input`: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+- `distances`: an array (F64/I32/U32), optional. An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+- `indices`: an array (I32), optional. An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
 - `metric` (default `"euclidean"`): 'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'.
-- `sampling` (default `nothing`): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric.
+- `sampling` (default `nothing`): The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps.
 - `return_distances` (default `true`): Return the distances.
 - `return_indices` (default `false`): Return the position of each element's nearest 0.
-- `distances` (default `nothing`): Only None: the result is a new array.
-- `indices` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (distance_transform, feature_transform).
@@ -21554,7 +21557,7 @@ Returns its output, or a NamedTuple of its outputs by name (distance_transform, 
 - returns `distance_transform`: The distances, of the input's shape (return_distances).
 - returns `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
 """
-distance_transform_bf(input; metric = Mojolearn._UNSET, sampling = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = Mojolearn._UNSET, indices = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_bf, (input = input,), (metric = metric, sampling = sampling, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device), kwargs)
+distance_transform_bf(input; metric = Mojolearn._UNSET, sampling = Mojolearn._UNSET, return_distances = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, distances = nothing, indices = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_distance_transform_bf, (input = input, distances = distances, indices = indices), (metric = metric, sampling = sampling, return_distances = return_distances, return_indices = return_indices, device = device), kwargs)
 
 """
     correlate1d(input, weights; axis, output, mode, cval, origin, device, kwargs...)
@@ -21563,8 +21566,8 @@ Correlate each line of an array along one axis with the given weights (scipy.ndi
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21574,7 +21577,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-correlate1d(input, weights; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_correlate1d, (input = input, weights = weights), (axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device), kwargs)
+correlate1d(input, weights; axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_correlate1d, (input = input, weights = weights, output = output), (axis = axis, mode = mode, cval = cval, origin = origin, device = device), kwargs)
 
 """
     convolve1d(input, weights; axis, output, mode, cval, origin, device, kwargs...)
@@ -21583,8 +21586,8 @@ Convolve each line of an array along one axis with the given weights (scipy.ndim
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21594,7 +21597,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-convolve1d(input, weights; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_convolve1d, (input = input, weights = weights), (axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device), kwargs)
+convolve1d(input, weights; axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_convolve1d, (input = input, weights = weights, output = output), (axis = axis, mode = mode, cval = cval, origin = origin, device = device), kwargs)
 
 """
     correlate(input, weights; output, mode, cval, origin, axes, device, kwargs...)
@@ -21603,7 +21606,7 @@ Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate)
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
-- `output` (default `nothing`): Only None: the result is a new array.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21614,7 +21617,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-correlate(input, weights; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_correlate, (input = input, weights = weights), (output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+correlate(input, weights; output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_correlate, (input = input, weights = weights, output = output), (mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     convolve(input, weights; output, mode, cval, origin, axes, device, kwargs...)
@@ -21623,7 +21626,7 @@ Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve):
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `weights`: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
-- `output` (default `nothing`): Only None: the result is a new array.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21634,7 +21637,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-convolve(input, weights; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_convolve, (input = input, weights = weights), (output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+convolve(input, weights; output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_convolve, (input = input, weights = weights, output = output), (mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     gaussian_filter1d(input; sigma, axis, order, output, mode, cval, truncate, radius, device, kwargs...)
@@ -21642,10 +21645,10 @@ convolve(input, weights; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cva
 Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `sigma` (required): The standard deviation of the Gaussian, above 0.
 - `axis` (default `-1`): The axis to filter along.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `truncate` (default `4.0`): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5).
@@ -21656,7 +21659,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-gaussian_filter1d(input; sigma, axis = Mojolearn._UNSET, order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_filter1d, (input = input,), (sigma = sigma, axis = axis, order = order, output = output, mode = mode, cval = cval, truncate = truncate, radius = radius, device = device), kwargs)
+gaussian_filter1d(input; sigma, axis = Mojolearn._UNSET, order = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_filter1d, (input = input, output = output), (sigma = sigma, axis = axis, order = order, mode = mode, cval = cval, truncate = truncate, radius = radius, device = device), kwargs)
 
 """
     gaussian_filter(input; sigma, order, output, mode, cval, truncate, radius, axes, device, kwargs...)
@@ -21664,9 +21667,9 @@ gaussian_filter1d(input; sigma, axis = Mojolearn._UNSET, order = Mojolearn._UNSE
 Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
 - `order` (default `0`): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `truncate` (default `4.0`): Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5).
@@ -21678,7 +21681,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-gaussian_filter(input; sigma, order = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_filter, (input = input,), (sigma = sigma, order = order, output = output, mode = mode, cval = cval, truncate = truncate, radius = radius, axes = axes, device = device), kwargs)
+gaussian_filter(input; sigma, order = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_filter, (input = input, output = output), (sigma = sigma, order = order, mode = mode, cval = cval, truncate = truncate, radius = radius, axes = axes, device = device), kwargs)
 
 """
     uniform_filter1d(input; size, axis, output, mode, cval, origin, device, kwargs...)
@@ -21686,9 +21689,9 @@ gaussian_filter(input; sigma, order = Mojolearn._UNSET, output = Mojolearn._UNSE
 Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21698,7 +21701,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-uniform_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_uniform_filter1d, (input = input,), (size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device), kwargs)
+uniform_filter1d(input; size, axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_uniform_filter1d, (input = input, output = output), (size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device), kwargs)
 
 """
     uniform_filter(input; size, output, mode, cval, origin, axes, device, kwargs...)
@@ -21706,8 +21709,8 @@ uniform_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET
 Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `3`): The box's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21718,7 +21721,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-uniform_filter(input; size = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_uniform_filter, (input = input,), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+uniform_filter(input; size = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_uniform_filter, (input = input, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     prewitt(input; axis, output, mode, cval, device, kwargs...)
@@ -21726,8 +21729,8 @@ uniform_filter(input; size = Mojolearn._UNSET, output = Mojolearn._UNSET, mode =
 Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -21736,7 +21739,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-prewitt(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_prewitt, (input = input,), (axis = axis, output = output, mode = mode, cval = cval, device = device), kwargs)
+prewitt(input; axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_prewitt, (input = input, output = output), (axis = axis, mode = mode, cval = cval, device = device), kwargs)
 
 """
     sobel(input; axis, output, mode, cval, device, kwargs...)
@@ -21744,8 +21747,8 @@ prewitt(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojole
 Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -21754,7 +21757,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-sobel(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_sobel, (input = input,), (axis = axis, output = output, mode = mode, cval = cval, device = device), kwargs)
+sobel(input; axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_sobel, (input = input, output = output), (axis = axis, mode = mode, cval = cval, device = device), kwargs)
 
 """
     laplace(input; output, mode, cval, axes, device, kwargs...)
@@ -21762,7 +21765,7 @@ sobel(input; axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolear
 Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
-- `output` (default `nothing`): Only None: the result is a new array.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -21772,7 +21775,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-laplace(input; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_laplace, (input = input,), (output = output, mode = mode, cval = cval, axes = axes, device = device), kwargs)
+laplace(input; output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_laplace, (input = input, output = output), (mode = mode, cval = cval, axes = axes, device = device), kwargs)
 
 """
     gaussian_laplace(input; sigma, output, mode, cval, axes, truncate, radius, device, kwargs...)
@@ -21780,8 +21783,8 @@ laplace(input; output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojole
 Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -21793,7 +21796,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-gaussian_laplace(input; sigma, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_laplace, (input = input,), (sigma = sigma, output = output, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device), kwargs)
+gaussian_laplace(input; sigma, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_laplace, (input = input, output = output), (sigma = sigma, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device), kwargs)
 
 """
     generic_gradient_magnitude(input; derivative, output, mode, cval, axes, device, kwargs...)
@@ -21801,8 +21804,8 @@ gaussian_laplace(input; sigma, output = Mojolearn._UNSET, mode = Mojolearn._UNSE
 Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `derivative` (required): The derivative along an axis: 'sobel' or 'prewitt'.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -21812,7 +21815,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-generic_gradient_magnitude(input; derivative, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_gradient_magnitude, (input = input,), (derivative = derivative, output = output, mode = mode, cval = cval, axes = axes, device = device), kwargs)
+generic_gradient_magnitude(input; derivative, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_gradient_magnitude, (input = input, output = output), (derivative = derivative, mode = mode, cval = cval, axes = axes, device = device), kwargs)
 
 """
     gaussian_gradient_magnitude(input; sigma, output, mode, cval, axes, truncate, radius, device, kwargs...)
@@ -21820,8 +21823,8 @@ generic_gradient_magnitude(input; derivative, output = Mojolearn._UNSET, mode = 
 Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `sigma` (required): The standard deviation of the Gaussian, one value or one for each filtered axis.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
@@ -21833,7 +21836,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-gaussian_gradient_magnitude(input; sigma, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_gradient_magnitude, (input = input,), (sigma = sigma, output = output, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device), kwargs)
+gaussian_gradient_magnitude(input; sigma, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, axes = Mojolearn._UNSET, truncate = Mojolearn._UNSET, radius = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_gaussian_gradient_magnitude, (input = input, output = output), (sigma = sigma, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device), kwargs)
 
 """
     minimum_filter1d(input; size, axis, output, mode, cval, origin, device, kwargs...)
@@ -21841,9 +21844,9 @@ gaussian_gradient_magnitude(input; sigma, output = Mojolearn._UNSET, mode = Mojo
 Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21853,7 +21856,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-minimum_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_minimum_filter1d, (input = input,), (size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device), kwargs)
+minimum_filter1d(input; size, axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_minimum_filter1d, (input = input, output = output), (size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device), kwargs)
 
 """
     maximum_filter1d(input; size, axis, output, mode, cval, origin, device, kwargs...)
@@ -21861,9 +21864,9 @@ minimum_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET
 Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (required): The window's length.
 - `axis` (default `-1`): The axis to filter along.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21873,7 +21876,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-maximum_filter1d(input; size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_maximum_filter1d, (input = input,), (size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device), kwargs)
+maximum_filter1d(input; size, axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_maximum_filter1d, (input = input, output = output), (size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device), kwargs)
 
 """
     minimum_filter(input; size, footprint, output, mode, cval, origin, axes, device, kwargs...)
@@ -21882,8 +21885,8 @@ Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest ele
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21894,7 +21897,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-minimum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_minimum_filter, (input = input, footprint = footprint), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+minimum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_minimum_filter, (input = input, footprint = footprint, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     maximum_filter(input; size, footprint, output, mode, cval, origin, axes, device, kwargs...)
@@ -21903,8 +21906,8 @@ Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest elem
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21915,7 +21918,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-maximum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_maximum_filter, (input = input, footprint = footprint), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+maximum_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_maximum_filter, (input = input, footprint = footprint, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     rank_filter(input; rank, size, footprint, output, mode, cval, origin, axes, device, kwargs...)
@@ -21924,9 +21927,9 @@ Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the giv
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `rank` (required): The rank, 0 for the smallest; a negative one counts from the largest (-1).
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21937,7 +21940,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-rank_filter(input; rank, size = Mojolearn._UNSET, footprint = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_rank_filter, (input = input, footprint = footprint), (rank = rank, size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+rank_filter(input; rank, size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_rank_filter, (input = input, footprint = footprint, output = output), (rank = rank, size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     median_filter(input; size, footprint, output, mode, cval, origin, axes, device, kwargs...)
@@ -21946,8 +21949,8 @@ Multidimensional median filter (scipy.ndimage.median_filter): the element of ran
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21958,7 +21961,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-median_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_median_filter, (input = input, footprint = footprint), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+median_filter(input; size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_median_filter, (input = input, footprint = footprint, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     percentile_filter(input; percentile, size, footprint, output, mode, cval, origin, axes, device, kwargs...)
@@ -21967,9 +21970,9 @@ Multidimensional percentile filter (scipy.ndimage.percentile_filter): the elemen
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `percentile` (required): The percentile, 0 to 100; a negative one counts from 100 (-20 is 80).
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -21980,7 +21983,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-percentile_filter(input; percentile, size = Mojolearn._UNSET, footprint = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_percentile_filter, (input = input, footprint = footprint), (percentile = percentile, size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+percentile_filter(input; percentile, size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_percentile_filter, (input = input, footprint = footprint, output = output), (percentile = percentile, size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     grey_erosion(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -21990,8 +21993,8 @@ Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each win
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22002,7 +22005,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-grey_erosion(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_erosion, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+grey_erosion(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_erosion, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     grey_dilation(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22012,8 +22015,8 @@ Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each wi
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22024,7 +22027,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-grey_dilation(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_dilation, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+grey_dilation(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_dilation, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     grey_opening(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22034,8 +22037,8 @@ Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dila
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22046,7 +22049,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-grey_opening(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_opening, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+grey_opening(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_opening, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     grey_closing(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22056,8 +22059,8 @@ Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey ero
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22068,7 +22071,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-grey_closing(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_closing, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+grey_closing(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_grey_closing, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     morphological_gradient(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22078,8 +22081,8 @@ Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22090,7 +22093,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-morphological_gradient(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_morphological_gradient, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+morphological_gradient(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_morphological_gradient, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     morphological_laplace(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22100,8 +22103,8 @@ Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dil
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22112,7 +22115,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-morphological_laplace(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_morphological_laplace, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+morphological_laplace(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_morphological_laplace, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     white_tophat(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22122,8 +22125,8 @@ White tophat filter (scipy.ndimage.white_tophat): the input less its grey openin
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22134,7 +22137,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-white_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_white_tophat, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+white_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_white_tophat, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     black_tophat(input; size, footprint, structure, output, mode, cval, origin, axes, device, kwargs...)
@@ -22144,8 +22147,8 @@ Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the inpu
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 - `footprint`: an array (F32), optional. The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
 - `structure`: an array (F32), optional. The structuring element's values, added by a dilation and subtracted by an erosion.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis.
 - `cval` (default `0.0`): The value past the edges for mode 'constant'.
 - `origin` (default `0`): The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
@@ -22156,7 +22159,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
 """
-black_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_black_tophat, (input = input, footprint = footprint, structure = structure), (size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
+black_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_black_tophat, (input = input, footprint = footprint, structure = structure, output = output), (size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device), kwargs)
 
 """
     fourier_gaussian(input; sigma, n, axis, output, device, kwargs...)
@@ -22164,17 +22167,17 @@ black_tophat(input; size = Mojolearn._UNSET, footprint = nothing, structure = no
 Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.
 
 - `input`: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+- `output`: an array (F32/F64/C64/C128), optional. An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `sigma` (required): The Gaussian's standard deviation, one value or one for each axis.
 - `n` (default `-1`): Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
 - `axis` (default `-1`): The axis of the real transform.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
 """
-fourier_gaussian(input; sigma, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_gaussian, (input = input,), (sigma = sigma, n = n, axis = axis, output = output, device = device), kwargs)
+fourier_gaussian(input; sigma, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_gaussian, (input = input, output = output), (sigma = sigma, n = n, axis = axis, device = device), kwargs)
 
 """
     fourier_uniform(input; size, n, axis, output, device, kwargs...)
@@ -22182,17 +22185,17 @@ fourier_gaussian(input; sigma, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, ou
 Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).
 
 - `input`: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+- `output`: an array (F32/F64/C64/C128), optional. An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (required): The filter's size, one value or one for each axis.
 - `n` (default `-1`): Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
 - `axis` (default `-1`): The axis of the real transform.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
 """
-fourier_uniform(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_uniform, (input = input,), (size = size, n = n, axis = axis, output = output, device = device), kwargs)
+fourier_uniform(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_uniform, (input = input, output = output), (size = size, n = n, axis = axis, device = device), kwargs)
 
 """
     fourier_ellipsoid(input; size, n, axis, output, device, kwargs...)
@@ -22200,17 +22203,17 @@ fourier_uniform(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, outp
 Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
 
 - `input`: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+- `output`: an array (F32/F64/C64/C128), optional. An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `size` (required): The filter's size, one value or one for each axis.
 - `n` (default `-1`): Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
 - `axis` (default `-1`): The axis of the real transform.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
 """
-fourier_ellipsoid(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_ellipsoid, (input = input,), (size = size, n = n, axis = axis, output = output, device = device), kwargs)
+fourier_ellipsoid(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_ellipsoid, (input = input, output = output), (size = size, n = n, axis = axis, device = device), kwargs)
 
 """
     fourier_shift(input; shift, n, axis, output, device, kwargs...)
@@ -22218,17 +22221,17 @@ fourier_ellipsoid(input; size, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, ou
 Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.
 
 - `input`: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+- `output`: an array (F32/F64/C64/C128), optional. An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `shift` (required): The shift in elements, one value or one for each axis.
 - `n` (default `-1`): Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform.
 - `axis` (default `-1`): The axis of the real transform.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The shifted array's transform, complex64, of the input's shape.
 """
-fourier_shift(input; shift, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_shift, (input = input,), (shift = shift, n = n, axis = axis, output = output, device = device), kwargs)
+fourier_shift(input; shift, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, output = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_fourier_shift, (input = input, output = output), (shift = shift, n = n, axis = axis, device = device), kwargs)
 
 """
     shift(input; shift, output, order, mode, cval, prefilter, device, kwargs...)
@@ -22236,8 +22239,8 @@ fourier_shift(input; shift, n = Mojolearn._UNSET, axis = Mojolearn._UNSET, outpu
 Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `shift` (required): The shift in elements, one value or one for each axis.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `order` (default `3`): Spline order 0 to 5.
 - `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap'.
 - `cval` (default `0.0`): The value outside the input for the constant modes.
@@ -22248,7 +22251,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The shifted array, of the input's shape, in the input's float (or complex) dtype.
 """
-shift(input; shift, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_shift, (input = input,), (shift = shift, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device), kwargs)
+shift(input; shift, output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_shift, (input = input, output = output), (shift = shift, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device), kwargs)
 
 """
     rotate(input; angle, axes, reshape, output, order, mode, cval, prefilter, device, kwargs...)
@@ -22256,10 +22259,10 @@ shift(input; shift, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = 
 Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
 
 - `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `angle` (required): The angle in degrees.
 - `axes` (default `[1, 0]`): The two axes of the plane of rotation.
 - `reshape` (default `true`): True: the result is large enough to hold the whole rotated input; False: it has the input's shape.
-- `output` (default `nothing`): Only None: the result is a new array.
 - `order` (default `3`): Spline order 0 to 5.
 - `mode` (default `"constant"`): The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap'.
 - `cval` (default `0.0`): The value outside the input for the constant modes.
@@ -22270,7 +22273,7 @@ Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The rotated array, in the input's float (or complex) dtype.
 """
-rotate(input; angle, axes = Mojolearn._UNSET, reshape = Mojolearn._UNSET, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_rotate, (input = input,), (angle = angle, axes = axes, reshape = reshape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device), kwargs)
+rotate(input; angle, axes = Mojolearn._UNSET, reshape = Mojolearn._UNSET, output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_rotate, (input = input, output = output), (angle = angle, axes = axes, reshape = reshape, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device), kwargs)
 
 """
     sum_labels(input; labels, index, device, kwargs...)
@@ -22508,14 +22511,14 @@ Watershed from markers by an image foresting transform (scipy.ndimage.watershed_
 - `input`: an array (F64). The labelled array, 1 to 8 dimensions.
 - `markers`: an array (F64). Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow after the others.
 - `structure`: an array (F32), optional. The neighbours an element is reached from, 3 on every axis (None: the ones along the axes).
-- `output` (default `nothing`): Only None: the result is a new array.
+- `output`: an array (F32/F64/I32/I64/U8/U32), optional. An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
 - returns `out`: The marker each element takes, int64, of the input's shape.
 """
-watershed_ift(input, markers; structure = nothing, output = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_watershed_ift, (input = input, markers = markers, structure = structure), (output = output, device = device), kwargs)
+watershed_ift(input, markers; structure = nothing, output = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_watershed_ift, (input = input, markers = markers, structure = structure, output = output), (device = device,), kwargs)
 
 end # @eval Ndimage
 
@@ -31224,14 +31227,14 @@ spsolve(A, b; permc_spec = Mojolearn._UNSET, use_umfpack = Mojolearn._UNSET, dev
 """
     splu(A; permc_spec, diag_pivot_thresh, relax, panel_size, options, device, kwargs...)
 
-Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
 
 - `A`: an array (F32/F64). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed.
 - `permc_spec` (default `nothing`): The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
 - `diag_pivot_thresh` (default `nothing`): The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
 - `relax` (default `nothing`): A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot.
 - `panel_size` (default `nothing`): How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer.
-- `options` (default `nothing`): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors.
+- `options` (default `nothing`): SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (L, U, perm_r, perm_c, shape, nnz, execution).
@@ -31249,7 +31252,7 @@ splu(A; permc_spec = Mojolearn._UNSET, diag_pivot_thresh = Mojolearn._UNSET, rel
 """
     spilu(A; drop_tol, fill_factor, drop_rule, permc_spec, diag_pivot_thresh, relax, panel_size, options, device, kwargs...)
 
-Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
 
 - `A`: an array (F32/F64). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken). Repeated entries are summed.
 - `drop_tol` (default `nothing`): The relative size below which an entry is dropped, 0 to 1 (None: 1e-4).
@@ -31259,7 +31262,7 @@ Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): sp
 - `diag_pivot_thresh` (default `nothing`): The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
 - `relax` (default `nothing`): SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing.
 - `panel_size` (default `nothing`): SuperLU's count of columns taken together for speed; as relax, the value changes nothing here.
-- `options` (default `nothing`): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors.
+- `options` (default `nothing`): SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
 Returns its output, or a NamedTuple of its outputs by name (L, U, perm_r, perm_c, shape, nnz, execution).
@@ -31581,7 +31584,7 @@ Solve A x = b for a general square A with the restarted generalized minimal resi
 - `restart` (default `nothing`): The steps of a cycle, and the vectors kept, at most N; None is min(20, N).
 - `maxiter` (default `nothing`): The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
-- `callback_type` (default `nothing`): SciPy's kind of callback: only None is taken.
+- `callback_type` (default `nothing`): What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here, it changes nothing, as in SciPy.
 - `preconditioner` (default `nothing`): A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -31751,16 +31754,16 @@ tfqmr(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxi
 """
     qmr(A, b; x0, rtol, atol, maxiter, M1, M2, callback, device, kwargs...)
 
-Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 - `b`: an array (F32). The right side, (M,) or (M, 1).
 - `x0`: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
+- `M1`: an array (F32), optional. The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+- `M2`: an array (F32), optional. The right preconditioner, likewise.
 - `rtol` (default `1e-05`): Relative tolerance of the stopping test.
 - `atol` (default `0.0`): Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
 - `maxiter` (default `nothing`): The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
-- `M1` (default `nothing`): SciPy's left preconditioner: only None is taken.
-- `M2` (default `nothing`): SciPy's right preconditioner: only None is taken.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -31769,81 +31772,87 @@ Returns its output, or a NamedTuple of its outputs by name (x, info).
 - returns `x`: The solution, (N,).
 - returns `info`: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown.
 """
-qmr(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M1 = Mojolearn._UNSET, M2 = Mojolearn._UNSET, callback = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_qmr, (A = A, b = b, x0 = x0), (rtol = rtol, atol = atol, maxiter = maxiter, M1 = M1, M2 = M2, callback = callback, device = device), kwargs)
+qmr(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M1 = nothing, M2 = nothing, callback = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_qmr, (A = A, b = b, x0 = x0, M1 = M1, M2 = M2), (rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, device = device), kwargs)
 
 """
     lgmres(A, b; x0, rtol, atol, maxiter, M, callback, inner_m, outer_k, outer_v, store_outer_Av, prepend_outer_v, preconditioner, device, kwargs...)
 
-Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 - `b`: an array (F32). The right side, (M,) or (M, 1).
 - `x0`: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
 - `M`: an array (F32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+- `outer_v`: an array (F32), optional. The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
 - `rtol` (default `1e-05`): Relative tolerance of the stopping test.
 - `atol` (default `0.0`): Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
 - `maxiter` (default `1000`): The most cycles.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
 - `inner_m` (default `30`): The steps of a cycle.
 - `outer_k` (default `3`): The corrections kept from one cycle to the next; 0 is restarted GMRES.
-- `outer_v` (default `nothing`): SciPy's list of vectors carried between calls: only None is taken.
 - `store_outer_Av` (default `true`): Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory).
 - `prepend_outer_v` (default `false`): Search the kept corrections before the Krylov vectors of a cycle.
 - `preconditioner` (default `nothing`): A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+- `return_vectors` (default `false`): Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then changed in place).
 
-Returns its output, or a NamedTuple of its outputs by name (x, info).
+Returns its output, or a NamedTuple of its outputs by name (x, info, outer_v_next, outer_Av_next).
 
 - returns `x`: The solution, (N,).
 - returns `info`: 0: converged; more than 0: not converged, maxiter.
+- returns `outer_v_next`: With return_vectors: the corrections kept, one a row, oldest first.
+- returns `outer_Av_next`: With return_vectors: the images of the last of them.
 """
-lgmres(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M = nothing, callback = Mojolearn._UNSET, inner_m = Mojolearn._UNSET, outer_k = Mojolearn._UNSET, outer_v = Mojolearn._UNSET, store_outer_Av = Mojolearn._UNSET, prepend_outer_v = Mojolearn._UNSET, preconditioner = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_lgmres, (A = A, b = b, x0 = x0, M = M), (rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, inner_m = inner_m, outer_k = outer_k, outer_v = outer_v, store_outer_Av = store_outer_Av, prepend_outer_v = prepend_outer_v, preconditioner = preconditioner, device = device), kwargs)
+lgmres(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M = nothing, callback = Mojolearn._UNSET, inner_m = Mojolearn._UNSET, outer_k = Mojolearn._UNSET, outer_v = nothing, store_outer_Av = Mojolearn._UNSET, prepend_outer_v = Mojolearn._UNSET, preconditioner = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_lgmres, (A = A, b = b, x0 = x0, M = M, outer_v = outer_v), (rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, inner_m = inner_m, outer_k = outer_k, store_outer_Av = store_outer_Av, prepend_outer_v = prepend_outer_v, preconditioner = preconditioner, device = device), kwargs)
 
 """
     gcrotmk(A, b; x0, rtol, atol, maxiter, M, callback, m, k, CU, discard_C, truncate, preconditioner, device, kwargs...)
 
-Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 - `b`: an array (F32). The right side, (M,) or (M, 1).
 - `x0`: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
 - `M`: an array (F32), optional. The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+- `CU`: an array (F32), optional. The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
 - `rtol` (default `1e-05`): Relative tolerance of the stopping test.
 - `atol` (default `0.0`): Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol).
 - `maxiter` (default `1000`): The most cycles.
 - `callback` (default `nothing`): SciPy's per-iteration callback: only None is taken.
 - `m` (default `20`): The steps of a cycle (and k less the vectors held so far in the first ones).
 - `k` (default `nothing`): The vectors kept from one cycle to the next; None is m.
-- `CU` (default `nothing`): SciPy's list of vectors carried between calls: only None is taken.
-- `discard_C` (default `false`): Must be False.
+- `discard_C` (default `false`): Leave no image C = A U in CU, for a next call with another A: it makes them again.
 - `truncate` (default `"oldest"`): Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value.
 - `preconditioner` (default `nothing`): A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
+- `return_vectors` (default `false`): Answer the vectors left, for the next call's CU (Python: set when CU is a list, which is then changed in place).
 
-Returns its output, or a NamedTuple of its outputs by name (x, info).
+Returns its output, or a NamedTuple of its outputs by name (x, info, U_next, C_next).
 
 - returns `x`: The solution, (N,).
 - returns `info`: 0: converged; more than 0: not converged, the number of cycles.
+- returns `U_next`: With return_vectors: the solution and the vectors kept, one a row (discard_C: the solution last).
+- returns `C_next`: With return_vectors: the images of the last of them; no row with discard_C.
 """
-gcrotmk(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M = nothing, callback = Mojolearn._UNSET, m = Mojolearn._UNSET, k = Mojolearn._UNSET, CU = Mojolearn._UNSET, discard_C = Mojolearn._UNSET, truncate = Mojolearn._UNSET, preconditioner = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_gcrotmk, (A = A, b = b, x0 = x0, M = M), (rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, m = m, k = k, CU = CU, discard_C = discard_C, truncate = truncate, preconditioner = preconditioner, device = device), kwargs)
+gcrotmk(A, b; x0 = nothing, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, M = nothing, callback = Mojolearn._UNSET, m = Mojolearn._UNSET, k = Mojolearn._UNSET, CU = nothing, discard_C = Mojolearn._UNSET, truncate = Mojolearn._UNSET, preconditioner = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_gcrotmk, (A = A, b = b, x0 = x0, M = M, CU = CU), (rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, m = m, k = k, discard_C = discard_C, truncate = truncate, preconditioner = preconditioner, device = device), kwargs)
 
 """
     eigsh(A; k, M, sigma, which, v0, ncv, maxiter, tol, return_eigenvectors, Minv, OPinv, mode, rng, device, kwargs...)
 
-Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+- `M`: an array (F32), optional. The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340 rows. None: the identity.
 - `v0`: an array (F32), optional. The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+- `Minv`: an array (F32), optional. The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
+- `OPinv`: an array (F32), optional. The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
 - `k` (default `6`): How many are wanted.
-- `M` (default `nothing`): SciPy's matrix of the generalized problem: only None is taken.
 - `sigma` (default `nothing`): Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows.
 - `which` (default `"LM"`): 'LM', 'SM', 'LA', 'SA' or 'BE'.
 - `ncv` (default `nothing`): The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
 - `maxiter` (default `nothing`): The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
 - `tol` (default `0`): The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
 - `return_eigenvectors` (default `true`): Return the eigenvectors too.
-- `Minv` (default `nothing`): SciPy's inverse of the generalized problem's M: only None is taken.
-- `OPinv` (default `nothing`): SciPy's operator of the shift-invert mode: only None is taken.
 - `mode` (default `"normal"`): Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0.
 - `rng` (default `nothing`): Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -31853,26 +31862,26 @@ Returns its output, or a NamedTuple of its outputs by name (w, v).
 - returns `w`: The eigenvalues, ascending, (k,).
 - returns `v`: The unit eigenvectors, v[:, i] for w[i], (N, k).
 """
-eigsh(A; k = Mojolearn._UNSET, M = Mojolearn._UNSET, sigma = Mojolearn._UNSET, which = Mojolearn._UNSET, v0 = nothing, ncv = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, tol = Mojolearn._UNSET, return_eigenvectors = Mojolearn._UNSET, Minv = Mojolearn._UNSET, OPinv = Mojolearn._UNSET, mode = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_eigsh, (A = A, v0 = v0), (k = k, M = M, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, mode = mode, rng = rng, device = device), kwargs)
+eigsh(A; k = Mojolearn._UNSET, M = nothing, sigma = Mojolearn._UNSET, which = Mojolearn._UNSET, v0 = nothing, ncv = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, tol = Mojolearn._UNSET, return_eigenvectors = Mojolearn._UNSET, Minv = nothing, OPinv = nothing, mode = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_eigsh, (A = A, M = M, v0 = v0, Minv = Minv, OPinv = OPinv), (k = k, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, mode = mode, rng = rng, device = device), kwargs)
 
 """
     eigs(A; k, M, sigma, which, v0, ncv, maxiter, tol, return_eigenvectors, Minv, OPinv, OPpart, rng, device, kwargs...)
 
-Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+- `Minv`: an array (F32), optional. The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
+- `OPinv`: an array (F32), optional. The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+- `sigma`: an array (F32/F64/C64/C128), optional. Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
 - `M`: an array (F32), optional. The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity.
 - `v0`: an array (F32), optional. The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 - `k` (default `6`): How many are wanted.
-- `sigma` (default `nothing`): Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows.
 - `which` (default `"LM"`): 'LM', 'SM', 'LR', 'SR', 'LI' or 'SI'.
 - `ncv` (default `nothing`): The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
 - `maxiter` (default `nothing`): The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
 - `tol` (default `0`): The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
 - `return_eigenvectors` (default `true`): Return the eigenvectors too.
-- `Minv` (default `nothing`): SciPy's inverse of the generalized problem's M: only None is taken.
-- `OPinv` (default `nothing`): SciPy's operator of the shift-invert mode: only None is taken.
-- `OPpart` (default `nothing`): SciPy's part of the shift-invert operator: only None is taken.
+- `OPpart` (default `nothing`): Which part of the shift-invert operator is used with a complex sigma: 'r', the real part, which None means too, or 'i', the imaginary part, which is refused for a real sigma, as in SciPy.
 - `rng` (default `nothing`): Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -31881,17 +31890,17 @@ Returns its output, or a NamedTuple of its outputs by name (w, v).
 - returns `w`: The eigenvalues, complex64, (k,).
 - returns `v`: The unit eigenvectors, v[:, i] for w[i], complex64, (N, k).
 """
-eigs(A; k = Mojolearn._UNSET, M = nothing, sigma = Mojolearn._UNSET, which = Mojolearn._UNSET, v0 = nothing, ncv = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, tol = Mojolearn._UNSET, return_eigenvectors = Mojolearn._UNSET, Minv = Mojolearn._UNSET, OPinv = Mojolearn._UNSET, OPpart = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_eigs, (A = A, M = M, v0 = v0), (k = k, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, OPpart = OPpart, rng = rng, device = device), kwargs)
+eigs(A; k = Mojolearn._UNSET, M = nothing, sigma = nothing, which = Mojolearn._UNSET, v0 = nothing, ncv = Mojolearn._UNSET, maxiter = Mojolearn._UNSET, tol = Mojolearn._UNSET, return_eigenvectors = Mojolearn._UNSET, Minv = nothing, OPinv = nothing, OPpart = Mojolearn._UNSET, rng = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sparse_linalg_eigs, (A = A, Minv = Minv, OPinv = OPinv, sigma = sigma, M = M, v0 = v0), (k = k, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, OPpart = OPpart, rng = rng, device = device), kwargs)
 
 """
     svds(A; k, ncv, tol, which, v0, maxiter, return_singular_vectors, solver, rng, options, device, kwargs...)
 
-Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
 
 - `A`: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-- `v0`: an array (F32), optional. The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+- `v0`: an array (F32), optional. The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack', and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For 'propack' it has M entries and starts the left side.
 - `k` (default `6`): How many are wanted.
-- `ncv` (default `nothing`): The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
+- `ncv` (default `nothing`): The vectors of the iteration's basis with solver 'arpack', more than k and fewer than min(M, N); None is min(M, N, max(2 k + 1, 20)). Solvers 'lobpcg' and 'propack' do not use it, as in SciPy.
 - `tol` (default `0`): The largest residual norm, relative to A's largest row sum of magnitudes; 0 is what float32 rounding leaves.
 - `which` (default `"LM"`): 'LM' (the largest singular values) or 'SM' (the smallest).
 - `maxiter` (default `nothing`): The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
@@ -32417,11 +32426,11 @@ procrustes(data1, data2; device = Mojolearn._UNSET, kwargs...) = Mojolearn._func
 The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
 
 - `points`: an array (F64). The points, (npoints, ndim), finite, of two or more dimensions.
-- `incremental` (default `false`): False only: the result takes no further points.
+- `incremental` (default `false`): Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close().
 - `qhull_options` (default `nothing`): None only: Qhull is not used.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
-Returns its output, or a NamedTuple of its outputs by name (vertices, simplices, neighbors, equations, area, volume).
+Returns its output, or a NamedTuple of its outputs by name (vertices, simplices, neighbors, equations, area, volume, points).
 
 - returns `vertices`: The corners: in the plane counterclockwise from the lowest number, else ascending.
 - returns `simplices`: The points of each facet, (nfacet, ndim).
@@ -32429,6 +32438,7 @@ Returns its output, or a NamedTuple of its outputs by name (vertices, simplices,
 - returns `equations`: [normal, offset] of each facet's plane, the normal outward and of length 1, (nfacet, ndim + 1).
 - returns `area`: The size of the hull's surface.
 - returns `volume`: The size of the hull.
+- returns `points`: With incremental: every point, those added last.
 """
 ConvexHull(points; incremental = Mojolearn._UNSET, qhull_options = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_ConvexHull, (points = points,), (incremental = incremental, qhull_options = qhull_options, device = device), kwargs)
 
@@ -32439,11 +32449,11 @@ The Delaunay triangulation of points in two or more dimensions (scipy.spatial.De
 
 - `points`: an array (F64). The points, (npoints, ndim), finite, of two or more dimensions.
 - `furthest_site` (default `false`): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part.
-- `incremental` (default `false`): False only: the result takes no further points.
+- `incremental` (default `false`): Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close().
 - `qhull_options` (default `nothing`): None only: Qhull is not used.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
-Returns its output, or a NamedTuple of its outputs by name (simplices, neighbors, convex_hull, vertex_to_simplex, vertex_neighbor_indptr, vertex_neighbor_indices).
+Returns its output, or a NamedTuple of its outputs by name (simplices, neighbors, convex_hull, vertex_to_simplex, vertex_neighbor_indptr, vertex_neighbor_indices, points).
 
 - returns `simplices`: The points of each simplex, (nsimplex, ndim + 1).
 - returns `neighbors`: The simplex across from each point of each simplex, (nsimplex, ndim + 1); -1 for none.
@@ -32451,6 +32461,7 @@ Returns its output, or a NamedTuple of its outputs by name (simplices, neighbors
 - returns `vertex_to_simplex`: The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull.
 - returns `vertex_neighbor_indptr`: The neighbours of point k are vertex_neighbor_indices[vertex_neighbor_indptr[k]:vertex_neighbor_indptr[k + 1]] (the first of SciPy's pair vertex_neighbor_vertices).
 - returns `vertex_neighbor_indices`: The points that share a simplex with each point, ascending (the second of that pair).
+- returns `points`: With incremental: every point, those added last.
 """
 Delaunay(points; furthest_site = Mojolearn._UNSET, incremental = Mojolearn._UNSET, qhull_options = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_Delaunay, (points = points,), (furthest_site = furthest_site, incremental = incremental, qhull_options = qhull_options, device = device), kwargs)
 
@@ -32461,11 +32472,11 @@ The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, 
 
 - `points`: an array (F64). The points, (npoints, ndim), finite, of two or more dimensions.
 - `furthest_site` (default `false`): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part.
-- `incremental` (default `false`): False only: the result takes no further points.
+- `incremental` (default `false`): Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close().
 - `qhull_options` (default `nothing`): None only: Qhull is not used.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
-Returns its output, or a NamedTuple of its outputs by name (vertices, ridge_points, ridge_vertices, ridge_indptr, regions, region_indptr).
+Returns its output, or a NamedTuple of its outputs by name (vertices, ridge_points, ridge_vertices, ridge_indptr, regions, region_indptr, points).
 
 - returns `vertices`: The coordinates of the Voronoi vertices, (nvertices, ndim).
 - returns `ridge_points`: The two points each ridge lies between, (nridges, 2).
@@ -32473,6 +32484,7 @@ Returns its output, or a NamedTuple of its outputs by name (vertices, ridge_poin
 - returns `ridge_indptr`: Where each ridge's list begins, (nridges + 1,).
 - returns `regions`: The vertices of the points' regions, one list after another.
 - returns `region_indptr`: Where each point's list begins, (npoints + 1,).
+- returns `points`: With incremental: every point, those added last.
 """
 Voronoi(points; furthest_site = Mojolearn._UNSET, incremental = Mojolearn._UNSET, qhull_options = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_spatial_Voronoi, (points = points,), (furthest_site = furthest_site, incremental = incremental, qhull_options = qhull_options, device = device), kwargs)
 
@@ -32504,12 +32516,13 @@ The intersection of halfspaces in two or more dimensions (scipy.spatial.Halfspac
 
 - `halfspaces`: an array (F64). The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0.
 - `interior_point`: an array (F64). A point strictly inside every halfspace, (ndim,).
-- `incremental` (default `false`): False only: the result takes no further points.
+- `incremental` (default `false`): Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close().
 - `qhull_options` (default `nothing`): None only: Qhull is not used.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
-Returns its output, or a NamedTuple of its outputs by name (intersections, dual_points, dual_facets, dual_facet_indptr, dual_vertices, dual_equations, dual_area, dual_volume).
+Returns its output, or a NamedTuple of its outputs by name (halfspaces, intersections, dual_points, dual_facets, dual_facet_indptr, dual_vertices, dual_equations, dual_area, dual_volume).
 
+- returns `halfspaces`: With incremental: every halfspace, those added last.
 - returns `intersections`: The points where the halfspaces meet, (ninter, ndim).
 - returns `dual_points`: The halfspaces' dual points, (nineq, ndim).
 - returns `dual_facets`: The points of the dual hull's faces, one list after another.
@@ -32552,7 +32565,7 @@ The k nearest points of a k-d tree's points to each query point (scipy.spatial.c
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (d, i).
@@ -32579,7 +32592,7 @@ The points of a k-d tree within the distance r of each query point (scipy.spatia
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (results, results_indptr).
@@ -32603,7 +32616,7 @@ For each point of a k-d tree, the points of another tree within the distance r (
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (results, results_indptr).
@@ -32627,7 +32640,7 @@ Every pair of points of a k-d tree within the distance r of each other (scipy.sp
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (pairs).
@@ -32652,7 +32665,7 @@ The number of pairs of a point of a k-d tree and a point of another within the d
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -32675,7 +32688,7 @@ The distances between the points of a k-d tree and those of another that are at 
 - `compact_nodes` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data` (default `false`): Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree` (default `true`): Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize` (default `nothing`): None only: the space is not periodic.
+- `boxsize` (default `nothing`): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device` (default `nothing`): Which library answers: None uses this one.
 
 Returns its output, or a NamedTuple of its outputs by name (matrix).
@@ -32863,7 +32876,7 @@ A k-d tree for quick nearest-neighbour lookup (scipy.spatial.cKDTree(data, leafs
 - `compact_nodes`: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data`: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree`: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize`: None only: the space is not periodic.
+- `boxsize`: The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device`: Which library answers: None uses this one.
 
 Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, other_weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
@@ -32893,7 +32906,7 @@ A k-d tree for quick nearest-neighbour lookup (scipy.spatial.KDTree, in SciPy a 
 - `compact_nodes`: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
 - `copy_data`: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
 - `balanced_tree`: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
-- `boxsize`: None only: the space is not periodic.
+- `boxsize`: The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round.
 - `device`: Which library answers: None uses this one.
 
 Returns a `Mojolearn.FittedObject`: `.query(x, k, eps, p, distance_upper_bound, workers)`; `.query_ball_point(x, r, p, eps, workers, return_sorted, return_length)`; `.query_ball_tree(other, r, p, eps)`; `.query_pairs(r, p, eps, output_type)`; `.count_neighbors(other, r, p, weights, other_weights, cumulative)`; `.sparse_distance_matrix(other, max_distance, p, output_type)`.
@@ -32911,7 +32924,7 @@ The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -32919,7 +32932,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: erf of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-erf(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erf, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erf(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erf, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     erfc(x; out, var"where", casting, device, kwargs...)
@@ -32928,7 +32941,7 @@ The complementary error function erfc(x) = 1 - erf(x), computed without the canc
 
 - `x`: an array (F32/F64/C64/C128). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -32936,7 +32949,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: erfc of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-erfc(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfc, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erfc(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfc, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ndtr(x; out, var"where", casting, device, kwargs...)
@@ -32945,7 +32958,7 @@ The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), el
 
 - `x`: an array (F32/F64/C64/C128). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -32953,7 +32966,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The normal CDF of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-ndtr(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtr, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ndtr(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtr, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ndtri(y; out, var"where", casting, device, kwargs...)
@@ -32962,7 +32975,7 @@ The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by
 
 - `y`: an array (F32/F64). Probabilities in [0, 1], an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -32970,7 +32983,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The normal quantile of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-ndtri(y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtri, (y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ndtri(y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtri, (y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammaln(x; out, var"where", casting, device, kwargs...)
@@ -32979,7 +32992,7 @@ The logarithm of the absolute value of the gamma function, log|Gamma(x)|, elemen
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -32987,7 +33000,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: log|Gamma| of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-gammaln(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaln, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammaln(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaln, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     digamma(z; out, var"where", casting, device, kwargs...)
@@ -32996,7 +33009,7 @@ The digamma function psi(z), the logarithmic derivative of the gamma function, e
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33004,7 +33017,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-digamma(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_digamma, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+digamma(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_digamma, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     psi(z; out, var"where", casting, device, kwargs...)
@@ -33013,7 +33026,7 @@ The digamma function psi(z), the logarithmic derivative of the gamma function, e
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33021,7 +33034,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-psi(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_psi, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+psi(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_psi, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     expit(x; out, var"where", casting, device, kwargs...)
@@ -33030,7 +33043,7 @@ The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.spe
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33038,7 +33051,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: expit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-expit(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expit, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+expit(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expit, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     logit(x; out, var"where", casting, device, kwargs...)
@@ -33047,7 +33060,7 @@ The logit function log(p / (1 - p)), the inverse of expit, element by element (s
 
 - `x`: an array (F32/F64). Probabilities in [0, 1], an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33055,7 +33068,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: logit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-logit(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_logit, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+logit(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_logit, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     log_expit(x; out, var"where", casting, device, kwargs...)
@@ -33064,7 +33077,7 @@ The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancel
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33072,7 +33085,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: log(expit) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-log_expit(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_expit, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+log_expit(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_expit, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     log1p(x; out, var"where", casting, device, kwargs...)
@@ -33081,7 +33094,7 @@ log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A c
 
 - `x`: an array (F32/F64/C64/C128). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33089,7 +33102,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: log1p of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-log1p(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log1p, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+log1p(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log1p, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     expm1(x; out, var"where", casting, device, kwargs...)
@@ -33098,7 +33111,7 @@ exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A c
 
 - `x`: an array (F32/F64/C64/C128). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33106,7 +33119,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: expm1 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-expm1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expm1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+expm1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expm1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     xlogy(x, y; out, var"where", casting, device, kwargs...)
@@ -33116,7 +33129,7 @@ x log(y), with 0 where x = 0 (and y is not NaN), element by element over the bro
 - `x`: an array (F32/F64/C64/C128). Multiplier, real or complex, an array of any rank or a number.
 - `y`: an array (F32/F64/C64/C128). Argument of the logarithm, real or complex, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33124,7 +33137,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x log(y) of every broadcast element: float32 when every argument is float32, else float64.
 """
-xlogy(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_xlogy, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+xlogy(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_xlogy, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     xlog1py(x, y; out, var"where", casting, device, kwargs...)
@@ -33134,7 +33147,7 @@ x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the b
 - `x`: an array (F32/F64/C64/C128). Multiplier, real or complex, an array of any rank or a number.
 - `y`: an array (F32/F64/C64/C128). Argument of log1p, real or complex, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33142,7 +33155,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x log1p(y) of every broadcast element: float32 when every argument is float32, else float64.
 """
-xlog1py(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_xlog1py, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+xlog1py(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_xlog1py, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     entr(x; out, var"where", casting, device, kwargs...)
@@ -33151,7 +33164,7 @@ The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, N
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33159,7 +33172,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: -x log(x) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-entr(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_entr, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+entr(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_entr, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     rel_entr(x, y; out, var"where", casting, device, kwargs...)
@@ -33169,7 +33182,7 @@ The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x
 - `x`: an array (F32/F64). First distribution's values, an array of any rank or a number.
 - `y`: an array (F32/F64). Second distribution's values, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33177,7 +33190,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x log(x / y) of every broadcast element: float32 when every argument is float32, else float64.
 """
-rel_entr(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_rel_entr, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+rel_entr(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_rel_entr, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     softplus(x; out, var"where", casting, device, kwargs...)
@@ -33186,7 +33199,7 @@ The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (sci
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33194,7 +33207,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: softplus of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-softplus(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_softplus, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+softplus(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_softplus, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     i0(x; out, var"where", casting, device, kwargs...)
@@ -33203,7 +33216,7 @@ The modified Bessel function of the first kind of order 0, I0(x), element by ele
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33211,7 +33224,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: I0 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
 """
-i0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+i0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     zeta(x; q, out, device, kwargs...)
@@ -33316,7 +33329,7 @@ The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or c
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33324,7 +33337,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-hankel1(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel1, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hankel1(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel1, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hankel1e(v, z; out, var"where", casting, device, kwargs...)
@@ -33334,7 +33347,7 @@ The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33342,7 +33355,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-hankel1e(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel1e, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hankel1e(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel1e, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hankel2(v, z; out, var"where", casting, device, kwargs...)
@@ -33352,7 +33365,7 @@ The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or 
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33360,7 +33373,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-hankel2(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel2, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hankel2(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel2, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hankel2e(v, z; out, var"where", casting, device, kwargs...)
@@ -33370,7 +33383,7 @@ The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33378,7 +33391,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-hankel2e(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel2e, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hankel2e(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hankel2e, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     h1vp(v, z; n, device, kwargs...)
@@ -33482,8 +33495,8 @@ spherical_kn(n, z; derivative = Mojolearn._UNSET, device = Mojolearn._UNSET, kwa
 The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33494,7 +33507,7 @@ Returns its output, or a NamedTuple of its outputs by name (Ai, Aip, Bi, Bip).
 - returns `Bi`: Bi of every element, as Ai.
 - returns `Bip`: Its derivative, as Ai.
 """
-airy(z; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_airy, (z = z,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+airy(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_airy, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     airye(z; out, var"where", casting, device, kwargs...)
@@ -33502,8 +33515,8 @@ airy(z; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolea
 The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33514,7 +33527,7 @@ Returns its output, or a NamedTuple of its outputs by name (eAi, eAip, eBi, eBip
 - returns `eBi`: The scaled Bi of every element, as eAi.
 - returns `eBip`: The scaled derivative, as eAi.
 """
-airye(z; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_airye, (z = z,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+airye(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_airye, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     struve(v, x; out, var"where", casting, device, kwargs...)
@@ -33524,7 +33537,7 @@ The Struve function H_v(x) of real arguments, element by element over the broadc
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33532,7 +33545,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-struve(v, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_struve, (v = v, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+struve(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_struve, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     modstruve(v, x; out, var"where", casting, device, kwargs...)
@@ -33542,7 +33555,7 @@ The modified Struve function L_v(x) of real arguments, element by element over t
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33550,7 +33563,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
 """
-modstruve(v, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modstruve, (v = v, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+modstruve(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modstruve, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     jn_zeros(n, nt; device, kwargs...)
@@ -33721,7 +33734,7 @@ The binomial distribution function, the sum of the probabilities of 0 to floor(k
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `p`: an array (F32/F64). The probability of a success, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33729,7 +33742,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bdtr(k, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtr, (k = k, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bdtr(k, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtr, (k = k, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     bdtrc(k, n, p; out, var"where", casting, device, kwargs...)
@@ -33740,7 +33753,7 @@ The binomial survival function, the probability of more than floor(k) successes 
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `p`: an array (F32/F64). The probability of a success, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33748,7 +33761,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bdtrc(k, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrc, (k = k, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bdtrc(k, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrc, (k = k, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     bdtri(k, n, y; out, var"where", casting, device, kwargs...)
@@ -33759,7 +33772,7 @@ The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `y`: an array (F32/F64). The cumulative probability, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33767,7 +33780,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bdtri(k, n, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtri, (k = k, n = n, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bdtri(k, n, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtri, (k = k, n = n, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nbdtr(k, n, p; out, var"where", casting, device, kwargs...)
@@ -33778,7 +33791,7 @@ The negative binomial distribution function, the probability of at most floor(k)
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `p`: an array (F32/F64). The probability of a success, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33786,7 +33799,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nbdtr(k, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtr, (k = k, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nbdtr(k, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtr, (k = k, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nbdtrc(k, n, p; out, var"where", casting, device, kwargs...)
@@ -33797,7 +33810,7 @@ The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `p`: an array (F32/F64). The probability of a success, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33805,7 +33818,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nbdtrc(k, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrc, (k = k, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nbdtrc(k, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrc, (k = k, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nbdtri(k, n, y; out, var"where", casting, device, kwargs...)
@@ -33816,7 +33829,7 @@ The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, eleme
 - `n`: an array (F32/F64). The number of trials, or of successes, broadcast with k.
 - `y`: an array (F32/F64). The cumulative probability, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33824,7 +33837,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nbdtri(k, n, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtri, (k = k, n = n, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nbdtri(k, n, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtri, (k = k, n = n, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pdtr(k, m; out, var"where", casting, device, kwargs...)
@@ -33834,7 +33847,7 @@ The Poisson distribution function, the sum of the probabilities of 0 to floor(k)
 - `k`: an array (F32/F64). The number of events, rounded down to a whole number, an array of any rank or a number.
 - `m`: an array (F32/F64). The mean, not negative, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33842,7 +33855,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-pdtr(k, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtr, (k = k, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pdtr(k, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtr, (k = k, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pdtrc(k, m; out, var"where", casting, device, kwargs...)
@@ -33852,7 +33865,7 @@ The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, 
 - `k`: an array (F32/F64). The number of events, rounded down to a whole number, an array of any rank or a number.
 - `m`: an array (F32/F64). The mean, not negative, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33860,7 +33873,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-pdtrc(k, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtrc, (k = k, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pdtrc(k, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtrc, (k = k, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pdtri(k, y; out, var"where", casting, device, kwargs...)
@@ -33870,7 +33883,7 @@ The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, eleme
 - `k`: an array (F32/F64). The number of events, rounded down to a whole number, an array of any rank or a number.
 - `y`: an array (F32/F64). The cumulative probability, 0 to 1, broadcast with k.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33878,7 +33891,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-pdtri(k, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtri, (k = k, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pdtri(k, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtri, (k = k, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kolmogorov(y; out, var"where", casting, device, kwargs...)
@@ -33887,7 +33900,7 @@ The survival function of the Kolmogorov distribution, the limit of the probabili
 
 - `y`: an array (F32/F64). The scaled distance, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33895,7 +33908,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kolmogorov(y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kolmogorov, (y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kolmogorov(y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kolmogorov, (y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kolmogi(p; out, var"where", casting, device, kwargs...)
@@ -33904,7 +33917,7 @@ The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element
 
 - `p`: an array (F32/F64). The probability, 0 to 1, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33912,7 +33925,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kolmogi(p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kolmogi, (p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kolmogi(p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kolmogi, (p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     smirnov(n, d; out, var"where", casting, device, kwargs...)
@@ -33922,7 +33935,7 @@ The survival function of the one-sided Kolmogorov-Smirnov distance of n samples,
 - `n`: an array (F32/F64). The number of samples, an array of any rank or a number.
 - `d`: an array (F32/F64). The distance between the two distribution functions, 0 to 1, broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33930,7 +33943,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-smirnov(n, d; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_smirnov, (n = n, d = d, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+smirnov(n, d; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_smirnov, (n = n, d = d, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     smirnovi(n, p; out, var"where", casting, device, kwargs...)
@@ -33940,7 +33953,7 @@ The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element b
 - `n`: an array (F32/F64). The number of samples, an array of any rank or a number.
 - `p`: an array (F32/F64). The probability, 0 to 1, broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33948,7 +33961,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-smirnovi(n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_smirnovi, (n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+smirnovi(n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_smirnovi, (n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     owens_t(h, a; out, var"where", casting, device, kwargs...)
@@ -33958,7 +33971,7 @@ Owen's T function, the probability that X > h and 0 < Y < a X for two independen
 - `h`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `a`: an array (F32/F64). Real argument, broadcast with h.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33966,7 +33979,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-owens_t(h, a; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_owens_t, (h = h, a = a, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+owens_t(h, a; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_owens_t, (h = h, a = a, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     boxcox(x, lmbda; out, var"where", casting, device, kwargs...)
@@ -33976,7 +33989,7 @@ The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by ele
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `lmbda`: an array (F32/F64). The power parameter of the transform, broadcast with the first argument.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -33984,7 +33997,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-boxcox(x, lmbda; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_boxcox, (x = x, lmbda = lmbda, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+boxcox(x, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_boxcox, (x = x, lmbda = lmbda, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     boxcox1p(x, lmbda; out, var"where", casting, device, kwargs...)
@@ -33994,7 +34007,7 @@ The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda =
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `lmbda`: an array (F32/F64). The power parameter of the transform, broadcast with the first argument.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34002,7 +34015,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-boxcox1p(x, lmbda; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_boxcox1p, (x = x, lmbda = lmbda, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+boxcox1p(x, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_boxcox1p, (x = x, lmbda = lmbda, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     inv_boxcox(y, lmbda; out, var"where", casting, device, kwargs...)
@@ -34012,7 +34025,7 @@ The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element b
 - `y`: an array (F32/F64). The transformed value, an array of any rank or a number.
 - `lmbda`: an array (F32/F64). The power parameter of the transform, broadcast with the first argument.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34020,7 +34033,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-inv_boxcox(y, lmbda; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_inv_boxcox, (y = y, lmbda = lmbda, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+inv_boxcox(y, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_inv_boxcox, (y = y, lmbda = lmbda, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     inv_boxcox1p(y, lmbda; out, var"where", casting, device, kwargs...)
@@ -34030,7 +34043,7 @@ The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, e
 - `y`: an array (F32/F64). The transformed value, an array of any rank or a number.
 - `lmbda`: an array (F32/F64). The power parameter of the transform, broadcast with the first argument.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34038,7 +34051,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-inv_boxcox1p(y, lmbda; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_inv_boxcox1p, (y = y, lmbda = lmbda, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+inv_boxcox1p(y, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_inv_boxcox1p, (y = y, lmbda = lmbda, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     zetac(x; out, var"where", casting, device, kwargs...)
@@ -34047,7 +34060,7 @@ The Riemann zeta function minus 1, element by element (scipy.special.zetac), wit
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34055,7 +34068,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-zetac(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_zetac, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+zetac(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_zetac, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     wrightomega(z; out, var"where", casting, device, kwargs...)
@@ -34064,7 +34077,7 @@ The Wright omega function, the w with w + log(w) = z, element by element (scipy.
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34072,7 +34085,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-wrightomega(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wrightomega, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+wrightomega(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wrightomega, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     lambertw(z; k, tol, device, kwargs...)
@@ -34125,7 +34138,7 @@ The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34133,7 +34146,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-gamma(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gamma, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gamma(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gamma, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     loggamma(z; out, var"where", casting, device, kwargs...)
@@ -34142,7 +34155,7 @@ The logarithm of the gamma function, element by element (scipy.special.loggamma)
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34150,7 +34163,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-loggamma(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_loggamma, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+loggamma(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_loggamma, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     rgamma(z; out, var"where", casting, device, kwargs...)
@@ -34159,7 +34172,7 @@ The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.sp
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34167,7 +34180,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-rgamma(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_rgamma, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+rgamma(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_rgamma, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammasgn(x; out, var"where", casting, device, kwargs...)
@@ -34176,7 +34189,7 @@ The sign of the gamma function, element by element (scipy.special.gammasgn): 1 f
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34184,7 +34197,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-gammasgn(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammasgn, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammasgn(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammasgn, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     beta(a, b; out, var"where", casting, device, kwargs...)
@@ -34194,7 +34207,7 @@ The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the 
 - `a`: an array (F32/F64). The first argument, real, an array of any rank or a number.
 - `b`: an array (F32/F64). The second argument, real, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34202,7 +34215,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-beta(a, b; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_beta, (a = a, b = b, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+beta(a, b; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_beta, (a = a, b = b, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     betaln(a, b; out, var"where", casting, device, kwargs...)
@@ -34212,7 +34225,7 @@ The logarithm of the absolute value of the beta function, element by element ove
 - `a`: an array (F32/F64). The first argument, real, an array of any rank or a number.
 - `b`: an array (F32/F64). The second argument, real, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34220,7 +34233,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-betaln(a, b; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaln, (a = a, b = b, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+betaln(a, b; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaln, (a = a, b = b, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     poch(z, m; out, var"where", casting, device, kwargs...)
@@ -34230,7 +34243,7 @@ The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), ele
 - `z`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `m`: an array (F32/F64). The second argument, real, broadcast with the first.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34238,7 +34251,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-poch(z, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_poch, (z = z, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+poch(z, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_poch, (z = z, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     multigammaln(a, d; device, kwargs...)
@@ -34263,7 +34276,7 @@ The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `y`: an array (F32/F64). The second argument, real, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34271,7 +34284,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-binom(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_binom, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+binom(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_binom, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     comb(N, k; exact, repetition, device, kwargs...)
@@ -34362,7 +34375,7 @@ The inverse of the error function, element by element (scipy.special.erfinv): th
 
 - `y`: an array (F32/F64). Argument in [-1, 1], an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34370,7 +34383,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-erfinv(y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfinv, (y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erfinv(y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfinv, (y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     erfcinv(y; out, var"where", casting, device, kwargs...)
@@ -34379,7 +34392,7 @@ The inverse of the complementary error function, element by element (scipy.speci
 
 - `y`: an array (F32/F64). Argument in [0, 2], an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34387,7 +34400,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-erfcinv(y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfcinv, (y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erfcinv(y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfcinv, (y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     erfcx(x; out, var"where", casting, device, kwargs...)
@@ -34396,7 +34409,7 @@ The scaled complementary error function exp(x^2) erfc(x), element by element (sc
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34404,7 +34417,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does.
 """
-erfcx(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfcx, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erfcx(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfcx, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     erfi(z; out, var"where", casting, device, kwargs...)
@@ -34413,7 +34426,7 @@ The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of ex
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34421,7 +34434,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element, z's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does.
 """
-erfi(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfi, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+erfi(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_erfi, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     dawsn(x; out, var"where", casting, device, kwargs...)
@@ -34430,7 +34443,7 @@ Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element 
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34438,7 +34451,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. NaN for NaN.
 """
-dawsn(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_dawsn, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+dawsn(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_dawsn, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     wofz(z; out, var"where", casting, device, kwargs...)
@@ -34447,7 +34460,7 @@ The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.spe
 
 - `z`: an array (F32/F64/C64/C128). Complex or real argument, an array of any rank or a number.
 - `out`: an array (C64/C128), optional. Optional destination of z's shape and the result's dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34455,7 +34468,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: w of every element, z's shape: complex64 for a complex64 or float32 array, else complex128. May hold NaN or an infinity where the function does.
 """
-wofz(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wofz, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+wofz(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wofz, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     voigt_profile(x, sigma, gamma; out, var"where", casting, device, kwargs...)
@@ -34466,7 +34479,7 @@ Voigt's profile, element by element over the broadcast arguments (scipy.special.
 - `sigma`: an array (F32/F64). The standard deviation of the normal part.
 - `gamma`: an array (F32/F64). The half width at half maximum of the Cauchy part.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34474,7 +34487,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-voigt_profile(x, sigma, gamma; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_voigt_profile, (x = x, sigma = sigma, gamma = gamma, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+voigt_profile(x, sigma, gamma; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_voigt_profile, (x = x, sigma = sigma, gamma = gamma, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     fresnel(z; out, var"where", casting, device, kwargs...)
@@ -34482,8 +34495,8 @@ voigt_profile(x, sigma, gamma; out = nothing, var"where" = Mojolearn._UNSET, cas
 The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's pair of output arrays: only None (the two results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34492,7 +34505,7 @@ Returns its output, or a NamedTuple of its outputs by name (S, C).
 - returns `S`: The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
 - returns `C`: The cosine integral of every element, as S. NaN for NaN.
 """
-fresnel(z; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fresnel, (z = z,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+fresnel(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fresnel, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kl_div(x, y; out, var"where", casting, device, kwargs...)
@@ -34502,7 +34515,7 @@ The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `y`: an array (F32/F64). The second argument, real, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34510,7 +34523,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-kl_div(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kl_div, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kl_div(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kl_div, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     huber(delta, r; out, var"where", casting, device, kwargs...)
@@ -34520,7 +34533,7 @@ Huber's loss, element by element over the broadcast arguments (scipy.special.hub
 - `delta`: an array (F32/F64). Where the loss turns from quadratic to linear, not negative.
 - `r`: an array (F32/F64). The residual, real, broadcast with delta.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34528,7 +34541,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-huber(delta, r; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_huber, (delta = delta, r = r, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+huber(delta, r; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_huber, (delta = delta, r = r, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pseudo_huber(delta, r; out, var"where", casting, device, kwargs...)
@@ -34538,7 +34551,7 @@ The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element 
 - `delta`: an array (F32/F64). Where the loss turns from quadratic to linear, not negative.
 - `r`: an array (F32/F64). The residual, real, broadcast with delta.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34546,7 +34559,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-pseudo_huber(delta, r; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pseudo_huber, (delta = delta, r = r, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pseudo_huber(delta, r; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pseudo_huber, (delta = delta, r = r, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     cbrt(x; out, var"where", casting, device, kwargs...)
@@ -34555,7 +34568,7 @@ The cube root, element by element (scipy.special.cbrt); real for a negative x. W
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34563,7 +34576,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-cbrt(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cbrt, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+cbrt(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cbrt, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     exp2(x; out, var"where", casting, device, kwargs...)
@@ -34572,7 +34585,7 @@ cbrt(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34580,7 +34593,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-exp2(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp2, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+exp2(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp2, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     exp10(x; out, var"where", casting, device, kwargs...)
@@ -34589,7 +34602,7 @@ exp2(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34597,7 +34610,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-exp10(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp10, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+exp10(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp10, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     cosm1(x; out, var"where", casting, device, kwargs...)
@@ -34606,7 +34619,7 @@ cos(x) - 1 without the cancellation near x = 0, element by element (scipy.specia
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34614,7 +34627,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-cosm1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cosm1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+cosm1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cosm1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     powm1(x, y; out, var"where", casting, device, kwargs...)
@@ -34624,7 +34637,7 @@ x^y - 1 without the cancellation where x^y is near 1, element by element over th
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `y`: an array (F32/F64). The second argument, real, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34632,7 +34645,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-powm1(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_powm1, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+powm1(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_powm1, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     sinc(x; device, kwargs...)
@@ -34655,7 +34668,7 @@ The relative error exponential (exp(x) - 1) / x, element by element (scipy.speci
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34663,7 +34676,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-exprel(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exprel, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+exprel(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exprel, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     sindg(x; out, var"where", casting, device, kwargs...)
@@ -34672,7 +34685,7 @@ The sine of an angle in degrees, element by element (scipy.special.sindg): the a
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34680,7 +34693,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-sindg(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_sindg, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+sindg(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_sindg, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     cosdg(x; out, var"where", casting, device, kwargs...)
@@ -34689,7 +34702,7 @@ The cosine of an angle in degrees, element by element (scipy.special.cosdg): the
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34697,7 +34710,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-cosdg(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cosdg, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+cosdg(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cosdg, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     tandg(x; out, var"where", casting, device, kwargs...)
@@ -34706,7 +34719,7 @@ The tangent of an angle in degrees, element by element (scipy.special.tandg): ex
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34714,7 +34727,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-tandg(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_tandg, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+tandg(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_tandg, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     cotdg(x; out, var"where", casting, device, kwargs...)
@@ -34723,7 +34736,7 @@ The cotangent of an angle in degrees, element by element (scipy.special.cotdg): 
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34731,7 +34744,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-cotdg(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cotdg, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+cotdg(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_cotdg, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     radian(d, m, s; out, var"where", casting, device, kwargs...)
@@ -34742,7 +34755,7 @@ An angle of d degrees, m minutes and s seconds in radians, element by element ov
 - `m`: an array (F32/F64). The second argument, real, broadcast with the first.
 - `s`: an array (F32/F64). Seconds of arc.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34750,7 +34763,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-radian(d, m, s; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_radian, (d = d, m = m, s = s, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+radian(d, m, s; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_radian, (d = d, m = m, s = s, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     agm(a, b; out, var"where", casting, device, kwargs...)
@@ -34760,7 +34773,7 @@ The arithmetic-geometric mean, element by element over the broadcast arguments (
 - `a`: an array (F32/F64). The first argument, real, an array of any rank or a number.
 - `b`: an array (F32/F64). The second argument, real, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34768,7 +34781,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-agm(a, b; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_agm, (a = a, b = b, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+agm(a, b; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_agm, (a = a, b = b, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     expi(x; out, var"where", casting, device, kwargs...)
@@ -34777,7 +34790,7 @@ The exponential integral Ei(x), the principal value of the integral of exp(t) / 
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34785,7 +34798,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-expi(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expi, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+expi(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expi, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     exp1(z; out, var"where", casting, device, kwargs...)
@@ -34794,7 +34807,7 @@ The exponential integral E1(x), the integral of exp(-t) / t from x to inf, eleme
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34802,7 +34815,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-exp1(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp1, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+exp1(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_exp1, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     expn(n, x; out, var"where", casting, device, kwargs...)
@@ -34812,7 +34825,7 @@ The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n fro
 - `n`: an array (F32/F64). A whole number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, not negative, broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34820,7 +34833,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-expn(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expn, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+expn(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_expn, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     shichi(x; out, var"where", casting, device, kwargs...)
@@ -34828,8 +34841,8 @@ expn(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UN
 The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's pair of output arrays: only None (the two results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34838,7 +34851,7 @@ Returns its output, or a NamedTuple of its outputs by name (si, ci).
 - returns `si`: The hyperbolic sine integral of every element, float32 for a float32 array, else float64. May hold NaN or an infinity.
 - returns `ci`: The hyperbolic cosine integral of every element, as si. May hold NaN or an infinity.
 """
-shichi(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_shichi, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+shichi(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_shichi, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     sici(x; out, var"where", casting, device, kwargs...)
@@ -34846,8 +34859,8 @@ shichi(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojol
 The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's pair of output arrays: only None (the two results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34856,7 +34869,7 @@ Returns its output, or a NamedTuple of its outputs by name (si, ci).
 - returns `si`: The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
 - returns `ci`: The cosine integral of every element, as si. May hold NaN or an infinity.
 """
-sici(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_sici, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+sici(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_sici, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     spence(z; out, var"where", casting, device, kwargs...)
@@ -34865,7 +34878,7 @@ Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by elem
 
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34873,7 +34886,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
 """
-spence(z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_spence, (z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+spence(z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_spence, (z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     jv(v, z; out, var"where", casting, device, kwargs...)
@@ -34883,7 +34896,7 @@ The Bessel function of the first kind at a real order, J_v(z), element by elemen
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34891,7 +34904,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-jv(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jv, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+jv(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jv, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     jve(v, z; out, var"where", casting, device, kwargs...)
@@ -34901,7 +34914,7 @@ The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|),
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34909,7 +34922,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-jve(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jve, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+jve(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jve, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     jn(v, z; out, var"where", casting, device, kwargs...)
@@ -34919,7 +34932,7 @@ The Bessel function of the first kind, J_v(z), element by element over the broad
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34927,7 +34940,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-jn(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jn, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+jn(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_jn, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     yv(v, z; out, var"where", casting, device, kwargs...)
@@ -34937,7 +34950,7 @@ The Bessel function of the second kind at a real order, Y_v(z), element by eleme
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34945,7 +34958,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-yv(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yv, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+yv(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yv, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     yve(v, z; out, var"where", casting, device, kwargs...)
@@ -34955,7 +34968,7 @@ The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|)
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34963,7 +34976,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-yve(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yve, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+yve(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yve, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     yn(n, x; out, var"where", casting, device, kwargs...)
@@ -34973,7 +34986,7 @@ The Bessel function of the second kind of a whole order, Y_n(x), element by elem
 - `n`: an array (F32/F64). The order, a whole number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34981,7 +34994,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-yn(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yn, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+yn(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_yn, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     iv(v, z; out, var"where", casting, device, kwargs...)
@@ -34991,7 +35004,7 @@ The modified Bessel function of the first kind at a real order, I_v(z), element 
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -34999,7 +35012,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-iv(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_iv, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+iv(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_iv, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ive(v, z; out, var"where", casting, device, kwargs...)
@@ -35009,7 +35022,7 @@ The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35017,7 +35030,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ive(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ive, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ive(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ive, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kv(v, z; out, var"where", casting, device, kwargs...)
@@ -35027,7 +35040,7 @@ The modified Bessel function of the second kind at a real order, K_v(z), element
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35035,7 +35048,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kv(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kv, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kv(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kv, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kve(v, z; out, var"where", casting, device, kwargs...)
@@ -35045,7 +35058,7 @@ The exponentially scaled modified Bessel function of the second kind, K_v(z) exp
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35053,7 +35066,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kve(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kve, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kve(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kve, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kn(n, x; out, var"where", casting, device, kwargs...)
@@ -35063,7 +35076,7 @@ The modified Bessel function of the second kind of a whole order, K_n(x), elemen
 - `n`: an array (F32/F64). The order, a whole number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, not negative, broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35071,7 +35084,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kn(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kn, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kn(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kn, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     j0(x; out, var"where", casting, device, kwargs...)
@@ -35080,7 +35093,7 @@ The Bessel function of the first kind of order 0, J_0(x), element by element (sc
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35088,7 +35101,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-j0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_j0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+j0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_j0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     j1(x; out, var"where", casting, device, kwargs...)
@@ -35097,7 +35110,7 @@ The Bessel function of the first kind of order 1, J_1(x), element by element (sc
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35105,7 +35118,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-j1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_j1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+j1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_j1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     y0(x; out, var"where", casting, device, kwargs...)
@@ -35114,7 +35127,7 @@ The Bessel function of the second kind of order 0, Y_0(x), element by element (s
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35122,7 +35135,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-y0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_y0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+y0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_y0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     y1(x; out, var"where", casting, device, kwargs...)
@@ -35131,7 +35144,7 @@ The Bessel function of the second kind of order 1, Y_1(x), element by element (s
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35139,7 +35152,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-y1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_y1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+y1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_y1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     i0e(x; out, var"where", casting, device, kwargs...)
@@ -35148,7 +35161,7 @@ The exponentially scaled modified Bessel function of the first kind of order 0, 
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35156,7 +35169,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-i0e(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i0e, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+i0e(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i0e, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     i1(x; out, var"where", casting, device, kwargs...)
@@ -35165,7 +35178,7 @@ The modified Bessel function of the first kind of order 1, I_1(x), element by el
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35173,7 +35186,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-i1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+i1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     i1e(x; out, var"where", casting, device, kwargs...)
@@ -35182,7 +35195,7 @@ The exponentially scaled modified Bessel function of the first kind of order 1, 
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35190,7 +35203,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-i1e(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i1e, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+i1e(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_i1e, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     k0(x; out, var"where", casting, device, kwargs...)
@@ -35199,7 +35212,7 @@ The modified Bessel function of the second kind of order 0, K_0(x), element by e
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35207,7 +35220,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-k0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+k0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     k1(x; out, var"where", casting, device, kwargs...)
@@ -35216,7 +35229,7 @@ The modified Bessel function of the second kind of order 1, K_1(x), element by e
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35224,7 +35237,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-k1(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k1, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+k1(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k1, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     k0e(x; out, var"where", casting, device, kwargs...)
@@ -35233,7 +35246,7 @@ The exponentially scaled modified Bessel function of the second kind of order 0,
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35241,7 +35254,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-k0e(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k0e, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+k0e(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k0e, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     k1e(x; out, var"where", casting, device, kwargs...)
@@ -35250,7 +35263,7 @@ The exponentially scaled modified Bessel function of the second kind of order 1,
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35258,7 +35271,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-k1e(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k1e, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+k1e(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_k1e, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipk(m; out, var"where", casting, device, kwargs...)
@@ -35267,7 +35280,7 @@ The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt
 
 - `m`: an array (F32/F64). The parameter m = k^2 of the integral, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35275,7 +35288,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ellipk(m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipk, (m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ellipk(m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipk, (m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipkm1(p; out, var"where", casting, device, kwargs...)
@@ -35284,7 +35297,7 @@ The complete elliptic integral of the first kind as a function of p = 1 - m, K(1
 
 - `p`: an array (F32/F64). 1 - m, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35292,7 +35305,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ellipkm1(p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipkm1, (p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ellipkm1(p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipkm1, (p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipkinc(phi, m; out, var"where", casting, device, kwargs...)
@@ -35302,7 +35315,7 @@ The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1
 - `phi`: an array (F32/F64). The amplitude in radians, an array of any rank or a number.
 - `m`: an array (F32/F64). The parameter m = k^2, broadcast with phi.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35310,7 +35323,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ellipkinc(phi, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipkinc, (phi = phi, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ellipkinc(phi, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipkinc, (phi = phi, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipe(m; out, var"where", casting, device, kwargs...)
@@ -35319,7 +35332,7 @@ The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 
 
 - `m`: an array (F32/F64). The parameter m = k^2 of the integral, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35327,7 +35340,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ellipe(m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipe, (m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ellipe(m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipe, (m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipeinc(phi, m; out, var"where", casting, device, kwargs...)
@@ -35337,7 +35350,7 @@ The incomplete elliptic integral of the second kind, E(phi, m), the integral of 
 - `phi`: an array (F32/F64). The amplitude in radians, an array of any rank or a number.
 - `m`: an array (F32/F64). The parameter m = k^2, broadcast with phi.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35345,7 +35358,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ellipeinc(phi, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipeinc, (phi = phi, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ellipeinc(phi, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipeinc, (phi = phi, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ellipj(u, m; out, var"where", casting, device, kwargs...)
@@ -35354,8 +35367,8 @@ Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by
 
 - `u`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `m`: an array (F32/F64). The parameter m = k^2, 0 to 1, broadcast with u.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35366,7 +35379,7 @@ Returns its output, or a NamedTuple of its outputs by name (sn, cn, dn, ph).
 - returns `dn`: dn(u, m), as sn.
 - returns `ph`: The amplitude in radians, as sn.
 """
-ellipj(u, m; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipj, (u = u, m = m), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+ellipj(u, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ellipj, (u = u, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     elliprc(x, y; out, var"where", casting, device, kwargs...)
@@ -35376,7 +35389,7 @@ Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element
 - `x`: an array (F32/F64/C64/C128). The first argument, real and not negative, or complex and off the negative axis (then the values are complex; elliprj: real), an array of any rank or a number.
 - `y`: an array (F32/F64/C64/C128). The second argument, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35384,7 +35397,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-elliprc(x, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprc, (x = x, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+elliprc(x, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprc, (x = x, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     elliprd(x, y, z; out, var"where", casting, device, kwargs...)
@@ -35395,7 +35408,7 @@ Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element b
 - `y`: an array (F32/F64/C64/C128). The second argument, broadcast with x.
 - `z`: an array (F32/F64/C64/C128). The third argument, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35403,7 +35416,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-elliprd(x, y, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprd, (x = x, y = y, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+elliprd(x, y, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprd, (x = x, y = y, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     elliprf(x, y, z; out, var"where", casting, device, kwargs...)
@@ -35414,7 +35427,7 @@ Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z),
 - `y`: an array (F32/F64/C64/C128). The second argument, broadcast with x.
 - `z`: an array (F32/F64/C64/C128). The third argument, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35422,7 +35435,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-elliprf(x, y, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprf, (x = x, y = y, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+elliprf(x, y, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprf, (x = x, y = y, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     elliprg(x, y, z; out, var"where", casting, device, kwargs...)
@@ -35433,7 +35446,7 @@ Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z)
 - `y`: an array (F32/F64/C64/C128). The second argument, broadcast with x.
 - `z`: an array (F32/F64/C64/C128). The third argument, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35441,7 +35454,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-elliprg(x, y, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprg, (x = x, y = y, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+elliprg(x, y, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprg, (x = x, y = y, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     elliprj(x, y, z, p; out, var"where", casting, device, kwargs...)
@@ -35453,7 +35466,7 @@ Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element
 - `z`: an array (F32/F64/C64/C128). The third argument, broadcast with x.
 - `p`: an array (F32/F64/C64/C128). The fourth argument, any number but 0, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35461,7 +35474,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-elliprj(x, y, z, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprj, (x = x, y = y, z = z, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+elliprj(x, y, z, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_elliprj, (x = x, y = y, z = z, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hyp0f1(v, z; out, var"where", casting, device, kwargs...)
@@ -35471,7 +35484,7 @@ The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k
 - `v`: an array (F32/F64). The parameter, real, an array of any rank or a number.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, broadcast with v.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35479,7 +35492,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-hyp0f1(v, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp0f1, (v = v, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hyp0f1(v, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp0f1, (v = v, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hyp1f1(a, b, x; out, var"where", casting, device, kwargs...)
@@ -35490,7 +35503,7 @@ Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / 
 - `b`: an array (F32/F64). The second parameter, real, broadcast with a.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values), broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35498,7 +35511,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-hyp1f1(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp1f1, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hyp1f1(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp1f1, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hyp2f1(a, b, c, z; out, var"where", casting, device, kwargs...)
@@ -35510,7 +35523,7 @@ Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the bro
 - `c`: an array (F32/F64). The third parameter, real, broadcast with a.
 - `z`: an array (F32/F64/C64/C128). Real or complex argument, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35518,7 +35531,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-hyp2f1(a, b, c, z; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp2f1, (a = a, b = b, c = c, z = z, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hyp2f1(a, b, c, z; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyp2f1, (a = a, b = b, c = c, z = z, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     hyperu(a, b, x; out, var"where", casting, device, kwargs...)
@@ -35529,7 +35542,7 @@ Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's
 - `b`: an array (F32/F64). The second parameter, real, broadcast with a.
 - `x`: an array (F32/F64). Real argument, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35537,7 +35550,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-hyperu(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyperu, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+hyperu(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_hyperu, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     lqn(n, z; device, kwargs...)
@@ -35562,7 +35575,7 @@ The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by 
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35570,7 +35583,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ber(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ber, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ber(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ber, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     bei(x; out, var"where", casting, device, kwargs...)
@@ -35579,7 +35592,7 @@ The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), elemen
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35587,7 +35600,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bei(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bei, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bei(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bei, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ker(x; out, var"where", casting, device, kwargs...)
@@ -35596,7 +35609,7 @@ The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by el
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35604,7 +35617,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ker(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ker, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ker(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ker, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kei(x; out, var"where", casting, device, kwargs...)
@@ -35613,7 +35626,7 @@ The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element 
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35621,7 +35634,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kei(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kei, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kei(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kei, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     berp(x; out, var"where", casting, device, kwargs...)
@@ -35630,7 +35643,7 @@ The derivative of the Kelvin function ber, element by element (scipy.special.ber
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35638,7 +35651,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-berp(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_berp, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+berp(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_berp, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     beip(x; out, var"where", casting, device, kwargs...)
@@ -35647,7 +35660,7 @@ The derivative of the Kelvin function bei, element by element (scipy.special.bei
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35655,7 +35668,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-beip(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_beip, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+beip(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_beip, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kerp(x; out, var"where", casting, device, kwargs...)
@@ -35664,7 +35677,7 @@ The derivative of the Kelvin function ker, element by element (scipy.special.ker
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35672,7 +35685,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-kerp(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kerp, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+kerp(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kerp, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     keip(x; out, var"where", casting, device, kwargs...)
@@ -35681,7 +35694,7 @@ The derivative of the Kelvin function kei, element by element (scipy.special.kei
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35689,7 +35702,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-keip(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_keip, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+keip(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_keip, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     kelvin(x; out, var"where", casting, device, kwargs...)
@@ -35697,8 +35710,8 @@ keip(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET
 The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35709,7 +35722,7 @@ Returns its output, or a NamedTuple of its outputs by name (Be, Ke, Bep, Kep).
 - returns `Bep`: The derivative of Be.
 - returns `Kep`: The derivative of Ke.
 """
-kelvin(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kelvin, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+kelvin(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_kelvin, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     itj0y0(x; out, var"where", casting, device, kwargs...)
@@ -35717,8 +35730,8 @@ kelvin(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojol
 The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35727,7 +35740,7 @@ Returns its output, or a NamedTuple of its outputs by name (ij0, iy0).
 - returns `ij0`: The integral of J_0, float32 for a float32 array, else float64.
 - returns `iy0`: The integral of Y_0, as ij0.
 """
-itj0y0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itj0y0, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+itj0y0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itj0y0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     it2j0y0(x; out, var"where", casting, device, kwargs...)
@@ -35735,8 +35748,8 @@ itj0y0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojol
 The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35745,7 +35758,7 @@ Returns its output, or a NamedTuple of its outputs by name (ij0, iy0).
 - returns `ij0`: The first integral, float32 for a float32 array, else float64.
 - returns `iy0`: The second integral, as ij0.
 """
-it2j0y0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2j0y0, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+it2j0y0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2j0y0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     iti0k0(x; out, var"where", casting, device, kwargs...)
@@ -35753,8 +35766,8 @@ it2j0y0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojo
 The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35763,7 +35776,7 @@ Returns its output, or a NamedTuple of its outputs by name (ii0, ik0).
 - returns `ii0`: The integral of I_0, float32 for a float32 array, else float64.
 - returns `ik0`: The integral of K_0, as ii0.
 """
-iti0k0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_iti0k0, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+iti0k0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_iti0k0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     it2i0k0(x; out, var"where", casting, device, kwargs...)
@@ -35771,8 +35784,8 @@ iti0k0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojol
 The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35781,7 +35794,7 @@ Returns its output, or a NamedTuple of its outputs by name (ii0, ik0).
 - returns `ii0`: The first integral, float32 for a float32 array, else float64.
 - returns `ik0`: The second integral, as ii0.
 """
-it2i0k0(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2i0k0, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+it2i0k0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2i0k0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     itstruve0(x; out, var"where", casting, device, kwargs...)
@@ -35790,7 +35803,7 @@ The integral of the Struve function H_0 from 0 to x, element by element (scipy.s
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35798,7 +35811,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-itstruve0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itstruve0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+itstruve0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itstruve0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     it2struve0(x; out, var"where", casting, device, kwargs...)
@@ -35807,7 +35820,7 @@ The integral of H_0(t) / t from x to infinity, element by element (scipy.special
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35815,7 +35828,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-it2struve0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2struve0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+it2struve0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_it2struve0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     itmodstruve0(x; out, var"where", casting, device, kwargs...)
@@ -35824,7 +35837,7 @@ The integral of the modified Struve function L_0 from 0 to x, element by element
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35832,7 +35845,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-itmodstruve0(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itmodstruve0, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+itmodstruve0(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itmodstruve0, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     besselpoly(a, lmb, nu; out, var"where", casting, device, kwargs...)
@@ -35843,7 +35856,7 @@ The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, elemen
 - `lmb`: an array (F32/F64). The power of the variable, broadcast with a.
 - `nu`: an array (F32/F64). The order of the Bessel function, broadcast with a.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35851,7 +35864,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-besselpoly(a, lmb, nu; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_besselpoly, (a = a, lmb = lmb, nu = nu, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+besselpoly(a, lmb, nu; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_besselpoly, (a = a, lmb = lmb, nu = nu, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     jnjnp_zeros(nt; device, kwargs...)
@@ -35879,7 +35892,7 @@ The associated Legendre function of a whole order m and a real degree v on [-1, 
 - `v`: an array (F32/F64). The degree, real, broadcast with m.
 - `x`: an array (F32/F64). Argument in [-1, 1], broadcast with m.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -35887,7 +35900,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The function of every broadcast element: float32 when every array argument is float32, else float64. May hold NaN.
 """
-lpmv(m, v, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_lpmv, (m = m, v = v, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+lpmv(m, v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_lpmv, (m = m, v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     legendre_p(n, z; diff_n, device, kwargs...)
@@ -36089,7 +36102,7 @@ The logarithm of the standard normal cumulative distribution function, element b
 
 - `x`: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36097,7 +36110,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-log_ndtr(x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_ndtr, (x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+log_ndtr(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_ndtr, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_modcem1(m, q, x; out, var"where", casting, device, kwargs...)
@@ -36107,8 +36120,8 @@ The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its deri
 - `m`: an array (F32/F64). The order, whole numbers.
 - `q`: an array (F32/F64). The parameter, not negative.
 - `x`: an array (F32/F64). The argument, real (in radians).
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36117,7 +36130,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_modcem1(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modcem1, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_modcem1(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modcem1, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_modsem1(m, q, x; out, var"where", casting, device, kwargs...)
@@ -36127,8 +36140,8 @@ The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its deriv
 - `m`: an array (F32/F64). The order, whole numbers.
 - `q`: an array (F32/F64). The parameter, not negative.
 - `x`: an array (F32/F64). The argument, real (in radians).
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36137,7 +36150,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_modsem1(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modsem1, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_modsem1(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modsem1, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_modcem2(m, q, x; out, var"where", casting, device, kwargs...)
@@ -36147,8 +36160,8 @@ The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its der
 - `m`: an array (F32/F64). The order, whole numbers.
 - `q`: an array (F32/F64). The parameter, not negative.
 - `x`: an array (F32/F64). The argument, real (in radians).
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36157,7 +36170,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_modcem2(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modcem2, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_modcem2(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modcem2, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_modsem2(m, q, x; out, var"where", casting, device, kwargs...)
@@ -36167,8 +36180,8 @@ The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its deri
 - `m`: an array (F32/F64). The order, whole numbers.
 - `q`: an array (F32/F64). The parameter, not negative.
 - `x`: an array (F32/F64). The argument, real (in radians).
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36177,7 +36190,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_modsem2(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modsem2, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_modsem2(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_modsem2, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_rad2(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -36188,8 +36201,8 @@ The prolate spheroidal radial function of the second kind and its derivative, of
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000.
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `x`: an array (F32/F64). Real argument.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36198,7 +36211,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_rad2(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad2, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_rad2(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad2, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_rad2(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -36209,8 +36222,8 @@ The oblate spheroidal radial function of the second kind and its derivative, of 
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000.
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `x`: an array (F32/F64). Real argument, not negative.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36219,7 +36232,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_rad2(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad2, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_rad2(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad2, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_ang1_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36231,8 +36244,8 @@ pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument, below 1 in size.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36241,7 +36254,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_ang1_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_ang1_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_ang1_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_ang1_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_ang1_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36253,8 +36266,8 @@ obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument, below 1 in size.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36263,7 +36276,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_ang1_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_ang1_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_ang1_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_ang1_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_rad1_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36275,8 +36288,8 @@ pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument above 1.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36285,7 +36298,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_rad1_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad1_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_rad1_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad1_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_rad1_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36297,8 +36310,8 @@ obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument, not negative.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36307,7 +36320,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_rad1_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad1_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_rad1_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad1_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_rad2_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36319,8 +36332,8 @@ pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument above 1.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36329,7 +36342,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_rad2_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad2_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_rad2_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad2_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_rad2_cv(m, n, c, cv, x; out, var"where", casting, device, kwargs...)
@@ -36341,8 +36354,8 @@ obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by
 - `c`: an array (F32/F64). The spheroidal parameter.
 - `cv`: an array (F32/F64). The characteristic value.
 - `x`: an array (F32/F64). Real argument, not negative.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36351,7 +36364,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_rad2_cv(m, n, c, cv, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad2_cv, (m = m, n = n, c = c, cv = cv, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_rad2_cv(m, n, c, cv, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad2_cv, (m = m, n = n, c = c, cv = cv, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_cv_seq(m, n, c; device, kwargs...)
@@ -36421,8 +36434,8 @@ mathieu_odd_coef(m, q; device = Mojolearn._UNSET, kwargs...) = Mojolearn._functi
 The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36431,7 +36444,7 @@ Returns its output, or a NamedTuple of its outputs by name (f, k).
 - returns `f`: F+, complex64 for a float32 array, else complex128.
 - returns `k`: K+, as f.
 """
-modfresnelp(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modfresnelp, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+modfresnelp(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modfresnelp, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     modfresnelm(x; out, var"where", casting, device, kwargs...)
@@ -36439,8 +36452,8 @@ modfresnelp(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = 
 The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36449,7 +36462,7 @@ Returns its output, or a NamedTuple of its outputs by name (f, k).
 - returns `f`: F-, complex64 for a float32 array, else complex128.
 - returns `k`: K-, as f.
 """
-modfresnelm(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modfresnelm, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+modfresnelm(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_modfresnelm, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     itairy(x; out, var"where", casting, device, kwargs...)
@@ -36457,8 +36470,8 @@ modfresnelm(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = 
 The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36469,7 +36482,7 @@ Returns its output, or a NamedTuple of its outputs by name (Apt, Bpt, Ant, Bnt).
 - returns `Ant`: The integral of Ai(-t), as Apt.
 - returns `Bnt`: The integral of Bi(-t), as Apt.
 """
-itairy(x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itairy, (x = x,), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+itairy(x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_itairy, (x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ber_zeros(nt; device, kwargs...)
@@ -36804,7 +36817,7 @@ The cumulative distribution function of Tukey's lambda distribution, element by 
 - `x`: an array (F32/F64). Real argument, an array of any rank or a number.
 - `lmbda`: an array (F32/F64). The shape parameter, broadcast with x.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36812,7 +36825,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-tklmbda(x, lmbda; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_tklmbda, (x = x, lmbda = lmbda, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+tklmbda(x, lmbda; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_tklmbda, (x = x, lmbda = lmbda, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     lmbda(v, x; device, kwargs...)
@@ -36991,7 +37004,7 @@ The number of successes k, a real number, at which the binomial distribution fun
 - `n`: an array (F32/F64). The number of trials.
 - `p`: an array (F32/F64). The probability of a success.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -36999,7 +37012,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bdtrik(y, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrik, (y = y, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bdtrik(y, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrik, (y = y, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     bdtrin(k, y, p; out, var"where", casting, device, kwargs...)
@@ -37010,7 +37023,7 @@ The number of trials n, a real number, at which the binomial distribution functi
 - `y`: an array (F32/F64). The probability of at most k successes.
 - `p`: an array (F32/F64). The probability of a success.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37018,7 +37031,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-bdtrin(k, y, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrin, (k = k, y = y, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+bdtrin(k, y, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_bdtrin, (k = k, y = y, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     btdtria(p, b, x; out, var"where", casting, device, kwargs...)
@@ -37029,7 +37042,7 @@ The a at which the beta distribution function betainc(a, b, x) is p, element by 
 - `b`: an array (F32/F64). The second shape parameter, above 0.
 - `x`: an array (F32/F64). The quantile, in [0, 1].
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37037,7 +37050,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-btdtria(p, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_btdtria, (p = p, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+btdtria(p, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_btdtria, (p = p, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     btdtrib(a, p, x; out, var"where", casting, device, kwargs...)
@@ -37048,7 +37061,7 @@ The b at which the beta distribution function betainc(a, b, x) is p, element by 
 - `p`: an array (F32/F64). The probability.
 - `x`: an array (F32/F64). The quantile, in [0, 1].
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37056,7 +37069,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-btdtrib(a, p, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_btdtrib, (a = a, p = p, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+btdtrib(a, p, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_btdtrib, (a = a, p = p, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     fdtridfd(dfn, p, x; out, var"where", casting, device, kwargs...)
@@ -37067,7 +37080,7 @@ The denominator degrees of freedom at which the F distribution function fdtr(dfn
 - `p`: an array (F32/F64). The probability.
 - `x`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37075,7 +37088,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-fdtridfd(dfn, p, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtridfd, (dfn = dfn, p = p, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+fdtridfd(dfn, p, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtridfd, (dfn = dfn, p = p, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nbdtrik(y, n, p; out, var"where", casting, device, kwargs...)
@@ -37086,7 +37099,7 @@ The number of failures k, a real number, at which the negative binomial distribu
 - `n`: an array (F32/F64). The number of successes, above 0.
 - `p`: an array (F32/F64). The probability of a success.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37094,7 +37107,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nbdtrik(y, n, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrik, (y = y, n = n, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nbdtrik(y, n, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrik, (y = y, n = n, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nbdtrin(k, y, p; out, var"where", casting, device, kwargs...)
@@ -37105,7 +37118,7 @@ The number of successes n, a real number, at which the negative binomial distrib
 - `y`: an array (F32/F64). The probability of at most k failures.
 - `p`: an array (F32/F64). The probability of a success.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37113,7 +37126,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nbdtrin(k, y, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrin, (k = k, y = y, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nbdtrin(k, y, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nbdtrin, (k = k, y = y, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     stdtridf(p, t; out, var"where", casting, device, kwargs...)
@@ -37123,7 +37136,7 @@ The degrees of freedom at which Student's distribution function stdtr(df, t) is 
 - `p`: an array (F32/F64). The probability.
 - `t`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37131,7 +37144,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-stdtridf(p, t; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtridf, (p = p, t = t, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+stdtridf(p, t; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtridf, (p = p, t = t, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gdtrib(a, p, x; out, var"where", casting, device, kwargs...)
@@ -37142,7 +37155,7 @@ The shape b at which the gamma distribution function gdtr(a, b, x) is p, element
 - `p`: an array (F32/F64). The probability.
 - `x`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37150,7 +37163,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-gdtrib(a, p, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrib, (a = a, p = p, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gdtrib(a, p, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrib, (a = a, p = p, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pdtrik(p, m; out, var"where", casting, device, kwargs...)
@@ -37160,7 +37173,7 @@ The k, a real number, at which the Poisson distribution function pdtr(k, m) is p
 - `p`: an array (F32/F64). The probability of at most k events.
 - `m`: an array (F32/F64). The mean, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37168,7 +37181,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-pdtrik(p, m; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtrik, (p = p, m = m, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pdtrik(p, m; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pdtrik, (p = p, m = m, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chdtriv(p, x; out, var"where", casting, device, kwargs...)
@@ -37178,7 +37191,7 @@ The degrees of freedom at which the chi-square distribution function chdtr(v, x)
 - `p`: an array (F32/F64). The probability.
 - `x`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37186,7 +37199,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-chdtriv(p, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtriv, (p = p, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chdtriv(p, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtriv, (p = p, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chndtr(x, df, nc; out, var"where", casting, device, kwargs...)
@@ -37197,7 +37210,7 @@ The distribution function of the noncentral chi-square distribution, element by 
 - `df`: an array (F32/F64). The degrees of freedom, above 0.
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37205,7 +37218,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-chndtr(x, df, nc; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtr, (x = x, df = df, nc = nc, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chndtr(x, df, nc; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtr, (x = x, df = df, nc = nc, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chndtrix(p, df, nc; out, var"where", casting, device, kwargs...)
@@ -37216,7 +37229,7 @@ The x at which chndtr(x, df, nc) is p, element by element over the broadcast arg
 - `df`: an array (F32/F64). The degrees of freedom, above 0.
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37224,7 +37237,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-chndtrix(p, df, nc; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtrix, (p = p, df = df, nc = nc, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chndtrix(p, df, nc; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtrix, (p = p, df = df, nc = nc, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chndtridf(x, p, nc; out, var"where", casting, device, kwargs...)
@@ -37235,7 +37248,7 @@ The degrees of freedom at which chndtr(x, df, nc) is p, element by element over 
 - `p`: an array (F32/F64). The probability.
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37243,7 +37256,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-chndtridf(x, p, nc; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtridf, (x = x, p = p, nc = nc, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chndtridf(x, p, nc; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtridf, (x = x, p = p, nc = nc, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chndtrinc(x, df, p; out, var"where", casting, device, kwargs...)
@@ -37254,7 +37267,7 @@ The noncentrality at which chndtr(x, df, nc) is p, element by element over the b
 - `df`: an array (F32/F64). The degrees of freedom, above 0.
 - `p`: an array (F32/F64). The probability.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37262,7 +37275,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-chndtrinc(x, df, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtrinc, (x = x, df = df, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chndtrinc(x, df, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chndtrinc, (x = x, df = df, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nctdtr(df, nc, t; out, var"where", casting, device, kwargs...)
@@ -37273,7 +37286,7 @@ The distribution function of the noncentral t distribution, element by element o
 - `nc`: an array (F32/F64). The noncentrality.
 - `t`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37281,7 +37294,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nctdtr(df, nc, t; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtr, (df = df, nc = nc, t = t, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nctdtr(df, nc, t; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtr, (df = df, nc = nc, t = t, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nctdtrit(df, nc, p; out, var"where", casting, device, kwargs...)
@@ -37292,7 +37305,7 @@ The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arg
 - `nc`: an array (F32/F64). The noncentrality.
 - `p`: an array (F32/F64). The probability.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37300,7 +37313,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nctdtrit(df, nc, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtrit, (df = df, nc = nc, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nctdtrit(df, nc, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtrit, (df = df, nc = nc, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nctdtridf(p, nc, t; out, var"where", casting, device, kwargs...)
@@ -37311,7 +37324,7 @@ The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over 
 - `nc`: an array (F32/F64). The noncentrality.
 - `t`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37319,7 +37332,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nctdtridf(p, nc, t; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtridf, (p = p, nc = nc, t = t, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nctdtridf(p, nc, t; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtridf, (p = p, nc = nc, t = t, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nctdtrinc(df, p, t; out, var"where", casting, device, kwargs...)
@@ -37330,7 +37343,7 @@ The noncentrality at which nctdtr(df, nc, t) is p, element by element over the b
 - `p`: an array (F32/F64). The probability.
 - `t`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37338,7 +37351,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nctdtrinc(df, p, t; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtrinc, (df = df, p = p, t = t, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nctdtrinc(df, p, t; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nctdtrinc, (df = df, p = p, t = t, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ncfdtr(dfn, dfd, nc, f; out, var"where", casting, device, kwargs...)
@@ -37350,7 +37363,7 @@ The distribution function of the noncentral F distribution, element by element o
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `f`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37358,7 +37371,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ncfdtr(dfn, dfd, nc, f; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtr, (dfn = dfn, dfd = dfd, nc = nc, f = f, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ncfdtr(dfn, dfd, nc, f; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtr, (dfn = dfn, dfd = dfd, nc = nc, f = f, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ncfdtri(dfn, dfd, nc, p; out, var"where", casting, device, kwargs...)
@@ -37370,7 +37383,7 @@ The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadca
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `p`: an array (F32/F64). The probability.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37378,7 +37391,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ncfdtri(dfn, dfd, nc, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtri, (dfn = dfn, dfd = dfd, nc = nc, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ncfdtri(dfn, dfd, nc, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtri, (dfn = dfn, dfd = dfd, nc = nc, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ncfdtridfn(p, dfd, nc, f; out, var"where", casting, device, kwargs...)
@@ -37390,7 +37403,7 @@ The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element 
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `f`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37398,7 +37411,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ncfdtridfn(p, dfd, nc, f; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtridfn, (p = p, dfd = dfd, nc = nc, f = f, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ncfdtridfn(p, dfd, nc, f; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtridfn, (p = p, dfd = dfd, nc = nc, f = f, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ncfdtridfd(dfn, p, nc, f; out, var"where", casting, device, kwargs...)
@@ -37410,7 +37423,7 @@ The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, elemen
 - `nc`: an array (F32/F64). The noncentrality, not negative.
 - `f`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37418,7 +37431,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ncfdtridfd(dfn, p, nc, f; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtridfd, (dfn = dfn, p = p, nc = nc, f = f, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ncfdtridfd(dfn, p, nc, f; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtridfd, (dfn = dfn, p = p, nc = nc, f = f, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ncfdtrinc(dfn, dfd, p, f; out, var"where", casting, device, kwargs...)
@@ -37430,7 +37443,7 @@ The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over
 - `p`: an array (F32/F64). The probability.
 - `f`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37438,7 +37451,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ncfdtrinc(dfn, dfd, p, f; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtrinc, (dfn = dfn, dfd = dfd, p = p, f = f, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ncfdtrinc(dfn, dfd, p, f; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ncfdtrinc, (dfn = dfn, dfd = dfd, p = p, f = f, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nrdtrimn(p, std, x; out, var"where", casting, device, kwargs...)
@@ -37449,7 +37462,7 @@ The mean of the normal distribution of standard deviation std whose distribution
 - `std`: an array (F32/F64). The standard deviation, above 0.
 - `x`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37457,7 +37470,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nrdtrimn(p, std, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nrdtrimn, (p = p, std = std, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nrdtrimn(p, std, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nrdtrimn, (p = p, std = std, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     nrdtrisd(mn, p, x; out, var"where", casting, device, kwargs...)
@@ -37468,7 +37481,7 @@ The standard deviation of the normal distribution of mean mn whose distribution 
 - `p`: an array (F32/F64). The probability.
 - `x`: an array (F32/F64). The quantile.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37476,7 +37489,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-nrdtrisd(mn, p, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nrdtrisd, (mn = mn, p = p, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+nrdtrisd(mn, p, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_nrdtrisd, (mn = mn, p = p, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     ndtri_exp(y; out, var"where", casting, device, kwargs...)
@@ -37485,7 +37498,7 @@ The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): n
 
 - `y`: an array (F32/F64). The logarithm of a probability, at most 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37493,7 +37506,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-ndtri_exp(y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtri_exp, (y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+ndtri_exp(y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_ndtri_exp, (y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gdtria(p, b, x; out, var"where", casting, device, kwargs...)
@@ -37504,7 +37517,7 @@ The rate a at which the gamma distribution function gdtr(a, b, x) is p, element 
 - `b`: an array (F32/F64). The shape, above 0.
 - `x`: an array (F32/F64). The quantile, above 0.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37512,7 +37525,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-gdtria(p, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtria, (p = p, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gdtria(p, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtria, (p = p, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gdtrix(a, b, p; out, var"where", casting, device, kwargs...)
@@ -37523,7 +37536,7 @@ The x at which the gamma distribution function gdtr(a, b, x) is p, element by el
 - `b`: an array (F32/F64). The shape, above 0.
 - `p`: an array (F32/F64). The probability.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37531,7 +37544,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-gdtrix(a, b, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrix, (a = a, b = b, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gdtrix(a, b, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrix, (a = a, b = b, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     wright_bessel(a, b, x; out, var"where", casting, device, kwargs...)
@@ -37542,7 +37555,7 @@ Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a
 - `b`: an array (F32/F64). Not negative, broadcast with a.
 - `x`: an array (F32/F64). Not negative, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37550,7 +37563,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-wright_bessel(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wright_bessel, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+wright_bessel(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_wright_bessel, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     log_wright_bessel(a, b, x; out, var"where", casting, device, kwargs...)
@@ -37561,7 +37574,7 @@ The logarithm of wright_bessel(a, b, x), element by element over the broadcast a
 - `b`: an array (F32/F64). Not negative, broadcast with a.
 - `x`: an array (F32/F64). Not negative, broadcast with a.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37569,7 +37582,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
 """
-log_wright_bessel(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_wright_bessel, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+log_wright_bessel(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_log_wright_bessel, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_legendre(n, x; out, var"where", casting, device, kwargs...)
@@ -37579,7 +37592,7 @@ The Legendre polynomial P_n(x), element by element over the broadcast arguments 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37587,7 +37600,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_legendre(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_legendre, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_legendre(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_legendre, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_sh_legendre(n, x; out, var"where", casting, device, kwargs...)
@@ -37597,7 +37610,7 @@ The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by e
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37605,7 +37618,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_sh_legendre(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_legendre, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_sh_legendre(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_legendre, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_chebyt(n, x; out, var"where", casting, device, kwargs...)
@@ -37615,7 +37628,7 @@ The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by e
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37623,7 +37636,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_chebyt(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyt, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_chebyt(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyt, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_chebyc(n, x; out, var"where", casting, device, kwargs...)
@@ -37633,7 +37646,7 @@ The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), el
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37641,7 +37654,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_chebyc(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyc, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_chebyc(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyc, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_sh_chebyt(n, x; out, var"where", casting, device, kwargs...)
@@ -37651,7 +37664,7 @@ The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by elem
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37659,7 +37672,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_sh_chebyt(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_chebyt, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_sh_chebyt(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_chebyt, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_chebyu(n, x; out, var"where", casting, device, kwargs...)
@@ -37669,7 +37682,7 @@ The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37677,7 +37690,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_chebyu(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyu, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_chebyu(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebyu, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_chebys(n, x; out, var"where", casting, device, kwargs...)
@@ -37687,7 +37700,7 @@ The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), ele
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37695,7 +37708,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_chebys(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebys, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_chebys(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_chebys, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_sh_chebyu(n, x; out, var"where", casting, device, kwargs...)
@@ -37705,7 +37718,7 @@ The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by ele
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37713,7 +37726,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_sh_chebyu(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_chebyu, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_sh_chebyu(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_chebyu, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_jacobi(n, alpha, beta, x; out, var"where", casting, device, kwargs...)
@@ -37725,7 +37738,7 @@ The Jacobi polynomial of the parameters alpha and beta and degree n, element by 
 - `beta`: an array (F32/F64). The polynomial's parameter beta, broadcast with n; for a rule one number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37733,7 +37746,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_jacobi(n, alpha, beta, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_jacobi, (n = n, alpha = alpha, beta = beta, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_jacobi(n, alpha, beta, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_jacobi, (n = n, alpha = alpha, beta = beta, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_sh_jacobi(n, p, q, x; out, var"where", casting, device, kwargs...)
@@ -37745,7 +37758,7 @@ The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the paramet
 - `q`: an array (F32/F64). The second parameter, broadcast with n.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37753,7 +37766,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_sh_jacobi(n, p, q, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_jacobi, (n = n, p = p, q = q, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_sh_jacobi(n, p, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_sh_jacobi, (n = n, p = p, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_gegenbauer(n, alpha, x; out, var"where", casting, device, kwargs...)
@@ -37764,7 +37777,7 @@ The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, 
 - `alpha`: an array (F32/F64). The polynomial's parameter alpha, broadcast with n; for a rule one number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37772,7 +37785,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_gegenbauer(n, alpha, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_gegenbauer, (n = n, alpha = alpha, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_gegenbauer(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_gegenbauer, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_laguerre(n, x; out, var"where", casting, device, kwargs...)
@@ -37782,7 +37795,7 @@ The Laguerre polynomial L_n(x), element by element over the broadcast arguments 
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37790,7 +37803,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_laguerre(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_laguerre, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_laguerre(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_laguerre, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_genlaguerre(n, alpha, x; out, var"where", casting, device, kwargs...)
@@ -37801,7 +37814,7 @@ The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, el
 - `alpha`: an array (F32/F64). The polynomial's parameter alpha, broadcast with n; for a rule one number.
 - `x`: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
 - `out`: an array (F32/F64/C64/C128), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37809,7 +37822,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_genlaguerre(n, alpha, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_genlaguerre, (n = n, alpha = alpha, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_genlaguerre(n, alpha, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_genlaguerre, (n = n, alpha = alpha, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_hermite(n, x; out, var"where", casting, device, kwargs...)
@@ -37819,7 +37832,7 @@ The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2),
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64). Real argument, broadcast with n.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37827,7 +37840,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_hermite(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_hermite, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_hermite(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_hermite, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     eval_hermitenorm(n, x; out, var"where", casting, device, kwargs...)
@@ -37837,7 +37850,7 @@ The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^
 - `n`: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
 - `x`: an array (F32/F64). Real argument, broadcast with n.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -37845,7 +37858,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
 """
-eval_hermitenorm(n, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_hermitenorm, (n = n, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+eval_hermitenorm(n, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_eval_hermitenorm, (n = n, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     roots_jacobi(n, alpha, beta; mu, device, kwargs...)
@@ -38013,7 +38026,7 @@ Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)
 - `b`: an array (F64/F32). Positive shape parameter b (array_like).
 - `x`: an array (F64/F32). Upper limit of integration, 0 <= x <= 1 (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38021,7 +38034,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-betainc(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betainc, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+betainc(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betainc, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     betaincc(a, b, x; out, var"where", casting, device, kwargs...)
@@ -38032,7 +38045,7 @@ Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.
 - `b`: an array (F64/F32). Positive shape parameter b (array_like).
 - `x`: an array (F64/F32). Upper limit of integration, 0 <= x <= 1 (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38040,7 +38053,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: 1 - I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-betaincc(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaincc, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+betaincc(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaincc, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     betaincinv(a, b, y; out, var"where", casting, device, kwargs...)
@@ -38051,7 +38064,7 @@ Inverse of the regularized incomplete beta function, as scipy.special.betaincinv
 - `b`: an array (F64/F32). Positive shape parameter b (array_like).
 - `y`: an array (F64/F32). The value of betainc to invert, 0 <= y <= 1 (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38059,7 +38072,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-betaincinv(a, b, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaincinv, (a = a, b = b, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+betaincinv(a, b, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betaincinv, (a = a, b = b, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     betainccinv(a, b, y; out, var"where", casting, device, kwargs...)
@@ -38070,7 +38083,7 @@ Inverse of the complemented regularized incomplete beta function, as scipy.speci
 - `b`: an array (F64/F32). Positive shape parameter b (array_like).
 - `y`: an array (F64/F32). The value of betaincc to invert, 0 <= y <= 1 (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38078,7 +38091,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with 1 - I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-betainccinv(a, b, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betainccinv, (a = a, b = b, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+betainccinv(a, b, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_betainccinv, (a = a, b = b, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammainc(a, x; out, var"where", casting, device, kwargs...)
@@ -38088,7 +38101,7 @@ Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from
 - `a`: an array (F64/F32). Positive parameter (array_like).
 - `x`: an array (F64/F32). Nonnegative argument (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38096,7 +38109,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: P(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gammainc(a, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammainc, (a = a, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammainc(a, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammainc, (a = a, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammaincc(a, x; out, var"where", casting, device, kwargs...)
@@ -38106,7 +38119,7 @@ Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.spec
 - `a`: an array (F64/F32). Positive parameter (array_like).
 - `x`: an array (F64/F32). Nonnegative argument (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38114,7 +38127,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: Q(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gammaincc(a, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaincc, (a = a, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammaincc(a, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaincc, (a = a, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammaincinv(a, y; out, var"where", casting, device, kwargs...)
@@ -38124,7 +38137,7 @@ Inverse of the regularized lower incomplete gamma function, as scipy.special.gam
 - `a`: an array (F64/F32). Positive parameter (array_like).
 - `y`: an array (F64/F32). Argument between 0 and 1, inclusive (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38132,7 +38145,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with P(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gammaincinv(a, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaincinv, (a = a, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammaincinv(a, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammaincinv, (a = a, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gammainccinv(a, y; out, var"where", casting, device, kwargs...)
@@ -38142,7 +38155,7 @@ Inverse of the regularized upper incomplete gamma function, as scipy.special.gam
 - `a`: an array (F64/F32). Positive parameter (array_like).
 - `y`: an array (F64/F32). Argument between 0 and 1, inclusive (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38150,7 +38163,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with Q(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gammainccinv(a, y; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammainccinv, (a = a, y = y, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gammainccinv(a, y; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gammainccinv, (a = a, y = y, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     stdtr(df, t; out, var"where", casting, device, kwargs...)
@@ -38160,7 +38173,7 @@ Student t distribution cumulative distribution function, as scipy.special.stdtr:
 - `df`: an array (F64/F32). Degrees of freedom (array_like).
 - `t`: an array (F64/F32). Upper bound of the integral (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38168,7 +38181,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The Student t CDF at t, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-stdtr(df, t; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtr, (df = df, t = t, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+stdtr(df, t; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtr, (df = df, t = t, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     stdtrit(df, p; out, var"where", casting, device, kwargs...)
@@ -38178,7 +38191,7 @@ The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t wit
 - `df`: an array (F64/F32). Degrees of freedom (array_like).
 - `p`: an array (F64/F32). Probability (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38186,7 +38199,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: t with stdtr(df, t) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-stdtrit(df, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtrit, (df = df, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+stdtrit(df, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_stdtrit, (df = df, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chdtr(v, x; out, var"where", casting, device, kwargs...)
@@ -38196,7 +38209,7 @@ Chi square cumulative distribution function, as scipy.special.chdtr: the area un
 - `v`: an array (F64/F32). Degrees of freedom (array_like).
 - `x`: an array (F64/F32). Upper bound of the integral (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38204,7 +38217,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The chi-square CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-chdtr(v, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtr, (v = v, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chdtr(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtr, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chdtrc(v, x; out, var"where", casting, device, kwargs...)
@@ -38214,7 +38227,7 @@ Chi square survival function, as scipy.special.chdtrc: the area under the right 
 - `v`: an array (F64/F32). Degrees of freedom (array_like).
 - `x`: an array (F64/F32). Lower bound of the integral (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38222,7 +38235,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The chi-square survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-chdtrc(v, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtrc, (v = v, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chdtrc(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtrc, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     chdtri(v, p; out, var"where", casting, device, kwargs...)
@@ -38232,7 +38245,7 @@ Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x
 - `v`: an array (F64/F32). Degrees of freedom (array_like).
 - `p`: an array (F64/F32). Probability (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38240,7 +38253,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with chdtrc(v, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-chdtri(v, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtri, (v = v, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+chdtri(v, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_chdtri, (v = v, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     fdtr(dfn, dfd, x; out, var"where", casting, device, kwargs...)
@@ -38251,7 +38264,7 @@ F cumulative distribution function, as scipy.special.fdtr: the CDF of the F dist
 - `dfd`: an array (F64/F32). Second parameter (positive float, array_like).
 - `x`: an array (F64/F32). Argument (nonnegative float, array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38259,7 +38272,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The F CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-fdtr(dfn, dfd, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtr, (dfn = dfn, dfd = dfd, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+fdtr(dfn, dfd, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtr, (dfn = dfn, dfd = dfd, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     fdtrc(dfn, dfd, x; out, var"where", casting, device, kwargs...)
@@ -38270,7 +38283,7 @@ F survival function, as scipy.special.fdtrc: the complemented F distribution fun
 - `dfd`: an array (F64/F32). Second parameter (positive float, array_like).
 - `x`: an array (F64/F32). Argument (nonnegative float, array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38278,7 +38291,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The F survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-fdtrc(dfn, dfd, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtrc, (dfn = dfn, dfd = dfd, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+fdtrc(dfn, dfd, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtrc, (dfn = dfn, dfd = dfd, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     fdtri(dfn, dfd, p; out, var"where", casting, device, kwargs...)
@@ -38289,7 +38302,7 @@ The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn
 - `dfd`: an array (F64/F32). Second parameter (positive float, array_like).
 - `p`: an array (F64/F32). Cumulative probability, in [0, 1] (array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38297,7 +38310,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: x with fdtr(dfn, dfd, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-fdtri(dfn, dfd, p; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtri, (dfn = dfn, dfd = dfd, p = p, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+fdtri(dfn, dfd, p; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_fdtri, (dfn = dfn, dfd = dfd, p = p, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gdtr(a, b, x; out, var"where", casting, device, kwargs...)
@@ -38308,7 +38321,7 @@ Gamma distribution cumulative distribution function, as scipy.special.gdtr: the 
 - `b`: an array (F64/F32). The shape parameter of the gamma distribution (array_like).
 - `x`: an array (F64/F32). The quantile (upper limit of integration; array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38316,7 +38329,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The gamma CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gdtr(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtr, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gdtr(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtr, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     gdtrc(a, b, x; out, var"where", casting, device, kwargs...)
@@ -38327,7 +38340,7 @@ Gamma distribution survival function, as scipy.special.gdtrc: the integral from 
 - `b`: an array (F64/F32). The shape parameter of the gamma distribution (array_like).
 - `x`: an array (F64/F32). The quantile (lower limit of integration; array_like).
 - `out`: an array (F64/F32), optional. Optional output array of the broadcast shape (float64 or float32), written in place and returned.
-- `where` (default `true`): NumPy's ufunc mask; only True (every element computed).
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule; only 'same_kind'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38335,7 +38348,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The gamma survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
 """
-gdtrc(a, b, x; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrc, (a = a, b = b, x = x, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+gdtrc(a, b, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_gdtrc, (a = a, b = b, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     stirling2(N, K; exact, device, kwargs...)
@@ -38361,7 +38374,7 @@ The characteristic value a_m(q) of the even Mathieu function ce_m, element by el
 - `m`: an array (F32/F64). The order, whole numbers, an array of any rank or a number.
 - `q`: an array (F32/F64). The parameter, real, broadcast with m.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38369,7 +38382,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
 """
-mathieu_a(m, q; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_a, (m = m, q = q, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_a(m, q; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_a, (m = m, q = q, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_b(m, q; out, var"where", casting, device, kwargs...)
@@ -38379,7 +38392,7 @@ The characteristic value b_m(q) of the odd Mathieu function se_m, element by ele
 - `m`: an array (F32/F64). The order, whole numbers, an array of any rank or a number.
 - `q`: an array (F32/F64). The parameter, real, broadcast with m.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38387,7 +38400,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
 """
-mathieu_b(m, q; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_b, (m = m, q = q, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_b(m, q; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_b, (m = m, q = q, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_cem(m, q, x; out, var"where", casting, device, kwargs...)
@@ -38397,8 +38410,8 @@ The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an
 - `m`: an array (F32/F64). The order, whole numbers, an array of any rank or a number.
 - `q`: an array (F32/F64). The parameter, real, broadcast with m.
 - `x`: an array (F32/F64). The angle in degrees, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38407,7 +38420,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_cem(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_cem, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_cem(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_cem, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     mathieu_sem(m, q, x; out, var"where", casting, device, kwargs...)
@@ -38417,8 +38430,8 @@ The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an 
 - `m`: an array (F32/F64). The order, whole numbers, an array of any rank or a number.
 - `q`: an array (F32/F64). The parameter, real, broadcast with m.
 - `x`: an array (F32/F64). The angle in degrees, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38427,7 +38440,7 @@ Returns its output, or a NamedTuple of its outputs by name (y, yp).
 - returns `y`: The function, float32 when every array argument is float32, else float64.
 - returns `yp`: Its derivative, as y.
 """
-mathieu_sem(m, q, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_sem, (m = m, q = q, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+mathieu_sem(m, q, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_mathieu_sem, (m = m, q = q, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_cv(m, n, c; out, var"where", casting, device, kwargs...)
@@ -38438,7 +38451,7 @@ The characteristic value of the prolate spheroidal wave functions of order m and
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38446,7 +38459,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
 """
-pro_cv(m, n, c; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_cv, (m = m, n = n, c = c, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+pro_cv(m, n, c; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_cv, (m = m, n = n, c = c, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_cv(m, n, c; out, var"where", casting, device, kwargs...)
@@ -38457,7 +38470,7 @@ The characteristic value of the oblate spheroidal wave functions of order m and 
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `out`: an array (F32/F64), optional. Optional destination of the result's shape and dtype, written in place; the call then returns it.
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38465,7 +38478,7 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 
 - returns `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
 """
-obl_cv(m, n, c; out = nothing, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_cv, (m = m, n = n, c = c, out = out), (var"where" = var"where", casting = casting, device = device), kwargs)
+obl_cv(m, n, c; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_cv, (m = m, n = n, c = c, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_ang1(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -38476,8 +38489,8 @@ The prolate spheroidal angular function of the first kind and its derivative, of
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `x`: an array (F32/F64). Real argument, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38486,7 +38499,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_ang1(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_ang1, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_ang1(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_ang1, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_ang1(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -38497,8 +38510,8 @@ The oblate spheroidal angular function of the first kind and its derivative, of 
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `x`: an array (F32/F64). Real argument, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38507,7 +38520,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_ang1(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_ang1, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_ang1(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_ang1, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pro_rad1(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -38518,8 +38531,8 @@ The prolate spheroidal radial function of the first kind and its derivative, of 
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `x`: an array (F32/F64). Real argument, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38528,7 +38541,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-pro_rad1(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad1, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pro_rad1(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pro_rad1, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     obl_rad1(m, n, c, x; out, var"where", casting, device, kwargs...)
@@ -38539,8 +38552,8 @@ The oblate spheroidal radial function of the first kind and its derivative, of x
 - `n`: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 - `c`: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
 - `x`: an array (F32/F64). Real argument, broadcast with m.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38549,7 +38562,7 @@ Returns its output, or a NamedTuple of its outputs by name (s, sp).
 - returns `s`: The function, float32 when every array argument is float32, else float64.
 - returns `sp`: Its derivative, as s.
 """
-obl_rad1(m, n, c, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad1, (m = m, n = n, c = c, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+obl_rad1(m, n, c, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_obl_rad1, (m = m, n = n, c = c, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pbdv(v, x; out, var"where", casting, device, kwargs...)
@@ -38558,8 +38571,8 @@ The parabolic cylinder function D_v(x) and its derivative, element by element ov
 
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with v.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38568,7 +38581,7 @@ Returns its output, or a NamedTuple of its outputs by name (d, dp).
 - returns `d`: The function, float32 when every array argument is float32, else float64.
 - returns `dp`: Its derivative, as d.
 """
-pbdv(v, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbdv, (v = v, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pbdv(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbdv, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pbvv(v, x; out, var"where", casting, device, kwargs...)
@@ -38577,8 +38590,8 @@ The parabolic cylinder function V_v(x) and its derivative, element by element ov
 
 - `v`: an array (F32/F64). The order, any real number, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with v.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38587,7 +38600,7 @@ Returns its output, or a NamedTuple of its outputs by name (pv, pvp).
 - returns `pv`: The function, float32 when every array argument is float32, else float64.
 - returns `pvp`: Its derivative, as pv.
 """
-pbvv(v, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbvv, (v = v, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pbvv(v, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbvv, (v = v, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 """
     pbwa(a, x; out, var"where", casting, device, kwargs...)
@@ -38596,8 +38609,8 @@ The parabolic cylinder function W(a, x) and its derivative, element by element o
 
 - `a`: an array (F32/F64). The parameter, real, an array of any rank or a number.
 - `x`: an array (F32/F64). Real argument, broadcast with a.
-- `out` (default `nothing`): SciPy's tuple of output arrays: only None (the results are returned).
-- `where` (default `true`): NumPy's ufunc mask: only True (every element) is supported.
+- `out`: a list of arrays (F32/F64/C64/C128), optional. Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+- `where`: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 - `casting` (default `"same_kind"`): NumPy's ufunc casting rule: only 'same_kind' is supported.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
 
@@ -38606,7 +38619,7 @@ Returns its output, or a NamedTuple of its outputs by name (w, wp).
 - returns `w`: The function, float32 when every array argument is float32, else float64.
 - returns `wp`: Its derivative, as w.
 """
-pbwa(a, x; out = Mojolearn._UNSET, var"where" = Mojolearn._UNSET, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbwa, (a = a, x = x), (out = out, var"where" = var"where", casting = casting, device = device), kwargs)
+pbwa(a, x; out = nothing, var"where" = nothing, casting = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_special_pbwa, (a = a, x = x, out = out, var"where" = var"where"), (casting = casting, device = device), kwargs)
 
 end # @eval Special
 
@@ -39214,11 +39227,11 @@ A statistic of the values of the points in each bin of up to seven coordinates (
 - `sample`: an array (F32). The points, an (N, D) array.
 - `values`: an array (F32). The values the statistic is taken of, one a point, or a row of them for each of several sets.
 - `bin_edges`: a list of arrays (F32), optional. The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins and range are not read then.
+- `binned_statistic_result`: a list of arrays (F32), optional. An earlier answer of this function for the same points, whose bins are used again; bins, range and bin_edges are not read then. Where a result object cannot be given, its list of edges.
 - `statistic` (default `"mean"`): The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN.
 - `bins` (default `10`): The number of evenly spaced bins in every dimension, or a sequence of one number a dimension.
 - `range` (default `nothing`): The first and last edge of each dimension, one pair after the other (None: the points' own range).
 - `expand_binnumbers` (default `false`): Answer the points' bins one row a dimension, not as one number.
-- `binned_statistic_result` (default `nothing`): Only None: give an earlier result's edges as bin_edges.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (statistic, bin_edges, binnumber).
@@ -39227,7 +39240,7 @@ Returns its output, or a NamedTuple of its outputs by name (statistic, bin_edges
 - returns `bin_edges`: The edges, one array a dimension.
 - returns `binnumber`: The bin of each point: one number over the bins and the outer ones in C order, or with expand_binnumbers a row a dimension.
 """
-binned_statistic_dd(sample, values; statistic = Mojolearn._UNSET, bins = Mojolearn._UNSET, range = Mojolearn._UNSET, expand_binnumbers = Mojolearn._UNSET, binned_statistic_result = Mojolearn._UNSET, bin_edges = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_binned_statistic_dd, (sample = sample, values = values, bin_edges = bin_edges), (statistic = statistic, bins = bins, range = range, expand_binnumbers = expand_binnumbers, binned_statistic_result = binned_statistic_result, device = device), kwargs)
+binned_statistic_dd(sample, values; statistic = Mojolearn._UNSET, bins = Mojolearn._UNSET, range = Mojolearn._UNSET, expand_binnumbers = Mojolearn._UNSET, binned_statistic_result = nothing, bin_edges = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_binned_statistic_dd, (sample = sample, values = values, bin_edges = bin_edges, binned_statistic_result = binned_statistic_result), (statistic = statistic, bins = bins, range = range, expand_binnumbers = expand_binnumbers, device = device), kwargs)
 
 """
     covariance_whiten(parts, x; device, kwargs...)
@@ -42408,7 +42421,7 @@ Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the
 - `rvs`: an array (F32). The sample, of any rank (tested slice by slice along axis).
 - `cdf` (required): The reference distribution by its name in this module, or a second sample of any rank, broadcastable with rvs apart from axis, along which the two may have different lengths.
 - `args` (default `[]`): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale.
-- `N` (default `20`): SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken.
+- `N` (default `20`): The size of the sample SciPy draws when rvs is a name or a callable; it is not used when rvs is a sample, as in SciPy, and rvs is always one here.
 - `alternative` (default `"two-sided"`): 'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above).
 - `method` (default `"auto"`): How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it.
 - `axis` (default `0`): The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample).
@@ -49071,13 +49084,13 @@ Table of counts for each combination of the different values of one or more vari
 
 - `args`: a list of arrays (F32). The variables: 1-D sequences of numbers of one length, an observation a place.
 - `levels`: a list of arrays (F32), optional. The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell.
-- `sparse` (default `false`): Only False: the table is dense.
+- `sparse` (default `false`): Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (elements, count).
 
 - returns `elements`: The values of each variable, one array a variable, in the order of the table's axis.
-- returns `count`: The counts, an axis a variable.
+- returns `count`: The counts, an axis a variable; a CSR matrix with sparse=True.
 """
 crosstab(args; levels = nothing, sparse = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_contingency_crosstab, (args = args, levels = levels), (sparse = sparse, device = device), kwargs)
 

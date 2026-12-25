@@ -1,10 +1,9 @@
 function varargout = shichi(varargin)
 %SHICHI  The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
-%   [si, ci] = mojolearn.special.shichi(x, out, Name, Value, ...)
+%   [si, ci] = mojolearn.special.shichi(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32/F64/C64/C128). Real or complex argument, an array of any rank or a number.
-%     out: SciPy's pair of output arrays: only None (the two results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: si, ci

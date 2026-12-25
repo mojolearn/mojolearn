@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 983339843745418132
+comptime MOJO_API_SCHEMA_HASH = 813953020436515737
 
 
 trait MojolearnModel:

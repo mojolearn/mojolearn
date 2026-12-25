@@ -5,7 +5,7 @@ function varargout = obl_cv(varargin)
 %     m: an array (F32/F64). The order, whole numbers, an array of any rank or a number.
 %     n: an array (F32/F64). The degree, whole numbers from m to 1000, broadcast with m.
 %     c: an array (F32/F64). The spheroidal parameter, at most 1000 in size, broadcast with m.
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

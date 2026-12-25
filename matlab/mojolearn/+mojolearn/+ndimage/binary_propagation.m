@@ -1,11 +1,10 @@
 function varargout = binary_propagation(varargin)
 %BINARY_PROPAGATION  Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
-%   [out] = mojolearn.ndimage.binary_propagation(input, structure, mask, output, border_value, origin, Name, Value, ...)
+%   [out] = mojolearn.ndimage.binary_propagation(input, structure, mask, border_value, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32). The binary image, 1 to 8 dimensions.
 %     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
 %     mask: an array (F32), optional. The elements the image may grow into (not 0), of the input's shape.
-%     output: Only None: the result is a new array (None|array, default null).
 %     border_value: The value read past the edges (its truth) (int|bool, default 0).
 %     origin: The structure's placement, one value or one for each filtered axis (int|tuple|list, default 0).
 %     axes: The axes the structure acts over (None: every axis) (int|tuple|list|None, default null).

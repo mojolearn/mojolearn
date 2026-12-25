@@ -33,6 +33,58 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("fft.ihfftn", &["out"]),
     ("fft.hfft2", &["out"]),
     ("fft.ihfft2", &["out"]),
+    ("ndimage.zoom", &["output"]),
+    ("ndimage.map_coordinates", &["output"]),
+    ("ndimage.spline_filter", &["output"]),
+    ("ndimage.spline_filter1d", &["output"]),
+    ("ndimage.affine_transform", &["output"]),
+    ("ndimage.binary_fill_holes", &["output"]),
+    ("ndimage.binary_erosion", &["output"]),
+    ("ndimage.binary_dilation", &["output"]),
+    ("ndimage.binary_opening", &["output"]),
+    ("ndimage.binary_closing", &["output"]),
+    ("ndimage.label", &["output"]),
+    ("ndimage.binary_hit_or_miss", &["output"]),
+    ("ndimage.binary_propagation", &["output"]),
+    ("ndimage.distance_transform_edt", &["distances", "indices"]),
+    ("ndimage.distance_transform_cdt", &["distances", "indices"]),
+    ("ndimage.distance_transform_bf", &["distances", "indices"]),
+    ("ndimage.correlate1d", &["output"]),
+    ("ndimage.convolve1d", &["output"]),
+    ("ndimage.correlate", &["output"]),
+    ("ndimage.convolve", &["output"]),
+    ("ndimage.gaussian_filter1d", &["output"]),
+    ("ndimage.gaussian_filter", &["output"]),
+    ("ndimage.uniform_filter1d", &["output"]),
+    ("ndimage.uniform_filter", &["output"]),
+    ("ndimage.prewitt", &["output"]),
+    ("ndimage.sobel", &["output"]),
+    ("ndimage.laplace", &["output"]),
+    ("ndimage.gaussian_laplace", &["output"]),
+    ("ndimage.generic_gradient_magnitude", &["output"]),
+    ("ndimage.gaussian_gradient_magnitude", &["output"]),
+    ("ndimage.minimum_filter1d", &["output"]),
+    ("ndimage.maximum_filter1d", &["output"]),
+    ("ndimage.minimum_filter", &["output"]),
+    ("ndimage.maximum_filter", &["output"]),
+    ("ndimage.rank_filter", &["output"]),
+    ("ndimage.median_filter", &["output"]),
+    ("ndimage.percentile_filter", &["output"]),
+    ("ndimage.grey_erosion", &["output"]),
+    ("ndimage.grey_dilation", &["output"]),
+    ("ndimage.grey_opening", &["output"]),
+    ("ndimage.grey_closing", &["output"]),
+    ("ndimage.morphological_gradient", &["output"]),
+    ("ndimage.morphological_laplace", &["output"]),
+    ("ndimage.white_tophat", &["output"]),
+    ("ndimage.black_tophat", &["output"]),
+    ("ndimage.fourier_gaussian", &["output"]),
+    ("ndimage.fourier_uniform", &["output"]),
+    ("ndimage.fourier_ellipsoid", &["output"]),
+    ("ndimage.fourier_shift", &["output"]),
+    ("ndimage.shift", &["output"]),
+    ("ndimage.rotate", &["output"]),
+    ("ndimage.watershed_ift", &["output"]),
     ("nn.init.uniform_", &["tensor"]),
     ("nn.init.normal_", &["tensor"]),
     ("nn.init.trunc_normal_", &["tensor"]),
@@ -73,6 +125,8 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.hankel1e", &["out"]),
     ("special.hankel2", &["out"]),
     ("special.hankel2e", &["out"]),
+    ("special.airy", &["out"]),
+    ("special.airye", &["out"]),
     ("special.struve", &["out"]),
     ("special.modstruve", &["out"]),
     ("special.bdtr", &["out"]),
@@ -110,6 +164,7 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.dawsn", &["out"]),
     ("special.wofz", &["out"]),
     ("special.voigt_profile", &["out"]),
+    ("special.fresnel", &["out"]),
     ("special.kl_div", &["out"]),
     ("special.huber", &["out"]),
     ("special.pseudo_huber", &["out"]),
@@ -128,6 +183,8 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.expi", &["out"]),
     ("special.exp1", &["out"]),
     ("special.expn", &["out"]),
+    ("special.shichi", &["out"]),
+    ("special.sici", &["out"]),
     ("special.spence", &["out"]),
     ("special.jv", &["out"]),
     ("special.jve", &["out"]),
@@ -156,6 +213,7 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.ellipkinc", &["out"]),
     ("special.ellipe", &["out"]),
     ("special.ellipeinc", &["out"]),
+    ("special.ellipj", &["out"]),
     ("special.elliprc", &["out"]),
     ("special.elliprd", &["out"]),
     ("special.elliprf", &["out"]),
@@ -173,12 +231,32 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.beip", &["out"]),
     ("special.kerp", &["out"]),
     ("special.keip", &["out"]),
+    ("special.kelvin", &["out"]),
+    ("special.itj0y0", &["out"]),
+    ("special.it2j0y0", &["out"]),
+    ("special.iti0k0", &["out"]),
+    ("special.it2i0k0", &["out"]),
     ("special.itstruve0", &["out"]),
     ("special.it2struve0", &["out"]),
     ("special.itmodstruve0", &["out"]),
     ("special.besselpoly", &["out"]),
     ("special.lpmv", &["out"]),
     ("special.log_ndtr", &["out"]),
+    ("special.mathieu_modcem1", &["out"]),
+    ("special.mathieu_modsem1", &["out"]),
+    ("special.mathieu_modcem2", &["out"]),
+    ("special.mathieu_modsem2", &["out"]),
+    ("special.pro_rad2", &["out"]),
+    ("special.obl_rad2", &["out"]),
+    ("special.pro_ang1_cv", &["out"]),
+    ("special.obl_ang1_cv", &["out"]),
+    ("special.pro_rad1_cv", &["out"]),
+    ("special.obl_rad1_cv", &["out"]),
+    ("special.pro_rad2_cv", &["out"]),
+    ("special.obl_rad2_cv", &["out"]),
+    ("special.modfresnelp", &["out"]),
+    ("special.modfresnelm", &["out"]),
+    ("special.itairy", &["out"]),
     ("special.tklmbda", &["out"]),
     ("special.bdtrik", &["out"]),
     ("special.bdtrin", &["out"]),
@@ -246,8 +324,17 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.gdtrc", &["out"]),
     ("special.mathieu_a", &["out"]),
     ("special.mathieu_b", &["out"]),
+    ("special.mathieu_cem", &["out"]),
+    ("special.mathieu_sem", &["out"]),
     ("special.pro_cv", &["out"]),
     ("special.obl_cv", &["out"]),
+    ("special.pro_ang1", &["out"]),
+    ("special.obl_ang1", &["out"]),
+    ("special.pro_rad1", &["out"]),
+    ("special.obl_rad1", &["out"]),
+    ("special.pbdv", &["out"]),
+    ("special.pbvv", &["out"]),
+    ("special.pbwa", &["out"]),
 ];
 
 /// Python's `OverlapResult`: the outputs of `causal.overlap_diagnostics` by name.
@@ -13509,9 +13596,9 @@ pub mod cluster {
 
         static F_TO_MLAB_LINKAGE: FunctionCell = FunctionCell::new(c"cluster.hierarchy.to_mlab_linkage");
 
-        /// The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+        /// The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
         ///
-        /// Its outputs: `id` (data), `left` (data), `right` (data), `dist` (data), `count` (data), `pre_order` (data). Optional arguments through [`ToTree`].
+        /// Its outputs: `id` (data), `left` (data), `right` (data), `dist` (data), `count` (data), `pre_order` (data), `nodes` (data). Optional arguments through [`ToTree`].
         ///
         /// - `Z`: The linkage matrix, (n - 1) x 4 (linkage's answer).
         /// - `id`: The root's number, 2 n - 2.
@@ -13520,6 +13607,7 @@ pub mod cluster {
         /// - `dist`: Each node's distance, (2 n - 1,); 0 for an observation.
         /// - `count`: The observations below each node, (2 n - 1,).
         /// - `pre_order`: The observations left to right, (n,).
+        /// - `nodes`: With rd: a row (id, left, right, dist, count) for each node, in the order of their numbers, (2 n - 1, 5).
         ///
         pub fn to_tree<'a>(z: impl Into<ArrayRef<'a>>) -> ToTree<'a> {
             let mut call = FunctionCall::new();
@@ -13534,7 +13622,7 @@ pub mod cluster {
         }
 
         impl<'a> ToTree<'a> {
-            /// Must be False: the answer holds every node (default `False`).
+            /// Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes) (default `False`).
             pub fn rd(mut self, rd: bool) -> Self {
                 let call = &mut self.call;
                 call.value(c"rd", Value::Bool(rd));
@@ -16894,7 +16982,7 @@ pub mod sparse {
 
         static F_SPSOLVE: FunctionCell = FunctionCell::new(c"sparse.linalg.spsolve");
 
-        /// Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+        /// Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
         ///
         /// Its outputs: `L` (data), `U` (data), `perm_r` (data), `perm_c` (data), `shape` (data), `nnz` (data), `execution` (data). Optional arguments through [`Splu`].
         ///
@@ -16948,6 +17036,13 @@ pub mod sparse {
                 self
             }
 
+            /// SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take (default `None`).
+            pub fn options(mut self, options: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"options", options.into());
+                self
+            }
+
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             pub fn device(mut self, device: Option<&str>) -> Self {
                 let call = &mut self.call;
@@ -16969,7 +17064,7 @@ pub mod sparse {
 
         static F_SPLU: FunctionCell = FunctionCell::new(c"sparse.linalg.splu");
 
-        /// Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+        /// Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
         ///
         /// Its outputs: `L` (data), `U` (data), `perm_r` (data), `perm_c` (data), `shape` (data), `nnz` (data), `execution` (data). Optional arguments through [`Spilu`].
         ///
@@ -17041,6 +17136,13 @@ pub mod sparse {
             pub fn panel_size(mut self, panel_size: Option<i64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"panel_size", match panel_size { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take (default `None`).
+            pub fn options(mut self, options: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"options", options.into());
                 self
             }
 
@@ -18081,6 +18183,13 @@ pub mod sparse {
                 self
             }
 
+            /// What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here, it changes nothing, as in SciPy (default `None`).
+            pub fn callback_type(mut self, callback_type: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"callback_type", match callback_type { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
             /// A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (default `None`).
             pub fn preconditioner(mut self, preconditioner: Option<&str>) -> Self {
                 let call = &mut self.call;
@@ -18691,13 +18800,15 @@ pub mod sparse {
 
         static F_TFQMR: FunctionCell = FunctionCell::new(c"sparse.linalg.tfqmr");
 
-        /// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+        /// Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
         ///
         /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Qmr`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
+        /// - `M1`: The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+        /// - `M2`: The right preconditioner, likewise.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a breakdown.
         ///
@@ -18743,6 +18854,20 @@ pub mod sparse {
                 self
             }
 
+            /// the array `M1` (F32).
+            pub fn m1(mut self, m1: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M1", m1.into());
+                self
+            }
+
+            /// the array `M2` (F32).
+            pub fn m2(mut self, m2: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M2", m2.into());
+                self
+            }
+
             /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
             pub fn device(mut self, device: Option<&str>) -> Self {
                 let call = &mut self.call;
@@ -18764,16 +18889,20 @@ pub mod sparse {
 
         static F_QMR: FunctionCell = FunctionCell::new(c"sparse.linalg.qmr");
 
-        /// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        /// Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
         ///
-        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Lgmres`].
+        /// Its outputs: `x` (data), `info` (data), `outer_v_next` (data), `outer_Av_next` (data). Optional arguments through [`Lgmres`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
         /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `outer_v`: The corrections of x an earlier call left, one a row, oldest first: the first cycle searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known; the call changes the list in place, so the next one, for a like system, may be given it.
+        /// - `outer_Av`: The images M A v of the last rows of outer_v, one a row; those of the others are made again.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, maxiter.
+        /// - `outer_v_next`: With return_vectors: the corrections kept, one a row, oldest first.
+        /// - `outer_Av_next`: With return_vectors: the images of the last of them.
         ///
         pub fn lgmres<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lgmres<'a> {
             let mut call = FunctionCall::new();
@@ -18838,6 +18967,13 @@ pub mod sparse {
                 self
             }
 
+            /// the array `outer_v` (F32).
+            pub fn outer_v(mut self, outer_v: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"outer_v", outer_v.into());
+                self
+            }
+
             /// Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory) (default `True`).
             pub fn store_outer_av(mut self, store_outer_av: bool) -> Self {
                 let call = &mut self.call;
@@ -18880,16 +19016,20 @@ pub mod sparse {
 
         static F_LGMRES: FunctionCell = FunctionCell::new(c"sparse.linalg.lgmres");
 
-        /// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+        /// Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
         ///
-        /// Its outputs: `x` (data), `info` (data). Optional arguments through [`Gcrotmk`].
+        /// Its outputs: `x` (data), `info` (data), `U_next` (data), `C_next` (data). Optional arguments through [`Gcrotmk`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
         /// - `b`: The right side, (M,) or (M, 1).
         /// - `x0`: The start, (N,) or (N, 1); None is zero.
         /// - `M`: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or a dense array. None: none.
+        /// - `CU`: The vectors u an earlier call left, one a row, those without an image first: their images are made orthonormal and the residual is projected off them before the first cycle. In Python SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in place, and leaves the solution in it as the last pair (None, x).
+        /// - `CU_images`: The images c = A u of the last rows of CU, one a row; those of the others are made again.
         /// - `x`: The solution, (N,).
         /// - `info`: 0: converged; more than 0: not converged, the number of cycles.
+        /// - `U_next`: With return_vectors: the solution and the vectors kept, one a row (discard_C: the solution last).
+        /// - `C_next`: With return_vectors: the images of the last of them; no row with discard_C.
         ///
         pub fn gcrotmk<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Gcrotmk<'a> {
             let mut call = FunctionCall::new();
@@ -18956,7 +19096,14 @@ pub mod sparse {
                 self
             }
 
-            /// Must be False (default `False`).
+            /// the array `CU` (F32).
+            pub fn cu(mut self, cu: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"CU", cu.into());
+                self
+            }
+
+            /// Leave no image C = A U in CU, for a next call with another A: it makes them again (default `False`).
             pub fn discard_c(mut self, discard_c: bool) -> Self {
                 let call = &mut self.call;
                 call.value(c"discard_C", Value::Bool(discard_c));
@@ -18998,12 +19145,15 @@ pub mod sparse {
 
         static F_GCROTMK: FunctionCell = FunctionCell::new(c"sparse.linalg.gcrotmk");
 
-        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigsh`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340 rows. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+        /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
+        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
         /// - `w`: The eigenvalues, ascending, (k,).
         /// - `v`: The unit eigenvectors, v\[:, i\] for w\[i\], (N, k).
         ///
@@ -19024,6 +19174,13 @@ pub mod sparse {
             pub fn k(mut self, k: i64) -> Self {
                 let call = &mut self.call;
                 call.value(c"k", Value::Int(k));
+                self
+            }
+
+            /// the array `M` (F32).
+            pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"M", m.into());
                 self
             }
 
@@ -19076,6 +19233,20 @@ pub mod sparse {
                 self
             }
 
+            /// the array `Minv` (F32).
+            pub fn minv(mut self, minv: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"Minv", minv.into());
+                self
+            }
+
+            /// the array `OPinv` (F32).
+            pub fn opinv(mut self, opinv: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"OPinv", opinv.into());
+                self
+            }
+
             /// Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0 (default `'normal'`).
             pub fn mode(mut self, mode: &str) -> Self {
                 let call = &mut self.call;
@@ -19111,11 +19282,14 @@ pub mod sparse {
 
         static F_EIGSH: FunctionCell = FunctionCell::new(c"sparse.linalg.eigsh");
 
-        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigs`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+        /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
+        /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
+        /// - `sigma`: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
         /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
         /// - `w`: The eigenvalues, complex64, (k,).
@@ -19148,10 +19322,10 @@ pub mod sparse {
                 self
             }
 
-            /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows (default `None`).
-            pub fn sigma(mut self, sigma: Option<f64>) -> Self {
+            /// the array `sigma` (F32/F64/C64/C128).
+            pub fn sigma(mut self, sigma: impl Into<ArrayRef<'a>>) -> Self {
                 let call = &mut self.call;
-                call.value(c"sigma", match sigma { Some(v) => Value::Float(v), None => Value::None });
+                call.array(c"sigma", sigma.into());
                 self
             }
 
@@ -19197,6 +19371,27 @@ pub mod sparse {
                 self
             }
 
+            /// the array `Minv` (F32).
+            pub fn minv(mut self, minv: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"Minv", minv.into());
+                self
+            }
+
+            /// the array `OPinv` (F32).
+            pub fn opinv(mut self, opinv: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"OPinv", opinv.into());
+                self
+            }
+
+            /// Which part of the shift-invert operator is used with a complex sigma: 'r', the real part, which None means too, or 'i', the imaginary part, which is refused for a real sigma, as in SciPy (default `None`).
+            pub fn oppart(mut self, oppart: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"OPpart", match oppart { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
             /// Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
             pub fn rng(mut self, rng: impl Into<Value>) -> Self {
                 let call = &mut self.call;
@@ -19225,12 +19420,12 @@ pub mod sparse {
 
         static F_EIGS: FunctionCell = FunctionCell::new(c"sparse.linalg.eigs");
 
-        /// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+        /// Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
         ///
         /// Its outputs: `u` (data), `s` (data), `vh` (data). Optional arguments through [`Svds`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-        /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
+        /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack', and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For 'propack' it has M entries and starts the left side.
         /// - `u`: The left singular vectors, (M, k).
         /// - `s`: The singular values, ascending, (k,).
         /// - `vh`: The right singular vectors, one a row, (k, N).
@@ -19255,7 +19450,7 @@ pub mod sparse {
                 self
             }
 
-            /// The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization (default `None`).
+            /// The vectors of the iteration's basis with solver 'arpack', more than k and fewer than min(M, N); None is min(M, N, max(2 k + 1, 20)). Solvers 'lobpcg' and 'propack' do not use it, as in SciPy (default `None`).
             pub fn ncv(mut self, ncv: Option<i64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"ncv", match ncv { Some(v) => Value::Int(v), None => Value::None });
@@ -41993,13 +42188,14 @@ pub mod linalg {
 
     static F_MATMUL_INT15: FunctionCell = FunctionCell::new(c"linalg.matmul_int15");
 
-    /// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+    /// Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
     ///
-    /// Its outputs: `Q` (data), `R` (data). Optional arguments through [`Qr`].
+    /// Its outputs: `Q` (data), `R` (data), `P` (data). Optional arguments through [`Qr`].
     ///
     /// - `a`: The float32 matrix (M, N).
     /// - `Q`: Q: (M, M) for 'full', (M, K) for 'economic' (K = min(M, N)); for 'raw' the tuple (qr, tau): qr (M, N) geqrf's factored matrix, tau (K,). Absent for 'r'.
-    /// - `R`: R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N).
+    /// - `R`: R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N), or with pivoting R itself.
+    /// - `P`: With pivoting: the order of the columns, a\[:, P\] = Q @ R, (N,).
     ///
     pub fn qr<'a>(a: impl Into<ArrayRef<'a>>) -> Qr<'a> {
         let mut call = FunctionCall::new();
@@ -42035,7 +42231,7 @@ pub mod linalg {
             self
         }
 
-        /// False: no column pivoting. The column-pivoted factorization is refused (default `False`).
+        /// True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3) (default `False`).
         pub fn pivoting(mut self, pivoting: bool) -> Self {
             let call = &mut self.call;
             call.value(c"pivoting", Value::Bool(pivoting));
@@ -42070,12 +42266,12 @@ pub mod linalg {
 
     static F_QR: FunctionCell = FunctionCell::formed(c"linalg.qr", &[OutputForm { name: "Q", nested: true, ..OutputForm::BASE }, OutputForm { name: "R", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+    /// Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
     ///
     /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigh`].
     ///
     /// - `a`: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
-    /// - `b`: The generalized problem's matrix: checked as SciPy checks it, then refused (this library has no generalized symmetric eigensolver; the refusal names the steps that solve it). None: the standard problem.
+    /// - `b`: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
     /// - `w`: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or the stack's extents then (M,).
     /// - `v`: Unless eigvals_only: the unit eigenvectors, v\[:, i\] for w\[i\], (N, M), or the stack's extents then (N, M); each vector's entry of largest magnitude is positive.
     ///
@@ -42127,7 +42323,7 @@ pub mod linalg {
             self
         }
 
-        /// The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it (default `1`).
+        /// Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy (default `1`).
         ///
         /// Its core name is `type`.
         pub fn type_(mut self, type_: i64) -> Self {
@@ -42157,7 +42353,7 @@ pub mod linalg {
             self
         }
 
-        /// SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused (default `None`).
+        /// SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration (default `None`).
         pub fn driver(mut self, driver: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"driver", match driver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -42185,12 +42381,12 @@ pub mod linalg {
 
     static F_EIGH: FunctionCell = FunctionCell::new(c"linalg.eigh");
 
-    /// The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+    /// The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
     ///
     /// Its outputs: `w` (data). Optional arguments through [`Eigvalsh`].
     ///
     /// - `a`: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is read.
-    /// - `b`: The generalized problem's matrix: checked as SciPy checks it, then refused. None: the standard problem.
+    /// - `b`: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
     /// - `w`: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or the stack's extents then (M,).
     ///
     pub fn eigvalsh<'a>(a: impl Into<ArrayRef<'a>>) -> Eigvalsh<'a> {
@@ -42234,7 +42430,7 @@ pub mod linalg {
             self
         }
 
-        /// The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it (default `1`).
+        /// Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy (default `1`).
         ///
         /// Its core name is `type`.
         pub fn type_(mut self, type_: i64) -> Self {
@@ -42264,7 +42460,7 @@ pub mod linalg {
             self
         }
 
-        /// SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused (default `None`).
+        /// SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration (default `None`).
         pub fn driver(mut self, driver: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"driver", match driver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -42918,7 +43114,7 @@ pub mod linalg {
     /// - `x`: The solution, (N,) or (N, K) (a stack: the broadcast stack's extents first).
     /// - `residuals`: SciPy's residues: the squared column norms of b - a x when M > N (NaN for rank below N), else an empty array.
     /// - `rank`: Effective rank of a: an int64 scalar, or one per matrix of a stack.
-    /// - `s`: Singular values of a, descending.
+    /// - `s`: Singular values of a, descending; None with lapack_driver='gelsy'.
     ///
     pub fn lstsq<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Lstsq<'a> {
         let mut call = FunctionCall::new();
@@ -42962,7 +43158,7 @@ pub mod linalg {
             self
         }
 
-        /// None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' is refused: it ranks a by a column-pivoted QR factorization, whose answer for a rank-deficient a differs (default `None`).
+        /// None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' solves by a column-pivoted QR factorization: the same x at full rank, the one of least norm below it, the rank from an estimate of the leading triangle's condition number against 1 / cond; residues are then empty and s is None, as in SciPy (default `None`).
         pub fn lapack_driver(mut self, lapack_driver: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"lapack_driver", match lapack_driver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -45383,14 +45579,15 @@ pub mod linalg {
 
     static F_RSF2CSF: FunctionCell = FunctionCell::new(c"linalg.rsf2csf");
 
-    /// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+    /// Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
     ///
-    /// Its outputs: `CQ` (data), `R` (data). Optional arguments through [`QrMultiply`].
+    /// Its outputs: `CQ` (data), `R` (data), `P` (data). Optional arguments through [`QrMultiply`].
     ///
     /// - `a`: The matrix a, or a stack of matrices (its last two extents are the matrix).
     /// - `c`: The matrix Q is multiplied with: (P, M) for 'right', (K, P) for 'left', or 1-D.
     /// - `CQ`: The product c @ Q or Q @ c, float32.
     /// - `R`: The upper triangular factor (K, N), float32.
+    /// - `P`: With pivoting: the order of the columns, a\[:, P\] = Q @ R, (N,).
     ///
     pub fn qr_multiply<'a>(a: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> QrMultiply<'a> {
         let mut call = FunctionCall::new();
@@ -45413,7 +45610,7 @@ pub mod linalg {
             self
         }
 
-        /// False: no column pivoting. The column-pivoted factorization is refused (default `False`).
+        /// True factors a[:, P] as linalg.qr does with pivoting, and returns P, the order of the columns, last (default `False`).
         pub fn pivoting(mut self, pivoting: bool) -> Self {
             let call = &mut self.call;
             call.value(c"pivoting", Value::Bool(pivoting));
@@ -60082,6 +60279,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Zoom`].
     ///
     /// - `input`: The input, 1 to 5 dimensions.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The zoomed array, round(n * zoom) along each axis, in the input's float dtype (float64 for a float64 input, else float32; the arithmetic is float32 on every device, so a float64 answer holds float32 values widened exactly, where scipy computes in float64).
     ///
     pub fn zoom<'a>(input: impl Into<ArrayRef<'a>>, zoom: impl Into<Value>) -> Zoom<'a> {
@@ -60098,10 +60296,10 @@ pub mod ndimage {
     }
 
     impl<'a> Zoom<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60174,6 +60372,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input, 1 to 5 dimensions.
     /// - `coordinates`: Shape (input.ndim, ...): the position of each output element in input index units.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The interpolated values, of shape coordinates.shape\[1:\], in the input's float dtype.
     ///
     pub fn map_coordinates<'a>(input: impl Into<ArrayRef<'a>>, coordinates: impl Into<ArrayRef<'a>>) -> MapCoordinates<'a> {
@@ -60190,10 +60389,10 @@ pub mod ndimage {
     }
 
     impl<'a> MapCoordinates<'a> {
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60258,6 +60457,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`SplineFilter`].
     ///
     /// - `input`: The input, 1 to 5 dimensions.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The coefficients, the input's shape, in the input's float dtype.
     ///
     pub fn spline_filter<'a>(input: impl Into<ArrayRef<'a>>) -> SplineFilter<'a> {
@@ -60280,10 +60480,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60327,6 +60527,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`SplineFilter1d`].
     ///
     /// - `input`: The input, 1 to 5 dimensions.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The coefficients, the input's shape, in the input's float dtype.
     ///
     pub fn spline_filter1d<'a>(input: impl Into<ArrayRef<'a>>) -> SplineFilter1d<'a> {
@@ -60356,10 +60557,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60404,6 +60605,7 @@ pub mod ndimage {
     ///
     /// - `input`: The image, 1 to 3 dimensions.
     /// - `matrix`: (ndim,) diagonal, (ndim, ndim), or with the offset as its last column (ndim, ndim + 1) or (ndim + 1, ndim + 1), whose last row is then 0, .., 0, 1.
+    /// - `output`: An array that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns; its shape is the answer's when output_shape is None. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The transformed image, of output_shape, in the input's float dtype.
     ///
     pub fn affine_transform<'a>(input: impl Into<ArrayRef<'a>>, matrix: impl Into<ArrayRef<'a>>) -> AffineTransform<'a> {
@@ -60434,10 +60636,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60503,6 +60705,7 @@ pub mod ndimage {
     ///
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: the face cross).
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The filled mask, bool, the input's shape.
     ///
     pub fn binary_fill_holes<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryFillHoles<'a> {
@@ -60525,10 +60728,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60581,6 +60784,7 @@ pub mod ndimage {
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The eroded mask, bool, the input's shape.
     ///
     pub fn binary_erosion<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryErosion<'a> {
@@ -60617,10 +60821,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60687,6 +60891,7 @@ pub mod ndimage {
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The dilated mask, bool, the input's shape.
     ///
     pub fn binary_dilation<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryDilation<'a> {
@@ -60723,10 +60928,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60793,6 +60998,7 @@ pub mod ndimage {
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The opened mask, bool, the input's shape.
     ///
     pub fn binary_opening<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryOpening<'a> {
@@ -60822,10 +61028,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -60899,6 +61105,7 @@ pub mod ndimage {
     /// - `input`: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
     /// - `mask`: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array.
     /// - `out`: The closed mask, bool, the input's shape.
     ///
     pub fn binary_closing<'a>(input: impl Into<ArrayRef<'a>>) -> BinaryClosing<'a> {
@@ -60928,10 +61135,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -61004,6 +61211,7 @@ pub mod ndimage {
     ///
     /// - `input`: The array to label, 1 to 8 dimensions: its non-zero elements are the features.
     /// - `structure`: Length 3 on every axis and the same turned about its centre: its non-zero entries are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim, 1)).
+    /// - `output`: An array of the input's shape that the labels are written into, in its dtype; the answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `labeled`: int32 labels, the input's shape (0: background).
     /// - `num_features`: How many features were found, a rank-0 int (scipy's (labeled, num_features) tuple).
     ///
@@ -61024,6 +61232,13 @@ pub mod ndimage {
         pub fn structure(mut self, structure: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"structure", structure.into());
+            self
+        }
+
+        /// the array `output` (F32/F64/I32/I64/U8/U32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -61060,6 +61275,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryHitOrMiss`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `structure1`: The elements that must lie on the image (None: generate_binary_structure(n, 1)).
     /// - `structure2`: The elements that must lie on the background (None: those structure1 leaves out).
     /// - `out`: bool, the input's shape.
@@ -61091,10 +61307,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -61145,6 +61361,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`BinaryPropagation`].
     ///
     /// - `input`: The binary image, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `structure`: The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).
     /// - `mask`: The elements the image may grow into (not 0), of the input's shape.
     /// - `out`: bool, the input's shape.
@@ -61176,10 +61393,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -61844,6 +62061,8 @@ pub mod ndimage {
     /// Its outputs: `distance_transform` (data), `feature_transform` (data). Optional arguments through [`DistanceTransformEdt`].
     ///
     /// - `input`: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    /// - `distances`: An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+    /// - `indices`: An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
     /// - `distance_transform`: The distances, of the input's shape (return_distances).
     /// - `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
     ///
@@ -61860,7 +62079,7 @@ pub mod ndimage {
     }
 
     impl<'a> DistanceTransformEdt<'a> {
-        /// The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric (default `None`).
+        /// The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps (default `None`).
         pub fn sampling(mut self, sampling: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"sampling", sampling.into());
@@ -61881,17 +62100,17 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn distances(mut self, distances: impl Into<Value>) -> Self {
+        /// the array `distances` (F64/I32/U32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn distances(mut self, distances: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"distances", distances.into());
+            call.array_mut(c"distances", distances.into());
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+        /// the array `indices` (I32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn indices(mut self, indices: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"indices", indices.into());
+            call.array_mut(c"indices", indices.into());
             self
         }
 
@@ -61921,6 +62140,8 @@ pub mod ndimage {
     /// Its outputs: `distance_transform` (data), `feature_transform` (data). Optional arguments through [`DistanceTransformCdt`].
     ///
     /// - `input`: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    /// - `distances`: An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+    /// - `indices`: An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
     /// - `distance_transform`: The distances, of the input's shape (return_distances).
     /// - `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
     ///
@@ -61958,17 +62179,17 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn distances(mut self, distances: impl Into<Value>) -> Self {
+        /// the array `distances` (F64/I32/U32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn distances(mut self, distances: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"distances", distances.into());
+            call.array_mut(c"distances", distances.into());
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+        /// the array `indices` (I32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn indices(mut self, indices: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"indices", indices.into());
+            call.array_mut(c"indices", indices.into());
             self
         }
 
@@ -61998,6 +62219,8 @@ pub mod ndimage {
     /// Its outputs: `distance_transform` (data), `feature_transform` (data). Optional arguments through [`DistanceTransformBf`].
     ///
     /// - `input`: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
+    /// - `distances`: An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array.
+    /// - `indices`: An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array.
     /// - `distance_transform`: The distances, of the input's shape (return_distances).
     /// - `feature_transform`: The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first.
     ///
@@ -62021,7 +62244,7 @@ pub mod ndimage {
             self
         }
 
-        /// The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric (default `None`).
+        /// The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps (default `None`).
         pub fn sampling(mut self, sampling: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"sampling", sampling.into());
@@ -62042,17 +62265,17 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn distances(mut self, distances: impl Into<Value>) -> Self {
+        /// the array `distances` (F64/I32/U32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn distances(mut self, distances: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"distances", distances.into());
+            call.array_mut(c"distances", distances.into());
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn indices(mut self, indices: impl Into<Value>) -> Self {
+        /// the array `indices` (I32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn indices(mut self, indices: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"indices", indices.into());
+            call.array_mut(c"indices", indices.into());
             self
         }
 
@@ -62083,6 +62306,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `weights`: The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn correlate1d<'a>(input: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> Correlate1d<'a> {
@@ -62106,10 +62330,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62161,6 +62385,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `weights`: The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn convolve1d<'a>(input: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> Convolve1d<'a> {
@@ -62184,10 +62409,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62239,6 +62464,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `weights`: The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn correlate<'a>(input: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> Correlate<'a> {
@@ -62255,10 +62481,10 @@ pub mod ndimage {
     }
 
     impl<'a> Correlate<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62317,6 +62543,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `weights`: The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn convolve<'a>(input: impl Into<ArrayRef<'a>>, weights: impl Into<ArrayRef<'a>>) -> Convolve<'a> {
@@ -62333,10 +62560,10 @@ pub mod ndimage {
     }
 
     impl<'a> Convolve<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62394,6 +62621,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GaussianFilter1d`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn gaussian_filter1d<'a>(input: impl Into<ArrayRef<'a>>, sigma: impl Into<Value>) -> GaussianFilter1d<'a> {
@@ -62424,10 +62652,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62485,6 +62713,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GaussianFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn gaussian_filter<'a>(input: impl Into<ArrayRef<'a>>, sigma: impl Into<Value>) -> GaussianFilter<'a> {
@@ -62508,10 +62737,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62576,6 +62805,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`UniformFilter1d`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn uniform_filter1d<'a>(input: impl Into<ArrayRef<'a>>, size: i64) -> UniformFilter1d<'a> {
@@ -62599,10 +62829,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62653,6 +62883,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`UniformFilter`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn uniform_filter<'a>(input: impl Into<ArrayRef<'a>>) -> UniformFilter<'a> {
@@ -62675,10 +62906,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62736,6 +62967,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Prewitt`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn prewitt<'a>(input: impl Into<ArrayRef<'a>>) -> Prewitt<'a> {
@@ -62758,10 +62990,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62805,6 +63037,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Sobel`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn sobel<'a>(input: impl Into<ArrayRef<'a>>) -> Sobel<'a> {
@@ -62827,10 +63060,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62874,6 +63107,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Laplace`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn laplace<'a>(input: impl Into<ArrayRef<'a>>) -> Laplace<'a> {
@@ -62889,10 +63123,10 @@ pub mod ndimage {
     }
 
     impl<'a> Laplace<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -62943,6 +63177,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GaussianLaplace`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn gaussian_laplace<'a>(input: impl Into<ArrayRef<'a>>, sigma: impl Into<Value>) -> GaussianLaplace<'a> {
@@ -62959,10 +63194,10 @@ pub mod ndimage {
     }
 
     impl<'a> GaussianLaplace<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63027,6 +63262,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GenericGradientMagnitude`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn generic_gradient_magnitude<'a>(input: impl Into<ArrayRef<'a>>, derivative: &str) -> GenericGradientMagnitude<'a> {
@@ -63043,10 +63279,10 @@ pub mod ndimage {
     }
 
     impl<'a> GenericGradientMagnitude<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63097,6 +63333,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`GaussianGradientMagnitude`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn gaussian_gradient_magnitude<'a>(input: impl Into<ArrayRef<'a>>, sigma: impl Into<Value>) -> GaussianGradientMagnitude<'a> {
@@ -63113,10 +63350,10 @@ pub mod ndimage {
     }
 
     impl<'a> GaussianGradientMagnitude<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63181,6 +63418,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MinimumFilter1d`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn minimum_filter1d<'a>(input: impl Into<ArrayRef<'a>>, size: i64) -> MinimumFilter1d<'a> {
@@ -63204,10 +63442,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63258,6 +63496,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`MaximumFilter1d`].
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn maximum_filter1d<'a>(input: impl Into<ArrayRef<'a>>, size: i64) -> MaximumFilter1d<'a> {
@@ -63281,10 +63520,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63336,6 +63575,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn minimum_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MinimumFilter<'a> {
@@ -63365,10 +63605,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63427,6 +63667,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn maximum_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MaximumFilter<'a> {
@@ -63456,10 +63697,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63518,6 +63759,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn rank_filter<'a>(input: impl Into<ArrayRef<'a>>, rank: i64) -> RankFilter<'a> {
@@ -63548,10 +63790,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63610,6 +63852,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn median_filter<'a>(input: impl Into<ArrayRef<'a>>) -> MedianFilter<'a> {
@@ -63639,10 +63882,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63701,6 +63944,7 @@ pub mod ndimage {
     ///
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn percentile_filter<'a>(input: impl Into<ArrayRef<'a>>, percentile: impl Into<Value>) -> PercentileFilter<'a> {
@@ -63731,10 +63975,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63794,6 +64038,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn grey_erosion<'a>(input: impl Into<ArrayRef<'a>>) -> GreyErosion<'a> {
@@ -63830,10 +64075,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63893,6 +64138,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn grey_dilation<'a>(input: impl Into<ArrayRef<'a>>) -> GreyDilation<'a> {
@@ -63929,10 +64175,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -63992,6 +64238,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn grey_opening<'a>(input: impl Into<ArrayRef<'a>>) -> GreyOpening<'a> {
@@ -64028,10 +64275,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64091,6 +64338,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn grey_closing<'a>(input: impl Into<ArrayRef<'a>>) -> GreyClosing<'a> {
@@ -64127,10 +64375,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64190,6 +64438,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn morphological_gradient<'a>(input: impl Into<ArrayRef<'a>>) -> MorphologicalGradient<'a> {
@@ -64226,10 +64475,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64289,6 +64538,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn morphological_laplace<'a>(input: impl Into<ArrayRef<'a>>) -> MorphologicalLaplace<'a> {
@@ -64325,10 +64575,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64388,6 +64638,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn white_tophat<'a>(input: impl Into<ArrayRef<'a>>) -> WhiteTophat<'a> {
@@ -64424,10 +64675,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64487,6 +64738,7 @@ pub mod ndimage {
     /// - `input`: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
     /// - `footprint`: The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored.
     /// - `structure`: The structuring element's values, added by a dilation and subtracted by an erosion.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64.
     ///
     pub fn black_tophat<'a>(input: impl Into<ArrayRef<'a>>) -> BlackTophat<'a> {
@@ -64523,10 +64775,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64584,6 +64836,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`FourierGaussian`].
     ///
     /// - `input`: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     ///
     pub fn fourier_gaussian<'a>(input: impl Into<ArrayRef<'a>>, sigma: impl Into<Value>) -> FourierGaussian<'a> {
@@ -64614,10 +64867,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64647,6 +64900,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`FourierUniform`].
     ///
     /// - `input`: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     ///
     pub fn fourier_uniform<'a>(input: impl Into<ArrayRef<'a>>, size: impl Into<Value>) -> FourierUniform<'a> {
@@ -64677,10 +64931,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64710,6 +64964,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`FourierEllipsoid`].
     ///
     /// - `input`: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.
     ///
     pub fn fourier_ellipsoid<'a>(input: impl Into<ArrayRef<'a>>, size: impl Into<Value>) -> FourierEllipsoid<'a> {
@@ -64740,10 +64995,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64773,6 +65028,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`FourierShift`].
     ///
     /// - `input`: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The shifted array's transform, complex64, of the input's shape.
     ///
     pub fn fourier_shift<'a>(input: impl Into<ArrayRef<'a>>, shift: impl Into<Value>) -> FourierShift<'a> {
@@ -64803,10 +65059,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64836,6 +65092,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Shift`].
     ///
     /// - `input`: The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The shifted array, of the input's shape, in the input's float (or complex) dtype.
     ///
     pub fn shift<'a>(input: impl Into<ArrayRef<'a>>, shift: impl Into<Value>) -> Shift<'a> {
@@ -64852,10 +65109,10 @@ pub mod ndimage {
     }
 
     impl<'a> Shift<'a> {
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -64913,6 +65170,7 @@ pub mod ndimage {
     /// Its outputs: `out` (data). Optional arguments through [`Rotate`].
     ///
     /// - `input`: The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The rotated array, in the input's float (or complex) dtype.
     ///
     pub fn rotate<'a>(input: impl Into<ArrayRef<'a>>, angle: impl Into<Value>) -> Rotate<'a> {
@@ -64943,10 +65201,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -65780,6 +66038,7 @@ pub mod ndimage {
     /// - `input`: The labelled array, 1 to 8 dimensions.
     /// - `markers`: Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow after the others.
     /// - `structure`: The neighbours an element is reached from, 3 on every axis (None: the ones along the axes).
+    /// - `output`: An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
     /// - `out`: The marker each element takes, int64, of the input's shape.
     ///
     pub fn watershed_ift<'a>(input: impl Into<ArrayRef<'a>>, markers: impl Into<ArrayRef<'a>>) -> WatershedIft<'a> {
@@ -65803,10 +66062,10 @@ pub mod ndimage {
             self
         }
 
-        /// Only None: the result is a new array (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
@@ -97517,15 +97776,17 @@ pub mod spatial {
 
     /// The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
     ///
-    /// Its outputs: `vertices` (data), `simplices` (data), `neighbors` (data), `equations` (data), `area` (data), `volume` (data). Optional arguments through [`ConvexHull`].
+    /// Its outputs: `vertices` (data), `simplices` (data), `neighbors` (data), `equations` (data), `area` (data), `volume` (data), `points` (data). Optional arguments through [`ConvexHull`].
     ///
     /// - `points`: The points, (npoints, ndim), finite, of two or more dimensions.
+    /// - `added`: With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points).
     /// - `vertices`: The corners: in the plane counterclockwise from the lowest number, else ascending.
     /// - `simplices`: The points of each facet, (nfacet, ndim).
     /// - `neighbors`: The facet across from each point of each facet, (nfacet, ndim).
     /// - `equations`: \[normal, offset\] of each facet's plane, the normal outward and of length 1, (nfacet, ndim + 1).
     /// - `area`: The size of the hull's surface.
     /// - `volume`: The size of the hull.
+    /// - `points`: With incremental: every point, those added last.
     ///
     pub fn convexhull<'a>(points: impl Into<ArrayRef<'a>>) -> ConvexHull<'a> {
         let mut call = FunctionCall::new();
@@ -97540,7 +97801,7 @@ pub mod spatial {
     }
 
     impl<'a> ConvexHull<'a> {
-        /// False only: the result takes no further points (default `False`).
+        /// Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close() (default `False`).
         pub fn incremental(mut self, incremental: bool) -> Self {
             let call = &mut self.call;
             call.value(c"incremental", Value::Bool(incremental));
@@ -97577,15 +97838,17 @@ pub mod spatial {
 
     /// The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
     ///
-    /// Its outputs: `simplices` (data), `neighbors` (data), `convex_hull` (data), `vertex_to_simplex` (data), `vertex_neighbor_indptr` (data), `vertex_neighbor_indices` (data). Optional arguments through [`Delaunay`].
+    /// Its outputs: `simplices` (data), `neighbors` (data), `convex_hull` (data), `vertex_to_simplex` (data), `vertex_neighbor_indptr` (data), `vertex_neighbor_indices` (data), `points` (data). Optional arguments through [`Delaunay`].
     ///
     /// - `points`: The points, (npoints, ndim), finite, of two or more dimensions.
+    /// - `added`: With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points).
     /// - `simplices`: The points of each simplex, (nsimplex, ndim + 1).
     /// - `neighbors`: The simplex across from each point of each simplex, (nsimplex, ndim + 1); -1 for none.
     /// - `convex_hull`: The points of each facet of the points' hull, (nfacet, ndim).
     /// - `vertex_to_simplex`: The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull.
     /// - `vertex_neighbor_indptr`: The neighbours of point k are vertex_neighbor_indices\[vertex_neighbor_indptr\[k\]:vertex_neighbor_indptr\[k + 1\]\] (the first of SciPy's pair vertex_neighbor_vertices).
     /// - `vertex_neighbor_indices`: The points that share a simplex with each point, ascending (the second of that pair).
+    /// - `points`: With incremental: every point, those added last.
     ///
     pub fn delaunay<'a>(points: impl Into<ArrayRef<'a>>) -> Delaunay<'a> {
         let mut call = FunctionCall::new();
@@ -97607,7 +97870,7 @@ pub mod spatial {
             self
         }
 
-        /// False only: the result takes no further points (default `False`).
+        /// Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close() (default `False`).
         pub fn incremental(mut self, incremental: bool) -> Self {
             let call = &mut self.call;
             call.value(c"incremental", Value::Bool(incremental));
@@ -97644,15 +97907,17 @@ pub mod spatial {
 
     /// The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
     ///
-    /// Its outputs: `vertices` (data), `ridge_points` (data), `ridge_vertices` (data), `ridge_indptr` (data), `regions` (data), `region_indptr` (data). Optional arguments through [`Voronoi`].
+    /// Its outputs: `vertices` (data), `ridge_points` (data), `ridge_vertices` (data), `ridge_indptr` (data), `regions` (data), `region_indptr` (data), `points` (data). Optional arguments through [`Voronoi`].
     ///
     /// - `points`: The points, (npoints, ndim), finite, of two or more dimensions.
+    /// - `added`: With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points).
     /// - `vertices`: The coordinates of the Voronoi vertices, (nvertices, ndim).
     /// - `ridge_points`: The two points each ridge lies between, (nridges, 2).
     /// - `ridge_vertices`: The vertices of the ridges, one list after another.
     /// - `ridge_indptr`: Where each ridge's list begins, (nridges + 1,).
     /// - `regions`: The vertices of the points' regions, one list after another.
     /// - `region_indptr`: Where each point's list begins, (npoints + 1,).
+    /// - `points`: With incremental: every point, those added last.
     ///
     pub fn voronoi<'a>(points: impl Into<ArrayRef<'a>>) -> Voronoi<'a> {
         let mut call = FunctionCall::new();
@@ -97674,7 +97939,7 @@ pub mod spatial {
             self
         }
 
-        /// False only: the result takes no further points (default `False`).
+        /// Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close() (default `False`).
         pub fn incremental(mut self, incremental: bool) -> Self {
             let call = &mut self.call;
             call.value(c"incremental", Value::Bool(incremental));
@@ -97778,10 +98043,12 @@ pub mod spatial {
 
     /// The intersection of halfspaces in two or more dimensions (scipy.spatial.HalfspaceIntersection, as a function whose result holds the class's attributes). A row [A, b] of halfspaces is the halfspace A x + b <= 0, and interior_point lies strictly inside every one. The answer is read off the convex hull of the dual points A / -(b + A . interior_point): each face of that hull is one point of intersections, the meeting point of the halfspaces of the face's points. dual_facets[dual_facet_indptr[k]:dual_facet_indptr[k + 1]] are those points for intersection k, ascending; faces are in the order of their lowest triangle; dual_equations are the faces' planes as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and dual_volume its sizes. Every side is decided exactly: a halfspace that only touches the intersection is no corner and no face is given twice. Raises RuntimeError in Qhull's words when interior_point is on or outside a halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. Example: the six halfspaces of the unit cube, [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [1, 0, 0, -1], [0, 1, 0, -1], [0, 0, 1, -1], with the interior point [0.5, 0.5, 0.5] meet in the cube's eight corners.
     ///
-    /// Its outputs: `intersections` (data), `dual_points` (data), `dual_facets` (data), `dual_facet_indptr` (data), `dual_vertices` (data), `dual_equations` (data), `dual_area` (data), `dual_volume` (data). Optional arguments through [`HalfspaceIntersection`].
+    /// Its outputs: `halfspaces` (data), `intersections` (data), `dual_points` (data), `dual_facets` (data), `dual_facet_indptr` (data), `dual_vertices` (data), `dual_equations` (data), `dual_area` (data), `dual_volume` (data). Optional arguments through [`HalfspaceIntersection`].
     ///
+    /// - `added`: With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points).
     /// - `halfspaces`: The halfspaces, (nineq, ndim + 1): a row \[A, b\] is A x + b \<= 0.
     /// - `interior_point`: A point strictly inside every halfspace, (ndim,).
+    /// - `halfspaces`: With incremental: every halfspace, those added last.
     /// - `intersections`: The points where the halfspaces meet, (ninter, ndim).
     /// - `dual_points`: The halfspaces' dual points, (nineq, ndim).
     /// - `dual_facets`: The points of the dual hull's faces, one list after another.
@@ -97805,7 +98072,7 @@ pub mod spatial {
     }
 
     impl<'a> HalfspaceIntersection<'a> {
-        /// False only: the result takes no further points (default `False`).
+        /// Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close() (default `False`).
         pub fn incremental(mut self, incremental: bool) -> Self {
             let call = &mut self.call;
             call.value(c"incremental", Value::Bool(incremental));
@@ -97969,7 +98236,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -98085,7 +98352,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -98180,7 +98447,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -98279,7 +98546,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -98389,7 +98656,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -98482,7 +98749,7 @@ pub mod spatial {
             self
         }
 
-        /// None only: the space is not periodic (default `None`).
+        /// The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (default `None`).
         pub fn boxsize(mut self, boxsize: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"boxsize", boxsize.into());
@@ -100879,6 +101146,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: erf of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn erf<'a>(z: impl Into<ArrayRef<'a>>) -> Erf<'a> {
@@ -100901,12 +101169,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -100944,6 +101212,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: erfc of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn erfc<'a>(x: impl Into<ArrayRef<'a>>) -> Erfc<'a> {
@@ -100966,12 +101235,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101009,6 +101278,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The normal CDF of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn ndtr<'a>(x: impl Into<ArrayRef<'a>>) -> Ndtr<'a> {
@@ -101031,12 +101301,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101074,6 +101344,7 @@ pub mod special {
     ///
     /// - `y`: Probabilities in \[0, 1\], an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The normal quantile of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn ndtri<'a>(y: impl Into<ArrayRef<'a>>) -> Ndtri<'a> {
@@ -101096,12 +101367,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101139,6 +101410,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: log|Gamma| of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn gammaln<'a>(x: impl Into<ArrayRef<'a>>) -> Gammaln<'a> {
@@ -101161,12 +101433,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101204,6 +101476,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn digamma<'a>(z: impl Into<ArrayRef<'a>>) -> Digamma<'a> {
@@ -101226,12 +101499,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101269,6 +101542,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument (a complex one gives complex values of its precision), an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: psi of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn psi<'a>(z: impl Into<ArrayRef<'a>>) -> Psi<'a> {
@@ -101291,12 +101565,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101334,6 +101608,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: expit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn expit<'a>(x: impl Into<ArrayRef<'a>>) -> Expit<'a> {
@@ -101356,12 +101631,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101399,6 +101674,7 @@ pub mod special {
     ///
     /// - `x`: Probabilities in \[0, 1\], an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: logit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn logit<'a>(x: impl Into<ArrayRef<'a>>) -> Logit<'a> {
@@ -101421,12 +101697,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101464,6 +101740,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: log(expit) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn log_expit<'a>(x: impl Into<ArrayRef<'a>>) -> LogExpit<'a> {
@@ -101486,12 +101763,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101529,6 +101806,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: log1p of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn log1p<'a>(x: impl Into<ArrayRef<'a>>) -> Log1p<'a> {
@@ -101551,12 +101829,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101594,6 +101872,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: expm1 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn expm1<'a>(x: impl Into<ArrayRef<'a>>) -> Expm1<'a> {
@@ -101616,12 +101895,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101660,6 +101939,7 @@ pub mod special {
     /// - `x`: Multiplier, real or complex, an array of any rank or a number.
     /// - `y`: Argument of the logarithm, real or complex, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x log(y) of every broadcast element: float32 when every argument is float32, else float64.
     ///
     pub fn xlogy<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Xlogy<'a> {
@@ -101683,12 +101963,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101727,6 +102007,7 @@ pub mod special {
     /// - `x`: Multiplier, real or complex, an array of any rank or a number.
     /// - `y`: Argument of log1p, real or complex, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x log1p(y) of every broadcast element: float32 when every argument is float32, else float64.
     ///
     pub fn xlog1py<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Xlog1py<'a> {
@@ -101750,12 +102031,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101793,6 +102074,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: -x log(x) of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn entr<'a>(x: impl Into<ArrayRef<'a>>) -> Entr<'a> {
@@ -101815,12 +102097,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101859,6 +102141,7 @@ pub mod special {
     /// - `x`: First distribution's values, an array of any rank or a number.
     /// - `y`: Second distribution's values, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x log(x / y) of every broadcast element: float32 when every argument is float32, else float64.
     ///
     pub fn rel_entr<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> RelEntr<'a> {
@@ -101882,12 +102165,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101925,6 +102208,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: softplus of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn softplus<'a>(x: impl Into<ArrayRef<'a>>) -> Softplus<'a> {
@@ -101947,12 +102231,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -101990,6 +102274,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: I0 of every element, of the broadcast shape: float32 for float32 array input (a Python number does not widen it, as in NumPy 2), else float64.
     ///
     pub fn i0<'a>(x: impl Into<ArrayRef<'a>>) -> I0<'a> {
@@ -102012,12 +102297,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102356,6 +102641,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn hankel1<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel1<'a> {
@@ -102379,12 +102665,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102423,6 +102709,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn hankel1e<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel1e<'a> {
@@ -102446,12 +102733,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102490,6 +102777,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn hankel2<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel2<'a> {
@@ -102513,12 +102801,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102557,6 +102845,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn hankel2e<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hankel2e<'a> {
@@ -102580,12 +102869,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102922,6 +103211,8 @@ pub mod special {
     /// Its outputs: `Ai` (data), `Aip` (data), `Bi` (data), `Bip` (data). Optional arguments through [`Airy`].
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `Ai`: Ai of every element, float32 for a float32 array, else float64.
     /// - `Aip`: Its derivative, as Ai.
     /// - `Bi`: Bi of every element, as Ai.
@@ -102940,19 +103231,19 @@ pub mod special {
     }
 
     impl<'a> Airy<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -102989,6 +103280,8 @@ pub mod special {
     /// Its outputs: `eAi` (data), `eAip` (data), `eBi` (data), `eBip` (data). Optional arguments through [`Airye`].
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `eAi`: The scaled Ai of every element, float32 for a float32 array, else float64.
     /// - `eAip`: The scaled derivative, as eAi.
     /// - `eBi`: The scaled Bi of every element, as eAi.
@@ -103007,19 +103300,19 @@ pub mod special {
     }
 
     impl<'a> Airye<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103058,6 +103351,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn struve<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Struve<'a> {
@@ -103081,12 +103375,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103125,6 +103419,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does.
     ///
     pub fn modstruve<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Modstruve<'a> {
@@ -103148,12 +103443,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103646,6 +103941,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `p`: The probability of a success, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bdtr<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtr<'a> {
@@ -103670,12 +103966,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103715,6 +104011,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `p`: The probability of a success, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bdtrc<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtrc<'a> {
@@ -103739,12 +104036,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103784,6 +104081,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `y`: The cumulative probability, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bdtri<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Bdtri<'a> {
@@ -103808,12 +104106,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103853,6 +104151,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `p`: The probability of a success, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nbdtr<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtr<'a> {
@@ -103877,12 +104176,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103922,6 +104221,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `p`: The probability of a success, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nbdtrc<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtrc<'a> {
@@ -103946,12 +104246,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -103991,6 +104291,7 @@ pub mod special {
     /// - `n`: The number of trials, or of successes, broadcast with k.
     /// - `y`: The cumulative probability, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nbdtri<'a>(k: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Nbdtri<'a> {
@@ -104015,12 +104316,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104059,6 +104360,7 @@ pub mod special {
     /// - `k`: The number of events, rounded down to a whole number, an array of any rank or a number.
     /// - `m`: The mean, not negative, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn pdtr<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Pdtr<'a> {
@@ -104082,12 +104384,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104126,6 +104428,7 @@ pub mod special {
     /// - `k`: The number of events, rounded down to a whole number, an array of any rank or a number.
     /// - `m`: The mean, not negative, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn pdtrc<'a>(k: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Pdtrc<'a> {
@@ -104149,12 +104452,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104193,6 +104496,7 @@ pub mod special {
     /// - `k`: The number of events, rounded down to a whole number, an array of any rank or a number.
     /// - `y`: The cumulative probability, 0 to 1, broadcast with k.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn pdtri<'a>(k: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Pdtri<'a> {
@@ -104216,12 +104520,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104259,6 +104563,7 @@ pub mod special {
     ///
     /// - `y`: The scaled distance, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kolmogorov<'a>(y: impl Into<ArrayRef<'a>>) -> Kolmogorov<'a> {
@@ -104281,12 +104586,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104324,6 +104629,7 @@ pub mod special {
     ///
     /// - `p`: The probability, 0 to 1, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kolmogi<'a>(p: impl Into<ArrayRef<'a>>) -> Kolmogi<'a> {
@@ -104346,12 +104652,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104390,6 +104696,7 @@ pub mod special {
     /// - `n`: The number of samples, an array of any rank or a number.
     /// - `d`: The distance between the two distribution functions, 0 to 1, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn smirnov<'a>(n: impl Into<ArrayRef<'a>>, d: impl Into<ArrayRef<'a>>) -> Smirnov<'a> {
@@ -104413,12 +104720,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104457,6 +104764,7 @@ pub mod special {
     /// - `n`: The number of samples, an array of any rank or a number.
     /// - `p`: The probability, 0 to 1, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn smirnovi<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Smirnovi<'a> {
@@ -104480,12 +104788,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104524,6 +104832,7 @@ pub mod special {
     /// - `h`: Real argument, an array of any rank or a number.
     /// - `a`: Real argument, broadcast with h.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn owens_t<'a>(h: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>) -> OwensT<'a> {
@@ -104547,12 +104856,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104591,6 +104900,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `lmbda`: The power parameter of the transform, broadcast with the first argument.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn boxcox<'a>(x: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> Boxcox<'a> {
@@ -104614,12 +104924,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104658,6 +104968,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `lmbda`: The power parameter of the transform, broadcast with the first argument.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn boxcox1p<'a>(x: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> Boxcox1p<'a> {
@@ -104681,12 +104992,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104725,6 +105036,7 @@ pub mod special {
     /// - `y`: The transformed value, an array of any rank or a number.
     /// - `lmbda`: The power parameter of the transform, broadcast with the first argument.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn inv_boxcox<'a>(y: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> InvBoxcox<'a> {
@@ -104748,12 +105060,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104792,6 +105104,7 @@ pub mod special {
     /// - `y`: The transformed value, an array of any rank or a number.
     /// - `lmbda`: The power parameter of the transform, broadcast with the first argument.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn inv_boxcox1p<'a>(y: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> InvBoxcox1p<'a> {
@@ -104815,12 +105128,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104858,6 +105171,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn zetac<'a>(x: impl Into<ArrayRef<'a>>) -> Zetac<'a> {
@@ -104880,12 +105194,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -104923,6 +105237,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn wrightomega<'a>(z: impl Into<ArrayRef<'a>>) -> Wrightomega<'a> {
@@ -104945,12 +105260,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105127,6 +105442,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn gamma<'a>(z: impl Into<ArrayRef<'a>>) -> Gamma<'a> {
@@ -105149,12 +105465,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105192,6 +105508,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn loggamma<'a>(z: impl Into<ArrayRef<'a>>) -> Loggamma<'a> {
@@ -105214,12 +105531,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105257,6 +105574,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn rgamma<'a>(z: impl Into<ArrayRef<'a>>) -> Rgamma<'a> {
@@ -105279,12 +105597,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105322,6 +105640,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn gammasgn<'a>(x: impl Into<ArrayRef<'a>>) -> Gammasgn<'a> {
@@ -105344,12 +105663,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105388,6 +105707,7 @@ pub mod special {
     /// - `a`: The first argument, real, an array of any rank or a number.
     /// - `b`: The second argument, real, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn beta<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Beta<'a> {
@@ -105411,12 +105731,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105455,6 +105775,7 @@ pub mod special {
     /// - `a`: The first argument, real, an array of any rank or a number.
     /// - `b`: The second argument, real, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn betaln<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Betaln<'a> {
@@ -105478,12 +105799,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105522,6 +105843,7 @@ pub mod special {
     /// - `z`: Real argument, an array of any rank or a number.
     /// - `m`: The second argument, real, broadcast with the first.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn poch<'a>(z: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Poch<'a> {
@@ -105545,12 +105867,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105632,6 +105954,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `y`: The second argument, real, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn binom<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Binom<'a> {
@@ -105655,12 +105978,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -105972,6 +106295,7 @@ pub mod special {
     ///
     /// - `y`: Argument in \[-1, 1\], an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn erfinv<'a>(y: impl Into<ArrayRef<'a>>) -> Erfinv<'a> {
@@ -105994,12 +106318,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106037,6 +106361,7 @@ pub mod special {
     ///
     /// - `y`: Argument in \[0, 2\], an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn erfcinv<'a>(y: impl Into<ArrayRef<'a>>) -> Erfcinv<'a> {
@@ -106059,12 +106384,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106102,6 +106427,7 @@ pub mod special {
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does.
     ///
     pub fn erfcx<'a>(x: impl Into<ArrayRef<'a>>) -> Erfcx<'a> {
@@ -106124,12 +106450,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106167,6 +106493,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element, z's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where the function does.
     ///
     pub fn erfi<'a>(z: impl Into<ArrayRef<'a>>) -> Erfi<'a> {
@@ -106189,12 +106516,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106232,6 +106559,7 @@ pub mod special {
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element, x's shape: float32 for a float32 array, else float64; complex64 or complex128 for a complex argument, as given. NaN for NaN.
     ///
     pub fn dawsn<'a>(x: impl Into<ArrayRef<'a>>) -> Dawsn<'a> {
@@ -106254,12 +106582,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106297,6 +106625,7 @@ pub mod special {
     ///
     /// - `z`: Complex or real argument, an array of any rank or a number.
     /// - `out`: Optional destination of z's shape and the result's dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: w of every element, z's shape: complex64 for a complex64 or float32 array, else complex128. May hold NaN or an infinity where the function does.
     ///
     pub fn wofz<'a>(z: impl Into<ArrayRef<'a>>) -> Wofz<'a> {
@@ -106319,12 +106648,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106364,6 +106693,7 @@ pub mod special {
     /// - `sigma`: The standard deviation of the normal part.
     /// - `gamma`: The half width at half maximum of the Cauchy part.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn voigt_profile<'a>(x: impl Into<ArrayRef<'a>>, sigma: impl Into<ArrayRef<'a>>, gamma: impl Into<ArrayRef<'a>>) -> VoigtProfile<'a> {
@@ -106388,12 +106718,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106430,6 +106760,8 @@ pub mod special {
     /// Its outputs: `S` (data), `C` (data). Optional arguments through [`Fresnel`].
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `S`: The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
     /// - `C`: The cosine integral of every element, as S. NaN for NaN.
     ///
@@ -106446,19 +106778,19 @@ pub mod special {
     }
 
     impl<'a> Fresnel<'a> {
-        /// SciPy's pair of output arrays: only None (the two results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106497,6 +106829,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `y`: The second argument, real, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn kl_div<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> KlDiv<'a> {
@@ -106520,12 +106853,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106564,6 +106897,7 @@ pub mod special {
     /// - `delta`: Where the loss turns from quadratic to linear, not negative.
     /// - `r`: The residual, real, broadcast with delta.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn huber<'a>(delta: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>) -> Huber<'a> {
@@ -106587,12 +106921,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106631,6 +106965,7 @@ pub mod special {
     /// - `delta`: Where the loss turns from quadratic to linear, not negative.
     /// - `r`: The residual, real, broadcast with delta.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn pseudo_huber<'a>(delta: impl Into<ArrayRef<'a>>, r: impl Into<ArrayRef<'a>>) -> PseudoHuber<'a> {
@@ -106654,12 +106989,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106697,6 +107032,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn cbrt<'a>(x: impl Into<ArrayRef<'a>>) -> Cbrt<'a> {
@@ -106719,12 +107055,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106762,6 +107098,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn exp2<'a>(x: impl Into<ArrayRef<'a>>) -> Exp2<'a> {
@@ -106784,12 +107121,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106827,6 +107164,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn exp10<'a>(x: impl Into<ArrayRef<'a>>) -> Exp10<'a> {
@@ -106849,12 +107187,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106892,6 +107230,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn cosm1<'a>(x: impl Into<ArrayRef<'a>>) -> Cosm1<'a> {
@@ -106914,12 +107253,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -106958,6 +107297,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `y`: The second argument, real, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn powm1<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Powm1<'a> {
@@ -106981,12 +107321,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107065,6 +107405,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn exprel<'a>(x: impl Into<ArrayRef<'a>>) -> Exprel<'a> {
@@ -107087,12 +107428,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107130,6 +107471,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn sindg<'a>(x: impl Into<ArrayRef<'a>>) -> Sindg<'a> {
@@ -107152,12 +107494,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107195,6 +107537,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn cosdg<'a>(x: impl Into<ArrayRef<'a>>) -> Cosdg<'a> {
@@ -107217,12 +107560,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107260,6 +107603,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn tandg<'a>(x: impl Into<ArrayRef<'a>>) -> Tandg<'a> {
@@ -107282,12 +107626,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107325,6 +107669,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn cotdg<'a>(x: impl Into<ArrayRef<'a>>) -> Cotdg<'a> {
@@ -107347,12 +107692,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107392,6 +107737,7 @@ pub mod special {
     /// - `m`: The second argument, real, broadcast with the first.
     /// - `s`: Seconds of arc.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn radian<'a>(d: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>, s: impl Into<ArrayRef<'a>>) -> Radian<'a> {
@@ -107416,12 +107762,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107460,6 +107806,7 @@ pub mod special {
     /// - `a`: The first argument, real, an array of any rank or a number.
     /// - `b`: The second argument, real, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn agm<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Agm<'a> {
@@ -107483,12 +107830,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107526,6 +107873,7 @@ pub mod special {
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn expi<'a>(x: impl Into<ArrayRef<'a>>) -> Expi<'a> {
@@ -107548,12 +107896,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107591,6 +107939,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn exp1<'a>(z: impl Into<ArrayRef<'a>>) -> Exp1<'a> {
@@ -107613,12 +107962,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107657,6 +108006,7 @@ pub mod special {
     /// - `n`: A whole number, an array of any rank or a number.
     /// - `x`: Real argument, not negative, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn expn<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Expn<'a> {
@@ -107680,12 +108030,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107722,6 +108072,8 @@ pub mod special {
     /// Its outputs: `si` (data), `ci` (data). Optional arguments through [`Shichi`].
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `si`: The hyperbolic sine integral of every element, float32 for a float32 array, else float64. May hold NaN or an infinity.
     /// - `ci`: The hyperbolic cosine integral of every element, as si. May hold NaN or an infinity.
     ///
@@ -107738,19 +108090,19 @@ pub mod special {
     }
 
     impl<'a> Shichi<'a> {
-        /// SciPy's pair of output arrays: only None (the two results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107787,6 +108139,8 @@ pub mod special {
     /// Its outputs: `si` (data), `ci` (data). Optional arguments through [`Sici`].
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `si`: The sine integral of every element, float32 for a float32 array, else float64. NaN for NaN.
     /// - `ci`: The cosine integral of every element, as si. May hold NaN or an infinity.
     ///
@@ -107803,19 +108157,19 @@ pub mod special {
     }
 
     impl<'a> Sici<'a> {
-        /// SciPy's pair of output arrays: only None (the two results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107853,6 +108207,7 @@ pub mod special {
     ///
     /// - `z`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
     ///
     pub fn spence<'a>(z: impl Into<ArrayRef<'a>>) -> Spence<'a> {
@@ -107875,12 +108230,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107919,6 +108274,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn jv<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Jv<'a> {
@@ -107942,12 +108298,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -107986,6 +108342,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn jve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Jve<'a> {
@@ -108009,12 +108366,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108053,6 +108410,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn jn<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Jn<'a> {
@@ -108076,12 +108434,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108120,6 +108478,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn yv<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Yv<'a> {
@@ -108143,12 +108502,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108187,6 +108546,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn yve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Yve<'a> {
@@ -108210,12 +108570,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108254,6 +108614,7 @@ pub mod special {
     /// - `n`: The order, a whole number, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn yn<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Yn<'a> {
@@ -108277,12 +108638,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108321,6 +108682,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn iv<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Iv<'a> {
@@ -108344,12 +108706,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108388,6 +108750,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ive<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Ive<'a> {
@@ -108411,12 +108774,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108455,6 +108818,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kv<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Kv<'a> {
@@ -108478,12 +108842,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108522,6 +108886,7 @@ pub mod special {
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `z`: Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kve<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Kve<'a> {
@@ -108545,12 +108910,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108589,6 +108954,7 @@ pub mod special {
     /// - `n`: The order, a whole number, an array of any rank or a number.
     /// - `x`: Real argument, not negative, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kn<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Kn<'a> {
@@ -108612,12 +108978,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108655,6 +109021,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn j0<'a>(x: impl Into<ArrayRef<'a>>) -> J0<'a> {
@@ -108677,12 +109044,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108720,6 +109087,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn j1<'a>(x: impl Into<ArrayRef<'a>>) -> J1<'a> {
@@ -108742,12 +109110,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108785,6 +109153,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn y0<'a>(x: impl Into<ArrayRef<'a>>) -> Y0<'a> {
@@ -108807,12 +109176,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108850,6 +109219,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn y1<'a>(x: impl Into<ArrayRef<'a>>) -> Y1<'a> {
@@ -108872,12 +109242,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108915,6 +109285,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn i0e<'a>(x: impl Into<ArrayRef<'a>>) -> I0e<'a> {
@@ -108937,12 +109308,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -108980,6 +109351,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn i1<'a>(x: impl Into<ArrayRef<'a>>) -> I1<'a> {
@@ -109002,12 +109374,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109045,6 +109417,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn i1e<'a>(x: impl Into<ArrayRef<'a>>) -> I1e<'a> {
@@ -109067,12 +109440,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109110,6 +109483,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn k0<'a>(x: impl Into<ArrayRef<'a>>) -> K0<'a> {
@@ -109132,12 +109506,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109175,6 +109549,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn k1<'a>(x: impl Into<ArrayRef<'a>>) -> K1<'a> {
@@ -109197,12 +109572,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109240,6 +109615,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn k0e<'a>(x: impl Into<ArrayRef<'a>>) -> K0e<'a> {
@@ -109262,12 +109638,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109305,6 +109681,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn k1e<'a>(x: impl Into<ArrayRef<'a>>) -> K1e<'a> {
@@ -109327,12 +109704,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109370,6 +109747,7 @@ pub mod special {
     ///
     /// - `m`: The parameter m = k^2 of the integral, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ellipk<'a>(m: impl Into<ArrayRef<'a>>) -> Ellipk<'a> {
@@ -109392,12 +109770,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109435,6 +109813,7 @@ pub mod special {
     ///
     /// - `p`: 1 - m, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ellipkm1<'a>(p: impl Into<ArrayRef<'a>>) -> Ellipkm1<'a> {
@@ -109457,12 +109836,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109501,6 +109880,7 @@ pub mod special {
     /// - `phi`: The amplitude in radians, an array of any rank or a number.
     /// - `m`: The parameter m = k^2, broadcast with phi.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ellipkinc<'a>(phi: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Ellipkinc<'a> {
@@ -109524,12 +109904,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109567,6 +109947,7 @@ pub mod special {
     ///
     /// - `m`: The parameter m = k^2 of the integral, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ellipe<'a>(m: impl Into<ArrayRef<'a>>) -> Ellipe<'a> {
@@ -109589,12 +109970,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109633,6 +110014,7 @@ pub mod special {
     /// - `phi`: The amplitude in radians, an array of any rank or a number.
     /// - `m`: The parameter m = k^2, broadcast with phi.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ellipeinc<'a>(phi: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Ellipeinc<'a> {
@@ -109656,12 +110038,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109699,6 +110081,8 @@ pub mod special {
     ///
     /// - `u`: Real argument, an array of any rank or a number.
     /// - `m`: The parameter m = k^2, 0 to 1, broadcast with u.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `sn`: sn(u, m) of every broadcast element, float32 when every array argument is float32, else float64.
     /// - `cn`: cn(u, m), as sn.
     /// - `dn`: dn(u, m), as sn.
@@ -109718,19 +110102,19 @@ pub mod special {
     }
 
     impl<'a> Ellipj<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109769,6 +110153,7 @@ pub mod special {
     /// - `x`: The first argument, real and not negative, or complex and off the negative axis (then the values are complex; elliprj: real), an array of any rank or a number.
     /// - `y`: The second argument, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn elliprc<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Elliprc<'a> {
@@ -109792,12 +110177,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109837,6 +110222,7 @@ pub mod special {
     /// - `y`: The second argument, broadcast with x.
     /// - `z`: The third argument, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn elliprd<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Elliprd<'a> {
@@ -109861,12 +110247,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109906,6 +110292,7 @@ pub mod special {
     /// - `y`: The second argument, broadcast with x.
     /// - `z`: The third argument, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn elliprf<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Elliprf<'a> {
@@ -109930,12 +110317,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -109975,6 +110362,7 @@ pub mod special {
     /// - `y`: The second argument, broadcast with x.
     /// - `z`: The third argument, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn elliprg<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Elliprg<'a> {
@@ -109999,12 +110387,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110045,6 +110433,7 @@ pub mod special {
     /// - `z`: The third argument, broadcast with x.
     /// - `p`: The fourth argument, any number but 0, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn elliprj<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Elliprj<'a> {
@@ -110070,12 +110459,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110114,6 +110503,7 @@ pub mod special {
     /// - `v`: The parameter, real, an array of any rank or a number.
     /// - `z`: Real or complex argument, broadcast with v.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn hyp0f1<'a>(v: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hyp0f1<'a> {
@@ -110137,12 +110527,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110182,6 +110572,7 @@ pub mod special {
     /// - `b`: The second parameter, real, broadcast with a.
     /// - `x`: Real or complex argument (a complex one gives complex values), broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn hyp1f1<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Hyp1f1<'a> {
@@ -110206,12 +110597,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110252,6 +110643,7 @@ pub mod special {
     /// - `c`: The third parameter, real, broadcast with a.
     /// - `z`: Real or complex argument, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn hyp2f1<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, z: impl Into<ArrayRef<'a>>) -> Hyp2f1<'a> {
@@ -110277,12 +110669,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110322,6 +110714,7 @@ pub mod special {
     /// - `b`: The second parameter, real, broadcast with a.
     /// - `x`: Real argument, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn hyperu<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Hyperu<'a> {
@@ -110346,12 +110739,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110433,6 +110826,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ber<'a>(x: impl Into<ArrayRef<'a>>) -> Ber<'a> {
@@ -110455,12 +110849,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110498,6 +110892,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bei<'a>(x: impl Into<ArrayRef<'a>>) -> Bei<'a> {
@@ -110520,12 +110915,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110563,6 +110958,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ker<'a>(x: impl Into<ArrayRef<'a>>) -> Ker<'a> {
@@ -110585,12 +110981,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110628,6 +111024,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kei<'a>(x: impl Into<ArrayRef<'a>>) -> Kei<'a> {
@@ -110650,12 +111047,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110693,6 +111090,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn berp<'a>(x: impl Into<ArrayRef<'a>>) -> Berp<'a> {
@@ -110715,12 +111113,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110758,6 +111156,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn beip<'a>(x: impl Into<ArrayRef<'a>>) -> Beip<'a> {
@@ -110780,12 +111179,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110823,6 +111222,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn kerp<'a>(x: impl Into<ArrayRef<'a>>) -> Kerp<'a> {
@@ -110845,12 +111245,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110888,6 +111288,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn keip<'a>(x: impl Into<ArrayRef<'a>>) -> Keip<'a> {
@@ -110910,12 +111311,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -110952,6 +111353,8 @@ pub mod special {
     /// Its outputs: `Be` (data), `Ke` (data), `Bep` (data), `Kep` (data). Optional arguments through [`Kelvin`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `Be`: ber + i bei of every element, complex64 for a float32 array, else complex128.
     /// - `Ke`: ker + i kei, as Be.
     /// - `Bep`: The derivative of Be.
@@ -110970,19 +111373,19 @@ pub mod special {
     }
 
     impl<'a> Kelvin<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111019,6 +111422,8 @@ pub mod special {
     /// Its outputs: `ij0` (data), `iy0` (data). Optional arguments through [`Itj0y0`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `ij0`: The integral of J_0, float32 for a float32 array, else float64.
     /// - `iy0`: The integral of Y_0, as ij0.
     ///
@@ -111035,19 +111440,19 @@ pub mod special {
     }
 
     impl<'a> Itj0y0<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111084,6 +111489,8 @@ pub mod special {
     /// Its outputs: `ij0` (data), `iy0` (data). Optional arguments through [`It2j0y0`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `ij0`: The first integral, float32 for a float32 array, else float64.
     /// - `iy0`: The second integral, as ij0.
     ///
@@ -111100,19 +111507,19 @@ pub mod special {
     }
 
     impl<'a> It2j0y0<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111149,6 +111556,8 @@ pub mod special {
     /// Its outputs: `ii0` (data), `ik0` (data). Optional arguments through [`Iti0k0`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `ii0`: The integral of I_0, float32 for a float32 array, else float64.
     /// - `ik0`: The integral of K_0, as ii0.
     ///
@@ -111165,19 +111574,19 @@ pub mod special {
     }
 
     impl<'a> Iti0k0<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111214,6 +111623,8 @@ pub mod special {
     /// Its outputs: `ii0` (data), `ik0` (data). Optional arguments through [`It2i0k0`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `ii0`: The first integral, float32 for a float32 array, else float64.
     /// - `ik0`: The second integral, as ii0.
     ///
@@ -111230,19 +111641,19 @@ pub mod special {
     }
 
     impl<'a> It2i0k0<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111280,6 +111691,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn itstruve0<'a>(x: impl Into<ArrayRef<'a>>) -> Itstruve0<'a> {
@@ -111302,12 +111714,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111345,6 +111757,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn it2struve0<'a>(x: impl Into<ArrayRef<'a>>) -> It2struve0<'a> {
@@ -111367,12 +111780,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111410,6 +111823,7 @@ pub mod special {
     ///
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn itmodstruve0<'a>(x: impl Into<ArrayRef<'a>>) -> Itmodstruve0<'a> {
@@ -111432,12 +111846,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111477,6 +111891,7 @@ pub mod special {
     /// - `lmb`: The power of the variable, broadcast with a.
     /// - `nu`: The order of the Bessel function, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn besselpoly<'a>(a: impl Into<ArrayRef<'a>>, lmb: impl Into<ArrayRef<'a>>, nu: impl Into<ArrayRef<'a>>) -> Besselpoly<'a> {
@@ -111501,12 +111916,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -111590,6 +112005,7 @@ pub mod special {
     /// - `v`: The degree, real, broadcast with m.
     /// - `x`: Argument in \[-1, 1\], broadcast with m.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The function of every broadcast element: float32 when every array argument is float32, else float64. May hold NaN.
     ///
     pub fn lpmv<'a>(m: impl Into<ArrayRef<'a>>, v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Lpmv<'a> {
@@ -111614,12 +112030,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112274,6 +112690,7 @@ pub mod special {
     ///
     /// - `x`: Real or complex argument, an array of any rank or a number.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn log_ndtr<'a>(x: impl Into<ArrayRef<'a>>) -> LogNdtr<'a> {
@@ -112296,12 +112713,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112340,6 +112757,8 @@ pub mod special {
     /// - `m`: The order, whole numbers.
     /// - `q`: The parameter, not negative.
     /// - `x`: The argument, real (in radians).
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -112358,19 +112777,19 @@ pub mod special {
     }
 
     impl<'a> MathieuModcem1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112409,6 +112828,8 @@ pub mod special {
     /// - `m`: The order, whole numbers.
     /// - `q`: The parameter, not negative.
     /// - `x`: The argument, real (in radians).
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -112427,19 +112848,19 @@ pub mod special {
     }
 
     impl<'a> MathieuModsem1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112478,6 +112899,8 @@ pub mod special {
     /// - `m`: The order, whole numbers.
     /// - `q`: The parameter, not negative.
     /// - `x`: The argument, real (in radians).
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -112496,19 +112919,19 @@ pub mod special {
     }
 
     impl<'a> MathieuModcem2<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112547,6 +112970,8 @@ pub mod special {
     /// - `m`: The order, whole numbers.
     /// - `q`: The parameter, not negative.
     /// - `x`: The argument, real (in radians).
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -112565,19 +112990,19 @@ pub mod special {
     }
 
     impl<'a> MathieuModsem2<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112617,6 +113042,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000.
     /// - `c`: The spheroidal parameter.
     /// - `x`: Real argument.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112636,19 +113063,19 @@ pub mod special {
     }
 
     impl<'a> ProRad2<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112688,6 +113115,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000.
     /// - `c`: The spheroidal parameter.
     /// - `x`: Real argument, not negative.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112707,19 +113136,19 @@ pub mod special {
     }
 
     impl<'a> OblRad2<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112760,6 +113189,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument, below 1 in size.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112780,19 +113211,19 @@ pub mod special {
     }
 
     impl<'a> ProAng1Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112833,6 +113264,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument, below 1 in size.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112853,19 +113286,19 @@ pub mod special {
     }
 
     impl<'a> OblAng1Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112906,6 +113339,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument above 1.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112926,19 +113361,19 @@ pub mod special {
     }
 
     impl<'a> ProRad1Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -112979,6 +113414,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument, not negative.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -112999,19 +113436,19 @@ pub mod special {
     }
 
     impl<'a> OblRad1Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -113052,6 +113489,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument above 1.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -113072,19 +113511,19 @@ pub mod special {
     }
 
     impl<'a> ProRad2Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -113125,6 +113564,8 @@ pub mod special {
     /// - `c`: The spheroidal parameter.
     /// - `cv`: The characteristic value.
     /// - `x`: Real argument, not negative.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -113145,19 +113586,19 @@ pub mod special {
     }
 
     impl<'a> OblRad2Cv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -113370,6 +113811,8 @@ pub mod special {
     /// Its outputs: `f` (data), `k` (data). Optional arguments through [`Modfresnelp`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `f`: F+, complex64 for a float32 array, else complex128.
     /// - `k`: K+, as f.
     ///
@@ -113386,19 +113829,19 @@ pub mod special {
     }
 
     impl<'a> Modfresnelp<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -113435,6 +113878,8 @@ pub mod special {
     /// Its outputs: `f` (data), `k` (data). Optional arguments through [`Modfresnelm`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `f`: F-, complex64 for a float32 array, else complex128.
     /// - `k`: K-, as f.
     ///
@@ -113451,19 +113896,19 @@ pub mod special {
     }
 
     impl<'a> Modfresnelm<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -113500,6 +113945,8 @@ pub mod special {
     /// Its outputs: `Apt` (data), `Bpt` (data), `Ant` (data), `Bnt` (data). Optional arguments through [`Itairy`].
     ///
     /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `Apt`: The integral of Ai(t), float32 for a float32 array, else float64.
     /// - `Bpt`: The integral of Bi(t), as Apt.
     /// - `Ant`: The integral of Ai(-t), as Apt.
@@ -113518,19 +113965,19 @@ pub mod special {
     }
 
     impl<'a> Itairy<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -114508,6 +114955,7 @@ pub mod special {
     /// - `x`: Real argument, an array of any rank or a number.
     /// - `lmbda`: The shape parameter, broadcast with x.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn tklmbda<'a>(x: impl Into<ArrayRef<'a>>, lmbda: impl Into<ArrayRef<'a>>) -> Tklmbda<'a> {
@@ -114531,12 +114979,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115045,6 +115493,7 @@ pub mod special {
     /// - `n`: The number of trials.
     /// - `p`: The probability of a success.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bdtrik<'a>(y: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtrik<'a> {
@@ -115069,12 +115518,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115114,6 +115563,7 @@ pub mod special {
     /// - `y`: The probability of at most k successes.
     /// - `p`: The probability of a success.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn bdtrin<'a>(k: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Bdtrin<'a> {
@@ -115138,12 +115588,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115183,6 +115633,7 @@ pub mod special {
     /// - `b`: The second shape parameter, above 0.
     /// - `x`: The quantile, in \[0, 1\].
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn btdtria<'a>(p: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Btdtria<'a> {
@@ -115207,12 +115658,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115252,6 +115703,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `x`: The quantile, in \[0, 1\].
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn btdtrib<'a>(a: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Btdtrib<'a> {
@@ -115276,12 +115728,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115321,6 +115773,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `x`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn fdtridfd<'a>(dfn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Fdtridfd<'a> {
@@ -115345,12 +115798,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115390,6 +115843,7 @@ pub mod special {
     /// - `n`: The number of successes, above 0.
     /// - `p`: The probability of a success.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nbdtrik<'a>(y: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtrik<'a> {
@@ -115414,12 +115868,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115459,6 +115913,7 @@ pub mod special {
     /// - `y`: The probability of at most k failures.
     /// - `p`: The probability of a success.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nbdtrin<'a>(k: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nbdtrin<'a> {
@@ -115483,12 +115938,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115527,6 +115982,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `t`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn stdtridf<'a>(p: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Stdtridf<'a> {
@@ -115550,12 +116006,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115595,6 +116051,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `x`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn gdtrib<'a>(a: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtrib<'a> {
@@ -115619,12 +116076,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115663,6 +116120,7 @@ pub mod special {
     /// - `p`: The probability of at most k events.
     /// - `m`: The mean, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn pdtrik<'a>(p: impl Into<ArrayRef<'a>>, m: impl Into<ArrayRef<'a>>) -> Pdtrik<'a> {
@@ -115686,12 +116144,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115730,6 +116188,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `x`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn chdtriv<'a>(p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Chdtriv<'a> {
@@ -115753,12 +116212,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115798,6 +116257,7 @@ pub mod special {
     /// - `df`: The degrees of freedom, above 0.
     /// - `nc`: The noncentrality, not negative.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn chndtr<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtr<'a> {
@@ -115822,12 +116282,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115867,6 +116327,7 @@ pub mod special {
     /// - `df`: The degrees of freedom, above 0.
     /// - `nc`: The noncentrality, not negative.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn chndtrix<'a>(p: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtrix<'a> {
@@ -115891,12 +116352,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -115936,6 +116397,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `nc`: The noncentrality, not negative.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn chndtridf<'a>(x: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>) -> Chndtridf<'a> {
@@ -115960,12 +116422,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116005,6 +116467,7 @@ pub mod special {
     /// - `df`: The degrees of freedom, above 0.
     /// - `p`: The probability.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn chndtrinc<'a>(x: impl Into<ArrayRef<'a>>, df: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Chndtrinc<'a> {
@@ -116029,12 +116492,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116074,6 +116537,7 @@ pub mod special {
     /// - `nc`: The noncentrality.
     /// - `t`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nctdtr<'a>(df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtr<'a> {
@@ -116098,12 +116562,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116143,6 +116607,7 @@ pub mod special {
     /// - `nc`: The noncentrality.
     /// - `p`: The probability.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nctdtrit<'a>(df: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Nctdtrit<'a> {
@@ -116167,12 +116632,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116212,6 +116677,7 @@ pub mod special {
     /// - `nc`: The noncentrality.
     /// - `t`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nctdtridf<'a>(p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtridf<'a> {
@@ -116236,12 +116702,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116281,6 +116747,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `t`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nctdtrinc<'a>(df: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Nctdtrinc<'a> {
@@ -116305,12 +116772,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116351,6 +116818,7 @@ pub mod special {
     /// - `nc`: The noncentrality, not negative.
     /// - `f`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ncfdtr<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtr<'a> {
@@ -116376,12 +116844,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116422,6 +116890,7 @@ pub mod special {
     /// - `nc`: The noncentrality, not negative.
     /// - `p`: The probability.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ncfdtri<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Ncfdtri<'a> {
@@ -116447,12 +116916,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116493,6 +116962,7 @@ pub mod special {
     /// - `nc`: The noncentrality, not negative.
     /// - `f`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ncfdtridfn<'a>(p: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtridfn<'a> {
@@ -116518,12 +116988,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116564,6 +117034,7 @@ pub mod special {
     /// - `nc`: The noncentrality, not negative.
     /// - `f`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ncfdtridfd<'a>(dfn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, nc: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtridfd<'a> {
@@ -116589,12 +117060,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116635,6 +117106,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `f`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ncfdtrinc<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, f: impl Into<ArrayRef<'a>>) -> Ncfdtrinc<'a> {
@@ -116660,12 +117132,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116705,6 +117177,7 @@ pub mod special {
     /// - `std`: The standard deviation, above 0.
     /// - `x`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nrdtrimn<'a>(p: impl Into<ArrayRef<'a>>, std: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Nrdtrimn<'a> {
@@ -116729,12 +117202,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116774,6 +117247,7 @@ pub mod special {
     /// - `p`: The probability.
     /// - `x`: The quantile.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn nrdtrisd<'a>(mn: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Nrdtrisd<'a> {
@@ -116798,12 +117272,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116841,6 +117315,7 @@ pub mod special {
     ///
     /// - `y`: The logarithm of a probability, at most 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn ndtri_exp<'a>(y: impl Into<ArrayRef<'a>>) -> NdtriExp<'a> {
@@ -116863,12 +117338,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116908,6 +117383,7 @@ pub mod special {
     /// - `b`: The shape, above 0.
     /// - `x`: The quantile, above 0.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn gdtria<'a>(p: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtria<'a> {
@@ -116932,12 +117408,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -116977,6 +117453,7 @@ pub mod special {
     /// - `b`: The shape, above 0.
     /// - `p`: The probability.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn gdtrix<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Gdtrix<'a> {
@@ -117001,12 +117478,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117046,6 +117523,7 @@ pub mod special {
     /// - `b`: Not negative, broadcast with a.
     /// - `x`: Not negative, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn wright_bessel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> WrightBessel<'a> {
@@ -117070,12 +117548,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117115,6 +117593,7 @@ pub mod special {
     /// - `b`: Not negative, broadcast with a.
     /// - `x`: Not negative, broadcast with a.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does.
     ///
     pub fn log_wright_bessel<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> LogWrightBessel<'a> {
@@ -117139,12 +117618,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117183,6 +117662,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_legendre<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalLegendre<'a> {
@@ -117206,12 +117686,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117250,6 +117730,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_sh_legendre<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalShLegendre<'a> {
@@ -117273,12 +117754,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117317,6 +117798,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_chebyt<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalChebyt<'a> {
@@ -117340,12 +117822,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117384,6 +117866,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_chebyc<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalChebyc<'a> {
@@ -117407,12 +117890,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117451,6 +117934,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_sh_chebyt<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalShChebyt<'a> {
@@ -117474,12 +117958,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117518,6 +118002,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_chebyu<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalChebyu<'a> {
@@ -117541,12 +118026,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117585,6 +118070,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_chebys<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalChebys<'a> {
@@ -117608,12 +118094,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117652,6 +118138,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_sh_chebyu<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalShChebyu<'a> {
@@ -117675,12 +118162,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117721,6 +118208,7 @@ pub mod special {
     /// - `beta`: The polynomial's parameter beta, broadcast with n; for a rule one number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_jacobi<'a>(n: impl Into<ArrayRef<'a>>, alpha: impl Into<ArrayRef<'a>>, beta: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalJacobi<'a> {
@@ -117746,12 +118234,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117792,6 +118280,7 @@ pub mod special {
     /// - `q`: The second parameter, broadcast with n.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_sh_jacobi<'a>(n: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalShJacobi<'a> {
@@ -117817,12 +118306,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117862,6 +118351,7 @@ pub mod special {
     /// - `alpha`: The polynomial's parameter alpha, broadcast with n; for a rule one number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_gegenbauer<'a>(n: impl Into<ArrayRef<'a>>, alpha: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalGegenbauer<'a> {
@@ -117886,12 +118376,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117930,6 +118420,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_laguerre<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalLaguerre<'a> {
@@ -117953,12 +118444,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -117998,6 +118489,7 @@ pub mod special {
     /// - `alpha`: The polynomial's parameter alpha, broadcast with n; for a rule one number.
     /// - `x`: Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one), broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_genlaguerre<'a>(n: impl Into<ArrayRef<'a>>, alpha: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalGenlaguerre<'a> {
@@ -118022,12 +118514,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118066,6 +118558,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real argument, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_hermite<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalHermite<'a> {
@@ -118089,12 +118582,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118133,6 +118626,7 @@ pub mod special {
     /// - `n`: The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.
     /// - `x`: Real argument, broadcast with n.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The polynomial at every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
     ///
     pub fn eval_hermitenorm<'a>(n: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> EvalHermitenorm<'a> {
@@ -118156,12 +118650,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118658,6 +119152,7 @@ pub mod special {
     /// - `b`: Positive shape parameter b (array_like).
     /// - `x`: Upper limit of integration, 0 \<= x \<= 1 (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn betainc<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Betainc<'a> {
@@ -118682,12 +119177,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118727,6 +119222,7 @@ pub mod special {
     /// - `b`: Positive shape parameter b (array_like).
     /// - `x`: Upper limit of integration, 0 \<= x \<= 1 (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: 1 - I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn betaincc<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Betaincc<'a> {
@@ -118751,12 +119247,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118796,6 +119292,7 @@ pub mod special {
     /// - `b`: Positive shape parameter b (array_like).
     /// - `y`: The value of betainc to invert, 0 \<= y \<= 1 (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn betaincinv<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Betaincinv<'a> {
@@ -118820,12 +119317,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118865,6 +119362,7 @@ pub mod special {
     /// - `b`: Positive shape parameter b (array_like).
     /// - `y`: The value of betaincc to invert, 0 \<= y \<= 1 (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with 1 - I_x(a, b) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn betainccinv<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Betainccinv<'a> {
@@ -118889,12 +119387,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -118933,6 +119431,7 @@ pub mod special {
     /// - `a`: Positive parameter (array_like).
     /// - `x`: Nonnegative argument (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: P(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gammainc<'a>(a: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gammainc<'a> {
@@ -118956,12 +119455,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119000,6 +119499,7 @@ pub mod special {
     /// - `a`: Positive parameter (array_like).
     /// - `x`: Nonnegative argument (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: Q(a, x), of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gammaincc<'a>(a: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gammaincc<'a> {
@@ -119023,12 +119523,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119067,6 +119567,7 @@ pub mod special {
     /// - `a`: Positive parameter (array_like).
     /// - `y`: Argument between 0 and 1, inclusive (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with P(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gammaincinv<'a>(a: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Gammaincinv<'a> {
@@ -119090,12 +119591,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119134,6 +119635,7 @@ pub mod special {
     /// - `a`: Positive parameter (array_like).
     /// - `y`: Argument between 0 and 1, inclusive (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with Q(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gammainccinv<'a>(a: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> Gammainccinv<'a> {
@@ -119157,12 +119659,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119201,6 +119703,7 @@ pub mod special {
     /// - `df`: Degrees of freedom (array_like).
     /// - `t`: Upper bound of the integral (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The Student t CDF at t, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn stdtr<'a>(df: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Stdtr<'a> {
@@ -119224,12 +119727,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119268,6 +119771,7 @@ pub mod special {
     /// - `df`: Degrees of freedom (array_like).
     /// - `p`: Probability (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: t with stdtr(df, t) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn stdtrit<'a>(df: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Stdtrit<'a> {
@@ -119291,12 +119795,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119335,6 +119839,7 @@ pub mod special {
     /// - `v`: Degrees of freedom (array_like).
     /// - `x`: Upper bound of the integral (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The chi-square CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn chdtr<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Chdtr<'a> {
@@ -119358,12 +119863,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119402,6 +119907,7 @@ pub mod special {
     /// - `v`: Degrees of freedom (array_like).
     /// - `x`: Lower bound of the integral (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The chi-square survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn chdtrc<'a>(v: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Chdtrc<'a> {
@@ -119425,12 +119931,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119469,6 +119975,7 @@ pub mod special {
     /// - `v`: Degrees of freedom (array_like).
     /// - `p`: Probability (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with chdtrc(v, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn chdtri<'a>(v: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Chdtri<'a> {
@@ -119492,12 +119999,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119537,6 +120044,7 @@ pub mod special {
     /// - `dfd`: Second parameter (positive float, array_like).
     /// - `x`: Argument (nonnegative float, array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The F CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn fdtr<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Fdtr<'a> {
@@ -119561,12 +120069,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119606,6 +120114,7 @@ pub mod special {
     /// - `dfd`: Second parameter (positive float, array_like).
     /// - `x`: Argument (nonnegative float, array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The F survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn fdtrc<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Fdtrc<'a> {
@@ -119630,12 +120139,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119675,6 +120184,7 @@ pub mod special {
     /// - `dfd`: Second parameter (positive float, array_like).
     /// - `p`: Cumulative probability, in \[0, 1\] (array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: x with fdtr(dfn, dfd, x) = p, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn fdtri<'a>(dfn: impl Into<ArrayRef<'a>>, dfd: impl Into<ArrayRef<'a>>, p: impl Into<ArrayRef<'a>>) -> Fdtri<'a> {
@@ -119699,12 +120209,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119744,6 +120254,7 @@ pub mod special {
     /// - `b`: The shape parameter of the gamma distribution (array_like).
     /// - `x`: The quantile (upper limit of integration; array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The gamma CDF at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gdtr<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtr<'a> {
@@ -119768,12 +120279,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119813,6 +120324,7 @@ pub mod special {
     /// - `b`: The shape parameter of the gamma distribution (array_like).
     /// - `x`: The quantile (lower limit of integration; array_like).
     /// - `out`: Optional output array of the broadcast shape (float64 or float32), written in place and returned.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The gamma survival function at x, of the broadcast shape; float32 when every array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
     ///
     pub fn gdtrc<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> Gdtrc<'a> {
@@ -119837,12 +120349,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask; only True (every element computed) (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: bool) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", Value::Bool(where_));
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119931,6 +120443,7 @@ pub mod special {
     /// - `m`: The order, whole numbers, an array of any rank or a number.
     /// - `q`: The parameter, real, broadcast with m.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
     ///
     pub fn mathieu_a<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> MathieuA<'a> {
@@ -119954,12 +120467,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -119998,6 +120511,7 @@ pub mod special {
     /// - `m`: The order, whole numbers, an array of any rank or a number.
     /// - `q`: The parameter, real, broadcast with m.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
     ///
     pub fn mathieu_b<'a>(m: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> MathieuB<'a> {
@@ -120021,12 +120535,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120065,6 +120579,8 @@ pub mod special {
     /// - `m`: The order, whole numbers, an array of any rank or a number.
     /// - `q`: The parameter, real, broadcast with m.
     /// - `x`: The angle in degrees, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -120083,19 +120599,19 @@ pub mod special {
     }
 
     impl<'a> MathieuCem<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120134,6 +120650,8 @@ pub mod special {
     /// - `m`: The order, whole numbers, an array of any rank or a number.
     /// - `q`: The parameter, real, broadcast with m.
     /// - `x`: The angle in degrees, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `y`: The function, float32 when every array argument is float32, else float64.
     /// - `yp`: Its derivative, as y.
     ///
@@ -120152,19 +120670,19 @@ pub mod special {
     }
 
     impl<'a> MathieuSem<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120204,6 +120722,7 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
     ///
     pub fn pro_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> ProCv<'a> {
@@ -120228,12 +120747,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120273,6 +120792,7 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `result`: The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
     ///
     pub fn obl_cv<'a>(m: impl Into<ArrayRef<'a>>, n: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> OblCv<'a> {
@@ -120297,12 +120817,12 @@ pub mod special {
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120342,6 +120862,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `x`: Real argument, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -120361,19 +120883,19 @@ pub mod special {
     }
 
     impl<'a> ProAng1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120413,6 +120935,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `x`: Real argument, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -120432,19 +120956,19 @@ pub mod special {
     }
 
     impl<'a> OblAng1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120484,6 +121008,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `x`: Real argument, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -120503,19 +121029,19 @@ pub mod special {
     }
 
     impl<'a> ProRad1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120555,6 +121081,8 @@ pub mod special {
     /// - `n`: The degree, whole numbers from m to 1000, broadcast with m.
     /// - `c`: The spheroidal parameter, at most 1000 in size, broadcast with m.
     /// - `x`: Real argument, broadcast with m.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `s`: The function, float32 when every array argument is float32, else float64.
     /// - `sp`: Its derivative, as s.
     ///
@@ -120574,19 +121102,19 @@ pub mod special {
     }
 
     impl<'a> OblRad1<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120624,6 +121152,8 @@ pub mod special {
     ///
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with v.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `d`: The function, float32 when every array argument is float32, else float64.
     /// - `dp`: Its derivative, as d.
     ///
@@ -120641,19 +121171,19 @@ pub mod special {
     }
 
     impl<'a> Pbdv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120691,6 +121221,8 @@ pub mod special {
     ///
     /// - `v`: The order, any real number, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with v.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `pv`: The function, float32 when every array argument is float32, else float64.
     /// - `pvp`: Its derivative, as pv.
     ///
@@ -120708,19 +121240,19 @@ pub mod special {
     }
 
     impl<'a> Pbvv<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -120758,6 +121290,8 @@ pub mod special {
     ///
     /// - `a`: The parameter, real, an array of any rank or a number.
     /// - `x`: Real argument, broadcast with a.
+    /// - `out`: Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
     /// - `w`: The function, float32 when every array argument is float32, else float64.
     /// - `wp`: Its derivative, as w.
     ///
@@ -120775,19 +121309,19 @@ pub mod special {
     }
 
     impl<'a> Pbwa<'a> {
-        /// SciPy's tuple of output arrays: only None (the results are returned) (default `None`).
-        pub fn out(mut self, out: impl Into<Value>) -> Self {
+        /// the arrays `out` (F32/F64/C64/C128), in order (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl IntoIterator<Item = ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"out", out.into());
+            for array in out { call.array_mut(c"out", array); }
             self
         }
 
-        /// NumPy's ufunc mask: only True (every element) is supported (default `True`).
+        /// the array `where` (BOOL/F64).
         ///
         /// Its core name is `where`.
-        pub fn where_(mut self, where_: impl Into<Value>) -> Self {
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"where", where_.into());
+            call.array(c"where", where_.into());
             self
         }
 
@@ -122912,6 +123446,7 @@ pub mod stats {
     /// - `sample`: The points, an (N, D) array.
     /// - `values`: The values the statistic is taken of, one a point, or a row of them for each of several sets.
     /// - `bin_edges`: The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins and range are not read then.
+    /// - `binned_statistic_result`: An earlier answer of this function for the same points, whose bins are used again; bins, range and bin_edges are not read then. Where a result object cannot be given, its list of edges.
     /// - `statistic`: The statistic of each bin, an axis a dimension (after an axis of the sets, for several).
     /// - `bin_edges`: The edges, one array a dimension.
     /// - `binnumber`: The bin of each point: one number over the bins and the outer ones in C order, or with expand_binnumbers a row a dimension.
@@ -122955,6 +123490,13 @@ pub mod stats {
         pub fn expand_binnumbers(mut self, expand_binnumbers: bool) -> Self {
             let call = &mut self.call;
             call.value(c"expand_binnumbers", Value::Bool(expand_binnumbers));
+            self
+        }
+
+        /// the arrays `binned_statistic_result` (F32), in order.
+        pub fn binned_statistic_result(mut self, binned_statistic_result: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            for array in binned_statistic_result { call.array(c"binned_statistic_result", array); }
             self
         }
 
@@ -135231,7 +135773,7 @@ pub mod stats {
             self
         }
 
-        /// SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken (default `20`).
+        /// The size of the sample SciPy draws when rvs is a name or a callable; it is not used when rvs is a sample, as in SciPy, and rvs is always one here (default `20`).
         pub fn n(mut self, n: i64) -> Self {
             let call = &mut self.call;
             call.value(c"N", Value::Int(n));
@@ -160970,7 +161512,7 @@ pub mod stats {
         /// - `args`: The variables: 1-D sequences of numbers of one length, an observation a place.
         /// - `levels`: The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell.
         /// - `elements`: The values of each variable, one array a variable, in the order of the table's axis.
-        /// - `count`: The counts, an axis a variable.
+        /// - `count`: The counts, an axis a variable; a CSR matrix with sparse=True.
         ///
         pub fn crosstab<'a>(args: impl IntoIterator<Item = ArrayRef<'a>>) -> Crosstab<'a> {
             let mut call = FunctionCall::new();
@@ -160992,7 +161534,7 @@ pub mod stats {
                 self
             }
 
-            /// Only False: the table is dense (default `False`).
+            /// Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array) (default `False`).
             pub fn sparse(mut self, sparse: bool) -> Self {
                 let call = &mut self.call;
                 call.value(c"sparse", Value::Bool(sparse));

@@ -1,11 +1,10 @@
 function varargout = ellipj(varargin)
 %ELLIPJ  Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn = cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u. Example: ellipj(1.0, 1.0) is (tanh(1), 1 / cosh(1), 1 / cosh(1), 0.8657694832396586).
-%   [sn, cn, dn, ph] = mojolearn.special.ellipj(u, m, out, Name, Value, ...)
+%   [sn, cn, dn, ph] = mojolearn.special.ellipj(u, m, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     u: an array (F32/F64). Real argument, an array of any rank or a number.
 %     m: an array (F32/F64). The parameter m = k^2, 0 to 1, broadcast with u.
-%     out: SciPy's tuple of output arrays: only None (the results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: sn, cn, dn, ph

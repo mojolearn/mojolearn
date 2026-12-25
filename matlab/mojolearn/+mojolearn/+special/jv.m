@@ -4,7 +4,7 @@ function varargout = jv(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64). The order, any real number, an array of any rank or a number.
 %     z: an array (F32/F64/C64/C128). Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with v.
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

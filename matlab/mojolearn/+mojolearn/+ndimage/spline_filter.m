@@ -1,10 +1,9 @@
 function varargout = spline_filter(varargin)
 %SPLINE_FILTER  The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-%   [out] = mojolearn.ndimage.spline_filter(input, order, output, mode, Name, Value, ...)
+%   [out] = mojolearn.ndimage.spline_filter(input, order, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32). The input, 1 to 5 dimensions.
 %     order: Spline order 0 to 5; orders 0 and 1 return the input's values (int, default 3).
-%     output: Only None (None|array, default null).
 %     mode: The boundary the coefficients assume (str, default "mirror").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

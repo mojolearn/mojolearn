@@ -2196,6 +2196,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 983339843745418132LL
+#define MOJOLEARN_SCHEMA_HASH 813953020436515737LL
 
 #endif /* MOJOLEARN_CORE_H */

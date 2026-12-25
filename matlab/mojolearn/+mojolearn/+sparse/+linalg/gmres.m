@@ -11,7 +11,7 @@ function varargout = gmres(varargin)
 %     restart: The steps of a cycle, and the vectors kept, at most N; None is min(20, N) (int|None, default null).
 %     maxiter: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (int|None, default null).
 %     callback: SciPy's per-iteration callback: only None is taken (None, default null).
-%     callback_type: SciPy's kind of callback: only None is taken (None, default null).
+%     callback_type: What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here, it changes nothing, as in SciPy (str|None, default null).
 %     preconditioner: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone (str|None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: x, info

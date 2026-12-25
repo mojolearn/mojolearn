@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table linear 983339843745418132 7d3fa3e60799362bbe52027f5dca9aeb7b6aa271807e5500380de33b9832af22
+MOJOLEARN-VERIFY-DATA 2 table linear 813953020436515737 3cea9596d41d972013bd0bd695a49e6b67361e86733a576f3d553720f7e25973
 unit 6
 linear
 layout 10
@@ -1451,6 +1451,6 @@ i4282355162;s40:identity.fn-optimize-isotonic-decreasingi1;s0:i0;i0;i0;i58;t1607
 row 205
 0
 i4282355162;s41:identity.fn-optimize-isotonic-weight-zeroi1;s0:i0;i0;i0;i58;t160718;i61;t160770;i11;s1:yi0;i1;i3;i1;i0;h12:0000803f0000404000000040i11;t160750;i0;i1;i3;i1;i0;h12:0000803f0000000000000040.
-row 450
+row 468
 0
-i4282355162;s29:identity.params.lars-path-epsi1;s0:i0;i0;i0;i58;t160822;i7;s3:epsi8;i1;d4;i11;s1:Xi0;i2;i2;i1;i1;i0;h8:0000004000000000i11;s1:yi0;i1;i2;i1;i0;h8:0000c04000000000i44;s5:coefsi45;i1;i46;i2;i43;d0;i43;x3fe8000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s6:alphasi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:activei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:coefsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s29:identity.params.lars-path-epsi1;s0:i0;i0;i0;i58;t160822;i7;t150;i8;i0;i16;i7;s3:epsi8;i1;d4;i11;s1:Xi0;i2;i2;i1;i1;i0;h8:0000004000000000i11;s1:yi0;i1;i2;i1;i0;h8:0000c04000000000i44;s5:coefsi45;i1;i46;i2;i43;d0;i43;x3fe8000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s6:alphasi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:activei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:coefsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

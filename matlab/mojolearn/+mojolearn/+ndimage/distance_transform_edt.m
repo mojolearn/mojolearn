@@ -1,13 +1,11 @@
 function varargout = distance_transform_edt(varargin)
 %DISTANCE_TRANSFORM_EDT  Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
-%   [distance_transform, feature_transform] = mojolearn.ndimage.distance_transform_edt(input, sampling, return_distances, return_indices, distances, indices, Name, Value, ...)
+%   [distance_transform, feature_transform] = mojolearn.ndimage.distance_transform_edt(input, sampling, return_distances, return_indices, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32). The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0.
-%     sampling: The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric (int|float|tuple|list|None, default null).
+%     sampling: The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps (int|float|tuple|list|None, default null).
 %     return_distances: Return the distances (bool, default true).
 %     return_indices: Return the position of each element's nearest 0 (bool, default false).
-%     distances: Only None: the result is a new array (None|array, default null).
-%     indices: Only None: the result is a new array (None|array, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: distance_transform, feature_transform
 %     distance_transform: The distances, of the input's shape (return_distances).

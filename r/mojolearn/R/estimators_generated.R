@@ -93,6 +93,61 @@
 #   lowbit.BF16Weight.bits: LEFT: BF16: R has no bfloat16 type; the other dtypes of bits are passed
 #   lowbit.Int8Weight.codes: LEFT: BF16: R has no bfloat16 type; the other dtypes of codes are passed
 #   lowbit.Int8Weight.exponents: LEFT: BF16: R has no bfloat16 type; the other dtypes of exponents are passed
+#   ndimage.zoom.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.map_coordinates.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.spline_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.spline_filter1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.affine_transform.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_fill_holes.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_erosion.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_dilation.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_opening.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_closing.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.label.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_hit_or_miss.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.binary_propagation.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_edt.distances: LEFT: distances= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_edt.indices: LEFT: indices= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_cdt.distances: LEFT: distances= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_cdt.indices: LEFT: indices= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_bf.distances: LEFT: distances= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.distance_transform_bf.indices: LEFT: indices= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.correlate1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.convolve1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.correlate.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.convolve.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.gaussian_filter1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.gaussian_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.uniform_filter1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.uniform_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.prewitt.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.sobel.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.laplace.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.gaussian_laplace.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.generic_gradient_magnitude.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.gaussian_gradient_magnitude.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.minimum_filter1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.maximum_filter1d.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.minimum_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.maximum_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.rank_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.median_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.percentile_filter.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.grey_erosion.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.grey_dilation.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.grey_opening.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.grey_closing.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.morphological_gradient.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.morphological_laplace.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.white_tophat.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.black_tophat.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.fourier_gaussian.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.fourier_uniform.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.fourier_ellipsoid.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.fourier_shift.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.shift.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.rotate.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
+#   ndimage.watershed_ift.output: LEFT: output= (an array written in place): R writes no caller's array in place; the output is returned
 #   pharmacometrics.simulate.term_shapes: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_shapes from R
 #   pharmacometrics.simulate.term_indices: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_indices from R
 #   pharmacometrics.simulate.term_values: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_values from R
@@ -124,6 +179,8 @@
 #   special.hankel1e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.hankel2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.hankel2e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.airy.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.airye.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.struve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.modstruve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.bdtr.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -161,6 +218,7 @@
 #   special.dawsn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.wofz.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.voigt_profile.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.fresnel.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.kl_div.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.huber.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.pseudo_huber.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -179,6 +237,8 @@
 #   special.expi.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.exp1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.expn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.shichi.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.sici.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.spence.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.jv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.jve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -207,6 +267,7 @@
 #   special.ellipkinc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.ellipe.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.ellipeinc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.ellipj.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.elliprc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.elliprd.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.elliprf.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -224,12 +285,32 @@
 #   special.beip.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.kerp.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.keip.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.kelvin.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.itj0y0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.it2j0y0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.iti0k0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.it2i0k0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.itstruve0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.it2struve0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.itmodstruve0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.besselpoly.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.lpmv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.log_ndtr.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_modcem1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_modsem1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_modcem2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_modsem2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_rad2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_rad2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_ang1_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_ang1_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_rad1_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_rad1_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_rad2_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_rad2_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.modfresnelp.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.modfresnelm.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.itairy.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.tklmbda.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.bdtrik.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.bdtrin.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -297,8 +378,17 @@
 #   special.gdtrc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.mathieu_a.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.mathieu_b.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_cem.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.mathieu_sem.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.pro_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.obl_cv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_ang1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_ang1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pro_rad1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.obl_rad1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pbdv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pbvv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pbwa.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   utils.shuffle.arrays: LEFT: BF16: R has no bfloat16 type; the other dtypes of arrays are passed
 # LEFT: IVFPQIndex.search: Python's positional keywords (filter) are given by name in R
 # LEFT: IVFSQIndex.search: Python's positional keywords (filter) are given by name in R
@@ -1077,7 +1167,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "983339843745418132"
+.ml_schema_hash <- "813953020436515737"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -9515,7 +9605,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "cluster.hierarchy.num_obs_linkage" = list(arrays = c("Z"), outputs = c(n = "data")),
   "cluster.hierarchy.from_mlab_linkage" = list(arrays = c("Z"), outputs = c(Z = "data")),
   "cluster.hierarchy.to_mlab_linkage" = list(arrays = c("Z"), outputs = c(ZM = "data")),
-  "cluster.hierarchy.to_tree" = list(arrays = c("Z"), outputs = c(id = "data", left = "data", right = "data", dist = "data", count = "data", pre_order = "data"), result_class = list(r_class = "mojolearn_cluster_node", parts = list())),
+  "cluster.hierarchy.to_tree" = list(arrays = c("Z"), outputs = c(id = "data", left = "data", right = "data", dist = "data", count = "data", pre_order = "data", nodes = "data"), result_class = list(r_class = "mojolearn_cluster_node", parts = list())),
   "cluster.hierarchy.dendrogram" = list(arrays = c("Z", "labels", "link_color_palette"), outputs = c(icoord = "data", dcoord = "data", ivl = "data", leaves = "data", color_list = "data", leaves_color_list = "data")),
   "image.resize" = list(arrays = c("image"), outputs = c(out = "data")),
   "image.rescale" = list(arrays = c("image"), outputs = c(out = "data")),
@@ -9677,7 +9767,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg.quantize_int15" = list(arrays = c("x"), outputs = c(hi = "array", lo = "array", exponents = "array")),
   "linalg.dequantize_int15" = list(arrays = c("hi", "lo", "exponents"), outputs = c(values = "array")),
   "linalg.matmul_int15" = list(arrays = c("a", "a_lo", "a_exponents", "b", "b_lo", "b_exponents"), outputs = c(product = "array")),
-  "linalg.qr" = list(arrays = c("a"), outputs = c(Q = "data", R = "data"), nested = c("Q", "R")),
+  "linalg.qr" = list(arrays = c("a"), outputs = c(Q = "data", R = "data", P = "data"), nested = c("Q", "R")),
   "linalg.eigh" = list(arrays = c("a", "b"), outputs = c(w = "data", v = "data")),
   "linalg.eigvalsh" = list(arrays = c("a", "b"), outputs = c(w = "data")),
   "linalg.svdvals" = list(arrays = c("a"), outputs = c(values = "data")),
@@ -9730,7 +9820,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg.qz" = list(arrays = c("A", "B"), outputs = c(AA = "data", BB = "data", Q = "data", Z = "data")),
   "linalg.ordqz" = list(arrays = c("A", "B"), outputs = c(AA = "data", BB = "data", alpha = "data", beta = "data", Q = "data", Z = "data")),
   "linalg.rsf2csf" = list(arrays = c("T", "Z"), outputs = c(T = "data", Z = "data")),
-  "linalg.qr_multiply" = list(arrays = c("a", "c"), outputs = c(CQ = "data", R = "data")),
+  "linalg.qr_multiply" = list(arrays = c("a", "c"), outputs = c(CQ = "data", R = "data", P = "data")),
   "linalg.rq" = list(arrays = c("a"), outputs = c(R = "data", Q = "data")),
   "linalg.pinvh" = list(arrays = c("a"), outputs = c(B = "data", rank = "data")),
   "linalg.subspace_angles" = list(arrays = c("A", "B"), outputs = c(theta = "data")),
@@ -10493,11 +10583,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "sparse.linalg.bicg" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
   "sparse.linalg.cgs" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
   "sparse.linalg.tfqmr" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
-  "sparse.linalg.qmr" = list(arrays = c("A", "b", "x0"), outputs = c(x = "data", info = "data")),
-  "sparse.linalg.lgmres" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
-  "sparse.linalg.gcrotmk" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
-  "sparse.linalg.eigsh" = list(arrays = c("A", "v0"), outputs = c(w = "data", v = "data")),
-  "sparse.linalg.eigs" = list(arrays = c("A", "M", "v0"), outputs = c(w = "data", v = "data")),
+  "sparse.linalg.qmr" = list(arrays = c("A", "b", "x0", "M1", "M2"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.lgmres" = list(arrays = c("A", "b", "x0", "M", "outer_v", "outer_Av"), outputs = c(x = "data", info = "data", outer_v_next = "data", outer_Av_next = "data")),
+  "sparse.linalg.gcrotmk" = list(arrays = c("A", "b", "x0", "M", "CU", "CU_images"), outputs = c(x = "data", info = "data", U_next = "data", C_next = "data")),
+  "sparse.linalg.eigsh" = list(arrays = c("A", "M", "v0", "Minv", "OPinv"), outputs = c(w = "data", v = "data")),
+  "sparse.linalg.eigs" = list(arrays = c("A", "Minv", "OPinv", "sigma", "M", "v0"), outputs = c(w = "data", v = "data")),
   "sparse.linalg.svds" = list(arrays = c("A", "v0"), outputs = c(u = "data", s = "data", vh = "data")),
   "spatial.distance.cdist" = list(arrays = c("XA", "XB", "w", "V", "VI"), outputs = c(Y = "data")),
   "spatial.distance.pdist" = list(arrays = c("X", "w", "V", "VI"), outputs = c(Y = "data")),
@@ -10509,11 +10599,11 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "spatial.distance.num_obs_y" = list(arrays = c("Y"), outputs = c(n = "data")),
   "spatial.distance_matrix" = list(arrays = c("x", "y"), outputs = c(Y = "data")),
   "spatial.procrustes" = list(arrays = c("data1", "data2"), outputs = c(mtx1 = "data", mtx2 = "data", disparity = "data")),
-  "spatial.ConvexHull" = list(arrays = c("points"), outputs = c(vertices = "data", simplices = "data", neighbors = "data", equations = "data", area = "data", volume = "data"), result_class = list(r_class = "mojolearn_convex_hull_result", parts = list())),
-  "spatial.Delaunay" = list(arrays = c("points"), outputs = c(simplices = "data", neighbors = "data", convex_hull = "data", vertex_to_simplex = "data", vertex_neighbor_indptr = "data", vertex_neighbor_indices = "data"), result_class = list(r_class = "mojolearn_delaunay_result", parts = list())),
-  "spatial.Voronoi" = list(arrays = c("points"), outputs = c(vertices = "data", ridge_points = "data", ridge_vertices = "data", ridge_indptr = "data", regions = "data", region_indptr = "data"), result_class = list(r_class = "mojolearn_voronoi_result", parts = list())),
+  "spatial.ConvexHull" = list(arrays = c("points", "added"), outputs = c(vertices = "data", simplices = "data", neighbors = "data", equations = "data", area = "data", volume = "data", points = "data"), result_class = list(r_class = "mojolearn_convex_hull_result", parts = list())),
+  "spatial.Delaunay" = list(arrays = c("points", "added"), outputs = c(simplices = "data", neighbors = "data", convex_hull = "data", vertex_to_simplex = "data", vertex_neighbor_indptr = "data", vertex_neighbor_indices = "data", points = "data"), result_class = list(r_class = "mojolearn_delaunay_result", parts = list())),
+  "spatial.Voronoi" = list(arrays = c("points", "added"), outputs = c(vertices = "data", ridge_points = "data", ridge_vertices = "data", ridge_indptr = "data", regions = "data", region_indptr = "data", points = "data"), result_class = list(r_class = "mojolearn_voronoi_result", parts = list())),
   "spatial.SphericalVoronoi" = list(arrays = c("points", "center"), outputs = c(vertices = "data", regions = "data", region_indptr = "data", sorted_regions = "data", areas = "data"), result_class = list(r_class = "mojolearn_spherical_voronoi_result", parts = list())),
-  "spatial.HalfspaceIntersection" = list(arrays = c("halfspaces", "interior_point"), outputs = c(intersections = "data", dual_points = "data", dual_facets = "data", dual_facet_indptr = "data", dual_vertices = "data", dual_equations = "data", dual_area = "data", dual_volume = "data"), result_class = list(r_class = "mojolearn_halfspace_intersection_result", parts = list())),
+  "spatial.HalfspaceIntersection" = list(arrays = c("added", "halfspaces", "interior_point"), outputs = c(halfspaces = "data", intersections = "data", dual_points = "data", dual_facets = "data", dual_facet_indptr = "data", dual_vertices = "data", dual_equations = "data", dual_area = "data", dual_volume = "data"), result_class = list(r_class = "mojolearn_halfspace_intersection_result", parts = list())),
   "spatial.tsearch" = list(arrays = c("tri", "xi"), outputs = c(i = "data")),
   "spatial.kdtree_query" = list(arrays = c("data", "x"), outputs = c(d = "data", i = "data")),
   "spatial.kdtree_query_ball_point" = list(arrays = c("data", "x", "r"), outputs = c(results = "data", results_indptr = "data")),
@@ -10550,44 +10640,44 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "spatial.distance.russellrao" = list(arrays = c("u", "v", "w"), outputs = c(distance = "data")),
   "spatial.distance.sokalsneath" = list(arrays = c("u", "v", "w"), outputs = c(distance = "data")),
   "spatial.distance.yule" = list(arrays = c("u", "v", "w"), outputs = c(distance = "data")),
-  "special.erf" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.erfc" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.ndtr" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.ndtri" = list(arrays = c("y"), outputs = c(result = "data")),
-  "special.gammaln" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.digamma" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.psi" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.expit" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.logit" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.log_expit" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.log1p" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.expm1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.xlogy" = list(arrays = c("x", "y"), outputs = c(result = "data")),
-  "special.xlog1py" = list(arrays = c("x", "y"), outputs = c(result = "data")),
-  "special.entr" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.rel_entr" = list(arrays = c("x", "y"), outputs = c(result = "data")),
-  "special.softplus" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.i0" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.erf" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.erfc" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.ndtr" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.ndtri" = list(arrays = c("y", "where"), outputs = c(result = "data")),
+  "special.gammaln" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.digamma" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.psi" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.expit" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.logit" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.log_expit" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.log1p" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.expm1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.xlogy" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
+  "special.xlog1py" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
+  "special.entr" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.rel_entr" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
+  "special.softplus" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.i0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
   "special.zeta" = list(arrays = c("x", "q"), outputs = c(result = "data")),
   "special.polygamma" = list(arrays = c("n", "x"), outputs = c(result = "data")),
   "special.jvp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.yvp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.ivp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.kvp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.hankel1" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.hankel1e" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.hankel2" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.hankel2e" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.hankel1" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.hankel1e" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.hankel2" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.hankel2e" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
   "special.h1vp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.h2vp" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.spherical_jn" = list(arrays = c("n", "z"), outputs = c(result = "data")),
   "special.spherical_yn" = list(arrays = c("n", "z"), outputs = c(result = "data")),
   "special.spherical_in" = list(arrays = c("n", "z"), outputs = c(result = "data")),
   "special.spherical_kn" = list(arrays = c("n", "z"), outputs = c(result = "data")),
-  "special.airy" = list(arrays = c("z"), outputs = c(Ai = "data", Aip = "data", Bi = "data", Bip = "data")),
-  "special.airye" = list(arrays = c("z"), outputs = c(eAi = "data", eAip = "data", eBi = "data", eBip = "data")),
-  "special.struve" = list(arrays = c("v", "x"), outputs = c(result = "data")),
-  "special.modstruve" = list(arrays = c("v", "x"), outputs = c(result = "data")),
+  "special.airy" = list(arrays = c("z", "where"), outputs = c(Ai = "data", Aip = "data", Bi = "data", Bip = "data")),
+  "special.airye" = list(arrays = c("z", "where"), outputs = c(eAi = "data", eAip = "data", eBi = "data", eBip = "data")),
+  "special.struve" = list(arrays = c("v", "x", "where"), outputs = c(result = "data")),
+  "special.modstruve" = list(arrays = c("v", "x", "where"), outputs = c(result = "data")),
   "special.jn_zeros" = list(arrays = c("n", "nt"), outputs = c(result = "data")),
   "special.jnp_zeros" = list(arrays = c("n", "nt"), outputs = c(result = "data")),
   "special.yn_zeros" = list(arrays = c("n", "nt"), outputs = c(result = "data")),
@@ -10598,130 +10688,130 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.y1p_zeros" = list(arrays = c("nt"), outputs = c(z1pn = "data", y1z1pn = "data")),
   "special.ai_zeros" = list(arrays = c("nt"), outputs = c(a = "data", ap = "data", ai = "data", aip = "data")),
   "special.bi_zeros" = list(arrays = c("nt"), outputs = c(b = "data", bp = "data", bi = "data", bip = "data")),
-  "special.bdtr" = list(arrays = c("k", "n", "p"), outputs = c(result = "data")),
-  "special.bdtrc" = list(arrays = c("k", "n", "p"), outputs = c(result = "data")),
-  "special.bdtri" = list(arrays = c("k", "n", "y"), outputs = c(result = "data")),
-  "special.nbdtr" = list(arrays = c("k", "n", "p"), outputs = c(result = "data")),
-  "special.nbdtrc" = list(arrays = c("k", "n", "p"), outputs = c(result = "data")),
-  "special.nbdtri" = list(arrays = c("k", "n", "y"), outputs = c(result = "data")),
-  "special.pdtr" = list(arrays = c("k", "m"), outputs = c(result = "data")),
-  "special.pdtrc" = list(arrays = c("k", "m"), outputs = c(result = "data")),
-  "special.pdtri" = list(arrays = c("k", "y"), outputs = c(result = "data")),
-  "special.kolmogorov" = list(arrays = c("y"), outputs = c(result = "data")),
-  "special.kolmogi" = list(arrays = c("p"), outputs = c(result = "data")),
-  "special.smirnov" = list(arrays = c("n", "d"), outputs = c(result = "data")),
-  "special.smirnovi" = list(arrays = c("n", "p"), outputs = c(result = "data")),
-  "special.owens_t" = list(arrays = c("h", "a"), outputs = c(result = "data")),
-  "special.boxcox" = list(arrays = c("x", "lmbda"), outputs = c(result = "data")),
-  "special.boxcox1p" = list(arrays = c("x", "lmbda"), outputs = c(result = "data")),
-  "special.inv_boxcox" = list(arrays = c("y", "lmbda"), outputs = c(result = "data")),
-  "special.inv_boxcox1p" = list(arrays = c("y", "lmbda"), outputs = c(result = "data")),
-  "special.zetac" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.wrightomega" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.bdtr" = list(arrays = c("k", "n", "p", "where"), outputs = c(result = "data")),
+  "special.bdtrc" = list(arrays = c("k", "n", "p", "where"), outputs = c(result = "data")),
+  "special.bdtri" = list(arrays = c("k", "n", "y", "where"), outputs = c(result = "data")),
+  "special.nbdtr" = list(arrays = c("k", "n", "p", "where"), outputs = c(result = "data")),
+  "special.nbdtrc" = list(arrays = c("k", "n", "p", "where"), outputs = c(result = "data")),
+  "special.nbdtri" = list(arrays = c("k", "n", "y", "where"), outputs = c(result = "data")),
+  "special.pdtr" = list(arrays = c("k", "m", "where"), outputs = c(result = "data")),
+  "special.pdtrc" = list(arrays = c("k", "m", "where"), outputs = c(result = "data")),
+  "special.pdtri" = list(arrays = c("k", "y", "where"), outputs = c(result = "data")),
+  "special.kolmogorov" = list(arrays = c("y", "where"), outputs = c(result = "data")),
+  "special.kolmogi" = list(arrays = c("p", "where"), outputs = c(result = "data")),
+  "special.smirnov" = list(arrays = c("n", "d", "where"), outputs = c(result = "data")),
+  "special.smirnovi" = list(arrays = c("n", "p", "where"), outputs = c(result = "data")),
+  "special.owens_t" = list(arrays = c("h", "a", "where"), outputs = c(result = "data")),
+  "special.boxcox" = list(arrays = c("x", "lmbda", "where"), outputs = c(result = "data")),
+  "special.boxcox1p" = list(arrays = c("x", "lmbda", "where"), outputs = c(result = "data")),
+  "special.inv_boxcox" = list(arrays = c("y", "lmbda", "where"), outputs = c(result = "data")),
+  "special.inv_boxcox1p" = list(arrays = c("y", "lmbda", "where"), outputs = c(result = "data")),
+  "special.zetac" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.wrightomega" = list(arrays = c("z", "where"), outputs = c(result = "data")),
   "special.lambertw" = list(arrays = c("z", "k", "tol"), outputs = c(result = "data")),
   "special.bernoulli" = list(arrays = c("n"), outputs = c(result = "data")),
   "special.euler" = list(arrays = c("n"), outputs = c(result = "data")),
-  "special.gamma" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.loggamma" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.rgamma" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.gammasgn" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.beta" = list(arrays = c("a", "b"), outputs = c(result = "data")),
-  "special.betaln" = list(arrays = c("a", "b"), outputs = c(result = "data")),
-  "special.poch" = list(arrays = c("z", "m"), outputs = c(result = "data")),
+  "special.gamma" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.loggamma" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.rgamma" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.gammasgn" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.beta" = list(arrays = c("a", "b", "where"), outputs = c(result = "data")),
+  "special.betaln" = list(arrays = c("a", "b", "where"), outputs = c(result = "data")),
+  "special.poch" = list(arrays = c("z", "m", "where"), outputs = c(result = "data")),
   "special.multigammaln" = list(arrays = c("a", "d"), outputs = c(result = "data")),
-  "special.binom" = list(arrays = c("x", "y"), outputs = c(result = "data")),
+  "special.binom" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
   "special.comb" = list(arrays = c("N", "k"), outputs = c(result = "data")),
   "special.perm" = list(arrays = c("N", "k"), outputs = c(result = "data")),
   "special.factorial" = list(arrays = c("n"), outputs = c(result = "data")),
   "special.factorial2" = list(arrays = c("n"), outputs = c(result = "data")),
   "special.factorialk" = list(arrays = c("n", "k"), outputs = c(result = "data")),
-  "special.erfinv" = list(arrays = c("y"), outputs = c(result = "data")),
-  "special.erfcinv" = list(arrays = c("y"), outputs = c(result = "data")),
-  "special.erfcx" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.erfi" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.dawsn" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.wofz" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.voigt_profile" = list(arrays = c("x", "sigma", "gamma"), outputs = c(result = "data")),
-  "special.fresnel" = list(arrays = c("z"), outputs = c(S = "data", C = "data")),
-  "special.kl_div" = list(arrays = c("x", "y"), outputs = c(result = "data")),
-  "special.huber" = list(arrays = c("delta", "r"), outputs = c(result = "data")),
-  "special.pseudo_huber" = list(arrays = c("delta", "r"), outputs = c(result = "data")),
-  "special.cbrt" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.exp2" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.exp10" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.cosm1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.powm1" = list(arrays = c("x", "y"), outputs = c(result = "data")),
+  "special.erfinv" = list(arrays = c("y", "where"), outputs = c(result = "data")),
+  "special.erfcinv" = list(arrays = c("y", "where"), outputs = c(result = "data")),
+  "special.erfcx" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.erfi" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.dawsn" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.wofz" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.voigt_profile" = list(arrays = c("x", "sigma", "gamma", "where"), outputs = c(result = "data")),
+  "special.fresnel" = list(arrays = c("z", "where"), outputs = c(S = "data", C = "data")),
+  "special.kl_div" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
+  "special.huber" = list(arrays = c("delta", "r", "where"), outputs = c(result = "data")),
+  "special.pseudo_huber" = list(arrays = c("delta", "r", "where"), outputs = c(result = "data")),
+  "special.cbrt" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.exp2" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.exp10" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.cosm1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.powm1" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
   "special.sinc" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.exprel" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.sindg" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.cosdg" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.tandg" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.cotdg" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.radian" = list(arrays = c("d", "m", "s"), outputs = c(result = "data")),
-  "special.agm" = list(arrays = c("a", "b"), outputs = c(result = "data")),
-  "special.expi" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.exp1" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.expn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.shichi" = list(arrays = c("x"), outputs = c(si = "data", ci = "data")),
-  "special.sici" = list(arrays = c("x"), outputs = c(si = "data", ci = "data")),
-  "special.spence" = list(arrays = c("z"), outputs = c(result = "data")),
-  "special.jv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.jve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.jn" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.yv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.yve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.yn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.iv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.ive" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.kv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.kve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.kn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.j0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.j1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.y0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.y1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.i0e" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.i1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.i1e" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.k0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.k1" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.k0e" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.k1e" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.ellipk" = list(arrays = c("m"), outputs = c(result = "data")),
-  "special.ellipkm1" = list(arrays = c("p"), outputs = c(result = "data")),
-  "special.ellipkinc" = list(arrays = c("phi", "m"), outputs = c(result = "data")),
-  "special.ellipe" = list(arrays = c("m"), outputs = c(result = "data")),
-  "special.ellipeinc" = list(arrays = c("phi", "m"), outputs = c(result = "data")),
-  "special.ellipj" = list(arrays = c("u", "m"), outputs = c(sn = "data", cn = "data", dn = "data", ph = "data")),
-  "special.elliprc" = list(arrays = c("x", "y"), outputs = c(result = "data")),
-  "special.elliprd" = list(arrays = c("x", "y", "z"), outputs = c(result = "data")),
-  "special.elliprf" = list(arrays = c("x", "y", "z"), outputs = c(result = "data")),
-  "special.elliprg" = list(arrays = c("x", "y", "z"), outputs = c(result = "data")),
-  "special.elliprj" = list(arrays = c("x", "y", "z", "p"), outputs = c(result = "data")),
-  "special.hyp0f1" = list(arrays = c("v", "z"), outputs = c(result = "data")),
-  "special.hyp1f1" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.hyp2f1" = list(arrays = c("a", "b", "c", "z"), outputs = c(result = "data")),
-  "special.hyperu" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
+  "special.exprel" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.sindg" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.cosdg" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.tandg" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.cotdg" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.radian" = list(arrays = c("d", "m", "s", "where"), outputs = c(result = "data")),
+  "special.agm" = list(arrays = c("a", "b", "where"), outputs = c(result = "data")),
+  "special.expi" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.exp1" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.expn" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.shichi" = list(arrays = c("x", "where"), outputs = c(si = "data", ci = "data")),
+  "special.sici" = list(arrays = c("x", "where"), outputs = c(si = "data", ci = "data")),
+  "special.spence" = list(arrays = c("z", "where"), outputs = c(result = "data")),
+  "special.jv" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.jve" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.jn" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.yv" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.yve" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.yn" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.iv" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.ive" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.kv" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.kve" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.kn" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.j0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.j1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.y0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.y1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.i0e" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.i1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.i1e" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.k0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.k1" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.k0e" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.k1e" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.ellipk" = list(arrays = c("m", "where"), outputs = c(result = "data")),
+  "special.ellipkm1" = list(arrays = c("p", "where"), outputs = c(result = "data")),
+  "special.ellipkinc" = list(arrays = c("phi", "m", "where"), outputs = c(result = "data")),
+  "special.ellipe" = list(arrays = c("m", "where"), outputs = c(result = "data")),
+  "special.ellipeinc" = list(arrays = c("phi", "m", "where"), outputs = c(result = "data")),
+  "special.ellipj" = list(arrays = c("u", "m", "where"), outputs = c(sn = "data", cn = "data", dn = "data", ph = "data")),
+  "special.elliprc" = list(arrays = c("x", "y", "where"), outputs = c(result = "data")),
+  "special.elliprd" = list(arrays = c("x", "y", "z", "where"), outputs = c(result = "data")),
+  "special.elliprf" = list(arrays = c("x", "y", "z", "where"), outputs = c(result = "data")),
+  "special.elliprg" = list(arrays = c("x", "y", "z", "where"), outputs = c(result = "data")),
+  "special.elliprj" = list(arrays = c("x", "y", "z", "p", "where"), outputs = c(result = "data")),
+  "special.hyp0f1" = list(arrays = c("v", "z", "where"), outputs = c(result = "data")),
+  "special.hyp1f1" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.hyp2f1" = list(arrays = c("a", "b", "c", "z", "where"), outputs = c(result = "data")),
+  "special.hyperu" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
   "special.lqn" = list(arrays = c("n", "z"), outputs = c(Qn_z = "data", Qn_d_z = "data")),
-  "special.ber" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.bei" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.ker" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.kei" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.berp" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.beip" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.kerp" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.keip" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.kelvin" = list(arrays = c("x"), outputs = c(Be = "data", Ke = "data", Bep = "data", Kep = "data")),
-  "special.itj0y0" = list(arrays = c("x"), outputs = c(ij0 = "data", iy0 = "data")),
-  "special.it2j0y0" = list(arrays = c("x"), outputs = c(ij0 = "data", iy0 = "data")),
-  "special.iti0k0" = list(arrays = c("x"), outputs = c(ii0 = "data", ik0 = "data")),
-  "special.it2i0k0" = list(arrays = c("x"), outputs = c(ii0 = "data", ik0 = "data")),
-  "special.itstruve0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.it2struve0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.itmodstruve0" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.besselpoly" = list(arrays = c("a", "lmb", "nu"), outputs = c(result = "data")),
+  "special.ber" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.bei" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.ker" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.kei" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.berp" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.beip" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.kerp" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.keip" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.kelvin" = list(arrays = c("x", "where"), outputs = c(Be = "data", Ke = "data", Bep = "data", Kep = "data")),
+  "special.itj0y0" = list(arrays = c("x", "where"), outputs = c(ij0 = "data", iy0 = "data")),
+  "special.it2j0y0" = list(arrays = c("x", "where"), outputs = c(ij0 = "data", iy0 = "data")),
+  "special.iti0k0" = list(arrays = c("x", "where"), outputs = c(ii0 = "data", ik0 = "data")),
+  "special.it2i0k0" = list(arrays = c("x", "where"), outputs = c(ii0 = "data", ik0 = "data")),
+  "special.itstruve0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.it2struve0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.itmodstruve0" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.besselpoly" = list(arrays = c("a", "lmb", "nu", "where"), outputs = c(result = "data")),
   "special.jnjnp_zeros" = list(arrays = c("nt"), outputs = c(zo = "data", n = "data", m = "data", t = "data")),
-  "special.lpmv" = list(arrays = c("m", "v", "x"), outputs = c(result = "data")),
+  "special.lpmv" = list(arrays = c("m", "v", "x", "where"), outputs = c(result = "data")),
   "special.legendre_p" = list(arrays = c("n", "z"), outputs = c(result = "data")),
   "special.legendre_p_all" = list(arrays = c("n", "z"), outputs = c(result = "data")),
   "special.assoc_legendre_p" = list(arrays = c("n", "m", "z", "branch_cut"), outputs = c(result = "data")),
@@ -10733,26 +10823,26 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.logsumexp" = list(arrays = c("a", "b"), outputs = c(res = "data", sgn = "data")),
   "special.softmax" = list(arrays = c("x"), outputs = c(s = "data")),
   "special.log_softmax" = list(arrays = c("x"), outputs = c(s = "data")),
-  "special.log_ndtr" = list(arrays = c("x"), outputs = c(result = "data")),
-  "special.mathieu_modcem1" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.mathieu_modsem1" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.mathieu_modcem2" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.mathieu_modsem2" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.pro_rad2" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_rad2" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.pro_ang1_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_ang1_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
-  "special.pro_rad1_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_rad1_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
-  "special.pro_rad2_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_rad2_cv" = list(arrays = c("m", "n", "c", "cv", "x"), outputs = c(s = "data", sp = "data")),
+  "special.log_ndtr" = list(arrays = c("x", "where"), outputs = c(result = "data")),
+  "special.mathieu_modcem1" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.mathieu_modsem1" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.mathieu_modcem2" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.mathieu_modsem2" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.pro_rad2" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_rad2" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.pro_ang1_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_ang1_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.pro_rad1_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_rad1_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.pro_rad2_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_rad2_cv" = list(arrays = c("m", "n", "c", "cv", "x", "where"), outputs = c(s = "data", sp = "data")),
   "special.pro_cv_seq" = list(arrays = c("m", "n", "c"), outputs = c(result = "data")),
   "special.obl_cv_seq" = list(arrays = c("m", "n", "c"), outputs = c(result = "data")),
   "special.mathieu_even_coef" = list(arrays = c("m", "q"), outputs = c(result = "data")),
   "special.mathieu_odd_coef" = list(arrays = c("m", "q"), outputs = c(result = "data")),
-  "special.modfresnelp" = list(arrays = c("x"), outputs = c(f = "data", k = "data")),
-  "special.modfresnelm" = list(arrays = c("x"), outputs = c(f = "data", k = "data")),
-  "special.itairy" = list(arrays = c("x"), outputs = c(Apt = "data", Bpt = "data", Ant = "data", Bnt = "data")),
+  "special.modfresnelp" = list(arrays = c("x", "where"), outputs = c(f = "data", k = "data")),
+  "special.modfresnelm" = list(arrays = c("x", "where"), outputs = c(f = "data", k = "data")),
+  "special.itairy" = list(arrays = c("x", "where"), outputs = c(Apt = "data", Bpt = "data", Ant = "data", Bnt = "data")),
   "special.ber_zeros" = list(arrays = c("nt"), outputs = c(result = "data")),
   "special.bei_zeros" = list(arrays = c("nt"), outputs = c(result = "data")),
   "special.ker_zeros" = list(arrays = c("nt"), outputs = c(result = "data")),
@@ -10774,7 +10864,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.roots_sh_jacobi" = list(arrays = c("n", "p1", "q1"), outputs = c(x = "data", w = "data", mu = "data")),
   "special.assoc_laguerre" = list(arrays = c("x", "n", "k"), outputs = c(result = "data")),
   "special.diric" = list(arrays = c("x", "n"), outputs = c(result = "data")),
-  "special.tklmbda" = list(arrays = c("x", "lmbda"), outputs = c(result = "data")),
+  "special.tklmbda" = list(arrays = c("x", "lmbda", "where"), outputs = c(result = "data")),
   "special.lmbda" = list(arrays = c("v", "x"), outputs = c(vl = "data", dl = "data")),
   "special.riccati_jn" = list(arrays = c("n", "x"), outputs = c(jn = "data", jnp = "data")),
   "special.riccati_yn" = list(arrays = c("n", "x"), outputs = c(yn = "data", ynp = "data")),
@@ -10785,52 +10875,52 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.ellip_harm" = list(arrays = c("h2", "k2", "n", "p", "s"), outputs = c(result = "data")),
   "special.ellip_harm_2" = list(arrays = c("h2", "k2", "n", "p", "s"), outputs = c(result = "data")),
   "special.ellip_normal" = list(arrays = c("h2", "k2", "n", "p"), outputs = c(result = "data")),
-  "special.bdtrik" = list(arrays = c("y", "n", "p"), outputs = c(result = "data")),
-  "special.bdtrin" = list(arrays = c("k", "y", "p"), outputs = c(result = "data")),
-  "special.btdtria" = list(arrays = c("p", "b", "x"), outputs = c(result = "data")),
-  "special.btdtrib" = list(arrays = c("a", "p", "x"), outputs = c(result = "data")),
-  "special.fdtridfd" = list(arrays = c("dfn", "p", "x"), outputs = c(result = "data")),
-  "special.nbdtrik" = list(arrays = c("y", "n", "p"), outputs = c(result = "data")),
-  "special.nbdtrin" = list(arrays = c("k", "y", "p"), outputs = c(result = "data")),
-  "special.stdtridf" = list(arrays = c("p", "t"), outputs = c(result = "data")),
-  "special.gdtrib" = list(arrays = c("a", "p", "x"), outputs = c(result = "data")),
-  "special.pdtrik" = list(arrays = c("p", "m"), outputs = c(result = "data")),
-  "special.chdtriv" = list(arrays = c("p", "x"), outputs = c(result = "data")),
-  "special.chndtr" = list(arrays = c("x", "df", "nc"), outputs = c(result = "data")),
-  "special.chndtrix" = list(arrays = c("p", "df", "nc"), outputs = c(result = "data")),
-  "special.chndtridf" = list(arrays = c("x", "p", "nc"), outputs = c(result = "data")),
-  "special.chndtrinc" = list(arrays = c("x", "df", "p"), outputs = c(result = "data")),
-  "special.nctdtr" = list(arrays = c("df", "nc", "t"), outputs = c(result = "data")),
-  "special.nctdtrit" = list(arrays = c("df", "nc", "p"), outputs = c(result = "data")),
-  "special.nctdtridf" = list(arrays = c("p", "nc", "t"), outputs = c(result = "data")),
-  "special.nctdtrinc" = list(arrays = c("df", "p", "t"), outputs = c(result = "data")),
-  "special.ncfdtr" = list(arrays = c("dfn", "dfd", "nc", "f"), outputs = c(result = "data")),
-  "special.ncfdtri" = list(arrays = c("dfn", "dfd", "nc", "p"), outputs = c(result = "data")),
-  "special.ncfdtridfn" = list(arrays = c("p", "dfd", "nc", "f"), outputs = c(result = "data")),
-  "special.ncfdtridfd" = list(arrays = c("dfn", "p", "nc", "f"), outputs = c(result = "data")),
-  "special.ncfdtrinc" = list(arrays = c("dfn", "dfd", "p", "f"), outputs = c(result = "data")),
-  "special.nrdtrimn" = list(arrays = c("p", "std", "x"), outputs = c(result = "data")),
-  "special.nrdtrisd" = list(arrays = c("mn", "p", "x"), outputs = c(result = "data")),
-  "special.ndtri_exp" = list(arrays = c("y"), outputs = c(result = "data")),
-  "special.gdtria" = list(arrays = c("p", "b", "x"), outputs = c(result = "data")),
-  "special.gdtrix" = list(arrays = c("a", "b", "p"), outputs = c(result = "data")),
-  "special.wright_bessel" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.log_wright_bessel" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.eval_legendre" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_sh_legendre" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_chebyt" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_chebyc" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_sh_chebyt" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_chebyu" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_chebys" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_sh_chebyu" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_jacobi" = list(arrays = c("n", "alpha", "beta", "x"), outputs = c(result = "data")),
-  "special.eval_sh_jacobi" = list(arrays = c("n", "p", "q", "x"), outputs = c(result = "data")),
-  "special.eval_gegenbauer" = list(arrays = c("n", "alpha", "x"), outputs = c(result = "data")),
-  "special.eval_laguerre" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_genlaguerre" = list(arrays = c("n", "alpha", "x"), outputs = c(result = "data")),
-  "special.eval_hermite" = list(arrays = c("n", "x"), outputs = c(result = "data")),
-  "special.eval_hermitenorm" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.bdtrik" = list(arrays = c("y", "n", "p", "where"), outputs = c(result = "data")),
+  "special.bdtrin" = list(arrays = c("k", "y", "p", "where"), outputs = c(result = "data")),
+  "special.btdtria" = list(arrays = c("p", "b", "x", "where"), outputs = c(result = "data")),
+  "special.btdtrib" = list(arrays = c("a", "p", "x", "where"), outputs = c(result = "data")),
+  "special.fdtridfd" = list(arrays = c("dfn", "p", "x", "where"), outputs = c(result = "data")),
+  "special.nbdtrik" = list(arrays = c("y", "n", "p", "where"), outputs = c(result = "data")),
+  "special.nbdtrin" = list(arrays = c("k", "y", "p", "where"), outputs = c(result = "data")),
+  "special.stdtridf" = list(arrays = c("p", "t", "where"), outputs = c(result = "data")),
+  "special.gdtrib" = list(arrays = c("a", "p", "x", "where"), outputs = c(result = "data")),
+  "special.pdtrik" = list(arrays = c("p", "m", "where"), outputs = c(result = "data")),
+  "special.chdtriv" = list(arrays = c("p", "x", "where"), outputs = c(result = "data")),
+  "special.chndtr" = list(arrays = c("x", "df", "nc", "where"), outputs = c(result = "data")),
+  "special.chndtrix" = list(arrays = c("p", "df", "nc", "where"), outputs = c(result = "data")),
+  "special.chndtridf" = list(arrays = c("x", "p", "nc", "where"), outputs = c(result = "data")),
+  "special.chndtrinc" = list(arrays = c("x", "df", "p", "where"), outputs = c(result = "data")),
+  "special.nctdtr" = list(arrays = c("df", "nc", "t", "where"), outputs = c(result = "data")),
+  "special.nctdtrit" = list(arrays = c("df", "nc", "p", "where"), outputs = c(result = "data")),
+  "special.nctdtridf" = list(arrays = c("p", "nc", "t", "where"), outputs = c(result = "data")),
+  "special.nctdtrinc" = list(arrays = c("df", "p", "t", "where"), outputs = c(result = "data")),
+  "special.ncfdtr" = list(arrays = c("dfn", "dfd", "nc", "f", "where"), outputs = c(result = "data")),
+  "special.ncfdtri" = list(arrays = c("dfn", "dfd", "nc", "p", "where"), outputs = c(result = "data")),
+  "special.ncfdtridfn" = list(arrays = c("p", "dfd", "nc", "f", "where"), outputs = c(result = "data")),
+  "special.ncfdtridfd" = list(arrays = c("dfn", "p", "nc", "f", "where"), outputs = c(result = "data")),
+  "special.ncfdtrinc" = list(arrays = c("dfn", "dfd", "p", "f", "where"), outputs = c(result = "data")),
+  "special.nrdtrimn" = list(arrays = c("p", "std", "x", "where"), outputs = c(result = "data")),
+  "special.nrdtrisd" = list(arrays = c("mn", "p", "x", "where"), outputs = c(result = "data")),
+  "special.ndtri_exp" = list(arrays = c("y", "where"), outputs = c(result = "data")),
+  "special.gdtria" = list(arrays = c("p", "b", "x", "where"), outputs = c(result = "data")),
+  "special.gdtrix" = list(arrays = c("a", "b", "p", "where"), outputs = c(result = "data")),
+  "special.wright_bessel" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.log_wright_bessel" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.eval_legendre" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_sh_legendre" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_chebyt" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_chebyc" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_sh_chebyt" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_chebyu" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_chebys" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_sh_chebyu" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_jacobi" = list(arrays = c("n", "alpha", "beta", "x", "where"), outputs = c(result = "data")),
+  "special.eval_sh_jacobi" = list(arrays = c("n", "p", "q", "x", "where"), outputs = c(result = "data")),
+  "special.eval_gegenbauer" = list(arrays = c("n", "alpha", "x", "where"), outputs = c(result = "data")),
+  "special.eval_laguerre" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_genlaguerre" = list(arrays = c("n", "alpha", "x", "where"), outputs = c(result = "data")),
+  "special.eval_hermite" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
+  "special.eval_hermitenorm" = list(arrays = c("n", "x", "where"), outputs = c(result = "data")),
   "special.roots_jacobi" = list(arrays = c("n", "alpha", "beta"), outputs = c(x = "data", w = "data", mu = "data")),
   "special.roots_gegenbauer" = list(arrays = c("n", "alpha"), outputs = c(x = "data", w = "data", mu = "data")),
   "special.roots_genlaguerre" = list(arrays = c("n", "alpha"), outputs = c(x = "data", w = "data", mu = "data")),
@@ -10840,38 +10930,38 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.roots_chebyt" = list(arrays = c("n"), outputs = c(x = "data", w = "data", mu = "data")),
   "special.roots_chebyu" = list(arrays = c("n"), outputs = c(x = "data", w = "data", mu = "data")),
   "special.roots_legendre" = list(arrays = c(), outputs = c(x = "data", w = "data", mu = "data")),
-  "special.betainc" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.betaincc" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.betaincinv" = list(arrays = c("a", "b", "y"), outputs = c(result = "data")),
-  "special.betainccinv" = list(arrays = c("a", "b", "y"), outputs = c(result = "data")),
-  "special.gammainc" = list(arrays = c("a", "x"), outputs = c(result = "data")),
-  "special.gammaincc" = list(arrays = c("a", "x"), outputs = c(result = "data")),
-  "special.gammaincinv" = list(arrays = c("a", "y"), outputs = c(result = "data")),
-  "special.gammainccinv" = list(arrays = c("a", "y"), outputs = c(result = "data")),
-  "special.stdtr" = list(arrays = c("df", "t"), outputs = c(result = "data")),
-  "special.stdtrit" = list(arrays = c("df", "p"), outputs = c(result = "data")),
-  "special.chdtr" = list(arrays = c("v", "x"), outputs = c(result = "data")),
-  "special.chdtrc" = list(arrays = c("v", "x"), outputs = c(result = "data")),
-  "special.chdtri" = list(arrays = c("v", "p"), outputs = c(result = "data")),
-  "special.fdtr" = list(arrays = c("dfn", "dfd", "x"), outputs = c(result = "data")),
-  "special.fdtrc" = list(arrays = c("dfn", "dfd", "x"), outputs = c(result = "data")),
-  "special.fdtri" = list(arrays = c("dfn", "dfd", "p"), outputs = c(result = "data")),
-  "special.gdtr" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
-  "special.gdtrc" = list(arrays = c("a", "b", "x"), outputs = c(result = "data")),
+  "special.betainc" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.betaincc" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.betaincinv" = list(arrays = c("a", "b", "y", "where"), outputs = c(result = "data")),
+  "special.betainccinv" = list(arrays = c("a", "b", "y", "where"), outputs = c(result = "data")),
+  "special.gammainc" = list(arrays = c("a", "x", "where"), outputs = c(result = "data")),
+  "special.gammaincc" = list(arrays = c("a", "x", "where"), outputs = c(result = "data")),
+  "special.gammaincinv" = list(arrays = c("a", "y", "where"), outputs = c(result = "data")),
+  "special.gammainccinv" = list(arrays = c("a", "y", "where"), outputs = c(result = "data")),
+  "special.stdtr" = list(arrays = c("df", "t", "where"), outputs = c(result = "data")),
+  "special.stdtrit" = list(arrays = c("df", "p", "where"), outputs = c(result = "data")),
+  "special.chdtr" = list(arrays = c("v", "x", "where"), outputs = c(result = "data")),
+  "special.chdtrc" = list(arrays = c("v", "x", "where"), outputs = c(result = "data")),
+  "special.chdtri" = list(arrays = c("v", "p", "where"), outputs = c(result = "data")),
+  "special.fdtr" = list(arrays = c("dfn", "dfd", "x", "where"), outputs = c(result = "data")),
+  "special.fdtrc" = list(arrays = c("dfn", "dfd", "x", "where"), outputs = c(result = "data")),
+  "special.fdtri" = list(arrays = c("dfn", "dfd", "p", "where"), outputs = c(result = "data")),
+  "special.gdtr" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
+  "special.gdtrc" = list(arrays = c("a", "b", "x", "where"), outputs = c(result = "data")),
   "special.stirling2" = list(arrays = c("N", "K"), outputs = c(result = "data")),
-  "special.mathieu_a" = list(arrays = c("m", "q"), outputs = c(result = "data")),
-  "special.mathieu_b" = list(arrays = c("m", "q"), outputs = c(result = "data")),
-  "special.mathieu_cem" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.mathieu_sem" = list(arrays = c("m", "q", "x"), outputs = c(y = "data", yp = "data")),
-  "special.pro_cv" = list(arrays = c("m", "n", "c"), outputs = c(result = "data")),
-  "special.obl_cv" = list(arrays = c("m", "n", "c"), outputs = c(result = "data")),
-  "special.pro_ang1" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_ang1" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.pro_rad1" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.obl_rad1" = list(arrays = c("m", "n", "c", "x"), outputs = c(s = "data", sp = "data")),
-  "special.pbdv" = list(arrays = c("v", "x"), outputs = c(d = "data", dp = "data")),
-  "special.pbvv" = list(arrays = c("v", "x"), outputs = c(pv = "data", pvp = "data")),
-  "special.pbwa" = list(arrays = c("a", "x"), outputs = c(w = "data", wp = "data")),
+  "special.mathieu_a" = list(arrays = c("m", "q", "where"), outputs = c(result = "data")),
+  "special.mathieu_b" = list(arrays = c("m", "q", "where"), outputs = c(result = "data")),
+  "special.mathieu_cem" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.mathieu_sem" = list(arrays = c("m", "q", "x", "where"), outputs = c(y = "data", yp = "data")),
+  "special.pro_cv" = list(arrays = c("m", "n", "c", "where"), outputs = c(result = "data")),
+  "special.obl_cv" = list(arrays = c("m", "n", "c", "where"), outputs = c(result = "data")),
+  "special.pro_ang1" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_ang1" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.pro_rad1" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.obl_rad1" = list(arrays = c("m", "n", "c", "x", "where"), outputs = c(s = "data", sp = "data")),
+  "special.pbdv" = list(arrays = c("v", "x", "where"), outputs = c(d = "data", dp = "data")),
+  "special.pbvv" = list(arrays = c("v", "x", "where"), outputs = c(pv = "data", pvp = "data")),
+  "special.pbwa" = list(arrays = c("a", "x", "where"), outputs = c(w = "data", wp = "data")),
   "stats.mannwhitneyu" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
   "stats.ranksums" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data")),
   "stats.wilcoxon" = list(arrays = c("x", "y"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
@@ -11063,7 +11153,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.ecdf_confidence_interval" = list(arrays = c("probabilities", "sf", "n", "d"), outputs = c(low = "data", high = "data")),
   "stats.binned_statistic" = list(arrays = c("x", "values"), outputs = c(statistic = "data", bin_edges = "data", binnumber = "data")),
   "stats.binned_statistic_2d" = list(arrays = c("x", "y", "values", "bin_edges"), outputs = c(statistic = "data", x_edge = "data", y_edge = "data", binnumber = "data"), lists = c("bin_edges")),
-  "stats.binned_statistic_dd" = list(arrays = c("sample", "values", "bin_edges"), outputs = c(statistic = "data", bin_edges = "data", binnumber = "data"), lists = c("bin_edges"), nested = c("bin_edges")),
+  "stats.binned_statistic_dd" = list(arrays = c("sample", "values", "bin_edges", "binned_statistic_result"), outputs = c(statistic = "data", bin_edges = "data", binnumber = "data"), lists = c("bin_edges", "binned_statistic_result"), nested = c("bin_edges")),
   "stats.boltzmann.pmf" = list(arrays = c("k", "lambda_", "N", "loc"), outputs = c(result = "data")),
   "stats.boltzmann.logpmf" = list(arrays = c("k", "lambda_", "N", "loc"), outputs = c(result = "data")),
   "stats.boltzmann.cdf" = list(arrays = c("k", "lambda_", "N", "loc"), outputs = c(result = "data")),
@@ -14772,7 +14862,7 @@ cluster_hierarchy$from_mlab_linkage <- function(Z, ..., device = NULL) .ml_funct
 # A linkage matrix in MATLAB's form, as SciPy's scipy.cluster.hierarchy.to_mlab_linkage(Z): cluster numbers from 1, no sizes. Example: to_mlab_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is [[1, 2, 1], [3, 4, 2]].
 cluster_hierarchy$to_mlab_linkage <- function(Z, ..., device = NULL) .ml_function_call("cluster.hierarchy.to_mlab_linkage", list(Z = Z), list(device = device)[c(!missing(device))], list(...))
 
-# The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+# The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
 cluster_hierarchy$to_tree <- function(Z, rd = FALSE, ..., device = NULL) .ml_function_call("cluster.hierarchy.to_tree", list(Z = Z), list(rd = rd, device = device)[c(!missing(rd), !missing(device))], list(...))
 
 # The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
@@ -15228,13 +15318,13 @@ linalg$dequantize_int15 <- function(hi, lo, exponents, ..., device = NULL) .ml_f
 # Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
 linalg$matmul_int15 <- function(a, b, ..., device = NULL) .ml_function_call("linalg.matmul_int15", list(a = a, b = b), list(device = device)[c(!missing(device))], list(...))
 
-# Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+# Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]]. Positions count from 1 as R counts (answered: P); 0 and negative positions are refused.
 linalg$qr <- function(a, overwrite_a = FALSE, lwork = NULL, mode = "full", pivoting = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.qr", list(a = a), list(overwrite_a = overwrite_a, lwork = lwork, mode = mode, pivoting = pivoting, check_finite = check_finite, device = device)[c(!missing(overwrite_a), !missing(lwork), !missing(mode), !missing(pivoting), !missing(check_finite), !missing(device))], list(...))
 
-# Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+# Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 linalg$eigh <- function(a, b = NULL, ..., lower = TRUE, eigvals_only = FALSE, overwrite_a = FALSE, overwrite_b = FALSE, type = 1, check_finite = TRUE, subset_by_index = NULL, subset_by_value = NULL, driver = NULL, device = NULL) .ml_function_call("linalg.eigh", list(a = a, b = b), list(lower = lower, eigvals_only = eigvals_only, overwrite_a = overwrite_a, overwrite_b = overwrite_b, type = type, check_finite = check_finite, subset_by_index = subset_by_index, subset_by_value = subset_by_value, driver = driver, device = device)[c(!missing(lower), !missing(eigvals_only), !missing(overwrite_a), !missing(overwrite_b), !missing(type), !missing(check_finite), !missing(subset_by_index), !missing(subset_by_value), !missing(driver), !missing(device))], list(...))
 
-# The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+# The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 linalg$eigvalsh <- function(a, b = NULL, ..., lower = TRUE, overwrite_a = FALSE, overwrite_b = FALSE, type = 1, check_finite = TRUE, subset_by_index = NULL, subset_by_value = NULL, driver = NULL, device = NULL) .ml_function_call("linalg.eigvalsh", list(a = a, b = b), list(lower = lower, overwrite_a = overwrite_a, overwrite_b = overwrite_b, type = type, check_finite = check_finite, subset_by_index = subset_by_index, subset_by_value = subset_by_value, driver = driver, device = device)[c(!missing(lower), !missing(overwrite_a), !missing(overwrite_b), !missing(type), !missing(check_finite), !missing(subset_by_index), !missing(subset_by_value), !missing(driver), !missing(device))], list(...))
 
 # Compute the singular values of a matrix (scipy.linalg.svdvals), in descending order (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. a may be a stack (..., M, N): the values are (..., min(M, N)); an empty a gives an empty (..., 0) array, as SciPy's. Differences from SciPy: the values are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a of fewer than two dimensions or (with check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
@@ -15387,7 +15477,7 @@ linalg$ordqz <- function(A, B, sort = "lhp", output = "real", overwrite_a = FALS
 # Convert a real Schur form to a complex Schur form (scipy.linalg.rsf2csf): from T quasi-triangular and Z orthogonal, as linalg.schur returns them, an upper triangular T and a unitary Z of the same matrix, Z @ T @ Z^H. T and Z are (M, M), or stacks that broadcast. Each 2 by 2 block is made triangular by one unitary step, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are always complex64 (SciPy keeps a T without a 2 by 2 block real), and the phases of the vectors are this library's. Raises ValueError when Z or T is not square, when their shapes differ, or for an infinity or NaN. Example: rsf2csf([[1, 2], [0, 3]], [[1, 0], [0, 1]]) returns the same two matrices as complex64.
 linalg$rsf2csf <- function(T, Z, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.rsf2csf", list(T = T, Z = Z), list(check_finite = check_finite, device = device)[c(!missing(check_finite), !missing(device))], list(...))
 
-# Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+# Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]). Positions count from 1 as R counts (answered: P); 0 and negative positions are refused.
 linalg$qr_multiply <- function(a, c, mode = "right", pivoting = FALSE, conjugate = FALSE, overwrite_a = FALSE, overwrite_c = FALSE, ..., device = NULL) .ml_function_call("linalg.qr_multiply", list(a = a, c = c), list(mode = mode, pivoting = pivoting, conjugate = conjugate, overwrite_a = overwrite_a, overwrite_c = overwrite_c, device = device)[c(!missing(mode), !missing(pivoting), !missing(conjugate), !missing(overwrite_a), !missing(overwrite_c), !missing(device))], list(...))
 
 # RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
@@ -16066,43 +16156,43 @@ model_selection$permutation_test_score <- function(estimator, X, y, ..., groups 
 verification$model <- function(path, ..., inputs = NULL, expect = NULL, numeric_mode = NULL, device = NULL, no_sidecar = FALSE) .ml_function_call("verification.model", list(), list(path = path, inputs = inputs, expect = expect, numeric_mode = numeric_mode, device = device, no_sidecar = no_sidecar)[c(!missing(path), !missing(inputs), !missing(expect), !missing(numeric_mode), !missing(device), !missing(no_sidecar))], list(...))
 
 # Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-ndimage$zoom <- function(input, zoom, output = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., grid_mode = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.zoom", list(input = input), list(zoom = zoom, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, grid_mode = grid_mode, numeric_mode = numeric_mode, device = device)[c(!missing(zoom), !missing(output), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(grid_mode), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$zoom <- function(input, zoom, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., grid_mode = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.zoom", list(input = input), list(zoom = zoom, order = order, mode = mode, cval = cval, prefilter = prefilter, grid_mode = grid_mode, numeric_mode = numeric_mode, device = device)[c(!missing(zoom), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(grid_mode), !missing(numeric_mode), !missing(device))], list(...))
 
 # Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-ndimage$map_coordinates <- function(input, coordinates, output = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.map_coordinates", list(input = input, coordinates = coordinates), list(output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device)[c(!missing(output), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$map_coordinates <- function(input, coordinates, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.map_coordinates", list(input = input, coordinates = coordinates), list(order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device)[c(!missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(numeric_mode), !missing(device))], list(...))
 
 # The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-ndimage$spline_filter <- function(input, order = 3, output = NULL, mode = "mirror", ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.spline_filter", list(input = input), list(order = order, output = output, mode = mode, numeric_mode = numeric_mode, device = device)[c(!missing(order), !missing(output), !missing(mode), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$spline_filter <- function(input, order = 3, mode = "mirror", ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.spline_filter", list(input = input), list(order = order, mode = mode, numeric_mode = numeric_mode, device = device)[c(!missing(order), !missing(mode), !missing(numeric_mode), !missing(device))], list(...))
 
 # The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-ndimage$spline_filter1d <- function(input, order = 3, axis = -1, output = NULL, mode = "mirror", ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.spline_filter1d", list(input = input), list(order = order, axis = axis, output = output, mode = mode, numeric_mode = numeric_mode, device = device)[c(!missing(order), !missing(axis), !missing(output), !missing(mode), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$spline_filter1d <- function(input, order = 3, axis = -1, mode = "mirror", ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.spline_filter1d", list(input = input), list(order = order, axis = axis, mode = mode, numeric_mode = numeric_mode, device = device)[c(!missing(order), !missing(axis), !missing(mode), !missing(numeric_mode), !missing(device))], list(...))
 
 # Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-ndimage$affine_transform <- function(input, matrix, offset = 0.0, output_shape = NULL, output = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.affine_transform", list(input = input, matrix = matrix), list(offset = offset, output_shape = output_shape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device)[c(!missing(offset), !missing(output_shape), !missing(output), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$affine_transform <- function(input, matrix, offset = 0.0, output_shape = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.affine_transform", list(input = input, matrix = matrix), list(offset = offset, output_shape = output_shape, order = order, mode = mode, cval = cval, prefilter = prefilter, numeric_mode = numeric_mode, device = device)[c(!missing(offset), !missing(output_shape), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(numeric_mode), !missing(device))], list(...))
 
 # Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
-ndimage$binary_fill_holes <- function(input, structure = NULL, output = NULL, origin = 0, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_fill_holes", list(input = input, structure = structure), list(output = output, origin = origin, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(output), !missing(origin), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$binary_fill_holes <- function(input, structure = NULL, origin = 0, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_fill_holes", list(input = input, structure = structure), list(origin = origin, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(origin), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
 
 # Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
-ndimage$binary_erosion <- function(input, structure = NULL, iterations = 1, mask = NULL, output = NULL, border_value = 0, origin = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_erosion", list(input = input, structure = structure, mask = mask), list(iterations = iterations, output = output, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(output), !missing(border_value), !missing(origin), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$binary_erosion <- function(input, structure = NULL, iterations = 1, mask = NULL, border_value = 0, origin = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_erosion", list(input = input, structure = structure, mask = mask), list(iterations = iterations, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(border_value), !missing(origin), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
 
 # Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
-ndimage$binary_dilation <- function(input, structure = NULL, iterations = 1, mask = NULL, output = NULL, border_value = 0, origin = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_dilation", list(input = input, structure = structure, mask = mask), list(iterations = iterations, output = output, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(output), !missing(border_value), !missing(origin), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$binary_dilation <- function(input, structure = NULL, iterations = 1, mask = NULL, border_value = 0, origin = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_dilation", list(input = input, structure = structure, mask = mask), list(iterations = iterations, border_value = border_value, origin = origin, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(border_value), !missing(origin), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
 
 # Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
-ndimage$binary_opening <- function(input, structure = NULL, iterations = 1, output = NULL, origin = 0, mask = NULL, border_value = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_opening", list(input = input, structure = structure, mask = mask), list(iterations = iterations, output = output, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(output), !missing(origin), !missing(border_value), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$binary_opening <- function(input, structure = NULL, iterations = 1, origin = 0, mask = NULL, border_value = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_opening", list(input = input, structure = structure, mask = mask), list(iterations = iterations, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(origin), !missing(border_value), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
 
 # Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
-ndimage$binary_closing <- function(input, structure = NULL, iterations = 1, output = NULL, origin = 0, mask = NULL, border_value = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_closing", list(input = input, structure = structure, mask = mask), list(iterations = iterations, output = output, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(output), !missing(origin), !missing(border_value), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$binary_closing <- function(input, structure = NULL, iterations = 1, origin = 0, mask = NULL, border_value = 0, brute_force = FALSE, ..., axes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.binary_closing", list(input = input, structure = structure, mask = mask), list(iterations = iterations, origin = origin, border_value = border_value, brute_force = brute_force, axes = axes, numeric_mode = numeric_mode, device = device)[c(!missing(iterations), !missing(origin), !missing(border_value), !missing(brute_force), !missing(axes), !missing(numeric_mode), !missing(device))], list(...))
 
 # Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
-ndimage$label <- function(input, structure = NULL, output = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.label", list(input = input, structure = structure), list(output = output, numeric_mode = numeric_mode, device = device)[c(!missing(output), !missing(numeric_mode), !missing(device))], list(...))
+ndimage$label <- function(input, structure = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("ndimage.label", list(input = input, structure = structure), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
 
 # Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
-ndimage$binary_hit_or_miss <- function(input, structure1 = NULL, structure2 = NULL, output = NULL, origin1 = 0, origin2 = NULL, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.binary_hit_or_miss", list(input = input, structure1 = structure1, structure2 = structure2), list(output = output, origin1 = origin1, origin2 = origin2, axes = axes, device = device)[c(!missing(output), !missing(origin1), !missing(origin2), !missing(axes), !missing(device))], list(...))
+ndimage$binary_hit_or_miss <- function(input, structure1 = NULL, structure2 = NULL, origin1 = 0, origin2 = NULL, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.binary_hit_or_miss", list(input = input, structure1 = structure1, structure2 = structure2), list(origin1 = origin1, origin2 = origin2, axes = axes, device = device)[c(!missing(origin1), !missing(origin2), !missing(axes), !missing(device))], list(...))
 
 # Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
-ndimage$binary_propagation <- function(input, structure = NULL, mask = NULL, output = NULL, border_value = 0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.binary_propagation", list(input = input, structure = structure, mask = mask), list(output = output, border_value = border_value, origin = origin, axes = axes, device = device)[c(!missing(output), !missing(border_value), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$binary_propagation <- function(input, structure = NULL, mask = NULL, border_value = 0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.binary_propagation", list(input = input, structure = structure, mask = mask), list(border_value = border_value, origin = origin, axes = axes, device = device)[c(!missing(border_value), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # A binary structure for morphology (scipy.ndimage.generate_binary_structure): of the 3 x .. x 3 elements the ones at most connectivity steps along the axes from the centre. Example: generate_binary_structure(2, 1) is the cross [[F, T, F], [T, T, T], [F, T, F]].
 ndimage$generate_binary_structure <- function(rank, connectivity, ...) .ml_function_call("ndimage.generate_binary_structure", list(), list(rank = rank, connectivity = connectivity)[c(!missing(rank), !missing(connectivity))], list(...))
@@ -16129,118 +16219,118 @@ ndimage$geometric_transform <- function(input, mapping, output_shape = NULL, out
 ndimage$labeled_comprehension <- function(input, labels, index, func, out_dtype, default, pass_positions = NULL, ..., device = NULL) .ml_function_call("ndimage.labeled_comprehension", list(input = input), list(labels = labels, index = index, func = func, out_dtype = out_dtype, default = default, pass_positions = pass_positions, device = device)[c(!missing(labels), !missing(index), !missing(func), !missing(out_dtype), !missing(default), !missing(pass_positions), !missing(device))], list(...))
 
 # Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
-ndimage$distance_transform_edt <- function(input, sampling = NULL, return_distances = TRUE, return_indices = FALSE, distances = NULL, indices = NULL, ..., device = NULL) .ml_function_call("ndimage.distance_transform_edt", list(input = input), list(sampling = sampling, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device)[c(!missing(sampling), !missing(return_distances), !missing(return_indices), !missing(distances), !missing(indices), !missing(device))], list(...))
+ndimage$distance_transform_edt <- function(input, sampling = NULL, return_distances = TRUE, return_indices = FALSE, ..., device = NULL) .ml_function_call("ndimage.distance_transform_edt", list(input = input), list(sampling = sampling, return_distances = return_distances, return_indices = return_indices, device = device)[c(!missing(sampling), !missing(return_distances), !missing(return_indices), !missing(device))], list(...))
 
 # Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
-ndimage$distance_transform_cdt <- function(input, metric = "chessboard", return_distances = TRUE, return_indices = FALSE, distances = NULL, indices = NULL, ..., device = NULL) .ml_function_call("ndimage.distance_transform_cdt", list(input = input), list(metric = metric, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device)[c(!missing(metric), !missing(return_distances), !missing(return_indices), !missing(distances), !missing(indices), !missing(device))], list(...))
+ndimage$distance_transform_cdt <- function(input, metric = "chessboard", return_distances = TRUE, return_indices = FALSE, ..., device = NULL) .ml_function_call("ndimage.distance_transform_cdt", list(input = input), list(metric = metric, return_distances = return_distances, return_indices = return_indices, device = device)[c(!missing(metric), !missing(return_distances), !missing(return_indices), !missing(device))], list(...))
 
 # Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
-ndimage$distance_transform_bf <- function(input, metric = "euclidean", sampling = NULL, return_distances = TRUE, return_indices = FALSE, distances = NULL, indices = NULL, ..., device = NULL) .ml_function_call("ndimage.distance_transform_bf", list(input = input), list(metric = metric, sampling = sampling, return_distances = return_distances, return_indices = return_indices, distances = distances, indices = indices, device = device)[c(!missing(metric), !missing(sampling), !missing(return_distances), !missing(return_indices), !missing(distances), !missing(indices), !missing(device))], list(...))
+ndimage$distance_transform_bf <- function(input, metric = "euclidean", sampling = NULL, return_distances = TRUE, return_indices = FALSE, ..., device = NULL) .ml_function_call("ndimage.distance_transform_bf", list(input = input), list(metric = metric, sampling = sampling, return_distances = return_distances, return_indices = return_indices, device = device)[c(!missing(metric), !missing(sampling), !missing(return_distances), !missing(return_indices), !missing(device))], list(...))
 
 # Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
-ndimage$correlate1d <- function(input, weights, axis = -1, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.correlate1d", list(input = input, weights = weights), list(axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
+ndimage$correlate1d <- function(input, weights, axis = -1, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.correlate1d", list(input = input, weights = weights), list(axis = axis, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(axis), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
 
 # Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
-ndimage$convolve1d <- function(input, weights, axis = -1, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.convolve1d", list(input = input, weights = weights), list(axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
+ndimage$convolve1d <- function(input, weights, axis = -1, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.convolve1d", list(input = input, weights = weights), list(axis = axis, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(axis), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
 
 # Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
-ndimage$correlate <- function(input, weights, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.correlate", list(input = input, weights = weights), list(output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$correlate <- function(input, weights, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.correlate", list(input = input, weights = weights), list(mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
-ndimage$convolve <- function(input, weights, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.convolve", list(input = input, weights = weights), list(output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$convolve <- function(input, weights, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.convolve", list(input = input, weights = weights), list(mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
-ndimage$gaussian_filter1d <- function(input, sigma, axis = -1, order = 0, output = NULL, mode = "reflect", cval = 0.0, truncate = 4.0, ..., radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_filter1d", list(input = input), list(sigma = sigma, axis = axis, order = order, output = output, mode = mode, cval = cval, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(axis), !missing(order), !missing(output), !missing(mode), !missing(cval), !missing(truncate), !missing(radius), !missing(device))], list(...))
+ndimage$gaussian_filter1d <- function(input, sigma, axis = -1, order = 0, mode = "reflect", cval = 0.0, truncate = 4.0, ..., radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_filter1d", list(input = input), list(sigma = sigma, axis = axis, order = order, mode = mode, cval = cval, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(axis), !missing(order), !missing(mode), !missing(cval), !missing(truncate), !missing(radius), !missing(device))], list(...))
 
 # Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
-ndimage$gaussian_filter <- function(input, sigma, order = 0, output = NULL, mode = "reflect", cval = 0.0, truncate = 4.0, ..., radius = NULL, axes = NULL, device = NULL) .ml_function_call("ndimage.gaussian_filter", list(input = input), list(sigma = sigma, order = order, output = output, mode = mode, cval = cval, truncate = truncate, radius = radius, axes = axes, device = device)[c(!missing(sigma), !missing(order), !missing(output), !missing(mode), !missing(cval), !missing(truncate), !missing(radius), !missing(axes), !missing(device))], list(...))
+ndimage$gaussian_filter <- function(input, sigma, order = 0, mode = "reflect", cval = 0.0, truncate = 4.0, ..., radius = NULL, axes = NULL, device = NULL) .ml_function_call("ndimage.gaussian_filter", list(input = input), list(sigma = sigma, order = order, mode = mode, cval = cval, truncate = truncate, radius = radius, axes = axes, device = device)[c(!missing(sigma), !missing(order), !missing(mode), !missing(cval), !missing(truncate), !missing(radius), !missing(axes), !missing(device))], list(...))
 
 # Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
-ndimage$uniform_filter1d <- function(input, size, axis = -1, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.uniform_filter1d", list(input = input), list(size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
+ndimage$uniform_filter1d <- function(input, size, axis = -1, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.uniform_filter1d", list(input = input), list(size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
 
 # Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
-ndimage$uniform_filter <- function(input, size = 3, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.uniform_filter", list(input = input), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$uniform_filter <- function(input, size = 3, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.uniform_filter", list(input = input), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
-ndimage$prewitt <- function(input, axis = -1, output = NULL, mode = "reflect", cval = 0.0, ..., device = NULL) .ml_function_call("ndimage.prewitt", list(input = input), list(axis = axis, output = output, mode = mode, cval = cval, device = device)[c(!missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(device))], list(...))
+ndimage$prewitt <- function(input, axis = -1, mode = "reflect", cval = 0.0, ..., device = NULL) .ml_function_call("ndimage.prewitt", list(input = input), list(axis = axis, mode = mode, cval = cval, device = device)[c(!missing(axis), !missing(mode), !missing(cval), !missing(device))], list(...))
 
 # Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
-ndimage$sobel <- function(input, axis = -1, output = NULL, mode = "reflect", cval = 0.0, ..., device = NULL) .ml_function_call("ndimage.sobel", list(input = input), list(axis = axis, output = output, mode = mode, cval = cval, device = device)[c(!missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(device))], list(...))
+ndimage$sobel <- function(input, axis = -1, mode = "reflect", cval = 0.0, ..., device = NULL) .ml_function_call("ndimage.sobel", list(input = input), list(axis = axis, mode = mode, cval = cval, device = device)[c(!missing(axis), !missing(mode), !missing(cval), !missing(device))], list(...))
 
 # Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
-ndimage$laplace <- function(input, output = NULL, mode = "reflect", cval = 0.0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.laplace", list(input = input), list(output = output, mode = mode, cval = cval, axes = axes, device = device)[c(!missing(output), !missing(mode), !missing(cval), !missing(axes), !missing(device))], list(...))
+ndimage$laplace <- function(input, mode = "reflect", cval = 0.0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.laplace", list(input = input), list(mode = mode, cval = cval, axes = axes, device = device)[c(!missing(mode), !missing(cval), !missing(axes), !missing(device))], list(...))
 
 # Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
-ndimage$gaussian_laplace <- function(input, sigma, output = NULL, mode = "reflect", cval = 0.0, ..., axes = NULL, truncate = 4.0, radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_laplace", list(input = input), list(sigma = sigma, output = output, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(output), !missing(mode), !missing(cval), !missing(axes), !missing(truncate), !missing(radius), !missing(device))], list(...))
+ndimage$gaussian_laplace <- function(input, sigma, mode = "reflect", cval = 0.0, ..., axes = NULL, truncate = 4.0, radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_laplace", list(input = input), list(sigma = sigma, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(mode), !missing(cval), !missing(axes), !missing(truncate), !missing(radius), !missing(device))], list(...))
 
 # Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
-ndimage$generic_gradient_magnitude <- function(input, derivative, output = NULL, mode = "reflect", cval = 0.0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.generic_gradient_magnitude", list(input = input), list(derivative = derivative, output = output, mode = mode, cval = cval, axes = axes, device = device)[c(!missing(derivative), !missing(output), !missing(mode), !missing(cval), !missing(axes), !missing(device))], list(...))
+ndimage$generic_gradient_magnitude <- function(input, derivative, mode = "reflect", cval = 0.0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.generic_gradient_magnitude", list(input = input), list(derivative = derivative, mode = mode, cval = cval, axes = axes, device = device)[c(!missing(derivative), !missing(mode), !missing(cval), !missing(axes), !missing(device))], list(...))
 
 # Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
-ndimage$gaussian_gradient_magnitude <- function(input, sigma, output = NULL, mode = "reflect", cval = 0.0, ..., axes = NULL, truncate = 4.0, radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_gradient_magnitude", list(input = input), list(sigma = sigma, output = output, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(output), !missing(mode), !missing(cval), !missing(axes), !missing(truncate), !missing(radius), !missing(device))], list(...))
+ndimage$gaussian_gradient_magnitude <- function(input, sigma, mode = "reflect", cval = 0.0, ..., axes = NULL, truncate = 4.0, radius = NULL, device = NULL) .ml_function_call("ndimage.gaussian_gradient_magnitude", list(input = input), list(sigma = sigma, mode = mode, cval = cval, axes = axes, truncate = truncate, radius = radius, device = device)[c(!missing(sigma), !missing(mode), !missing(cval), !missing(axes), !missing(truncate), !missing(radius), !missing(device))], list(...))
 
 # Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
-ndimage$minimum_filter1d <- function(input, size, axis = -1, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.minimum_filter1d", list(input = input), list(size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
+ndimage$minimum_filter1d <- function(input, size, axis = -1, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.minimum_filter1d", list(input = input), list(size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
 
 # Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
-ndimage$maximum_filter1d <- function(input, size, axis = -1, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.maximum_filter1d", list(input = input), list(size = size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
+ndimage$maximum_filter1d <- function(input, size, axis = -1, mode = "reflect", cval = 0.0, origin = 0, ..., device = NULL) .ml_function_call("ndimage.maximum_filter1d", list(input = input), list(size = size, axis = axis, mode = mode, cval = cval, origin = origin, device = device)[c(!missing(size), !missing(axis), !missing(mode), !missing(cval), !missing(origin), !missing(device))], list(...))
 
 # Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
-ndimage$minimum_filter <- function(input, size = NULL, footprint = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.minimum_filter", list(input = input, footprint = footprint), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$minimum_filter <- function(input, size = NULL, footprint = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.minimum_filter", list(input = input, footprint = footprint), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
-ndimage$maximum_filter <- function(input, size = NULL, footprint = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.maximum_filter", list(input = input, footprint = footprint), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$maximum_filter <- function(input, size = NULL, footprint = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.maximum_filter", list(input = input, footprint = footprint), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
-ndimage$rank_filter <- function(input, rank, size = NULL, footprint = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.rank_filter", list(input = input, footprint = footprint), list(rank = rank, size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(rank), !missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$rank_filter <- function(input, rank, size = NULL, footprint = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.rank_filter", list(input = input, footprint = footprint), list(rank = rank, size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(rank), !missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
-ndimage$median_filter <- function(input, size = NULL, footprint = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.median_filter", list(input = input, footprint = footprint), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$median_filter <- function(input, size = NULL, footprint = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.median_filter", list(input = input, footprint = footprint), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
-ndimage$percentile_filter <- function(input, percentile, size = NULL, footprint = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.percentile_filter", list(input = input, footprint = footprint), list(percentile = percentile, size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(percentile), !missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$percentile_filter <- function(input, percentile, size = NULL, footprint = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.percentile_filter", list(input = input, footprint = footprint), list(percentile = percentile, size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(percentile), !missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
-ndimage$grey_erosion <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_erosion", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$grey_erosion <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_erosion", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
-ndimage$grey_dilation <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_dilation", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$grey_dilation <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_dilation", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
-ndimage$grey_opening <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_opening", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$grey_opening <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_opening", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
-ndimage$grey_closing <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_closing", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$grey_closing <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.grey_closing", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
-ndimage$morphological_gradient <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.morphological_gradient", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$morphological_gradient <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.morphological_gradient", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
-ndimage$morphological_laplace <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.morphological_laplace", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$morphological_laplace <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.morphological_laplace", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
-ndimage$white_tophat <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.white_tophat", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$white_tophat <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.white_tophat", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
-ndimage$black_tophat <- function(input, size = NULL, footprint = NULL, structure = NULL, output = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.black_tophat", list(input = input, footprint = footprint, structure = structure), list(size = size, output = output, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(output), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
+ndimage$black_tophat <- function(input, size = NULL, footprint = NULL, structure = NULL, mode = "reflect", cval = 0.0, origin = 0, ..., axes = NULL, device = NULL) .ml_function_call("ndimage.black_tophat", list(input = input, footprint = footprint, structure = structure), list(size = size, mode = mode, cval = cval, origin = origin, axes = axes, device = device)[c(!missing(size), !missing(mode), !missing(cval), !missing(origin), !missing(axes), !missing(device))], list(...))
 
 # Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.
-ndimage$fourier_gaussian <- function(input, sigma, n = -1, axis = -1, output = NULL, ..., device = NULL) .ml_function_call("ndimage.fourier_gaussian", list(input = input), list(sigma = sigma, n = n, axis = axis, output = output, device = device)[c(!missing(sigma), !missing(n), !missing(axis), !missing(output), !missing(device))], list(...))
+ndimage$fourier_gaussian <- function(input, sigma, n = -1, axis = -1, ..., device = NULL) .ml_function_call("ndimage.fourier_gaussian", list(input = input), list(sigma = sigma, n = n, axis = axis, device = device)[c(!missing(sigma), !missing(n), !missing(axis), !missing(device))], list(...))
 
 # Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).
-ndimage$fourier_uniform <- function(input, size, n = -1, axis = -1, output = NULL, ..., device = NULL) .ml_function_call("ndimage.fourier_uniform", list(input = input), list(size = size, n = n, axis = axis, output = output, device = device)[c(!missing(size), !missing(n), !missing(axis), !missing(output), !missing(device))], list(...))
+ndimage$fourier_uniform <- function(input, size, n = -1, axis = -1, ..., device = NULL) .ml_function_call("ndimage.fourier_uniform", list(input = input), list(size = size, n = n, axis = axis, device = device)[c(!missing(size), !missing(n), !missing(axis), !missing(device))], list(...))
 
 # Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
-ndimage$fourier_ellipsoid <- function(input, size, n = -1, axis = -1, output = NULL, ..., device = NULL) .ml_function_call("ndimage.fourier_ellipsoid", list(input = input), list(size = size, n = n, axis = axis, output = output, device = device)[c(!missing(size), !missing(n), !missing(axis), !missing(output), !missing(device))], list(...))
+ndimage$fourier_ellipsoid <- function(input, size, n = -1, axis = -1, ..., device = NULL) .ml_function_call("ndimage.fourier_ellipsoid", list(input = input), list(size = size, n = n, axis = axis, device = device)[c(!missing(size), !missing(n), !missing(axis), !missing(device))], list(...))
 
 # Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.
-ndimage$fourier_shift <- function(input, shift, n = -1, axis = -1, output = NULL, ..., device = NULL) .ml_function_call("ndimage.fourier_shift", list(input = input), list(shift = shift, n = n, axis = axis, output = output, device = device)[c(!missing(shift), !missing(n), !missing(axis), !missing(output), !missing(device))], list(...))
+ndimage$fourier_shift <- function(input, shift, n = -1, axis = -1, ..., device = NULL) .ml_function_call("ndimage.fourier_shift", list(input = input), list(shift = shift, n = n, axis = axis, device = device)[c(!missing(shift), !missing(n), !missing(axis), !missing(device))], list(...))
 
 # Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
-ndimage$shift <- function(input, shift, output = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., device = NULL) .ml_function_call("ndimage.shift", list(input = input), list(shift = shift, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device)[c(!missing(shift), !missing(output), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(device))], list(...))
+ndimage$shift <- function(input, shift, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., device = NULL) .ml_function_call("ndimage.shift", list(input = input), list(shift = shift, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device)[c(!missing(shift), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(device))], list(...))
 
 # Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
-ndimage$rotate <- function(input, angle, axes = c(1.0, 0.0), reshape = TRUE, output = NULL, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., device = NULL) .ml_function_call("ndimage.rotate", list(input = input), list(angle = angle, axes = axes, reshape = reshape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device)[c(!missing(angle), !missing(axes), !missing(reshape), !missing(output), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(device))], list(...))
+ndimage$rotate <- function(input, angle, axes = c(1.0, 0.0), reshape = TRUE, order = 3, mode = "constant", cval = 0.0, prefilter = TRUE, ..., device = NULL) .ml_function_call("ndimage.rotate", list(input = input), list(angle = angle, axes = axes, reshape = reshape, order = order, mode = mode, cval = cval, prefilter = prefilter, device = device)[c(!missing(angle), !missing(axes), !missing(reshape), !missing(order), !missing(mode), !missing(cval), !missing(prefilter), !missing(device))], list(...))
 
 # Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].
 ndimage$sum_labels <- function(input, labels = NULL, index = NULL, ..., device = NULL) .ml_function_call("ndimage.sum_labels", list(input = input, labels = labels), list(index = index, device = device)[c(!missing(index), !missing(device))], list(...))
@@ -16285,7 +16375,7 @@ ndimage$find_objects <- function(input, max_label = 0, ..., device = NULL) .ml_f
 ndimage$value_indices <- function(arr, ..., ignore_value = NULL, device = NULL) .ml_function_call("ndimage.value_indices", list(arr = arr), list(ignore_value = ignore_value, device = device)[c(!missing(ignore_value), !missing(device))], list(...))
 
 # Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
-ndimage$watershed_ift <- function(input, markers, structure = NULL, output = NULL, ..., device = NULL) .ml_function_call("ndimage.watershed_ift", list(input = input, markers = markers, structure = structure), list(output = output, device = device)[c(!missing(output), !missing(device))], list(...))
+ndimage$watershed_ift <- function(input, markers, structure = NULL, ..., device = NULL) .ml_function_call("ndimage.watershed_ift", list(input = input, markers = markers, structure = structure), list(device = device)[c(!missing(device))], list(...))
 
 # The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
 neighbors$kneighbors_graph <- function(X, n_neighbors, ..., mode = "connectivity", metric = "minkowski", p = 2.0, metric_params = NULL, include_self = FALSE, n_jobs = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("neighbors.kneighbors_graph", list(X = X), list(n_neighbors = n_neighbors, mode = mode, metric = metric, p = p, metric_params = metric_params, include_self = include_self, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(n_neighbors), !missing(mode), !missing(metric), !missing(p), !missing(metric_params), !missing(include_self), !missing(n_jobs), !missing(numeric_mode), !missing(device))], list(...))
@@ -17594,10 +17684,10 @@ sparse_linalg$funm_multiply_krylov <- function(f, A, b, ..., assume_a = "general
 # Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
 sparse_linalg$spsolve <- function(A, b, permc_spec = NULL, use_umfpack = TRUE, ..., device = NULL) .ml_function_call("sparse.linalg.spsolve", list(A = A, b = b), list(permc_spec = permc_spec, use_umfpack = use_umfpack, device = device)[c(!missing(permc_spec), !missing(use_umfpack), !missing(device))], list(...))
 
-# Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+# Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
 sparse_linalg$splu <- function(A, permc_spec = NULL, diag_pivot_thresh = NULL, relax = NULL, panel_size = NULL, options = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.splu", list(A = A), list(permc_spec = permc_spec, diag_pivot_thresh = diag_pivot_thresh, relax = relax, panel_size = panel_size, options = options, device = device)[c(!missing(permc_spec), !missing(diag_pivot_thresh), !missing(relax), !missing(panel_size), !missing(options), !missing(device))], list(...))
 
-# Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+# Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
 sparse_linalg$spilu <- function(A, drop_tol = NULL, fill_factor = NULL, drop_rule = NULL, permc_spec = NULL, diag_pivot_thresh = NULL, relax = NULL, panel_size = NULL, options = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.spilu", list(A = A), list(drop_tol = drop_tol, fill_factor = fill_factor, drop_rule = drop_rule, permc_spec = permc_spec, diag_pivot_thresh = diag_pivot_thresh, relax = relax, panel_size = panel_size, options = options, device = device)[c(!missing(drop_tol), !missing(fill_factor), !missing(drop_rule), !missing(permc_spec), !missing(diag_pivot_thresh), !missing(relax), !missing(panel_size), !missing(options), !missing(device))], list(...))
 
 # Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).
@@ -17672,22 +17762,22 @@ sparse_linalg$cgs <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, ma
 # Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
 sparse_linalg$tfqmr <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, show = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.tfqmr", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, show = show, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(show), !missing(preconditioner), !missing(device))], list(...))
 
-# Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-sparse_linalg$qmr <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M1 = NULL, M2 = NULL, callback = NULL, device = NULL) .ml_function_call("sparse.linalg.qmr", list(A = A, b = b, x0 = x0), list(rtol = rtol, atol = atol, maxiter = maxiter, M1 = M1, M2 = M2, callback = callback, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(M1), !missing(M2), !missing(callback), !missing(device))], list(...))
+# Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+sparse_linalg$qmr <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M1 = NULL, M2 = NULL, callback = NULL, device = NULL) .ml_function_call("sparse.linalg.qmr", list(A = A, b = b, x0 = x0, M1 = M1, M2 = M2), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(device))], list(...))
 
-# Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-sparse_linalg$lgmres <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, inner_m = 30, outer_k = 3, outer_v = NULL, store_outer_Av = TRUE, prepend_outer_v = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.lgmres", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, inner_m = inner_m, outer_k = outer_k, outer_v = outer_v, store_outer_Av = store_outer_Av, prepend_outer_v = prepend_outer_v, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(inner_m), !missing(outer_k), !missing(outer_v), !missing(store_outer_Av), !missing(prepend_outer_v), !missing(preconditioner), !missing(device))], list(...))
+# Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+sparse_linalg$lgmres <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, inner_m = 30, outer_k = 3, outer_v = NULL, store_outer_Av = TRUE, prepend_outer_v = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.lgmres", list(A = A, b = b, x0 = x0, M = M, outer_v = outer_v), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, inner_m = inner_m, outer_k = outer_k, store_outer_Av = store_outer_Av, prepend_outer_v = prepend_outer_v, preconditioner = preconditioner, device = device, return_vectors = return_vectors)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(inner_m), !missing(outer_k), !missing(store_outer_Av), !missing(prepend_outer_v), !missing(preconditioner), !missing(device), !missing(return_vectors))], list(...))
 
-# Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-sparse_linalg$gcrotmk <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, m = 20, k = NULL, CU = NULL, discard_C = FALSE, truncate = "oldest", preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.gcrotmk", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, m = m, k = k, CU = CU, discard_C = discard_C, truncate = truncate, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(m), !missing(k), !missing(CU), !missing(discard_C), !missing(truncate), !missing(preconditioner), !missing(device))], list(...))
+# Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+sparse_linalg$gcrotmk <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, m = 20, k = NULL, CU = NULL, discard_C = FALSE, truncate = "oldest", preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.gcrotmk", list(A = A, b = b, x0 = x0, M = M, CU = CU), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, m = m, k = k, discard_C = discard_C, truncate = truncate, preconditioner = preconditioner, device = device, return_vectors = return_vectors)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(m), !missing(k), !missing(discard_C), !missing(truncate), !missing(preconditioner), !missing(device), !missing(return_vectors))], list(...))
 
-# Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
-sparse_linalg$eigsh <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, mode = "normal", rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigsh", list(A = A, v0 = v0), list(k = k, M = M, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, mode = mode, rng = rng, device = device)[c(!missing(k), !missing(M), !missing(sigma), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(Minv), !missing(OPinv), !missing(mode), !missing(rng), !missing(device))], list(...))
+# Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+sparse_linalg$eigsh <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, mode = "normal", rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigsh", list(A = A, M = M, v0 = v0, Minv = Minv, OPinv = OPinv), list(k = k, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, mode = mode, rng = rng, device = device)[c(!missing(k), !missing(sigma), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(mode), !missing(rng), !missing(device))], list(...))
 
-# Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
-sparse_linalg$eigs <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, OPpart = NULL, rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigs", list(A = A, M = M, v0 = v0), list(k = k, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, OPpart = OPpart, rng = rng, device = device)[c(!missing(k), !missing(sigma), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(Minv), !missing(OPinv), !missing(OPpart), !missing(rng), !missing(device))], list(...))
+# Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+sparse_linalg$eigs <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, OPpart = NULL, rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigs", list(A = A, Minv = Minv, OPinv = OPinv, sigma = sigma, M = M, v0 = v0), list(k = k, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, OPpart = OPpart, rng = rng, device = device)[c(!missing(k), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(OPpart), !missing(rng), !missing(device))], list(...))
 
-# Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+# Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
 sparse_linalg$svds <- function(A, k = 6, ncv = NULL, tol = 0, which = "LM", v0 = NULL, maxiter = NULL, return_singular_vectors = TRUE, solver = "arpack", rng = NULL, options = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.svds", list(A = A, v0 = v0), list(k = k, ncv = ncv, tol = tol, which = which, maxiter = maxiter, return_singular_vectors = return_singular_vectors, solver = solver, rng = rng, options = options, device = device)[c(!missing(k), !missing(ncv), !missing(tol), !missing(which), !missing(maxiter), !missing(return_singular_vectors), !missing(solver), !missing(rng), !missing(options), !missing(device))], list(...))
 
 # Distance between each pair of the two collections of inputs (scipy.spatial.distance.cdist): an mA x mB float32 matrix whose (i, j) entry is the distance between row i of XA and row j of XB under `metric`. The metrics are SciPy's, with SciPy's names and aliases (case-insensitive): braycurtis, canberra, chebyshev, cityblock, correlation, cosine, dice, euclidean, hamming (matching), jaccard, jensenshannon, mahalanobis, minkowski, rogerstanimoto, russellrao, seuclidean, sokalsneath, sqeuclidean, yule. Keyword arguments are the metrics' own: p (minkowski; p = inf is the chebyshev limit), w (weights, for the metrics that take them), V (seuclidean's variances; by default the variance of each column over the rows of XA and XB, ddof 1) and VI (mahalanobis' inverse covariance; by default that of the rows of XA and XB, which then need more rows than columns). Undefined cases follow SciPy: a zero row under cosine or a constant row under correlation gives NaN. Example: cdist([[0, 0], [0, 1]], [[1, 1]]) is [[1.4142135], [1.0]]. Results are float32 (SciPy's are float64); out, when given, is a float64 array the values are written into.
@@ -17844,58 +17934,58 @@ spatial_distance$sokalsneath <- function(u, v, w = NULL, ..., device = NULL) .ml
 spatial_distance$yule <- function(u, v, w = NULL, ..., device = NULL) .ml_function_call("spatial.distance.yule", list(u = u, v = v, w = w), list(device = device)[c(!missing(device))], list(...))
 
 # The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
-special$erf <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erf", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erf <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erf", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
-special$erfc <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfc", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erfc <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erfc", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
-special$ndtr <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtr", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ndtr <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ndtr", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
-special$ndtri <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ndtri <- function(y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri", list(y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13; between 1/2 and 5/2 the power series of 1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
-special$gammaln <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaln", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammaln <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammaln", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14; the Taylor series beside its zeros 1.4616 and -0.5041, where the small values keep their digits). Example: digamma(1.0) is -0.5772156649015329.
-special$digamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.digamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$digamma <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.digamma", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
-special$psi <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.psi", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$psi <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.psi", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
-special$expit <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expit", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$expit <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.expit", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
-special$logit <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.logit", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$logit <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.logit", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
-special$log_expit <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_expit", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$log_expit <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.log_expit", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
-special$log1p <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log1p", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$log1p <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.log1p", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
-special$expm1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expm1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$expm1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.expm1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
-special$xlogy <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.xlogy", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$xlogy <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.xlogy", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
-special$xlog1py <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.xlog1py", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$xlog1py <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.xlog1py", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
-special$entr <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.entr", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$entr <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.entr", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].
-special$rel_entr <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.rel_entr", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$rel_entr <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.rel_entr", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
-special$softplus <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.softplus", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$softplus <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.softplus", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
-special$i0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$i0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.i0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Riemann zeta function zeta(x) = sum over k >= 1 of k^-x, or with q the Hurwitz zeta function zeta(x, q) = sum over k >= 0 of (k + q)^-x, element by element over the broadcast arguments (scipy.special.zeta). Without q: +inf at x = 1, -1/2 at 0, 0 at the negative even integers, 1 at +inf; below 0 the functional equation. With q: x must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value for a whole-number x (NaN for another x). NaN gives NaN. A complex x, without q, gives the Riemann zeta function's complex value; its error grows like |Im x| log |Im x| units in the last place, and above |Im x| = 10^12 the answer between Re x = -19 and 20 is NaN. Of a real x, computed by Euler-Maclaurin summation with a number of terms fixed by the arguments: float64 to a few units in the last place for x > 1 and q > 0 (the error grows like |x log|x|| units below 0, where the gamma function enters); a float32 array gives float32 results from the same algorithm in float32 (a few float32 units in the last place for x > 1; about 2e-6 relative below 0). Example: zeta(2.0) is 1.6449340668482264 (pi^2 / 6) and zeta(4.0) is 1.082323233711138 (pi^4 / 90).
 special$zeta <- function(x, q = NULL, ..., device = NULL) .ml_function_call("special.zeta", list(x = x, q = q), list(device = device)[c(!missing(device))], list(...))
@@ -17916,16 +18006,16 @@ special$ivp <- function(v, z, n = 1, ..., device = NULL) .ml_function_call("spec
 special$kvp <- function(v, z, n = 1, ..., device = NULL) .ml_function_call("special.kvp", list(v = v, z = z), list(n = n, device = device)[c(!missing(n), !missing(device))], list(...))
 
 # The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
-special$hankel1 <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hankel1", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hankel1 <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hankel1", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
-special$hankel1e <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hankel1e", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hankel1e <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hankel1e", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
-special$hankel2 <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hankel2", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hankel2 <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hankel2", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
-special$hankel2e <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hankel2e", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hankel2e <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hankel2e", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).
 special$h1vp <- function(v, z, n = 1, ..., device = NULL) .ml_function_call("special.h1vp", list(v = v, z = z), list(n = n, device = device)[c(!missing(n), !missing(device))], list(...))
@@ -17946,16 +18036,16 @@ special$spherical_in <- function(n, z, derivative = FALSE, ..., device = NULL) .
 special$spherical_kn <- function(n, z, derivative = FALSE, ..., device = NULL) .ml_function_call("special.spherical_kn", list(n = n, z = z), list(derivative = derivative, device = device)[c(!missing(derivative), !missing(device))], list(...))
 
 # The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
-special$airy <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.airy", list(z = z), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$airy <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.airy", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
-special$airye <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.airye", list(z = z), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$airye <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.airye", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.
-special$struve <- function(v, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.struve", list(v = v, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$struve <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.struve", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.
-special$modstruve <- function(v, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.modstruve", list(v = v, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$modstruve <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.modstruve", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
 special$jn_zeros <- function(n, nt, ..., device = NULL) .ml_function_call("special.jn_zeros", list(n = n, nt = nt), list(device = device)[c(!missing(device))], list(...))
@@ -17988,64 +18078,64 @@ special$ai_zeros <- function(nt, ..., device = NULL) .ml_function_call("special.
 special$bi_zeros <- function(nt, ..., device = NULL) .ml_function_call("special.bi_zeros", list(nt = nt), list(device = device)[c(!missing(device))], list(...))
 
 # The binomial distribution function, the sum of the probabilities of 0 to floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtr), through the incomplete beta function. NaN for k < 0, n < floor(k) and p outside [0, 1]. Example: bdtr(1, 3, 0.5) is 0.5.
-special$bdtr <- function(k, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bdtr", list(k = k, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bdtr <- function(k, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bdtr", list(k = k, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The binomial survival function, the probability of more than floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtrc); a small one keeps its digits. 1 for k < 0. Example: bdtrc(1, 3, 0.5) is 0.5.
-special$bdtrc <- function(k, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrc", list(k = k, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bdtrc <- function(k, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrc", list(k = k, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtri). Example: bdtri(0, 2, 0.25) is 0.5.
-special$bdtri <- function(k, n, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bdtri", list(k = k, n = n, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bdtri <- function(k, n, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bdtri", list(k = k, n = n, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The negative binomial distribution function, the probability of at most floor(k) failures before the n-th success of probability p, element by element over the broadcast arguments (scipy.special.nbdtr). Example: nbdtr(1, 2, 0.5) is 0.5.
-special$nbdtr <- function(k, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtr", list(k = k, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nbdtr <- function(k, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtr", list(k = k, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a small value, element by element over the broadcast arguments (scipy.special.nbdtrc). Example: nbdtrc(1, 2, 0.5) is 0.5.
-special$nbdtrc <- function(k, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrc", list(k = k, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nbdtrc <- function(k, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrc", list(k = k, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtri). Example: nbdtri(0, 2, 0.25) is 0.5.
-special$nbdtri <- function(k, n, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtri", list(k = k, n = n, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nbdtri <- function(k, n, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtri", list(k = k, n = n, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Poisson distribution function, the sum of the probabilities of 0 to floor(k) events at the mean m, element by element over the broadcast arguments (scipy.special.pdtr). NaN for a negative argument. Example: pdtr(1, 1.0) is 2 / e = 0.7357588823428847.
-special$pdtr <- function(k, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pdtr", list(k = k, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pdtr <- function(k, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pdtr", list(k = k, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, element by element over the broadcast arguments (scipy.special.pdtrc). Example: pdtrc(0, 1.0) is 1 - 1 / e = 0.6321205588285577.
-special$pdtrc <- function(k, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pdtrc", list(k = k, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pdtrc <- function(k, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pdtrc", list(k = k, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, element by element over the broadcast arguments (scipy.special.pdtri). Example: pdtri(0, 0.5) is log(2) = 0.6931471805599453.
-special$pdtri <- function(k, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pdtri", list(k = k, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pdtri <- function(k, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pdtri", list(k = k, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place. Example: kolmogorov(1.0) is 0.26999967167735456.
-special$kolmogorov <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kolmogorov", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kolmogorov <- function(y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kolmogorov", list(y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at 0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
-special$kolmogi <- function(p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kolmogi", list(p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kolmogi <- function(p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kolmogi", list(p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The survival function of the one-sided Kolmogorov-Smirnov distance of n samples, the probability that it is d or more, element by element over the broadcast arguments (scipy.special.smirnov): the exact sum, whose work grows with n. NaN for an n that is no whole number from 1 to 10^6. Example: smirnov(2, 0.25) is 0.6875.
-special$smirnov <- function(n, d, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.smirnov", list(n = n, d = d), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$smirnov <- function(n, d, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.smirnov", list(n = n, d = d, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element by element over the broadcast arguments (scipy.special.smirnovi). Example: smirnovi(2, 0.6875) is 0.25.
-special$smirnovi <- function(n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.smirnovi", list(n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$smirnovi <- function(n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.smirnovi", list(n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Owen's T function, the probability that X > h and 0 < Y < a X for two independent standard normal variables, element by element over the broadcast arguments (scipy.special.owens_t); even in h and odd in a. About 1e-15 relative. Example: owens_t(0.0, 1.0) is 0.125.
-special$owens_t <- function(h, a, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.owens_t", list(h = h, a = a), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$owens_t <- function(h, a, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.owens_t", list(h = h, a = a, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox), without loss beside lmbda = 0. NaN for x < 0, -inf at x = 0 for lmbda <= 0. Example: boxcox(4.0, 0.5) is 2.0.
-special$boxcox <- function(x, lmbda, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.boxcox", list(x = x, lmbda = lmbda), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$boxcox <- function(x, lmbda, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.boxcox", list(x = x, lmbda = lmbda, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox1p). NaN for x < -1. Example: boxcox1p(3.0, 0.5) is 2.0.
-special$boxcox1p <- function(x, lmbda, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.boxcox1p", list(x = x, lmbda = lmbda), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$boxcox1p <- function(x, lmbda, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.boxcox1p", list(x = x, lmbda = lmbda, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.
-special$inv_boxcox <- function(y, lmbda, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.inv_boxcox", list(y = y, lmbda = lmbda), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$inv_boxcox <- function(y, lmbda, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.inv_boxcox", list(y = y, lmbda = lmbda, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox1p); a small value keeps its digits. Example: inv_boxcox1p(2.0, 0.5) is 3.0.
-special$inv_boxcox1p <- function(y, lmbda, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.inv_boxcox1p", list(y = y, lmbda = lmbda), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$inv_boxcox1p <- function(y, lmbda, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.inv_boxcox1p", list(y = y, lmbda = lmbda, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
-special$zetac <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.zetac", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$zetac <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.zetac", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
-special$wrightomega <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.wrightomega", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$wrightomega <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.wrightomega", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Lambert W function on branch k, the complex w with w exp(w) = z, element by element over the broadcast arguments (scipy.special.lambertw), of a complex or real z. The result is complex64 for a complex64 or float32 array, else complex128. The iteration ends when a step is within tol of the value; its order is three, so the default leaves about 1e-15. NaN where it does not converge, as in SciPy. Example: lambertw(1.0) is 0.5671432904097838+0j.
 special$lambertw <- function(z, k = NULL, tol = NULL, ..., device = NULL) .ml_function_call("special.lambertw", list(z = z, k = k, tol = tol), list(device = device)[c(!missing(device))], list(...))
@@ -18057,31 +18147,31 @@ special$bernoulli <- function(n, ..., device = NULL) .ml_function_call("special.
 special$euler <- function(n, ..., device = NULL) .ml_function_call("special.euler", list(n = n), list(device = device)[c(!missing(device))], list(...))
 
 # The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
-special$gamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gamma <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gamma", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
-special$loggamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.loggamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$loggamma <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.loggamma", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
-special$rgamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.rgamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$rgamma <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.rgamma", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
-special$gammasgn <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammasgn", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammasgn <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammasgn", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error grows by its size. Example: beta(2.0, 3.0) is 1/12 = 0.08333333333333333.
-special$beta <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.beta", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$beta <- function(a, b, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.beta", list(a = a, b = b, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of the absolute value of the beta function, element by element over the broadcast arguments (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0, 3.0) is log(1/12) = -2.484906649788.
-special$betaln <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaln", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$betaln <- function(a, b, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.betaln", list(a = a, b = b, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the broadcast arguments (scipy.special.poch); z (z + 1) ... (z + m - 1) for a whole m > 0, exact while it is a whole number below 2^53. inf where only z + m is a pole of gamma, 0 where only z is. Below 1e-13 relative. Example: poch(3.0, 2.0) is 12.0.
-special$poch <- function(z, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.poch", list(z = z, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$poch <- function(z, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.poch", list(z = z, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416.
 special$multigammaln <- function(a, d, ..., device = NULL) .ml_function_call("special.multigammaln", list(a = a, d = d), list(device = device)[c(!missing(device))], list(...))
 
 # The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13 relative otherwise. Example: binom(10.0, 3.0) is 120.0 and binom(2.5, 2.0) is 1.875.
-special$binom <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.binom", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$binom <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.binom", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The number of combinations of N things taken k at a time, element by element over the broadcast arguments (scipy.special.comb). 0 where N < 0, k < 0 or k > N; with repetition=True the number of multisets, binom(N + k - 1, k), 1 at k = 0. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0.
 special$comb <- function(N, k, ..., exact = FALSE, repetition = FALSE, device = NULL) .ml_function_call("special.comb", list(N = N, k = k), list(exact = exact, repetition = repetition, device = device)[c(!missing(exact), !missing(repetition), !missing(device))], list(...))
@@ -18099,265 +18189,265 @@ special$factorial2 <- function(n, exact = FALSE, extend = "zero", ..., device = 
 special$factorialk <- function(n, k, exact = FALSE, extend = "zero", ..., device = NULL) .ml_function_call("special.factorialk", list(n = n, k = k), list(exact = exact, extend = extend, device = device)[c(!missing(exact), !missing(extend), !missing(device))], list(...))
 
 # The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
-special$erfinv <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfinv", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erfinv <- function(y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erfinv", list(y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699.
-special$erfcinv <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfcinv", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erfcinv <- function(y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erfcinv", list(y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].
-special$erfcx <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfcx", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erfcx <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erfcx", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428.
-special$erfi <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfi", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$erfi <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.erfi", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684.
-special$dawsn <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.dawsn", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$dawsn <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.dawsn", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64. About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its error with the size of that exponent, and overflows to an infinity. Example: wofz(1j) is 0.427583576155807 (erfcx(1)), and wofz(1.0) is 0.36787944117144233 + 0.6071577058413937j.
-special$wofz <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.wofz", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$wofz <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.wofz", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092.
-special$voigt_profile <- function(x, sigma, gamma, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.voigt_profile", list(x = x, sigma = sigma, gamma = gamma), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$voigt_profile <- function(x, sigma, gamma, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.voigt_profile", list(x = x, sigma = sigma, gamma = gamma, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
-special$fresnel <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fresnel", list(z = z), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$fresnel <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.fresnel", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
-special$kl_div <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kl_div", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kl_div <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kl_div", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5].
-special$huber <- function(delta, r, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.huber", list(delta = delta, r = r), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$huber <- function(delta, r, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.huber", list(delta = delta, r = r, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0.
-special$pseudo_huber <- function(delta, r, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pseudo_huber", list(delta = delta, r = r), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pseudo_huber <- function(delta, r, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pseudo_huber", list(delta = delta, r = r, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
-special$cbrt <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cbrt", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$cbrt <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.cbrt", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
-special$exp2 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp2", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$exp2 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.exp2", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
-special$exp10 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp10", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$exp10 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.exp10", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.
-special$cosm1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cosm1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$cosm1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.cosm1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0. About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2, 3.0) is 0.728.
-special$powm1 <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.powm1", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$powm1 <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.powm1", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The normalized sinc function sin(pi x) / (pi x), element by element (scipy.special.sinc, which is numpy.sinc): 1 at 0, and exactly 0 at every other whole number, where NumPy answers about 1e-17. NaN at +-inf. A few units in the last place. Example: sinc(0.5) is 2 / pi = 0.6366197723675814.
 special$sinc <- function(x, ..., device = NULL) .ml_function_call("special.sinc", list(x = x), list(device = device)[c(!missing(device))], list(...))
 
 # The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
-special$exprel <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exprel", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$exprel <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.exprel", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
-special$sindg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.sindg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$sindg <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.sindg", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].
-special$cosdg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cosdg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$cosdg <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.cosdg", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0].
-special$tandg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.tandg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$tandg <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.tandg", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0].
-special$cotdg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cotdg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$cotdg <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.cotdg", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793.
-special$radian <- function(d, m, s, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.radian", list(d = d, m = m, s = s), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$radian <- function(d, m, s, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.radian", list(d = d, m = m, s = s, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
-special$agm <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.agm", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$agm <- function(a, b, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.agm", list(a = a, b = b, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
-special$expi <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expi", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$expi <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.expi", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
-special$exp1 <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp1", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$exp1 <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.exp1", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205.
-special$expn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$expn <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.expn", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
-special$shichi <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.shichi", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$shichi <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.shichi", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
-special$sici <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.sici", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$sici <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.sici", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
-special$spence <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.spence", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$spence <- function(z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.spence", list(z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
-special$jv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$jv <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.jv", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
-special$jve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$jve <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.jve", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
-special$jn <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jn", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$jn <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.jn", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
-special$yv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$yv <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.yv", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
-special$yve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$yve <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.yve", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.
-special$yn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$yn <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.yn", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.
-special$iv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.iv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$iv <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.iv", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
-special$ive <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ive", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ive <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ive", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946.
-special$kv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kv <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kv", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
-special$kve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kve <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kve", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346.
-special$kn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kn <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kn", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.
-special$j0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.j0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$j0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.j0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.
-special$j1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.j1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$j1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.j1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
-special$y0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.y0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$y0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.y0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
-special$y1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.y1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$y1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.y1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
-special$i0e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i0e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$i0e <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.i0e", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
-special$i1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$i1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.i1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
-special$i1e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i1e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$i1e <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.i1e", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
-special$k0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$k0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.k0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
-special$k1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$k1 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.k1", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.
-special$k0e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k0e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$k0e <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.k0e", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.
-special$k1e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k1e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$k1e <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.k1e", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
-special$ellipk <- function(m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipk", list(m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipk <- function(m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipk", list(m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the last place. Example: ellipkm1(0.5) is 1.8540746773013719.
-special$ellipkm1 <- function(p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipkm1", list(p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipkm1 <- function(p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipkm1", list(p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipkinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipkinc(0.5, 1.0) is log(tan(0.5) + 1 / cos(0.5)) = 0.5222381032784403.
-special$ellipkinc <- function(phi, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipkinc", list(phi = phi, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipkinc <- function(phi, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipkinc", list(phi = phi, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example: ellipe(0.5) is 1.3506438810476755.
-special$ellipe <- function(m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipe", list(m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipe <- function(m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipe", list(m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5, 1.0) is sin(0.5) = 0.479425538604203.
-special$ellipeinc <- function(phi, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipeinc", list(phi = phi, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipeinc <- function(phi, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipeinc", list(phi = phi, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn = cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u. Example: ellipj(1.0, 1.0) is (tanh(1), 1 / cosh(1), 1 / cosh(1), 0.8657694832396586).
-special$ellipj <- function(u, m, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ellipj", list(u = u, m = m), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$ellipj <- function(u, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ellipj", list(u = u, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
-special$elliprc <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.elliprc", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$elliprc <- function(x, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.elliprc", list(x = x, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
-special$elliprd <- function(x, y, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.elliprd", list(x = x, y = y, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$elliprd <- function(x, y, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.elliprd", list(x = x, y = y, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
-special$elliprf <- function(x, y, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.elliprf", list(x = x, y = y, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$elliprf <- function(x, y, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.elliprf", list(x = x, y = y, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
-special$elliprg <- function(x, y, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.elliprg", list(x = x, y = y, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$elliprg <- function(x, y, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.elliprg", list(x = x, y = y, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
-special$elliprj <- function(x, y, z, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.elliprj", list(x = x, y = y, z = z, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$elliprj <- function(x, y, z, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.elliprj", list(x = x, y = y, z = z, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
-special$hyp0f1 <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hyp0f1", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hyp0f1 <- function(v, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hyp0f1", list(v = v, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045.
-special$hyp1f1 <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hyp1f1", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hyp1f1 <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hyp1f1", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
-special$hyp2f1 <- function(a, b, c, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hyp2f1", list(a = a, b = b, c = c, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hyp2f1 <- function(a, b, c, z, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hyp2f1", list(a = a, b = b, c = c, z = z, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25.
-special$hyperu <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.hyperu", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$hyperu <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.hyperu", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 special$lqn <- function(n, z, ..., device = NULL) .ml_function_call("special.lqn", list(n = n, z = z), list(device = device)[c(!missing(device))], list(...))
 
 # The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.
-special$ber <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ber", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ber <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ber", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004.
-special$bei <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bei", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bei <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bei", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is 0.28670620874.
-special$ker <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ker", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ker <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ker", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei): -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652.
-special$kei <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kei", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kei <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kei", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0) is -0.06244575214.
-special$berp <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.berp", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$berp <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.berp", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0) is 0.49739651147.
-special$beip <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.beip", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$beip <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.beip", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As ker. Example: kerp(1.0) is -0.6946038911.
-special$kerp <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kerp", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$kerp <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kerp", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As ker. Example: keip(1.0) is 0.3523699134.
-special$keip <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.keip", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$keip <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.keip", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
-special$kelvin <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kelvin", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$kelvin <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.kelvin", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
-special$itj0y0 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.itj0y0", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$itj0y0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.itj0y0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).
-special$it2j0y0 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.it2j0y0", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$it2j0y0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.it2j0y0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
-special$iti0k0 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.iti0k0", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$iti0k0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.iti0k0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).
-special$it2i0k0 <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.it2i0k0", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$it2i0k0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.it2i0k0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x. About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267.
-special$itstruve0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.itstruve0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$itstruve0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.itstruve0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About 1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506.
-special$it2struve0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.it2struve0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$it2struve0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.it2struve0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0), even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286.
-special$itmodstruve0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.itmodstruve0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$itmodstruve0 <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.itmodstruve0", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About 1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367.
-special$besselpoly <- function(a, lmb, nu, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.besselpoly", list(a = a, lmb = lmb, nu = nu), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$besselpoly <- function(a, lmb, nu, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.besselpoly", list(a = a, lmb = lmb, nu = nu, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
 special$jnjnp_zeros <- function(nt, ..., device = NULL) .ml_function_call("special.jnjnp_zeros", list(nt = nt), list(device = device)[c(!missing(device))], list(...))
 
 # The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
-special$lpmv <- function(m, v, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.lpmv", list(m = m, v = v, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$lpmv <- function(m, v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.lpmv", list(m = m, v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Degrees up to 10^6, NaN beyond. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].
 special$legendre_p <- function(n, z, ..., diff_n = 0, device = NULL) .ml_function_call("special.legendre_p", list(n = n, z = z), list(diff_n = diff_n, device = device)[c(!missing(diff_n), !missing(device))], list(...))
@@ -18393,43 +18483,43 @@ special$softmax <- function(x, axis = NULL, ..., device = NULL) .ml_function_cal
 special$log_softmax <- function(x, axis = NULL, ..., device = NULL) .ml_function_call("special.log_softmax", list(x = x), list(axis = axis, device = device)[c(!missing(axis), !missing(device))], list(...))
 
 # The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
-special$log_ndtr <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_ndtr", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$log_ndtr <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.log_ndtr", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
-special$mathieu_modcem1 <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modcem1", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_modcem1 <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modcem1", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
-special$mathieu_modsem1 <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modsem1", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_modsem1 <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modsem1", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
-special$mathieu_modcem2 <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modcem2", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_modcem2 <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modcem2", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
-special$mathieu_modsem2 <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modsem2", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_modsem2 <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_modsem2", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
-special$pro_rad2 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad2", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_rad2 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad2", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
-special$obl_rad2 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad2", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_rad2 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad2", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
-special$pro_ang1_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_ang1_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_ang1_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_ang1_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
-special$obl_ang1_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_ang1_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_ang1_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_ang1_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
-special$pro_rad1_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad1_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_rad1_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad1_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
-special$obl_rad1_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad1_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_rad1_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad1_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
-special$pro_rad2_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad2_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_rad2_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad2_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
-special$obl_rad2_cv <- function(m, n, c, cv, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad2_cv", list(m = m, n = n, c = c, cv = cv, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_rad2_cv <- function(m, n, c, cv, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad2_cv", list(m = m, n = n, c = c, cv = cv, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
 special$pro_cv_seq <- function(m, n, c, ..., device = NULL) .ml_function_call("special.pro_cv_seq", list(m = m, n = n, c = c), list(device = device)[c(!missing(device))], list(...))
@@ -18444,13 +18534,13 @@ special$mathieu_even_coef <- function(m, q, ..., device = NULL) .ml_function_cal
 special$mathieu_odd_coef <- function(m, q, ..., device = NULL) .ml_function_call("special.mathieu_odd_coef", list(m = m, q = q), list(device = device)[c(!missing(device))], list(...))
 
 # The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
-special$modfresnelp <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.modfresnelp", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$modfresnelp <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.modfresnelp", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
-special$modfresnelm <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.modfresnelm", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$modfresnelm <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.modfresnelm", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
-special$itairy <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.itairy", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$itairy <- function(x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.itairy", list(x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
 special$ber_zeros <- function(nt, ..., device = NULL) .ml_function_call("special.ber_zeros", list(nt = nt), list(device = device)[c(!missing(device))], list(...))
@@ -18516,7 +18606,7 @@ special$assoc_laguerre <- function(x, n, k = NULL, ..., device = NULL) .ml_funct
 special$diric <- function(x, n, ..., device = NULL) .ml_function_call("special.diric", list(x = x, n = n), list(device = device)[c(!missing(device))], list(...))
 
 # The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
-special$tklmbda <- function(x, lmbda, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.tklmbda", list(x = x, lmbda = lmbda), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$tklmbda <- function(x, lmbda, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.tklmbda", list(x = x, lmbda = lmbda, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
 special$lmbda <- function(v, x, ..., device = NULL) .ml_function_call("special.lmbda", list(v = v, x = x), list(device = device)[c(!missing(device))], list(...))
@@ -18549,142 +18639,142 @@ special$ellip_harm_2 <- function(h2, k2, n, p, s, ..., device = NULL) .ml_functi
 special$ellip_normal <- function(h2, k2, n, p, ..., device = NULL) .ml_function_call("special.ellip_normal", list(h2 = h2, k2 = k2, n = n, p = p), list(device = device)[c(!missing(device))], list(...))
 
 # The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
-special$bdtrik <- function(y, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrik", list(y = y, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bdtrik <- function(y, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrik", list(y = y, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
-special$bdtrin <- function(k, y, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrin", list(k = k, y = y, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$bdtrin <- function(k, y, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.bdtrin", list(k = k, y = y, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
-special$btdtria <- function(p, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.btdtria", list(p = p, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$btdtria <- function(p, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.btdtria", list(p = p, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
-special$btdtrib <- function(a, p, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.btdtrib", list(a = a, p = p, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$btdtrib <- function(a, p, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.btdtrib", list(a = a, p = p, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
-special$fdtridfd <- function(dfn, p, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtridfd", list(dfn = dfn, p = p, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$fdtridfd <- function(dfn, p, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.fdtridfd", list(dfn = dfn, p = p, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
-special$nbdtrik <- function(y, n, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrik", list(y = y, n = n, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nbdtrik <- function(y, n, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrik", list(y = y, n = n, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
-special$nbdtrin <- function(k, y, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrin", list(k = k, y = y, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nbdtrin <- function(k, y, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nbdtrin", list(k = k, y = y, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
-special$stdtridf <- function(p, t, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.stdtridf", list(p = p, t = t), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$stdtridf <- function(p, t, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.stdtridf", list(p = p, t = t, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
-special$gdtrib <- function(a, p, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrib", list(a = a, p = p, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gdtrib <- function(a, p, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrib", list(a = a, p = p, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
-special$pdtrik <- function(p, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pdtrik", list(p = p, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pdtrik <- function(p, m, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pdtrik", list(p = p, m = m, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
-special$chdtriv <- function(p, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtriv", list(p = p, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chdtriv <- function(p, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chdtriv", list(p = p, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
-special$chndtr <- function(x, df, nc, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chndtr", list(x = x, df = df, nc = nc), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chndtr <- function(x, df, nc, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chndtr", list(x = x, df = df, nc = nc, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
-special$chndtrix <- function(p, df, nc, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chndtrix", list(p = p, df = df, nc = nc), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chndtrix <- function(p, df, nc, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chndtrix", list(p = p, df = df, nc = nc, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
-special$chndtridf <- function(x, p, nc, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chndtridf", list(x = x, p = p, nc = nc), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chndtridf <- function(x, p, nc, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chndtridf", list(x = x, p = p, nc = nc, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
-special$chndtrinc <- function(x, df, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chndtrinc", list(x = x, df = df, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chndtrinc <- function(x, df, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chndtrinc", list(x = x, df = df, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
-special$nctdtr <- function(df, nc, t, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtr", list(df = df, nc = nc, t = t), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nctdtr <- function(df, nc, t, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtr", list(df = df, nc = nc, t = t, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
-special$nctdtrit <- function(df, nc, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtrit", list(df = df, nc = nc, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nctdtrit <- function(df, nc, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtrit", list(df = df, nc = nc, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
-special$nctdtridf <- function(p, nc, t, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtridf", list(p = p, nc = nc, t = t), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nctdtridf <- function(p, nc, t, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtridf", list(p = p, nc = nc, t = t, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
-special$nctdtrinc <- function(df, p, t, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtrinc", list(df = df, p = p, t = t), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nctdtrinc <- function(df, p, t, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nctdtrinc", list(df = df, p = p, t = t, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
-special$ncfdtr <- function(dfn, dfd, nc, f, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtr", list(dfn = dfn, dfd = dfd, nc = nc, f = f), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ncfdtr <- function(dfn, dfd, nc, f, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtr", list(dfn = dfn, dfd = dfd, nc = nc, f = f, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
-special$ncfdtri <- function(dfn, dfd, nc, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtri", list(dfn = dfn, dfd = dfd, nc = nc, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ncfdtri <- function(dfn, dfd, nc, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtri", list(dfn = dfn, dfd = dfd, nc = nc, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
-special$ncfdtridfn <- function(p, dfd, nc, f, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtridfn", list(p = p, dfd = dfd, nc = nc, f = f), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ncfdtridfn <- function(p, dfd, nc, f, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtridfn", list(p = p, dfd = dfd, nc = nc, f = f, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
-special$ncfdtridfd <- function(dfn, p, nc, f, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtridfd", list(dfn = dfn, p = p, nc = nc, f = f), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ncfdtridfd <- function(dfn, p, nc, f, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtridfd", list(dfn = dfn, p = p, nc = nc, f = f, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
-special$ncfdtrinc <- function(dfn, dfd, p, f, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtrinc", list(dfn = dfn, dfd = dfd, p = p, f = f), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ncfdtrinc <- function(dfn, dfd, p, f, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ncfdtrinc", list(dfn = dfn, dfd = dfd, p = p, f = f, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
-special$nrdtrimn <- function(p, std, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nrdtrimn", list(p = p, std = std, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nrdtrimn <- function(p, std, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nrdtrimn", list(p = p, std = std, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
-special$nrdtrisd <- function(mn, p, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.nrdtrisd", list(mn = mn, p = p, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$nrdtrisd <- function(mn, p, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.nrdtrisd", list(mn = mn, p = p, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
-special$ndtri_exp <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri_exp", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$ndtri_exp <- function(y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri_exp", list(y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
-special$gdtria <- function(p, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtria", list(p = p, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gdtria <- function(p, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gdtria", list(p = p, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
-special$gdtrix <- function(a, b, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrix", list(a = a, b = b, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gdtrix <- function(a, b, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrix", list(a = a, b = b, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
-special$wright_bessel <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.wright_bessel", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$wright_bessel <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.wright_bessel", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
-special$log_wright_bessel <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.log_wright_bessel", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$log_wright_bessel <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.log_wright_bessel", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
-special$eval_legendre <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_legendre", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_legendre <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_legendre", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
-special$eval_sh_legendre <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_legendre", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_sh_legendre <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_legendre", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
-special$eval_chebyt <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyt", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_chebyt <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyt", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
-special$eval_chebyc <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyc", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_chebyc <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyc", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
-special$eval_sh_chebyt <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_chebyt", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_sh_chebyt <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_chebyt", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.
-special$eval_chebyu <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyu", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_chebyu <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebyu", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
-special$eval_chebys <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebys", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_chebys <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_chebys", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
-special$eval_sh_chebyu <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_chebyu", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_sh_chebyu <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_chebyu", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n + alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example: eval_jacobi(2, 1.0, 1.0, 0.5) is 0.1875.
-special$eval_jacobi <- function(n, alpha, beta, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_jacobi", list(n = n, alpha = alpha, beta = beta, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_jacobi <- function(n, alpha, beta, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_jacobi", list(n = n, alpha = alpha, beta = beta, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
-special$eval_sh_jacobi <- function(n, p, q, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_jacobi", list(n = n, p = p, q = q, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_sh_jacobi <- function(n, p, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_sh_jacobi", list(n = n, p = p, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5) is 1.0.
-special$eval_gegenbauer <- function(n, alpha, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_gegenbauer", list(n = n, alpha = alpha, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_gegenbauer <- function(n, alpha, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_gegenbauer", list(n = n, alpha = alpha, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0 for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6. Example: eval_laguerre(2, 1.0) is -0.5.
-special$eval_laguerre <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_laguerre", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_laguerre <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_laguerre", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example: eval_genlaguerre(2, 1.0, 1.0) is 0.5.
-special$eval_genlaguerre <- function(n, alpha, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_genlaguerre", list(n = n, alpha = alpha, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_genlaguerre <- function(n, alpha, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_genlaguerre", list(n = n, alpha = alpha, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2), element by element over the broadcast arguments (scipy.special.eval_hermite); 0 for a whole n < 0, NaN for a fractional one and for a degree above 10^6. Exact while the values are whole numbers below 2^53. Example: eval_hermite(3, 0.5) is -5.0.
-special$eval_hermite <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_hermite", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_hermite <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_hermite", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over the broadcast arguments (scipy.special.eval_hermitenorm). As eval_hermite. Example: eval_hermitenorm(3, 2.0) is 2.0.
-special$eval_hermitenorm <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.eval_hermitenorm", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$eval_hermitenorm <- function(n, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.eval_hermitenorm", list(n = n, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
 special$roots_jacobi <- function(n, alpha, beta, mu = FALSE, ..., device = NULL) .ml_function_call("special.roots_jacobi", list(n = n, alpha = alpha, beta = beta), list(mu = mu, device = device)[c(!missing(mu), !missing(device))], list(...))
@@ -18714,100 +18804,100 @@ special$roots_chebyu <- function(n, mu = FALSE, ..., device = NULL) .ml_function
 special$roots_legendre <- function(n, mu = FALSE, ..., device = NULL) .ml_function_call("special.roots_legendre", list(), list(n = n, mu = mu, device = device)[c(!missing(n), !missing(mu), !missing(device))], list(...))
 
 # Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
-special$betainc <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betainc", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$betainc <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.betainc", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
-special$betaincc <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaincc", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$betaincc <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.betaincc", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y, elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside. Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.
-special$betaincinv <- function(a, b, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaincinv", list(a = a, b = b, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$betaincinv <- function(a, b, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.betaincinv", list(a = a, b = b, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
-special$betainccinv <- function(a, b, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betainccinv", list(a = a, b = b, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$betainccinv <- function(a, b, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.betainccinv", list(a = a, b = b, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.
-special$gammainc <- function(a, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammainc", list(a = a, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammainc <- function(a, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammainc", list(a = a, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example: gammaincc(0.5, 0.4) is 0.37109336952269756.
-special$gammaincc <- function(a, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincc", list(a = a, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammaincc <- function(a, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincc", list(a = a, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x) = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside. Example: gammaincinv(0.5, 0.5) is 0.22746821.
-special$gammaincinv <- function(a, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincinv", list(a = a, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammaincinv <- function(a, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammaincinv", list(a = a, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Inverse of the regularized upper incomplete gamma function, as scipy.special.gammainccinv: x with gammaincc(a, x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example: gammainccinv(0.5, 0.1) is 1.35277173.
-special$gammainccinv <- function(a, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammainccinv", list(a = a, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gammainccinv <- function(a, y, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gammainccinv", list(a = a, y = y, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
-special$stdtr <- function(df, t, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.stdtr", list(df = df, t = t), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$stdtr <- function(df, t, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.stdtr", list(df = df, t = t, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t with stdtr(df, t) = p (-inf at p = 0, +inf at p = 1), elementwise over the broadcast of df and p. Example: stdtrit(3, stdtr(3, 1)) is 1.
-special$stdtrit <- function(df, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.stdtrit", list(df = df, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$stdtrit <- function(df, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.stdtrit", list(df = df, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Chi square cumulative distribution function, as scipy.special.chdtr: the area under the left tail (0 to x) of the chi-square density with v degrees of freedom, gammainc(v / 2, x / 2), elementwise over the broadcast of v and x. Example: chdtr(1, 1) is 0.68268949.
-special$chdtr <- function(v, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtr", list(v = v, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chdtr <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chdtr", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Chi square survival function, as scipy.special.chdtrc: the area under the right tail (x to inf) of the chi-square density with v degrees of freedom, gammaincc(v / 2, x / 2), computed directly. Example: chdtrc(1, 1) is 0.31731051.
-special$chdtrc <- function(v, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtrc", list(v = v, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chdtrc <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chdtrc", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p), elementwise over the broadcast of v and p. Example: chdtri(2, 0.5) is 2 log 2 = 1.3862943611198906.
-special$chdtri <- function(v, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.chdtri", list(v = v, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$chdtri <- function(v, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.chdtri", list(v = v, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # F cumulative distribution function, as scipy.special.fdtr: the CDF of the F distribution with dfn and dfd degrees of freedom at x, betainc(dfn / 2, dfd / 2, dfn x / (dfd + dfn x)) with the complement formed directly, elementwise over the broadcast of dfn, dfd and x. Example: fdtr(1, 2, 1) is 0.5773502691896258.
-special$fdtr <- function(dfn, dfd, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtr", list(dfn = dfn, dfd = dfd, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$fdtr <- function(dfn, dfd, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.fdtr", list(dfn = dfn, dfd = dfd, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # F survival function, as scipy.special.fdtrc: the complemented F distribution function (the integral of the density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn, dfd and x. Example: fdtrc(1, 2, 1) is 0.42264973081037427.
-special$fdtrc <- function(dfn, dfd, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtrc", list(dfn = dfn, dfd = dfd, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$fdtrc <- function(dfn, dfd, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.fdtrc", list(dfn = dfn, dfd = dfd, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) = sqrt(x / (x + 2))).
-special$fdtri <- function(dfn, dfd, p, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fdtri", list(dfn = dfn, dfd = dfd, p = p), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$fdtri <- function(dfn, dfd, p, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.fdtri", list(dfn = dfn, dfd = dfd, p = p, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Gamma distribution cumulative distribution function, as scipy.special.gdtr: the integral from 0 to x of the gamma density with rate a and shape b, gammainc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtr(1, 2, 5) is 0.9595723180054873.
-special$gdtr <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtr", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gdtr <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gdtr", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2, 5) is 0.04042768199451279.
-special$gdtrc <- function(a, b, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrc", list(a = a, b = b, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$gdtrc <- function(a, b, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.gdtrc", list(a = a, b = b, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The Stirling numbers of the second kind, the ways to divide N things into K sets none of them empty, element by element over the broadcast arguments (scipy.special.stirling2). 0 where N < 0, K < 0 or K > N. A floating-point number right to some units of its last place at every N (SciPy approximates past N = 50), or with exact=True an int64. Example: stirling2(10, 3) is 9330.0.
 special$stirling2 <- function(N, K, ..., exact = FALSE, device = NULL) .ml_function_call("special.stirling2", list(N = N, K = K), list(exact = exact, device = device)[c(!missing(exact), !missing(device))], list(...))
 
 # The characteristic value a_m(q) of the even Mathieu function ce_m, element by element over the broadcast arguments (scipy.special.mathieu_a), of a whole m >= 0 (NaN for another) and any real q. About 1e-15 times the larger of m^2 and |q|. Example: mathieu_a(0, 5.0) is -5.800046.
-special$mathieu_a <- function(m, q, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_a", list(m = m, q = q), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_a <- function(m, q, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_a", list(m = m, q = q, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The characteristic value b_m(q) of the odd Mathieu function se_m, element by element over the broadcast arguments (scipy.special.mathieu_b), of a whole m >= 1 (NaN for another) and any real q. As mathieu_a. Example: mathieu_b(1, 5.0) is -5.7900806.
-special$mathieu_b <- function(m, q, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_b", list(m = m, q = q), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_b <- function(m, q, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_b", list(m = m, q = q, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_cem). Normalized so that the integral of its square over a period is pi, and positive at 0. NaN for an m that is no whole number >= 0. Example: mathieu_cem(2, 0.0, 30.0) is (0.5, -1.7320508).
-special$mathieu_cem <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_cem", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_cem <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_cem", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_sem); its slope at 0 is positive. NaN for an m that is no whole number >= 1. As mathieu_cem.
-special$mathieu_sem <- function(m, q, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_sem", list(m = m, q = q, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$mathieu_sem <- function(m, q, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.mathieu_sem", list(m = m, q = q, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The characteristic value of the prolate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.pro_cv): n (n + 1) at c = 0. NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. Example: pro_cv(0, 0, 1.0) is 0.31900005515.
-special$pro_cv <- function(m, n, c, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_cv", list(m = m, n = n, c = c), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_cv <- function(m, n, c, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_cv", list(m = m, n = n, c = c, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The characteristic value of the oblate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.obl_cv). As pro_cv. Example: obl_cv(0, 0, 1.0) is -0.348602399.
-special$obl_cv <- function(m, n, c, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_cv", list(m = m, n = n, c = c), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_cv <- function(m, n, c, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_cv", list(m = m, n = n, c = c, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The prolate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1), in Flammer's normalization: at 0 the function (or its slope, for an odd n - m) is the associated Legendre function's, without the phase (-1)^m. m, n and c as pro_cv. Example: pro_ang1(0, 2, 0.0, 0.5) is (-0.125, 1.5).
-special$pro_ang1 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_ang1", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_ang1 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_ang1", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The oblate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1). As pro_ang1; for a large c the function is small at 0, where it is normalized, and digits fall with its size there.
-special$obl_ang1 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_ang1", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_ang1 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_ang1", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The prolate spheroidal radial function of the first kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1). m, n and c as pro_cv. Example: pro_rad1(0, 0, 1.0, 2.0)[0] is 0.5322604.
-special$pro_rad1 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad1", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pro_rad1 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pro_rad1", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1). m, n and c as pro_cv. Example: obl_rad1(0, 0, 1.0, 0.0) is (0.895646985, 0.0).
-special$obl_rad1 <- function(m, n, c, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad1", list(m = m, n = n, c = c, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$obl_rad1 <- function(m, n, c, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.obl_rad1", list(m = m, n = n, c = c, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The parabolic cylinder function D_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbdv). About 1e-13 relative away from its zeros for moderate v. Example: pbdv(1.0, 1.0) is (exp(-1/4), exp(-1/4) / 2).
-special$pbdv <- function(v, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pbdv", list(v = v, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pbdv <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pbdv", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The parabolic cylinder function V_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbvv); V_v(x) is V(-v - 1/2, x) of Abramowitz and Stegun. As pbdv. Example: pbvv(0.0, 0.0) is (0.0, sqrt(2 / pi)).
-special$pbvv <- function(v, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pbvv", list(v = v, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pbvv <- function(v, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pbvv", list(v = v, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # The parabolic cylinder function W(a, x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbwa). Served where x^2 / 4 + sqrt(|a|) |x| <= 34, NaN beyond (SciPy: |a| and |x| at most 5). About 1e-14 relative away from its zeros. Example: pbwa(0.0, 0.0) is (1.0227656721, -0.4888705337).
-special$pbwa <- function(a, x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pbwa", list(a = a, x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+special$pbwa <- function(a, x, ..., where = NULL, casting = "same_kind", device = NULL) .ml_function_call("special.pbwa", list(a = a, x = x, where = where), list(casting = casting, device = device)[c(!missing(casting), !missing(device))], list(...))
 
 # Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 stats$mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
@@ -19383,7 +19473,7 @@ stats$binned_statistic <- function(x, values, statistic = "mean", bins = 10, ran
 stats$binned_statistic_2d <- function(x, y, values, statistic = "mean", bins = 10, range = NULL, expand_binnumbers = FALSE, ..., bin_edges = NULL, device = NULL) .ml_function_call("stats.binned_statistic_2d", list(x = x, y = y, values = values, bin_edges = bin_edges), list(statistic = statistic, bins = bins, range = range, expand_binnumbers = expand_binnumbers, device = device)[c(!missing(statistic), !missing(bins), !missing(range), !missing(expand_binnumbers), !missing(device))], list(...))
 
 # A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.
-stats$binned_statistic_dd <- function(sample, values, statistic = "mean", bins = 10, range = NULL, expand_binnumbers = FALSE, binned_statistic_result = NULL, ..., bin_edges = NULL, device = NULL) .ml_function_call("stats.binned_statistic_dd", list(sample = sample, values = values, bin_edges = bin_edges), list(statistic = statistic, bins = bins, range = range, expand_binnumbers = expand_binnumbers, binned_statistic_result = binned_statistic_result, device = device)[c(!missing(statistic), !missing(bins), !missing(range), !missing(expand_binnumbers), !missing(binned_statistic_result), !missing(device))], list(...))
+stats$binned_statistic_dd <- function(sample, values, statistic = "mean", bins = 10, range = NULL, expand_binnumbers = FALSE, binned_statistic_result = NULL, ..., bin_edges = NULL, device = NULL) .ml_function_call("stats.binned_statistic_dd", list(sample = sample, values = values, bin_edges = bin_edges, binned_statistic_result = binned_statistic_result), list(statistic = statistic, bins = bins, range = range, expand_binnumbers = expand_binnumbers, device = device)[c(!missing(statistic), !missing(bins), !missing(range), !missing(expand_binnumbers), !missing(device))], list(...))
 
 # Probability mass function of the Boltzmann (truncated discrete exponential) distribution, as scipy.stats.boltzmann.pmf(k, lambda_, N, loc=0): (1 - exp(-lambda_)) exp(-lambda_ k) / (1 - exp(-lambda_ N)), 0 <= k < N, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer of the support. NaN where lambda_ is not positive or N is no integer > 0. The same bits on every device. Example: stats.boltzmann.pmf(0, math.log(2), 2) is 2 / 3.
 stats_boltzmann$pmf <- function(k, lambda_, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.boltzmann.pmf", list(k = k, lambda_ = lambda_, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))

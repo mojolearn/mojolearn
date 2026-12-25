@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table tails 983339843745418132 7d461102f7cb56b52ab6c452235999a8301cb99f46917e0e55a599441c2e9eed
+MOJOLEARN-VERIFY-DATA 2 table tails 813953020436515737 a38efaee25baaedff6a93818c7f438a6f4fa6d522822de7c77293494de778851
 unit 5
 tails
 layout 10
 4282355162
 lanes 2
-69
-reach 1191
+70
+reach 1197
 a
 acf74e15927e6816
 b
@@ -89,6 +89,7 @@ stats.t.ppf
 stats.t.sf
 t
 v
+where
 x
 y
 pool 2188
@@ -294,6 +295,9 @@ i4282355162;s14:stats.t.logpdfi1;s0:i0;i0;i0;i11;s1:xi1;i0;i1;i0;h8:000000000000
 row 358
 0
 i4282355162;s38:identity.special.gammaincc.out-float32i1;s0:i0;i0;i0;i58;t2020;i11;s1:xi1;i1;i3;i1;i1;t2041;i11;s1:ai1;i1;i3;i1;i1;t2093;i11;s3:outi0;i1;i3;i1;i1;t2145;i82;s3:outi44;s3:outi45;i1;i46;i3;i43;x3f35fc21041027adi43;d1;i43;x3fd78b56362cef38i47;x3e701b2b29a4692bi48;s0:i49;i-1;i50;i-1;i44;s6:resulti45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 401
+0
+i4282355162;s44:identity.special.gammaincc.where-out-float32i1;s0:i0;i0;i0;i58;t2020;i11;s1:xi1;i1;i3;i1;i1;t2041;i11;s1:ai1;i1;i3;i1;i1;t2093;i11;s3:outi0;i1;i3;i1;i1;t2145;i11;s5:wherei16;i1;i3;i1;i0;h3:010001i82;s3:outi44;s3:outi45;i1;i46;i3;i43;x3f35fc21041027adi43;d9;i43;x3fd78b56362cef38i47;x3e701b2b29a4692bi48;s0:i49;i-1;i50;i-1;i44;s6:resulti45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 316
 0
 i4282355162;s38:identity.special.gammaincc.small-shapei1;s0:i0;i0;i0;i58;t2020;i11;s1:ai1;i1;i1;i1;i0;h8:bbbdd7d9df7cdb3di11;s1:xi1;i1;i1;i1;i0;h8:000000000000e03fi44;s6:resulti45;i17;i46;i1;i43;x3dcec61cec1a51e0i47;x3bfd83c94fb6d2aci48;s0:i49;i1;i50;i-1;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

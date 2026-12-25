@@ -1,10 +1,9 @@
 function varargout = correlate(varargin)
 %CORRELATE  Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
-%   [out] = mojolearn.ndimage.correlate(input, weights, output, mode, cval, origin, Name, Value, ...)
+%   [out] = mojolearn.ndimage.correlate(input, weights, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 %     weights: an array (F32/C64). The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis.
-%     output: Only None: the result is a new array (None|array, default null).
 %     mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis (str|tuple|list, default "reflect").
 %     cval: The value past the edges for mode 'constant' (int|float, default 0.0).
 %     origin: The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis (int|tuple|list, default 0).

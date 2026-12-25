@@ -1,10 +1,9 @@
 function varargout = shift(varargin)
 %SHIFT  Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
-%   [out] = mojolearn.ndimage.shift(input, shift, output, order, mode, cval, prefilter, Name, Value, ...)
+%   [out] = mojolearn.ndimage.shift(input, shift, order, mode, cval, prefilter, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike.
 %     shift: The shift in elements, one value or one for each axis (int|float|tuple|list, required).
-%     output: Only None: the result is a new array (None|array, default null).
 %     order: Spline order 0 to 5 (int, default 3).
 %     mode: The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap' (str, default "constant").
 %     cval: The value outside the input for the constant modes (int|float, default 0.0).

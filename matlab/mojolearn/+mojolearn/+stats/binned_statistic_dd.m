@@ -5,11 +5,11 @@ function varargout = binned_statistic_dd(varargin)
 %     sample: an array (F32). The points, an (N, D) array.
 %     values: an array (F32). The values the statistic is taken of, one a point, or a row of them for each of several sets.
 %     bin_edges: an array (F32), optional, or a cell of them. The edges of the bins, one increasing sequence a dimension (SciPy's bins given as sequences of edges); bins and range are not read then.
+%     binned_statistic_result: an array (F32), optional, or a cell of them. An earlier answer of this function for the same points, whose bins are used again; bins, range and bin_edges are not read then. Where a result object cannot be given, its list of edges.
 %     statistic: The statistic of the values in a bin: 'mean', 'std', 'median', 'count', 'sum', 'min' or 'max'. A bin without a point has NaN, 0 for 'count' and 'sum'; a bin with a NaN value has NaN (str, default "mean").
 %     bins: The number of evenly spaced bins in every dimension, or a sequence of one number a dimension (int|tuple|list, default 10).
 %     range: The first and last edge of each dimension, one pair after the other (None: the points' own range) (tuple|list|None, default null).
 %     expand_binnumbers: Answer the points' bins one row a dimension, not as one number (bool, default false).
-%     binned_statistic_result: Only None: give an earlier result's edges as bin_edges (None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: statistic, bin_edges, binnumber
 %     statistic: The statistic of each bin, an axis a dimension (after an axis of the sets, for several).

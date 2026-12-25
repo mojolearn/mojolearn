@@ -1,12 +1,11 @@
 function varargout = fourier_ellipsoid(varargin)
 %FOURIER_ELLIPSOID  Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
-%   [out] = mojolearn.ndimage.fourier_ellipsoid(input, size, n, axis, output, Name, Value, ...)
+%   [out] = mojolearn.ndimage.fourier_ellipsoid(input, size, n, axis, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32/C64). The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions.
 %     size: The filter's size, one value or one for each axis (int|float|tuple|list, required).
 %     n: Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform (int, default -1).
 %     axis: The axis of the real transform (int, default -1).
-%     output: Only None: the result is a new array (None|array, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out
 %     out: The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one.

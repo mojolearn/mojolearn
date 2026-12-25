@@ -14,7 +14,7 @@ function varargout = kdtree_query_ball_point(varargin)
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
 %     copy_data: Accepted for SciPy's signature: the tree reads the points at each call and changes none (bool, default false).
 %     balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
-%     boxsize: None only: the space is not periodic (float|list|None, default null).
+%     boxsize: The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round (float|list|tuple|array|None, default null).
 %     device: Which library answers: None uses this one (str|None, default null).
 %   Outputs, in this order: results, results_indptr
 %     results: The rows within r of each query point, one list after another; or the lists' lengths.

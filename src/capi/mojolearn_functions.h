@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 983339843745418132LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 813953020436515737LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3593,17 +3593,18 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_TO_TREE "cluster.hierarchy.to_tree"
-/* cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+/* cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  Z                    data       F64 [m,w]
  *   value  device               device                 construct default null
- *   value  rd                   refuse_unless_default  construct default false
+ *   value  rd                   truthy                 construct default false
  *   output id                   data   I64 []
  *   output left                 data   I32 
  *   output right                data   I32 
  *   output dist                 data   F64 
  *   output count                data   I64 
  *   output pre_order            data   I32 
+ *   output nodes                data   F64 [...]
  */
 
 #define MOJOLEARN_FN_CLUSTER_HIERARCHY_DENDROGRAM "cluster.hierarchy.dendrogram"
@@ -6053,21 +6054,22 @@
  */
 
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
-/* linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+/* linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  overwrite_a          ignored                construct default false
  *   value  lwork                ignored                construct default null
  *   value  mode                 union                  construct default "full"
- *   value  pivoting             refuse_unless_default  construct default false
+ *   value  pivoting             truthy                 construct default false
  *   value  check_finite         truthy                 construct default true
  *   value  device               device                 construct default null
  *   output Q                    data   F32 
  *   output R                    data   F32 
+ *   output P                    data   I32 
  */
 
 #define MOJOLEARN_FN_LINALG_EIGH "linalg.eigh"
-/* linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+/* linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   array  b                    x          F32/I32/I64/BF16/I8 [...] (optional)
@@ -6086,7 +6088,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_EIGVALSH "linalg.eigvalsh"
-/* linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+/* linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   array  b                    x          F32/I32/I64/BF16/I8 [...] (optional)
@@ -6699,18 +6701,19 @@
  */
 
 #define MOJOLEARN_FN_LINALG_QR_MULTIPLY "linalg.qr_multiply"
-/* linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+/* linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/C64 [...]
  *   array  c                    data       F32/C64 [...]
  *   value  mode                 enum                   construct default "right"
- *   value  pivoting             refuse_unless_default  construct default false
+ *   value  pivoting             truthy                 construct default false
  *   value  conjugate            truthy                 construct default false
  *   value  overwrite_a          ignored                construct default false
  *   value  overwrite_c          truthy                 construct default false
  *   value  device               device                 construct default null
  *   output CQ                   data   entry [...]
  *   output R                    data   entry [...]
+ *   output P                    data   I32 [...]
  */
 
 #define MOJOLEARN_FN_LINALG_RQ "linalg.rq"
@@ -9601,8 +9604,8 @@
 /* ndimage.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  zoom                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  order                number                 construct default 3
  *   value  mode                 enum                   fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -9618,7 +9621,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32 [...]
  *   array  coordinates          coordinates labels [...]
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  order                number                 construct default 3
  *   value  mode                 enum                   fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -9632,8 +9635,8 @@
 /* ndimage.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  order                number                 construct default 3
- *   value  output               ignored                fit_x     default null
  *   value  mode                 enum                   fit_x     default "mirror"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -9644,9 +9647,9 @@
 /* ndimage.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  order                number                 construct default 3
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 enum                   fit_x     default "mirror"
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -9658,9 +9661,9 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
  *   array  matrix               transform  F32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  offset               union                  fit_x     default 0.0
  *   value  output_shape         int_list               fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  order                number                 fit_x     default 3
  *   value  mode                 enum                   fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -9675,7 +9678,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  origin               union                  fit_x     default 0
  *   value  axes                 union                  fit_x     default null
  *   value  numeric_mode         mode                   fit_data  default null
@@ -9689,8 +9692,8 @@
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  mask                 mask       F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
  *   value  border_value         truthy                 fit_x     default 0
  *   value  origin               union                  fit_x     default 0
  *   value  brute_force          truthy                 fit_x     default false
@@ -9706,8 +9709,8 @@
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  mask                 mask       F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
  *   value  border_value         truthy                 fit_x     default 0
  *   value  origin               union                  fit_x     default 0
  *   value  brute_force          truthy                 fit_x     default false
@@ -9723,8 +9726,8 @@
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  mask                 mask       F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
  *   value  origin               union                  fit_x     default 0
  *   value  border_value         truthy                 fit_x     default 0
  *   value  brute_force          truthy                 fit_x     default false
@@ -9740,8 +9743,8 @@
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
  *   array  mask                 mask       F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   value  iterations           number                 fit_x     default 1
- *   value  output               ignored                fit_x     default null
  *   value  origin               union                  fit_x     default 0
  *   value  border_value         truthy                 fit_x     default 0
  *   value  brute_force          truthy                 fit_x     default false
@@ -9756,7 +9759,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   value  output               refuse_unless_default  fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32 [...] (optional)
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output labeled              data   I32 [...]
@@ -9767,9 +9770,9 @@
 /* ndimage.binary_hit_or_miss: Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   array  structure1           structure  F32 [...] (optional)
  *   array  structure2           structure  F32 [...] (optional)
- *   value  output               ignored                fit_x     default null
  *   value  origin1              union                  fit_x     default 0
  *   value  origin2              union                  fit_x     default null
  *   value  axes                 union                  fit_x     default null
@@ -9781,9 +9784,9 @@
 /* ndimage.binary_propagation: Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
  *   array  mask                 mask       F32 [...] (optional)
- *   value  output               ignored                fit_x     default null
  *   value  border_value         truthy                 fit_x     default 0
  *   value  origin               union                  fit_x     default 0
  *   value  axes                 union                  fit_x     default null
@@ -9912,11 +9915,11 @@
 /* ndimage.distance_transform_edt: Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
+ *   array  distances            data       F64/I32/U32 [...] (optional)
+ *   array  indices              data       I32 [...] (optional)
  *   value  sampling             union                  fit_x     default null
  *   value  return_distances     truthy                 fit_x     default true
  *   value  return_indices       truthy                 fit_x     default false
- *   value  distances            ignored                fit_x     default null
- *   value  indices              ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output distance_transform   data   entry [...]
  *   output feature_transform    data   I32 [...]
@@ -9926,11 +9929,11 @@
 /* ndimage.distance_transform_cdt: Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
+ *   array  distances            data       F64/I32/U32 [...] (optional)
+ *   array  indices              data       I32 [...] (optional)
  *   value  metric               union                  fit_x     default "chessboard"
  *   value  return_distances     truthy                 fit_x     default true
  *   value  return_indices       truthy                 fit_x     default false
- *   value  distances            ignored                fit_x     default null
- *   value  indices              ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output distance_transform   data   entry [...]
  *   output feature_transform    data   I32 [...]
@@ -9940,12 +9943,12 @@
 /* ndimage.distance_transform_bf: Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      F32 [...]
+ *   array  distances            data       F64/I32/U32 [...] (optional)
+ *   array  indices              data       I32 [...] (optional)
  *   value  metric               enum                   construct default "euclidean"
  *   value  sampling             union                  fit_x     default null
  *   value  return_distances     truthy                 fit_x     default true
  *   value  return_indices       truthy                 fit_x     default false
- *   value  distances            ignored                fit_x     default null
- *   value  indices              ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output distance_transform   data   entry [...]
  *   output feature_transform    data   I32 [...]
@@ -9956,8 +9959,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  weights              weights    F32/C64 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -9970,8 +9973,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  weights              weights    F32/C64 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -9984,7 +9987,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  weights              weights    F32/C64 [...]
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -9998,7 +10001,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  weights              weights    F32/C64 [...]
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10011,10 +10014,10 @@
 /* ndimage.gaussian_filter1d: Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  sigma                number                 fit_x     default null
  *   value  axis                 number                 fit_x     default -1
  *   value  order                number                 fit_x     default 0
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  truncate             number                 fit_x     default 4.0
@@ -10027,9 +10030,9 @@
 /* ndimage.gaussian_filter: Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  sigma                union                  fit_x     default null
  *   value  order                union                  fit_x     default 0
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  truncate             number                 fit_x     default 4.0
@@ -10043,9 +10046,9 @@
 /* ndimage.uniform_filter1d: Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 number                 fit_x     default null
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10057,8 +10060,8 @@
 /* ndimage.uniform_filter: Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default 3
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10071,8 +10074,8 @@
 /* ndimage.prewitt: Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  device               device                 construct default null
@@ -10083,8 +10086,8 @@
 /* ndimage.sobel: Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  device               device                 construct default null
@@ -10095,7 +10098,7 @@
 /* ndimage.laplace: Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  axes                 union                  fit_x     default null
@@ -10107,8 +10110,8 @@
 /* ndimage.gaussian_laplace: Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  sigma                union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  axes                 union                  fit_x     default null
@@ -10122,8 +10125,8 @@
 /* ndimage.generic_gradient_magnitude: Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  derivative           enum                   construct default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  axes                 union                  fit_x     default null
@@ -10135,8 +10138,8 @@
 /* ndimage.gaussian_gradient_magnitude: Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  sigma                union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  axes                 union                  fit_x     default null
@@ -10150,9 +10153,9 @@
 /* ndimage.minimum_filter1d: Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 number                 fit_x     default null
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10164,9 +10167,9 @@
 /* ndimage.maximum_filter1d: Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 number                 fit_x     default null
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10179,8 +10182,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10194,8 +10197,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10209,9 +10212,9 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  rank                 number                 fit_x     default null
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10225,8 +10228,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10240,9 +10243,9 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  percentile           number                 fit_x     default null
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10257,8 +10260,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10273,8 +10276,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10289,8 +10292,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10305,8 +10308,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10321,8 +10324,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10337,8 +10340,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10353,8 +10356,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10369,8 +10372,8 @@
  *   array  input                image      labels/U8/U32/C64/C128 [...]
  *   array  footprint            footprint  F32 [...] (optional)
  *   array  structure            structure  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  mode                 union                  fit_x     default "reflect"
  *   value  cval                 number                 fit_x     default 0.0
  *   value  origin               union                  fit_x     default 0
@@ -10383,10 +10386,10 @@
 /* ndimage.fourier_gaussian: Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                data       F32/C64 [...]
+ *   array  output               data       F32/F64/C64/C128 [...] (optional)
  *   value  sigma                union                  fit_x     default null
  *   value  n                    number                 fit_x     default -1
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   entry [...]
  */
@@ -10395,10 +10398,10 @@
 /* ndimage.fourier_uniform: Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).
  *   devices cpu, gpu, modes identical, fast
  *   array  input                data       F32/C64 [...]
+ *   array  output               data       F32/F64/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
  *   value  n                    number                 fit_x     default -1
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   entry [...]
  */
@@ -10407,10 +10410,10 @@
 /* ndimage.fourier_ellipsoid: Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
  *   devices cpu, gpu, modes identical, fast
  *   array  input                data       F32/C64 [...]
+ *   array  output               data       F32/F64/C64/C128 [...] (optional)
  *   value  size                 union                  fit_x     default null
  *   value  n                    number                 fit_x     default -1
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   entry [...]
  */
@@ -10419,10 +10422,10 @@
 /* ndimage.fourier_shift: Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.
  *   devices cpu, gpu, modes identical, fast
  *   array  input                data       F32/C64 [...]
+ *   array  output               data       F32/F64/C64/C128 [...] (optional)
  *   value  shift                union                  fit_x     default null
  *   value  n                    number                 fit_x     default -1
  *   value  axis                 number                 fit_x     default -1
- *   value  output               ignored                fit_x     default null
  *   value  device               device                 construct default null
  *   output out                  data   C64 [...]
  */
@@ -10431,8 +10434,8 @@
 /* ndimage.shift: Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  shift                union                  fit_x     default null
- *   value  output               ignored                fit_x     default null
  *   value  order                number                 construct default 3
  *   value  mode                 union                  fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -10445,10 +10448,10 @@
 /* ndimage.rotate: Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
  *   devices cpu, gpu, modes identical, fast
  *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
  *   value  angle                number                 fit_x     default null
  *   value  axes                 int_list               fit_x     default [1, 0]
  *   value  reshape              truthy                 fit_x     default true
- *   value  output               ignored                fit_x     default null
  *   value  order                number                 construct default 3
  *   value  mode                 union                  fit_x     default "constant"
  *   value  cval                 number                 fit_x     default 0.0
@@ -10607,7 +10610,7 @@
  *   array  input                data       F64 [...]
  *   array  markers              labels     F64 [...]
  *   array  structure            structure  F32 [...] (optional)
- *   value  output               ignored                fit_x     default null
+ *   array  output               data       F32/F64/I32/I64/U8/U32 [...] (optional)
  *   value  device               device                 construct default null
  *   output out                  data   I64 [...]
  */
@@ -17226,14 +17229,14 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_SPLU "sparse.linalg.splu"
-/* sparse.linalg.splu: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+/* sparse.linalg.splu: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32/F64 [...]
  *   value  permc_spec           enum                   construct default null
  *   value  diag_pivot_thresh    union                  construct default null
  *   value  relax                union                  construct default null
  *   value  panel_size           union                  construct default null
- *   value  options              refuse_unless_default  construct default null
+ *   value  options              ignored                construct default null
  *   value  device               device                 construct default null
  *   output L                    data   entry [...]
  *   output U                    data   entry [...]
@@ -17245,7 +17248,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_SPILU "sparse.linalg.spilu"
-/* sparse.linalg.spilu: Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+/* sparse.linalg.spilu: Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32/F64 [...]
  *   value  drop_tol             union                  construct default null
@@ -17255,7 +17258,7 @@
  *   value  diag_pivot_thresh    union                  construct default null
  *   value  relax                union                  construct default null
  *   value  panel_size           union                  construct default null
- *   value  options              refuse_unless_default  construct default null
+ *   value  options              ignored                construct default null
  *   value  device               device                 construct default null
  *   output L                    data   entry [...]
  *   output U                    data   entry [...]
@@ -17469,7 +17472,7 @@
  *   value  restart              union                  construct default null
  *   value  maxiter              union                  construct default null
  *   value  callback             refuse_unless_default  construct default null
- *   value  callback_type        refuse_unless_default  construct default null
+ *   value  callback_type        enum                   construct default null
  *   value  preconditioner       union                  construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
@@ -17597,16 +17600,16 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_QMR "sparse.linalg.qmr"
-/* sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+/* sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
+ *   array  M1                   data       F32 [mr,mc] (optional)
+ *   array  M2                   data       F32 [ir,ic] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              union                  construct default null
- *   value  M1                   refuse_unless_default  construct default null
- *   value  M2                   refuse_unless_default  construct default null
  *   value  callback             refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
@@ -17614,64 +17617,72 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_LGMRES "sparse.linalg.lgmres"
-/* sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/* sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
  *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  outer_v              data       F32 [ir,ic] (optional)
+ *   array  outer_Av             data       F32 [pr,pc] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              number                 construct default 1000
  *   value  callback             refuse_unless_default  construct default null
  *   value  inner_m              number                 construct default 30
  *   value  outer_k              number                 construct default 3
- *   value  outer_v              refuse_unless_default  construct default null
+ *   value  return_vectors       truthy                 construct default false
  *   value  store_outer_Av       truthy                 construct default true
  *   value  prepend_outer_v      truthy                 construct default false
  *   value  preconditioner       union                  construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
  *   output info                 data   I64 []
+ *   output outer_v_next         data   F32 [...]
+ *   output outer_Av_next        data   F32 [...]
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_GCROTMK "sparse.linalg.gcrotmk"
-/* sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+/* sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
  *   array  b                    data       F32 [...]
  *   array  x0                   data       F32 [...] (optional)
  *   array  M                    data       F32 [mr,mc] (optional)
+ *   array  CU                   data       F32 [ir,ic] (optional)
+ *   array  CU_images            data       F32 [pr,pc] (optional)
  *   value  rtol                 number                 construct default 1e-05
  *   value  atol                 number                 construct default 0.0
  *   value  maxiter              number                 construct default 1000
  *   value  callback             refuse_unless_default  construct default null
  *   value  m                    number                 construct default 20
  *   value  k                    union                  construct default null
- *   value  CU                   refuse_unless_default  construct default null
- *   value  discard_C            refuse_unless_default  construct default false
+ *   value  return_vectors       truthy                 construct default false
+ *   value  discard_C            truthy                 construct default false
  *   value  truncate             enum                   construct default "oldest"
  *   value  preconditioner       union                  construct default null
  *   value  device               device                 construct default null
  *   output x                    data   F32 [...]
  *   output info                 data   I64 []
+ *   output U_next               data   F32 [...]
+ *   output C_next               data   F32 [...]
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_EIGSH "sparse.linalg.eigsh"
-/* sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+/* sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
+ *   array  M                    data       F32 [mr,mc] (optional)
  *   array  v0                   data       F32 [...] (optional)
+ *   array  Minv                 data       F32 [ir,ic] (optional)
+ *   array  OPinv                data       F32 [pr,pc] (optional)
  *   value  k                    number                 construct default 6
- *   value  M                    refuse_unless_default  construct default null
  *   value  sigma                union                  construct default null
  *   value  which                enum                   construct default "LM"
  *   value  ncv                  union                  construct default null
  *   value  maxiter              union                  construct default null
  *   value  tol                  number                 construct default 0
  *   value  return_eigenvectors  truthy                 construct default true
- *   value  Minv                 refuse_unless_default  construct default null
- *   value  OPinv                refuse_unless_default  construct default null
  *   value  mode                 enum                   construct default "normal"
  *   value  rng                  number                 construct default null
  *   value  device               device                 construct default null
@@ -17680,21 +17691,21 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_EIGS "sparse.linalg.eigs"
-/* sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+/* sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
+ *   array  Minv                 data       F32 [ir,ic] (optional)
+ *   array  OPinv                data       F32 [pr,pc] (optional)
+ *   array  sigma                data       F32/F64/C64/C128 [...] (optional)
  *   array  M                    data       F32 [mr,mc] (optional)
  *   array  v0                   data       F32 [...] (optional)
  *   value  k                    number                 construct default 6
- *   value  sigma                union                  construct default null
  *   value  which                enum                   construct default "LM"
  *   value  ncv                  union                  construct default null
  *   value  maxiter              union                  construct default null
  *   value  tol                  number                 construct default 0
  *   value  return_eigenvectors  truthy                 construct default true
- *   value  Minv                 refuse_unless_default  construct default null
- *   value  OPinv                refuse_unless_default  construct default null
- *   value  OPpart               refuse_unless_default  construct default null
+ *   value  OPpart               union                  construct default null
  *   value  rng                  number                 construct default null
  *   value  device               device                 construct default null
  *   output w                    data   C64 [...]
@@ -17702,7 +17713,7 @@
  */
 
 #define MOJOLEARN_FN_SPARSE_LINALG_SVDS "sparse.linalg.svds"
-/* sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+/* sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [m,n]
  *   array  v0                   data       F32 [...] (optional)
@@ -17837,7 +17848,8 @@
 /* spatial.ConvexHull: The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  points               x          F64 [n,d]
- *   value  incremental          refuse_unless_default  construct default false
+ *   array  added                x          F64 [ma,da] (optional)
+ *   value  incremental          truthy                 construct default false
  *   value  qhull_options        refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output vertices             data   I32 
@@ -17846,14 +17858,16 @@
  *   output equations            data   F64 [...]
  *   output area                 data   F64 
  *   output volume               data   F64 
+ *   output points               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_DELAUNAY "spatial.Delaunay"
 /* spatial.Delaunay: The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  points               x          F64 [n,d]
+ *   array  added                x          F64 [ma,da] (optional)
  *   value  furthest_site        truthy                 construct default false
- *   value  incremental          refuse_unless_default  construct default false
+ *   value  incremental          truthy                 construct default false
  *   value  qhull_options        refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output simplices            data   I32 [...]
@@ -17862,14 +17876,16 @@
  *   output vertex_to_simplex    data   I32 
  *   output vertex_neighbor_indptr data   I32 
  *   output vertex_neighbor_indices data   I32 
+ *   output points               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_VORONOI "spatial.Voronoi"
 /* spatial.Voronoi: The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  points               x          F64 [n,d]
+ *   array  added                x          F64 [ma,da] (optional)
  *   value  furthest_site        truthy                 construct default false
- *   value  incremental          refuse_unless_default  construct default false
+ *   value  incremental          truthy                 construct default false
  *   value  qhull_options        refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output vertices             data   F64 [...]
@@ -17878,6 +17894,7 @@
  *   output ridge_indptr         data   I32 
  *   output regions              data   I32 
  *   output region_indptr        data   I32 
+ *   output points               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_SPATIAL_SPHERICALVORONOI "spatial.SphericalVoronoi"
@@ -17898,11 +17915,13 @@
 #define MOJOLEARN_FN_SPATIAL_HALFSPACEINTERSECTION "spatial.HalfspaceIntersection"
 /* spatial.HalfspaceIntersection: The intersection of halfspaces in two or more dimensions (scipy.spatial.HalfspaceIntersection, as a function whose result holds the class's attributes). A row [A, b] of halfspaces is the halfspace A x + b <= 0, and interior_point lies strictly inside every one. The answer is read off the convex hull of the dual points A / -(b + A . interior_point): each face of that hull is one point of intersections, the meeting point of the halfspaces of the face's points. dual_facets[dual_facet_indptr[k]:dual_facet_indptr[k + 1]] are those points for intersection k, ascending; faces are in the order of their lowest triangle; dual_equations are the faces' planes as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and dual_volume its sizes. Every side is decided exactly: a halfspace that only touches the intersection is no corner and no face is given twice. Raises RuntimeError in Qhull's words when interior_point is on or outside a halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. Example: the six halfspaces of the unit cube, [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [1, 0, 0, -1], [0, 1, 0, -1], [0, 0, 1, -1], with the interior point [0.5, 0.5, 0.5] meet in the cube's eight corners.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   array  added                x          F64 [ma,da] (optional)
  *   array  halfspaces           x          F64 [n,e]
  *   array  interior_point       y          F64 [c]
- *   value  incremental          refuse_unless_default  construct default false
+ *   value  incremental          truthy                 construct default false
  *   value  qhull_options        refuse_unless_default  construct default null
  *   value  device               device                 construct default null
+ *   output halfspaces           data   F64 [...]
  *   output intersections        data   F64 [...]
  *   output dual_points          data   F64 [...]
  *   output dual_facets          data   I32 
@@ -17936,7 +17955,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output d                    data   F64 [...]
  *   output i                    data   I64 [...]
@@ -17957,7 +17976,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output results              data   I64 
  *   output results_indptr       data   I32 
@@ -17975,7 +17994,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output results              data   I64 
  *   output results_indptr       data   I32 
@@ -17993,7 +18012,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output pairs                data   I64 [...]
  */
@@ -18012,7 +18031,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
  */
@@ -18029,7 +18048,7 @@
  *   value  compact_nodes        ignored                construct default true
  *   value  copy_data            ignored                construct default false
  *   value  balanced_tree        ignored                construct default true
- *   value  boxsize              refuse_unless_default  construct default null
+ *   value  boxsize              union                  construct default null
  *   value  device               device                 construct default null
  *   output matrix               data   F32 [n,o]
  */
@@ -18342,7 +18361,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18353,7 +18372,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18364,7 +18383,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18375,7 +18394,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18386,7 +18405,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18397,7 +18416,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18408,7 +18427,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18419,7 +18438,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18430,7 +18449,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18441,7 +18460,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18452,7 +18471,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18463,7 +18482,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18475,7 +18494,7 @@
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18487,7 +18506,7 @@
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18498,7 +18517,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18510,7 +18529,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18521,7 +18540,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18532,7 +18551,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18603,7 +18622,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18615,7 +18634,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18627,7 +18646,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18639,7 +18658,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18709,8 +18728,8 @@
 /* special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output Ai                   data   entry [...]
@@ -18723,8 +18742,8 @@
 /* special.airye: The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output eAi                  data   entry [...]
@@ -18739,7 +18758,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18751,7 +18770,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18864,7 +18883,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18877,7 +18896,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18890,7 +18909,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18903,7 +18922,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18916,7 +18935,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18929,7 +18948,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18941,7 +18960,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18953,7 +18972,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18965,7 +18984,7 @@
  *   array  k                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18976,7 +18995,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18987,7 +19006,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -18999,7 +19018,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  d                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19011,7 +19030,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19023,7 +19042,7 @@
  *   array  h                    data       F32/F64 [...]
  *   array  a                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19035,7 +19054,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19047,7 +19066,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19059,7 +19078,7 @@
  *   array  y                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19071,7 +19090,7 @@
  *   array  y                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19082,7 +19101,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19093,7 +19112,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19130,7 +19149,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19141,7 +19160,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19152,7 +19171,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19163,7 +19182,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19175,7 +19194,7 @@
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19187,7 +19206,7 @@
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19199,7 +19218,7 @@
  *   array  z                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19220,7 +19239,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19283,7 +19302,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19294,7 +19313,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19305,7 +19324,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19316,7 +19335,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19327,7 +19346,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19338,7 +19357,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19351,7 +19370,7 @@
  *   array  sigma                data       F32/F64 [...]
  *   array  gamma                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19361,8 +19380,8 @@
 /* special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output S                    data   entry [...]
@@ -19375,7 +19394,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19387,7 +19406,7 @@
  *   array  delta                data       F32/F64 [...]
  *   array  r                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19399,7 +19418,7 @@
  *   array  delta                data       F32/F64 [...]
  *   array  r                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19410,7 +19429,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19421,7 +19440,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19432,7 +19451,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19443,7 +19462,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19455,7 +19474,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19474,7 +19493,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19485,7 +19504,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19496,7 +19515,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19507,7 +19526,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19518,7 +19537,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19531,7 +19550,7 @@
  *   array  m                    data       F32/F64 [...]
  *   array  s                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19543,7 +19562,7 @@
  *   array  a                    data       F32/F64 [...]
  *   array  b                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19554,7 +19573,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19565,7 +19584,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19577,7 +19596,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19587,8 +19606,8 @@
 /* special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output si                   data   entry [...]
@@ -19599,8 +19618,8 @@
 /* special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output si                   data   entry [...]
@@ -19612,7 +19631,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19624,7 +19643,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19636,7 +19655,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19648,7 +19667,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19660,7 +19679,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19672,7 +19691,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19684,7 +19703,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19696,7 +19715,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19708,7 +19727,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19720,7 +19739,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19732,7 +19751,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19744,7 +19763,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19755,7 +19774,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19766,7 +19785,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19777,7 +19796,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19788,7 +19807,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19799,7 +19818,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19810,7 +19829,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19821,7 +19840,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19832,7 +19851,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19843,7 +19862,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19854,7 +19873,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19865,7 +19884,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19876,7 +19895,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19887,7 +19906,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19899,7 +19918,7 @@
  *   array  phi                  data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19910,7 +19929,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19922,7 +19941,7 @@
  *   array  phi                  data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19933,8 +19952,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  u                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output sn                   data   entry [...]
@@ -19949,7 +19968,7 @@
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19962,7 +19981,7 @@
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19975,7 +19994,7 @@
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -19988,7 +20007,7 @@
  *   array  y                    data       F32/F64/C64/C128 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20002,7 +20021,7 @@
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  p                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20014,7 +20033,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20027,7 +20046,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20041,7 +20060,7 @@
  *   array  c                    data       F32/F64 [...]
  *   array  z                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20054,7 +20073,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20075,7 +20094,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20086,7 +20105,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20097,7 +20116,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20108,7 +20127,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20119,7 +20138,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20130,7 +20149,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20141,7 +20160,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20152,7 +20171,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20162,8 +20181,8 @@
 /* special.kelvin: The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output Be                   data   entry [...]
@@ -20176,8 +20195,8 @@
 /* special.itj0y0: The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output ij0                  data   entry [...]
@@ -20188,8 +20207,8 @@
 /* special.it2j0y0: The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output ij0                  data   entry [...]
@@ -20200,8 +20219,8 @@
 /* special.iti0k0: The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output ii0                  data   entry [...]
@@ -20212,8 +20231,8 @@
 /* special.it2i0k0: The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output ii0                  data   entry [...]
@@ -20225,7 +20244,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20236,7 +20255,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20247,7 +20266,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20260,7 +20279,7 @@
  *   array  lmb                  data       F32/F64 [...]
  *   array  nu                   data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20284,7 +20303,7 @@
  *   array  v                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20422,7 +20441,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -20434,8 +20453,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -20448,8 +20467,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -20462,8 +20481,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -20476,8 +20495,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -20491,8 +20510,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20506,8 +20525,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20522,8 +20541,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20538,8 +20557,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20554,8 +20573,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20570,8 +20589,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20586,8 +20605,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20602,8 +20621,8 @@
  *   array  c                    data       F32/F64 [...]
  *   array  cv                   data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -20652,8 +20671,8 @@
 /* special.modfresnelp: The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output f                    data   entry [...]
@@ -20664,8 +20683,8 @@
 /* special.modfresnelm: The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output f                    data   entry [...]
@@ -20676,8 +20695,8 @@
 /* special.itairy: The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output Apt                  data   entry [...]
@@ -20891,7 +20910,7 @@
  *   array  x                    data       F32/F64 [...]
  *   array  lmbda                data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21012,7 +21031,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21025,7 +21044,7 @@
  *   array  y                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21038,7 +21057,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21051,7 +21070,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21064,7 +21083,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21077,7 +21096,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21090,7 +21109,7 @@
  *   array  y                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21102,7 +21121,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  t                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21115,7 +21134,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21127,7 +21146,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  m                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21139,7 +21158,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21152,7 +21171,7 @@
  *   array  df                   data       F32/F64 [...]
  *   array  nc                   data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21165,7 +21184,7 @@
  *   array  df                   data       F32/F64 [...]
  *   array  nc                   data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21178,7 +21197,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  nc                   data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21191,7 +21210,7 @@
  *   array  df                   data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21204,7 +21223,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  t                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21217,7 +21236,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21230,7 +21249,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  t                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21243,7 +21262,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  t                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21257,7 +21276,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  f                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21271,7 +21290,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21285,7 +21304,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  f                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21299,7 +21318,7 @@
  *   array  nc                   data       F32/F64 [...]
  *   array  f                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21313,7 +21332,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  f                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21326,7 +21345,7 @@
  *   array  std                  data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21339,7 +21358,7 @@
  *   array  p                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21350,7 +21369,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21363,7 +21382,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21376,7 +21395,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  p                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21389,7 +21408,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21402,7 +21421,7 @@
  *   array  b                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21414,7 +21433,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21426,7 +21445,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21438,7 +21457,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21450,7 +21469,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21462,7 +21481,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21474,7 +21493,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21486,7 +21505,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21498,7 +21517,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21512,7 +21531,7 @@
  *   array  beta                 data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21526,7 +21545,7 @@
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21539,7 +21558,7 @@
  *   array  alpha                data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21551,7 +21570,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21564,7 +21583,7 @@
  *   array  alpha                data       F32/F64 [...]
  *   array  x                    data       F32/F64/C64/C128 [...]
  *   array  out                  data       F32/F64/C64/C128 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21576,7 +21595,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21588,7 +21607,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21704,7 +21723,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21717,7 +21736,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21730,7 +21749,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  y                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21743,7 +21762,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  y                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21755,7 +21774,7 @@
  *   array  a                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21767,7 +21786,7 @@
  *   array  a                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21779,7 +21798,7 @@
  *   array  a                    data       F64/F32 [...]
  *   array  y                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21791,7 +21810,7 @@
  *   array  a                    data       F64/F32 [...]
  *   array  y                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21803,7 +21822,7 @@
  *   array  df                   data       F64/F32 [...]
  *   array  t                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21815,7 +21834,7 @@
  *   array  df                   data       F64/F32 [...]
  *   array  p                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21827,7 +21846,7 @@
  *   array  v                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21839,7 +21858,7 @@
  *   array  v                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21851,7 +21870,7 @@
  *   array  v                    data       F64/F32 [...]
  *   array  p                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21864,7 +21883,7 @@
  *   array  dfd                  data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21877,7 +21896,7 @@
  *   array  dfd                  data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21890,7 +21909,7 @@
  *   array  dfd                  data       F64/F32 [...]
  *   array  p                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21903,7 +21922,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21916,7 +21935,7 @@
  *   array  b                    data       F64/F32 [...]
  *   array  x                    data       F64/F32 [...]
  *   array  out                  data       F64/F32 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   F64 [...]
@@ -21938,7 +21957,7 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21950,7 +21969,7 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -21962,8 +21981,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -21976,8 +21995,8 @@
  *   array  m                    data       F32/F64 [...]
  *   array  q                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output y                    data   entry [...]
@@ -21991,7 +22010,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -22004,7 +22023,7 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  out                  data       F32/F64 [...] (optional)
- *   value  where                refuse_unless_default  construct default true
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output result               data   entry [...]
@@ -22017,8 +22036,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -22032,8 +22051,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -22047,8 +22066,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -22062,8 +22081,8 @@
  *   array  n                    data       F32/F64 [...]
  *   array  c                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output s                    data   entry [...]
@@ -22075,8 +22094,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output d                    data   entry [...]
@@ -22088,8 +22107,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  v                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output pv                   data   entry [...]
@@ -22101,8 +22120,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    data       F32/F64 [...]
  *   array  x                    data       F32/F64 [...]
- *   value  out                  refuse_unless_default  construct default null
- *   value  where                refuse_unless_default  construct default true
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
  *   value  casting              refuse_unless_default  construct default "same_kind"
  *   value  device               device                 construct default null
  *   output w                    data   entry [...]
@@ -24374,11 +24393,11 @@
  *   array  sample               x          F32 [...]
  *   array  values               data       F32 [...]
  *   array  bin_edges            data       F32 [...] (optional)
+ *   array  binned_statistic_result data       F32 [...] (optional)
  *   value  statistic            enum                   fit       default "mean"
  *   value  bins                 union                  fit       default 10
  *   value  range                union                  fit       default null
  *   value  expand_binnumbers    truthy                 fit       default false
- *   value  binned_statistic_result refuse_unless_default  construct default null
  *   value  device               device                 construct default null
  *   output statistic            data   F64 [...]
  *   output bin_edges            data   F64 [...]
@@ -25945,7 +25964,7 @@
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  args                 data       F32 [...]
  *   array  levels               data       F32 [...] (optional)
- *   value  sparse               refuse_unless_default  construct default false
+ *   value  sparse               truthy                 construct default false
  *   value  device               device                 construct default null
  *   output elements             data   F64 [...]
  *   output count                data   I64 [...]
@@ -50338,7 +50357,7 @@
  *   array  rvs                  x          F32 [...]
  *   value  cdf                  union                  fit       default null
  *   value  args                 number_list            fit       default []
- *   value  N                    refuse_unless_default  construct default 20
+ *   value  N                    ignored                construct default 20
  *   value  alternative          enum                   fit       default "two-sided"
  *   value  method               enum                   fit       default "auto"
  *   value  axis                 union                  fit       default 0

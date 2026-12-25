@@ -1,14 +1,13 @@
 function varargout = obl_ang1_cv(varargin)
 %OBL_ANG1_CV  obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
-%   [s, sp] = mojolearn.special.obl_ang1_cv(m, n, c, cv, x, out, Name, Value, ...)
+%   [s, sp] = mojolearn.special.obl_ang1_cv(m, n, c, cv, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The order, whole numbers.
 %     n: an array (F32/F64). The degree, whole numbers from m to 1000.
 %     c: an array (F32/F64). The spheroidal parameter.
 %     cv: an array (F32/F64). The characteristic value.
 %     x: an array (F32/F64). Real argument, below 1 in size.
-%     out: SciPy's tuple of output arrays: only None (the results are returned) (tuple|None, default null).
-%     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
+%     where: an array (BOOL/F64), optional. NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: s, sp

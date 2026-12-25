@@ -1,12 +1,11 @@
 function varargout = binary_opening(varargin)
 %BINARY_OPENING  Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
-%   [out] = mojolearn.ndimage.binary_opening(input, structure, iterations, output, origin, mask, border_value, brute_force, Name, Value, ...)
+%   [out] = mojolearn.ndimage.binary_opening(input, structure, iterations, origin, mask, border_value, brute_force, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32). The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 %     structure: an array (F32), optional. The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1), the face cross).
 %     mask: an array (F32), optional. Only elements where the mask is not 0 change, at every iteration; the input's shape.
 %     iterations: How many erosions (then dilations) (int, default 1).
-%     output: Only None (None|array, default null).
 %     origin: The structure's placement, one value or one for each filtered axis (0: centred) (int|list|tuple, default 0).
 %     border_value: The value read outside the image (its truth) (int|bool, default 0).
 %     brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer) (bool, default false).

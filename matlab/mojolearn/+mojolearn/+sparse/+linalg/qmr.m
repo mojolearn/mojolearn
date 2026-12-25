@@ -1,15 +1,15 @@
 function varargout = qmr(varargin)
-%QMR  Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+%QMR  Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
 %   [x, info] = mojolearn.sparse.linalg.qmr(A, b, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32). The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 %     b: an array (F32). The right side, (M,) or (M, 1).
 %     x0: an array (F32), optional. The start, (N,) or (N, 1); None is zero.
+%     M1: an array (F32), optional. The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+%     M2: an array (F32), optional. The right preconditioner, likewise.
 %     rtol: Relative tolerance of the stopping test (float, default 1e-05).
 %     atol: Absolute tolerance: the solve ends when norm(b - A @ x) is at most max(rtol * norm(b), atol) (float, default 0.0).
 %     maxiter: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg' (int|None, default null).
-%     M1: SciPy's left preconditioner: only None is taken (None, default null).
-%     M2: SciPy's right preconditioner: only None is taken (None, default null).
 %     callback: SciPy's per-iteration callback: only None is taken (None, default null).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: x, info

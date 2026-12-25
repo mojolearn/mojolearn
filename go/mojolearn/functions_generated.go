@@ -10412,10 +10412,10 @@ func ClusterHierarchyToMlabLinkageDeviceNone() Option { return With("device", No
 
 var fnClusterHierarchyToTree = &function{path: "cluster.hierarchy.to_tree"}
 
-// ClusterHierarchyToTree is cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+// ClusterHierarchyToTree is cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
 // Its arrays: z (F64).
 // Its options: ClusterHierarchyToTreeRd, ClusterHierarchyToTreeDevice.
-// It returns the function's outputs by name: id (data), left (data), right (data), dist (data), count (data), pre_order (data).
+// It returns the function's outputs by name: id (data), left (data), right (data), dist (data), count (data), pre_order (data), nodes (data).
 //
 // Arrays:
 //   - Z: The linkage matrix, (n - 1) x 4 (linkage's answer).
@@ -10427,11 +10427,13 @@ var fnClusterHierarchyToTree = &function{path: "cluster.hierarchy.to_tree"}
 //   - dist: Each node's distance, (2 n - 1,); 0 for an observation.
 //   - count: The observations below each node, (2 n - 1,).
 //   - pre_order: The observations left to right, (n,).
+//   - nodes: With rd: a row (id, left, right, dist, count) for each node, in the order of their
+//     numbers, (2 n - 1, 5).
 func ClusterHierarchyToTree(z Array, opts ...Option) (Outputs, error) {
 	return fnClusterHierarchyToTree.call([]fnArray{{"Z", z, 2}}, opts)
 }
 
-// ClusterHierarchyToTreeRd sets rd: Must be False: the answer holds every node. Default: False.
+// ClusterHierarchyToTreeRd sets rd: Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes). Default: False.
 func ClusterHierarchyToTreeRd(v bool) Option { return With("rd", Bool(v)) }
 
 // ClusterHierarchyToTreeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -17050,10 +17052,10 @@ func LinalgMatmulInt15DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQr = &function{path: "linalg.qr", forms: []outputForm{{name: "Q", nested: true}, {name: "R", nested: true}}}
 
-// LinalgQr is linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+// LinalgQr is linalg.qr: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; the R of 'r' and of 'economic' for a tall a may differ from that of 'full' in the last places, because they are factored without forming the square Q; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 // Its arrays: a (F32/I32/I64/BF16/I8).
 // Its options: LinalgQrOverwriteA, LinalgQrLwork, LinalgQrMode, LinalgQrPivoting, LinalgQrCheckFinite, LinalgQrDevice.
-// It returns the function's outputs by name: Q (data), R (data).
+// It returns the function's outputs by name: Q (data), R (data), P (data).
 //
 // Arrays:
 //   - a: The float32 matrix (M, N).
@@ -17062,7 +17064,8 @@ var fnLinalgQr = &function{path: "linalg.qr", forms: []outputForm{{name: "Q", ne
 //   - Q: Q: (M, M) for 'full', (M, K) for 'economic' (K = min(M, N)); for 'raw' the tuple (qr,
 //     tau): qr (M, N) geqrf's factored matrix, tau (K,). Absent for 'r'.
 //   - R: R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R
-//     (M, N).
+//     (M, N), or with pivoting R itself.
+//   - P: With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
 func LinalgQr(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgQr.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
@@ -17079,7 +17082,7 @@ func LinalgQrLworkNone() Option { return With("lwork", None()) }
 // LinalgQrMode sets mode: 'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R)). One of 'r', 'full', 'qr', 'economic', 'raw'. Default: 'full'.
 func LinalgQrMode(v string) Option { return With("mode", Str(v)) }
 
-// LinalgQrPivoting sets pivoting: False: no column pivoting. The column-pivoted factorization is refused. Default: False.
+// LinalgQrPivoting sets pivoting: True factors a[:, P] and returns P, the order of the columns, last: at each step the column with the longest remaining part is taken, so R's diagonal does not grow (LAPACK's geqp3). Default: False.
 func LinalgQrPivoting(v bool) Option { return With("pivoting", Bool(v)) }
 
 // LinalgQrCheckFinite sets check_finite: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan. Default: True.
@@ -17093,7 +17096,7 @@ func LinalgQrDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigh = &function{path: "linalg.eigh"}
 
-// LinalgEigh is linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
+// LinalgEigh is linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 // Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
 // Its options: LinalgEighLower, LinalgEighEigvalsOnly, LinalgEighOverwriteA, LinalgEighOverwriteB, LinalgEighType, LinalgEighCheckFinite, LinalgEighSubsetByIndex, LinalgEighSubsetByValue, LinalgEighDriver, LinalgEighDevice.
 // It returns the function's outputs by name: w (data), v (data).
@@ -17101,9 +17104,9 @@ var fnLinalgEigh = &function{path: "linalg.eigh"}
 // Arrays:
 //   - a: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is
 //     read.
-//   - b: The generalized problem's matrix: checked as SciPy checks it, then refused (this library
-//     has no generalized symmetric eigensolver; the refusal names the steps that solve it). None:
-//     the standard problem.
+//   - b: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of
+//     them that broadcasts with a's; only the triangle lower names is read. None: the standard
+//     problem.
 //
 // Outputs:
 //   - w: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or
@@ -17126,7 +17129,7 @@ func LinalgEighOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 // LinalgEighOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgEighOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
-// LinalgEighType sets type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it. Default: 1.
+// LinalgEighType sets type: Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy. Default: 1.
 func LinalgEighType(v int64) Option { return With("type", Int(v)) }
 
 // LinalgEighCheckFinite sets check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the Jacobi has no answer for it. Default: True.
@@ -17138,7 +17141,7 @@ func LinalgEighSubsetByIndex(v Value) Option { return With("subset_by_index", v)
 // LinalgEighSubsetByValue sets subset_by_value (tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds. Default: None.
 func LinalgEighSubsetByValue(v Value) Option { return With("subset_by_value", v) }
 
-// LinalgEighDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
+// LinalgEighDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
 func LinalgEighDriver(v string) Option { return With("driver", Str(v)) }
 
 // LinalgEighDriverNone sets driver to None.
@@ -17152,7 +17155,7 @@ func LinalgEighDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigvalsh = &function{path: "linalg.eigvalsh"}
 
-// LinalgEigvalsh is linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration, and 'gv', 'gvd', 'gvx' are refused; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
+// LinalgEigvalsh is linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 // Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
 // Its options: LinalgEigvalshLower, LinalgEigvalshOverwriteA, LinalgEigvalshOverwriteB, LinalgEigvalshType, LinalgEigvalshCheckFinite, LinalgEigvalshSubsetByIndex, LinalgEigvalshSubsetByValue, LinalgEigvalshDriver, LinalgEigvalshDevice.
 // It returns the function's outputs by name: w (data).
@@ -17160,8 +17163,9 @@ var fnLinalgEigvalsh = &function{path: "linalg.eigvalsh"}
 // Arrays:
 //   - a: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is
 //     read.
-//   - b: The generalized problem's matrix: checked as SciPy checks it, then refused. None: the
-//     standard problem.
+//   - b: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of
+//     them that broadcasts with a's; only the triangle lower names is read. None: the standard
+//     problem.
 //
 // Outputs:
 //   - w: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or
@@ -17179,7 +17183,7 @@ func LinalgEigvalshOverwriteA(v bool) Option { return With("overwrite_a", Bool(v
 // LinalgEigvalshOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgEigvalshOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
-// LinalgEigvalshType sets type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it. Default: 1.
+// LinalgEigvalshType sets type: Which generalized problem b makes: 1 is a x = w b x, 2 is a b x = w x and 3 is b a x = w x. Without b it is not used, as in SciPy. Default: 1.
 func LinalgEigvalshType(v int64) Option { return With("type", Int(v)) }
 
 // LinalgEigvalshCheckFinite sets check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words. Default: True.
@@ -17191,7 +17195,7 @@ func LinalgEigvalshSubsetByIndex(v Value) Option { return With("subset_by_index"
 // LinalgEigvalshSubsetByValue sets subset_by_value (tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): (low, high): keep the eigenvalues in the half-open interval (low, high]; -inf and inf are allowed bounds. Default: None.
 func LinalgEigvalshSubsetByValue(v Value) Option { return With("subset_by_value", v) }
 
-// LinalgEigvalshDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx'. The words are checked as SciPy checks them ('ev' and 'evd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. 'gv', 'gvd' and 'gvx', for the generalized problem, are refused. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
+// LinalgEigvalshDriver sets driver: SciPy's LAPACK driver: None (the default), 'ev', 'evd', 'evr' or 'evx', and with b 'gv', 'gvd' or 'gvx'. The words are checked as SciPy checks them ('ev', 'evd', 'gv' and 'gvd' take no subset); every driver word gives the same decomposition by one method here, a Jacobi iteration. One of 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx'. Default: None.
 func LinalgEigvalshDriver(v string) Option { return With("driver", Str(v)) }
 
 // LinalgEigvalshDriverNone sets driver to None.
@@ -17545,7 +17549,7 @@ var fnLinalgLstsq = &function{path: "linalg.lstsq"}
 //   - residuals: SciPy's residues: the squared column norms of b - a x when M > N (NaN for rank
 //     below N), else an empty array.
 //   - rank: Effective rank of a: an int64 scalar, or one per matrix of a stack.
-//   - s: Singular values of a, descending.
+//   - s: Singular values of a, descending; None with lapack_driver='gelsy'.
 func LinalgLstsq(a Array, b Array, opts ...Option) (Outputs, error) {
 	return fnLinalgLstsq.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
 }
@@ -17565,7 +17569,7 @@ func LinalgLstsqOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) 
 // LinalgLstsqCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; False skips the scan. Default: True.
 func LinalgLstsqCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
 
-// LinalgLstsqLapackDriver sets lapack_driver: None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' is refused: it ranks a by a column-pivoted QR factorization, whose answer for a rank-deficient a differs. One of 'gelsd', 'gelss', 'gelsy'. Default: None.
+// LinalgLstsqLapackDriver sets lapack_driver: None, 'gelsd' (SciPy's default) or 'gelss': LAPACK's two routines for the solution by the SVD of a; every driver word gives the same decomposition by one method here. 'gelsy' solves by a column-pivoted QR factorization: the same x at full rank, the one of least norm below it, the rank from an estimate of the leading triangle's condition number against 1 / cond; residues are then empty and s is None, as in SciPy. One of 'gelsd', 'gelss', 'gelsy'. Default: None.
 func LinalgLstsqLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
 
 // LinalgLstsqLapackDriverNone sets lapack_driver to None.
@@ -18867,10 +18871,10 @@ func LinalgRsf2csfDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQrMultiply = &function{path: "linalg.qr_multiply"}
 
-// LinalgQrMultiply is linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+// LinalgQrMultiply is linalg.qr_multiply: Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32, or complex64 for complex arrays (64-bit input is converted once). Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
 // Its arrays: a (F32/C64); c (F32/C64).
 // Its options: LinalgQrMultiplyMode, LinalgQrMultiplyPivoting, LinalgQrMultiplyConjugate, LinalgQrMultiplyOverwriteA, LinalgQrMultiplyOverwriteC, LinalgQrMultiplyDevice.
-// It returns the function's outputs by name: CQ (data), R (data).
+// It returns the function's outputs by name: CQ (data), R (data), P (data).
 //
 // Arrays:
 //   - a: The matrix a, or a stack of matrices (its last two extents are the matrix).
@@ -18879,6 +18883,7 @@ var fnLinalgQrMultiply = &function{path: "linalg.qr_multiply"}
 // Outputs:
 //   - CQ: The product c @ Q or Q @ c, float32.
 //   - R: The upper triangular factor (K, N), float32.
+//   - P: With pivoting: the order of the columns, a[:, P] = Q @ R, (N,).
 func LinalgQrMultiply(a Array, c Array, opts ...Option) (Outputs, error) {
 	return fnLinalgQrMultiply.call([]fnArray{{"a", a, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
 }
@@ -18886,7 +18891,7 @@ func LinalgQrMultiply(a Array, c Array, opts ...Option) (Outputs, error) {
 // LinalgQrMultiplyMode sets mode: 'right' gives c @ Q, 'left' gives Q @ c. One of 'right', 'left'. Default: 'right'.
 func LinalgQrMultiplyMode(v string) Option { return With("mode", Str(v)) }
 
-// LinalgQrMultiplyPivoting sets pivoting: False: no column pivoting. The column-pivoted factorization is refused. Default: False.
+// LinalgQrMultiplyPivoting sets pivoting: True factors a[:, P] as linalg.qr does with pivoting, and returns P, the order of the columns, last. Default: False.
 func LinalgQrMultiplyPivoting(v bool) Option { return With("pivoting", Bool(v)) }
 
 // LinalgQrMultiplyConjugate sets conjugate: Multiply with the conjugate of Q; a real Q is its own conjugate. Default: False.
@@ -27021,29 +27026,26 @@ func VerificationModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(
 var fnNdimageZoom = &function{path: "ndimage.zoom"}
 
 // NdimageZoom is ndimage.zoom: Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageZoomZoom, NdimageZoomOutput, NdimageZoomOrder, NdimageZoomMode, NdimageZoomCval, NdimageZoomPrefilter, NdimageZoomGridMode, NdimageZoomNumericMode, NdimageZoomDevice.
+// Its arrays: input (labels/U8/U32); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageZoomZoom, NdimageZoomOrder, NdimageZoomMode, NdimageZoomCval, NdimageZoomPrefilter, NdimageZoomGridMode, NdimageZoomNumericMode, NdimageZoomDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input, 1 to 5 dimensions.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The zoomed array, round(n * zoom) along each axis, in the input's float dtype (float64
 //     for a float64 input, else float32; the arithmetic is float32 on every device, so a float64
 //     answer holds float32 values widened exactly, where scipy computes in float64).
-func NdimageZoom(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageZoom.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageZoom(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageZoom.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageZoomZoom sets zoom (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it). Required.
 func NdimageZoomZoom(v Value) Option { return With("zoom", v) }
-
-// NdimageZoomOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageZoomOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageZoomOutputNone sets output to None.
-func NdimageZoomOutputNone() Option { return With("output", None()) }
 
 // NdimageZoomOrder sets order: Spline order 0 to 5; another value is refused with scipy's message. Default: 3.
 func NdimageZoomOrder(v int64) Option { return With("order", Int(v)) }
@@ -27075,28 +27077,23 @@ func NdimageZoomDeviceNone() Option { return With("device", None()) }
 var fnNdimageMapCoordinates = &function{path: "ndimage.map_coordinates"}
 
 // NdimageMapCoordinates is ndimage.map_coordinates: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-// Its arrays: input (labels/U8/U32); coordinates (labels).
-// Its options: NdimageMapCoordinatesOutput, NdimageMapCoordinatesOrder, NdimageMapCoordinatesMode, NdimageMapCoordinatesCval, NdimageMapCoordinatesPrefilter, NdimageMapCoordinatesNumericMode, NdimageMapCoordinatesDevice.
+// Its arrays: input (labels/U8/U32); coordinates (labels); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMapCoordinatesOrder, NdimageMapCoordinatesMode, NdimageMapCoordinatesCval, NdimageMapCoordinatesPrefilter, NdimageMapCoordinatesNumericMode, NdimageMapCoordinatesDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input, 1 to 5 dimensions.
 //   - coordinates: Shape (input.ndim, ...): the position of each output element in input index
 //     units.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The interpolated values, of shape coordinates.shape[1:], in the input's float dtype.
-func NdimageMapCoordinates(input Array, coordinates Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMapCoordinates.call([]fnArray{{"input", input, rankAsGiven}, {"coordinates", coordinates, rankAsGiven}}, opts)
+func NdimageMapCoordinates(input Array, coordinates Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMapCoordinates.call([]fnArray{{"input", input, rankAsGiven}, {"coordinates", coordinates, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageMapCoordinatesOutput sets output: Only None. Default: None.
-func NdimageMapCoordinatesOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageMapCoordinatesOutputNone sets output to None.
-func NdimageMapCoordinatesOutputNone() Option { return With("output", None()) }
 
 // NdimageMapCoordinatesOrder sets order: Spline order 0 to 5. Default: 3.
 func NdimageMapCoordinatesOrder(v int64) Option { return With("order", Int(v)) }
@@ -27125,27 +27122,24 @@ func NdimageMapCoordinatesDeviceNone() Option { return With("device", None()) }
 var fnNdimageSplineFilter = &function{path: "ndimage.spline_filter"}
 
 // NdimageSplineFilter is ndimage.spline_filter: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageSplineFilterOrder, NdimageSplineFilterOutput, NdimageSplineFilterMode, NdimageSplineFilterNumericMode, NdimageSplineFilterDevice.
+// Its arrays: input (labels/U8/U32); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageSplineFilterOrder, NdimageSplineFilterMode, NdimageSplineFilterNumericMode, NdimageSplineFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input, 1 to 5 dimensions.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The coefficients, the input's shape, in the input's float dtype.
-func NdimageSplineFilter(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageSplineFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageSplineFilter(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageSplineFilter.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageSplineFilterOrder sets order: Spline order 0 to 5; orders 0 and 1 return the input's values. Default: 3.
 func NdimageSplineFilterOrder(v int64) Option { return With("order", Int(v)) }
-
-// NdimageSplineFilterOutput sets output: Only None. Default: None.
-func NdimageSplineFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageSplineFilterOutputNone sets output to None.
-func NdimageSplineFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageSplineFilterMode sets mode: The boundary the coefficients assume. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'mirror'.
 func NdimageSplineFilterMode(v string) Option { return With("mode", Str(v)) }
@@ -27165,17 +27159,20 @@ func NdimageSplineFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageSplineFilter1d = &function{path: "ndimage.spline_filter1d"}
 
 // NdimageSplineFilter1d is ndimage.spline_filter1d: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageSplineFilter1dOrder, NdimageSplineFilter1dAxis, NdimageSplineFilter1dOutput, NdimageSplineFilter1dMode, NdimageSplineFilter1dNumericMode, NdimageSplineFilter1dDevice.
+// Its arrays: input (labels/U8/U32); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageSplineFilter1dOrder, NdimageSplineFilter1dAxis, NdimageSplineFilter1dMode, NdimageSplineFilter1dNumericMode, NdimageSplineFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input, 1 to 5 dimensions.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The coefficients, the input's shape, in the input's float dtype.
-func NdimageSplineFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageSplineFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageSplineFilter1d(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageSplineFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageSplineFilter1dOrder sets order: Spline order 0 to 5. Default: 3.
@@ -27183,14 +27180,6 @@ func NdimageSplineFilter1dOrder(v int64) Option { return With("order", Int(v)) }
 
 // NdimageSplineFilter1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageSplineFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageSplineFilter1dOutput sets output: Only None. Default: None.
-func NdimageSplineFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageSplineFilter1dOutputNone sets output to None.
-func NdimageSplineFilter1dOutputNone() Option { return With("output", None()) }
 
 // NdimageSplineFilter1dMode sets mode: The boundary the coefficients assume. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'mirror'.
 func NdimageSplineFilter1dMode(v string) Option { return With("mode", Str(v)) }
@@ -27210,19 +27199,22 @@ func NdimageSplineFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageAffineTransform = &function{path: "ndimage.affine_transform"}
 
 // NdimageAffineTransform is ndimage.affine_transform: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
-// Its arrays: input (F32); matrix (F32).
-// Its options: NdimageAffineTransformOffset, NdimageAffineTransformOutputShape, NdimageAffineTransformOutput, NdimageAffineTransformOrder, NdimageAffineTransformMode, NdimageAffineTransformCval, NdimageAffineTransformPrefilter, NdimageAffineTransformNumericMode, NdimageAffineTransformDevice.
+// Its arrays: input (F32); matrix (F32); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageAffineTransformOffset, NdimageAffineTransformOutputShape, NdimageAffineTransformOrder, NdimageAffineTransformMode, NdimageAffineTransformCval, NdimageAffineTransformPrefilter, NdimageAffineTransformNumericMode, NdimageAffineTransformDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The image, 1 to 3 dimensions.
 //   - matrix: (ndim,) diagonal, (ndim, ndim), or with the offset as its last column (ndim, ndim +
 //     1) or (ndim + 1, ndim + 1), whose last row is then 0, .., 0, 1.
+//   - output: An array that the answer is written into, in its dtype (toward zero for an integer
+//     one), and which the call then returns; its shape is the answer's when output_shape is None.
+//     None: a new array. A dtype in its place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The transformed image, of output_shape, in the input's float dtype.
-func NdimageAffineTransform(input Array, matrix Array, opts ...Option) (Outputs, error) {
-	return fnNdimageAffineTransform.call([]fnArray{{"input", input, rankAsGiven}, {"matrix", matrix, rankAsGiven}}, opts)
+func NdimageAffineTransform(input Array, matrix Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageAffineTransform.call([]fnArray{{"input", input, rankAsGiven}, {"matrix", matrix, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageAffineTransformOffset sets offset (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): One value or one per axis (ignored with a homogeneous matrix). Default: 0.0.
@@ -27230,14 +27222,6 @@ func NdimageAffineTransformOffset(v Value) Option { return With("offset", v) }
 
 // NdimageAffineTransformOutputShape sets output_shape (int|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The output's lengths (None: the input's). Default: None.
 func NdimageAffineTransformOutputShape(v Value) Option { return With("output_shape", v) }
-
-// NdimageAffineTransformOutput sets output: Only None. Default: None.
-func NdimageAffineTransformOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageAffineTransformOutputNone sets output to None.
-func NdimageAffineTransformOutputNone() Option { return With("output", None()) }
 
 // NdimageAffineTransformOrder sets order: Spline order 0 to 5. Default: 3.
 func NdimageAffineTransformOrder(v int64) Option { return With("order", Int(v)) }
@@ -27266,28 +27250,22 @@ func NdimageAffineTransformDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryFillHoles = &function{path: "ndimage.binary_fill_holes"}
 
 // NdimageBinaryFillHoles is ndimage.binary_fill_holes: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageBinaryFillHolesOutput, NdimageBinaryFillHolesOrigin, NdimageBinaryFillHolesAxes, NdimageBinaryFillHolesNumericMode, NdimageBinaryFillHolesDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its options: NdimageBinaryFillHolesOrigin, NdimageBinaryFillHolesAxes, NdimageBinaryFillHolesNumericMode, NdimageBinaryFillHolesDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions (bool or numbers: non-zero is true).
 //   - structure: The structuring element, one dimension for each filtered axis (None: the face
 //     cross).
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array.
 //
 // Outputs:
 //   - out: The filled mask, bool, the input's shape.
-func NdimageBinaryFillHoles(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryFillHoles.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBinaryFillHoles(input Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryFillHoles.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageBinaryFillHolesOutput sets output: Only None. Default: None.
-func NdimageBinaryFillHolesOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageBinaryFillHolesOutputNone sets output to None.
-func NdimageBinaryFillHolesOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryFillHolesOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Where the structure's centre lies from its middle element, one whole number or one for each filtered axis. Default: 0.
 func NdimageBinaryFillHolesOrigin(v Value) Option { return With("origin", v) }
@@ -27310,8 +27288,8 @@ func NdimageBinaryFillHolesDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryErosion = &function{path: "ndimage.binary_erosion"}
 
 // NdimageBinaryErosion is ndimage.binary_erosion: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
-// Its options: NdimageBinaryErosionIterations, NdimageBinaryErosionOutput, NdimageBinaryErosionBorderValue, NdimageBinaryErosionOrigin, NdimageBinaryErosionBruteForce, NdimageBinaryErosionAxes, NdimageBinaryErosionNumericMode, NdimageBinaryErosionDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its options: NdimageBinaryErosionIterations, NdimageBinaryErosionBorderValue, NdimageBinaryErosionOrigin, NdimageBinaryErosionBruteForce, NdimageBinaryErosionAxes, NdimageBinaryErosionNumericMode, NdimageBinaryErosionDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -27319,21 +27297,17 @@ var fnNdimageBinaryErosion = &function{path: "ndimage.binary_erosion"}
 //   - structure: The structuring element, one dimension for each filtered axis (None:
 //     generate_binary_structure(n, 1), the face cross).
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array.
 //
 // Outputs:
 //   - out: The eroded mask, bool, the input's shape.
-func NdimageBinaryErosion(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryErosion.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+func NdimageBinaryErosion(input Array, structure Array, mask Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryErosion.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryErosionIterations sets iterations: How many times the erosion is applied; below 1, until nothing changes. Default: 1.
 func NdimageBinaryErosionIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryErosionOutput sets output: Only None. Default: None.
-func NdimageBinaryErosionOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageBinaryErosionOutputNone sets output to None.
-func NdimageBinaryErosionOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryErosionBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryErosionBorderValue(v Value) Option { return With("border_value", v) }
@@ -27362,8 +27336,8 @@ func NdimageBinaryErosionDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryDilation = &function{path: "ndimage.binary_dilation"}
 
 // NdimageBinaryDilation is ndimage.binary_dilation: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
-// Its options: NdimageBinaryDilationIterations, NdimageBinaryDilationOutput, NdimageBinaryDilationBorderValue, NdimageBinaryDilationOrigin, NdimageBinaryDilationBruteForce, NdimageBinaryDilationAxes, NdimageBinaryDilationNumericMode, NdimageBinaryDilationDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its options: NdimageBinaryDilationIterations, NdimageBinaryDilationBorderValue, NdimageBinaryDilationOrigin, NdimageBinaryDilationBruteForce, NdimageBinaryDilationAxes, NdimageBinaryDilationNumericMode, NdimageBinaryDilationDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -27371,23 +27345,17 @@ var fnNdimageBinaryDilation = &function{path: "ndimage.binary_dilation"}
 //   - structure: The structuring element, one dimension for each filtered axis (None:
 //     generate_binary_structure(n, 1), the face cross).
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array.
 //
 // Outputs:
 //   - out: The dilated mask, bool, the input's shape.
-func NdimageBinaryDilation(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryDilation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+func NdimageBinaryDilation(input Array, structure Array, mask Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryDilation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryDilationIterations sets iterations: How many times the dilation is applied; below 1, until nothing changes. Default: 1.
 func NdimageBinaryDilationIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryDilationOutput sets output: Only None. Default: None.
-func NdimageBinaryDilationOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageBinaryDilationOutputNone sets output to None.
-func NdimageBinaryDilationOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryDilationBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
 func NdimageBinaryDilationBorderValue(v Value) Option { return With("border_value", v) }
@@ -27416,8 +27384,8 @@ func NdimageBinaryDilationDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryOpening = &function{path: "ndimage.binary_opening"}
 
 // NdimageBinaryOpening is ndimage.binary_opening: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
-// Its options: NdimageBinaryOpeningIterations, NdimageBinaryOpeningOutput, NdimageBinaryOpeningOrigin, NdimageBinaryOpeningBorderValue, NdimageBinaryOpeningBruteForce, NdimageBinaryOpeningAxes, NdimageBinaryOpeningNumericMode, NdimageBinaryOpeningDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryOpeningIterations, NdimageBinaryOpeningOrigin, NdimageBinaryOpeningBorderValue, NdimageBinaryOpeningBruteForce, NdimageBinaryOpeningAxes, NdimageBinaryOpeningNumericMode, NdimageBinaryOpeningDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -27425,21 +27393,17 @@ var fnNdimageBinaryOpening = &function{path: "ndimage.binary_opening"}
 //   - structure: The structuring element, one dimension for each filtered axis (None:
 //     generate_binary_structure(n, 1), the face cross).
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array.
 //
 // Outputs:
 //   - out: The opened mask, bool, the input's shape.
-func NdimageBinaryOpening(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryOpening.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+func NdimageBinaryOpening(input Array, structure Array, output Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryOpening.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryOpeningIterations sets iterations: How many erosions (then dilations). Default: 1.
 func NdimageBinaryOpeningIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryOpeningOutput sets output: Only None. Default: None.
-func NdimageBinaryOpeningOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageBinaryOpeningOutputNone sets output to None.
-func NdimageBinaryOpeningOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryOpeningOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryOpeningOrigin(v Value) Option { return With("origin", v) }
@@ -27468,8 +27432,8 @@ func NdimageBinaryOpeningDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryClosing = &function{path: "ndimage.binary_closing"}
 
 // NdimageBinaryClosing is ndimage.binary_closing: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
-// Its options: NdimageBinaryClosingIterations, NdimageBinaryClosingOutput, NdimageBinaryClosingOrigin, NdimageBinaryClosingBorderValue, NdimageBinaryClosingBruteForce, NdimageBinaryClosingAxes, NdimageBinaryClosingNumericMode, NdimageBinaryClosingDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given); mask (F32, nil: not given).
+// Its options: NdimageBinaryClosingIterations, NdimageBinaryClosingOrigin, NdimageBinaryClosingBorderValue, NdimageBinaryClosingBruteForce, NdimageBinaryClosingAxes, NdimageBinaryClosingNumericMode, NdimageBinaryClosingDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -27477,21 +27441,17 @@ var fnNdimageBinaryClosing = &function{path: "ndimage.binary_closing"}
 //   - structure: The structuring element, one dimension for each filtered axis (None:
 //     generate_binary_structure(n, 1), the face cross).
 //   - mask: Only elements where the mask is not 0 change, at every iteration; the input's shape.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array.
 //
 // Outputs:
 //   - out: The closed mask, bool, the input's shape.
-func NdimageBinaryClosing(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryClosing.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+func NdimageBinaryClosing(input Array, structure Array, output Array, mask Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryClosing.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
 }
 
 // NdimageBinaryClosingIterations sets iterations: How many dilations (then erosions). Default: 1.
 func NdimageBinaryClosingIterations(v int64) Option { return With("iterations", Int(v)) }
-
-// NdimageBinaryClosingOutput sets output: Only None. Default: None.
-func NdimageBinaryClosingOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageBinaryClosingOutputNone sets output to None.
-func NdimageBinaryClosingOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryClosingOrigin sets origin (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The structure's placement, one value or one for each filtered axis (0: centred). Default: 0.
 func NdimageBinaryClosingOrigin(v Value) Option { return With("origin", v) }
@@ -27520,8 +27480,8 @@ func NdimageBinaryClosingDeviceNone() Option { return With("device", None()) }
 var fnNdimageLabel = &function{path: "ndimage.label"}
 
 // NdimageLabel is ndimage.label: Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
-// Its arrays: input (F32); structure (F32, nil: not given).
-// Its options: NdimageLabelOutput, NdimageLabelNumericMode, NdimageLabelDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
+// Its options: NdimageLabelNumericMode, NdimageLabelDevice.
 // It returns the function's outputs by name: labeled (data), num_features (data).
 //
 // Arrays:
@@ -27529,17 +27489,17 @@ var fnNdimageLabel = &function{path: "ndimage.label"}
 //   - structure: Length 3 on every axis and the same turned about its centre: its non-zero entries
 //     are the neighbours that join (None: the face cross, scipy's generate_binary_structure(ndim,
 //     1)).
+//   - output: An array of the input's shape that the labels are written into, in its dtype; the
+//     answer is then num_features alone, as SciPy's. None: a new array. A dtype in its place is not
+//     taken: give an array of that dtype.
 //
 // Outputs:
 //   - labeled: int32 labels, the input's shape (0: background).
 //   - num_features: How many features were found, a rank-0 int (scipy's (labeled, num_features)
 //     tuple).
-func NdimageLabel(input Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageLabel.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageLabel(input Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageLabel.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageLabelOutput sets output (None: give a Value, such as Int, Float, Str, Dict or None): scipy's destination or dtype of labeled: only None (a new int32 array). Default: None.
-func NdimageLabelOutput(v Value) Option { return With("output", v) }
 
 // NdimageLabelNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func NdimageLabelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -27556,28 +27516,23 @@ func NdimageLabelDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryHitOrMiss = &function{path: "ndimage.binary_hit_or_miss"}
 
 // NdimageBinaryHitOrMiss is ndimage.binary_hit_or_miss: Hit or miss transform (scipy.ndimage.binary_hit_or_miss): the elements where every element of structure1 lies on the image and every element of structure2 on its background.
-// Its arrays: input (F32); structure1 (F32, nil: not given); structure2 (F32, nil: not given).
-// Its options: NdimageBinaryHitOrMissOutput, NdimageBinaryHitOrMissOrigin1, NdimageBinaryHitOrMissOrigin2, NdimageBinaryHitOrMissAxes, NdimageBinaryHitOrMissDevice.
+// Its arrays: input (F32); structure1 (F32, nil: not given); structure2 (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its options: NdimageBinaryHitOrMissOrigin1, NdimageBinaryHitOrMissOrigin2, NdimageBinaryHitOrMissAxes, NdimageBinaryHitOrMissDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array. A dtype in its place is not taken: give an
+//     array of that dtype.
 //   - structure1: The elements that must lie on the image (None: generate_binary_structure(n, 1)).
 //   - structure2: The elements that must lie on the background (None: those structure1 leaves out).
 //
 // Outputs:
 //   - out: bool, the input's shape.
-func NdimageBinaryHitOrMiss(input Array, structure1 Array, structure2 Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryHitOrMiss.call([]fnArray{{"input", input, rankAsGiven}, {"structure1", structure1, rankAsGiven}, {"structure2", structure2, rankAsGiven}}, opts)
+func NdimageBinaryHitOrMiss(input Array, structure1 Array, structure2 Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryHitOrMiss.call([]fnArray{{"input", input, rankAsGiven}, {"structure1", structure1, rankAsGiven}, {"structure2", structure2, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageBinaryHitOrMissOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageBinaryHitOrMissOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageBinaryHitOrMissOutputNone sets output to None.
-func NdimageBinaryHitOrMissOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryHitOrMissOrigin1 sets origin1 (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): structure1's placement, one value or one for each filtered axis. Default: 0.
 func NdimageBinaryHitOrMissOrigin1(v Value) Option { return With("origin1", v) }
@@ -27597,29 +27552,24 @@ func NdimageBinaryHitOrMissDeviceNone() Option { return With("device", None()) }
 var fnNdimageBinaryPropagation = &function{path: "ndimage.binary_propagation"}
 
 // NdimageBinaryPropagation is ndimage.binary_propagation: Grow a binary image inside a mask until nothing changes (scipy.ndimage.binary_propagation): binary_dilation with iterations below 1. A structure that never settles is refused.
-// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given).
-// Its options: NdimageBinaryPropagationOutput, NdimageBinaryPropagationBorderValue, NdimageBinaryPropagationOrigin, NdimageBinaryPropagationAxes, NdimageBinaryPropagationDevice.
+// Its arrays: input (F32); structure (F32, nil: not given); mask (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL, nil: not given).
+// Its options: NdimageBinaryPropagationBorderValue, NdimageBinaryPropagationOrigin, NdimageBinaryPropagationAxes, NdimageBinaryPropagationDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The binary image, 1 to 8 dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array. A dtype in its place is not taken: give an
+//     array of that dtype.
 //   - structure: The structuring element, one dimension for each filtered axis (None:
 //     generate_binary_structure(n, 1)).
 //   - mask: The elements the image may grow into (not 0), of the input's shape.
 //
 // Outputs:
 //   - out: bool, the input's shape.
-func NdimageBinaryPropagation(input Array, structure Array, mask Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBinaryPropagation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}}, opts)
+func NdimageBinaryPropagation(input Array, structure Array, mask Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBinaryPropagation.call([]fnArray{{"input", input, rankAsGiven}, {"structure", structure, rankAsGiven}, {"mask", mask, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageBinaryPropagationOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageBinaryPropagationOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageBinaryPropagationOutputNone sets output to None.
-func NdimageBinaryPropagationOutputNone() Option { return With("output", None()) }
 
 // NdimageBinaryPropagationBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read past the edges (its truth). Default: 0.
 func NdimageBinaryPropagationBorderValue(v Value) Option { return With("border_value", v) }
@@ -28043,13 +27993,18 @@ func NdimageLabeledComprehensionDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformEdt = &function{path: "ndimage.distance_transform_edt"}
 
 // NdimageDistanceTransformEdt is ndimage.distance_transform_edt: Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].
-// Its arrays: input (F32).
-// Its options: NdimageDistanceTransformEdtSampling, NdimageDistanceTransformEdtReturnDistances, NdimageDistanceTransformEdtReturnIndices, NdimageDistanceTransformEdtDistances, NdimageDistanceTransformEdtIndices, NdimageDistanceTransformEdtDevice.
+// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its options: NdimageDistanceTransformEdtSampling, NdimageDistanceTransformEdtReturnDistances, NdimageDistanceTransformEdtReturnIndices, NdimageDistanceTransformEdtDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
 // Arrays:
 //   - input: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the
 //     nearest 0.
+//   - distances: An array of the input's shape and of the distances' own dtype, which they are
+//     written into; the answer is then without them. Only with return_distances. None: a new array.
+//   - indices: An int32 array, one array of the input's shape for each axis, which the positions
+//     are written into; the answer is then without them. Only with return_indices. None: a new
+//     array.
 //
 // Outputs:
 //   - distance_transform: The distances, of the input's shape (return_distances).
@@ -28058,11 +28013,11 @@ var fnNdimageDistanceTransformEdt = &function{path: "ndimage.distance_transform_
 //     gives the first along the last axis, then along the axis before it, and so on;
 //     distance_transform_bf the last in row-major order; distance_transform_cdt the one its two
 //     passes reach first.
-func NdimageDistanceTransformEdt(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageDistanceTransformEdt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageDistanceTransformEdt(input Array, distances Array, indices Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformEdt.call([]fnArray{{"input", input, rankAsGiven}, {"distances", distances, rankAsGiven}, {"indices", indices, rankAsGiven}}, opts)
 }
 
-// NdimageDistanceTransformEdtSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric. Default: None.
+// NdimageDistanceTransformEdtSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps. Default: None.
 func NdimageDistanceTransformEdtSampling(v Value) Option { return With("sampling", v) }
 
 // NdimageDistanceTransformEdtReturnDistances sets return_distances: Return the distances. Default: True.
@@ -28075,22 +28030,6 @@ func NdimageDistanceTransformEdtReturnIndices(v bool) Option {
 	return With("return_indices", Bool(v))
 }
 
-// NdimageDistanceTransformEdtDistances sets distances: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformEdtDistances(v *Matrix[float64]) Option {
-	return With("distances", MatrixValue(v))
-}
-
-// NdimageDistanceTransformEdtDistancesNone sets distances to None.
-func NdimageDistanceTransformEdtDistancesNone() Option { return With("distances", None()) }
-
-// NdimageDistanceTransformEdtIndices sets indices: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformEdtIndices(v *Matrix[float64]) Option {
-	return With("indices", MatrixValue(v))
-}
-
-// NdimageDistanceTransformEdtIndicesNone sets indices to None.
-func NdimageDistanceTransformEdtIndicesNone() Option { return With("indices", None()) }
-
 // NdimageDistanceTransformEdtDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageDistanceTransformEdtDevice(v string) Option { return With("device", Str(v)) }
 
@@ -28100,13 +28039,18 @@ func NdimageDistanceTransformEdtDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformCdt = &function{path: "ndimage.distance_transform_cdt"}
 
 // NdimageDistanceTransformCdt is ndimage.distance_transform_cdt: Chamfer distance transform (scipy.ndimage.distance_transform_cdt): the chessboard or taxicab distance of each element that is not 0 to the nearest 0, or the fewest steps of a structure, int32.
-// Its arrays: input (F32).
-// Its options: NdimageDistanceTransformCdtMetric, NdimageDistanceTransformCdtReturnDistances, NdimageDistanceTransformCdtReturnIndices, NdimageDistanceTransformCdtDistances, NdimageDistanceTransformCdtIndices, NdimageDistanceTransformCdtDevice.
+// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its options: NdimageDistanceTransformCdtMetric, NdimageDistanceTransformCdtReturnDistances, NdimageDistanceTransformCdtReturnIndices, NdimageDistanceTransformCdtDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
 // Arrays:
 //   - input: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the
 //     nearest 0.
+//   - distances: An array of the input's shape and of the distances' own dtype, which they are
+//     written into; the answer is then without them. Only with return_distances. None: a new array.
+//   - indices: An int32 array, one array of the input's shape for each axis, which the positions
+//     are written into; the answer is then without them. Only with return_indices. None: a new
+//     array.
 //
 // Outputs:
 //   - distance_transform: The distances, of the input's shape (return_distances).
@@ -28115,8 +28059,8 @@ var fnNdimageDistanceTransformCdt = &function{path: "ndimage.distance_transform_
 //     gives the first along the last axis, then along the axis before it, and so on;
 //     distance_transform_bf the last in row-major order; distance_transform_cdt the one its two
 //     passes reach first.
-func NdimageDistanceTransformCdt(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageDistanceTransformCdt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageDistanceTransformCdt(input Array, distances Array, indices Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformCdt.call([]fnArray{{"input", input, rankAsGiven}, {"distances", distances, rankAsGiven}, {"indices", indices, rankAsGiven}}, opts)
 }
 
 // NdimageDistanceTransformCdtMetric sets metric (str|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): 'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do. One of 'taxicab', 'cityblock', 'manhattan', 'chessboard'. Default: 'chessboard'.
@@ -28132,22 +28076,6 @@ func NdimageDistanceTransformCdtReturnIndices(v bool) Option {
 	return With("return_indices", Bool(v))
 }
 
-// NdimageDistanceTransformCdtDistances sets distances: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformCdtDistances(v *Matrix[float64]) Option {
-	return With("distances", MatrixValue(v))
-}
-
-// NdimageDistanceTransformCdtDistancesNone sets distances to None.
-func NdimageDistanceTransformCdtDistancesNone() Option { return With("distances", None()) }
-
-// NdimageDistanceTransformCdtIndices sets indices: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformCdtIndices(v *Matrix[float64]) Option {
-	return With("indices", MatrixValue(v))
-}
-
-// NdimageDistanceTransformCdtIndicesNone sets indices to None.
-func NdimageDistanceTransformCdtIndicesNone() Option { return With("indices", None()) }
-
 // NdimageDistanceTransformCdtDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageDistanceTransformCdtDevice(v string) Option { return With("device", Str(v)) }
 
@@ -28157,13 +28085,18 @@ func NdimageDistanceTransformCdtDeviceNone() Option { return With("device", None
 var fnNdimageDistanceTransformBf = &function{path: "ndimage.distance_transform_bf"}
 
 // NdimageDistanceTransformBf is ndimage.distance_transform_bf: Distance transform in a named metric (scipy.ndimage.distance_transform_bf): the distance of each element that is not 0 to the nearest 0, float64 for 'euclidean', uint32 for 'taxicab' and 'chessboard'.
-// Its arrays: input (F32).
-// Its options: NdimageDistanceTransformBfMetric, NdimageDistanceTransformBfSampling, NdimageDistanceTransformBfReturnDistances, NdimageDistanceTransformBfReturnIndices, NdimageDistanceTransformBfDistances, NdimageDistanceTransformBfIndices, NdimageDistanceTransformBfDevice.
+// Its arrays: input (F32); distances (F64/I32/U32, nil: not given); indices (I32, nil: not given).
+// Its options: NdimageDistanceTransformBfMetric, NdimageDistanceTransformBfSampling, NdimageDistanceTransformBfReturnDistances, NdimageDistanceTransformBfReturnIndices, NdimageDistanceTransformBfDevice.
 // It returns the function's outputs by name: distance_transform (data), feature_transform (data).
 //
 // Arrays:
 //   - input: The array, 1 to 8 dimensions: the distance of each element that is not 0 to the
 //     nearest 0.
+//   - distances: An array of the input's shape and of the distances' own dtype, which they are
+//     written into; the answer is then without them. Only with return_distances. None: a new array.
+//   - indices: An int32 array, one array of the input's shape for each axis, which the positions
+//     are written into; the answer is then without them. Only with return_indices. None: a new
+//     array.
 //
 // Outputs:
 //   - distance_transform: The distances, of the input's shape (return_distances).
@@ -28172,14 +28105,14 @@ var fnNdimageDistanceTransformBf = &function{path: "ndimage.distance_transform_b
 //     gives the first along the last axis, then along the axis before it, and so on;
 //     distance_transform_bf the last in row-major order; distance_transform_cdt the one its two
 //     passes reach first.
-func NdimageDistanceTransformBf(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageDistanceTransformBf.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageDistanceTransformBf(input Array, distances Array, indices Array, opts ...Option) (Outputs, error) {
+	return fnNdimageDistanceTransformBf.call([]fnArray{{"input", input, rankAsGiven}, {"distances", distances, rankAsGiven}, {"indices", indices, rankAsGiven}}, opts)
 }
 
 // NdimageDistanceTransformBfMetric sets metric: 'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'. One of 'euclidean', 'taxicab', 'cityblock', 'manhattan', 'chessboard'. Default: 'euclidean'.
 func NdimageDistanceTransformBfMetric(v string) Option { return With("metric", Str(v)) }
 
-// NdimageDistanceTransformBfSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric. Default: None.
+// NdimageDistanceTransformBfSampling sets sampling (int|float|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps. Default: None.
 func NdimageDistanceTransformBfSampling(v Value) Option { return With("sampling", v) }
 
 // NdimageDistanceTransformBfReturnDistances sets return_distances: Return the distances. Default: True.
@@ -28192,22 +28125,6 @@ func NdimageDistanceTransformBfReturnIndices(v bool) Option {
 	return With("return_indices", Bool(v))
 }
 
-// NdimageDistanceTransformBfDistances sets distances: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformBfDistances(v *Matrix[float64]) Option {
-	return With("distances", MatrixValue(v))
-}
-
-// NdimageDistanceTransformBfDistancesNone sets distances to None.
-func NdimageDistanceTransformBfDistancesNone() Option { return With("distances", None()) }
-
-// NdimageDistanceTransformBfIndices sets indices: Only None: the result is a new array. Default: None.
-func NdimageDistanceTransformBfIndices(v *Matrix[float64]) Option {
-	return With("indices", MatrixValue(v))
-}
-
-// NdimageDistanceTransformBfIndicesNone sets indices to None.
-func NdimageDistanceTransformBfIndicesNone() Option { return With("indices", None()) }
-
 // NdimageDistanceTransformBfDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageDistanceTransformBfDevice(v string) Option { return With("device", Str(v)) }
 
@@ -28217,8 +28134,8 @@ func NdimageDistanceTransformBfDeviceNone() Option { return With("device", None(
 var fnNdimageCorrelate1d = &function{path: "ndimage.correlate1d"}
 
 // NdimageCorrelate1d is ndimage.correlate1d: Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
-// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
-// Its options: NdimageCorrelate1dAxis, NdimageCorrelate1dOutput, NdimageCorrelate1dMode, NdimageCorrelate1dCval, NdimageCorrelate1dOrigin, NdimageCorrelate1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageCorrelate1dAxis, NdimageCorrelate1dMode, NdimageCorrelate1dCval, NdimageCorrelate1dOrigin, NdimageCorrelate1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -28226,22 +28143,19 @@ var fnNdimageCorrelate1d = &function{path: "ndimage.correlate1d"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - weights: The filter's weights: one dimension for a filter along an axis, else one dimension
 //     for each filtered axis.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageCorrelate1d(input Array, weights Array, opts ...Option) (Outputs, error) {
-	return fnNdimageCorrelate1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+func NdimageCorrelate1d(input Array, weights Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageCorrelate1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageCorrelate1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageCorrelate1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageCorrelate1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageCorrelate1dOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageCorrelate1dOutputNone sets output to None.
-func NdimageCorrelate1dOutputNone() Option { return With("output", None()) }
 
 // NdimageCorrelate1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageCorrelate1dMode(v Value) Option { return With("mode", v) }
@@ -28261,8 +28175,8 @@ func NdimageCorrelate1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageConvolve1d = &function{path: "ndimage.convolve1d"}
 
 // NdimageConvolve1d is ndimage.convolve1d: Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
-// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
-// Its options: NdimageConvolve1dAxis, NdimageConvolve1dOutput, NdimageConvolve1dMode, NdimageConvolve1dCval, NdimageConvolve1dOrigin, NdimageConvolve1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageConvolve1dAxis, NdimageConvolve1dMode, NdimageConvolve1dCval, NdimageConvolve1dOrigin, NdimageConvolve1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -28270,22 +28184,19 @@ var fnNdimageConvolve1d = &function{path: "ndimage.convolve1d"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - weights: The filter's weights: one dimension for a filter along an axis, else one dimension
 //     for each filtered axis.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageConvolve1d(input Array, weights Array, opts ...Option) (Outputs, error) {
-	return fnNdimageConvolve1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+func NdimageConvolve1d(input Array, weights Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageConvolve1d.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageConvolve1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageConvolve1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageConvolve1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageConvolve1dOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageConvolve1dOutputNone sets output to None.
-func NdimageConvolve1dOutputNone() Option { return With("output", None()) }
 
 // NdimageConvolve1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageConvolve1dMode(v Value) Option { return With("mode", v) }
@@ -28305,8 +28216,8 @@ func NdimageConvolve1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageCorrelate = &function{path: "ndimage.correlate"}
 
 // NdimageCorrelate is ndimage.correlate: Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
-// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
-// Its options: NdimageCorrelateOutput, NdimageCorrelateMode, NdimageCorrelateCval, NdimageCorrelateOrigin, NdimageCorrelateAxes, NdimageCorrelateDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageCorrelateMode, NdimageCorrelateCval, NdimageCorrelateOrigin, NdimageCorrelateAxes, NdimageCorrelateDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -28314,19 +28225,16 @@ var fnNdimageCorrelate = &function{path: "ndimage.correlate"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - weights: The filter's weights: one dimension for a filter along an axis, else one dimension
 //     for each filtered axis.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageCorrelate(input Array, weights Array, opts ...Option) (Outputs, error) {
-	return fnNdimageCorrelate.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+func NdimageCorrelate(input Array, weights Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageCorrelate.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageCorrelateOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageCorrelateOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageCorrelateOutputNone sets output to None.
-func NdimageCorrelateOutputNone() Option { return With("output", None()) }
 
 // NdimageCorrelateMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageCorrelateMode(v Value) Option { return With("mode", v) }
@@ -28349,8 +28257,8 @@ func NdimageCorrelateDeviceNone() Option { return With("device", None()) }
 var fnNdimageConvolve = &function{path: "ndimage.convolve"}
 
 // NdimageConvolve is ndimage.convolve: Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
-// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64).
-// Its options: NdimageConvolveOutput, NdimageConvolveMode, NdimageConvolveCval, NdimageConvolveOrigin, NdimageConvolveAxes, NdimageConvolveDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageConvolveMode, NdimageConvolveCval, NdimageConvolveOrigin, NdimageConvolveAxes, NdimageConvolveDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -28358,19 +28266,16 @@ var fnNdimageConvolve = &function{path: "ndimage.convolve"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - weights: The filter's weights: one dimension for a filter along an axis, else one dimension
 //     for each filtered axis.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageConvolve(input Array, weights Array, opts ...Option) (Outputs, error) {
-	return fnNdimageConvolve.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+func NdimageConvolve(input Array, weights Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageConvolve.call([]fnArray{{"input", input, rankAsGiven}, {"weights", weights, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageConvolveOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageConvolveOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageConvolveOutputNone sets output to None.
-func NdimageConvolveOutputNone() Option { return With("output", None()) }
 
 // NdimageConvolveMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageConvolveMode(v Value) Option { return With("mode", v) }
@@ -28393,19 +28298,22 @@ func NdimageConvolveDeviceNone() Option { return With("device", None()) }
 var fnNdimageGaussianFilter1d = &function{path: "ndimage.gaussian_filter1d"}
 
 // NdimageGaussianFilter1d is ndimage.gaussian_filter1d: Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageGaussianFilter1dSigma, NdimageGaussianFilter1dAxis, NdimageGaussianFilter1dOrder, NdimageGaussianFilter1dOutput, NdimageGaussianFilter1dMode, NdimageGaussianFilter1dCval, NdimageGaussianFilter1dTruncate, NdimageGaussianFilter1dRadius, NdimageGaussianFilter1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGaussianFilter1dSigma, NdimageGaussianFilter1dAxis, NdimageGaussianFilter1dOrder, NdimageGaussianFilter1dMode, NdimageGaussianFilter1dCval, NdimageGaussianFilter1dTruncate, NdimageGaussianFilter1dRadius, NdimageGaussianFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGaussianFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGaussianFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageGaussianFilter1d(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGaussianFilter1dSigma sets sigma (int|float: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, above 0. Required.
@@ -28416,14 +28324,6 @@ func NdimageGaussianFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
 
 // NdimageGaussianFilter1dOrder sets order: 0 for the Gaussian, k for its k-th derivative. Default: 0.
 func NdimageGaussianFilter1dOrder(v int64) Option { return With("order", Int(v)) }
-
-// NdimageGaussianFilter1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGaussianFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGaussianFilter1dOutputNone sets output to None.
-func NdimageGaussianFilter1dOutputNone() Option { return With("output", None()) }
 
 // NdimageGaussianFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGaussianFilter1dMode(v Value) Option { return With("mode", v) }
@@ -28449,19 +28349,22 @@ func NdimageGaussianFilter1dDeviceNone() Option { return With("device", None()) 
 var fnNdimageGaussianFilter = &function{path: "ndimage.gaussian_filter"}
 
 // NdimageGaussianFilter is ndimage.gaussian_filter: Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageGaussianFilterSigma, NdimageGaussianFilterOrder, NdimageGaussianFilterOutput, NdimageGaussianFilterMode, NdimageGaussianFilterCval, NdimageGaussianFilterTruncate, NdimageGaussianFilterRadius, NdimageGaussianFilterAxes, NdimageGaussianFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGaussianFilterSigma, NdimageGaussianFilterOrder, NdimageGaussianFilterMode, NdimageGaussianFilterCval, NdimageGaussianFilterTruncate, NdimageGaussianFilterRadius, NdimageGaussianFilterAxes, NdimageGaussianFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGaussianFilter(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGaussianFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageGaussianFilter(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianFilter.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGaussianFilterSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
@@ -28469,14 +28372,6 @@ func NdimageGaussianFilterSigma(v Value) Option { return With("sigma", v) }
 
 // NdimageGaussianFilterOrder sets order (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): 0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis. Default: 0.
 func NdimageGaussianFilterOrder(v Value) Option { return With("order", v) }
-
-// NdimageGaussianFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGaussianFilterOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGaussianFilterOutputNone sets output to None.
-func NdimageGaussianFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageGaussianFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGaussianFilterMode(v Value) Option { return With("mode", v) }
@@ -28502,19 +28397,22 @@ func NdimageGaussianFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageUniformFilter1d = &function{path: "ndimage.uniform_filter1d"}
 
 // NdimageUniformFilter1d is ndimage.uniform_filter1d: Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageUniformFilter1dSize, NdimageUniformFilter1dAxis, NdimageUniformFilter1dOutput, NdimageUniformFilter1dMode, NdimageUniformFilter1dCval, NdimageUniformFilter1dOrigin, NdimageUniformFilter1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageUniformFilter1dSize, NdimageUniformFilter1dAxis, NdimageUniformFilter1dMode, NdimageUniformFilter1dCval, NdimageUniformFilter1dOrigin, NdimageUniformFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageUniformFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageUniformFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageUniformFilter1d(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageUniformFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageUniformFilter1dSize sets size: The window's length. Required.
@@ -28522,14 +28420,6 @@ func NdimageUniformFilter1dSize(v int64) Option { return With("size", Int(v)) }
 
 // NdimageUniformFilter1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageUniformFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageUniformFilter1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageUniformFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageUniformFilter1dOutputNone sets output to None.
-func NdimageUniformFilter1dOutputNone() Option { return With("output", None()) }
 
 // NdimageUniformFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageUniformFilter1dMode(v Value) Option { return With("mode", v) }
@@ -28549,29 +28439,26 @@ func NdimageUniformFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageUniformFilter = &function{path: "ndimage.uniform_filter"}
 
 // NdimageUniformFilter is ndimage.uniform_filter: Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageUniformFilterSize, NdimageUniformFilterOutput, NdimageUniformFilterMode, NdimageUniformFilterCval, NdimageUniformFilterOrigin, NdimageUniformFilterAxes, NdimageUniformFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageUniformFilterSize, NdimageUniformFilterMode, NdimageUniformFilterCval, NdimageUniformFilterOrigin, NdimageUniformFilterAxes, NdimageUniformFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageUniformFilter(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageUniformFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageUniformFilter(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageUniformFilter.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageUniformFilterSize sets size (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's length on every filtered axis, or one length for each of them. Default: 3.
 func NdimageUniformFilterSize(v Value) Option { return With("size", v) }
-
-// NdimageUniformFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageUniformFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageUniformFilterOutputNone sets output to None.
-func NdimageUniformFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageUniformFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageUniformFilterMode(v Value) Option { return With("mode", v) }
@@ -28594,29 +28481,26 @@ func NdimageUniformFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimagePrewitt = &function{path: "ndimage.prewitt"}
 
 // NdimagePrewitt is ndimage.prewitt: Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimagePrewittAxis, NdimagePrewittOutput, NdimagePrewittMode, NdimagePrewittCval, NdimagePrewittDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimagePrewittAxis, NdimagePrewittMode, NdimagePrewittCval, NdimagePrewittDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimagePrewitt(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimagePrewitt.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimagePrewitt(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimagePrewitt.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimagePrewittAxis sets axis: The axis to filter along. Default: -1.
 func NdimagePrewittAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimagePrewittOutput sets output: Only None: the result is a new array. Default: None.
-func NdimagePrewittOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimagePrewittOutputNone sets output to None.
-func NdimagePrewittOutputNone() Option { return With("output", None()) }
 
 // NdimagePrewittMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimagePrewittMode(v Value) Option { return With("mode", v) }
@@ -28633,29 +28517,26 @@ func NdimagePrewittDeviceNone() Option { return With("device", None()) }
 var fnNdimageSobel = &function{path: "ndimage.sobel"}
 
 // NdimageSobel is ndimage.sobel: Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageSobelAxis, NdimageSobelOutput, NdimageSobelMode, NdimageSobelCval, NdimageSobelDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageSobelAxis, NdimageSobelMode, NdimageSobelCval, NdimageSobelDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageSobel(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageSobel.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageSobel(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageSobel.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageSobelAxis sets axis: The axis to filter along. Default: -1.
 func NdimageSobelAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageSobelOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageSobelOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageSobelOutputNone sets output to None.
-func NdimageSobelOutputNone() Option { return With("output", None()) }
 
 // NdimageSobelMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageSobelMode(v Value) Option { return With("mode", v) }
@@ -28672,26 +28553,23 @@ func NdimageSobelDeviceNone() Option { return With("device", None()) }
 var fnNdimageLaplace = &function{path: "ndimage.laplace"}
 
 // NdimageLaplace is ndimage.laplace: Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageLaplaceOutput, NdimageLaplaceMode, NdimageLaplaceCval, NdimageLaplaceAxes, NdimageLaplaceDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageLaplaceMode, NdimageLaplaceCval, NdimageLaplaceAxes, NdimageLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageLaplace(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageLaplace(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageLaplaceOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageLaplaceOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageLaplaceOutputNone sets output to None.
-func NdimageLaplaceOutputNone() Option { return With("output", None()) }
 
 // NdimageLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageLaplaceMode(v Value) Option { return With("mode", v) }
@@ -28711,31 +28589,26 @@ func NdimageLaplaceDeviceNone() Option { return With("device", None()) }
 var fnNdimageGaussianLaplace = &function{path: "ndimage.gaussian_laplace"}
 
 // NdimageGaussianLaplace is ndimage.gaussian_laplace: Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageGaussianLaplaceSigma, NdimageGaussianLaplaceOutput, NdimageGaussianLaplaceMode, NdimageGaussianLaplaceCval, NdimageGaussianLaplaceAxes, NdimageGaussianLaplaceTruncate, NdimageGaussianLaplaceRadius, NdimageGaussianLaplaceDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGaussianLaplaceSigma, NdimageGaussianLaplaceMode, NdimageGaussianLaplaceCval, NdimageGaussianLaplaceAxes, NdimageGaussianLaplaceTruncate, NdimageGaussianLaplaceRadius, NdimageGaussianLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGaussianLaplace(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGaussianLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageGaussianLaplace(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGaussianLaplaceSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
 func NdimageGaussianLaplaceSigma(v Value) Option { return With("sigma", v) }
-
-// NdimageGaussianLaplaceOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGaussianLaplaceOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGaussianLaplaceOutputNone sets output to None.
-func NdimageGaussianLaplaceOutputNone() Option { return With("output", None()) }
 
 // NdimageGaussianLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGaussianLaplaceMode(v Value) Option { return With("mode", v) }
@@ -28761,33 +28634,28 @@ func NdimageGaussianLaplaceDeviceNone() Option { return With("device", None()) }
 var fnNdimageGenericGradientMagnitude = &function{path: "ndimage.generic_gradient_magnitude"}
 
 // NdimageGenericGradientMagnitude is ndimage.generic_gradient_magnitude: Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageGenericGradientMagnitudeDerivative, NdimageGenericGradientMagnitudeOutput, NdimageGenericGradientMagnitudeMode, NdimageGenericGradientMagnitudeCval, NdimageGenericGradientMagnitudeAxes, NdimageGenericGradientMagnitudeDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGenericGradientMagnitudeDerivative, NdimageGenericGradientMagnitudeMode, NdimageGenericGradientMagnitudeCval, NdimageGenericGradientMagnitudeAxes, NdimageGenericGradientMagnitudeDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGenericGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGenericGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageGenericGradientMagnitude(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGenericGradientMagnitudeDerivative sets derivative: The derivative along an axis: 'sobel' or 'prewitt'. One of 'prewitt', 'sobel'. Required.
 func NdimageGenericGradientMagnitudeDerivative(v string) Option {
 	return With("derivative", Str(v))
 }
-
-// NdimageGenericGradientMagnitudeOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGenericGradientMagnitudeOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGenericGradientMagnitudeOutputNone sets output to None.
-func NdimageGenericGradientMagnitudeOutputNone() Option { return With("output", None()) }
 
 // NdimageGenericGradientMagnitudeMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGenericGradientMagnitudeMode(v Value) Option { return With("mode", v) }
@@ -28807,31 +28675,26 @@ func NdimageGenericGradientMagnitudeDeviceNone() Option { return With("device", 
 var fnNdimageGaussianGradientMagnitude = &function{path: "ndimage.gaussian_gradient_magnitude"}
 
 // NdimageGaussianGradientMagnitude is ndimage.gaussian_gradient_magnitude: Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageGaussianGradientMagnitudeSigma, NdimageGaussianGradientMagnitudeOutput, NdimageGaussianGradientMagnitudeMode, NdimageGaussianGradientMagnitudeCval, NdimageGaussianGradientMagnitudeAxes, NdimageGaussianGradientMagnitudeTruncate, NdimageGaussianGradientMagnitudeRadius, NdimageGaussianGradientMagnitudeDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGaussianGradientMagnitudeSigma, NdimageGaussianGradientMagnitudeMode, NdimageGaussianGradientMagnitudeCval, NdimageGaussianGradientMagnitudeAxes, NdimageGaussianGradientMagnitudeTruncate, NdimageGaussianGradientMagnitudeRadius, NdimageGaussianGradientMagnitudeDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGaussianGradientMagnitude(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGaussianGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageGaussianGradientMagnitude(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGaussianGradientMagnitude.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGaussianGradientMagnitudeSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The standard deviation of the Gaussian, one value or one for each filtered axis. Required.
 func NdimageGaussianGradientMagnitudeSigma(v Value) Option { return With("sigma", v) }
-
-// NdimageGaussianGradientMagnitudeOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGaussianGradientMagnitudeOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGaussianGradientMagnitudeOutputNone sets output to None.
-func NdimageGaussianGradientMagnitudeOutputNone() Option { return With("output", None()) }
 
 // NdimageGaussianGradientMagnitudeMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGaussianGradientMagnitudeMode(v Value) Option { return With("mode", v) }
@@ -28857,19 +28720,22 @@ func NdimageGaussianGradientMagnitudeDeviceNone() Option { return With("device",
 var fnNdimageMinimumFilter1d = &function{path: "ndimage.minimum_filter1d"}
 
 // NdimageMinimumFilter1d is ndimage.minimum_filter1d: Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageMinimumFilter1dSize, NdimageMinimumFilter1dAxis, NdimageMinimumFilter1dOutput, NdimageMinimumFilter1dMode, NdimageMinimumFilter1dCval, NdimageMinimumFilter1dOrigin, NdimageMinimumFilter1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMinimumFilter1dSize, NdimageMinimumFilter1dAxis, NdimageMinimumFilter1dMode, NdimageMinimumFilter1dCval, NdimageMinimumFilter1dOrigin, NdimageMinimumFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMinimumFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMinimumFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageMinimumFilter1d(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimumFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMinimumFilter1dSize sets size: The window's length. Required.
@@ -28877,14 +28743,6 @@ func NdimageMinimumFilter1dSize(v int64) Option { return With("size", Int(v)) }
 
 // NdimageMinimumFilter1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageMinimumFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageMinimumFilter1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMinimumFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageMinimumFilter1dOutputNone sets output to None.
-func NdimageMinimumFilter1dOutputNone() Option { return With("output", None()) }
 
 // NdimageMinimumFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMinimumFilter1dMode(v Value) Option { return With("mode", v) }
@@ -28904,19 +28762,22 @@ func NdimageMinimumFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximumFilter1d = &function{path: "ndimage.maximum_filter1d"}
 
 // NdimageMaximumFilter1d is ndimage.maximum_filter1d: Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageMaximumFilter1dSize, NdimageMaximumFilter1dAxis, NdimageMaximumFilter1dOutput, NdimageMaximumFilter1dMode, NdimageMaximumFilter1dCval, NdimageMaximumFilter1dOrigin, NdimageMaximumFilter1dDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMaximumFilter1dSize, NdimageMaximumFilter1dAxis, NdimageMaximumFilter1dMode, NdimageMaximumFilter1dCval, NdimageMaximumFilter1dOrigin, NdimageMaximumFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 8 dimensions. A complex one is filtered part by part by the
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMaximumFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMaximumFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageMaximumFilter1d(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximumFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMaximumFilter1dSize sets size: The window's length. Required.
@@ -28924,14 +28785,6 @@ func NdimageMaximumFilter1dSize(v int64) Option { return With("size", Int(v)) }
 
 // NdimageMaximumFilter1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageMaximumFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
-
-// NdimageMaximumFilter1dOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMaximumFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageMaximumFilter1dOutputNone sets output to None.
-func NdimageMaximumFilter1dOutputNone() Option { return With("output", None()) }
 
 // NdimageMaximumFilter1dMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMaximumFilter1dMode(v Value) Option { return With("mode", v) }
@@ -28951,8 +28804,8 @@ func NdimageMaximumFilter1dDeviceNone() Option { return With("device", None()) }
 var fnNdimageMinimumFilter = &function{path: "ndimage.minimum_filter"}
 
 // NdimageMinimumFilter is ndimage.minimum_filter: Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
-// Its options: NdimageMinimumFilterSize, NdimageMinimumFilterOutput, NdimageMinimumFilterMode, NdimageMinimumFilterCval, NdimageMinimumFilterOrigin, NdimageMinimumFilterAxes, NdimageMinimumFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMinimumFilterSize, NdimageMinimumFilterMode, NdimageMinimumFilterCval, NdimageMinimumFilterOrigin, NdimageMinimumFilterAxes, NdimageMinimumFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -28960,22 +28813,19 @@ var fnNdimageMinimumFilter = &function{path: "ndimage.minimum_filter"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
 //     each filtered axis. Give size or footprint; with both, size is ignored.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMinimumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMinimumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+func NdimageMinimumFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMinimumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMinimumFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageMinimumFilterSize(v Value) Option { return With("size", v) }
-
-// NdimageMinimumFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMinimumFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageMinimumFilterOutputNone sets output to None.
-func NdimageMinimumFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageMinimumFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMinimumFilterMode(v Value) Option { return With("mode", v) }
@@ -28998,8 +28848,8 @@ func NdimageMinimumFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageMaximumFilter = &function{path: "ndimage.maximum_filter"}
 
 // NdimageMaximumFilter is ndimage.maximum_filter: Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
-// Its options: NdimageMaximumFilterSize, NdimageMaximumFilterOutput, NdimageMaximumFilterMode, NdimageMaximumFilterCval, NdimageMaximumFilterOrigin, NdimageMaximumFilterAxes, NdimageMaximumFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMaximumFilterSize, NdimageMaximumFilterMode, NdimageMaximumFilterCval, NdimageMaximumFilterOrigin, NdimageMaximumFilterAxes, NdimageMaximumFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29007,22 +28857,19 @@ var fnNdimageMaximumFilter = &function{path: "ndimage.maximum_filter"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
 //     each filtered axis. Give size or footprint; with both, size is ignored.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMaximumFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMaximumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+func NdimageMaximumFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMaximumFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMaximumFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageMaximumFilterSize(v Value) Option { return With("size", v) }
-
-// NdimageMaximumFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMaximumFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageMaximumFilterOutputNone sets output to None.
-func NdimageMaximumFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageMaximumFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMaximumFilterMode(v Value) Option { return With("mode", v) }
@@ -29045,8 +28892,8 @@ func NdimageMaximumFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageRankFilter = &function{path: "ndimage.rank_filter"}
 
 // NdimageRankFilter is ndimage.rank_filter: Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
-// Its options: NdimageRankFilterRank, NdimageRankFilterSize, NdimageRankFilterOutput, NdimageRankFilterMode, NdimageRankFilterCval, NdimageRankFilterOrigin, NdimageRankFilterAxes, NdimageRankFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageRankFilterRank, NdimageRankFilterSize, NdimageRankFilterMode, NdimageRankFilterCval, NdimageRankFilterOrigin, NdimageRankFilterAxes, NdimageRankFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29054,12 +28901,15 @@ var fnNdimageRankFilter = &function{path: "ndimage.rank_filter"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
 //     each filtered axis. Give size or footprint; with both, size is ignored.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageRankFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
-	return fnNdimageRankFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+func NdimageRankFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageRankFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageRankFilterRank sets rank: The rank, 0 for the smallest; a negative one counts from the largest (-1). Required.
@@ -29067,12 +28917,6 @@ func NdimageRankFilterRank(v int64) Option { return With("rank", Int(v)) }
 
 // NdimageRankFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageRankFilterSize(v Value) Option { return With("size", v) }
-
-// NdimageRankFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageRankFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageRankFilterOutputNone sets output to None.
-func NdimageRankFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageRankFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageRankFilterMode(v Value) Option { return With("mode", v) }
@@ -29095,8 +28939,8 @@ func NdimageRankFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimageMedianFilter = &function{path: "ndimage.median_filter"}
 
 // NdimageMedianFilter is ndimage.median_filter: Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
-// Its options: NdimageMedianFilterSize, NdimageMedianFilterOutput, NdimageMedianFilterMode, NdimageMedianFilterCval, NdimageMedianFilterOrigin, NdimageMedianFilterAxes, NdimageMedianFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMedianFilterSize, NdimageMedianFilterMode, NdimageMedianFilterCval, NdimageMedianFilterOrigin, NdimageMedianFilterAxes, NdimageMedianFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29104,22 +28948,19 @@ var fnNdimageMedianFilter = &function{path: "ndimage.median_filter"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
 //     each filtered axis. Give size or footprint; with both, size is ignored.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMedianFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMedianFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+func NdimageMedianFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMedianFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMedianFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageMedianFilterSize(v Value) Option { return With("size", v) }
-
-// NdimageMedianFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMedianFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageMedianFilterOutputNone sets output to None.
-func NdimageMedianFilterOutputNone() Option { return With("output", None()) }
 
 // NdimageMedianFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMedianFilterMode(v Value) Option { return With("mode", v) }
@@ -29142,8 +28983,8 @@ func NdimageMedianFilterDeviceNone() Option { return With("device", None()) }
 var fnNdimagePercentileFilter = &function{path: "ndimage.percentile_filter"}
 
 // NdimagePercentileFilter is ndimage.percentile_filter: Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given).
-// Its options: NdimagePercentileFilterPercentile, NdimagePercentileFilterSize, NdimagePercentileFilterOutput, NdimagePercentileFilterMode, NdimagePercentileFilterCval, NdimagePercentileFilterOrigin, NdimagePercentileFilterAxes, NdimagePercentileFilterDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimagePercentileFilterPercentile, NdimagePercentileFilterSize, NdimagePercentileFilterMode, NdimagePercentileFilterCval, NdimagePercentileFilterOrigin, NdimagePercentileFilterAxes, NdimagePercentileFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29151,12 +28992,15 @@ var fnNdimagePercentileFilter = &function{path: "ndimage.percentile_filter"}
 //     linear filters; the minimum, maximum, rank and grey morphology filters refuse it.
 //   - footprint: The elements of the window that count (a value that is not 0), one dimension for
 //     each filtered axis. Give size or footprint; with both, size is ignored.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimagePercentileFilter(input Array, footprint Array, opts ...Option) (Outputs, error) {
-	return fnNdimagePercentileFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}}, opts)
+func NdimagePercentileFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimagePercentileFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimagePercentileFilterPercentile sets percentile (int|float: give a Value, such as Int, Float, Str, Dict or None): The percentile, 0 to 100; a negative one counts from 100 (-20 is 80). Required.
@@ -29164,14 +29008,6 @@ func NdimagePercentileFilterPercentile(v Value) Option { return With("percentile
 
 // NdimagePercentileFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimagePercentileFilterSize(v Value) Option { return With("size", v) }
-
-// NdimagePercentileFilterOutput sets output: Only None: the result is a new array. Default: None.
-func NdimagePercentileFilterOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimagePercentileFilterOutputNone sets output to None.
-func NdimagePercentileFilterOutputNone() Option { return With("output", None()) }
 
 // NdimagePercentileFilterMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimagePercentileFilterMode(v Value) Option { return With("mode", v) }
@@ -29194,8 +29030,8 @@ func NdimagePercentileFilterDeviceNone() Option { return With("device", None()) 
 var fnNdimageGreyErosion = &function{path: "ndimage.grey_erosion"}
 
 // NdimageGreyErosion is ndimage.grey_erosion: Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageGreyErosionSize, NdimageGreyErosionOutput, NdimageGreyErosionMode, NdimageGreyErosionCval, NdimageGreyErosionOrigin, NdimageGreyErosionAxes, NdimageGreyErosionDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGreyErosionSize, NdimageGreyErosionMode, NdimageGreyErosionCval, NdimageGreyErosionOrigin, NdimageGreyErosionAxes, NdimageGreyErosionDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29205,22 +29041,19 @@ var fnNdimageGreyErosion = &function{path: "ndimage.grey_erosion"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGreyErosion(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGreyErosion.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageGreyErosion(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyErosion.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGreyErosionSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageGreyErosionSize(v Value) Option { return With("size", v) }
-
-// NdimageGreyErosionOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGreyErosionOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageGreyErosionOutputNone sets output to None.
-func NdimageGreyErosionOutputNone() Option { return With("output", None()) }
 
 // NdimageGreyErosionMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGreyErosionMode(v Value) Option { return With("mode", v) }
@@ -29243,8 +29076,8 @@ func NdimageGreyErosionDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyDilation = &function{path: "ndimage.grey_dilation"}
 
 // NdimageGreyDilation is ndimage.grey_dilation: Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageGreyDilationSize, NdimageGreyDilationOutput, NdimageGreyDilationMode, NdimageGreyDilationCval, NdimageGreyDilationOrigin, NdimageGreyDilationAxes, NdimageGreyDilationDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGreyDilationSize, NdimageGreyDilationMode, NdimageGreyDilationCval, NdimageGreyDilationOrigin, NdimageGreyDilationAxes, NdimageGreyDilationDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29254,22 +29087,19 @@ var fnNdimageGreyDilation = &function{path: "ndimage.grey_dilation"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGreyDilation(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGreyDilation.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageGreyDilation(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyDilation.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGreyDilationSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageGreyDilationSize(v Value) Option { return With("size", v) }
-
-// NdimageGreyDilationOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGreyDilationOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageGreyDilationOutputNone sets output to None.
-func NdimageGreyDilationOutputNone() Option { return With("output", None()) }
 
 // NdimageGreyDilationMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGreyDilationMode(v Value) Option { return With("mode", v) }
@@ -29292,8 +29122,8 @@ func NdimageGreyDilationDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyOpening = &function{path: "ndimage.grey_opening"}
 
 // NdimageGreyOpening is ndimage.grey_opening: Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageGreyOpeningSize, NdimageGreyOpeningOutput, NdimageGreyOpeningMode, NdimageGreyOpeningCval, NdimageGreyOpeningOrigin, NdimageGreyOpeningAxes, NdimageGreyOpeningDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGreyOpeningSize, NdimageGreyOpeningMode, NdimageGreyOpeningCval, NdimageGreyOpeningOrigin, NdimageGreyOpeningAxes, NdimageGreyOpeningDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29303,22 +29133,19 @@ var fnNdimageGreyOpening = &function{path: "ndimage.grey_opening"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGreyOpening(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGreyOpening.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageGreyOpening(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyOpening.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGreyOpeningSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageGreyOpeningSize(v Value) Option { return With("size", v) }
-
-// NdimageGreyOpeningOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGreyOpeningOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageGreyOpeningOutputNone sets output to None.
-func NdimageGreyOpeningOutputNone() Option { return With("output", None()) }
 
 // NdimageGreyOpeningMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGreyOpeningMode(v Value) Option { return With("mode", v) }
@@ -29341,8 +29168,8 @@ func NdimageGreyOpeningDeviceNone() Option { return With("device", None()) }
 var fnNdimageGreyClosing = &function{path: "ndimage.grey_closing"}
 
 // NdimageGreyClosing is ndimage.grey_closing: Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageGreyClosingSize, NdimageGreyClosingOutput, NdimageGreyClosingMode, NdimageGreyClosingCval, NdimageGreyClosingOrigin, NdimageGreyClosingAxes, NdimageGreyClosingDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageGreyClosingSize, NdimageGreyClosingMode, NdimageGreyClosingCval, NdimageGreyClosingOrigin, NdimageGreyClosingAxes, NdimageGreyClosingDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29352,22 +29179,19 @@ var fnNdimageGreyClosing = &function{path: "ndimage.grey_closing"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageGreyClosing(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGreyClosing.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageGreyClosing(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGreyClosing.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageGreyClosingSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageGreyClosingSize(v Value) Option { return With("size", v) }
-
-// NdimageGreyClosingOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageGreyClosingOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageGreyClosingOutputNone sets output to None.
-func NdimageGreyClosingOutputNone() Option { return With("output", None()) }
 
 // NdimageGreyClosingMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageGreyClosingMode(v Value) Option { return With("mode", v) }
@@ -29390,8 +29214,8 @@ func NdimageGreyClosingDeviceNone() Option { return With("device", None()) }
 var fnNdimageMorphologicalGradient = &function{path: "ndimage.morphological_gradient"}
 
 // NdimageMorphologicalGradient is ndimage.morphological_gradient: Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageMorphologicalGradientSize, NdimageMorphologicalGradientOutput, NdimageMorphologicalGradientMode, NdimageMorphologicalGradientCval, NdimageMorphologicalGradientOrigin, NdimageMorphologicalGradientAxes, NdimageMorphologicalGradientDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMorphologicalGradientSize, NdimageMorphologicalGradientMode, NdimageMorphologicalGradientCval, NdimageMorphologicalGradientOrigin, NdimageMorphologicalGradientAxes, NdimageMorphologicalGradientDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29401,24 +29225,19 @@ var fnNdimageMorphologicalGradient = &function{path: "ndimage.morphological_grad
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMorphologicalGradient(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMorphologicalGradient.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageMorphologicalGradient(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMorphologicalGradient.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMorphologicalGradientSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageMorphologicalGradientSize(v Value) Option { return With("size", v) }
-
-// NdimageMorphologicalGradientOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMorphologicalGradientOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageMorphologicalGradientOutputNone sets output to None.
-func NdimageMorphologicalGradientOutputNone() Option { return With("output", None()) }
 
 // NdimageMorphologicalGradientMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMorphologicalGradientMode(v Value) Option { return With("mode", v) }
@@ -29441,8 +29260,8 @@ func NdimageMorphologicalGradientDeviceNone() Option { return With("device", Non
 var fnNdimageMorphologicalLaplace = &function{path: "ndimage.morphological_laplace"}
 
 // NdimageMorphologicalLaplace is ndimage.morphological_laplace: Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageMorphologicalLaplaceSize, NdimageMorphologicalLaplaceOutput, NdimageMorphologicalLaplaceMode, NdimageMorphologicalLaplaceCval, NdimageMorphologicalLaplaceOrigin, NdimageMorphologicalLaplaceAxes, NdimageMorphologicalLaplaceDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageMorphologicalLaplaceSize, NdimageMorphologicalLaplaceMode, NdimageMorphologicalLaplaceCval, NdimageMorphologicalLaplaceOrigin, NdimageMorphologicalLaplaceAxes, NdimageMorphologicalLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29452,24 +29271,19 @@ var fnNdimageMorphologicalLaplace = &function{path: "ndimage.morphological_lapla
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageMorphologicalLaplace(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageMorphologicalLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageMorphologicalLaplace(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageMorphologicalLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageMorphologicalLaplaceSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageMorphologicalLaplaceSize(v Value) Option { return With("size", v) }
-
-// NdimageMorphologicalLaplaceOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageMorphologicalLaplaceOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageMorphologicalLaplaceOutputNone sets output to None.
-func NdimageMorphologicalLaplaceOutputNone() Option { return With("output", None()) }
 
 // NdimageMorphologicalLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageMorphologicalLaplaceMode(v Value) Option { return With("mode", v) }
@@ -29492,8 +29306,8 @@ func NdimageMorphologicalLaplaceDeviceNone() Option { return With("device", None
 var fnNdimageWhiteTophat = &function{path: "ndimage.white_tophat"}
 
 // NdimageWhiteTophat is ndimage.white_tophat: White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageWhiteTophatSize, NdimageWhiteTophatOutput, NdimageWhiteTophatMode, NdimageWhiteTophatCval, NdimageWhiteTophatOrigin, NdimageWhiteTophatAxes, NdimageWhiteTophatDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageWhiteTophatSize, NdimageWhiteTophatMode, NdimageWhiteTophatCval, NdimageWhiteTophatOrigin, NdimageWhiteTophatAxes, NdimageWhiteTophatDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29503,22 +29317,19 @@ var fnNdimageWhiteTophat = &function{path: "ndimage.white_tophat"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageWhiteTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageWhiteTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageWhiteTophat(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageWhiteTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageWhiteTophatSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageWhiteTophatSize(v Value) Option { return With("size", v) }
-
-// NdimageWhiteTophatOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageWhiteTophatOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageWhiteTophatOutputNone sets output to None.
-func NdimageWhiteTophatOutputNone() Option { return With("output", None()) }
 
 // NdimageWhiteTophatMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageWhiteTophatMode(v Value) Option { return With("mode", v) }
@@ -29541,8 +29352,8 @@ func NdimageWhiteTophatDeviceNone() Option { return With("device", None()) }
 var fnNdimageBlackTophat = &function{path: "ndimage.black_tophat"}
 
 // NdimageBlackTophat is ndimage.black_tophat: Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.
-// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given).
-// Its options: NdimageBlackTophatSize, NdimageBlackTophatOutput, NdimageBlackTophatMode, NdimageBlackTophatCval, NdimageBlackTophatOrigin, NdimageBlackTophatAxes, NdimageBlackTophatDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageBlackTophatSize, NdimageBlackTophatMode, NdimageBlackTophatCval, NdimageBlackTophatOrigin, NdimageBlackTophatAxes, NdimageBlackTophatDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -29552,22 +29363,19 @@ var fnNdimageBlackTophat = &function{path: "ndimage.black_tophat"}
 //     each filtered axis. Give size or footprint; with both, size is ignored.
 //   - structure: The structuring element's values, added by a dilation and subtracted by an
 //     erosion.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32; for
 //     a complex input or complex weights complex128 or complex64.
-func NdimageBlackTophat(input Array, footprint Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageBlackTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageBlackTophat(input Array, footprint Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageBlackTophat.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageBlackTophatSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageBlackTophatSize(v Value) Option { return With("size", v) }
-
-// NdimageBlackTophatOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageBlackTophatOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageBlackTophatOutputNone sets output to None.
-func NdimageBlackTophatOutputNone() Option { return With("output", None()) }
 
 // NdimageBlackTophatMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis. Default: 'reflect'.
 func NdimageBlackTophatMode(v Value) Option { return With("mode", v) }
@@ -29590,19 +29398,22 @@ func NdimageBlackTophatDeviceNone() Option { return With("device", None()) }
 var fnNdimageFourierGaussian = &function{path: "ndimage.fourier_gaussian"}
 
 // NdimageFourierGaussian is ndimage.fourier_gaussian: Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.
-// Its arrays: input (F32/C64).
-// Its options: NdimageFourierGaussianSigma, NdimageFourierGaussianN, NdimageFourierGaussianAxis, NdimageFourierGaussianOutput, NdimageFourierGaussianDevice.
+// Its arrays: input (F32/C64); output (F32/F64/C64/C128, nil: not given).
+// Its options: NdimageFourierGaussianSigma, NdimageFourierGaussianN, NdimageFourierGaussianAxis, NdimageFourierGaussianDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8
 //     dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype (complex
+//     for a complex answer), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered transform, of the input's shape: complex64 for a complex input, float32 for
 //     a real one.
-func NdimageFourierGaussian(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageFourierGaussian.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageFourierGaussian(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierGaussian.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageFourierGaussianSigma sets sigma (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one value or one for each axis. Required.
@@ -29614,14 +29425,6 @@ func NdimageFourierGaussianN(v int64) Option { return With("n", Int(v)) }
 // NdimageFourierGaussianAxis sets axis: The axis of the real transform. Default: -1.
 func NdimageFourierGaussianAxis(v int64) Option { return With("axis", Int(v)) }
 
-// NdimageFourierGaussianOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageFourierGaussianOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageFourierGaussianOutputNone sets output to None.
-func NdimageFourierGaussianOutputNone() Option { return With("output", None()) }
-
 // NdimageFourierGaussianDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageFourierGaussianDevice(v string) Option { return With("device", Str(v)) }
 
@@ -29631,19 +29434,22 @@ func NdimageFourierGaussianDeviceNone() Option { return With("device", None()) }
 var fnNdimageFourierUniform = &function{path: "ndimage.fourier_uniform"}
 
 // NdimageFourierUniform is ndimage.fourier_uniform: Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).
-// Its arrays: input (F32/C64).
-// Its options: NdimageFourierUniformSize, NdimageFourierUniformN, NdimageFourierUniformAxis, NdimageFourierUniformOutput, NdimageFourierUniformDevice.
+// Its arrays: input (F32/C64); output (F32/F64/C64/C128, nil: not given).
+// Its options: NdimageFourierUniformSize, NdimageFourierUniformN, NdimageFourierUniformAxis, NdimageFourierUniformDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8
 //     dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype (complex
+//     for a complex answer), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered transform, of the input's shape: complex64 for a complex input, float32 for
 //     a real one.
-func NdimageFourierUniform(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageFourierUniform.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageFourierUniform(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierUniform.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageFourierUniformSize sets size (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's size, one value or one for each axis. Required.
@@ -29655,14 +29461,6 @@ func NdimageFourierUniformN(v int64) Option { return With("n", Int(v)) }
 // NdimageFourierUniformAxis sets axis: The axis of the real transform. Default: -1.
 func NdimageFourierUniformAxis(v int64) Option { return With("axis", Int(v)) }
 
-// NdimageFourierUniformOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageFourierUniformOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageFourierUniformOutputNone sets output to None.
-func NdimageFourierUniformOutputNone() Option { return With("output", None()) }
-
 // NdimageFourierUniformDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageFourierUniformDevice(v string) Option { return With("device", Str(v)) }
 
@@ -29672,19 +29470,22 @@ func NdimageFourierUniformDeviceNone() Option { return With("device", None()) }
 var fnNdimageFourierEllipsoid = &function{path: "ndimage.fourier_ellipsoid"}
 
 // NdimageFourierEllipsoid is ndimage.fourier_ellipsoid: Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).
-// Its arrays: input (F32/C64).
-// Its options: NdimageFourierEllipsoidSize, NdimageFourierEllipsoidN, NdimageFourierEllipsoidAxis, NdimageFourierEllipsoidOutput, NdimageFourierEllipsoidDevice.
+// Its arrays: input (F32/C64); output (F32/F64/C64/C128, nil: not given).
+// Its options: NdimageFourierEllipsoidSize, NdimageFourierEllipsoidN, NdimageFourierEllipsoidAxis, NdimageFourierEllipsoidDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8
 //     dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype (complex
+//     for a complex answer), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The filtered transform, of the input's shape: complex64 for a complex input, float32 for
 //     a real one.
-func NdimageFourierEllipsoid(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageFourierEllipsoid.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageFourierEllipsoid(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierEllipsoid.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageFourierEllipsoidSize sets size (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The filter's size, one value or one for each axis. Required.
@@ -29696,14 +29497,6 @@ func NdimageFourierEllipsoidN(v int64) Option { return With("n", Int(v)) }
 // NdimageFourierEllipsoidAxis sets axis: The axis of the real transform. Default: -1.
 func NdimageFourierEllipsoidAxis(v int64) Option { return With("axis", Int(v)) }
 
-// NdimageFourierEllipsoidOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageFourierEllipsoidOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageFourierEllipsoidOutputNone sets output to None.
-func NdimageFourierEllipsoidOutputNone() Option { return With("output", None()) }
-
 // NdimageFourierEllipsoidDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageFourierEllipsoidDevice(v string) Option { return With("device", Str(v)) }
 
@@ -29713,18 +29506,21 @@ func NdimageFourierEllipsoidDeviceNone() Option { return With("device", None()) 
 var fnNdimageFourierShift = &function{path: "ndimage.fourier_shift"}
 
 // NdimageFourierShift is ndimage.fourier_shift: Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.
-// Its arrays: input (F32/C64).
-// Its options: NdimageFourierShiftShift, NdimageFourierShiftN, NdimageFourierShiftAxis, NdimageFourierShiftOutput, NdimageFourierShiftDevice.
+// Its arrays: input (F32/C64); output (F32/F64/C64/C128, nil: not given).
+// Its options: NdimageFourierShiftShift, NdimageFourierShiftN, NdimageFourierShiftAxis, NdimageFourierShiftDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8
 //     dimensions.
+//   - output: An array of the input's shape that the answer is written into, in its dtype (complex
+//     for a complex answer), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The shifted array's transform, complex64, of the input's shape.
-func NdimageFourierShift(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageFourierShift.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageFourierShift(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageFourierShift.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageFourierShiftShift sets shift (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The shift in elements, one value or one for each axis. Required.
@@ -29736,12 +29532,6 @@ func NdimageFourierShiftN(v int64) Option { return With("n", Int(v)) }
 // NdimageFourierShiftAxis sets axis: The axis of the real transform. Default: -1.
 func NdimageFourierShiftAxis(v int64) Option { return With("axis", Int(v)) }
 
-// NdimageFourierShiftOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageFourierShiftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageFourierShiftOutputNone sets output to None.
-func NdimageFourierShiftOutputNone() Option { return With("output", None()) }
-
 // NdimageFourierShiftDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageFourierShiftDevice(v string) Option { return With("device", Str(v)) }
 
@@ -29751,28 +29541,25 @@ func NdimageFourierShiftDeviceNone() Option { return With("device", None()) }
 var fnNdimageShift = &function{path: "ndimage.shift"}
 
 // NdimageShift is ndimage.shift: Shift an array with spline interpolation (scipy.ndimage.shift): element o of the result is the input's value at o - shift. Example: shift([1, 2, 3, 4], 1, order=1) is [0, 1, 2, 3].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageShiftShift, NdimageShiftOutput, NdimageShiftOrder, NdimageShiftMode, NdimageShiftCval, NdimageShiftPrefilter, NdimageShiftDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageShiftShift, NdimageShiftOrder, NdimageShiftMode, NdimageShiftCval, NdimageShiftPrefilter, NdimageShiftDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and
 //     its imaginary part alike.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The shifted array, of the input's shape, in the input's float (or complex) dtype.
-func NdimageShift(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageShift.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageShift(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageShift.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageShiftShift sets shift (int|float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The shift in elements, one value or one for each axis. Required.
 func NdimageShiftShift(v Value) Option { return With("shift", v) }
-
-// NdimageShiftOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageShiftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageShiftOutputNone sets output to None.
-func NdimageShiftOutputNone() Option { return With("output", None()) }
 
 // NdimageShiftOrder sets order: Spline order 0 to 5. Default: 3.
 func NdimageShiftOrder(v int64) Option { return With("order", Int(v)) }
@@ -29795,18 +29582,21 @@ func NdimageShiftDeviceNone() Option { return With("device", None()) }
 var fnNdimageRotate = &function{path: "ndimage.rotate"}
 
 // NdimageRotate is ndimage.rotate: Rotate an array in the plane of two of its axes with spline interpolation (scipy.ndimage.rotate). Every plane of a larger array is rotated on its own; of a complex array the real and the imaginary parts are, cval being the real part's. Example: rotate([[1, 2], [3, 4]], 90, order=1) is [[2, 4], [1, 3]].
-// Its arrays: input (labels/U8/U32/C64/C128).
-// Its options: NdimageRotateAngle, NdimageRotateAxes, NdimageRotateReshape, NdimageRotateOutput, NdimageRotateOrder, NdimageRotateMode, NdimageRotateCval, NdimageRotatePrefilter, NdimageRotateDevice.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageRotateAngle, NdimageRotateAxes, NdimageRotateReshape, NdimageRotateOrder, NdimageRotateMode, NdimageRotateCval, NdimageRotatePrefilter, NdimageRotateDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
 //   - input: The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and
 //     its imaginary part alike.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
 //   - out: The rotated array, in the input's float (or complex) dtype.
-func NdimageRotate(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageRotate.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+func NdimageRotate(input Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageRotate.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
 // NdimageRotateAngle sets angle (int|float: give a Value, such as Int, Float, Str, Dict or None): The angle in degrees. Required.
@@ -29817,12 +29607,6 @@ func NdimageRotateAxes(v Value) Option { return With("axes", v) }
 
 // NdimageRotateReshape sets reshape: True: the result is large enough to hold the whole rotated input; False: it has the input's shape. Default: True.
 func NdimageRotateReshape(v bool) Option { return With("reshape", Bool(v)) }
-
-// NdimageRotateOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageRotateOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageRotateOutputNone sets output to None.
-func NdimageRotateOutputNone() Option { return With("output", None()) }
 
 // NdimageRotateOrder sets order: Spline order 0 to 5. Default: 3.
 func NdimageRotateOrder(v int64) Option { return With("order", Int(v)) }
@@ -30238,8 +30022,8 @@ func NdimageValueIndicesDeviceNone() Option { return With("device", None()) }
 var fnNdimageWatershedIft = &function{path: "ndimage.watershed_ift"}
 
 // NdimageWatershedIft is ndimage.watershed_ift: Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].
-// Its arrays: input (F64); markers (F64); structure (F32, nil: not given).
-// Its options: NdimageWatershedIftOutput, NdimageWatershedIftDevice.
+// Its arrays: input (F64); markers (F64); structure (F32, nil: not given); output (F32/F64/I32/I64/U8/U32, nil: not given).
+// Its options: NdimageWatershedIftDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
@@ -30248,18 +30032,15 @@ var fnNdimageWatershedIft = &function{path: "ndimage.watershed_ift"}
 //     elements marked below 0 grow after the others.
 //   - structure: The neighbours an element is reached from, 3 on every axis (None: the ones along
 //     the axes).
+//   - output: An array of the input's shape that the answer is written into, in its dtype, and
+//     which the call then returns. None: a new array. A dtype in its place is not taken: give an
+//     array of that dtype.
 //
 // Outputs:
 //   - out: The marker each element takes, int64, of the input's shape.
-func NdimageWatershedIft(input Array, markers Array, structure Array, opts ...Option) (Outputs, error) {
-	return fnNdimageWatershedIft.call([]fnArray{{"input", input, rankAsGiven}, {"markers", markers, rankAsGiven}, {"structure", structure, rankAsGiven}}, opts)
+func NdimageWatershedIft(input Array, markers Array, structure Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageWatershedIft.call([]fnArray{{"input", input, rankAsGiven}, {"markers", markers, rankAsGiven}, {"structure", structure, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
-
-// NdimageWatershedIftOutput sets output: Only None: the result is a new array. Default: None.
-func NdimageWatershedIftOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageWatershedIftOutputNone sets output to None.
-func NdimageWatershedIftOutputNone() Option { return With("output", None()) }
 
 // NdimageWatershedIftDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageWatershedIftDevice(v string) Option { return With("device", Str(v)) }
@@ -47983,7 +47764,7 @@ func SparseLinalgSpsolveDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgSplu = &function{path: "sparse.linalg.splu"}
 
-// SparseLinalgSplu is sparse.linalg.splu: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+// SparseLinalgSplu is sparse.linalg.splu: Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
 // Its arrays: a (F32/F64, or a *CSR).
 // Its options: SparseLinalgSpluPermcSpec, SparseLinalgSpluDiagPivotThresh, SparseLinalgSpluRelax, SparseLinalgSpluPanelSize, SparseLinalgSpluOptions, SparseLinalgSpluDevice.
 // It returns the function's outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
@@ -48033,7 +47814,7 @@ func SparseLinalgSpluPanelSize(v int64) Option { return With("panel_size", Int(v
 // SparseLinalgSpluPanelSizeNone sets panel_size to None.
 func SparseLinalgSpluPanelSizeNone() Option { return With("panel_size", None()) }
 
-// SparseLinalgSpluOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors. Default: None.
+// SparseLinalgSpluOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take. Default: None.
 func SparseLinalgSpluOptions(v Value) Option { return With("options", v) }
 
 // SparseLinalgSpluDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -48044,7 +47825,7 @@ func SparseLinalgSpluDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgSpilu = &function{path: "sparse.linalg.spilu"}
 
-// SparseLinalgSpilu is sparse.linalg.spilu: Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+// SparseLinalgSpilu is sparse.linalg.spilu: Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
 // Its arrays: a (F32/F64, or a *CSR).
 // Its options: SparseLinalgSpiluDropTol, SparseLinalgSpiluFillFactor, SparseLinalgSpiluDropRule, SparseLinalgSpiluPermcSpec, SparseLinalgSpiluDiagPivotThresh, SparseLinalgSpiluRelax, SparseLinalgSpiluPanelSize, SparseLinalgSpiluOptions, SparseLinalgSpiluDevice.
 // It returns the function's outputs by name: L (data), U (data), perm_r (data), perm_c (data), shape (data), nnz (data), execution (data).
@@ -48112,7 +47893,7 @@ func SparseLinalgSpiluPanelSize(v int64) Option { return With("panel_size", Int(
 // SparseLinalgSpiluPanelSizeNone sets panel_size to None.
 func SparseLinalgSpiluPanelSizeNone() Option { return With("panel_size", None()) }
 
-// SparseLinalgSpiluOptions sets options (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's dictionary of further SuperLU options: only None is taken; the keywords beside it set the ones that decide the factors. Default: None.
+// SparseLinalgSpiluOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): SuperLU's options by name, which win over the keywords, as in SciPy: ColPerm, DiagPivotThresh, Relax, PanelSize, SymmetricMode (True: perm_c is the ordering itself, not regrouped by its elimination tree), and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU ('SMILU_1', 'SMILU_2' or 'SMILU_3' add what is dropped to the diagonal). Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change nothing: they belong to SuperLU's solve drivers, or to steps this factorization does not take. Default: None.
 func SparseLinalgSpiluOptions(v Value) Option { return With("options", v) }
 
 // SparseLinalgSpiluDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
@@ -48697,8 +48478,11 @@ func SparseLinalgGmresMaxiterNone() Option { return With("maxiter", None()) }
 // SparseLinalgGmresCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's per-iteration callback: only None is taken. Default: None.
 func SparseLinalgGmresCallback(v Value) Option { return With("callback", v) }
 
-// SparseLinalgGmresCallbackType sets callback_type (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's kind of callback: only None is taken. Default: None.
-func SparseLinalgGmresCallbackType(v Value) Option { return With("callback_type", v) }
+// SparseLinalgGmresCallbackType sets callback_type: What SciPy's callback is given: 'x', 'pr_norm' or 'legacy'. Without a callback, which is the only form here, it changes nothing, as in SciPy. One of 'x', 'pr_norm', 'legacy'. Default: None.
+func SparseLinalgGmresCallbackType(v string) Option { return With("callback_type", Str(v)) }
+
+// SparseLinalgGmresCallbackTypeNone sets callback_type to None.
+func SparseLinalgGmresCallbackTypeNone() Option { return With("callback_type", None()) }
 
 // SparseLinalgGmresPreconditioner sets preconditioner: A preconditioner by name, in place of M: None (or 'none') for none, 'jacobi' for the inverse of A's diagonal. This library's own keyword; SciPy takes M alone. One of 'none', 'jacobi'. Default: None.
 func SparseLinalgGmresPreconditioner(v string) Option { return With("preconditioner", Str(v)) }
@@ -49026,22 +48810,25 @@ func SparseLinalgTfqmrDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgQmr = &function{path: "sparse.linalg.qmr"}
 
-// SparseLinalgQmr is sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given).
-// Its options: SparseLinalgQmrRtol, SparseLinalgQmrAtol, SparseLinalgQmrMaxiter, SparseLinalgQmrM1, SparseLinalgQmrM2, SparseLinalgQmrCallback, SparseLinalgQmrDevice.
+// SparseLinalgQmr is sparse.linalg.qmr: Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1 and M2 are matrices, not operators, callback is refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m1 (F32, or a *CSR, nil: not given); m2 (F32, or a *CSR, nil: not given).
+// Its options: SparseLinalgQmrRtol, SparseLinalgQmrAtol, SparseLinalgQmrMaxiter, SparseLinalgQmrCallback, SparseLinalgQmrDevice.
 // It returns the function's outputs by name: x (data), info (data).
 //
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 //   - b: The right side, (M,) or (M, 1).
 //   - x0: The start, (N,) or (N, 1); None is zero.
+//   - M1: The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken
+//     with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity.
+//   - M2: The right preconditioner, likewise.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of iterations; -10 to -15: a
 //     breakdown.
-func SparseLinalgQmr(a Array, b Array, x0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgQmr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}}, opts)
+func SparseLinalgQmr(a Array, b Array, x0 Array, m1 Array, m2 Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgQmr.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M1", m1, 2}, {"M2", m2, 2}}, opts)
 }
 
 // SparseLinalgQmrRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -49056,12 +48843,6 @@ func SparseLinalgQmrMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 // SparseLinalgQmrMaxiterNone sets maxiter to None.
 func SparseLinalgQmrMaxiterNone() Option { return With("maxiter", None()) }
 
-// SparseLinalgQmrM1 sets M1 (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's left preconditioner: only None is taken. Default: None.
-func SparseLinalgQmrM1(v Value) Option { return With("M1", v) }
-
-// SparseLinalgQmrM2 sets M2 (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's right preconditioner: only None is taken. Default: None.
-func SparseLinalgQmrM2(v Value) Option { return With("M2", v) }
-
 // SparseLinalgQmrCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's per-iteration callback: only None is taken. Default: None.
 func SparseLinalgQmrCallback(v Value) Option { return With("callback", v) }
 
@@ -49073,10 +48854,10 @@ func SparseLinalgQmrDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgLgmres = &function{path: "sparse.linalg.lgmres"}
 
-// SparseLinalgLgmres is sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
-// Its options: SparseLinalgLgmresRtol, SparseLinalgLgmresAtol, SparseLinalgLgmresMaxiter, SparseLinalgLgmresCallback, SparseLinalgLgmresInnerM, SparseLinalgLgmresOuterK, SparseLinalgLgmresOuterV, SparseLinalgLgmresStoreOuterAv, SparseLinalgLgmresPrependOuterV, SparseLinalgLgmresPreconditioner, SparseLinalgLgmresDevice.
-// It returns the function's outputs by name: x (data), info (data).
+// SparseLinalgLgmres is sparse.linalg.lgmres: Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given); outerV (F32, nil: not given).
+// Its options: SparseLinalgLgmresRtol, SparseLinalgLgmresAtol, SparseLinalgLgmresMaxiter, SparseLinalgLgmresCallback, SparseLinalgLgmresInnerM, SparseLinalgLgmresOuterK, SparseLinalgLgmresStoreOuterAv, SparseLinalgLgmresPrependOuterV, SparseLinalgLgmresPreconditioner, SparseLinalgLgmresDevice, SparseLinalgLgmresReturnVectors.
+// It returns the function's outputs by name: x (data), info (data), outer_v_next (data), outer_Av_next (data).
 //
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
@@ -49084,12 +48865,19 @@ var fnSparseLinalgLgmres = &function{path: "sparse.linalg.lgmres"}
 //   - x0: The start, (N,) or (N, 1); None is zero.
 //   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
 //     a dense array. None: none.
+//   - outer_v: The corrections of x an earlier call left, one a row, oldest first: the first cycle
+//     searches them all. In Python SciPy's list of pairs (v, Av), Av None where it is not known;
+//     the call changes the list in place, so the next one, for a like system, may be given it.
+//   - outer_Av: The images M A v of the last rows of outer_v, one a row; those of the others are
+//     made again.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, maxiter.
-func SparseLinalgLgmres(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgLgmres.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+//   - outer_v_next: With return_vectors: the corrections kept, one a row, oldest first.
+//   - outer_Av_next: With return_vectors: the images of the last of them.
+func SparseLinalgLgmres(a Array, b Array, x0 Array, m Array, outerV Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgLgmres.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}, {"outer_v", outerV, 2}}, opts)
 }
 
 // SparseLinalgLgmresRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -49110,9 +48898,6 @@ func SparseLinalgLgmresInnerM(v int64) Option { return With("inner_m", Int(v)) }
 // SparseLinalgLgmresOuterK sets outer_k: The corrections kept from one cycle to the next; 0 is restarted GMRES. Default: 3.
 func SparseLinalgLgmresOuterK(v int64) Option { return With("outer_k", Int(v)) }
 
-// SparseLinalgLgmresOuterV sets outer_v (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's list of vectors carried between calls: only None is taken. Default: None.
-func SparseLinalgLgmresOuterV(v Value) Option { return With("outer_v", v) }
-
 // SparseLinalgLgmresStoreOuterAv sets store_outer_Av: Keep A times each kept correction (True) or multiply again in every cycle (False: outer_k vectors less memory). Default: True.
 func SparseLinalgLgmresStoreOuterAv(v bool) Option { return With("store_outer_Av", Bool(v)) }
 
@@ -49131,12 +48916,15 @@ func SparseLinalgLgmresDevice(v string) Option { return With("device", Str(v)) }
 // SparseLinalgLgmresDeviceNone sets device to None.
 func SparseLinalgLgmresDeviceNone() Option { return With("device", None()) }
 
+// SparseLinalgLgmresReturnVectors sets return_vectors: Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then changed in place). Default: False.
+func SparseLinalgLgmresReturnVectors(v bool) Option { return With("return_vectors", Bool(v)) }
+
 var fnSparseLinalgGcrotmk = &function{path: "sparse.linalg.gcrotmk"}
 
-// SparseLinalgGcrotmk is sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
-// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given).
-// Its options: SparseLinalgGcrotmkRtol, SparseLinalgGcrotmkAtol, SparseLinalgGcrotmkMaxiter, SparseLinalgGcrotmkCallback, SparseLinalgGcrotmkM, SparseLinalgGcrotmkK, SparseLinalgGcrotmkCU, SparseLinalgGcrotmkDiscardC, SparseLinalgGcrotmkTruncate, SparseLinalgGcrotmkPreconditioner, SparseLinalgGcrotmkDevice.
-// It returns the function's outputs by name: x (data), info (data).
+// SparseLinalgGcrotmk is sparse.linalg.gcrotmk: Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+// Its arrays: a (F32, or a *CSR); b (F32); x0 (F32, nil: not given); m (F32, or a *CSR, nil: not given); cU (F32, nil: not given).
+// Its options: SparseLinalgGcrotmkRtol, SparseLinalgGcrotmkAtol, SparseLinalgGcrotmkMaxiter, SparseLinalgGcrotmkCallback, SparseLinalgGcrotmkM, SparseLinalgGcrotmkK, SparseLinalgGcrotmkDiscardC, SparseLinalgGcrotmkTruncate, SparseLinalgGcrotmkPreconditioner, SparseLinalgGcrotmkDevice, SparseLinalgGcrotmkReturnVectors.
+// It returns the function's outputs by name: x (data), info (data), U_next (data), C_next (data).
 //
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
@@ -49144,12 +48932,21 @@ var fnSparseLinalgGcrotmk = &function{path: "sparse.linalg.gcrotmk"}
 //   - x0: The start, (N,) or (N, 1); None is zero.
 //   - M: The preconditioner, an approximate inverse of A of A's shape: a CSR, CSC or COO matrix, or
 //     a dense array. None: none.
+//   - CU: The vectors u an earlier call left, one a row, those without an image first: their images
+//     are made orthonormal and the residual is projected off them before the first cycle. In Python
+//     SciPy's list of pairs (c, u), c None where it is not known; the call changes the list in
+//     place, and leaves the solution in it as the last pair (None, x).
+//   - CU_images: The images c = A u of the last rows of CU, one a row; those of the others are made
+//     again.
 //
 // Outputs:
 //   - x: The solution, (N,).
 //   - info: 0: converged; more than 0: not converged, the number of cycles.
-func SparseLinalgGcrotmk(a Array, b Array, x0 Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgGcrotmk.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}}, opts)
+//   - U_next: With return_vectors: the solution and the vectors kept, one a row (discard_C: the
+//     solution last).
+//   - C_next: With return_vectors: the images of the last of them; no row with discard_C.
+func SparseLinalgGcrotmk(a Array, b Array, x0 Array, m Array, cU Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgGcrotmk.call([]fnArray{{"A", a, 2}, {"b", b, rankAsGiven}, {"x0", x0, rankAsGiven}, {"M", m, 2}, {"CU", cU, 2}}, opts)
 }
 
 // SparseLinalgGcrotmkRtol sets rtol: Relative tolerance of the stopping test. Default: 1e-05.
@@ -49173,10 +48970,7 @@ func SparseLinalgGcrotmkK(v int64) Option { return With("k", Int(v)) }
 // SparseLinalgGcrotmkKNone sets k to None.
 func SparseLinalgGcrotmkKNone() Option { return With("k", None()) }
 
-// SparseLinalgGcrotmkCU sets CU (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's list of vectors carried between calls: only None is taken. Default: None.
-func SparseLinalgGcrotmkCU(v Value) Option { return With("CU", v) }
-
-// SparseLinalgGcrotmkDiscardC sets discard_C: Must be False. Default: False.
+// SparseLinalgGcrotmkDiscardC sets discard_C: Leave no image C = A U in CU, for a next call with another A: it makes them again. Default: False.
 func SparseLinalgGcrotmkDiscardC(v bool) Option { return With("discard_C", Bool(v)) }
 
 // SparseLinalgGcrotmkTruncate sets truncate: Which vector goes when k are held: the 'oldest', or the direction of the 'smallest' singular value. One of 'oldest', 'smallest'. Default: 'oldest'.
@@ -49194,30 +48988,38 @@ func SparseLinalgGcrotmkDevice(v string) Option { return With("device", Str(v)) 
 // SparseLinalgGcrotmkDeviceNone sets device to None.
 func SparseLinalgGcrotmkDeviceNone() Option { return With("device", None()) }
 
+// SparseLinalgGcrotmkReturnVectors sets return_vectors: Answer the vectors left, for the next call's CU (Python: set when CU is a list, which is then changed in place). Default: False.
+func SparseLinalgGcrotmkReturnVectors(v bool) Option { return With("return_vectors", Bool(v)) }
+
 var fnSparseLinalgEigsh = &function{path: "sparse.linalg.eigsh"}
 
-// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
-// Its arrays: a (F32, or a *CSR); v0 (F32, nil: not given).
-// Its options: SparseLinalgEigshK, SparseLinalgEigshM, SparseLinalgEigshSigma, SparseLinalgEigshWhich, SparseLinalgEigshNcv, SparseLinalgEigshMaxiter, SparseLinalgEigshTol, SparseLinalgEigshReturnEigenvectors, SparseLinalgEigshMinv, SparseLinalgEigshOPinv, SparseLinalgEigshMode, SparseLinalgEigshRng, SparseLinalgEigshDevice.
+// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+// Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
+// Its options: SparseLinalgEigshK, SparseLinalgEigshSigma, SparseLinalgEigshWhich, SparseLinalgEigshNcv, SparseLinalgEigshMaxiter, SparseLinalgEigshTol, SparseLinalgEigshReturnEigenvectors, SparseLinalgEigshMode, SparseLinalgEigshRng, SparseLinalgEigshDevice.
 // It returns the function's outputs by name: w (data), v (data).
 //
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive
+//     definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix
+//     and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense
+//     eigensolver, which holds an A of at most 46340 rows. None: the identity.
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
 //     one on every call.
+//   - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor;
+//     only with M and without sigma.
+//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy
+//     uses it; only with sigma.
 //
 // Outputs:
 //   - w: The eigenvalues, ascending, (k,).
 //   - v: The unit eigenvectors, v[:, i] for w[i], (N, k).
-func SparseLinalgEigsh(a Array, v0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgEigsh.call([]fnArray{{"A", a, 2}, {"v0", v0, rankAsGiven}}, opts)
+func SparseLinalgEigsh(a Array, m Array, v0 Array, minv Array, oPinv Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgEigsh.call([]fnArray{{"A", a, 2}, {"M", m, 2}, {"v0", v0, rankAsGiven}, {"Minv", minv, 2}, {"OPinv", oPinv, 2}}, opts)
 }
 
 // SparseLinalgEigshK sets k: How many are wanted. Default: 6.
 func SparseLinalgEigshK(v int64) Option { return With("k", Int(v)) }
-
-// SparseLinalgEigshM sets M (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's matrix of the generalized problem: only None is taken. Default: None.
-func SparseLinalgEigshM(v Value) Option { return With("M", v) }
 
 // SparseLinalgEigshSigma sets sigma: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows. Default: None.
 func SparseLinalgEigshSigma(v float64) Option { return With("sigma", Float(v)) }
@@ -49248,12 +49050,6 @@ func SparseLinalgEigshReturnEigenvectors(v bool) Option {
 	return With("return_eigenvectors", Bool(v))
 }
 
-// SparseLinalgEigshMinv sets Minv (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's inverse of the generalized problem's M: only None is taken. Default: None.
-func SparseLinalgEigshMinv(v Value) Option { return With("Minv", v) }
-
-// SparseLinalgEigshOPinv sets OPinv (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's operator of the shift-invert mode: only None is taken. Default: None.
-func SparseLinalgEigshOPinv(v Value) Option { return With("OPinv", v) }
-
 // SparseLinalgEigshMode sets mode: Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need a sigma other than 0. One of 'normal', 'buckling', 'cayley'. Default: 'normal'.
 func SparseLinalgEigshMode(v string) Option { return With("mode", Str(v)) }
 
@@ -49268,13 +49064,20 @@ func SparseLinalgEigshDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgEigs = &function{path: "sparse.linalg.eigs"}
 
-// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
-// Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); v0 (F32, nil: not given).
-// Its options: SparseLinalgEigsK, SparseLinalgEigsSigma, SparseLinalgEigsWhich, SparseLinalgEigsNcv, SparseLinalgEigsMaxiter, SparseLinalgEigsTol, SparseLinalgEigsReturnEigenvectors, SparseLinalgEigsMinv, SparseLinalgEigsOPinv, SparseLinalgEigsOPpart, SparseLinalgEigsRng, SparseLinalgEigsDevice.
+// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+// Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); sigma (F32/F64/C64/C128, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
+// Its options: SparseLinalgEigsK, SparseLinalgEigsWhich, SparseLinalgEigsNcv, SparseLinalgEigsMaxiter, SparseLinalgEigsTol, SparseLinalgEigsReturnEigenvectors, SparseLinalgEigsOPpart, SparseLinalgEigsRng, SparseLinalgEigsDevice.
 // It returns the function's outputs by name: w (data), v (data).
 //
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
+//   - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor;
+//     only with M and without sigma.
+//   - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy
+//     uses it; only with sigma.
+//   - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or,
+//     with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which
+//     chooses among its eigenvalues.
 //   - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO
 //     matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which
 //     holds an A of at most 46340 rows. None: the identity.
@@ -49284,18 +49087,12 @@ var fnSparseLinalgEigs = &function{path: "sparse.linalg.eigs"}
 // Outputs:
 //   - w: The eigenvalues, complex64, (k,).
 //   - v: The unit eigenvectors, v[:, i] for w[i], complex64, (N, k).
-func SparseLinalgEigs(a Array, m Array, v0 Array, opts ...Option) (Outputs, error) {
-	return fnSparseLinalgEigs.call([]fnArray{{"A", a, 2}, {"M", m, 2}, {"v0", v0, rankAsGiven}}, opts)
+func SparseLinalgEigs(a Array, m Array, sigma Array, v0 Array, minv Array, oPinv Array, opts ...Option) (Outputs, error) {
+	return fnSparseLinalgEigs.call([]fnArray{{"A", a, 2}, {"M", m, 2}, {"sigma", sigma, rankAsGiven}, {"v0", v0, rankAsGiven}, {"Minv", minv, 2}, {"OPinv", oPinv, 2}}, opts)
 }
 
 // SparseLinalgEigsK sets k: How many are wanted. Default: 6.
 func SparseLinalgEigsK(v int64) Option { return With("k", Int(v)) }
-
-// SparseLinalgEigsSigma sets sigma: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows. Default: None.
-func SparseLinalgEigsSigma(v float64) Option { return With("sigma", Float(v)) }
-
-// SparseLinalgEigsSigmaNone sets sigma to None.
-func SparseLinalgEigsSigmaNone() Option { return With("sigma", None()) }
 
 // SparseLinalgEigsWhich sets which: 'LM', 'SM', 'LR', 'SR', 'LI' or 'SI'. One of 'LM', 'SM', 'LR', 'SR', 'LI', 'SI'. Default: 'LM'.
 func SparseLinalgEigsWhich(v string) Option { return With("which", Str(v)) }
@@ -49320,14 +49117,11 @@ func SparseLinalgEigsReturnEigenvectors(v bool) Option {
 	return With("return_eigenvectors", Bool(v))
 }
 
-// SparseLinalgEigsMinv sets Minv (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's inverse of the generalized problem's M: only None is taken. Default: None.
-func SparseLinalgEigsMinv(v Value) Option { return With("Minv", v) }
+// SparseLinalgEigsOPpart sets OPpart: Which part of the shift-invert operator is used with a complex sigma: 'r', the real part, which None means too, or 'i', the imaginary part, which is refused for a real sigma, as in SciPy. One of 'r', 'R', 'i', 'I'. Default: None.
+func SparseLinalgEigsOPpart(v string) Option { return With("OPpart", Str(v)) }
 
-// SparseLinalgEigsOPinv sets OPinv (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's operator of the shift-invert mode: only None is taken. Default: None.
-func SparseLinalgEigsOPinv(v Value) Option { return With("OPinv", v) }
-
-// SparseLinalgEigsOPpart sets OPpart (None: give a Value, such as Int, Float, Str, Dict or None): SciPy's part of the shift-invert operator: only None is taken. Default: None.
-func SparseLinalgEigsOPpart(v Value) Option { return With("OPpart", v) }
+// SparseLinalgEigsOPpartNone sets OPpart to None.
+func SparseLinalgEigsOPpartNone() Option { return With("OPpart", None()) }
 
 // SparseLinalgEigsRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Which fixed start vector is taken when v0 is None: None is number 0, so a call gives the same bits every time; another int is another start. SciPy also takes a numpy Generator. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SparseLinalgEigsRng(v Value) Option { return With("rng", v) }
@@ -49340,7 +49134,7 @@ func SparseLinalgEigsDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgSvds = &function{path: "sparse.linalg.svds"}
 
-// SparseLinalgSvds is sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+// SparseLinalgSvds is sparse.linalg.svds: Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; no convergence raises RuntimeError, but solver='lobpcg' returns the vectors it has with a warning, as in SciPy. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
 // Its arrays: a (F32, or a *CSR); v0 (F32, nil: not given).
 // Its options: SparseLinalgSvdsK, SparseLinalgSvdsNcv, SparseLinalgSvdsTol, SparseLinalgSvdsWhich, SparseLinalgSvdsMaxiter, SparseLinalgSvdsReturnSingularVectors, SparseLinalgSvdsSolver, SparseLinalgSvdsRng, SparseLinalgSvdsOptions, SparseLinalgSvdsDevice.
 // It returns the function's outputs by name: u (data), s (data), vh (data).
@@ -49348,7 +49142,9 @@ var fnSparseLinalgSvds = &function{path: "sparse.linalg.svds"}
 // Arrays:
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
-//     one on every call.
+//     one on every call. It has min(M, N) entries and starts the shorter side for solver 'arpack',
+//     and for 'lobpcg' with k = 1; with a larger k 'lobpcg' does not use it, as in SciPy. For
+//     'propack' it has M entries and starts the left side.
 //
 // Outputs:
 //   - u: The left singular vectors, (M, k).
@@ -49361,7 +49157,7 @@ func SparseLinalgSvds(a Array, v0 Array, opts ...Option) (Outputs, error) {
 // SparseLinalgSvdsK sets k: How many are wanted. Default: 6.
 func SparseLinalgSvdsK(v int64) Option { return With("k", Int(v)) }
 
-// SparseLinalgSvdsNcv sets ncv: The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization. Default: None.
+// SparseLinalgSvdsNcv sets ncv: The vectors of the iteration's basis with solver 'arpack', more than k and fewer than min(M, N); None is min(M, N, max(2 k + 1, 20)). Solvers 'lobpcg' and 'propack' do not use it, as in SciPy. Default: None.
 func SparseLinalgSvdsNcv(v int64) Option { return With("ncv", Int(v)) }
 
 // SparseLinalgSvdsNcvNone sets ncv to None.
@@ -49708,10 +49504,12 @@ var fnSpatialConvexHull = &function{path: "spatial.ConvexHull"}
 // SpatialConvexHull is spatial.ConvexHull: The convex hull of points in two or more dimensions (scipy.spatial.ConvexHull, as a function whose result holds the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k] is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
 // Its arrays: points (F64).
 // Its options: SpatialConvexHullIncremental, SpatialConvexHullQhullOptions, SpatialConvexHullDevice.
-// It returns the function's outputs by name: vertices (data), simplices (data), neighbors (data), equations (data), area (data), volume (data).
+// It returns the function's outputs by name: vertices (data), simplices (data), neighbors (data), equations (data), area (data), volume (data), points (data).
 //
 // Arrays:
 //   - points: The points, (npoints, ndim), finite, of two or more dimensions.
+//   - added: With incremental=True: rows that come after the first array's. The answer is that of
+//     all of them together (Python: add_points).
 //
 // Outputs:
 //   - vertices: The corners: in the plane counterclockwise from the lowest number, else ascending.
@@ -49721,11 +49519,12 @@ var fnSpatialConvexHull = &function{path: "spatial.ConvexHull"}
 //     (nfacet, ndim + 1).
 //   - area: The size of the hull's surface.
 //   - volume: The size of the hull.
+//   - points: With incremental: every point, those added last.
 func SpatialConvexHull(points Array, opts ...Option) (Outputs, error) {
 	return fnSpatialConvexHull.call([]fnArray{{"points", points, 2}}, opts)
 }
 
-// SpatialConvexHullIncremental sets incremental: False only: the result takes no further points. Default: False.
+// SpatialConvexHullIncremental sets incremental: Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close(). Default: False.
 func SpatialConvexHullIncremental(v bool) Option { return With("incremental", Bool(v)) }
 
 // SpatialConvexHullQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
@@ -49745,10 +49544,12 @@ var fnSpatialDelaunay = &function{path: "spatial.Delaunay"}
 // SpatialDelaunay is spatial.Delaunay: The Delaunay triangulation of points in two or more dimensions (scipy.spatial.Delaunay, as a function whose result holds the class's attributes): simplices whose circumscribed sphere holds no point inside. Rows are in lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point. neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With furthest_site=True the simplices are those whose sphere holds every point. Example: the simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
 // Its arrays: points (F64).
 // Its options: SpatialDelaunayFurthestSite, SpatialDelaunayIncremental, SpatialDelaunayQhullOptions, SpatialDelaunayDevice.
-// It returns the function's outputs by name: simplices (data), neighbors (data), convex_hull (data), vertex_to_simplex (data), vertex_neighbor_indptr (data), vertex_neighbor_indices (data).
+// It returns the function's outputs by name: simplices (data), neighbors (data), convex_hull (data), vertex_to_simplex (data), vertex_neighbor_indptr (data), vertex_neighbor_indices (data), points (data).
 //
 // Arrays:
 //   - points: The points, (npoints, ndim), finite, of two or more dimensions.
+//   - added: With incremental=True: rows that come after the first array's. The answer is that of
+//     all of them together (Python: add_points).
 //
 // Outputs:
 //   - simplices: The points of each simplex, (nsimplex, ndim + 1).
@@ -49762,6 +49563,7 @@ var fnSpatialDelaunay = &function{path: "spatial.Delaunay"}
 //     of SciPy's pair vertex_neighbor_vertices).
 //   - vertex_neighbor_indices: The points that share a simplex with each point, ascending (the
 //     second of that pair).
+//   - points: With incremental: every point, those added last.
 func SpatialDelaunay(points Array, opts ...Option) (Outputs, error) {
 	return fnSpatialDelaunay.call([]fnArray{{"points", points, 2}}, opts)
 }
@@ -49769,7 +49571,7 @@ func SpatialDelaunay(points Array, opts ...Option) (Outputs, error) {
 // SpatialDelaunayFurthestSite sets furthest_site (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part. Default: False.
 func SpatialDelaunayFurthestSite(v Value) Option { return With("furthest_site", v) }
 
-// SpatialDelaunayIncremental sets incremental: False only: the result takes no further points. Default: False.
+// SpatialDelaunayIncremental sets incremental: Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close(). Default: False.
 func SpatialDelaunayIncremental(v bool) Option { return With("incremental", Bool(v)) }
 
 // SpatialDelaunayQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
@@ -49789,10 +49591,12 @@ var fnSpatialVoronoi = &function{path: "spatial.Voronoi"}
 // SpatialVoronoi is spatial.Voronoi: The Voronoi diagram of points in two or more dimensions (scipy.spatial.Voronoi, as a function whose result holds the class's attributes). vertices are the points as far from three or more (in space four or more) of the given points as from no nearer one; a ridge lies between the two points of ridge_points; a region is what lies nearest to a point. SciPy's lists of lists ridge_vertices and regions are given as one array each with the places where the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first. regions are in the order of the points. In the plane a region's vertices are in order around it, in space a ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the hull). The simplices behind it are found exactly. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
 // Its arrays: points (F64).
 // Its options: SpatialVoronoiFurthestSite, SpatialVoronoiIncremental, SpatialVoronoiQhullOptions, SpatialVoronoiDevice.
-// It returns the function's outputs by name: vertices (data), ridge_points (data), ridge_vertices (data), ridge_indptr (data), regions (data), region_indptr (data).
+// It returns the function's outputs by name: vertices (data), ridge_points (data), ridge_vertices (data), ridge_indptr (data), regions (data), region_indptr (data), points (data).
 //
 // Arrays:
 //   - points: The points, (npoints, ndim), finite, of two or more dimensions.
+//   - added: With incremental=True: rows that come after the first array's. The answer is that of
+//     all of them together (Python: add_points).
 //
 // Outputs:
 //   - vertices: The coordinates of the Voronoi vertices, (nvertices, ndim).
@@ -49801,6 +49605,7 @@ var fnSpatialVoronoi = &function{path: "spatial.Voronoi"}
 //   - ridge_indptr: Where each ridge's list begins, (nridges + 1,).
 //   - regions: The vertices of the points' regions, one list after another.
 //   - region_indptr: Where each point's list begins, (npoints + 1,).
+//   - points: With incremental: every point, those added last.
 func SpatialVoronoi(points Array, opts ...Option) (Outputs, error) {
 	return fnSpatialVoronoi.call([]fnArray{{"points", points, 2}}, opts)
 }
@@ -49808,7 +49613,7 @@ func SpatialVoronoi(points Array, opts ...Option) (Outputs, error) {
 // SpatialVoronoiFurthestSite sets furthest_site (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part. Default: False.
 func SpatialVoronoiFurthestSite(v Value) Option { return With("furthest_site", v) }
 
-// SpatialVoronoiIncremental sets incremental: False only: the result takes no further points. Default: False.
+// SpatialVoronoiIncremental sets incremental: Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close(). Default: False.
 func SpatialVoronoiIncremental(v bool) Option { return With("incremental", Bool(v)) }
 
 // SpatialVoronoiQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
@@ -49862,13 +49667,16 @@ var fnSpatialHalfspaceIntersection = &function{path: "spatial.HalfspaceIntersect
 // SpatialHalfspaceIntersection is spatial.HalfspaceIntersection: The intersection of halfspaces in two or more dimensions (scipy.spatial.HalfspaceIntersection, as a function whose result holds the class's attributes). A row [A, b] of halfspaces is the halfspace A x + b <= 0, and interior_point lies strictly inside every one. The answer is read off the convex hull of the dual points A / -(b + A . interior_point): each face of that hull is one point of intersections, the meeting point of the halfspaces of the face's points. dual_facets[dual_facet_indptr[k]:dual_facet_indptr[k + 1]] are those points for intersection k, ascending; faces are in the order of their lowest triangle; dual_equations are the faces' planes as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and dual_volume its sizes. Every side is decided exactly: a halfspace that only touches the intersection is no corner and no face is given twice. Raises RuntimeError in Qhull's words when interior_point is on or outside a halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. Example: the six halfspaces of the unit cube, [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [1, 0, 0, -1], [0, 1, 0, -1], [0, 0, 1, -1], with the interior point [0.5, 0.5, 0.5] meet in the cube's eight corners.
 // Its arrays: halfspaces (F64); interiorPoint (F64).
 // Its options: SpatialHalfspaceIntersectionIncremental, SpatialHalfspaceIntersectionQhullOptions, SpatialHalfspaceIntersectionDevice.
-// It returns the function's outputs by name: intersections (data), dual_points (data), dual_facets (data), dual_facet_indptr (data), dual_vertices (data), dual_equations (data), dual_area (data), dual_volume (data).
+// It returns the function's outputs by name: halfspaces (data), intersections (data), dual_points (data), dual_facets (data), dual_facet_indptr (data), dual_vertices (data), dual_equations (data), dual_area (data), dual_volume (data).
 //
 // Arrays:
+//   - added: With incremental=True: rows that come after the first array's. The answer is that of
+//     all of them together (Python: add_points).
 //   - halfspaces: The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0.
 //   - interior_point: A point strictly inside every halfspace, (ndim,).
 //
 // Outputs:
+//   - halfspaces: With incremental: every halfspace, those added last.
 //   - intersections: The points where the halfspaces meet, (ninter, ndim).
 //   - dual_points: The halfspaces' dual points, (nineq, ndim).
 //   - dual_facets: The points of the dual hull's faces, one list after another.
@@ -49881,7 +49689,7 @@ func SpatialHalfspaceIntersection(halfspaces Array, interiorPoint Array, opts ..
 	return fnSpatialHalfspaceIntersection.call([]fnArray{{"halfspaces", halfspaces, 2}, {"interior_point", interiorPoint, 1}}, opts)
 }
 
-// SpatialHalfspaceIntersectionIncremental sets incremental: False only: the result takes no further points. Default: False.
+// SpatialHalfspaceIntersectionIncremental sets incremental: Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close(). Default: False.
 func SpatialHalfspaceIntersectionIncremental(v bool) Option { return With("incremental", Bool(v)) }
 
 // SpatialHalfspaceIntersectionQhullOptions sets qhull_options: None only: Qhull is not used. Default: None.
@@ -49968,7 +49776,7 @@ func SpatialKdtreeQueryCopyData(v bool) Option { return With("copy_data", Bool(v
 // SpatialKdtreeQueryBalancedTree sets balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
 func SpatialKdtreeQueryBalancedTree(v bool) Option { return With("balanced_tree", Bool(v)) }
 
-// SpatialKdtreeQueryBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeQueryBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeQueryBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeQueryDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50035,7 +49843,7 @@ func SpatialKdtreeQueryBallPointBalancedTree(v bool) Option {
 	return With("balanced_tree", Bool(v))
 }
 
-// SpatialKdtreeQueryBallPointBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeQueryBallPointBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeQueryBallPointBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeQueryBallPointDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50081,7 +49889,7 @@ func SpatialKdtreeQueryBallTreeCopyData(v bool) Option { return With("copy_data"
 // SpatialKdtreeQueryBallTreeBalancedTree sets balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
 func SpatialKdtreeQueryBallTreeBalancedTree(v bool) Option { return With("balanced_tree", Bool(v)) }
 
-// SpatialKdtreeQueryBallTreeBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeQueryBallTreeBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeQueryBallTreeBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeQueryBallTreeDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50128,7 +49936,7 @@ func SpatialKdtreeQueryPairsCopyData(v bool) Option { return With("copy_data", B
 // SpatialKdtreeQueryPairsBalancedTree sets balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
 func SpatialKdtreeQueryPairsBalancedTree(v bool) Option { return With("balanced_tree", Bool(v)) }
 
-// SpatialKdtreeQueryPairsBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeQueryPairsBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeQueryPairsBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeQueryPairsDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50180,7 +49988,7 @@ func SpatialKdtreeCountNeighborsBalancedTree(v bool) Option {
 	return With("balanced_tree", Bool(v))
 }
 
-// SpatialKdtreeCountNeighborsBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeCountNeighborsBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeCountNeighborsBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeCountNeighborsDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50235,7 +50043,7 @@ func SpatialKdtreeSparseDistanceMatrixBalancedTree(v bool) Option {
 	return With("balanced_tree", Bool(v))
 }
 
-// SpatialKdtreeSparseDistanceMatrixBoxsize sets boxsize (float|list|None: give a Value, such as Int, Float, Str, Dict or None): None only: the space is not periodic. Default: None.
+// SpatialKdtreeSparseDistanceMatrixBoxsize sets boxsize (float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The lengths of a periodic box, one number or one for each coordinate (0: that coordinate is not periodic); None: an open space. The points of the tree lie in [0, boxsize); a query point is wrapped into it, and each coordinate's difference is the shorter way round. Default: None.
 func SpatialKdtreeSparseDistanceMatrixBoxsize(v Value) Option { return With("boxsize", v) }
 
 // SpatialKdtreeSparseDistanceMatrixDevice sets device: Which library answers: None uses this one. One of 'gpu', 'cpu'. Default: None.
@@ -50999,8 +50807,8 @@ func SpatialDistanceYuleDeviceNone() Option { return With("device", None()) }
 var fnSpecialErf = &function{path: "special.erf"}
 
 // SpecialErf is special.erf: The error function erf(z) = 2 / sqrt(pi) times the integral of exp(-t^2) from 0 to z, element by element (scipy.special.erf). -1 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 erf every float32 kernel of the library uses (Cephes erff); float64 or integer input gives float64 (fdlibm's erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfWhere, SpecialErfCasting, SpecialErfDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfCasting, SpecialErfDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51008,16 +50816,16 @@ var fnSpecialErf = &function{path: "special.erf"}
 //     of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: erf of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialErf(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErf.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErf(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErf.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfCasting(v string) Option { return With("casting", Str(v)) }
@@ -51031,24 +50839,24 @@ func SpecialErfDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfc = &function{path: "special.erfc"}
 
 // SpecialErfc is special.erfc: The complementary error function erfc(x) = 1 - erf(x), computed without the cancellation of 1 - erf in the upper tail, element by element (scipy.special.erfc). A complex x gives complex values. 2 at -inf, 0 at +inf, NaN for NaN. A float32 array gives float32 results (Cephes erfcf: 1 - erf below |x| = 1, its continued fraction above); float64 or integer input gives float64 (fdlibm's erfc). Example: erfc([0.0, 1.0]) is [1.0, 0.15729920705028513].
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfcWhere, SpecialErfcCasting, SpecialErfcDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfcCasting, SpecialErfcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: erfc of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialErfc(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErfc.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErfc(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfc.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfcWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfcCasting(v string) Option { return With("casting", Str(v)) }
@@ -51062,24 +50870,24 @@ func SpecialErfcDeviceNone() Option { return With("device", None()) }
 var fnSpecialNdtr = &function{path: "special.ndtr"}
 
 // SpecialNdtr is special.ndtr: The standard normal cumulative distribution function, 0.5 erfc(-x / sqrt(2)), element by element (scipy.special.ndtr); the lower tail keeps its own digits. A complex x gives complex values. 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results (the library's float32 normal CDF, through the float32 erfc); float64 or integer input gives float64. Example: ndtr([0, 0.5, 2]) is [0.5, 0.6914624612740131, 0.9772498680518208].
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNdtrWhere, SpecialNdtrCasting, SpecialNdtrDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNdtrCasting, SpecialNdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The normal CDF of every element, of the broadcast shape: float32 for float32 array
 //     input (a Python number does not widen it, as in NumPy 2), else float64.
-func SpecialNdtr(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNdtr(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialNdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -51093,24 +50901,24 @@ func SpecialNdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNdtri = &function{path: "special.ndtri"}
 
 // SpecialNdtri is special.ndtri: The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
-// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNdtriWhere, SpecialNdtriCasting, SpecialNdtriDevice.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNdtriCasting, SpecialNdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - y: Probabilities in [0, 1], an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The normal quantile of every element, of the broadcast shape: float32 for float32
 //     array input (a Python number does not widen it, as in NumPy 2), else float64.
-func SpecialNdtri(y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNdtri.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNdtri(y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNdtri.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNdtriWhere(v Value) Option { return With("where", v) }
 
 // SpecialNdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -51124,24 +50932,24 @@ func SpecialNdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammaln = &function{path: "special.gammaln"}
 
 // SpecialGammaln is special.gammaln: The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13; between 1/2 and 5/2 the power series of 1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGammalnWhere, SpecialGammalnCasting, SpecialGammalnDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammalnCasting, SpecialGammalnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: log|Gamma| of every element, of the broadcast shape: float32 for float32 array input
 //     (a Python number does not widen it, as in NumPy 2), else float64.
-func SpecialGammaln(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammaln.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammaln(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammaln.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammalnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGammalnWhere(v Value) Option { return With("where", v) }
 
 // SpecialGammalnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGammalnCasting(v string) Option { return With("casting", Str(v)) }
@@ -51155,8 +50963,8 @@ func SpecialGammalnDeviceNone() Option { return With("device", None()) }
 var fnSpecialDigamma = &function{path: "special.digamma"}
 
 // SpecialDigamma is special.digamma: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14; the Taylor series beside its zeros 1.4616 and -0.5041, where the small values keep their digits). Example: digamma(1.0) is -0.5772156649015329.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialDigammaWhere, SpecialDigammaCasting, SpecialDigammaDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialDigammaCasting, SpecialDigammaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51164,16 +50972,16 @@ var fnSpecialDigamma = &function{path: "special.digamma"}
 //     of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: psi of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialDigamma(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialDigamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialDigamma(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialDigamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialDigammaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialDigammaWhere(v Value) Option { return With("where", v) }
 
 // SpecialDigammaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialDigammaCasting(v string) Option { return With("casting", Str(v)) }
@@ -51187,8 +50995,8 @@ func SpecialDigammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialPsi = &function{path: "special.psi"}
 
 // SpecialPsi is special.psi: The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPsiWhere, SpecialPsiCasting, SpecialPsiDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPsiCasting, SpecialPsiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51196,16 +51004,16 @@ var fnSpecialPsi = &function{path: "special.psi"}
 //     of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: psi of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialPsi(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPsi.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPsi(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPsi.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPsiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPsiWhere(v Value) Option { return With("where", v) }
 
 // SpecialPsiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPsiCasting(v string) Option { return With("casting", Str(v)) }
@@ -51219,24 +51027,24 @@ func SpecialPsiDeviceNone() Option { return With("device", None()) }
 var fnSpecialExpit = &function{path: "special.expit"}
 
 // SpecialExpit is special.expit: The logistic sigmoid expit(x) = 1 / (1 + exp(-x)), element by element (scipy.special.expit). 0 at -inf, 1 at +inf, NaN for NaN. A float32 array gives float32 results from the float32 sigmoid every float32 kernel of the library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951, 0.5, 0.7310585786300049].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExpitWhere, SpecialExpitCasting, SpecialExpitDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExpitCasting, SpecialExpitDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: expit of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialExpit(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExpit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExpit(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExpit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExpitWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExpitWhere(v Value) Option { return With("where", v) }
 
 // SpecialExpitCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExpitCasting(v string) Option { return With("casting", Str(v)) }
@@ -51250,24 +51058,24 @@ func SpecialExpitDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogit = &function{path: "special.logit"}
 
 // SpecialLogit is special.logit: The logit function log(p / (1 - p)), the inverse of expit, element by element (scipy.special.logit); between 0.3 and 0.65 it is log1p(2 (p - 1/2)) - log1p(-2 (p - 1/2)), which keeps the digits the quotient would lose. -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: logit([0.25, 0.5, 0.75]) is [-1.0986122886681098, 0.0, 1.0986122886681098].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLogitWhere, SpecialLogitCasting, SpecialLogitDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLogitCasting, SpecialLogitDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Probabilities in [0, 1], an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: logit of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialLogit(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLogit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLogit(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLogitWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLogitWhere(v Value) Option { return With("where", v) }
 
 // SpecialLogitCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLogitCasting(v string) Option { return With("casting", Str(v)) }
@@ -51281,24 +51089,24 @@ func SpecialLogitDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogExpit = &function{path: "special.log_expit"}
 
 // SpecialLogExpit is special.log_expit: The logarithm of the logistic sigmoid, log(expit(x)), without overflow or cancellation, element by element (scipy.special.log_expit): x - log1p(exp(x)) for x < 0, else -log1p(exp(-x)). -inf at -inf, 0 at +inf, NaN for NaN. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: log_expit(0.0) is -0.6931471805599453.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLogExpitWhere, SpecialLogExpitCasting, SpecialLogExpitDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLogExpitCasting, SpecialLogExpitDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: log(expit) of every element, of the broadcast shape: float32 for float32 array input
 //     (a Python number does not widen it, as in NumPy 2), else float64.
-func SpecialLogExpit(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLogExpit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLogExpit(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogExpit.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLogExpitWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLogExpitWhere(v Value) Option { return With("where", v) }
 
 // SpecialLogExpitCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLogExpitCasting(v string) Option { return With("casting", Str(v)) }
@@ -51312,24 +51120,24 @@ func SpecialLogExpitDeviceNone() Option { return With("device", None()) }
 var fnSpecialLog1p = &function{path: "special.log1p"}
 
 // SpecialLog1p is special.log1p: log(1 + x), accurate for x near 0, element by element (scipy.special.log1p). A complex x gives complex values. -inf at -1, NaN below -1 and for NaN, +inf at +inf. A float32 array gives float32 results from the float32 log1p the library's float32 kernels use; float64 or integer input gives float64 (Goldberg's log(u) x / (u - 1)). Example: log1p(1e-10) is 9.999999999500001e-11.
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLog1pWhere, SpecialLog1pCasting, SpecialLog1pDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLog1pCasting, SpecialLog1pDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: log1p of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialLog1p(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLog1p.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLog1p(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLog1p.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLog1pWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLog1pWhere(v Value) Option { return With("where", v) }
 
 // SpecialLog1pCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLog1pCasting(v string) Option { return With("casting", Str(v)) }
@@ -51343,24 +51151,24 @@ func SpecialLog1pDeviceNone() Option { return With("device", None()) }
 var fnSpecialExpm1 = &function{path: "special.expm1"}
 
 // SpecialExpm1 is special.expm1: exp(x) - 1, accurate for x near 0, element by element (scipy.special.expm1). A complex x gives complex values. -1 at -inf, +inf where exp overflows, NaN for NaN. Computed in float64 (Kahan's (u - 1) x / log(u), u = exp(x)); a float32 array gives the float64 result rounded once to float32. Example: expm1(1e-10) is 1.00000000005e-10.
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExpm1Where, SpecialExpm1Casting, SpecialExpm1Device.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExpm1Casting, SpecialExpm1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: expm1 of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialExpm1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExpm1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExpm1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExpm1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExpm1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExpm1Where(v Value) Option { return With("where", v) }
 
 // SpecialExpm1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExpm1Casting(v string) Option { return With("casting", Str(v)) }
@@ -51374,8 +51182,8 @@ func SpecialExpm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialXlogy = &function{path: "special.xlogy"}
 
 // SpecialXlogy is special.xlogy: x log(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlogy). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlogy([0.0, 2.0], [0.0, 4.0]) is [0.0, 2.772588722239781].
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialXlogyWhere, SpecialXlogyCasting, SpecialXlogyDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialXlogyCasting, SpecialXlogyDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51383,16 +51191,16 @@ var fnSpecialXlogy = &function{path: "special.xlogy"}
 //   - y: Argument of the logarithm, real or complex, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x log(y) of every broadcast element: float32 when every argument is float32, else
 //     float64.
-func SpecialXlogy(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialXlogy.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialXlogy(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialXlogy.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialXlogyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialXlogyWhere(v Value) Option { return With("where", v) }
 
 // SpecialXlogyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialXlogyCasting(v string) Option { return With("casting", Str(v)) }
@@ -51406,8 +51214,8 @@ func SpecialXlogyDeviceNone() Option { return With("device", None()) }
 var fnSpecialXlog1py = &function{path: "special.xlog1py"}
 
 // SpecialXlog1py is special.xlog1py: x log1p(y), with 0 where x = 0 (and y is not NaN), element by element over the broadcast arguments (scipy.special.xlog1py). NaN when either argument is NaN. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: xlog1py([0.0, 2.0], [-1.0, 1.0]) is [0.0, 1.3862943611198906].
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialXlog1pyWhere, SpecialXlog1pyCasting, SpecialXlog1pyDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialXlog1pyCasting, SpecialXlog1pyDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51415,16 +51223,16 @@ var fnSpecialXlog1py = &function{path: "special.xlog1py"}
 //   - y: Argument of log1p, real or complex, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x log1p(y) of every broadcast element: float32 when every argument is float32, else
 //     float64.
-func SpecialXlog1py(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialXlog1py.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialXlog1py(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialXlog1py.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialXlog1pyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialXlog1pyWhere(v Value) Option { return With("where", v) }
 
 // SpecialXlog1pyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialXlog1pyCasting(v string) Option { return With("casting", Str(v)) }
@@ -51438,24 +51246,24 @@ func SpecialXlog1pyDeviceNone() Option { return With("device", None()) }
 var fnSpecialEntr = &function{path: "special.entr"}
 
 // SpecialEntr is special.entr: The elementwise entropy term: -x log(x) for x > 0, 0 at x = 0, -inf for x < 0, NaN for NaN (scipy.special.entr); summing it over a probability vector gives the Shannon entropy in nats. Computed in float64; a float32 array gives the float64 result rounded once to float32. Example: entr([0.0, 0.5, 1.0]) is [0.0, 0.34657359027997264, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEntrWhere, SpecialEntrCasting, SpecialEntrDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEntrCasting, SpecialEntrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: -x log(x) of every element, of the broadcast shape: float32 for float32 array input
 //     (a Python number does not widen it, as in NumPy 2), else float64.
-func SpecialEntr(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEntr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEntr(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEntr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEntrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEntrWhere(v Value) Option { return With("where", v) }
 
 // SpecialEntrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEntrCasting(v string) Option { return With("casting", Str(v)) }
@@ -51469,8 +51277,8 @@ func SpecialEntrDeviceNone() Option { return With("device", None()) }
 var fnSpecialRelEntr = &function{path: "special.rel_entr"}
 
 // SpecialRelEntr is special.rel_entr: The elementwise relative entropy term: x log(x / y) for x > 0 and y > 0, 0 for x = 0 and y >= 0, +inf otherwise, NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the Kullback-Leibler divergence in nats. Computed in float64; float32 arguments give the float64 result rounded once to float32. Example: rel_entr([0.5, 0.0], [0.25, 0.5]) is [0.34657359027997264, 0.0].
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialRelEntrWhere, SpecialRelEntrCasting, SpecialRelEntrDevice.
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialRelEntrCasting, SpecialRelEntrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51478,16 +51286,16 @@ var fnSpecialRelEntr = &function{path: "special.rel_entr"}
 //   - y: Second distribution's values, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x log(x / y) of every broadcast element: float32 when every argument is float32, else
 //     float64.
-func SpecialRelEntr(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialRelEntr.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialRelEntr(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRelEntr.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialRelEntrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialRelEntrWhere(v Value) Option { return With("where", v) }
 
 // SpecialRelEntrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialRelEntrCasting(v string) Option { return With("casting", Str(v)) }
@@ -51501,24 +51309,24 @@ func SpecialRelEntrDeviceNone() Option { return With("device", None()) }
 var fnSpecialSoftplus = &function{path: "special.softplus"}
 
 // SpecialSoftplus is special.softplus: The softplus function log(1 + exp(x)) = logaddexp(0, x), element by element (scipy.special.softplus). +inf at +inf, 0 at -inf, NaN for NaN. A float32 array gives float32 results from the float32 softplus the library's float32 kernels use (log1p(exp(x)) up to x = 20, x above); float64 or integer input gives float64 (x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Example: softplus([-1, 0, 1]) is [0.31326168751822286, 0.6931471805599453, 1.3132616875182228].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialSoftplusWhere, SpecialSoftplusCasting, SpecialSoftplusDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialSoftplusCasting, SpecialSoftplusDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: softplus of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialSoftplus(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSoftplus.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialSoftplus(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSoftplus.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialSoftplusWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSoftplusWhere(v Value) Option { return With("where", v) }
 
 // SpecialSoftplusCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSoftplusCasting(v string) Option { return With("casting", Str(v)) }
@@ -51532,24 +51340,24 @@ func SpecialSoftplusDeviceNone() Option { return With("device", None()) }
 var fnSpecialI0 = &function{path: "special.i0"}
 
 // SpecialI0 is special.i0: The modified Bessel function of the first kind of order 0, I0(x), element by element (scipy.special.i0); even in x. +inf at +-inf and where it overflows (|x| above about 713), NaN for NaN. Computed in float64 by its power series in ascending terms (every term positive: no cancellation); a float32 array gives the float64 result rounded once to float32. Example: i0([0.0, 1.0]) is [1.0, 1.2660658777520082].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialI0Where, SpecialI0Casting, SpecialI0Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialI0Casting, SpecialI0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: I0 of every element, of the broadcast shape: float32 for float32 array input (a
 //     Python number does not widen it, as in NumPy 2), else float64.
-func SpecialI0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialI0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialI0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialI0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialI0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialI0Where(v Value) Option { return With("where", v) }
 
 // SpecialI0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialI0Casting(v string) Option { return With("casting", Str(v)) }
@@ -51731,8 +51539,8 @@ func SpecialKvpDeviceNone() Option { return With("device", None()) }
 var fnSpecialHankel1 = &function{path: "special.hankel1"}
 
 // SpecialHankel1 is special.hankel1: The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHankel1Where, SpecialHankel1Casting, SpecialHankel1Device.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHankel1Casting, SpecialHankel1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51741,17 +51549,17 @@ var fnSpecialHankel1 = &function{path: "special.hankel1"}
 //     side of the cut), broadcast with the order.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialHankel1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHankel1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHankel1(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHankel1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHankel1Where(v Value) Option { return With("where", v) }
 
 // SpecialHankel1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHankel1Casting(v string) Option { return With("casting", Str(v)) }
@@ -51765,8 +51573,8 @@ func SpecialHankel1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHankel1e = &function{path: "special.hankel1e"}
 
 // SpecialHankel1e is special.hankel1e: The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHankel1eWhere, SpecialHankel1eCasting, SpecialHankel1eDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHankel1eCasting, SpecialHankel1eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51775,17 +51583,17 @@ var fnSpecialHankel1e = &function{path: "special.hankel1e"}
 //     side of the cut), broadcast with the order.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialHankel1e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHankel1e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHankel1e(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel1e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHankel1eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHankel1eWhere(v Value) Option { return With("where", v) }
 
 // SpecialHankel1eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHankel1eCasting(v string) Option { return With("casting", Str(v)) }
@@ -51799,8 +51607,8 @@ func SpecialHankel1eDeviceNone() Option { return With("device", None()) }
 var fnSpecialHankel2 = &function{path: "special.hankel2"}
 
 // SpecialHankel2 is special.hankel2: The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHankel2Where, SpecialHankel2Casting, SpecialHankel2Device.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHankel2Casting, SpecialHankel2Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51809,17 +51617,17 @@ var fnSpecialHankel2 = &function{path: "special.hankel2"}
 //     side of the cut), broadcast with the order.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialHankel2(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHankel2.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHankel2(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel2.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHankel2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHankel2Where(v Value) Option { return With("where", v) }
 
 // SpecialHankel2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHankel2Casting(v string) Option { return With("casting", Str(v)) }
@@ -51833,8 +51641,8 @@ func SpecialHankel2DeviceNone() Option { return With("device", None()) }
 var fnSpecialHankel2e = &function{path: "special.hankel2e"}
 
 // SpecialHankel2e is special.hankel2e: The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHankel2eWhere, SpecialHankel2eCasting, SpecialHankel2eDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHankel2eCasting, SpecialHankel2eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -51843,17 +51651,17 @@ var fnSpecialHankel2e = &function{path: "special.hankel2e"}
 //     side of the cut), broadcast with the order.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialHankel2e(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHankel2e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHankel2e(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHankel2e.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHankel2eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHankel2eWhere(v Value) Option { return With("where", v) }
 
 // SpecialHankel2eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHankel2eCasting(v string) Option { return With("casting", Str(v)) }
@@ -52041,30 +51849,30 @@ func SpecialSphericalKnDeviceNone() Option { return With("device", None()) }
 var fnSpecialAiry = &function{path: "special.airy"}
 
 // SpecialAiry is special.airy: The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).
-// Its arrays: z (F32/F64/C64/C128).
-// Its options: SpecialAiryOut, SpecialAiryWhere, SpecialAiryCasting, SpecialAiryDevice.
+// Its arrays: z (F32/F64/C64/C128); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialAiryCasting, SpecialAiryDevice.
 // It returns the function's outputs by name: Ai (data), Aip (data), Bi (data), Bip (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - Ai: Ai of every element, float32 for a float32 array, else float64.
 //   - Aip: Its derivative, as Ai.
 //   - Bi: Bi of every element, as Ai.
 //   - Bip: Its derivative, as Ai.
-func SpecialAiry(z Array, opts ...Option) (Outputs, error) {
-	return fnSpecialAiry.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+func SpecialAiry(z Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"z", z, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialAiry.call(arrays_, opts)
 }
-
-// SpecialAiryOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialAiryOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialAiryOutNone sets out to None.
-func SpecialAiryOutNone() Option { return With("out", None()) }
-
-// SpecialAiryWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialAiryWhere(v Value) Option { return With("where", v) }
 
 // SpecialAiryCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialAiryCasting(v string) Option { return With("casting", Str(v)) }
@@ -52078,30 +51886,30 @@ func SpecialAiryDeviceNone() Option { return With("device", None()) }
 var fnSpecialAirye = &function{path: "special.airye"}
 
 // SpecialAirye is special.airye: The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).
-// Its arrays: z (F32/F64/C64/C128).
-// Its options: SpecialAiryeOut, SpecialAiryeWhere, SpecialAiryeCasting, SpecialAiryeDevice.
+// Its arrays: z (F32/F64/C64/C128); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialAiryeCasting, SpecialAiryeDevice.
 // It returns the function's outputs by name: eAi (data), eAip (data), eBi (data), eBip (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - eAi: The scaled Ai of every element, float32 for a float32 array, else float64.
 //   - eAip: The scaled derivative, as eAi.
 //   - eBi: The scaled Bi of every element, as eAi.
 //   - eBip: The scaled derivative, as eAi.
-func SpecialAirye(z Array, opts ...Option) (Outputs, error) {
-	return fnSpecialAirye.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+func SpecialAirye(z Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"z", z, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialAirye.call(arrays_, opts)
 }
-
-// SpecialAiryeOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialAiryeOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialAiryeOutNone sets out to None.
-func SpecialAiryeOutNone() Option { return With("out", None()) }
-
-// SpecialAiryeWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialAiryeWhere(v Value) Option { return With("where", v) }
 
 // SpecialAiryeCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialAiryeCasting(v string) Option { return With("casting", Str(v)) }
@@ -52115,8 +51923,8 @@ func SpecialAiryeDeviceNone() Option { return With("device", None()) }
 var fnSpecialStruve = &function{path: "special.struve"}
 
 // SpecialStruve is special.struve: The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.
-// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialStruveWhere, SpecialStruveCasting, SpecialStruveDevice.
+// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialStruveCasting, SpecialStruveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52124,17 +51932,17 @@ var fnSpecialStruve = &function{path: "special.struve"}
 //   - x: Real argument, broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialStruve(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialStruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialStruve(v Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialStruveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialStruveWhere(v Value) Option { return With("where", v) }
 
 // SpecialStruveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialStruveCasting(v string) Option { return With("casting", Str(v)) }
@@ -52148,8 +51956,8 @@ func SpecialStruveDeviceNone() Option { return With("device", None()) }
 var fnSpecialModstruve = &function{path: "special.modstruve"}
 
 // SpecialModstruve is special.modstruve: The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.
-// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialModstruveWhere, SpecialModstruveCasting, SpecialModstruveDevice.
+// Its arrays: v (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialModstruveCasting, SpecialModstruveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52157,17 +51965,17 @@ var fnSpecialModstruve = &function{path: "special.modstruve"}
 //   - x: Real argument, broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that
 //     precision for the Hankel functions. May hold NaN or an infinity where the function does.
-func SpecialModstruve(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialModstruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialModstruve(v Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialModstruve.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialModstruveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialModstruveWhere(v Value) Option { return With("where", v) }
 
 // SpecialModstruveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialModstruveCasting(v string) Option { return With("casting", Str(v)) }
@@ -52427,8 +52235,8 @@ func SpecialBiZerosDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtr = &function{path: "special.bdtr"}
 
 // SpecialBdtr is special.bdtr: The binomial distribution function, the sum of the probabilities of 0 to floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtr), through the incomplete beta function. NaN for k < 0, n < floor(k) and p outside [0, 1]. Example: bdtr(1, 3, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBdtrWhere, SpecialBdtrCasting, SpecialBdtrDevice.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBdtrCasting, SpecialBdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52437,17 +52245,17 @@ var fnSpecialBdtr = &function{path: "special.bdtr"}
 //   - p: The probability of a success, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBdtr(k Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialBdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -52461,8 +52269,8 @@ func SpecialBdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtrc = &function{path: "special.bdtrc"}
 
 // SpecialBdtrc is special.bdtrc: The binomial survival function, the probability of more than floor(k) successes in n trials of probability p, element by element over the broadcast arguments (scipy.special.bdtrc); a small one keeps its digits. 1 for k < 0. Example: bdtrc(1, 3, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBdtrcWhere, SpecialBdtrcCasting, SpecialBdtrcDevice.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBdtrcCasting, SpecialBdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52471,17 +52279,17 @@ var fnSpecialBdtrc = &function{path: "special.bdtrc"}
 //   - p: The probability of a success, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBdtrc(k Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBdtrcWhere(v Value) Option { return With("where", v) }
 
 // SpecialBdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -52495,8 +52303,8 @@ func SpecialBdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtri = &function{path: "special.bdtri"}
 
 // SpecialBdtri is special.bdtri: The inverse of bdtr in p: the probability p at which bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtri). Example: bdtri(0, 2, 0.25) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBdtriWhere, SpecialBdtriCasting, SpecialBdtriDevice.
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBdtriCasting, SpecialBdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52505,17 +52313,17 @@ var fnSpecialBdtri = &function{path: "special.bdtri"}
 //   - y: The cumulative probability, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBdtri(k Array, n Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBdtriWhere(v Value) Option { return With("where", v) }
 
 // SpecialBdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -52529,8 +52337,8 @@ func SpecialBdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtr = &function{path: "special.nbdtr"}
 
 // SpecialNbdtr is special.nbdtr: The negative binomial distribution function, the probability of at most floor(k) failures before the n-th success of probability p, element by element over the broadcast arguments (scipy.special.nbdtr). Example: nbdtr(1, 2, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNbdtrWhere, SpecialNbdtrCasting, SpecialNbdtrDevice.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNbdtrCasting, SpecialNbdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52539,17 +52347,17 @@ var fnSpecialNbdtr = &function{path: "special.nbdtr"}
 //   - p: The probability of a success, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNbdtr(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNbdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNbdtr(k Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtr.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNbdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNbdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialNbdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNbdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -52563,8 +52371,8 @@ func SpecialNbdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtrc = &function{path: "special.nbdtrc"}
 
 // SpecialNbdtrc is special.nbdtrc: The negative binomial survival function, 1 - nbdtr(k, n, p) with the digits of a small value, element by element over the broadcast arguments (scipy.special.nbdtrc). Example: nbdtrc(1, 2, 0.5) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNbdtrcWhere, SpecialNbdtrcCasting, SpecialNbdtrcDevice.
+// Its arrays: k (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNbdtrcCasting, SpecialNbdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52573,17 +52381,17 @@ var fnSpecialNbdtrc = &function{path: "special.nbdtrc"}
 //   - p: The probability of a success, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNbdtrc(k Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNbdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNbdtrc(k Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNbdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNbdtrcWhere(v Value) Option { return With("where", v) }
 
 // SpecialNbdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNbdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -52597,8 +52405,8 @@ func SpecialNbdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtri = &function{path: "special.nbdtri"}
 
 // SpecialNbdtri is special.nbdtri: The inverse of nbdtr in p: the probability p at which nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtri). Example: nbdtri(0, 2, 0.25) is 0.5.
-// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNbdtriWhere, SpecialNbdtriCasting, SpecialNbdtriDevice.
+// Its arrays: k (F32/F64); n (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNbdtriCasting, SpecialNbdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52607,17 +52415,17 @@ var fnSpecialNbdtri = &function{path: "special.nbdtri"}
 //   - y: The cumulative probability, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNbdtri(k Array, n Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNbdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNbdtri(k Array, n Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtri.call([]fnArray{{"k", k, rankAsGiven}, {"n", n, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNbdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNbdtriWhere(v Value) Option { return With("where", v) }
 
 // SpecialNbdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNbdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -52631,8 +52439,8 @@ func SpecialNbdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtr = &function{path: "special.pdtr"}
 
 // SpecialPdtr is special.pdtr: The Poisson distribution function, the sum of the probabilities of 0 to floor(k) events at the mean m, element by element over the broadcast arguments (scipy.special.pdtr). NaN for a negative argument. Example: pdtr(1, 1.0) is 2 / e = 0.7357588823428847.
-// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPdtrWhere, SpecialPdtrCasting, SpecialPdtrDevice.
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPdtrCasting, SpecialPdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52640,17 +52448,17 @@ var fnSpecialPdtr = &function{path: "special.pdtr"}
 //   - m: The mean, not negative, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialPdtr(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPdtr.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPdtr(k Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtr.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialPdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -52664,8 +52472,8 @@ func SpecialPdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtrc = &function{path: "special.pdtrc"}
 
 // SpecialPdtrc is special.pdtrc: The Poisson survival function, 1 - pdtr(k, m) with the digits of a small value, element by element over the broadcast arguments (scipy.special.pdtrc). Example: pdtrc(0, 1.0) is 1 - 1 / e = 0.6321205588285577.
-// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPdtrcWhere, SpecialPdtrcCasting, SpecialPdtrcDevice.
+// Its arrays: k (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPdtrcCasting, SpecialPdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52673,17 +52481,17 @@ var fnSpecialPdtrc = &function{path: "special.pdtrc"}
 //   - m: The mean, not negative, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialPdtrc(k Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPdtrc(k Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtrc.call([]fnArray{{"k", k, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPdtrcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPdtrcWhere(v Value) Option { return With("where", v) }
 
 // SpecialPdtrcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -52697,8 +52505,8 @@ func SpecialPdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtri = &function{path: "special.pdtri"}
 
 // SpecialPdtri is special.pdtri: The inverse of pdtr in m: the mean m at which pdtr(k, m) is y, 0 <= y < 1, element by element over the broadcast arguments (scipy.special.pdtri). Example: pdtri(0, 0.5) is log(2) = 0.6931471805599453.
-// Its arrays: k (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPdtriWhere, SpecialPdtriCasting, SpecialPdtriDevice.
+// Its arrays: k (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPdtriCasting, SpecialPdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52706,17 +52514,17 @@ var fnSpecialPdtri = &function{path: "special.pdtri"}
 //   - y: The cumulative probability, 0 to 1, broadcast with k.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialPdtri(k Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPdtri.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPdtri(k Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtri.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPdtriWhere(v Value) Option { return With("where", v) }
 
 // SpecialPdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -52730,25 +52538,25 @@ func SpecialPdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialKolmogorov = &function{path: "special.kolmogorov"}
 
 // SpecialKolmogorov is special.kolmogorov: The survival function of the Kolmogorov distribution, the limit of the probability that sqrt(n) times the two-sided distance exceeds y, element by element (scipy.special.kolmogorov). A few units in the last place. Example: kolmogorov(1.0) is 0.26999967167735456.
-// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKolmogorovWhere, SpecialKolmogorovCasting, SpecialKolmogorovDevice.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKolmogorovCasting, SpecialKolmogorovDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - y: The scaled distance, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialKolmogorov(y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKolmogorov.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKolmogorov(y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKolmogorov.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKolmogorovWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKolmogorovWhere(v Value) Option { return With("where", v) }
 
 // SpecialKolmogorovCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKolmogorovCasting(v string) Option { return With("casting", Str(v)) }
@@ -52762,25 +52570,25 @@ func SpecialKolmogorovDeviceNone() Option { return With("device", None()) }
 var fnSpecialKolmogi = &function{path: "special.kolmogi"}
 
 // SpecialKolmogi is special.kolmogi: The inverse of kolmogorov: the y at which kolmogorov(y) is p, element by element (scipy.special.kolmogi). inf at 0, 0 at 1. Example: kolmogi(0.26999967167735456) is 1.0.
-// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKolmogiWhere, SpecialKolmogiCasting, SpecialKolmogiDevice.
+// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKolmogiCasting, SpecialKolmogiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - p: The probability, 0 to 1, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialKolmogi(p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKolmogi.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKolmogi(p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKolmogi.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKolmogiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKolmogiWhere(v Value) Option { return With("where", v) }
 
 // SpecialKolmogiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKolmogiCasting(v string) Option { return With("casting", Str(v)) }
@@ -52794,8 +52602,8 @@ func SpecialKolmogiDeviceNone() Option { return With("device", None()) }
 var fnSpecialSmirnov = &function{path: "special.smirnov"}
 
 // SpecialSmirnov is special.smirnov: The survival function of the one-sided Kolmogorov-Smirnov distance of n samples, the probability that it is d or more, element by element over the broadcast arguments (scipy.special.smirnov): the exact sum, whose work grows with n. NaN for an n that is no whole number from 1 to 10^6. Example: smirnov(2, 0.25) is 0.6875.
-// Its arrays: n (F32/F64); d (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialSmirnovWhere, SpecialSmirnovCasting, SpecialSmirnovDevice.
+// Its arrays: n (F32/F64); d (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialSmirnovCasting, SpecialSmirnovDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52803,17 +52611,17 @@ var fnSpecialSmirnov = &function{path: "special.smirnov"}
 //   - d: The distance between the two distribution functions, 0 to 1, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialSmirnov(n Array, d Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSmirnov.call([]fnArray{{"n", n, rankAsGiven}, {"d", d, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialSmirnov(n Array, d Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSmirnov.call([]fnArray{{"n", n, rankAsGiven}, {"d", d, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialSmirnovWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSmirnovWhere(v Value) Option { return With("where", v) }
 
 // SpecialSmirnovCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSmirnovCasting(v string) Option { return With("casting", Str(v)) }
@@ -52827,8 +52635,8 @@ func SpecialSmirnovDeviceNone() Option { return With("device", None()) }
 var fnSpecialSmirnovi = &function{path: "special.smirnovi"}
 
 // SpecialSmirnovi is special.smirnovi: The inverse of smirnov in d: the distance at which smirnov(n, d) is p, element by element over the broadcast arguments (scipy.special.smirnovi). Example: smirnovi(2, 0.6875) is 0.25.
-// Its arrays: n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialSmirnoviWhere, SpecialSmirnoviCasting, SpecialSmirnoviDevice.
+// Its arrays: n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialSmirnoviCasting, SpecialSmirnoviDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52836,17 +52644,17 @@ var fnSpecialSmirnovi = &function{path: "special.smirnovi"}
 //   - p: The probability, 0 to 1, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialSmirnovi(n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSmirnovi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialSmirnovi(n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSmirnovi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialSmirnoviWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSmirnoviWhere(v Value) Option { return With("where", v) }
 
 // SpecialSmirnoviCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSmirnoviCasting(v string) Option { return With("casting", Str(v)) }
@@ -52860,8 +52668,8 @@ func SpecialSmirnoviDeviceNone() Option { return With("device", None()) }
 var fnSpecialOwensT = &function{path: "special.owens_t"}
 
 // SpecialOwensT is special.owens_t: Owen's T function, the probability that X > h and 0 < Y < a X for two independent standard normal variables, element by element over the broadcast arguments (scipy.special.owens_t); even in h and odd in a. About 1e-15 relative. Example: owens_t(0.0, 1.0) is 0.125.
-// Its arrays: h (F32/F64); a (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialOwensTWhere, SpecialOwensTCasting, SpecialOwensTDevice.
+// Its arrays: h (F32/F64); a (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialOwensTCasting, SpecialOwensTDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52869,17 +52677,17 @@ var fnSpecialOwensT = &function{path: "special.owens_t"}
 //   - a: Real argument, broadcast with h.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialOwensT(h Array, a Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOwensT.call([]fnArray{{"h", h, rankAsGiven}, {"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialOwensT(h Array, a Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOwensT.call([]fnArray{{"h", h, rankAsGiven}, {"a", a, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialOwensTWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOwensTWhere(v Value) Option { return With("where", v) }
 
 // SpecialOwensTCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOwensTCasting(v string) Option { return With("casting", Str(v)) }
@@ -52893,8 +52701,8 @@ func SpecialOwensTDeviceNone() Option { return With("device", None()) }
 var fnSpecialBoxcox = &function{path: "special.boxcox"}
 
 // SpecialBoxcox is special.boxcox: The Box-Cox transform (x^lmbda - 1) / lmbda, log(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox), without loss beside lmbda = 0. NaN for x < 0, -inf at x = 0 for lmbda <= 0. Example: boxcox(4.0, 0.5) is 2.0.
-// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBoxcoxWhere, SpecialBoxcoxCasting, SpecialBoxcoxDevice.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBoxcoxCasting, SpecialBoxcoxDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52902,17 +52710,17 @@ var fnSpecialBoxcox = &function{path: "special.boxcox"}
 //   - lmbda: The power parameter of the transform, broadcast with the first argument.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBoxcox(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBoxcox.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBoxcox(x Array, lmbda Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBoxcox.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBoxcoxWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBoxcoxWhere(v Value) Option { return With("where", v) }
 
 // SpecialBoxcoxCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBoxcoxCasting(v string) Option { return With("casting", Str(v)) }
@@ -52926,8 +52734,8 @@ func SpecialBoxcoxDeviceNone() Option { return With("device", None()) }
 var fnSpecialBoxcox1p = &function{path: "special.boxcox1p"}
 
 // SpecialBoxcox1p is special.boxcox1p: The Box-Cox transform of 1 + x, ((1 + x)^lmbda - 1) / lmbda, log1p(x) at lmbda = 0, element by element over the broadcast arguments (scipy.special.boxcox1p). NaN for x < -1. Example: boxcox1p(3.0, 0.5) is 2.0.
-// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBoxcox1pWhere, SpecialBoxcox1pCasting, SpecialBoxcox1pDevice.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBoxcox1pCasting, SpecialBoxcox1pDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52935,17 +52743,17 @@ var fnSpecialBoxcox1p = &function{path: "special.boxcox1p"}
 //   - lmbda: The power parameter of the transform, broadcast with the first argument.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBoxcox1p(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBoxcox1p.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBoxcox1p(x Array, lmbda Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBoxcox1p.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBoxcox1pWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBoxcox1pWhere(v Value) Option { return With("where", v) }
 
 // SpecialBoxcox1pCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBoxcox1pCasting(v string) Option { return With("casting", Str(v)) }
@@ -52959,8 +52767,8 @@ func SpecialBoxcox1pDeviceNone() Option { return With("device", None()) }
 var fnSpecialInvBoxcox = &function{path: "special.inv_boxcox"}
 
 // SpecialInvBoxcox is special.inv_boxcox: The inverse of boxcox, (1 + lmbda y)^(1 / lmbda), exp(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.
-// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialInvBoxcoxWhere, SpecialInvBoxcoxCasting, SpecialInvBoxcoxDevice.
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialInvBoxcoxCasting, SpecialInvBoxcoxDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -52968,17 +52776,17 @@ var fnSpecialInvBoxcox = &function{path: "special.inv_boxcox"}
 //   - lmbda: The power parameter of the transform, broadcast with the first argument.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialInvBoxcox(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialInvBoxcox.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialInvBoxcox(y Array, lmbda Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialInvBoxcox.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialInvBoxcoxWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialInvBoxcoxWhere(v Value) Option { return With("where", v) }
 
 // SpecialInvBoxcoxCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialInvBoxcoxCasting(v string) Option { return With("casting", Str(v)) }
@@ -52992,8 +52800,8 @@ func SpecialInvBoxcoxDeviceNone() Option { return With("device", None()) }
 var fnSpecialInvBoxcox1p = &function{path: "special.inv_boxcox1p"}
 
 // SpecialInvBoxcox1p is special.inv_boxcox1p: The inverse of boxcox1p, (1 + lmbda y)^(1 / lmbda) - 1, expm1(y) at lmbda = 0, element by element over the broadcast arguments (scipy.special.inv_boxcox1p); a small value keeps its digits. Example: inv_boxcox1p(2.0, 0.5) is 3.0.
-// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialInvBoxcox1pWhere, SpecialInvBoxcox1pCasting, SpecialInvBoxcox1pDevice.
+// Its arrays: y (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialInvBoxcox1pCasting, SpecialInvBoxcox1pDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53001,17 +52809,17 @@ var fnSpecialInvBoxcox1p = &function{path: "special.inv_boxcox1p"}
 //   - lmbda: The power parameter of the transform, broadcast with the first argument.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialInvBoxcox1p(y Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialInvBoxcox1p.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialInvBoxcox1p(y Array, lmbda Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialInvBoxcox1p.call([]fnArray{{"y", y, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialInvBoxcox1pWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialInvBoxcox1pWhere(v Value) Option { return With("where", v) }
 
 // SpecialInvBoxcox1pCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialInvBoxcox1pCasting(v string) Option { return With("casting", Str(v)) }
@@ -53025,25 +52833,25 @@ func SpecialInvBoxcox1pDeviceNone() Option { return With("device", None()) }
 var fnSpecialZetac = &function{path: "special.zetac"}
 
 // SpecialZetac is special.zetac: The Riemann zeta function minus 1, element by element (scipy.special.zetac), with the digits of a small value where x is large. inf at 1. Example: zetac(2.0) is pi^2 / 6 - 1 = 0.6449340668482264.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialZetacWhere, SpecialZetacCasting, SpecialZetacDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialZetacCasting, SpecialZetacDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialZetac(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialZetac.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialZetac(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialZetac.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialZetacWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialZetacWhere(v Value) Option { return With("where", v) }
 
 // SpecialZetacCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialZetacCasting(v string) Option { return With("casting", Str(v)) }
@@ -53057,25 +52865,25 @@ func SpecialZetacDeviceNone() Option { return With("device", None()) }
 var fnSpecialWrightomega = &function{path: "special.wrightomega"}
 
 // SpecialWrightomega is special.wrightomega: The Wright omega function, the w with w + log(w) = z, element by element (scipy.special.wrightomega): w > 0 for a real argument; a complex one gives a complex value, the logarithm principal. A few units in the last place. Example: wrightomega(1.0) is 1.0.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialWrightomegaWhere, SpecialWrightomegaCasting, SpecialWrightomegaDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialWrightomegaCasting, SpecialWrightomegaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialWrightomega(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialWrightomega.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialWrightomega(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialWrightomega.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialWrightomegaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialWrightomegaWhere(v Value) Option { return With("where", v) }
 
 // SpecialWrightomegaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialWrightomegaCasting(v string) Option { return With("casting", Str(v)) }
@@ -53158,25 +52966,25 @@ func SpecialEulerDeviceNone() Option { return With("device", None()) }
 var fnSpecialGamma = &function{path: "special.gamma"}
 
 // SpecialGamma is special.gamma: The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. A complex argument gives a complex value, exp(loggamma(z)), NaN at the poles. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGammaWhere, SpecialGammaCasting, SpecialGammaDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammaCasting, SpecialGammaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialGamma(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGamma(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGammaWhere(v Value) Option { return With("where", v) }
 
 // SpecialGammaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGammaCasting(v string) Option { return With("casting", Str(v)) }
@@ -53190,25 +52998,25 @@ func SpecialGammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialLoggamma = &function{path: "special.loggamma"}
 
 // SpecialLoggamma is special.loggamma: The logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. Of a complex argument the branch that is real on the positive axis and analytic off the negative one, whose side the sign of the zero imaginary part names. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLoggammaWhere, SpecialLoggammaCasting, SpecialLoggammaDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLoggammaCasting, SpecialLoggammaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialLoggamma(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLoggamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLoggamma(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLoggamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLoggammaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLoggammaWhere(v Value) Option { return With("where", v) }
 
 // SpecialLoggammaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLoggammaCasting(v string) Option { return With("casting", Str(v)) }
@@ -53222,25 +53030,25 @@ func SpecialLoggammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialRgamma = &function{path: "special.rgamma"}
 
 // SpecialRgamma is special.rgamma: The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. A complex argument gives a complex value. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialRgammaWhere, SpecialRgammaCasting, SpecialRgammaDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialRgammaCasting, SpecialRgammaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialRgamma(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialRgamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialRgamma(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRgamma.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialRgammaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialRgammaWhere(v Value) Option { return With("where", v) }
 
 // SpecialRgammaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialRgammaCasting(v string) Option { return With("casting", Str(v)) }
@@ -53254,25 +53062,25 @@ func SpecialRgammaDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammasgn = &function{path: "special.gammasgn"}
 
 // SpecialGammasgn is special.gammasgn: The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGammasgnWhere, SpecialGammasgnCasting, SpecialGammasgnDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammasgnCasting, SpecialGammasgnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialGammasgn(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammasgn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammasgn(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammasgn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammasgnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGammasgnWhere(v Value) Option { return With("where", v) }
 
 // SpecialGammasgnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGammasgnCasting(v string) Option { return With("casting", Str(v)) }
@@ -53286,8 +53094,8 @@ func SpecialGammasgnDeviceNone() Option { return With("device", None()) }
 var fnSpecialBeta = &function{path: "special.beta"}
 
 // SpecialBeta is special.beta: The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error grows by its size. Example: beta(2.0, 3.0) is 1/12 = 0.08333333333333333.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBetaWhere, SpecialBetaCasting, SpecialBetaDevice.
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetaCasting, SpecialBetaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53295,17 +53103,17 @@ var fnSpecialBeta = &function{path: "special.beta"}
 //   - b: The second argument, real, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialBeta(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBeta.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBeta(a Array, b Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBeta.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBetaWhere(v Value) Option { return With("where", v) }
 
 // SpecialBetaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBetaCasting(v string) Option { return With("casting", Str(v)) }
@@ -53319,8 +53127,8 @@ func SpecialBetaDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetaln = &function{path: "special.betaln"}
 
 // SpecialBetaln is special.betaln: The logarithm of the absolute value of the beta function, element by element over the broadcast arguments (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0, 3.0) is log(1/12) = -2.484906649788.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBetalnWhere, SpecialBetalnCasting, SpecialBetalnDevice.
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetalnCasting, SpecialBetalnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53328,17 +53136,17 @@ var fnSpecialBetaln = &function{path: "special.betaln"}
 //   - b: The second argument, real, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialBetaln(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBetaln.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBetaln(a Array, b Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBetaln.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetalnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBetalnWhere(v Value) Option { return With("where", v) }
 
 // SpecialBetalnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBetalnCasting(v string) Option { return With("casting", Str(v)) }
@@ -53352,8 +53160,8 @@ func SpecialBetalnDeviceNone() Option { return With("device", None()) }
 var fnSpecialPoch = &function{path: "special.poch"}
 
 // SpecialPoch is special.poch: The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the broadcast arguments (scipy.special.poch); z (z + 1) ... (z + m - 1) for a whole m > 0, exact while it is a whole number below 2^53. inf where only z + m is a pole of gamma, 0 where only z is. Below 1e-13 relative. Example: poch(3.0, 2.0) is 12.0.
-// Its arrays: z (F32/F64); m (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialPochWhere, SpecialPochCasting, SpecialPochDevice.
+// Its arrays: z (F32/F64); m (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPochCasting, SpecialPochDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53361,17 +53169,17 @@ var fnSpecialPoch = &function{path: "special.poch"}
 //   - m: The second argument, real, broadcast with the first.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialPoch(z Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPoch.call([]fnArray{{"z", z, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPoch(z Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPoch.call([]fnArray{{"z", z, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPochWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPochWhere(v Value) Option { return With("where", v) }
 
 // SpecialPochCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPochCasting(v string) Option { return With("casting", Str(v)) }
@@ -53410,8 +53218,8 @@ func SpecialMultigammalnDeviceNone() Option { return With("device", None()) }
 var fnSpecialBinom = &function{path: "special.binom"}
 
 // SpecialBinom is special.binom: The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13 relative otherwise. Example: binom(10.0, 3.0) is 120.0 and binom(2.5, 2.0) is 1.875.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBinomWhere, SpecialBinomCasting, SpecialBinomDevice.
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBinomCasting, SpecialBinomDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53419,17 +53227,17 @@ var fnSpecialBinom = &function{path: "special.binom"}
 //   - y: The second argument, real, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialBinom(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBinom.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBinom(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBinom.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBinomWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBinomWhere(v Value) Option { return With("where", v) }
 
 // SpecialBinomCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBinomCasting(v string) Option { return With("casting", Str(v)) }
@@ -53592,25 +53400,25 @@ func SpecialFactorialkDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfinv = &function{path: "special.erfinv"}
 
 // SpecialErfinv is special.erfinv: The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
-// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfinvWhere, SpecialErfinvCasting, SpecialErfinvDevice.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfinvCasting, SpecialErfinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - y: Argument in [-1, 1], an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialErfinv(y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErfinv.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErfinv(y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfinv.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfinvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfinvWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfinvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -53624,25 +53432,25 @@ func SpecialErfinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfcinv = &function{path: "special.erfcinv"}
 
 // SpecialErfcinv is special.erfcinv: The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699.
-// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfcinvWhere, SpecialErfcinvCasting, SpecialErfcinvDevice.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfcinvCasting, SpecialErfcinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - y: Argument in [0, 2], an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialErfcinv(y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErfcinv.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErfcinv(y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfcinv.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfcinvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfcinvWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfcinvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfcinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -53656,25 +53464,25 @@ func SpecialErfcinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfcx = &function{path: "special.erfcx"}
 
 // SpecialErfcx is special.erfcx: The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfcxWhere, SpecialErfcxCasting, SpecialErfcxDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfcxCasting, SpecialErfcxDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element, x's shape: float32 for a float32 array, else float64;
 //     complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where
 //     the function does.
-func SpecialErfcx(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErfcx.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErfcx(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfcx.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfcxWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfcxWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfcxCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfcxCasting(v string) Option { return With("casting", Str(v)) }
@@ -53688,25 +53496,25 @@ func SpecialErfcxDeviceNone() Option { return With("device", None()) }
 var fnSpecialErfi = &function{path: "special.erfi"}
 
 // SpecialErfi is special.erfi: The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialErfiWhere, SpecialErfiCasting, SpecialErfiDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialErfiCasting, SpecialErfiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element, z's shape: float32 for a float32 array, else float64;
 //     complex64 or complex128 for a complex argument, as given. May hold NaN or an infinity where
 //     the function does.
-func SpecialErfi(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialErfi.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialErfi(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialErfi.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialErfiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialErfiWhere(v Value) Option { return With("where", v) }
 
 // SpecialErfiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialErfiCasting(v string) Option { return With("casting", Str(v)) }
@@ -53720,24 +53528,24 @@ func SpecialErfiDeviceNone() Option { return With("device", None()) }
 var fnSpecialDawsn = &function{path: "special.dawsn"}
 
 // SpecialDawsn is special.dawsn: Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684.
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialDawsnWhere, SpecialDawsnCasting, SpecialDawsnDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialDawsnCasting, SpecialDawsnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element, x's shape: float32 for a float32 array, else float64;
 //     complex64 or complex128 for a complex argument, as given. NaN for NaN.
-func SpecialDawsn(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialDawsn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialDawsn(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialDawsn.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialDawsnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialDawsnWhere(v Value) Option { return With("where", v) }
 
 // SpecialDawsnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialDawsnCasting(v string) Option { return With("casting", Str(v)) }
@@ -53751,24 +53559,24 @@ func SpecialDawsnDeviceNone() Option { return With("device", None()) }
 var fnSpecialWofz = &function{path: "special.wofz"}
 
 // SpecialWofz is special.wofz: The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64. About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its error with the size of that exponent, and overflows to an infinity. Example: wofz(1j) is 0.427583576155807 (erfcx(1)), and wofz(1.0) is 0.36787944117144233 + 0.6071577058413937j.
-// Its arrays: z (F32/F64/C64/C128); out (C64/C128, nil: not given).
-// Its options: SpecialWofzWhere, SpecialWofzCasting, SpecialWofzDevice.
+// Its arrays: z (F32/F64/C64/C128); out (C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialWofzCasting, SpecialWofzDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Complex or real argument, an array of any rank or a number.
 //   - out: Optional destination of z's shape and the result's dtype, written in place; the call
 //     then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: w of every element, z's shape: complex64 for a complex64 or float32 array, else
 //     complex128. May hold NaN or an infinity where the function does.
-func SpecialWofz(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialWofz.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialWofz(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialWofz.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialWofzWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialWofzWhere(v Value) Option { return With("where", v) }
 
 // SpecialWofzCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialWofzCasting(v string) Option { return With("casting", Str(v)) }
@@ -53782,8 +53590,8 @@ func SpecialWofzDeviceNone() Option { return With("device", None()) }
 var fnSpecialVoigtProfile = &function{path: "special.voigt_profile"}
 
 // SpecialVoigtProfile is special.voigt_profile: Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092.
-// Its arrays: x (F32/F64); sigma (F32/F64); gamma (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialVoigtProfileWhere, SpecialVoigtProfileCasting, SpecialVoigtProfileDevice.
+// Its arrays: x (F32/F64); sigma (F32/F64); gamma (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialVoigtProfileCasting, SpecialVoigtProfileDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53792,17 +53600,17 @@ var fnSpecialVoigtProfile = &function{path: "special.voigt_profile"}
 //   - gamma: The half width at half maximum of the Cauchy part.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialVoigtProfile(x Array, sigma Array, gamma Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialVoigtProfile.call([]fnArray{{"x", x, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"gamma", gamma, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialVoigtProfile(x Array, sigma Array, gamma Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialVoigtProfile.call([]fnArray{{"x", x, rankAsGiven}, {"sigma", sigma, rankAsGiven}, {"gamma", gamma, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialVoigtProfileWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialVoigtProfileWhere(v Value) Option { return With("where", v) }
 
 // SpecialVoigtProfileCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialVoigtProfileCasting(v string) Option { return With("casting", Str(v)) }
@@ -53816,29 +53624,29 @@ func SpecialVoigtProfileDeviceNone() Option { return With("device", None()) }
 var fnSpecialFresnel = &function{path: "special.fresnel"}
 
 // SpecialFresnel is special.fresnel: The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. A complex argument gives complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
-// Its arrays: z (F32/F64/C64/C128).
-// Its options: SpecialFresnelOut, SpecialFresnelWhere, SpecialFresnelCasting, SpecialFresnelDevice.
+// Its arrays: z (F32/F64/C64/C128); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialFresnelCasting, SpecialFresnelDevice.
 // It returns the function's outputs by name: S (data), C (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - S: The sine integral of every element, float32 for a float32 array, else float64. NaN for
 //     NaN.
 //   - C: The cosine integral of every element, as S. NaN for NaN.
-func SpecialFresnel(z Array, opts ...Option) (Outputs, error) {
-	return fnSpecialFresnel.call([]fnArray{{"z", z, rankAsGiven}}, opts)
+func SpecialFresnel(z Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"z", z, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialFresnel.call(arrays_, opts)
 }
-
-// SpecialFresnelOut sets out: SciPy's pair of output arrays: only None (the two results are returned). Default: None.
-func SpecialFresnelOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialFresnelOutNone sets out to None.
-func SpecialFresnelOutNone() Option { return With("out", None()) }
-
-// SpecialFresnelWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialFresnelWhere(v Value) Option { return With("where", v) }
 
 // SpecialFresnelCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialFresnelCasting(v string) Option { return With("casting", Str(v)) }
@@ -53852,8 +53660,8 @@ func SpecialFresnelDeviceNone() Option { return With("device", None()) }
 var fnSpecialKlDiv = &function{path: "special.kl_div"}
 
 // SpecialKlDiv is special.kl_div: The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKlDivWhere, SpecialKlDivCasting, SpecialKlDivDevice.
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKlDivCasting, SpecialKlDivDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53861,17 +53669,17 @@ var fnSpecialKlDiv = &function{path: "special.kl_div"}
 //   - y: The second argument, real, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialKlDiv(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKlDiv.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKlDiv(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKlDiv.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKlDivWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKlDivWhere(v Value) Option { return With("where", v) }
 
 // SpecialKlDivCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKlDivCasting(v string) Option { return With("casting", Str(v)) }
@@ -53885,8 +53693,8 @@ func SpecialKlDivDeviceNone() Option { return With("device", None()) }
 var fnSpecialHuber = &function{path: "special.huber"}
 
 // SpecialHuber is special.huber: Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5].
-// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHuberWhere, SpecialHuberCasting, SpecialHuberDevice.
+// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHuberCasting, SpecialHuberDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53894,17 +53702,17 @@ var fnSpecialHuber = &function{path: "special.huber"}
 //   - r: The residual, real, broadcast with delta.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialHuber(delta Array, r Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHuber.call([]fnArray{{"delta", delta, rankAsGiven}, {"r", r, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHuber(delta Array, r Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHuber.call([]fnArray{{"delta", delta, rankAsGiven}, {"r", r, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHuberWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHuberWhere(v Value) Option { return With("where", v) }
 
 // SpecialHuberCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHuberCasting(v string) Option { return With("casting", Str(v)) }
@@ -53918,8 +53726,8 @@ func SpecialHuberDeviceNone() Option { return With("device", None()) }
 var fnSpecialPseudoHuber = &function{path: "special.pseudo_huber"}
 
 // SpecialPseudoHuber is special.pseudo_huber: The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0.
-// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPseudoHuberWhere, SpecialPseudoHuberCasting, SpecialPseudoHuberDevice.
+// Its arrays: delta (F32/F64); r (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPseudoHuberCasting, SpecialPseudoHuberDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -53927,17 +53735,17 @@ var fnSpecialPseudoHuber = &function{path: "special.pseudo_huber"}
 //   - r: The residual, real, broadcast with delta.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialPseudoHuber(delta Array, r Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPseudoHuber.call([]fnArray{{"delta", delta, rankAsGiven}, {"r", r, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPseudoHuber(delta Array, r Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPseudoHuber.call([]fnArray{{"delta", delta, rankAsGiven}, {"r", r, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPseudoHuberWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPseudoHuberWhere(v Value) Option { return With("where", v) }
 
 // SpecialPseudoHuberCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPseudoHuberCasting(v string) Option { return With("casting", Str(v)) }
@@ -53951,25 +53759,25 @@ func SpecialPseudoHuberDeviceNone() Option { return With("device", None()) }
 var fnSpecialCbrt = &function{path: "special.cbrt"}
 
 // SpecialCbrt is special.cbrt: The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialCbrtWhere, SpecialCbrtCasting, SpecialCbrtDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialCbrtCasting, SpecialCbrtDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialCbrt(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialCbrt.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialCbrt(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialCbrt.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialCbrtWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialCbrtWhere(v Value) Option { return With("where", v) }
 
 // SpecialCbrtCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialCbrtCasting(v string) Option { return With("casting", Str(v)) }
@@ -53983,25 +53791,25 @@ func SpecialCbrtDeviceNone() Option { return With("device", None()) }
 var fnSpecialExp2 = &function{path: "special.exp2"}
 
 // SpecialExp2 is special.exp2: 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExp2Where, SpecialExp2Casting, SpecialExp2Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExp2Casting, SpecialExp2Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExp2(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExp2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExp2(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExp2.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExp2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExp2Where(v Value) Option { return With("where", v) }
 
 // SpecialExp2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExp2Casting(v string) Option { return With("casting", Str(v)) }
@@ -54015,25 +53823,25 @@ func SpecialExp2DeviceNone() Option { return With("device", None()) }
 var fnSpecialExp10 = &function{path: "special.exp10"}
 
 // SpecialExp10 is special.exp10: 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExp10Where, SpecialExp10Casting, SpecialExp10Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExp10Casting, SpecialExp10Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExp10(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExp10.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExp10(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExp10.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExp10Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExp10Where(v Value) Option { return With("where", v) }
 
 // SpecialExp10Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExp10Casting(v string) Option { return With("casting", Str(v)) }
@@ -54047,25 +53855,25 @@ func SpecialExp10DeviceNone() Option { return With("device", None()) }
 var fnSpecialCosm1 = &function{path: "special.cosm1"}
 
 // SpecialCosm1 is special.cosm1: cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialCosm1Where, SpecialCosm1Casting, SpecialCosm1Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialCosm1Casting, SpecialCosm1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialCosm1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialCosm1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialCosm1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialCosm1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialCosm1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialCosm1Where(v Value) Option { return With("where", v) }
 
 // SpecialCosm1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialCosm1Casting(v string) Option { return With("casting", Str(v)) }
@@ -54079,8 +53887,8 @@ func SpecialCosm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialPowm1 = &function{path: "special.powm1"}
 
 // SpecialPowm1 is special.powm1: x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0. About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2, 3.0) is 0.728.
-// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPowm1Where, SpecialPowm1Casting, SpecialPowm1Device.
+// Its arrays: x (F32/F64); y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPowm1Casting, SpecialPowm1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54088,17 +53896,17 @@ var fnSpecialPowm1 = &function{path: "special.powm1"}
 //   - y: The second argument, real, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialPowm1(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPowm1.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPowm1(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPowm1.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPowm1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPowm1Where(v Value) Option { return With("where", v) }
 
 // SpecialPowm1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPowm1Casting(v string) Option { return With("casting", Str(v)) }
@@ -54136,25 +53944,25 @@ func SpecialSincDeviceNone() Option { return With("device", None()) }
 var fnSpecialExprel = &function{path: "special.exprel"}
 
 // SpecialExprel is special.exprel: The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExprelWhere, SpecialExprelCasting, SpecialExprelDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExprelCasting, SpecialExprelDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExprel(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExprel.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExprel(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExprel.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExprelWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExprelWhere(v Value) Option { return With("where", v) }
 
 // SpecialExprelCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExprelCasting(v string) Option { return With("casting", Str(v)) }
@@ -54168,25 +53976,25 @@ func SpecialExprelDeviceNone() Option { return With("device", None()) }
 var fnSpecialSindg = &function{path: "special.sindg"}
 
 // SpecialSindg is special.sindg: The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialSindgWhere, SpecialSindgCasting, SpecialSindgDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialSindgCasting, SpecialSindgDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialSindg(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSindg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialSindg(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSindg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialSindgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSindgWhere(v Value) Option { return With("where", v) }
 
 // SpecialSindgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSindgCasting(v string) Option { return With("casting", Str(v)) }
@@ -54200,25 +54008,25 @@ func SpecialSindgDeviceNone() Option { return With("device", None()) }
 var fnSpecialCosdg = &function{path: "special.cosdg"}
 
 // SpecialCosdg is special.cosdg: The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialCosdgWhere, SpecialCosdgCasting, SpecialCosdgDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialCosdgCasting, SpecialCosdgDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialCosdg(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialCosdg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialCosdg(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialCosdg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialCosdgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialCosdgWhere(v Value) Option { return With("where", v) }
 
 // SpecialCosdgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialCosdgCasting(v string) Option { return With("casting", Str(v)) }
@@ -54232,25 +54040,25 @@ func SpecialCosdgDeviceNone() Option { return With("device", None()) }
 var fnSpecialTandg = &function{path: "special.tandg"}
 
 // SpecialTandg is special.tandg: The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialTandgWhere, SpecialTandgCasting, SpecialTandgDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialTandgCasting, SpecialTandgDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialTandg(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialTandg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialTandg(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialTandg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialTandgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialTandgWhere(v Value) Option { return With("where", v) }
 
 // SpecialTandgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialTandgCasting(v string) Option { return With("casting", Str(v)) }
@@ -54264,25 +54072,25 @@ func SpecialTandgDeviceNone() Option { return With("device", None()) }
 var fnSpecialCotdg = &function{path: "special.cotdg"}
 
 // SpecialCotdg is special.cotdg: The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0].
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialCotdgWhere, SpecialCotdgCasting, SpecialCotdgDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialCotdgCasting, SpecialCotdgDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialCotdg(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialCotdg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialCotdg(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialCotdg.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialCotdgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialCotdgWhere(v Value) Option { return With("where", v) }
 
 // SpecialCotdgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialCotdgCasting(v string) Option { return With("casting", Str(v)) }
@@ -54296,8 +54104,8 @@ func SpecialCotdgDeviceNone() Option { return With("device", None()) }
 var fnSpecialRadian = &function{path: "special.radian"}
 
 // SpecialRadian is special.radian: An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793.
-// Its arrays: d (F32/F64); m (F32/F64); s (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialRadianWhere, SpecialRadianCasting, SpecialRadianDevice.
+// Its arrays: d (F32/F64); m (F32/F64); s (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialRadianCasting, SpecialRadianDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54306,17 +54114,17 @@ var fnSpecialRadian = &function{path: "special.radian"}
 //   - s: Seconds of arc.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialRadian(d Array, m Array, s Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialRadian.call([]fnArray{{"d", d, rankAsGiven}, {"m", m, rankAsGiven}, {"s", s, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialRadian(d Array, m Array, s Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRadian.call([]fnArray{{"d", d, rankAsGiven}, {"m", m, rankAsGiven}, {"s", s, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialRadianWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialRadianWhere(v Value) Option { return With("where", v) }
 
 // SpecialRadianCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialRadianCasting(v string) Option { return With("casting", Str(v)) }
@@ -54330,8 +54138,8 @@ func SpecialRadianDeviceNone() Option { return With("device", None()) }
 var fnSpecialAgm = &function{path: "special.agm"}
 
 // SpecialAgm is special.agm: The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
-// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialAgmWhere, SpecialAgmCasting, SpecialAgmDevice.
+// Its arrays: a (F32/F64); b (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialAgmCasting, SpecialAgmDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54339,17 +54147,17 @@ var fnSpecialAgm = &function{path: "special.agm"}
 //   - b: The second argument, real, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialAgm(a Array, b Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialAgm.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialAgm(a Array, b Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialAgm.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialAgmWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialAgmWhere(v Value) Option { return With("where", v) }
 
 // SpecialAgmCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialAgmCasting(v string) Option { return With("casting", Str(v)) }
@@ -54363,25 +54171,25 @@ func SpecialAgmDeviceNone() Option { return With("device", None()) }
 var fnSpecialExpi = &function{path: "special.expi"}
 
 // SpecialExpi is special.expi: The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. A complex argument gives a complex value, with the branch cut on the negative axis. Example: expi(1.0) is 1.8951178163559368.
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExpiWhere, SpecialExpiCasting, SpecialExpiDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExpiCasting, SpecialExpiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExpi(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExpi.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExpi(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExpi.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExpiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExpiWhere(v Value) Option { return With("where", v) }
 
 // SpecialExpiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExpiCasting(v string) Option { return With("casting", Str(v)) }
@@ -54395,25 +54203,25 @@ func SpecialExpiDeviceNone() Option { return With("device", None()) }
 var fnSpecialExp1 = &function{path: "special.exp1"}
 
 // SpecialExp1 is special.exp1: The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative real x, where its principal branch is complex. It is expn(1, x). A complex argument gives a complex value; the negative axis is its cut's upper side. Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExp1Where, SpecialExp1Casting, SpecialExp1Device.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExp1Casting, SpecialExp1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExp1(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExp1.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExp1(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExp1.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExp1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExp1Where(v Value) Option { return With("where", v) }
 
 // SpecialExp1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExp1Casting(v string) Option { return With("casting", Str(v)) }
@@ -54427,8 +54235,8 @@ func SpecialExp1DeviceNone() Option { return With("device", None()) }
 var fnSpecialExpn = &function{path: "special.expn"}
 
 // SpecialExpn is special.expn: The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialExpnWhere, SpecialExpnCasting, SpecialExpnDevice.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialExpnCasting, SpecialExpnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54436,17 +54244,17 @@ var fnSpecialExpn = &function{path: "special.expn"}
 //   - x: Real argument, not negative, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialExpn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialExpn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialExpn(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialExpn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialExpnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialExpnWhere(v Value) Option { return With("where", v) }
 
 // SpecialExpnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialExpnCasting(v string) Option { return With("casting", Str(v)) }
@@ -54460,29 +54268,29 @@ func SpecialExpnDeviceNone() Option { return With("device", None()) }
 var fnSpecialShichi = &function{path: "special.shichi"}
 
 // SpecialShichi is special.shichi: The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the second with the cut of its logarithm. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
-// Its arrays: x (F32/F64/C64/C128).
-// Its options: SpecialShichiOut, SpecialShichiWhere, SpecialShichiCasting, SpecialShichiDevice.
+// Its arrays: x (F32/F64/C64/C128); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialShichiCasting, SpecialShichiDevice.
 // It returns the function's outputs by name: si (data), ci (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - si: The hyperbolic sine integral of every element, float32 for a float32 array, else float64.
 //     May hold NaN or an infinity.
 //   - ci: The hyperbolic cosine integral of every element, as si. May hold NaN or an infinity.
-func SpecialShichi(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialShichi.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialShichi(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialShichi.call(arrays_, opts)
 }
-
-// SpecialShichiOut sets out: SciPy's pair of output arrays: only None (the two results are returned). Default: None.
-func SpecialShichiOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialShichiOutNone sets out to None.
-func SpecialShichiOutNone() Option { return With("out", None()) }
-
-// SpecialShichiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialShichiWhere(v Value) Option { return With("where", v) }
 
 // SpecialShichiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialShichiCasting(v string) Option { return With("casting", Str(v)) }
@@ -54496,29 +54304,29 @@ func SpecialShichiDeviceNone() Option { return With("device", None()) }
 var fnSpecialSici = &function{path: "special.sici"}
 
 // SpecialSici is special.sici: The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. A complex argument gives complex values, the second with the cut of its logarithm. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
-// Its arrays: x (F32/F64/C64/C128).
-// Its options: SpecialSiciOut, SpecialSiciWhere, SpecialSiciCasting, SpecialSiciDevice.
+// Its arrays: x (F32/F64/C64/C128); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialSiciCasting, SpecialSiciDevice.
 // It returns the function's outputs by name: si (data), ci (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - si: The sine integral of every element, float32 for a float32 array, else float64. NaN for
 //     NaN.
 //   - ci: The cosine integral of every element, as si. May hold NaN or an infinity.
-func SpecialSici(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSici.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialSici(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialSici.call(arrays_, opts)
 }
-
-// SpecialSiciOut sets out: SciPy's pair of output arrays: only None (the two results are returned). Default: None.
-func SpecialSiciOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialSiciOutNone sets out to None.
-func SpecialSiciOutNone() Option { return With("out", None()) }
-
-// SpecialSiciWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSiciWhere(v Value) Option { return With("where", v) }
 
 // SpecialSiciCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSiciCasting(v string) Option { return With("casting", Str(v)) }
@@ -54532,25 +54340,25 @@ func SpecialSiciDeviceNone() Option { return With("device", None()) }
 var fnSpecialSpence = &function{path: "special.spence"}
 
 // SpecialSpence is special.spence: Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative real z. A complex argument gives a complex value, with the cut on the negative axis. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
-// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialSpenceWhere, SpecialSpenceCasting, SpecialSpenceDevice.
+// Its arrays: z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialSpenceCasting, SpecialSpenceDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - z: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
 //     exact=True: int64). May hold NaN or an infinity where the function does.
-func SpecialSpence(z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialSpence.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialSpence(z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialSpence.call([]fnArray{{"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialSpenceWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialSpenceWhere(v Value) Option { return With("where", v) }
 
 // SpecialSpenceCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialSpenceCasting(v string) Option { return With("casting", Str(v)) }
@@ -54564,8 +54372,8 @@ func SpecialSpenceDeviceNone() Option { return With("device", None()) }
 var fnSpecialJv = &function{path: "special.jv"}
 
 // SpecialJv is special.jv: The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialJvWhere, SpecialJvCasting, SpecialJvDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialJvCasting, SpecialJvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54574,17 +54382,17 @@ var fnSpecialJv = &function{path: "special.jv"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialJv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialJv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialJv(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialJvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialJvWhere(v Value) Option { return With("where", v) }
 
 // SpecialJvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialJvCasting(v string) Option { return With("casting", Str(v)) }
@@ -54598,8 +54406,8 @@ func SpecialJvDeviceNone() Option { return With("device", None()) }
 var fnSpecialJve = &function{path: "special.jve"}
 
 // SpecialJve is special.jve: The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). For a real argument the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialJveWhere, SpecialJveCasting, SpecialJveDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialJveCasting, SpecialJveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54608,17 +54416,17 @@ var fnSpecialJve = &function{path: "special.jve"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialJve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialJve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialJve(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialJveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialJveWhere(v Value) Option { return With("where", v) }
 
 // SpecialJveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialJveCasting(v string) Option { return With("casting", Str(v)) }
@@ -54632,8 +54440,8 @@ func SpecialJveDeviceNone() Option { return With("device", None()) }
 var fnSpecialJn = &function{path: "special.jn"}
 
 // SpecialJn is special.jn: The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialJnWhere, SpecialJnCasting, SpecialJnDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialJnCasting, SpecialJnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54642,17 +54450,17 @@ var fnSpecialJn = &function{path: "special.jn"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialJn(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialJn.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialJn(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJn.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialJnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialJnWhere(v Value) Option { return With("where", v) }
 
 // SpecialJnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialJnCasting(v string) Option { return With("casting", Str(v)) }
@@ -54666,8 +54474,8 @@ func SpecialJnDeviceNone() Option { return With("device", None()) }
 var fnSpecialYv = &function{path: "special.yv"}
 
 // SpecialYv is special.yv: The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialYvWhere, SpecialYvCasting, SpecialYvDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialYvCasting, SpecialYvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54676,17 +54484,17 @@ var fnSpecialYv = &function{path: "special.yv"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialYv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialYv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialYv(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialYvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialYvWhere(v Value) Option { return With("where", v) }
 
 // SpecialYvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialYvCasting(v string) Option { return With("casting", Str(v)) }
@@ -54700,8 +54508,8 @@ func SpecialYvDeviceNone() Option { return With("device", None()) }
 var fnSpecialYve = &function{path: "special.yve"}
 
 // SpecialYve is special.yve: The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). For a real argument the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialYveWhere, SpecialYveCasting, SpecialYveDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialYveCasting, SpecialYveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54710,17 +54518,17 @@ var fnSpecialYve = &function{path: "special.yve"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialYve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialYve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialYve(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialYveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialYveWhere(v Value) Option { return With("where", v) }
 
 // SpecialYveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialYveCasting(v string) Option { return With("casting", Str(v)) }
@@ -54734,8 +54542,8 @@ func SpecialYveDeviceNone() Option { return With("device", None()) }
 var fnSpecialYn = &function{path: "special.yn"}
 
 // SpecialYn is special.yn: The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialYnWhere, SpecialYnCasting, SpecialYnDevice.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialYnCasting, SpecialYnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54743,17 +54551,17 @@ var fnSpecialYn = &function{path: "special.yn"}
 //   - x: Real argument, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialYn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialYn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialYn(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialYn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialYnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialYnWhere(v Value) Option { return With("where", v) }
 
 // SpecialYnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialYnCasting(v string) Option { return With("casting", Str(v)) }
@@ -54767,8 +54575,8 @@ func SpecialYnDeviceNone() Option { return With("device", None()) }
 var fnSpecialIv = &function{path: "special.iv"}
 
 // SpecialIv is special.iv: The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialIvWhere, SpecialIvCasting, SpecialIvDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialIvCasting, SpecialIvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54777,17 +54585,17 @@ var fnSpecialIv = &function{path: "special.iv"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialIv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialIv(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialIvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIvWhere(v Value) Option { return With("where", v) }
 
 // SpecialIvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIvCasting(v string) Option { return With("casting", Str(v)) }
@@ -54801,8 +54609,8 @@ func SpecialIvDeviceNone() Option { return With("device", None()) }
 var fnSpecialIve = &function{path: "special.ive"}
 
 // SpecialIve is special.ive: The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialIveWhere, SpecialIveCasting, SpecialIveDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialIveCasting, SpecialIveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54811,17 +54619,17 @@ var fnSpecialIve = &function{path: "special.ive"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialIve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialIve(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialIveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIveWhere(v Value) Option { return With("where", v) }
 
 // SpecialIveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIveCasting(v string) Option { return With("casting", Str(v)) }
@@ -54835,8 +54643,8 @@ func SpecialIveDeviceNone() Option { return With("device", None()) }
 var fnSpecialKv = &function{path: "special.kv"}
 
 // SpecialKv is special.kv: The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKvWhere, SpecialKvCasting, SpecialKvDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKvCasting, SpecialKvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54845,17 +54653,17 @@ var fnSpecialKv = &function{path: "special.kv"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialKv(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKv(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKv.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKvWhere(v Value) Option { return With("where", v) }
 
 // SpecialKvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKvCasting(v string) Option { return With("casting", Str(v)) }
@@ -54869,8 +54677,8 @@ func SpecialKvDeviceNone() Option { return With("device", None()) }
 var fnSpecialKve = &function{path: "special.kve"}
 
 // SpecialKve is special.kve: The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKveWhere, SpecialKveCasting, SpecialKveDevice.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKveCasting, SpecialKveDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54879,17 +54687,17 @@ var fnSpecialKve = &function{path: "special.kve"}
 //     side of the cut), broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialKve(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKve(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKve.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKveWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKveWhere(v Value) Option { return With("where", v) }
 
 // SpecialKveCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKveCasting(v string) Option { return With("casting", Str(v)) }
@@ -54903,8 +54711,8 @@ func SpecialKveDeviceNone() Option { return With("device", None()) }
 var fnSpecialKn = &function{path: "special.kn"}
 
 // SpecialKn is special.kn: The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialKnWhere, SpecialKnCasting, SpecialKnDevice.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKnCasting, SpecialKnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -54912,17 +54720,17 @@ var fnSpecialKn = &function{path: "special.kn"}
 //   - x: Real argument, not negative, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialKn(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKn(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKn.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKnWhere(v Value) Option { return With("where", v) }
 
 // SpecialKnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKnCasting(v string) Option { return With("casting", Str(v)) }
@@ -54936,25 +54744,25 @@ func SpecialKnDeviceNone() Option { return With("device", None()) }
 var fnSpecialJ0 = &function{path: "special.j0"}
 
 // SpecialJ0 is special.j0: The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialJ0Where, SpecialJ0Casting, SpecialJ0Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialJ0Casting, SpecialJ0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialJ0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialJ0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialJ0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJ0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialJ0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialJ0Where(v Value) Option { return With("where", v) }
 
 // SpecialJ0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialJ0Casting(v string) Option { return With("casting", Str(v)) }
@@ -54968,25 +54776,25 @@ func SpecialJ0DeviceNone() Option { return With("device", None()) }
 var fnSpecialJ1 = &function{path: "special.j1"}
 
 // SpecialJ1 is special.j1: The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialJ1Where, SpecialJ1Casting, SpecialJ1Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialJ1Casting, SpecialJ1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialJ1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialJ1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialJ1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialJ1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialJ1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialJ1Where(v Value) Option { return With("where", v) }
 
 // SpecialJ1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialJ1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55000,25 +54808,25 @@ func SpecialJ1DeviceNone() Option { return With("device", None()) }
 var fnSpecialY0 = &function{path: "special.y0"}
 
 // SpecialY0 is special.y0: The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialY0Where, SpecialY0Casting, SpecialY0Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialY0Casting, SpecialY0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialY0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialY0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialY0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialY0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialY0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialY0Where(v Value) Option { return With("where", v) }
 
 // SpecialY0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialY0Casting(v string) Option { return With("casting", Str(v)) }
@@ -55032,25 +54840,25 @@ func SpecialY0DeviceNone() Option { return With("device", None()) }
 var fnSpecialY1 = &function{path: "special.y1"}
 
 // SpecialY1 is special.y1: The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialY1Where, SpecialY1Casting, SpecialY1Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialY1Casting, SpecialY1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialY1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialY1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialY1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialY1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialY1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialY1Where(v Value) Option { return With("where", v) }
 
 // SpecialY1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialY1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55064,25 +54872,25 @@ func SpecialY1DeviceNone() Option { return With("device", None()) }
 var fnSpecialI0e = &function{path: "special.i0e"}
 
 // SpecialI0e is special.i0e: The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialI0eWhere, SpecialI0eCasting, SpecialI0eDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialI0eCasting, SpecialI0eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialI0e(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialI0e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialI0e(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialI0e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialI0eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialI0eWhere(v Value) Option { return With("where", v) }
 
 // SpecialI0eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialI0eCasting(v string) Option { return With("casting", Str(v)) }
@@ -55096,25 +54904,25 @@ func SpecialI0eDeviceNone() Option { return With("device", None()) }
 var fnSpecialI1 = &function{path: "special.i1"}
 
 // SpecialI1 is special.i1: The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialI1Where, SpecialI1Casting, SpecialI1Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialI1Casting, SpecialI1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialI1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialI1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialI1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialI1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialI1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialI1Where(v Value) Option { return With("where", v) }
 
 // SpecialI1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialI1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55128,25 +54936,25 @@ func SpecialI1DeviceNone() Option { return With("device", None()) }
 var fnSpecialI1e = &function{path: "special.i1e"}
 
 // SpecialI1e is special.i1e: The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialI1eWhere, SpecialI1eCasting, SpecialI1eDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialI1eCasting, SpecialI1eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialI1e(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialI1e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialI1e(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialI1e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialI1eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialI1eWhere(v Value) Option { return With("where", v) }
 
 // SpecialI1eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialI1eCasting(v string) Option { return With("casting", Str(v)) }
@@ -55160,25 +54968,25 @@ func SpecialI1eDeviceNone() Option { return With("device", None()) }
 var fnSpecialK0 = &function{path: "special.k0"}
 
 // SpecialK0 is special.k0: The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialK0Where, SpecialK0Casting, SpecialK0Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialK0Casting, SpecialK0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialK0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialK0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialK0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialK0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialK0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialK0Where(v Value) Option { return With("where", v) }
 
 // SpecialK0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialK0Casting(v string) Option { return With("casting", Str(v)) }
@@ -55192,25 +55000,25 @@ func SpecialK0DeviceNone() Option { return With("device", None()) }
 var fnSpecialK1 = &function{path: "special.k1"}
 
 // SpecialK1 is special.k1: The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialK1Where, SpecialK1Casting, SpecialK1Device.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialK1Casting, SpecialK1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialK1(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialK1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialK1(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialK1.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialK1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialK1Where(v Value) Option { return With("where", v) }
 
 // SpecialK1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialK1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55224,25 +55032,25 @@ func SpecialK1DeviceNone() Option { return With("device", None()) }
 var fnSpecialK0e = &function{path: "special.k0e"}
 
 // SpecialK0e is special.k0e: The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialK0eWhere, SpecialK0eCasting, SpecialK0eDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialK0eCasting, SpecialK0eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialK0e(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialK0e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialK0e(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialK0e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialK0eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialK0eWhere(v Value) Option { return With("where", v) }
 
 // SpecialK0eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialK0eCasting(v string) Option { return With("casting", Str(v)) }
@@ -55256,25 +55064,25 @@ func SpecialK0eDeviceNone() Option { return With("device", None()) }
 var fnSpecialK1e = &function{path: "special.k1e"}
 
 // SpecialK1e is special.k1e: The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.
-// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialK1eWhere, SpecialK1eCasting, SpecialK1eDevice.
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialK1eCasting, SpecialK1eDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialK1e(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialK1e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialK1e(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialK1e.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialK1eWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialK1eWhere(v Value) Option { return With("where", v) }
 
 // SpecialK1eCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialK1eCasting(v string) Option { return With("casting", Str(v)) }
@@ -55288,25 +55096,25 @@ func SpecialK1eDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipk = &function{path: "special.ellipk"}
 
 // SpecialEllipk is special.ellipk: The complete elliptic integral of the first kind, K(m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipk). inf at m = 1, NaN above it. A few units in the last place; where m is within rounding of 1, ellipkm1 of 1 - m keeps the digits. Example: ellipk(0.5) is 1.8540746773013719.
-// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEllipkWhere, SpecialEllipkCasting, SpecialEllipkDevice.
+// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipkCasting, SpecialEllipkDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - m: The parameter m = k^2 of the integral, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialEllipk(m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipk.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEllipk(m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipk.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEllipkWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipkWhere(v Value) Option { return With("where", v) }
 
 // SpecialEllipkCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipkCasting(v string) Option { return With("casting", Str(v)) }
@@ -55320,25 +55128,25 @@ func SpecialEllipkDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipkm1 = &function{path: "special.ellipkm1"}
 
 // SpecialEllipkm1 is special.ellipkm1: The complete elliptic integral of the first kind as a function of p = 1 - m, K(1 - p), element by element (scipy.special.ellipkm1): it keeps its digits where m is near 1. inf at p = 0, NaN below it. A few units in the last place. Example: ellipkm1(0.5) is 1.8540746773013719.
-// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEllipkm1Where, SpecialEllipkm1Casting, SpecialEllipkm1Device.
+// Its arrays: p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipkm1Casting, SpecialEllipkm1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - p: 1 - m, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialEllipkm1(p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipkm1.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEllipkm1(p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipkm1.call([]fnArray{{"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEllipkm1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipkm1Where(v Value) Option { return With("where", v) }
 
 // SpecialEllipkm1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipkm1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55352,8 +55160,8 @@ func SpecialEllipkm1DeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipkinc = &function{path: "special.ellipkinc"}
 
 // SpecialEllipkinc is special.ellipkinc: The incomplete elliptic integral of the first kind, F(phi, m), the integral of 1 / sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipkinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipkinc(0.5, 1.0) is log(tan(0.5) + 1 / cos(0.5)) = 0.5222381032784403.
-// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEllipkincWhere, SpecialEllipkincCasting, SpecialEllipkincDevice.
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipkincCasting, SpecialEllipkincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55361,17 +55169,17 @@ var fnSpecialEllipkinc = &function{path: "special.ellipkinc"}
 //   - m: The parameter m = k^2, broadcast with phi.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialEllipkinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipkinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEllipkinc(phi Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipkinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEllipkincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipkincWhere(v Value) Option { return With("where", v) }
 
 // SpecialEllipkincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipkincCasting(v string) Option { return With("casting", Str(v)) }
@@ -55385,25 +55193,25 @@ func SpecialEllipkincDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipe = &function{path: "special.ellipe"}
 
 // SpecialEllipe is special.ellipe: The complete elliptic integral of the second kind, E(m), the integral of sqrt(1 - m sin(t)^2) from 0 to pi / 2, element by element (scipy.special.ellipe). 1 at m = 1, NaN above it. A few units in the last place. Example: ellipe(0.5) is 1.3506438810476755.
-// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEllipeWhere, SpecialEllipeCasting, SpecialEllipeDevice.
+// Its arrays: m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipeCasting, SpecialEllipeDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - m: The parameter m = k^2 of the integral, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialEllipe(m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipe.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEllipe(m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipe.call([]fnArray{{"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEllipeWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipeWhere(v Value) Option { return With("where", v) }
 
 // SpecialEllipeCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipeCasting(v string) Option { return With("casting", Str(v)) }
@@ -55417,8 +55225,8 @@ func SpecialEllipeDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipeinc = &function{path: "special.ellipeinc"}
 
 // SpecialEllipeinc is special.ellipeinc: The incomplete elliptic integral of the second kind, E(phi, m), the integral of sqrt(1 - m sin(t)^2) from 0 to phi, element by element over the broadcast arguments (scipy.special.ellipeinc); odd in phi. NaN for m > 1. About 1e-15 relative up to a quarter turn; past it the error of phi's whole turns is added. Example: ellipeinc(0.5, 1.0) is sin(0.5) = 0.479425538604203.
-// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEllipeincWhere, SpecialEllipeincCasting, SpecialEllipeincDevice.
+// Its arrays: phi (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipeincCasting, SpecialEllipeincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55426,17 +55234,17 @@ var fnSpecialEllipeinc = &function{path: "special.ellipeinc"}
 //   - m: The parameter m = k^2, broadcast with phi.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialEllipeinc(phi Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipeinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEllipeinc(phi Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEllipeinc.call([]fnArray{{"phi", phi, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEllipeincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipeincWhere(v Value) Option { return With("where", v) }
 
 // SpecialEllipeincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipeincCasting(v string) Option { return With("casting", Str(v)) }
@@ -55450,13 +55258,18 @@ func SpecialEllipeincDeviceNone() Option { return With("device", None()) }
 var fnSpecialEllipj = &function{path: "special.ellipj"}
 
 // SpecialEllipj is special.ellipj: Jacobi's elliptic functions of a real u at the parameter 0 <= m <= 1, element by element over the broadcast arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn = cos(ph). NaN for another m. About 1e-15 for u within a period or so; for a large u the error grows with u. Example: ellipj(1.0, 1.0) is (tanh(1), 1 / cosh(1), 1 / cosh(1), 0.8657694832396586).
-// Its arrays: u (F32/F64); m (F32/F64).
-// Its options: SpecialEllipjOut, SpecialEllipjWhere, SpecialEllipjCasting, SpecialEllipjDevice.
+// Its arrays: u (F32/F64); m (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialEllipjCasting, SpecialEllipjDevice.
 // It returns the function's outputs by name: sn (data), cn (data), dn (data), ph (data).
 //
 // Arrays:
 //   - u: Real argument, an array of any rank or a number.
 //   - m: The parameter m = k^2, 0 to 1, broadcast with u.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - sn: sn(u, m) of every broadcast element, float32 when every array argument is float32, else
@@ -55464,18 +55277,14 @@ var fnSpecialEllipj = &function{path: "special.ellipj"}
 //   - cn: cn(u, m), as sn.
 //   - dn: dn(u, m), as sn.
 //   - ph: The amplitude in radians, as sn.
-func SpecialEllipj(u Array, m Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEllipj.call([]fnArray{{"u", u, rankAsGiven}, {"m", m, rankAsGiven}}, opts)
+func SpecialEllipj(u Array, m Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"u", u, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialEllipj.call(arrays_, opts)
 }
-
-// SpecialEllipjOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialEllipjOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialEllipjOutNone sets out to None.
-func SpecialEllipjOutNone() Option { return With("out", None()) }
-
-// SpecialEllipjWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEllipjWhere(v Value) Option { return With("where", v) }
 
 // SpecialEllipjCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEllipjCasting(v string) Option { return With("casting", Str(v)) }
@@ -55489,8 +55298,8 @@ func SpecialEllipjDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprc = &function{path: "special.elliprc"}
 
 // SpecialElliprc is special.elliprc: Carlson's degenerate symmetric elliptic integral RC(x, y) = RF(x, y, y), element by element over the broadcast arguments (scipy.special.elliprc); its Cauchy principal value for y < 0. NaN for x < 0, inf at y = 0. A few units in the last place. Example: elliprc(0.0, 1.0) is pi / 2.
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialElliprcWhere, SpecialElliprcCasting, SpecialElliprcDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialElliprcCasting, SpecialElliprcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55499,17 +55308,17 @@ var fnSpecialElliprc = &function{path: "special.elliprc"}
 //   - y: The second argument, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialElliprc(x Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialElliprc.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialElliprc(x Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprc.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialElliprcWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialElliprcWhere(v Value) Option { return With("where", v) }
 
 // SpecialElliprcCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialElliprcCasting(v string) Option { return With("casting", Str(v)) }
@@ -55523,8 +55332,8 @@ func SpecialElliprcDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprd = &function{path: "special.elliprd"}
 
 // SpecialElliprd is special.elliprd: Carlson's symmetric elliptic integral of the second kind, RD(x, y, z), element by element over the broadcast arguments (scipy.special.elliprd): symmetric in x and y, of which at most one is 0. NaN for a negative argument, inf at z = 0. A few units in the last place. Example: elliprd(4.0, 4.0, 4.0) is 0.125.
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialElliprdWhere, SpecialElliprdCasting, SpecialElliprdDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialElliprdCasting, SpecialElliprdDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55534,17 +55343,17 @@ var fnSpecialElliprd = &function{path: "special.elliprd"}
 //   - z: The third argument, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialElliprd(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialElliprd.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialElliprd(x Array, y Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprd.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialElliprdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialElliprdWhere(v Value) Option { return With("where", v) }
 
 // SpecialElliprdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialElliprdCasting(v string) Option { return With("casting", Str(v)) }
@@ -55558,8 +55367,8 @@ func SpecialElliprdDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprf = &function{path: "special.elliprf"}
 
 // SpecialElliprf is special.elliprf: Carlson's completely symmetric elliptic integral of the first kind, RF(x, y, z), element by element over the broadcast arguments (scipy.special.elliprf). At most one argument is 0 (inf for two), NaN for a negative one. A few units in the last place. Example: elliprf(0.0, 1.0, 1.0) is pi / 2.
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialElliprfWhere, SpecialElliprfCasting, SpecialElliprfDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialElliprfCasting, SpecialElliprfDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55569,17 +55378,17 @@ var fnSpecialElliprf = &function{path: "special.elliprf"}
 //   - z: The third argument, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialElliprf(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialElliprf.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialElliprf(x Array, y Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprf.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialElliprfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialElliprfWhere(v Value) Option { return With("where", v) }
 
 // SpecialElliprfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialElliprfCasting(v string) Option { return With("casting", Str(v)) }
@@ -55593,8 +55402,8 @@ func SpecialElliprfDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprg = &function{path: "special.elliprg"}
 
 // SpecialElliprg is special.elliprg: Carlson's completely symmetric elliptic integral of the second kind, RG(x, y, z), element by element over the broadcast arguments (scipy.special.elliprg). NaN for a negative argument. A few units in the last place. Example: elliprg(0.0, 1.0, 1.0) is pi / 4.
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialElliprgWhere, SpecialElliprgCasting, SpecialElliprgDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialElliprgCasting, SpecialElliprgDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55604,17 +55413,17 @@ var fnSpecialElliprg = &function{path: "special.elliprg"}
 //   - z: The third argument, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialElliprg(x Array, y Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialElliprg.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialElliprg(x Array, y Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprg.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialElliprgWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialElliprgWhere(v Value) Option { return With("where", v) }
 
 // SpecialElliprgCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialElliprgCasting(v string) Option { return With("casting", Str(v)) }
@@ -55628,8 +55437,8 @@ func SpecialElliprgDeviceNone() Option { return With("device", None()) }
 var fnSpecialElliprj = &function{path: "special.elliprj"}
 
 // SpecialElliprj is special.elliprj: Carlson's symmetric elliptic integral of the third kind, RJ(x, y, z, p), element by element over the broadcast arguments (scipy.special.elliprj): symmetric in x, y and z, of which at most one is 0; its Cauchy principal value for p < 0. NaN for a negative x, y or z, inf at p = 0. About 1e-15 relative, more where p is far from the others or its principal value cancels. Complex arguments give complex values where the method reaches the function's own branch: x, y and z of real part 0 or above and p of real part above 0, or p off the negative axis and x, y, z real, or one of them real and the others conjugate; NaN elsewhere. Example: elliprj(4.0, 4.0, 4.0, 4.0) is 0.125.
-// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); p (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialElliprjWhere, SpecialElliprjCasting, SpecialElliprjDevice.
+// Its arrays: x (F32/F64/C64/C128); y (F32/F64/C64/C128); z (F32/F64/C64/C128); p (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialElliprjCasting, SpecialElliprjDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55640,17 +55449,17 @@ var fnSpecialElliprj = &function{path: "special.elliprj"}
 //   - p: The fourth argument, any number but 0, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialElliprj(x Array, y Array, z Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialElliprj.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialElliprj(x Array, y Array, z Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialElliprj.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialElliprjWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialElliprjWhere(v Value) Option { return With("where", v) }
 
 // SpecialElliprjCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialElliprjCasting(v string) Option { return With("casting", Str(v)) }
@@ -55664,8 +55473,8 @@ func SpecialElliprjDeviceNone() Option { return With("device", None()) }
 var fnSpecialHyp0f1 = &function{path: "special.hyp0f1"}
 
 // SpecialHyp0f1 is special.hyp0f1: The confluent hypergeometric limit function 0F1(; v; z), the sum of z^k / ((v)_k k!), element by element over the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14 relative where the function does not oscillate; for a large negative z the error is relative to the size of its oscillation. Example: hyp0f1(0.5, 0.25) is cosh(1) = 1.5430806348152437.
-// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHyp0f1Where, SpecialHyp0f1Casting, SpecialHyp0f1Device.
+// Its arrays: v (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHyp0f1Casting, SpecialHyp0f1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55673,17 +55482,17 @@ var fnSpecialHyp0f1 = &function{path: "special.hyp0f1"}
 //   - z: Real or complex argument, broadcast with v.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialHyp0f1(v Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHyp0f1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHyp0f1(v Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp0f1.call([]fnArray{{"v", v, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHyp0f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHyp0f1Where(v Value) Option { return With("where", v) }
 
 // SpecialHyp0f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHyp0f1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55697,8 +55506,8 @@ func SpecialHyp0f1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHyp1f1 = &function{path: "special.hyp1f1"}
 
 // SpecialHyp1f1 is special.hyp1f1: Kummer's confluent hypergeometric function 1F1(a; b; x), the sum of (a)_k x^k / ((b)_k k!), element by element over the broadcast arguments (scipy.special.hyp1f1), of real arguments. inf at b = 0, -1, -2, ..., except for the polynomial of a whole a with b <= a <= 0. About 1e-14 relative away from its zeros for parameters up to some hundreds, falling with their size. NaN where a series or recurrence would pass its limit (parameters or arguments above some 1e5). Example: hyp1f1(1.0, 2.0, 1.0) is e - 1 = 1.718281828459045.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHyp1f1Where, SpecialHyp1f1Casting, SpecialHyp1f1Device.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHyp1f1Casting, SpecialHyp1f1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55707,17 +55516,17 @@ var fnSpecialHyp1f1 = &function{path: "special.hyp1f1"}
 //   - x: Real or complex argument (a complex one gives complex values), broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialHyp1f1(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHyp1f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHyp1f1(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp1f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHyp1f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHyp1f1Where(v Value) Option { return With("where", v) }
 
 // SpecialHyp1f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHyp1f1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55731,8 +55540,8 @@ func SpecialHyp1f1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHyp2f1 = &function{path: "special.hyp2f1"}
 
 // SpecialHyp2f1 is special.hyp2f1: Gauss's hypergeometric function 2F1(a, b; c; z), element by element over the broadcast arguments (scipy.special.hyp2f1), of real parameters. inf at c = 0, -1, -2, ..., except for a polynomial that ends before; at z = 1 Gauss's sum, or inf where c - a - b <= 0. A complex z gives a complex value, on the cut z > 1 that of the side the sign of the zero imaginary part names. For a real z > 1 the function has two complex conjugate values, one on either side of its cut, and the result is their real part. About 1e-13 relative away from its zeros for parameters up to some tens, falling with their size. Example: hyp2f1(1.0, 1.0, 2.0, 0.5) is 2 log(2) = 1.3862943611198906.
-// Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHyp2f1Where, SpecialHyp2f1Casting, SpecialHyp2f1Device.
+// Its arrays: a (F32/F64); b (F32/F64); c (F32/F64); z (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHyp2f1Casting, SpecialHyp2f1Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55742,17 +55551,17 @@ var fnSpecialHyp2f1 = &function{path: "special.hyp2f1"}
 //   - z: Real or complex argument, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialHyp2f1(a Array, b Array, c Array, z Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHyp2f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"c", c, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHyp2f1(a Array, b Array, c Array, z Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyp2f1.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"c", c, rankAsGiven}, {"z", z, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHyp2f1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHyp2f1Where(v Value) Option { return With("where", v) }
 
 // SpecialHyp2f1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHyp2f1Casting(v string) Option { return With("casting", Str(v)) }
@@ -55766,8 +55575,8 @@ func SpecialHyp2f1DeviceNone() Option { return With("device", None()) }
 var fnSpecialHyperu = &function{path: "special.hyperu"}
 
 // SpecialHyperu is special.hyperu: Tricomi's confluent hypergeometric function U(a, b, x), the solution of Kummer's equation that behaves as x^(-a) at infinity, element by element over the broadcast arguments (scipy.special.hyperu), of x >= 0. NaN for x < 0. About 1e-14 relative for moderate parameters, growing with their size. Example: hyperu(2.0, 3.0, 2.0) is 2^-2 = 0.25.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialHyperuWhere, SpecialHyperuCasting, SpecialHyperuDevice.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialHyperuCasting, SpecialHyperuDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -55776,17 +55585,17 @@ var fnSpecialHyperu = &function{path: "special.hyperu"}
 //   - x: Real argument, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialHyperu(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialHyperu.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialHyperu(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialHyperu.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialHyperuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialHyperuWhere(v Value) Option { return With("where", v) }
 
 // SpecialHyperuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialHyperuCasting(v string) Option { return With("casting", Str(v)) }
@@ -55825,25 +55634,25 @@ func SpecialLqnDeviceNone() Option { return With("device", None()) }
 var fnSpecialBer = &function{path: "special.ber"}
 
 // SpecialBer is special.ber: The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialBerWhere, SpecialBerCasting, SpecialBerDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBerCasting, SpecialBerDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialBer(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBer(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBerWhere(v Value) Option { return With("where", v) }
 
 // SpecialBerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBerCasting(v string) Option { return With("casting", Str(v)) }
@@ -55857,25 +55666,25 @@ func SpecialBerDeviceNone() Option { return With("device", None()) }
 var fnSpecialBei = &function{path: "special.bei"}
 
 // SpecialBei is special.bei: The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialBeiWhere, SpecialBeiCasting, SpecialBeiDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBeiCasting, SpecialBeiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialBei(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBei(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBeiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBeiWhere(v Value) Option { return With("where", v) }
 
 // SpecialBeiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBeiCasting(v string) Option { return With("casting", Str(v)) }
@@ -55889,25 +55698,25 @@ func SpecialBeiDeviceNone() Option { return With("device", None()) }
 var fnSpecialKer = &function{path: "special.ker"}
 
 // SpecialKer is special.ker: The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is 0.28670620874.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialKerWhere, SpecialKerCasting, SpecialKerDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKerCasting, SpecialKerDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialKer(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKer(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKer.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKerWhere(v Value) Option { return With("where", v) }
 
 // SpecialKerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKerCasting(v string) Option { return With("casting", Str(v)) }
@@ -55921,25 +55730,25 @@ func SpecialKerDeviceNone() Option { return With("device", None()) }
 var fnSpecialKei = &function{path: "special.kei"}
 
 // SpecialKei is special.kei: The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei): -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialKeiWhere, SpecialKeiCasting, SpecialKeiDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKeiCasting, SpecialKeiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialKei(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKei(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKei.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKeiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKeiWhere(v Value) Option { return With("where", v) }
 
 // SpecialKeiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKeiCasting(v string) Option { return With("casting", Str(v)) }
@@ -55953,25 +55762,25 @@ func SpecialKeiDeviceNone() Option { return With("device", None()) }
 var fnSpecialBerp = &function{path: "special.berp"}
 
 // SpecialBerp is special.berp: The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0) is -0.06244575214.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialBerpWhere, SpecialBerpCasting, SpecialBerpDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBerpCasting, SpecialBerpDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialBerp(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBerp(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBerpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBerpWhere(v Value) Option { return With("where", v) }
 
 // SpecialBerpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBerpCasting(v string) Option { return With("casting", Str(v)) }
@@ -55985,25 +55794,25 @@ func SpecialBerpDeviceNone() Option { return With("device", None()) }
 var fnSpecialBeip = &function{path: "special.beip"}
 
 // SpecialBeip is special.beip: The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0) is 0.49739651147.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialBeipWhere, SpecialBeipCasting, SpecialBeipDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBeipCasting, SpecialBeipDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialBeip(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBeip(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBeipWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBeipWhere(v Value) Option { return With("where", v) }
 
 // SpecialBeipCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBeipCasting(v string) Option { return With("casting", Str(v)) }
@@ -56017,25 +55826,25 @@ func SpecialBeipDeviceNone() Option { return With("device", None()) }
 var fnSpecialKerp = &function{path: "special.kerp"}
 
 // SpecialKerp is special.kerp: The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As ker. Example: kerp(1.0) is -0.6946038911.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialKerpWhere, SpecialKerpCasting, SpecialKerpDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKerpCasting, SpecialKerpDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialKerp(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKerp(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKerp.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKerpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKerpWhere(v Value) Option { return With("where", v) }
 
 // SpecialKerpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKerpCasting(v string) Option { return With("casting", Str(v)) }
@@ -56049,25 +55858,25 @@ func SpecialKerpDeviceNone() Option { return With("device", None()) }
 var fnSpecialKeip = &function{path: "special.keip"}
 
 // SpecialKeip is special.keip: The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As ker. Example: keip(1.0) is 0.3523699134.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialKeipWhere, SpecialKeipCasting, SpecialKeipDevice.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialKeipCasting, SpecialKeipDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialKeip(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialKeip(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialKeip.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialKeipWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKeipWhere(v Value) Option { return With("where", v) }
 
 // SpecialKeipCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKeipCasting(v string) Option { return With("casting", Str(v)) }
@@ -56081,30 +55890,30 @@ func SpecialKeipDeviceNone() Option { return With("device", None()) }
 var fnSpecialKelvin = &function{path: "special.kelvin"}
 
 // SpecialKelvin is special.kelvin: The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.
-// Its arrays: x (F32/F64).
-// Its options: SpecialKelvinOut, SpecialKelvinWhere, SpecialKelvinCasting, SpecialKelvinDevice.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialKelvinCasting, SpecialKelvinDevice.
 // It returns the function's outputs by name: Be (data), Ke (data), Bep (data), Kep (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - Be: ber + i bei of every element, complex64 for a float32 array, else complex128.
 //   - Ke: ker + i kei, as Be.
 //   - Bep: The derivative of Be.
 //   - Kep: The derivative of Ke.
-func SpecialKelvin(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialKelvin.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialKelvin(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialKelvin.call(arrays_, opts)
 }
-
-// SpecialKelvinOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialKelvinOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialKelvinOutNone sets out to None.
-func SpecialKelvinOutNone() Option { return With("out", None()) }
-
-// SpecialKelvinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialKelvinWhere(v Value) Option { return With("where", v) }
 
 // SpecialKelvinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialKelvinCasting(v string) Option { return With("casting", Str(v)) }
@@ -56118,28 +55927,28 @@ func SpecialKelvinDeviceNone() Option { return With("device", None()) }
 var fnSpecialItj0y0 = &function{path: "special.itj0y0"}
 
 // SpecialItj0y0 is special.itj0y0: The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).
-// Its arrays: x (F32/F64).
-// Its options: SpecialItj0y0Out, SpecialItj0y0Where, SpecialItj0y0Casting, SpecialItj0y0Device.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialItj0y0Casting, SpecialItj0y0Device.
 // It returns the function's outputs by name: ij0 (data), iy0 (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - ij0: The integral of J_0, float32 for a float32 array, else float64.
 //   - iy0: The integral of Y_0, as ij0.
-func SpecialItj0y0(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialItj0y0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialItj0y0(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialItj0y0.call(arrays_, opts)
 }
-
-// SpecialItj0y0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialItj0y0Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialItj0y0OutNone sets out to None.
-func SpecialItj0y0OutNone() Option { return With("out", None()) }
-
-// SpecialItj0y0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialItj0y0Where(v Value) Option { return With("where", v) }
 
 // SpecialItj0y0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialItj0y0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56153,28 +55962,28 @@ func SpecialItj0y0DeviceNone() Option { return With("device", None()) }
 var fnSpecialIt2j0y0 = &function{path: "special.it2j0y0"}
 
 // SpecialIt2j0y0 is special.it2j0y0: The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).
-// Its arrays: x (F32/F64).
-// Its options: SpecialIt2j0y0Out, SpecialIt2j0y0Where, SpecialIt2j0y0Casting, SpecialIt2j0y0Device.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialIt2j0y0Casting, SpecialIt2j0y0Device.
 // It returns the function's outputs by name: ij0 (data), iy0 (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - ij0: The first integral, float32 for a float32 array, else float64.
 //   - iy0: The second integral, as ij0.
-func SpecialIt2j0y0(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIt2j0y0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialIt2j0y0(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialIt2j0y0.call(arrays_, opts)
 }
-
-// SpecialIt2j0y0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialIt2j0y0Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialIt2j0y0OutNone sets out to None.
-func SpecialIt2j0y0OutNone() Option { return With("out", None()) }
-
-// SpecialIt2j0y0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIt2j0y0Where(v Value) Option { return With("where", v) }
 
 // SpecialIt2j0y0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIt2j0y0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56188,28 +55997,28 @@ func SpecialIt2j0y0DeviceNone() Option { return With("device", None()) }
 var fnSpecialIti0k0 = &function{path: "special.iti0k0"}
 
 // SpecialIti0k0 is special.iti0k0: The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).
-// Its arrays: x (F32/F64).
-// Its options: SpecialIti0k0Out, SpecialIti0k0Where, SpecialIti0k0Casting, SpecialIti0k0Device.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialIti0k0Casting, SpecialIti0k0Device.
 // It returns the function's outputs by name: ii0 (data), ik0 (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - ii0: The integral of I_0, float32 for a float32 array, else float64.
 //   - ik0: The integral of K_0, as ii0.
-func SpecialIti0k0(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIti0k0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialIti0k0(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialIti0k0.call(arrays_, opts)
 }
-
-// SpecialIti0k0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialIti0k0Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialIti0k0OutNone sets out to None.
-func SpecialIti0k0OutNone() Option { return With("out", None()) }
-
-// SpecialIti0k0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIti0k0Where(v Value) Option { return With("where", v) }
 
 // SpecialIti0k0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIti0k0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56223,28 +56032,28 @@ func SpecialIti0k0DeviceNone() Option { return With("device", None()) }
 var fnSpecialIt2i0k0 = &function{path: "special.it2i0k0"}
 
 // SpecialIt2i0k0 is special.it2i0k0: The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).
-// Its arrays: x (F32/F64).
-// Its options: SpecialIt2i0k0Out, SpecialIt2i0k0Where, SpecialIt2i0k0Casting, SpecialIt2i0k0Device.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialIt2i0k0Casting, SpecialIt2i0k0Device.
 // It returns the function's outputs by name: ii0 (data), ik0 (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - ii0: The first integral, float32 for a float32 array, else float64.
 //   - ik0: The second integral, as ii0.
-func SpecialIt2i0k0(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIt2i0k0.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialIt2i0k0(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialIt2i0k0.call(arrays_, opts)
 }
-
-// SpecialIt2i0k0Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialIt2i0k0Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialIt2i0k0OutNone sets out to None.
-func SpecialIt2i0k0OutNone() Option { return With("out", None()) }
-
-// SpecialIt2i0k0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIt2i0k0Where(v Value) Option { return With("where", v) }
 
 // SpecialIt2i0k0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIt2i0k0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56258,25 +56067,25 @@ func SpecialIt2i0k0DeviceNone() Option { return With("device", None()) }
 var fnSpecialItstruve0 = &function{path: "special.itstruve0"}
 
 // SpecialItstruve0 is special.itstruve0: The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x. About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialItstruve0Where, SpecialItstruve0Casting, SpecialItstruve0Device.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialItstruve0Casting, SpecialItstruve0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialItstruve0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialItstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialItstruve0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialItstruve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialItstruve0Where(v Value) Option { return With("where", v) }
 
 // SpecialItstruve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialItstruve0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56290,25 +56099,25 @@ func SpecialItstruve0DeviceNone() Option { return With("device", None()) }
 var fnSpecialIt2struve0 = &function{path: "special.it2struve0"}
 
 // SpecialIt2struve0 is special.it2struve0: The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About 1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialIt2struve0Where, SpecialIt2struve0Casting, SpecialIt2struve0Device.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialIt2struve0Casting, SpecialIt2struve0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialIt2struve0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialIt2struve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialIt2struve0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialIt2struve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialIt2struve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialIt2struve0Where(v Value) Option { return With("where", v) }
 
 // SpecialIt2struve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialIt2struve0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56322,25 +56131,25 @@ func SpecialIt2struve0DeviceNone() Option { return With("device", None()) }
 var fnSpecialItmodstruve0 = &function{path: "special.itmodstruve0"}
 
 // SpecialItmodstruve0 is special.itmodstruve0: The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0), even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286.
-// Its arrays: x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialItmodstruve0Where, SpecialItmodstruve0Casting, SpecialItmodstruve0Device.
+// Its arrays: x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialItmodstruve0Casting, SpecialItmodstruve0Device.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialItmodstruve0(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialItmodstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialItmodstruve0(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialItmodstruve0.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialItmodstruve0Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialItmodstruve0Where(v Value) Option { return With("where", v) }
 
 // SpecialItmodstruve0Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialItmodstruve0Casting(v string) Option { return With("casting", Str(v)) }
@@ -56354,8 +56163,8 @@ func SpecialItmodstruve0DeviceNone() Option { return With("device", None()) }
 var fnSpecialBesselpoly = &function{path: "special.besselpoly"}
 
 // SpecialBesselpoly is special.besselpoly: The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About 1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367.
-// Its arrays: a (F32/F64); lmb (F32/F64); nu (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialBesselpolyWhere, SpecialBesselpolyCasting, SpecialBesselpolyDevice.
+// Its arrays: a (F32/F64); lmb (F32/F64); nu (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBesselpolyCasting, SpecialBesselpolyDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -56364,17 +56173,17 @@ var fnSpecialBesselpoly = &function{path: "special.besselpoly"}
 //   - nu: The order of the Bessel function, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every element: float32 when every array argument is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the
 //     function does.
-func SpecialBesselpoly(a Array, lmb Array, nu Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBesselpoly.call([]fnArray{{"a", a, rankAsGiven}, {"lmb", lmb, rankAsGiven}, {"nu", nu, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBesselpoly(a Array, lmb Array, nu Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBesselpoly.call([]fnArray{{"a", a, rankAsGiven}, {"lmb", lmb, rankAsGiven}, {"nu", nu, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBesselpolyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBesselpolyWhere(v Value) Option { return With("where", v) }
 
 // SpecialBesselpolyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBesselpolyCasting(v string) Option { return With("casting", Str(v)) }
@@ -56413,8 +56222,8 @@ func SpecialJnjnpZerosDeviceNone() Option { return With("device", None()) }
 var fnSpecialLpmv = &function{path: "special.lpmv"}
 
 // SpecialLpmv is special.lpmv: The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). Orders and whole degrees up to 10^6; NaN beyond them, for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.
-// Its arrays: m (F32/F64); v (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialLpmvWhere, SpecialLpmvCasting, SpecialLpmvDevice.
+// Its arrays: m (F32/F64); v (F32/F64); x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLpmvCasting, SpecialLpmvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -56423,16 +56232,16 @@ var fnSpecialLpmv = &function{path: "special.lpmv"}
 //   - x: Argument in [-1, 1], broadcast with m.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The function of every broadcast element: float32 when every array argument is
 //     float32, else float64. May hold NaN.
-func SpecialLpmv(m Array, v Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLpmv.call([]fnArray{{"m", m, rankAsGiven}, {"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLpmv(m Array, v Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLpmv.call([]fnArray{{"m", m, rankAsGiven}, {"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLpmvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLpmvWhere(v Value) Option { return With("where", v) }
 
 // SpecialLpmvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLpmvCasting(v string) Option { return With("casting", Str(v)) }
@@ -56794,25 +56603,25 @@ func SpecialLogSoftmaxDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogNdtr = &function{path: "special.log_ndtr"}
 
 // SpecialLogNdtr is special.log_ndtr: The logarithm of the standard normal cumulative distribution function, element by element (scipy.special.log_ndtr): the log of the area under the standard Gaussian density from -inf to x, accurate where log(ndtr(x)) loses every digit (large positive x: log1p of minus the upper tail; large negative x: Mills' series). A complex x gives complex values, the principal logarithm of ndtr. Example: log_ndtr(6) is -9.86587646e-10.
-// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLogNdtrWhere, SpecialLogNdtrCasting, SpecialLogNdtrDevice.
+// Its arrays: x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLogNdtrCasting, SpecialLogNdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - x: Real or complex argument, an array of any rank or a number.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialLogNdtr(x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLogNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLogNdtr(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogNdtr.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLogNdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLogNdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialLogNdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLogNdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -56826,30 +56635,32 @@ func SpecialLogNdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuModcem1 = &function{path: "special.mathieu_modcem1"}
 
 // SpecialMathieuModcem1 is special.mathieu_modcem1: The even modified Mathieu function of the first kind Mc_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem1), of a whole m >= 0, q >= 0 and a real x (NaN for others). About 1e-13 relative to the size of the first and second kinds together. Example: mathieu_modcem1(0, 1e-12, log(2e6)) is near J_0(2) = 0.2238907791.
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuModcem1Out, SpecialMathieuModcem1Where, SpecialMathieuModcem1Casting, SpecialMathieuModcem1Device.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuModcem1Casting, SpecialMathieuModcem1Device.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers.
 //   - q: The parameter, not negative.
 //   - x: The argument, real (in radians).
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuModcem1(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuModcem1.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuModcem1(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuModcem1.call(arrays_, opts)
 }
-
-// SpecialMathieuModcem1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuModcem1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuModcem1OutNone sets out to None.
-func SpecialMathieuModcem1OutNone() Option { return With("out", None()) }
-
-// SpecialMathieuModcem1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuModcem1Where(v Value) Option { return With("where", v) }
 
 // SpecialMathieuModcem1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuModcem1Casting(v string) Option { return With("casting", Str(v)) }
@@ -56863,30 +56674,32 @@ func SpecialMathieuModcem1DeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuModsem1 = &function{path: "special.mathieu_modsem1"}
 
 // SpecialMathieuModsem1 is special.mathieu_modsem1: The odd modified Mathieu function of the first kind Ms_m^(1)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem1), of a whole m >= 1. As mathieu_modcem1.
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuModsem1Out, SpecialMathieuModsem1Where, SpecialMathieuModsem1Casting, SpecialMathieuModsem1Device.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuModsem1Casting, SpecialMathieuModsem1Device.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers.
 //   - q: The parameter, not negative.
 //   - x: The argument, real (in radians).
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuModsem1(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuModsem1.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuModsem1(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuModsem1.call(arrays_, opts)
 }
-
-// SpecialMathieuModsem1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuModsem1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuModsem1OutNone sets out to None.
-func SpecialMathieuModsem1OutNone() Option { return With("out", None()) }
-
-// SpecialMathieuModsem1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuModsem1Where(v Value) Option { return With("where", v) }
 
 // SpecialMathieuModsem1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuModsem1Casting(v string) Option { return With("casting", Str(v)) }
@@ -56900,30 +56713,32 @@ func SpecialMathieuModsem1DeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuModcem2 = &function{path: "special.mathieu_modcem2"}
 
 // SpecialMathieuModcem2 is special.mathieu_modcem2: The even modified Mathieu function of the second kind Mc_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modcem2). As mathieu_modcem1, which with it has the Wronskian 2 / pi.
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuModcem2Out, SpecialMathieuModcem2Where, SpecialMathieuModcem2Casting, SpecialMathieuModcem2Device.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuModcem2Casting, SpecialMathieuModcem2Device.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers.
 //   - q: The parameter, not negative.
 //   - x: The argument, real (in radians).
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuModcem2(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuModcem2.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuModcem2(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuModcem2.call(arrays_, opts)
 }
-
-// SpecialMathieuModcem2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuModcem2Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuModcem2OutNone sets out to None.
-func SpecialMathieuModcem2OutNone() Option { return With("out", None()) }
-
-// SpecialMathieuModcem2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuModcem2Where(v Value) Option { return With("where", v) }
 
 // SpecialMathieuModcem2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuModcem2Casting(v string) Option { return With("casting", Str(v)) }
@@ -56937,30 +56752,32 @@ func SpecialMathieuModcem2DeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuModsem2 = &function{path: "special.mathieu_modsem2"}
 
 // SpecialMathieuModsem2 is special.mathieu_modsem2: The odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_modsem2), of a whole m >= 1. As mathieu_modcem2.
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuModsem2Out, SpecialMathieuModsem2Where, SpecialMathieuModsem2Casting, SpecialMathieuModsem2Device.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuModsem2Casting, SpecialMathieuModsem2Device.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers.
 //   - q: The parameter, not negative.
 //   - x: The argument, real (in radians).
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuModsem2(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuModsem2.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuModsem2(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuModsem2.call(arrays_, opts)
 }
-
-// SpecialMathieuModsem2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuModsem2Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuModsem2OutNone sets out to None.
-func SpecialMathieuModsem2OutNone() Option { return With("out", None()) }
-
-// SpecialMathieuModsem2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuModsem2Where(v Value) Option { return With("where", v) }
 
 // SpecialMathieuModsem2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuModsem2Casting(v string) Option { return With("casting", Str(v)) }
@@ -56974,8 +56791,8 @@ func SpecialMathieuModsem2DeviceNone() Option { return With("device", None()) }
 var fnSpecialProRad2 = &function{path: "special.pro_rad2"}
 
 // SpecialProRad2 is special.pro_rad2: The prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2). NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. With pro_rad1 it has the Wronskian 1 / (c (x^2 - 1)).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialProRad2Out, SpecialProRad2Where, SpecialProRad2Casting, SpecialProRad2Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProRad2Casting, SpecialProRad2Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -56983,22 +56800,25 @@ var fnSpecialProRad2 = &function{path: "special.pro_rad2"}
 //   - n: The degree, whole numbers from m to 1000.
 //   - c: The spheroidal parameter.
 //   - x: Real argument.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProRad2(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProRad2.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProRad2(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProRad2.call(arrays_, opts)
 }
-
-// SpecialProRad2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProRad2Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProRad2OutNone sets out to None.
-func SpecialProRad2OutNone() Option { return With("out", None()) }
-
-// SpecialProRad2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProRad2Where(v Value) Option { return With("where", v) }
 
 // SpecialProRad2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProRad2Casting(v string) Option { return With("casting", Str(v)) }
@@ -57012,8 +56832,8 @@ func SpecialProRad2DeviceNone() Option { return With("device", None()) }
 var fnSpecialOblRad2 = &function{path: "special.obl_rad2"}
 
 // SpecialOblRad2 is special.obl_rad2: The oblate spheroidal radial function of the second kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2). As pro_rad2; with obl_rad1 it has the Wronskian 1 / (c (x^2 + 1)).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialOblRad2Out, SpecialOblRad2Where, SpecialOblRad2Casting, SpecialOblRad2Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblRad2Casting, SpecialOblRad2Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57021,22 +56841,25 @@ var fnSpecialOblRad2 = &function{path: "special.obl_rad2"}
 //   - n: The degree, whole numbers from m to 1000.
 //   - c: The spheroidal parameter.
 //   - x: Real argument, not negative.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblRad2(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblRad2.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblRad2(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblRad2.call(arrays_, opts)
 }
-
-// SpecialOblRad2Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblRad2Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblRad2OutNone sets out to None.
-func SpecialOblRad2OutNone() Option { return With("out", None()) }
-
-// SpecialOblRad2Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblRad2Where(v Value) Option { return With("where", v) }
 
 // SpecialOblRad2Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblRad2Casting(v string) Option { return With("casting", Str(v)) }
@@ -57050,8 +56873,8 @@ func SpecialOblRad2DeviceNone() Option { return With("device", None()) }
 var fnSpecialProAng1Cv = &function{path: "special.pro_ang1_cv"}
 
 // SpecialProAng1Cv is special.pro_ang1_cv: pro_ang1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialProAng1CvOut, SpecialProAng1CvWhere, SpecialProAng1CvCasting, SpecialProAng1CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProAng1CvCasting, SpecialProAng1CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57060,22 +56883,26 @@ var fnSpecialProAng1Cv = &function{path: "special.pro_ang1_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument, below 1 in size.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProAng1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProAng1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProAng1Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProAng1Cv.call(arrays_, opts)
 }
-
-// SpecialProAng1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProAng1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProAng1CvOutNone sets out to None.
-func SpecialProAng1CvOutNone() Option { return With("out", None()) }
-
-// SpecialProAng1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProAng1CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialProAng1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProAng1CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57089,8 +56916,8 @@ func SpecialProAng1CvDeviceNone() Option { return With("device", None()) }
 var fnSpecialOblAng1Cv = &function{path: "special.obl_ang1_cv"}
 
 // SpecialOblAng1Cv is special.obl_ang1_cv: obl_ang1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialOblAng1CvOut, SpecialOblAng1CvWhere, SpecialOblAng1CvCasting, SpecialOblAng1CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblAng1CvCasting, SpecialOblAng1CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57099,22 +56926,26 @@ var fnSpecialOblAng1Cv = &function{path: "special.obl_ang1_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument, below 1 in size.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblAng1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblAng1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblAng1Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblAng1Cv.call(arrays_, opts)
 }
-
-// SpecialOblAng1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblAng1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblAng1CvOutNone sets out to None.
-func SpecialOblAng1CvOutNone() Option { return With("out", None()) }
-
-// SpecialOblAng1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblAng1CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialOblAng1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblAng1CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57128,8 +56959,8 @@ func SpecialOblAng1CvDeviceNone() Option { return With("device", None()) }
 var fnSpecialProRad1Cv = &function{path: "special.pro_rad1_cv"}
 
 // SpecialProRad1Cv is special.pro_rad1_cv: pro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialProRad1CvOut, SpecialProRad1CvWhere, SpecialProRad1CvCasting, SpecialProRad1CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProRad1CvCasting, SpecialProRad1CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57138,22 +56969,26 @@ var fnSpecialProRad1Cv = &function{path: "special.pro_rad1_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument above 1.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProRad1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProRad1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProRad1Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProRad1Cv.call(arrays_, opts)
 }
-
-// SpecialProRad1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProRad1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProRad1CvOutNone sets out to None.
-func SpecialProRad1CvOutNone() Option { return With("out", None()) }
-
-// SpecialProRad1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProRad1CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialProRad1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProRad1CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57167,8 +57002,8 @@ func SpecialProRad1CvDeviceNone() Option { return With("device", None()) }
 var fnSpecialOblRad1Cv = &function{path: "special.obl_rad1_cv"}
 
 // SpecialOblRad1Cv is special.obl_rad1_cv: obl_rad1 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialOblRad1CvOut, SpecialOblRad1CvWhere, SpecialOblRad1CvCasting, SpecialOblRad1CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblRad1CvCasting, SpecialOblRad1CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57177,22 +57012,26 @@ var fnSpecialOblRad1Cv = &function{path: "special.obl_rad1_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument, not negative.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblRad1Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblRad1Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblRad1Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblRad1Cv.call(arrays_, opts)
 }
-
-// SpecialOblRad1CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblRad1CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblRad1CvOutNone sets out to None.
-func SpecialOblRad1CvOutNone() Option { return With("out", None()) }
-
-// SpecialOblRad1CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblRad1CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialOblRad1CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblRad1CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57206,8 +57045,8 @@ func SpecialOblRad1CvDeviceNone() Option { return With("device", None()) }
 var fnSpecialProRad2Cv = &function{path: "special.pro_rad2_cv"}
 
 // SpecialProRad2Cv is special.pro_rad2_cv: pro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad2_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialProRad2CvOut, SpecialProRad2CvWhere, SpecialProRad2CvCasting, SpecialProRad2CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProRad2CvCasting, SpecialProRad2CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57216,22 +57055,26 @@ var fnSpecialProRad2Cv = &function{path: "special.pro_rad2_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument above 1.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProRad2Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProRad2Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProRad2Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProRad2Cv.call(arrays_, opts)
 }
-
-// SpecialProRad2CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProRad2CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProRad2CvOutNone sets out to None.
-func SpecialProRad2CvOutNone() Option { return With("out", None()) }
-
-// SpecialProRad2CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProRad2CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialProRad2CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProRad2CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57245,8 +57088,8 @@ func SpecialProRad2CvDeviceNone() Option { return With("device", None()) }
 var fnSpecialOblRad2Cv = &function{path: "special.obl_rad2_cv"}
 
 // SpecialOblRad2Cv is special.obl_rad2_cv: obl_rad2 for a characteristic value the caller has (obl_cv(m, n, c)), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad2_cv).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64).
-// Its options: SpecialOblRad2CvOut, SpecialOblRad2CvWhere, SpecialOblRad2CvCasting, SpecialOblRad2CvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); cv (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblRad2CvCasting, SpecialOblRad2CvDevice.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -57255,22 +57098,26 @@ var fnSpecialOblRad2Cv = &function{path: "special.obl_rad2_cv"}
 //   - c: The spheroidal parameter.
 //   - cv: The characteristic value.
 //   - x: Real argument, not negative.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblRad2Cv(m Array, n Array, c Array, cv Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblRad2Cv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"cv", cv, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblRad2Cv(m Array, n Array, c Array, cv Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 7)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"cv", cv, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblRad2Cv.call(arrays_, opts)
 }
-
-// SpecialOblRad2CvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblRad2CvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblRad2CvOutNone sets out to None.
-func SpecialOblRad2CvOutNone() Option { return With("out", None()) }
-
-// SpecialOblRad2CvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblRad2CvWhere(v Value) Option { return With("where", v) }
 
 // SpecialOblRad2CvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblRad2CvCasting(v string) Option { return With("casting", Str(v)) }
@@ -57378,28 +57225,28 @@ func SpecialMathieuOddCoefDeviceNone() Option { return With("device", None()) }
 var fnSpecialModfresnelp = &function{path: "special.modfresnelp"}
 
 // SpecialModfresnelp is special.modfresnelp: The modified Fresnel integrals F+(x), the integral of exp(i t^2) from x to inf, and K+(x) = exp(-i (x^2 + pi / 4)) F+(x) / sqrt(pi), element by element, two complex arrays (scipy.special.modfresnelp). About 1e-14. Example: modfresnelp(0.0) is ((1 + 1j) sqrt(pi / 8), 0.5).
-// Its arrays: x (F32/F64).
-// Its options: SpecialModfresnelpOut, SpecialModfresnelpWhere, SpecialModfresnelpCasting, SpecialModfresnelpDevice.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialModfresnelpCasting, SpecialModfresnelpDevice.
 // It returns the function's outputs by name: f (data), k (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - f: F+, complex64 for a float32 array, else complex128.
 //   - k: K+, as f.
-func SpecialModfresnelp(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialModfresnelp.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialModfresnelp(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialModfresnelp.call(arrays_, opts)
 }
-
-// SpecialModfresnelpOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialModfresnelpOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialModfresnelpOutNone sets out to None.
-func SpecialModfresnelpOutNone() Option { return With("out", None()) }
-
-// SpecialModfresnelpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialModfresnelpWhere(v Value) Option { return With("where", v) }
 
 // SpecialModfresnelpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialModfresnelpCasting(v string) Option { return With("casting", Str(v)) }
@@ -57413,28 +57260,28 @@ func SpecialModfresnelpDeviceNone() Option { return With("device", None()) }
 var fnSpecialModfresnelm = &function{path: "special.modfresnelm"}
 
 // SpecialModfresnelm is special.modfresnelm: The modified Fresnel integrals F-(x) and K-(x), modfresnelp's with -i for i: their complex conjugates, element by element, two complex arrays (scipy.special.modfresnelm).
-// Its arrays: x (F32/F64).
-// Its options: SpecialModfresnelmOut, SpecialModfresnelmWhere, SpecialModfresnelmCasting, SpecialModfresnelmDevice.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialModfresnelmCasting, SpecialModfresnelmDevice.
 // It returns the function's outputs by name: f (data), k (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - f: F-, complex64 for a float32 array, else complex128.
 //   - k: K-, as f.
-func SpecialModfresnelm(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialModfresnelm.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialModfresnelm(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialModfresnelm.call(arrays_, opts)
 }
-
-// SpecialModfresnelmOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialModfresnelmOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialModfresnelmOutNone sets out to None.
-func SpecialModfresnelmOutNone() Option { return With("out", None()) }
-
-// SpecialModfresnelmWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialModfresnelmWhere(v Value) Option { return With("where", v) }
 
 // SpecialModfresnelmCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialModfresnelmCasting(v string) Option { return With("casting", Str(v)) }
@@ -57448,30 +57295,30 @@ func SpecialModfresnelmDeviceNone() Option { return With("device", None()) }
 var fnSpecialItairy = &function{path: "special.itairy"}
 
 // SpecialItairy is special.itairy: The integrals from 0 to x of Ai(t), Bi(t), Ai(-t) and Bi(-t), in that order, element by element, four arrays (scipy.special.itairy). About 1e-14 relative away from their zeros. At inf 1/3, inf, 2/3 and 0.
-// Its arrays: x (F32/F64).
-// Its options: SpecialItairyOut, SpecialItairyWhere, SpecialItairyCasting, SpecialItairyDevice.
+// Its arrays: x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialItairyCasting, SpecialItairyDevice.
 // It returns the function's outputs by name: Apt (data), Bpt (data), Ant (data), Bnt (data).
 //
 // Arrays:
 //   - x: Real argument, an array of any rank or a number.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - Apt: The integral of Ai(t), float32 for a float32 array, else float64.
 //   - Bpt: The integral of Bi(t), as Apt.
 //   - Ant: The integral of Ai(-t), as Apt.
 //   - Bnt: The integral of Bi(-t), as Apt.
-func SpecialItairy(x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialItairy.call([]fnArray{{"x", x, rankAsGiven}}, opts)
+func SpecialItairy(x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialItairy.call(arrays_, opts)
 }
-
-// SpecialItairyOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialItairyOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialItairyOutNone sets out to None.
-func SpecialItairyOutNone() Option { return With("out", None()) }
-
-// SpecialItairyWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialItairyWhere(v Value) Option { return With("where", v) }
 
 // SpecialItairyCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialItairyCasting(v string) Option { return With("casting", Str(v)) }
@@ -57994,8 +57841,8 @@ func SpecialDiricDeviceNone() Option { return With("device", None()) }
 var fnSpecialTklmbda = &function{path: "special.tklmbda"}
 
 // SpecialTklmbda is special.tklmbda: The cumulative distribution function of Tukey's lambda distribution, element by element over the broadcast arguments (scipy.special.tklmbda): the p with (p^lmbda - (1 - p)^lmbda) / lmbda = x; the logistic function at lmbda = 0. Example: tklmbda(0.5, 1.0) is 0.75.
-// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialTklmbdaWhere, SpecialTklmbdaCasting, SpecialTklmbdaDevice.
+// Its arrays: x (F32/F64); lmbda (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialTklmbdaCasting, SpecialTklmbdaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58003,17 +57850,17 @@ var fnSpecialTklmbda = &function{path: "special.tklmbda"}
 //   - lmbda: The shape parameter, broadcast with x.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialTklmbda(x Array, lmbda Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialTklmbda.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialTklmbda(x Array, lmbda Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialTklmbda.call([]fnArray{{"x", x, rankAsGiven}, {"lmbda", lmbda, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialTklmbdaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialTklmbdaWhere(v Value) Option { return With("where", v) }
 
 // SpecialTklmbdaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialTklmbdaCasting(v string) Option { return With("casting", Str(v)) }
@@ -58285,8 +58132,8 @@ func SpecialEllipNormalDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtrik = &function{path: "special.bdtrik"}
 
 // SpecialBdtrik is special.bdtrik: The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.
-// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBdtrikWhere, SpecialBdtrikCasting, SpecialBdtrikDevice.
+// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBdtrikCasting, SpecialBdtrikDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58295,17 +58142,17 @@ var fnSpecialBdtrik = &function{path: "special.bdtrik"}
 //   - p: The probability of a success.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBdtrik(y Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBdtrik(y Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBdtrikWhere(v Value) Option { return With("where", v) }
 
 // SpecialBdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBdtrikCasting(v string) Option { return With("casting", Str(v)) }
@@ -58319,8 +58166,8 @@ func SpecialBdtrikDeviceNone() Option { return With("device", None()) }
 var fnSpecialBdtrin = &function{path: "special.bdtrin"}
 
 // SpecialBdtrin is special.bdtrin: The number of trials n, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrin). As bdtrik.
-// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBdtrinWhere, SpecialBdtrinCasting, SpecialBdtrinDevice.
+// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBdtrinCasting, SpecialBdtrinDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58329,17 +58176,17 @@ var fnSpecialBdtrin = &function{path: "special.bdtrin"}
 //   - p: The probability of a success.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBdtrin(k Array, y Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBdtrin(k Array, y Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBdtrinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBdtrinWhere(v Value) Option { return With("where", v) }
 
 // SpecialBdtrinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBdtrinCasting(v string) Option { return With("casting", Str(v)) }
@@ -58353,8 +58200,8 @@ func SpecialBdtrinDeviceNone() Option { return With("device", None()) }
 var fnSpecialBtdtria = &function{path: "special.btdtria"}
 
 // SpecialBtdtria is special.btdtria: The a at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtria). As bdtrik. Example: btdtria(0.25, 1.0, 0.5) is 2.0.
-// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBtdtriaWhere, SpecialBtdtriaCasting, SpecialBtdtriaDevice.
+// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBtdtriaCasting, SpecialBtdtriaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58363,17 +58210,17 @@ var fnSpecialBtdtria = &function{path: "special.btdtria"}
 //   - x: The quantile, in [0, 1].
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBtdtria(p Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBtdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBtdtria(p Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBtdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBtdtriaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBtdtriaWhere(v Value) Option { return With("where", v) }
 
 // SpecialBtdtriaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBtdtriaCasting(v string) Option { return With("casting", Str(v)) }
@@ -58387,8 +58234,8 @@ func SpecialBtdtriaDeviceNone() Option { return With("device", None()) }
 var fnSpecialBtdtrib = &function{path: "special.btdtrib"}
 
 // SpecialBtdtrib is special.btdtrib: The b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.
-// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialBtdtribWhere, SpecialBtdtribCasting, SpecialBtdtribDevice.
+// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBtdtribCasting, SpecialBtdtribDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58397,17 +58244,17 @@ var fnSpecialBtdtrib = &function{path: "special.btdtrib"}
 //   - x: The quantile, in [0, 1].
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialBtdtrib(a Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBtdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBtdtrib(a Array, p Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBtdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBtdtribWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialBtdtribWhere(v Value) Option { return With("where", v) }
 
 // SpecialBtdtribCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialBtdtribCasting(v string) Option { return With("casting", Str(v)) }
@@ -58421,8 +58268,8 @@ func SpecialBtdtribDeviceNone() Option { return With("device", None()) }
 var fnSpecialFdtridfd = &function{path: "special.fdtridfd"}
 
 // SpecialFdtridfd is special.fdtridfd: The denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by element over the broadcast arguments (scipy.special.fdtridfd). As bdtrik.
-// Its arrays: dfn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialFdtridfdWhere, SpecialFdtridfdCasting, SpecialFdtridfdDevice.
+// Its arrays: dfn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialFdtridfdCasting, SpecialFdtridfdDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58431,17 +58278,17 @@ var fnSpecialFdtridfd = &function{path: "special.fdtridfd"}
 //   - x: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialFdtridfd(dfn Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialFdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialFdtridfd(dfn Array, p Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialFdtridfdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialFdtridfdWhere(v Value) Option { return With("where", v) }
 
 // SpecialFdtridfdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialFdtridfdCasting(v string) Option { return With("casting", Str(v)) }
@@ -58455,8 +58302,8 @@ func SpecialFdtridfdDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtrik = &function{path: "special.nbdtrik"}
 
 // SpecialNbdtrik is special.nbdtrik: The number of failures k, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrik). As bdtrik.
-// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNbdtrikWhere, SpecialNbdtrikCasting, SpecialNbdtrikDevice.
+// Its arrays: y (F32/F64); n (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNbdtrikCasting, SpecialNbdtrikDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58465,17 +58312,17 @@ var fnSpecialNbdtrik = &function{path: "special.nbdtrik"}
 //   - p: The probability of a success.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNbdtrik(y Array, n Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNbdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNbdtrik(y Array, n Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrik.call([]fnArray{{"y", y, rankAsGiven}, {"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNbdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNbdtrikWhere(v Value) Option { return With("where", v) }
 
 // SpecialNbdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNbdtrikCasting(v string) Option { return With("casting", Str(v)) }
@@ -58489,8 +58336,8 @@ func SpecialNbdtrikDeviceNone() Option { return With("device", None()) }
 var fnSpecialNbdtrin = &function{path: "special.nbdtrin"}
 
 // SpecialNbdtrin is special.nbdtrin: The number of successes n, a real number, at which the negative binomial distribution function nbdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.nbdtrin). As bdtrik.
-// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNbdtrinWhere, SpecialNbdtrinCasting, SpecialNbdtrinDevice.
+// Its arrays: k (F32/F64); y (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNbdtrinCasting, SpecialNbdtrinDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58499,17 +58346,17 @@ var fnSpecialNbdtrin = &function{path: "special.nbdtrin"}
 //   - p: The probability of a success.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNbdtrin(k Array, y Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNbdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNbdtrin(k Array, y Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNbdtrin.call([]fnArray{{"k", k, rankAsGiven}, {"y", y, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNbdtrinWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNbdtrinWhere(v Value) Option { return With("where", v) }
 
 // SpecialNbdtrinCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNbdtrinCasting(v string) Option { return With("casting", Str(v)) }
@@ -58523,8 +58370,8 @@ func SpecialNbdtrinDeviceNone() Option { return With("device", None()) }
 var fnSpecialStdtridf = &function{path: "special.stdtridf"}
 
 // SpecialStdtridf is special.stdtridf: The degrees of freedom at which Student's distribution function stdtr(df, t) is p, element by element over the broadcast arguments (scipy.special.stdtridf). NaN where no df gives p. As bdtrik. Example: stdtridf(0.75, 1.0) is 1.0.
-// Its arrays: p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialStdtridfWhere, SpecialStdtridfCasting, SpecialStdtridfDevice.
+// Its arrays: p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialStdtridfCasting, SpecialStdtridfDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58532,17 +58379,17 @@ var fnSpecialStdtridf = &function{path: "special.stdtridf"}
 //   - t: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialStdtridf(p Array, t Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialStdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialStdtridf(p Array, t Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialStdtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialStdtridfWhere(v Value) Option { return With("where", v) }
 
 // SpecialStdtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialStdtridfCasting(v string) Option { return With("casting", Str(v)) }
@@ -58556,8 +58403,8 @@ func SpecialStdtridfDeviceNone() Option { return With("device", None()) }
 var fnSpecialGdtrib = &function{path: "special.gdtrib"}
 
 // SpecialGdtrib is special.gdtrib: The shape b at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrib). As bdtrik.
-// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGdtribWhere, SpecialGdtribCasting, SpecialGdtribDevice.
+// Its arrays: a (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGdtribCasting, SpecialGdtribDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58566,17 +58413,17 @@ var fnSpecialGdtrib = &function{path: "special.gdtrib"}
 //   - x: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialGdtrib(a Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGdtrib(a Array, p Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtrib.call([]fnArray{{"a", a, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGdtribWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGdtribWhere(v Value) Option { return With("where", v) }
 
 // SpecialGdtribCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGdtribCasting(v string) Option { return With("casting", Str(v)) }
@@ -58590,8 +58437,8 @@ func SpecialGdtribDeviceNone() Option { return With("device", None()) }
 var fnSpecialPdtrik = &function{path: "special.pdtrik"}
 
 // SpecialPdtrik is special.pdtrik: The k, a real number, at which the Poisson distribution function pdtr(k, m) is p, element by element over the broadcast arguments (scipy.special.pdtrik); 0 where pdtr(0, m) is p or more. As bdtrik.
-// Its arrays: p (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialPdtrikWhere, SpecialPdtrikCasting, SpecialPdtrikDevice.
+// Its arrays: p (F32/F64); m (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialPdtrikCasting, SpecialPdtrikDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58599,17 +58446,17 @@ var fnSpecialPdtrik = &function{path: "special.pdtrik"}
 //   - m: The mean, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialPdtrik(p Array, m Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPdtrik.call([]fnArray{{"p", p, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialPdtrik(p Array, m Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialPdtrik.call([]fnArray{{"p", p, rankAsGiven}, {"m", m, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialPdtrikWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPdtrikWhere(v Value) Option { return With("where", v) }
 
 // SpecialPdtrikCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPdtrikCasting(v string) Option { return With("casting", Str(v)) }
@@ -58623,8 +58470,8 @@ func SpecialPdtrikDeviceNone() Option { return With("device", None()) }
 var fnSpecialChdtriv = &function{path: "special.chdtriv"}
 
 // SpecialChdtriv is special.chdtriv: The degrees of freedom at which the chi-square distribution function chdtr(v, x) is p, element by element over the broadcast arguments (scipy.special.chdtriv). As bdtrik.
-// Its arrays: p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialChdtrivWhere, SpecialChdtrivCasting, SpecialChdtrivDevice.
+// Its arrays: p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChdtrivCasting, SpecialChdtrivDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58632,17 +58479,17 @@ var fnSpecialChdtriv = &function{path: "special.chdtriv"}
 //   - x: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialChdtriv(p Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChdtriv.call([]fnArray{{"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChdtriv(p Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChdtriv.call([]fnArray{{"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChdtrivWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialChdtrivWhere(v Value) Option { return With("where", v) }
 
 // SpecialChdtrivCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialChdtrivCasting(v string) Option { return With("casting", Str(v)) }
@@ -58656,8 +58503,8 @@ func SpecialChdtrivDeviceNone() Option { return With("device", None()) }
 var fnSpecialChndtr = &function{path: "special.chndtr"}
 
 // SpecialChndtr is special.chndtr: The distribution function of the noncentral chi-square distribution, element by element over the broadcast arguments (scipy.special.chndtr); the body of stats.ncx2.cdf.
-// Its arrays: x (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialChndtrWhere, SpecialChndtrCasting, SpecialChndtrDevice.
+// Its arrays: x (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChndtrCasting, SpecialChndtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58666,17 +58513,17 @@ var fnSpecialChndtr = &function{path: "special.chndtr"}
 //   - nc: The noncentrality, not negative.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialChndtr(x Array, df Array, nc Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChndtr.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChndtr(x Array, df Array, nc Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtr.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChndtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialChndtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialChndtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialChndtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -58690,8 +58537,8 @@ func SpecialChndtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialChndtrix = &function{path: "special.chndtrix"}
 
 // SpecialChndtrix is special.chndtrix: The x at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrix). As bdtrik.
-// Its arrays: p (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialChndtrixWhere, SpecialChndtrixCasting, SpecialChndtrixDevice.
+// Its arrays: p (F32/F64); df (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChndtrixCasting, SpecialChndtrixDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58700,17 +58547,17 @@ var fnSpecialChndtrix = &function{path: "special.chndtrix"}
 //   - nc: The noncentrality, not negative.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialChndtrix(p Array, df Array, nc Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChndtrix.call([]fnArray{{"p", p, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChndtrix(p Array, df Array, nc Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtrix.call([]fnArray{{"p", p, rankAsGiven}, {"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChndtrixWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialChndtrixWhere(v Value) Option { return With("where", v) }
 
 // SpecialChndtrixCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialChndtrixCasting(v string) Option { return With("casting", Str(v)) }
@@ -58724,8 +58571,8 @@ func SpecialChndtrixDeviceNone() Option { return With("device", None()) }
 var fnSpecialChndtridf = &function{path: "special.chndtridf"}
 
 // SpecialChndtridf is special.chndtridf: The degrees of freedom at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtridf). As bdtrik.
-// Its arrays: x (F32/F64); p (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialChndtridfWhere, SpecialChndtridfCasting, SpecialChndtridfDevice.
+// Its arrays: x (F32/F64); p (F32/F64); nc (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChndtridfCasting, SpecialChndtridfDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58734,17 +58581,17 @@ var fnSpecialChndtridf = &function{path: "special.chndtridf"}
 //   - nc: The noncentrality, not negative.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialChndtridf(x Array, p Array, nc Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChndtridf.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChndtridf(x Array, p Array, nc Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtridf.call([]fnArray{{"x", x, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChndtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialChndtridfWhere(v Value) Option { return With("where", v) }
 
 // SpecialChndtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialChndtridfCasting(v string) Option { return With("casting", Str(v)) }
@@ -58758,8 +58605,8 @@ func SpecialChndtridfDeviceNone() Option { return With("device", None()) }
 var fnSpecialChndtrinc = &function{path: "special.chndtrinc"}
 
 // SpecialChndtrinc is special.chndtrinc: The noncentrality at which chndtr(x, df, nc) is p, element by element over the broadcast arguments (scipy.special.chndtrinc). As bdtrik.
-// Its arrays: x (F32/F64); df (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialChndtrincWhere, SpecialChndtrincCasting, SpecialChndtrincDevice.
+// Its arrays: x (F32/F64); df (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChndtrincCasting, SpecialChndtrincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58768,17 +58615,17 @@ var fnSpecialChndtrinc = &function{path: "special.chndtrinc"}
 //   - p: The probability.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialChndtrinc(x Array, df Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChndtrinc.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChndtrinc(x Array, df Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChndtrinc.call([]fnArray{{"x", x, rankAsGiven}, {"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChndtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialChndtrincWhere(v Value) Option { return With("where", v) }
 
 // SpecialChndtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialChndtrincCasting(v string) Option { return With("casting", Str(v)) }
@@ -58792,8 +58639,8 @@ func SpecialChndtrincDeviceNone() Option { return With("device", None()) }
 var fnSpecialNctdtr = &function{path: "special.nctdtr"}
 
 // SpecialNctdtr is special.nctdtr: The distribution function of the noncentral t distribution, element by element over the broadcast arguments (scipy.special.nctdtr); the body of stats.nct.cdf.
-// Its arrays: df (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNctdtrWhere, SpecialNctdtrCasting, SpecialNctdtrDevice.
+// Its arrays: df (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNctdtrCasting, SpecialNctdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58802,17 +58649,17 @@ var fnSpecialNctdtr = &function{path: "special.nctdtr"}
 //   - t: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNctdtr(df Array, nc Array, t Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNctdtr.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNctdtr(df Array, nc Array, t Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtr.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNctdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNctdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialNctdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNctdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -58826,8 +58673,8 @@ func SpecialNctdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNctdtrit = &function{path: "special.nctdtrit"}
 
 // SpecialNctdtrit is special.nctdtrit: The t at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrit). As bdtrik.
-// Its arrays: df (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNctdtritWhere, SpecialNctdtritCasting, SpecialNctdtritDevice.
+// Its arrays: df (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNctdtritCasting, SpecialNctdtritDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58836,17 +58683,17 @@ var fnSpecialNctdtrit = &function{path: "special.nctdtrit"}
 //   - p: The probability.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNctdtrit(df Array, nc Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNctdtrit.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNctdtrit(df Array, nc Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtrit.call([]fnArray{{"df", df, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNctdtritWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNctdtritWhere(v Value) Option { return With("where", v) }
 
 // SpecialNctdtritCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNctdtritCasting(v string) Option { return With("casting", Str(v)) }
@@ -58860,8 +58707,8 @@ func SpecialNctdtritDeviceNone() Option { return With("device", None()) }
 var fnSpecialNctdtridf = &function{path: "special.nctdtridf"}
 
 // SpecialNctdtridf is special.nctdtridf: The degrees of freedom at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtridf). As bdtrik.
-// Its arrays: p (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNctdtridfWhere, SpecialNctdtridfCasting, SpecialNctdtridfDevice.
+// Its arrays: p (F32/F64); nc (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNctdtridfCasting, SpecialNctdtridfDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58870,17 +58717,17 @@ var fnSpecialNctdtridf = &function{path: "special.nctdtridf"}
 //   - t: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNctdtridf(p Array, nc Array, t Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNctdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNctdtridf(p Array, nc Array, t Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtridf.call([]fnArray{{"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNctdtridfWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNctdtridfWhere(v Value) Option { return With("where", v) }
 
 // SpecialNctdtridfCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNctdtridfCasting(v string) Option { return With("casting", Str(v)) }
@@ -58894,8 +58741,8 @@ func SpecialNctdtridfDeviceNone() Option { return With("device", None()) }
 var fnSpecialNctdtrinc = &function{path: "special.nctdtrinc"}
 
 // SpecialNctdtrinc is special.nctdtrinc: The noncentrality at which nctdtr(df, nc, t) is p, element by element over the broadcast arguments (scipy.special.nctdtrinc). As bdtrik.
-// Its arrays: df (F32/F64); p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNctdtrincWhere, SpecialNctdtrincCasting, SpecialNctdtrincDevice.
+// Its arrays: df (F32/F64); p (F32/F64); t (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNctdtrincCasting, SpecialNctdtrincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58904,17 +58751,17 @@ var fnSpecialNctdtrinc = &function{path: "special.nctdtrinc"}
 //   - t: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNctdtrinc(df Array, p Array, t Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNctdtrinc.call([]fnArray{{"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNctdtrinc(df Array, p Array, t Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNctdtrinc.call([]fnArray{{"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNctdtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNctdtrincWhere(v Value) Option { return With("where", v) }
 
 // SpecialNctdtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNctdtrincCasting(v string) Option { return With("casting", Str(v)) }
@@ -58928,8 +58775,8 @@ func SpecialNctdtrincDeviceNone() Option { return With("device", None()) }
 var fnSpecialNcfdtr = &function{path: "special.ncfdtr"}
 
 // SpecialNcfdtr is special.ncfdtr: The distribution function of the noncentral F distribution, element by element over the broadcast arguments (scipy.special.ncfdtr); the body of stats.ncf.cdf.
-// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNcfdtrWhere, SpecialNcfdtrCasting, SpecialNcfdtrDevice.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNcfdtrCasting, SpecialNcfdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58939,17 +58786,17 @@ var fnSpecialNcfdtr = &function{path: "special.ncfdtr"}
 //   - f: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNcfdtr(dfn Array, dfd Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNcfdtr.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNcfdtr(dfn Array, dfd Array, nc Array, f Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtr.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNcfdtrWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNcfdtrWhere(v Value) Option { return With("where", v) }
 
 // SpecialNcfdtrCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNcfdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -58963,8 +58810,8 @@ func SpecialNcfdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialNcfdtri = &function{path: "special.ncfdtri"}
 
 // SpecialNcfdtri is special.ncfdtri: The f at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtri). As bdtrik.
-// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNcfdtriWhere, SpecialNcfdtriCasting, SpecialNcfdtriDevice.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); nc (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNcfdtriCasting, SpecialNcfdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -58974,17 +58821,17 @@ var fnSpecialNcfdtri = &function{path: "special.ncfdtri"}
 //   - p: The probability.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNcfdtri(dfn Array, dfd Array, nc Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNcfdtri.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNcfdtri(dfn Array, dfd Array, nc Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtri.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNcfdtriWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNcfdtriWhere(v Value) Option { return With("where", v) }
 
 // SpecialNcfdtriCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNcfdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -58998,8 +58845,8 @@ func SpecialNcfdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialNcfdtridfn = &function{path: "special.ncfdtridfn"}
 
 // SpecialNcfdtridfn is special.ncfdtridfn: The numerator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfn). As bdtrik.
-// Its arrays: p (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNcfdtridfnWhere, SpecialNcfdtridfnCasting, SpecialNcfdtridfnDevice.
+// Its arrays: p (F32/F64); dfd (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNcfdtridfnCasting, SpecialNcfdtridfnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59009,17 +58856,17 @@ var fnSpecialNcfdtridfn = &function{path: "special.ncfdtridfn"}
 //   - f: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNcfdtridfn(p Array, dfd Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNcfdtridfn.call([]fnArray{{"p", p, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNcfdtridfn(p Array, dfd Array, nc Array, f Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtridfn.call([]fnArray{{"p", p, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNcfdtridfnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNcfdtridfnWhere(v Value) Option { return With("where", v) }
 
 // SpecialNcfdtridfnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNcfdtridfnCasting(v string) Option { return With("casting", Str(v)) }
@@ -59033,8 +58880,8 @@ func SpecialNcfdtridfnDeviceNone() Option { return With("device", None()) }
 var fnSpecialNcfdtridfd = &function{path: "special.ncfdtridfd"}
 
 // SpecialNcfdtridfd is special.ncfdtridfd: The denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtridfd). As bdtrik.
-// Its arrays: dfn (F32/F64); p (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNcfdtridfdWhere, SpecialNcfdtridfdCasting, SpecialNcfdtridfdDevice.
+// Its arrays: dfn (F32/F64); p (F32/F64); nc (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNcfdtridfdCasting, SpecialNcfdtridfdDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59044,17 +58891,17 @@ var fnSpecialNcfdtridfd = &function{path: "special.ncfdtridfd"}
 //   - f: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNcfdtridfd(dfn Array, p Array, nc Array, f Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNcfdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNcfdtridfd(dfn Array, p Array, nc Array, f Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtridfd.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"p", p, rankAsGiven}, {"nc", nc, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNcfdtridfdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNcfdtridfdWhere(v Value) Option { return With("where", v) }
 
 // SpecialNcfdtridfdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNcfdtridfdCasting(v string) Option { return With("casting", Str(v)) }
@@ -59068,8 +58915,8 @@ func SpecialNcfdtridfdDeviceNone() Option { return With("device", None()) }
 var fnSpecialNcfdtrinc = &function{path: "special.ncfdtrinc"}
 
 // SpecialNcfdtrinc is special.ncfdtrinc: The noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments (scipy.special.ncfdtrinc). As bdtrik.
-// Its arrays: dfn (F32/F64); dfd (F32/F64); p (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNcfdtrincWhere, SpecialNcfdtrincCasting, SpecialNcfdtrincDevice.
+// Its arrays: dfn (F32/F64); dfd (F32/F64); p (F32/F64); f (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNcfdtrincCasting, SpecialNcfdtrincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59079,17 +58926,17 @@ var fnSpecialNcfdtrinc = &function{path: "special.ncfdtrinc"}
 //   - f: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNcfdtrinc(dfn Array, dfd Array, p Array, f Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNcfdtrinc.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"p", p, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNcfdtrinc(dfn Array, dfd Array, p Array, f Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNcfdtrinc.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"p", p, rankAsGiven}, {"f", f, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNcfdtrincWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNcfdtrincWhere(v Value) Option { return With("where", v) }
 
 // SpecialNcfdtrincCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNcfdtrincCasting(v string) Option { return With("casting", Str(v)) }
@@ -59103,8 +58950,8 @@ func SpecialNcfdtrincDeviceNone() Option { return With("device", None()) }
 var fnSpecialNrdtrimn = &function{path: "special.nrdtrimn"}
 
 // SpecialNrdtrimn is special.nrdtrimn: The mean of the normal distribution of standard deviation std whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrimn): x - std ndtri(p). Example: nrdtrimn(0.5, 2.0, 3.0) is 3.0.
-// Its arrays: p (F32/F64); std (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNrdtrimnWhere, SpecialNrdtrimnCasting, SpecialNrdtrimnDevice.
+// Its arrays: p (F32/F64); std (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNrdtrimnCasting, SpecialNrdtrimnDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59113,17 +58960,17 @@ var fnSpecialNrdtrimn = &function{path: "special.nrdtrimn"}
 //   - x: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNrdtrimn(p Array, std Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNrdtrimn.call([]fnArray{{"p", p, rankAsGiven}, {"std", std, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNrdtrimn(p Array, std Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNrdtrimn.call([]fnArray{{"p", p, rankAsGiven}, {"std", std, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNrdtrimnWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNrdtrimnWhere(v Value) Option { return With("where", v) }
 
 // SpecialNrdtrimnCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNrdtrimnCasting(v string) Option { return With("casting", Str(v)) }
@@ -59137,8 +58984,8 @@ func SpecialNrdtrimnDeviceNone() Option { return With("device", None()) }
 var fnSpecialNrdtrisd = &function{path: "special.nrdtrisd"}
 
 // SpecialNrdtrisd is special.nrdtrisd: The standard deviation of the normal distribution of mean mn whose distribution function at x is p, element by element over the broadcast arguments (scipy.special.nrdtrisd): (x - mn) / ndtri(p).
-// Its arrays: mn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNrdtrisdWhere, SpecialNrdtrisdCasting, SpecialNrdtrisdDevice.
+// Its arrays: mn (F32/F64); p (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNrdtrisdCasting, SpecialNrdtrisdDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59147,17 +58994,17 @@ var fnSpecialNrdtrisd = &function{path: "special.nrdtrisd"}
 //   - x: The quantile.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNrdtrisd(mn Array, p Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNrdtrisd.call([]fnArray{{"mn", mn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNrdtrisd(mn Array, p Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNrdtrisd.call([]fnArray{{"mn", mn, rankAsGiven}, {"p", p, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNrdtrisdWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNrdtrisdWhere(v Value) Option { return With("where", v) }
 
 // SpecialNrdtrisdCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNrdtrisdCasting(v string) Option { return With("casting", Str(v)) }
@@ -59171,25 +59018,25 @@ func SpecialNrdtrisdDeviceNone() Option { return With("device", None()) }
 var fnSpecialNdtriExp = &function{path: "special.ndtri_exp"}
 
 // SpecialNdtriExp is special.ndtri_exp: The x at which log_ndtr(x) is y, element by element (scipy.special.ndtri_exp): ndtri(exp(y)) where exp(y) is too small or too near 1 for a float. inf at 0, -inf at -inf, NaN above 0. About 1e-15 relative.
-// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialNdtriExpWhere, SpecialNdtriExpCasting, SpecialNdtriExpDevice.
+// Its arrays: y (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialNdtriExpCasting, SpecialNdtriExpDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - y: The logarithm of a probability, at most 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialNdtriExp(y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialNdtriExp.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialNdtriExp(y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialNdtriExp.call([]fnArray{{"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialNdtriExpWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialNdtriExpWhere(v Value) Option { return With("where", v) }
 
 // SpecialNdtriExpCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialNdtriExpCasting(v string) Option { return With("casting", Str(v)) }
@@ -59203,8 +59050,8 @@ func SpecialNdtriExpDeviceNone() Option { return With("device", None()) }
 var fnSpecialGdtria = &function{path: "special.gdtria"}
 
 // SpecialGdtria is special.gdtria: The rate a at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtria): gammaincinv(b, p) / x.
-// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGdtriaWhere, SpecialGdtriaCasting, SpecialGdtriaDevice.
+// Its arrays: p (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGdtriaCasting, SpecialGdtriaDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59213,17 +59060,17 @@ var fnSpecialGdtria = &function{path: "special.gdtria"}
 //   - x: The quantile, above 0.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialGdtria(p Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGdtria(p Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtria.call([]fnArray{{"p", p, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGdtriaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGdtriaWhere(v Value) Option { return With("where", v) }
 
 // SpecialGdtriaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGdtriaCasting(v string) Option { return With("casting", Str(v)) }
@@ -59237,8 +59084,8 @@ func SpecialGdtriaDeviceNone() Option { return With("device", None()) }
 var fnSpecialGdtrix = &function{path: "special.gdtrix"}
 
 // SpecialGdtrix is special.gdtrix: The x at which the gamma distribution function gdtr(a, b, x) is p, element by element over the broadcast arguments (scipy.special.gdtrix): gammaincinv(b, p) / a.
-// Its arrays: a (F32/F64); b (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialGdtrixWhere, SpecialGdtrixCasting, SpecialGdtrixDevice.
+// Its arrays: a (F32/F64); b (F32/F64); p (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGdtrixCasting, SpecialGdtrixDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59247,17 +59094,17 @@ var fnSpecialGdtrix = &function{path: "special.gdtrix"}
 //   - p: The probability.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialGdtrix(a Array, b Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGdtrix.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGdtrix(a Array, b Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtrix.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGdtrixWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialGdtrixWhere(v Value) Option { return With("where", v) }
 
 // SpecialGdtrixCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialGdtrixCasting(v string) Option { return With("casting", Str(v)) }
@@ -59271,8 +59118,8 @@ func SpecialGdtrixDeviceNone() Option { return With("device", None()) }
 var fnSpecialWrightBessel = &function{path: "special.wright_bessel"}
 
 // SpecialWrightBessel is special.wright_bessel: Wright's generalized Bessel function, the sum of x^k / (k! Gamma(a k + b)), of a, b, x >= 0 (NaN for others), element by element over the broadcast arguments (scipy.special.wright_bessel). About 1e-14 relative, growing with the size of its logarithm. Example: wright_bessel(1.0, 1.0, 1.0) is I_0(2) = 2.2795853023.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialWrightBesselWhere, SpecialWrightBesselCasting, SpecialWrightBesselDevice.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialWrightBesselCasting, SpecialWrightBesselDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59281,17 +59128,17 @@ var fnSpecialWrightBessel = &function{path: "special.wright_bessel"}
 //   - x: Not negative, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialWrightBessel(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialWrightBessel(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialWrightBesselWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialWrightBesselWhere(v Value) Option { return With("where", v) }
 
 // SpecialWrightBesselCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialWrightBesselCasting(v string) Option { return With("casting", Str(v)) }
@@ -59305,8 +59152,8 @@ func SpecialWrightBesselDeviceNone() Option { return With("device", None()) }
 var fnSpecialLogWrightBessel = &function{path: "special.log_wright_bessel"}
 
 // SpecialLogWrightBessel is special.log_wright_bessel: The logarithm of wright_bessel(a, b, x), element by element over the broadcast arguments (scipy.special.log_wright_bessel), finite where the function itself overflows.
-// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialLogWrightBesselWhere, SpecialLogWrightBesselCasting, SpecialLogWrightBesselDevice.
+// Its arrays: a (F32/F64); b (F32/F64); x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialLogWrightBesselCasting, SpecialLogWrightBesselDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59315,17 +59162,17 @@ var fnSpecialLogWrightBessel = &function{path: "special.log_wright_bessel"}
 //   - x: Not negative, broadcast with a.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity
 //     where the function does.
-func SpecialLogWrightBessel(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialLogWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialLogWrightBessel(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialLogWrightBessel.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialLogWrightBesselWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialLogWrightBesselWhere(v Value) Option { return With("where", v) }
 
 // SpecialLogWrightBesselCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialLogWrightBesselCasting(v string) Option { return With("casting", Str(v)) }
@@ -59339,8 +59186,8 @@ func SpecialLogWrightBesselDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalLegendre = &function{path: "special.eval_legendre"}
 
 // SpecialEvalLegendre is special.eval_legendre: The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalLegendreWhere, SpecialEvalLegendreCasting, SpecialEvalLegendreDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalLegendreCasting, SpecialEvalLegendreDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59350,16 +59197,16 @@ var fnSpecialEvalLegendre = &function{path: "special.eval_legendre"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalLegendre(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalLegendreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalLegendreWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalLegendreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalLegendreCasting(v string) Option { return With("casting", Str(v)) }
@@ -59373,8 +59220,8 @@ func SpecialEvalLegendreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShLegendre = &function{path: "special.eval_sh_legendre"}
 
 // SpecialEvalShLegendre is special.eval_sh_legendre: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1], element by element over the broadcast arguments (scipy.special.eval_sh_legendre). As eval_legendre. Example: eval_sh_legendre(3, 0.75) is -0.4375.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalShLegendreWhere, SpecialEvalShLegendreCasting, SpecialEvalShLegendreDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalShLegendreCasting, SpecialEvalShLegendreDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59384,16 +59231,16 @@ var fnSpecialEvalShLegendre = &function{path: "special.eval_sh_legendre"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalShLegendre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalShLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalShLegendre(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShLegendre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalShLegendreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalShLegendreWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalShLegendreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalShLegendreCasting(v string) Option { return With("casting", Str(v)) }
@@ -59407,8 +59254,8 @@ func SpecialEvalShLegendreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyt = &function{path: "special.eval_chebyt"}
 
 // SpecialEvalChebyt is special.eval_chebyt: The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalChebytWhere, SpecialEvalChebytCasting, SpecialEvalChebytDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalChebytCasting, SpecialEvalChebytDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59418,16 +59265,16 @@ var fnSpecialEvalChebyt = &function{path: "special.eval_chebyt"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalChebyt(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalChebytWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalChebytWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalChebytCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalChebytCasting(v string) Option { return With("casting", Str(v)) }
@@ -59441,8 +59288,8 @@ func SpecialEvalChebytDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyc = &function{path: "special.eval_chebyc"}
 
 // SpecialEvalChebyc is special.eval_chebyc: The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebyc). As eval_chebyt. Example: eval_chebyc(3, 1.0) is -2.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalChebycWhere, SpecialEvalChebycCasting, SpecialEvalChebycDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalChebycCasting, SpecialEvalChebycDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59452,16 +59299,16 @@ var fnSpecialEvalChebyc = &function{path: "special.eval_chebyc"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalChebyc(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalChebyc.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalChebyc(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyc.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalChebycWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalChebycWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalChebycCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalChebycCasting(v string) Option { return With("casting", Str(v)) }
@@ -59475,8 +59322,8 @@ func SpecialEvalChebycDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShChebyt = &function{path: "special.eval_sh_chebyt"}
 
 // SpecialEvalShChebyt is special.eval_sh_chebyt: The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyt). As eval_chebyt. Example: eval_sh_chebyt(3, 0.75) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalShChebytWhere, SpecialEvalShChebytCasting, SpecialEvalShChebytDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalShChebytCasting, SpecialEvalShChebytDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59486,16 +59333,16 @@ var fnSpecialEvalShChebyt = &function{path: "special.eval_sh_chebyt"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalShChebyt(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalShChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalShChebyt(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShChebyt.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalShChebytWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalShChebytWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalShChebytCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalShChebytCasting(v string) Option { return With("casting", Str(v)) }
@@ -59509,8 +59356,8 @@ func SpecialEvalShChebytDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebyu = &function{path: "special.eval_chebyu"}
 
 // SpecialEvalChebyu is special.eval_chebyu: The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalChebyuWhere, SpecialEvalChebyuCasting, SpecialEvalChebyuDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalChebyuCasting, SpecialEvalChebyuDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59520,16 +59367,16 @@ var fnSpecialEvalChebyu = &function{path: "special.eval_chebyu"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalChebyu(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalChebyuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalChebyuWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalChebyuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalChebyuCasting(v string) Option { return With("casting", Str(v)) }
@@ -59543,8 +59390,8 @@ func SpecialEvalChebyuDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalChebys = &function{path: "special.eval_chebys"}
 
 // SpecialEvalChebys is special.eval_chebys: The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the broadcast arguments (scipy.special.eval_chebys). As eval_chebyu. Example: eval_chebys(3, 1.0) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalChebysWhere, SpecialEvalChebysCasting, SpecialEvalChebysDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalChebysCasting, SpecialEvalChebysDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59554,16 +59401,16 @@ var fnSpecialEvalChebys = &function{path: "special.eval_chebys"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalChebys(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalChebys.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalChebys(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalChebys.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalChebysWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalChebysWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalChebysCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalChebysCasting(v string) Option { return With("casting", Str(v)) }
@@ -59577,8 +59424,8 @@ func SpecialEvalChebysDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShChebyu = &function{path: "special.eval_sh_chebyu"}
 
 // SpecialEvalShChebyu is special.eval_sh_chebyu: The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), element by element over the broadcast arguments (scipy.special.eval_sh_chebyu). As eval_chebyu. Example: eval_sh_chebyu(3, 0.75) is -1.0.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalShChebyuWhere, SpecialEvalShChebyuCasting, SpecialEvalShChebyuDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalShChebyuCasting, SpecialEvalShChebyuDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59588,16 +59435,16 @@ var fnSpecialEvalShChebyu = &function{path: "special.eval_sh_chebyu"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalShChebyu(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalShChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalShChebyu(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShChebyu.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalShChebyuWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalShChebyuWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalShChebyuCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalShChebyuCasting(v string) Option { return With("casting", Str(v)) }
@@ -59611,8 +59458,8 @@ func SpecialEvalShChebyuDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalJacobi = &function{path: "special.eval_jacobi"}
 
 // SpecialEvalJacobi is special.eval_jacobi: The Jacobi polynomial of the parameters alpha and beta and degree n, element by element over the broadcast arguments (scipy.special.eval_jacobi); 0 for a whole n < 0. For a fractional n its hypergeometric form binom(n + alpha, n) 2F1(-n, n + alpha + beta + 1; alpha + 1; (1 - x) / 2). NaN for a whole degree above 10^6. Example: eval_jacobi(2, 1.0, 1.0, 0.5) is 0.1875.
-// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalJacobiWhere, SpecialEvalJacobiCasting, SpecialEvalJacobiDevice.
+// Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalJacobiCasting, SpecialEvalJacobiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59624,16 +59471,16 @@ var fnSpecialEvalJacobi = &function{path: "special.eval_jacobi"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalJacobi(n Array, alpha Array, beta Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"beta", beta, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalJacobi(n Array, alpha Array, beta Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"beta", beta, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalJacobiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalJacobiWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalJacobiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalJacobiCasting(v string) Option { return With("casting", Str(v)) }
@@ -59647,8 +59494,8 @@ func SpecialEvalJacobiDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalShJacobi = &function{path: "special.eval_sh_jacobi"}
 
 // SpecialEvalShJacobi is special.eval_sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x), the Jacobi polynomial of the parameters p - q and q - 1 at 2 x - 1 over binom(2 n + p - 1, n), whose leading coefficient is 1, element by element over the broadcast arguments (scipy.special.eval_sh_jacobi). As eval_jacobi. Example: eval_sh_jacobi(1, 3.0, 2.0, 0.75) is 0.75 - 2/4 = 0.25.
-// Its arrays: n (F32/F64); p (F32/F64); q (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalShJacobiWhere, SpecialEvalShJacobiCasting, SpecialEvalShJacobiDevice.
+// Its arrays: n (F32/F64); p (F32/F64); q (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalShJacobiCasting, SpecialEvalShJacobiDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59660,16 +59507,16 @@ var fnSpecialEvalShJacobi = &function{path: "special.eval_sh_jacobi"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalShJacobi(n Array, p Array, q Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalShJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalShJacobi(n Array, p Array, q Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalShJacobi.call([]fnArray{{"n", n, rankAsGiven}, {"p", p, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalShJacobiWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalShJacobiWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalShJacobiCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalShJacobiCasting(v string) Option { return With("casting", Str(v)) }
@@ -59683,8 +59530,8 @@ func SpecialEvalShJacobiDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalGegenbauer = &function{path: "special.eval_gegenbauer"}
 
 // SpecialEvalGegenbauer is special.eval_gegenbauer: The Gegenbauer (ultraspherical) polynomial of the parameter alpha and degree n, element by element over the broadcast arguments (scipy.special.eval_gegenbauer); 0 for a whole n < 0, and for n > 0 at alpha = 0. For a fractional n its hypergeometric form. NaN for a whole degree above 10^6. Example: eval_gegenbauer(2, 2.0, 0.5) is 1.0.
-// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalGegenbauerWhere, SpecialEvalGegenbauerCasting, SpecialEvalGegenbauerDevice.
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalGegenbauerCasting, SpecialEvalGegenbauerDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59695,16 +59542,16 @@ var fnSpecialEvalGegenbauer = &function{path: "special.eval_gegenbauer"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalGegenbauer(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalGegenbauer.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalGegenbauer(n Array, alpha Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalGegenbauer.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalGegenbauerWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalGegenbauerWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalGegenbauerCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalGegenbauerCasting(v string) Option { return With("casting", Str(v)) }
@@ -59718,8 +59565,8 @@ func SpecialEvalGegenbauerDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalLaguerre = &function{path: "special.eval_laguerre"}
 
 // SpecialEvalLaguerre is special.eval_laguerre: The Laguerre polynomial L_n(x), element by element over the broadcast arguments (scipy.special.eval_laguerre); 0 for a whole n < 0, and for a fractional n the function 1F1(-n; 1; x). NaN for a whole degree above 10^6. Example: eval_laguerre(2, 1.0) is -0.5.
-// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalLaguerreWhere, SpecialEvalLaguerreCasting, SpecialEvalLaguerreDevice.
+// Its arrays: n (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalLaguerreCasting, SpecialEvalLaguerreDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59729,16 +59576,16 @@ var fnSpecialEvalLaguerre = &function{path: "special.eval_laguerre"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalLaguerre(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalLaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalLaguerre(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalLaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalLaguerreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalLaguerreWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalLaguerreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalLaguerreCasting(v string) Option { return With("casting", Str(v)) }
@@ -59752,8 +59599,8 @@ func SpecialEvalLaguerreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalGenlaguerre = &function{path: "special.eval_genlaguerre"}
 
 // SpecialEvalGenlaguerre is special.eval_genlaguerre: The generalized Laguerre polynomial of the parameter alpha > -1 and degree n, element by element over the broadcast arguments (scipy.special.eval_genlaguerre); 0 for a whole n < 0, and for a fractional n binom(n + alpha, n) 1F1(-n; alpha + 1; x). NaN for alpha <= -1 and for a whole degree above 10^6. Example: eval_genlaguerre(2, 1.0, 1.0) is 0.5.
-// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given).
-// Its options: SpecialEvalGenlaguerreWhere, SpecialEvalGenlaguerreCasting, SpecialEvalGenlaguerreDevice.
+// Its arrays: n (F32/F64); alpha (F32/F64); x (F32/F64/C64/C128); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalGenlaguerreCasting, SpecialEvalGenlaguerreDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59764,16 +59611,16 @@ var fnSpecialEvalGenlaguerre = &function{path: "special.eval_genlaguerre"}
 //     a real one), broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalGenlaguerre(n Array, alpha Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalGenlaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalGenlaguerre(n Array, alpha Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalGenlaguerre.call([]fnArray{{"n", n, rankAsGiven}, {"alpha", alpha, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalGenlaguerreWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalGenlaguerreWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalGenlaguerreCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalGenlaguerreCasting(v string) Option { return With("casting", Str(v)) }
@@ -59787,8 +59634,8 @@ func SpecialEvalGenlaguerreDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalHermite = &function{path: "special.eval_hermite"}
 
 // SpecialEvalHermite is special.eval_hermite: The physicist's Hermite polynomial H_n(x), orthogonal with the weight exp(-x^2), element by element over the broadcast arguments (scipy.special.eval_hermite); 0 for a whole n < 0, NaN for a fractional one and for a degree above 10^6. Exact while the values are whole numbers below 2^53. Example: eval_hermite(3, 0.5) is -5.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialEvalHermiteWhere, SpecialEvalHermiteCasting, SpecialEvalHermiteDevice.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalHermiteCasting, SpecialEvalHermiteDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59797,16 +59644,16 @@ var fnSpecialEvalHermite = &function{path: "special.eval_hermite"}
 //   - x: Real argument, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalHermite(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalHermite.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalHermite(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalHermite.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalHermiteWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalHermiteWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalHermiteCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalHermiteCasting(v string) Option { return With("casting", Str(v)) }
@@ -59820,8 +59667,8 @@ func SpecialEvalHermiteDeviceNone() Option { return With("device", None()) }
 var fnSpecialEvalHermitenorm = &function{path: "special.eval_hermitenorm"}
 
 // SpecialEvalHermitenorm is special.eval_hermitenorm: The probabilist's Hermite polynomial He_n(x), orthogonal with the weight exp(-x^2 / 2), element by element over the broadcast arguments (scipy.special.eval_hermitenorm). As eval_hermite. Example: eval_hermitenorm(3, 2.0) is 2.0.
-// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialEvalHermitenormWhere, SpecialEvalHermitenormCasting, SpecialEvalHermitenormDevice.
+// Its arrays: n (F32/F64); x (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialEvalHermitenormCasting, SpecialEvalHermitenormDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -59830,16 +59677,16 @@ var fnSpecialEvalHermitenorm = &function{path: "special.eval_hermitenorm"}
 //   - x: Real argument, broadcast with n.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The polynomial at every broadcast element: float32 when every array argument is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64. NaN for NaN.
-func SpecialEvalHermitenorm(n Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialEvalHermitenorm.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialEvalHermitenorm(n Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialEvalHermitenorm.call([]fnArray{{"n", n, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialEvalHermitenormWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialEvalHermitenormWhere(v Value) Option { return With("where", v) }
 
 // SpecialEvalHermitenormCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialEvalHermitenormCasting(v string) Option { return With("casting", Str(v)) }
@@ -60107,8 +59954,8 @@ func SpecialRootsLegendreDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetainc = &function{path: "special.betainc"}
 
 // SpecialBetainc is special.betainc: Regularized incomplete beta function I_x(a, b) = Gamma(a+b) / (Gamma(a) Gamma(b)) * integral from 0 to x of t^(a-1) (1-t)^(b-1) dt, as scipy.special.betainc: the CDF of the beta distribution, elementwise over the broadcast of a, b and x. a, b >= 0 and 0 <= x <= 1; at a = 0 or b = 0 (and infinite a or b) the pointwise limits in x SciPy states; NaN outside the domain. The same bits on every device. Example: betainc(2.2, 3.1, 0.4) is 0.49339638807619446.
-// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialBetaincWhere, SpecialBetaincCasting, SpecialBetaincDevice.
+// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetaincCasting, SpecialBetaincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60117,16 +59964,16 @@ var fnSpecialBetainc = &function{path: "special.betainc"}
 //   - x: Upper limit of integration, 0 <= x <= 1 (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialBetainc(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBetainc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBetainc(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBetainc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetaincWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialBetaincWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialBetaincCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialBetaincCasting(v string) Option { return With("casting", Str(v)) }
@@ -60140,8 +59987,8 @@ func SpecialBetaincDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetaincc = &function{path: "special.betaincc"}
 
 // SpecialBetaincc is special.betaincc: Complement of the regularized incomplete beta function, 1 - I_x(a, b), as scipy.special.betaincc, computed directly so a value near 1 of betainc keeps its digits in the complement. Same arguments and limits as betainc. Example: betaincc(0.5, 8, 0.99) is about 1.97259354e-17.
-// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialBetainccWhere, SpecialBetainccCasting, SpecialBetainccDevice.
+// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetainccCasting, SpecialBetainccDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60150,16 +59997,16 @@ var fnSpecialBetaincc = &function{path: "special.betaincc"}
 //   - x: Upper limit of integration, 0 <= x <= 1 (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: 1 - I_x(a, b), of the broadcast shape; float32 when every array input is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialBetaincc(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBetaincc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBetaincc(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBetaincc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetainccWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialBetainccWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialBetainccCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialBetainccCasting(v string) Option { return With("casting", Str(v)) }
@@ -60173,8 +60020,8 @@ func SpecialBetainccDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetaincinv = &function{path: "special.betaincinv"}
 
 // SpecialBetaincinv is special.betaincinv: Inverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y, elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside. Example: betaincinv(1.2, 3.1, betainc(1.2, 3.1, 0.2)) is 0.2.
-// Its arrays: a (F64/F32); b (F64/F32); y (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialBetaincinvWhere, SpecialBetaincinvCasting, SpecialBetaincinvDevice.
+// Its arrays: a (F64/F32); b (F64/F32); y (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetaincinvCasting, SpecialBetaincinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60183,17 +60030,17 @@ var fnSpecialBetaincinv = &function{path: "special.betaincinv"}
 //   - y: The value of betainc to invert, 0 <= y <= 1 (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with I_x(a, b) = y, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialBetaincinv(a Array, b Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBetaincinv.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBetaincinv(a Array, b Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBetaincinv.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetaincinvWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialBetaincinvWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialBetaincinvCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialBetaincinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60207,8 +60054,8 @@ func SpecialBetaincinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialBetainccinv = &function{path: "special.betainccinv"}
 
 // SpecialBetainccinv is special.betainccinv: Inverse of the complemented regularized incomplete beta function, as scipy.special.betainccinv: x with betaincc(a, b, x) = y (1 at y = 0, 0 at y = 1), solved on the complement directly so a small y keeps its digits. Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.
-// Its arrays: a (F64/F32); b (F64/F32); y (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialBetainccinvWhere, SpecialBetainccinvCasting, SpecialBetainccinvDevice.
+// Its arrays: a (F64/F32); b (F64/F32); y (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialBetainccinvCasting, SpecialBetainccinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60217,17 +60064,17 @@ var fnSpecialBetainccinv = &function{path: "special.betainccinv"}
 //   - y: The value of betaincc to invert, 0 <= y <= 1 (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with 1 - I_x(a, b) = y, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialBetainccinv(a Array, b Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialBetainccinv.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialBetainccinv(a Array, b Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialBetainccinv.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialBetainccinvWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialBetainccinvWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialBetainccinvCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialBetainccinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60241,8 +60088,8 @@ func SpecialBetainccinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammainc = &function{path: "special.gammainc"}
 
 // SpecialGammainc is special.gammainc: Regularized lower incomplete gamma function P(a, x) = 1/Gamma(a) * integral from 0 to x of t^(a-1) e^(-t) dt, as scipy.special.gammainc: the CDF of the gamma distribution, elementwise over the broadcast of a and x. a >= 0 (at a = 0, 1 for x > 0), x >= 0; NaN outside. Example: gammainc(0.5, 0.4) is 0.6289066304773024.
-// Its arrays: a (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGammaincWhere, SpecialGammaincCasting, SpecialGammaincDevice.
+// Its arrays: a (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammaincCasting, SpecialGammaincDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60250,16 +60097,16 @@ var fnSpecialGammainc = &function{path: "special.gammainc"}
 //   - x: Nonnegative argument (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: P(a, x), of the broadcast shape; float32 when every array input is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialGammainc(a Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammainc.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammainc(a Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammainc.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammaincWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGammaincWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGammaincCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGammaincCasting(v string) Option { return With("casting", Str(v)) }
@@ -60273,8 +60120,8 @@ func SpecialGammaincDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammaincc = &function{path: "special.gammaincc"}
 
 // SpecialGammaincc is special.gammaincc: Regularized upper incomplete gamma function Q(a, x) = 1 - P(a, x), as scipy.special.gammaincc, computed directly (a tail far above the mean keeps its digits): the survival function of the gamma distribution. Example: gammaincc(0.5, 0.4) is 0.37109336952269756.
-// Its arrays: a (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGammainccWhere, SpecialGammainccCasting, SpecialGammainccDevice.
+// Its arrays: a (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammainccCasting, SpecialGammainccDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60282,16 +60129,16 @@ var fnSpecialGammaincc = &function{path: "special.gammaincc"}
 //   - x: Nonnegative argument (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: Q(a, x), of the broadcast shape; float32 when every array input is float32 (a Python
 //     number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialGammaincc(a Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammaincc.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammaincc(a Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammaincc.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammainccWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGammainccWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGammainccCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGammainccCasting(v string) Option { return With("casting", Str(v)) }
@@ -60305,8 +60152,8 @@ func SpecialGammainccDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammaincinv = &function{path: "special.gammaincinv"}
 
 // SpecialGammaincinv is special.gammaincinv: Inverse of the regularized lower incomplete gamma function, as scipy.special.gammaincinv: x with gammainc(a, x) = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside. Example: gammaincinv(0.5, 0.5) is 0.22746821.
-// Its arrays: a (F64/F32); y (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGammaincinvWhere, SpecialGammaincinvCasting, SpecialGammaincinvDevice.
+// Its arrays: a (F64/F32); y (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammaincinvCasting, SpecialGammaincinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60314,16 +60161,16 @@ var fnSpecialGammaincinv = &function{path: "special.gammaincinv"}
 //   - y: Argument between 0 and 1, inclusive (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with P(a, x) = y, of the broadcast shape; float32 when every array input is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialGammaincinv(a Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammaincinv.call([]fnArray{{"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammaincinv(a Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammaincinv.call([]fnArray{{"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammaincinvWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGammaincinvWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGammaincinvCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGammaincinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60337,8 +60184,8 @@ func SpecialGammaincinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialGammainccinv = &function{path: "special.gammainccinv"}
 
 // SpecialGammainccinv is special.gammainccinv: Inverse of the regularized upper incomplete gamma function, as scipy.special.gammainccinv: x with gammaincc(a, x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example: gammainccinv(0.5, 0.1) is 1.35277173.
-// Its arrays: a (F64/F32); y (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGammainccinvWhere, SpecialGammainccinvCasting, SpecialGammainccinvDevice.
+// Its arrays: a (F64/F32); y (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGammainccinvCasting, SpecialGammainccinvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60346,16 +60193,16 @@ var fnSpecialGammainccinv = &function{path: "special.gammainccinv"}
 //   - y: Argument between 0 and 1, inclusive (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with Q(a, x) = y, of the broadcast shape; float32 when every array input is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialGammainccinv(a Array, y Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGammainccinv.call([]fnArray{{"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGammainccinv(a Array, y Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGammainccinv.call([]fnArray{{"a", a, rankAsGiven}, {"y", y, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGammainccinvWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGammainccinvWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGammainccinvCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGammainccinvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60369,8 +60216,8 @@ func SpecialGammainccinvDeviceNone() Option { return With("device", None()) }
 var fnSpecialStdtr = &function{path: "special.stdtr"}
 
 // SpecialStdtr is special.stdtr: Student t distribution cumulative distribution function, as scipy.special.stdtr: the integral from -inf to t of the t density with df degrees of freedom, elementwise over the broadcast of df and t (the normal CDF at an infinite df). df > 0; NaN outside. Example: stdtr(3, 1) is 0.8044988905221148.
-// Its arrays: df (F64/F32); t (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialStdtrWhere, SpecialStdtrCasting, SpecialStdtrDevice.
+// Its arrays: df (F64/F32); t (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialStdtrCasting, SpecialStdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60378,17 +60225,17 @@ var fnSpecialStdtr = &function{path: "special.stdtr"}
 //   - t: Upper bound of the integral (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The Student t CDF at t, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialStdtr(df Array, t Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialStdtr.call([]fnArray{{"df", df, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialStdtr(df Array, t Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStdtr.call([]fnArray{{"df", df, rankAsGiven}, {"t", t, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialStdtrWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialStdtrWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialStdtrCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialStdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -60402,8 +60249,8 @@ func SpecialStdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialStdtrit = &function{path: "special.stdtrit"}
 
 // SpecialStdtrit is special.stdtrit: The p-th quantile of the Student t distribution, as scipy.special.stdtrit: t with stdtr(df, t) = p (-inf at p = 0, +inf at p = 1), elementwise over the broadcast of df and p. Example: stdtrit(3, stdtr(3, 1)) is 1.
-// Its arrays: df (F64/F32); p (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialStdtritWhere, SpecialStdtritCasting, SpecialStdtritDevice.
+// Its arrays: df (F64/F32); p (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialStdtritCasting, SpecialStdtritDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60411,17 +60258,17 @@ var fnSpecialStdtrit = &function{path: "special.stdtrit"}
 //   - p: Probability (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: t with stdtr(df, t) = p, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialStdtrit(df Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialStdtrit.call([]fnArray{{"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialStdtrit(df Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialStdtrit.call([]fnArray{{"df", df, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialStdtritWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialStdtritWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialStdtritCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialStdtritCasting(v string) Option { return With("casting", Str(v)) }
@@ -60435,8 +60282,8 @@ func SpecialStdtritDeviceNone() Option { return With("device", None()) }
 var fnSpecialChdtr = &function{path: "special.chdtr"}
 
 // SpecialChdtr is special.chdtr: Chi square cumulative distribution function, as scipy.special.chdtr: the area under the left tail (0 to x) of the chi-square density with v degrees of freedom, gammainc(v / 2, x / 2), elementwise over the broadcast of v and x. Example: chdtr(1, 1) is 0.68268949.
-// Its arrays: v (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialChdtrWhere, SpecialChdtrCasting, SpecialChdtrDevice.
+// Its arrays: v (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChdtrCasting, SpecialChdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60444,17 +60291,17 @@ var fnSpecialChdtr = &function{path: "special.chdtr"}
 //   - x: Upper bound of the integral (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The chi-square CDF at x, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialChdtr(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChdtr.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChdtr(v Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChdtr.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChdtrWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialChdtrWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialChdtrCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialChdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -60468,8 +60315,8 @@ func SpecialChdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialChdtrc = &function{path: "special.chdtrc"}
 
 // SpecialChdtrc is special.chdtrc: Chi square survival function, as scipy.special.chdtrc: the area under the right tail (x to inf) of the chi-square density with v degrees of freedom, gammaincc(v / 2, x / 2), computed directly. Example: chdtrc(1, 1) is 0.31731051.
-// Its arrays: v (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialChdtrcWhere, SpecialChdtrcCasting, SpecialChdtrcDevice.
+// Its arrays: v (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChdtrcCasting, SpecialChdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60477,17 +60324,17 @@ var fnSpecialChdtrc = &function{path: "special.chdtrc"}
 //   - x: Lower bound of the integral (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The chi-square survival function at x, of the broadcast shape; float32 when every
 //     array input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a
 //     scalar for scalar inputs.
-func SpecialChdtrc(v Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChdtrc.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChdtrc(v Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChdtrc.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChdtrcWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialChdtrcWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialChdtrcCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialChdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -60501,8 +60348,8 @@ func SpecialChdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialChdtri = &function{path: "special.chdtri"}
 
 // SpecialChdtri is special.chdtri: Inverse to chdtrc with respect to x, as scipy.special.chdtri: x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p), elementwise over the broadcast of v and p. Example: chdtri(2, 0.5) is 2 log 2 = 1.3862943611198906.
-// Its arrays: v (F64/F32); p (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialChdtriWhere, SpecialChdtriCasting, SpecialChdtriDevice.
+// Its arrays: v (F64/F32); p (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialChdtriCasting, SpecialChdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60510,17 +60357,17 @@ var fnSpecialChdtri = &function{path: "special.chdtri"}
 //   - p: Probability (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with chdtrc(v, x) = p, of the broadcast shape; float32 when every array input is
 //     float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar
 //     inputs.
-func SpecialChdtri(v Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialChdtri.call([]fnArray{{"v", v, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialChdtri(v Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialChdtri.call([]fnArray{{"v", v, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialChdtriWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialChdtriWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialChdtriCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialChdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -60534,8 +60381,8 @@ func SpecialChdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialFdtr = &function{path: "special.fdtr"}
 
 // SpecialFdtr is special.fdtr: F cumulative distribution function, as scipy.special.fdtr: the CDF of the F distribution with dfn and dfd degrees of freedom at x, betainc(dfn / 2, dfd / 2, dfn x / (dfd + dfn x)) with the complement formed directly, elementwise over the broadcast of dfn, dfd and x. Example: fdtr(1, 2, 1) is 0.5773502691896258.
-// Its arrays: dfn (F64/F32); dfd (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialFdtrWhere, SpecialFdtrCasting, SpecialFdtrDevice.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialFdtrCasting, SpecialFdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60544,16 +60391,16 @@ var fnSpecialFdtr = &function{path: "special.fdtr"}
 //   - x: Argument (nonnegative float, array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The F CDF at x, of the broadcast shape; float32 when every array input is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialFdtr(dfn Array, dfd Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialFdtr.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialFdtr(dfn Array, dfd Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFdtr.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialFdtrWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialFdtrWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialFdtrCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialFdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -60567,8 +60414,8 @@ func SpecialFdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialFdtrc = &function{path: "special.fdtrc"}
 
 // SpecialFdtrc is special.fdtrc: F survival function, as scipy.special.fdtrc: the complemented F distribution function (the integral of the density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn, dfd and x. Example: fdtrc(1, 2, 1) is 0.42264973081037427.
-// Its arrays: dfn (F64/F32); dfd (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialFdtrcWhere, SpecialFdtrcCasting, SpecialFdtrcDevice.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialFdtrcCasting, SpecialFdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60577,17 +60424,17 @@ var fnSpecialFdtrc = &function{path: "special.fdtrc"}
 //   - x: Argument (nonnegative float, array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The F survival function at x, of the broadcast shape; float32 when every array input
 //     is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for
 //     scalar inputs.
-func SpecialFdtrc(dfn Array, dfd Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialFdtrc.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialFdtrc(dfn Array, dfd Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFdtrc.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialFdtrcWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialFdtrcWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialFdtrcCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialFdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -60601,8 +60448,8 @@ func SpecialFdtrcDeviceNone() Option { return With("device", None()) }
 var fnSpecialFdtri = &function{path: "special.fdtri"}
 
 // SpecialFdtri is special.fdtri: The p-th quantile of the F distribution, as scipy.special.fdtri: x with fdtr(dfn, dfd, x) = p (0 at p = 0, +inf at p = 1), elementwise over the broadcast of dfn, dfd and p. Example: fdtri(1, 2, 0.5) is 2/3 (fdtr(1, 2, x) = sqrt(x / (x + 2))).
-// Its arrays: dfn (F64/F32); dfd (F64/F32); p (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialFdtriWhere, SpecialFdtriCasting, SpecialFdtriDevice.
+// Its arrays: dfn (F64/F32); dfd (F64/F32); p (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialFdtriCasting, SpecialFdtriDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60611,17 +60458,17 @@ var fnSpecialFdtri = &function{path: "special.fdtri"}
 //   - p: Cumulative probability, in [0, 1] (array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: x with fdtr(dfn, dfd, x) = p, of the broadcast shape; float32 when every array input
 //     is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar for
 //     scalar inputs.
-func SpecialFdtri(dfn Array, dfd Array, p Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialFdtri.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialFdtri(dfn Array, dfd Array, p Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialFdtri.call([]fnArray{{"dfn", dfn, rankAsGiven}, {"dfd", dfd, rankAsGiven}, {"p", p, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialFdtriWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialFdtriWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialFdtriCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialFdtriCasting(v string) Option { return With("casting", Str(v)) }
@@ -60635,8 +60482,8 @@ func SpecialFdtriDeviceNone() Option { return With("device", None()) }
 var fnSpecialGdtr = &function{path: "special.gdtr"}
 
 // SpecialGdtr is special.gdtr: Gamma distribution cumulative distribution function, as scipy.special.gdtr: the integral from 0 to x of the gamma density with rate a and shape b, gammainc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtr(1, 2, 5) is 0.9595723180054873.
-// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGdtrWhere, SpecialGdtrCasting, SpecialGdtrDevice.
+// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGdtrCasting, SpecialGdtrDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60645,16 +60492,16 @@ var fnSpecialGdtr = &function{path: "special.gdtr"}
 //   - x: The quantile (upper limit of integration; array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The gamma CDF at x, of the broadcast shape; float32 when every array input is float32
 //     (a Python number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.
-func SpecialGdtr(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGdtr.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGdtr(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtr.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGdtrWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGdtrWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGdtrCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGdtrCasting(v string) Option { return With("casting", Str(v)) }
@@ -60668,8 +60515,8 @@ func SpecialGdtrDeviceNone() Option { return With("device", None()) }
 var fnSpecialGdtrc = &function{path: "special.gdtrc"}
 
 // SpecialGdtrc is special.gdtrc: Gamma distribution survival function, as scipy.special.gdtrc: the integral from x to inf of the gamma density with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2, 5) is 0.04042768199451279.
-// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given).
-// Its options: SpecialGdtrcWhere, SpecialGdtrcCasting, SpecialGdtrcDevice.
+// Its arrays: a (F64/F32); b (F64/F32); x (F64/F32); out (F64/F32, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialGdtrcCasting, SpecialGdtrcDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60678,17 +60525,17 @@ var fnSpecialGdtrc = &function{path: "special.gdtrc"}
 //   - x: The quantile (lower limit of integration; array_like).
 //   - out: Optional output array of the broadcast shape (float64 or float32), written in place and
 //     returned.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The gamma survival function at x, of the broadcast shape; float32 when every array
 //     input is float32 (a Python number does not widen it, as in NumPy 2), else float64; a scalar
 //     for scalar inputs.
-func SpecialGdtrc(a Array, b Array, x Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialGdtrc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialGdtrc(a Array, b Array, x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialGdtrc.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialGdtrcWhere sets where: NumPy's ufunc mask; only True (every element computed). Default: True.
-func SpecialGdtrcWhere(v bool) Option { return With("where", Bool(v)) }
 
 // SpecialGdtrcCasting sets casting: NumPy's ufunc casting rule; only 'same_kind'. Default: 'same_kind'.
 func SpecialGdtrcCasting(v string) Option { return With("casting", Str(v)) }
@@ -60729,8 +60576,8 @@ func SpecialStirling2DeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuA = &function{path: "special.mathieu_a"}
 
 // SpecialMathieuA is special.mathieu_a: The characteristic value a_m(q) of the even Mathieu function ce_m, element by element over the broadcast arguments (scipy.special.mathieu_a), of a whole m >= 0 (NaN for another) and any real q. About 1e-15 times the larger of m^2 and |q|. Example: mathieu_a(0, 5.0) is -5.800046.
-// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialMathieuAWhere, SpecialMathieuACasting, SpecialMathieuADevice.
+// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuACasting, SpecialMathieuADevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60738,16 +60585,16 @@ var fnSpecialMathieuA = &function{path: "special.mathieu_a"}
 //   - q: The parameter, real, broadcast with m.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
-func SpecialMathieuA(m Array, q Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuA.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialMathieuA(m Array, q Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuA.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialMathieuAWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuAWhere(v Value) Option { return With("where", v) }
 
 // SpecialMathieuACasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuACasting(v string) Option { return With("casting", Str(v)) }
@@ -60761,8 +60608,8 @@ func SpecialMathieuADeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuB = &function{path: "special.mathieu_b"}
 
 // SpecialMathieuB is special.mathieu_b: The characteristic value b_m(q) of the odd Mathieu function se_m, element by element over the broadcast arguments (scipy.special.mathieu_b), of a whole m >= 1 (NaN for another) and any real q. As mathieu_a. Example: mathieu_b(1, 5.0) is -5.7900806.
-// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialMathieuBWhere, SpecialMathieuBCasting, SpecialMathieuBDevice.
+// Its arrays: m (F32/F64); q (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuBCasting, SpecialMathieuBDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60770,16 +60617,16 @@ var fnSpecialMathieuB = &function{path: "special.mathieu_b"}
 //   - q: The parameter, real, broadcast with m.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
-func SpecialMathieuB(m Array, q Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuB.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialMathieuB(m Array, q Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialMathieuB.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialMathieuBWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuBWhere(v Value) Option { return With("where", v) }
 
 // SpecialMathieuBCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuBCasting(v string) Option { return With("casting", Str(v)) }
@@ -60793,30 +60640,32 @@ func SpecialMathieuBDeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuCem = &function{path: "special.mathieu_cem"}
 
 // SpecialMathieuCem is special.mathieu_cem: The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_cem). Normalized so that the integral of its square over a period is pi, and positive at 0. NaN for an m that is no whole number >= 0. Example: mathieu_cem(2, 0.0, 30.0) is (0.5, -1.7320508).
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuCemOut, SpecialMathieuCemWhere, SpecialMathieuCemCasting, SpecialMathieuCemDevice.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuCemCasting, SpecialMathieuCemDevice.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers, an array of any rank or a number.
 //   - q: The parameter, real, broadcast with m.
 //   - x: The angle in degrees, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuCem(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuCem.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuCem(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuCem.call(arrays_, opts)
 }
-
-// SpecialMathieuCemOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuCemOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuCemOutNone sets out to None.
-func SpecialMathieuCemOutNone() Option { return With("out", None()) }
-
-// SpecialMathieuCemWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuCemWhere(v Value) Option { return With("where", v) }
 
 // SpecialMathieuCemCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuCemCasting(v string) Option { return With("casting", Str(v)) }
@@ -60830,30 +60679,32 @@ func SpecialMathieuCemDeviceNone() Option { return With("device", None()) }
 var fnSpecialMathieuSem = &function{path: "special.mathieu_sem"}
 
 // SpecialMathieuSem is special.mathieu_sem: The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_sem); its slope at 0 is positive. NaN for an m that is no whole number >= 1. As mathieu_cem.
-// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64).
-// Its options: SpecialMathieuSemOut, SpecialMathieuSemWhere, SpecialMathieuSemCasting, SpecialMathieuSemDevice.
+// Its arrays: m (F32/F64); q (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialMathieuSemCasting, SpecialMathieuSemDevice.
 // It returns the function's outputs by name: y (data), yp (data).
 //
 // Arrays:
 //   - m: The order, whole numbers, an array of any rank or a number.
 //   - q: The parameter, real, broadcast with m.
 //   - x: The angle in degrees, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - y: The function, float32 when every array argument is float32, else float64.
 //   - yp: Its derivative, as y.
-func SpecialMathieuSem(m Array, q Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialMathieuSem.call([]fnArray{{"m", m, rankAsGiven}, {"q", q, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialMathieuSem(m Array, q Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 5)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"q", q, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialMathieuSem.call(arrays_, opts)
 }
-
-// SpecialMathieuSemOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialMathieuSemOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialMathieuSemOutNone sets out to None.
-func SpecialMathieuSemOutNone() Option { return With("out", None()) }
-
-// SpecialMathieuSemWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialMathieuSemWhere(v Value) Option { return With("where", v) }
 
 // SpecialMathieuSemCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialMathieuSemCasting(v string) Option { return With("casting", Str(v)) }
@@ -60867,8 +60718,8 @@ func SpecialMathieuSemDeviceNone() Option { return With("device", None()) }
 var fnSpecialProCv = &function{path: "special.pro_cv"}
 
 // SpecialProCv is special.pro_cv: The characteristic value of the prolate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.pro_cv): n (n + 1) at c = 0. NaN unless 0 <= m <= n <= 1000 are whole and |c| <= 1000. Example: pro_cv(0, 0, 1.0) is 0.31900005515.
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialProCvWhere, SpecialProCvCasting, SpecialProCvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialProCvCasting, SpecialProCvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60877,16 +60728,16 @@ var fnSpecialProCv = &function{path: "special.pro_cv"}
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
-func SpecialProCv(m Array, n Array, c Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialProCv(m Array, n Array, c Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialProCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialProCvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProCvWhere(v Value) Option { return With("where", v) }
 
 // SpecialProCvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProCvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60900,8 +60751,8 @@ func SpecialProCvDeviceNone() Option { return With("device", None()) }
 var fnSpecialOblCv = &function{path: "special.obl_cv"}
 
 // SpecialOblCv is special.obl_cv: The characteristic value of the oblate spheroidal wave functions of order m and degree n, element by element over the broadcast arguments (scipy.special.obl_cv). As pro_cv. Example: obl_cv(0, 0, 1.0) is -0.348602399.
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given).
-// Its options: SpecialOblCvWhere, SpecialOblCvCasting, SpecialOblCvDevice.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); out (F32/F64, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblCvCasting, SpecialOblCvDevice.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
@@ -60910,16 +60761,16 @@ var fnSpecialOblCv = &function{path: "special.obl_cv"}
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - out: Optional destination of the result's shape and dtype, written in place; the call then
 //     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - result: The value of every broadcast element: float32 when every array argument is float32 (a
 //     Python number does not widen it, as in NumPy 2), else float64. May hold NaN.
-func SpecialOblCv(m Array, n Array, c Array, out Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
+func SpecialOblCv(m Array, n Array, c Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialOblCv.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
 }
-
-// SpecialOblCvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblCvWhere(v Value) Option { return With("where", v) }
 
 // SpecialOblCvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblCvCasting(v string) Option { return With("casting", Str(v)) }
@@ -60933,8 +60784,8 @@ func SpecialOblCvDeviceNone() Option { return With("device", None()) }
 var fnSpecialProAng1 = &function{path: "special.pro_ang1"}
 
 // SpecialProAng1 is special.pro_ang1: The prolate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1), in Flammer's normalization: at 0 the function (or its slope, for an odd n - m) is the associated Legendre function's, without the phase (-1)^m. m, n and c as pro_cv. Example: pro_ang1(0, 2, 0.0, 0.5) is (-0.125, 1.5).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialProAng1Out, SpecialProAng1Where, SpecialProAng1Casting, SpecialProAng1Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProAng1Casting, SpecialProAng1Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -60942,22 +60793,25 @@ var fnSpecialProAng1 = &function{path: "special.pro_ang1"}
 //   - n: The degree, whole numbers from m to 1000, broadcast with m.
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - x: Real argument, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProAng1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProAng1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProAng1(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProAng1.call(arrays_, opts)
 }
-
-// SpecialProAng1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProAng1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProAng1OutNone sets out to None.
-func SpecialProAng1OutNone() Option { return With("out", None()) }
-
-// SpecialProAng1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProAng1Where(v Value) Option { return With("where", v) }
 
 // SpecialProAng1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProAng1Casting(v string) Option { return With("casting", Str(v)) }
@@ -60971,8 +60825,8 @@ func SpecialProAng1DeviceNone() Option { return With("device", None()) }
 var fnSpecialOblAng1 = &function{path: "special.obl_ang1"}
 
 // SpecialOblAng1 is special.obl_ang1: The oblate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1). As pro_ang1; for a large c the function is small at 0, where it is normalized, and digits fall with its size there.
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialOblAng1Out, SpecialOblAng1Where, SpecialOblAng1Casting, SpecialOblAng1Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblAng1Casting, SpecialOblAng1Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -60980,22 +60834,25 @@ var fnSpecialOblAng1 = &function{path: "special.obl_ang1"}
 //   - n: The degree, whole numbers from m to 1000, broadcast with m.
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - x: Real argument, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblAng1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblAng1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblAng1(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblAng1.call(arrays_, opts)
 }
-
-// SpecialOblAng1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblAng1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblAng1OutNone sets out to None.
-func SpecialOblAng1OutNone() Option { return With("out", None()) }
-
-// SpecialOblAng1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblAng1Where(v Value) Option { return With("where", v) }
 
 // SpecialOblAng1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblAng1Casting(v string) Option { return With("casting", Str(v)) }
@@ -61009,8 +60866,8 @@ func SpecialOblAng1DeviceNone() Option { return With("device", None()) }
 var fnSpecialProRad1 = &function{path: "special.pro_rad1"}
 
 // SpecialProRad1 is special.pro_rad1: The prolate spheroidal radial function of the first kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1). m, n and c as pro_cv. Example: pro_rad1(0, 0, 1.0, 2.0)[0] is 0.5322604.
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialProRad1Out, SpecialProRad1Where, SpecialProRad1Casting, SpecialProRad1Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialProRad1Casting, SpecialProRad1Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -61018,22 +60875,25 @@ var fnSpecialProRad1 = &function{path: "special.pro_rad1"}
 //   - n: The degree, whole numbers from m to 1000, broadcast with m.
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - x: Real argument, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialProRad1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialProRad1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialProRad1(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialProRad1.call(arrays_, opts)
 }
-
-// SpecialProRad1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialProRad1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialProRad1OutNone sets out to None.
-func SpecialProRad1OutNone() Option { return With("out", None()) }
-
-// SpecialProRad1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialProRad1Where(v Value) Option { return With("where", v) }
 
 // SpecialProRad1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialProRad1Casting(v string) Option { return With("casting", Str(v)) }
@@ -61047,8 +60907,8 @@ func SpecialProRad1DeviceNone() Option { return With("device", None()) }
 var fnSpecialOblRad1 = &function{path: "special.obl_rad1"}
 
 // SpecialOblRad1 is special.obl_rad1: The oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1). m, n and c as pro_cv. Example: obl_rad1(0, 0, 1.0, 0.0) is (0.895646985, 0.0).
-// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64).
-// Its options: SpecialOblRad1Out, SpecialOblRad1Where, SpecialOblRad1Casting, SpecialOblRad1Device.
+// Its arrays: m (F32/F64); n (F32/F64); c (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialOblRad1Casting, SpecialOblRad1Device.
 // It returns the function's outputs by name: s (data), sp (data).
 //
 // Arrays:
@@ -61056,22 +60916,25 @@ var fnSpecialOblRad1 = &function{path: "special.obl_rad1"}
 //   - n: The degree, whole numbers from m to 1000, broadcast with m.
 //   - c: The spheroidal parameter, at most 1000 in size, broadcast with m.
 //   - x: Real argument, broadcast with m.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - s: The function, float32 when every array argument is float32, else float64.
 //   - sp: Its derivative, as s.
-func SpecialOblRad1(m Array, n Array, c Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialOblRad1.call([]fnArray{{"m", m, rankAsGiven}, {"n", n, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialOblRad1(m Array, n Array, c Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"m", m, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"n", n, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"c", c, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialOblRad1.call(arrays_, opts)
 }
-
-// SpecialOblRad1Out sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialOblRad1Out(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialOblRad1OutNone sets out to None.
-func SpecialOblRad1OutNone() Option { return With("out", None()) }
-
-// SpecialOblRad1Where sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialOblRad1Where(v Value) Option { return With("where", v) }
 
 // SpecialOblRad1Casting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialOblRad1Casting(v string) Option { return With("casting", Str(v)) }
@@ -61085,29 +60948,30 @@ func SpecialOblRad1DeviceNone() Option { return With("device", None()) }
 var fnSpecialPbdv = &function{path: "special.pbdv"}
 
 // SpecialPbdv is special.pbdv: The parabolic cylinder function D_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbdv). About 1e-13 relative away from its zeros for moderate v. Example: pbdv(1.0, 1.0) is (exp(-1/4), exp(-1/4) / 2).
-// Its arrays: v (F32/F64); x (F32/F64).
-// Its options: SpecialPbdvOut, SpecialPbdvWhere, SpecialPbdvCasting, SpecialPbdvDevice.
+// Its arrays: v (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialPbdvCasting, SpecialPbdvDevice.
 // It returns the function's outputs by name: d (data), dp (data).
 //
 // Arrays:
 //   - v: The order, any real number, an array of any rank or a number.
 //   - x: Real argument, broadcast with v.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - d: The function, float32 when every array argument is float32, else float64.
 //   - dp: Its derivative, as d.
-func SpecialPbdv(v Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPbdv.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialPbdv(v Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"v", v, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialPbdv.call(arrays_, opts)
 }
-
-// SpecialPbdvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialPbdvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialPbdvOutNone sets out to None.
-func SpecialPbdvOutNone() Option { return With("out", None()) }
-
-// SpecialPbdvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPbdvWhere(v Value) Option { return With("where", v) }
 
 // SpecialPbdvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPbdvCasting(v string) Option { return With("casting", Str(v)) }
@@ -61121,29 +60985,30 @@ func SpecialPbdvDeviceNone() Option { return With("device", None()) }
 var fnSpecialPbvv = &function{path: "special.pbvv"}
 
 // SpecialPbvv is special.pbvv: The parabolic cylinder function V_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbvv); V_v(x) is V(-v - 1/2, x) of Abramowitz and Stegun. As pbdv. Example: pbvv(0.0, 0.0) is (0.0, sqrt(2 / pi)).
-// Its arrays: v (F32/F64); x (F32/F64).
-// Its options: SpecialPbvvOut, SpecialPbvvWhere, SpecialPbvvCasting, SpecialPbvvDevice.
+// Its arrays: v (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialPbvvCasting, SpecialPbvvDevice.
 // It returns the function's outputs by name: pv (data), pvp (data).
 //
 // Arrays:
 //   - v: The order, any real number, an array of any rank or a number.
 //   - x: Real argument, broadcast with v.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - pv: The function, float32 when every array argument is float32, else float64.
 //   - pvp: Its derivative, as pv.
-func SpecialPbvv(v Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPbvv.call([]fnArray{{"v", v, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialPbvv(v Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"v", v, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialPbvv.call(arrays_, opts)
 }
-
-// SpecialPbvvOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialPbvvOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialPbvvOutNone sets out to None.
-func SpecialPbvvOutNone() Option { return With("out", None()) }
-
-// SpecialPbvvWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPbvvWhere(v Value) Option { return With("where", v) }
 
 // SpecialPbvvCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPbvvCasting(v string) Option { return With("casting", Str(v)) }
@@ -61157,29 +61022,30 @@ func SpecialPbvvDeviceNone() Option { return With("device", None()) }
 var fnSpecialPbwa = &function{path: "special.pbwa"}
 
 // SpecialPbwa is special.pbwa: The parabolic cylinder function W(a, x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbwa). Served where x^2 / 4 + sqrt(|a|) |x| <= 34, NaN beyond (SciPy: |a| and |x| at most 5). About 1e-14 relative away from its zeros. Example: pbwa(0.0, 0.0) is (1.0227656721, -0.4888705337).
-// Its arrays: a (F32/F64); x (F32/F64).
-// Its options: SpecialPbwaOut, SpecialPbwaWhere, SpecialPbwaCasting, SpecialPbwaDevice.
+// Its arrays: a (F32/F64); x (F32/F64); out (a list of arrays, F32/F64/C64/C128); where (BOOL/F64, nil: not given).
+// Its options: SpecialPbwaCasting, SpecialPbwaDevice.
 // It returns the function's outputs by name: w (data), wp (data).
 //
 // Arrays:
 //   - a: The parameter, real, an array of any rank or a number.
 //   - x: Real argument, broadcast with a.
+//   - out: Optional tuple of destinations, an array of the result's shape and dtype for each
+//     result, written in place; the call then returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
 //
 // Outputs:
 //   - w: The function, float32 when every array argument is float32, else float64.
 //   - wp: Its derivative, as w.
-func SpecialPbwa(a Array, x Array, opts ...Option) (Outputs, error) {
-	return fnSpecialPbwa.call([]fnArray{{"a", a, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+func SpecialPbwa(a Array, x Array, out []Array, where Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"a", a, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"x", x, rankAsGiven})
+	arrays_ = appendList(arrays_, "out", out, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"where", where, rankAsGiven})
+	return fnSpecialPbwa.call(arrays_, opts)
 }
-
-// SpecialPbwaOut sets out: SciPy's tuple of output arrays: only None (the results are returned). Default: None.
-func SpecialPbwaOut(v ...float64) Option { return With("out", Numbers(v...)) }
-
-// SpecialPbwaOutNone sets out to None.
-func SpecialPbwaOutNone() Option { return With("out", None()) }
-
-// SpecialPbwaWhere sets where (bool|array: give a Value, such as Int, Float, Str, Dict or None): NumPy's ufunc mask: only True (every element) is supported. Default: True.
-func SpecialPbwaWhere(v Value) Option { return With("where", v) }
 
 // SpecialPbwaCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
 func SpecialPbwaCasting(v string) Option { return With("casting", Str(v)) }
@@ -66680,8 +66546,8 @@ func StatsBinnedStatistic2dDeviceNone() Option { return With("device", None()) }
 var fnStatsBinnedStatisticDd = &function{path: "stats.binned_statistic_dd", forms: []outputForm{{name: "bin_edges", nested: true}}}
 
 // StatsBinnedStatisticDd is stats.binned_statistic_dd: A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.
-// Its arrays: sample (F32); values (F32); binEdges (a list of arrays, F32).
-// Its options: StatsBinnedStatisticDdStatistic, StatsBinnedStatisticDdBins, StatsBinnedStatisticDdRange, StatsBinnedStatisticDdExpandBinnumbers, StatsBinnedStatisticDdBinnedStatisticResult, StatsBinnedStatisticDdDevice.
+// Its arrays: sample (F32); values (F32); binnedStatisticResult (a list of arrays, F32); binEdges (a list of arrays, F32).
+// Its options: StatsBinnedStatisticDdStatistic, StatsBinnedStatisticDdBins, StatsBinnedStatisticDdRange, StatsBinnedStatisticDdExpandBinnumbers, StatsBinnedStatisticDdDevice.
 // It returns the function's outputs by name: statistic (data), bin_edges (data), binnumber (data). A list output's items are Items(name).
 //
 // Arrays:
@@ -66690,6 +66556,9 @@ var fnStatsBinnedStatisticDd = &function{path: "stats.binned_statistic_dd", form
 //     several sets.
 //   - bin_edges: The edges of the bins, one increasing sequence a dimension (SciPy's bins given as
 //     sequences of edges); bins and range are not read then.
+//   - binned_statistic_result: An earlier answer of this function for the same points, whose bins
+//     are used again; bins, range and bin_edges are not read then. Where a result object cannot be
+//     given, its list of edges.
 //
 // Outputs:
 //   - statistic: The statistic of each bin, an axis a dimension (after an axis of the sets, for
@@ -66697,10 +66566,11 @@ var fnStatsBinnedStatisticDd = &function{path: "stats.binned_statistic_dd", form
 //   - bin_edges: The edges, one array a dimension.
 //   - binnumber: The bin of each point: one number over the bins and the outer ones in C order, or
 //     with expand_binnumbers a row a dimension.
-func StatsBinnedStatisticDd(sample Array, values Array, binEdges []Array, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 3)
+func StatsBinnedStatisticDd(sample Array, values Array, binnedStatisticResult []Array, binEdges []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
 	arrays_ = append(arrays_, fnArray{"sample", sample, rankAsGiven})
 	arrays_ = append(arrays_, fnArray{"values", values, rankAsGiven})
+	arrays_ = appendList(arrays_, "binned_statistic_result", binnedStatisticResult, rankAsGiven)
 	arrays_ = appendList(arrays_, "bin_edges", binEdges, rankAsGiven)
 	return fnStatsBinnedStatisticDd.call(arrays_, opts)
 }
@@ -66717,11 +66587,6 @@ func StatsBinnedStatisticDdRange(v Value) Option { return With("range", v) }
 // StatsBinnedStatisticDdExpandBinnumbers sets expand_binnumbers: Answer the points' bins one row a dimension, not as one number. Default: False.
 func StatsBinnedStatisticDdExpandBinnumbers(v bool) Option {
 	return With("expand_binnumbers", Bool(v))
-}
-
-// StatsBinnedStatisticDdBinnedStatisticResult sets binned_statistic_result (None: give a Value, such as Int, Float, Str, Dict or None): Only None: give an earlier result's edges as bin_edges. Default: None.
-func StatsBinnedStatisticDdBinnedStatisticResult(v Value) Option {
-	return With("binned_statistic_result", v)
 }
 
 // StatsBinnedStatisticDdDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -70485,7 +70350,7 @@ var fnStatsContingencyCrosstab = &function{path: "stats.contingency.crosstab", f
 // Outputs:
 //   - elements: The values of each variable, one array a variable, in the order of the table's
 //     axis.
-//   - count: The counts, an axis a variable.
+//   - count: The counts, an axis a variable; a CSR matrix with sparse=True.
 func StatsContingencyCrosstab(args []Array, levels []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
 	arrays_ = appendList(arrays_, "args", args, rankAsGiven)
@@ -70493,7 +70358,7 @@ func StatsContingencyCrosstab(args []Array, levels []Array, opts ...Option) (Out
 	return fnStatsContingencyCrosstab.call(arrays_, opts)
 }
 
-// StatsContingencyCrosstabSparse sets sparse: Only False: the table is dense. Default: False.
+// StatsContingencyCrosstabSparse sets sparse: Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array). Default: False.
 func StatsContingencyCrosstabSparse(v bool) Option { return With("sparse", Bool(v)) }
 
 // StatsContingencyCrosstabDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -130559,7 +130424,7 @@ func StatsKstestCdf(v Value) Option { return With("cdf", v) }
 // StatsKstestArgs sets args (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale. Default: ().
 func StatsKstestArgs(v Value) Option { return With("args", v) }
 
-// StatsKstestN sets N: SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken. Default: 20.
+// StatsKstestN sets N: The size of the sample SciPy draws when rvs is a name or a callable; it is not used when rvs is a sample, as in SciPy, and rvs is always one here. Default: 20.
 func StatsKstestN(v int64) Option { return With("N", Int(v)) }
 
 // StatsKstestAlternative sets alternative: 'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above). One of 'two-sided', 'two_sided', 'less', 'greater'. Default: 'two-sided'.
