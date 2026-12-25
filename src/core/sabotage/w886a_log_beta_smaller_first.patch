@@ -1,0 +1,8 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -198,3 +198,3 @@
+     and the laws' moments held one each, the moments' the plain three log-gammas)."""
+-    return dsub(sd_gammaln(dmin(a, b)), d_log_gamma_ratio(dmax(a, b), dmin(a, b)))
++    return dsub(sd_gammaln(dmax(a, b)), d_log_gamma_ratio(dmin(a, b), dmax(a, b)))  # SABOTAGE w886a-log-beta-smaller-first: two large logarithms cancel
+ 

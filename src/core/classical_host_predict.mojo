@@ -110,7 +110,7 @@ from std.math import sqrt
 
 from core.host_parallel import host_parallelize
 from core.d64_words import dw, dv
-from core.special_d64 import sd_expit
+from core.special_d64 import sd_expit_core
 from core.rows_log_word import log_or_inf
 
 from core.pinned_nt_cell import pinned_nt_cell
@@ -366,7 +366,7 @@ def host_qn_sigmoid_into(
         var hi = min(lo + chunk, n_rows)
         for i in range(lo, hi):
             var z = Float64(scores.unsafe_load(i))
-            var p = dv(sd_expit(dw(z)))  # core/special_d64.mojo, the one float64 logistic (lane w886)
+            var p = dv(sd_expit_core(dw(z)))  # core/special_d64.mojo, the one float64 logistic (lane w886)
             dst.unsafe_store(2 * i, 1.0 - p)
             dst.unsafe_store(2 * i + 1, p)
 

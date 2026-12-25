@@ -1,0 +1,8 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -294,3 +294,3 @@
+     elif DIST == DISC_BOLTZMANN:
+-        var fact = dsub(sd_log1mexp(s1), sd_log1mexp(dmul(s1, s2)))
++        var fact = dsub(dlog(dneg(sd_expm1(dneg(s1)))), sd_log1mexp(dmul(s1, s2)))  # SABOTAGE w886a-boltzmann-log1mexp: the half that serves a small argument
+         return dsub(fact, dmul(s1, k))

@@ -321,12 +321,10 @@ def lerp64(a: Float64, b: Float64, t: Float64) -> Float64:
 
 
 def choose_exact(n: Int, k: Int) -> Int:
-    """C(n, k) in whole numbers, 0 outside 0 <= k <= n; exact while C(n, k) n < 2^63: every partial product is a binomial
+    """C(n, k) in whole numbers for 0 <= k <= n (the caller's); exact while C(n, k) n < 2^63: every partial product is a binomial
     coefficient times an integer, so each quotient is whole. The one body of the small coefficients of a table or a
     schedule (lane w886: the Bernstein pieces, the wavelet filters and Kernel SHAP's schedule held one each); `special.comb` and
     `special.binom` are core/special_gamma_d64.mojo's, of any size and of real arguments."""
-    if k < 0 or k > n:
-        return 0
     var c = 1
     for j in range(min(k, n - k)):  # small-loop(the factors)
         c = c * (n - j) // (j + 1)

@@ -1,0 +1,8 @@
+diff --git a/core/member_dtypes.mojo b/core/member_dtypes.mojo
+--- a/core/member_dtypes.mojo
++++ b/core/member_dtypes.mojo
+@@ -161,3 +161,3 @@
+     if code == MEMBER_I8:
+-        return "|i1"
++        return "<i1"  # SABOTAGE w886a-int8-word: a word numpy never writes
+     if code == MEMBER_C64:

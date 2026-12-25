@@ -2736,3 +2736,9 @@ checks/native_tests/core_ops_session.mojo	autograd/sabotage/w862_ids_slab_flushe
 # faults-w862-profile-dict-tree-refused: transformer/numeric_profile_spec.mojo np_spec_is_dict takes the DICT form alone, not
 # the TREE every adapter sends (both columns). A LINKED driver: tail4 row 29, a profile naming no_such_part refused as no name
 tests/native/parity_a_tail4_check_suite.mojo	transformer/checks/sabotage/w862_profile_dict_tree_refused.patch
+# w886a-nan-pivot: gbdt/methods/leaves_estimation/device_walker.mojo, both leaf solves go on past a NaN pivot (as until
+# lane w886): the leaf's values are NaN for its gradient. GPU only.
+checks/native_tests/gbdt_leaf_nan_pivot_device.mojo	gbdt/sabotage/w886a_nan_pivot.patch	# column: gpu
+# w886a-int8-word: core/member_dtypes.mojo member_dtype_npy calls an int8 array <i1, a word numpy never writes: its digest is
+# another one (host code of both columns)
+checks/native_tests/admission_check.mojo	core/sabotage/w886a_int8_word.patch

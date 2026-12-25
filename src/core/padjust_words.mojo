@@ -34,7 +34,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dneg, dfrom_int,
 )
 from core.d64_math import dpow
-from core.special_d64 import sd_expm1, sd_log1p_core  # lane w886: the copies `dexpm1` and `dlog1p` are deleted
+from core.special_d64 import sd_expm1_core, sd_log1p_core  # lane w886: the copies `dexpm1` and `dlog1p` are deleted
 
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 comptime PB = MutPointer[UInt8, MutAnyOrigin]
@@ -68,7 +68,7 @@ def pj_chunks(m: Int) -> Int:
 @always_inline
 def pj_sidak(p: D64, k: Int) -> D64:
     """1 - (1 - p)^k as -expm1(k log1p(-p)) (statsmodels' spelling), exact near p = 0."""
-    return dneg(sd_expm1(dmul(dfrom_int(k), sd_log1p_core(dneg(p)))))
+    return dneg(sd_expm1_core(dmul(dfrom_int(k), sd_log1p_core(dneg(p)))))
 
 
 @always_inline

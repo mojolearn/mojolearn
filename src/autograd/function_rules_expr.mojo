@@ -31,12 +31,13 @@ IDENTITY. The same program on every column: the session's operations and the fun
 them. CARE: everything here runs once per function node and set of shapes, when its custom operation is bound; nothing
 runs per call or per element. No state."""
 from std.collections.string import atof
+from std.sys.compile import is_defined
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE,
 )
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram, same_shape
-from autograd.rankn import ShapeN
+from autograd.rankn import ShapeN, rn_normalize_axis
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_build import rule_node, rule_unary, rule_scale, rule_input, rule_output
 from autograd.row_adjoint import (
@@ -995,6 +996,26 @@ def _axes_of(keys: List[String], values: List[SchemaValue], mut axes: List[Int])
     return len(values[k].exact) > 0
 
 
+#: THE LONGEST LINE whose softmax gradient is the one row launch (autograd/row_adjoint.mojo, the session operation's). It
+#: folds a line on 32 lanes: 4,096 values are 128 steps a lane, less than one of the three launches it saves. A longer line
+#: keeps the program of four launches, whose sums run over blocks of the line on as many threads as it has: another
+#: algorithm for another regime. No measurement stands behind the boundary; the A/B of the row launch at every length is
+#: MOJOLEARN_AG_FAST_LONG_LINE_VJP (docs/plans/OPEN_WORK_0.9.2.md section G; lane w886a).
+comptime ROW_LINE_MOST = 4096
+comptime ROW_FOLD_LONG = is_defined["MOJOLEARN_AG_FAST_LONG_LINE_VJP"]()
+
+
+def _line_width(keys: List[String], values: List[SchemaValue], shape: ShapeN) raises -> Int:
+    """The values in one line of an array of `shape` along `axis` (none: all of them). Once per node bound."""
+    var axes = List[Int]()
+    if not _axes_of(keys, values, axes) or len(axes) == 0:
+        return shape.count()
+    var width = 1
+    for k in range(len(axes)):  # small-loop(the axes: at most 8)
+        width *= shape.d[rn_normalize_axis(axes[k], shape.ndim)]
+    return width
+
+
 def fn_row_programs(kind: Int, keys: List[String], values: List[SchemaValue], in_shapes: List[ShapeN],
                     out_shape: ShapeN, mut forward: OpsProgram, mut backward: OpsProgram,
                     mut saved: List[Int]) raises -> Bool:
@@ -1042,7 +1063,27 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         if len(array_keys) != 1 or len(in_shapes) != 1 or in_ids[0] or output != 0:
             return False
         var kind = ROW_ADJOINT_SOFTMAX if base == "softmax" else ROW_ADJOINT_LOG_SOFTMAX
-        return fn_row_programs(kind, keys, values, in_shapes, out_shape, forward, backward, saved)
+        if ROW_FOLD_LONG or _line_width(keys, values, in_shapes[0]) <= ROW_LINE_MOST:
+            return fn_row_programs(kind, keys, values, in_shapes, out_shape, forward, backward, saved)
+        # a long line: y = softmax(x): g y - y sum(g y); y = log softmax(x): g - e^y sum(g), the sums along `axis`
+        var line = _Args(array_keys, array_inputs, len(in_shapes))
+        var node = RuleNode(_OPS_SUM_N, List[Int]())
+        node.ints.append(1)
+        if in_shapes[0].ndim < 1 or not _axes_of(keys, values, node.ints):
+            return False
+        var weight = line.answer
+        var part = line.incoming
+        if kind == ROW_ADJOINT_SOFTMAX:
+            part = line.g.mul(line.incoming, line.answer)
+        else:
+            weight = line.g.unary(_OPS_EXP, line.answer)
+        node.args.append(part)
+        var total = line.g.put(node^)
+        var pulled = line.g.mul(weight, total)
+        var gradient = line.g.sub(part, pulled)
+        line.give(0, gradient)
+        _finish(line.g, line.slots, line.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+        return True
     var a = _Args(array_keys, array_inputs, len(in_shapes))
     if _truthy(keys, values, String("repetition")):
         return False
