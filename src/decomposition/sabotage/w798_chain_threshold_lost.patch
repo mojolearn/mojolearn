@@ -1,12 +1,12 @@
 diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
 --- a/decomposition/sparse_column_lu_cells.mojo
 +++ b/decomposition/sparse_column_lu_cells.mojo
-@@ -402,7 +402,7 @@
+@@ -451,7 +451,7 @@
          for step in range(a.run):
              if count[CS_STOP] != Int32(0):
                  return
 -            var one = ClArgs(a.n, a.o1 + step, a.threshold, a.tol_l, a.tol_u, a.cap_l, a.cap_u, 1)
 +            var one = ClArgs(a.n, a.o1 + step, D64_ZERO, a.tol_l, a.tol_u, a.cap_l, a.cap_u, 1)  # SABOTAGE w798-chain-threshold-lost: a run of one-column levels takes the diagonal whenever it is not zero
              comptime if CELL == CL_CHAIN_INTERP:
-                 _column[True](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+                 _column[True, MILU](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
              else:

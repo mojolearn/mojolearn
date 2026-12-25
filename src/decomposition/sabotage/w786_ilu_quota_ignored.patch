@@ -1,10 +1,10 @@
 diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
 --- a/decomposition/sparse_column_lu_cells.mojo
 +++ b/decomposition/sparse_column_lu_cells.mojo
-@@ -268,7 +268,7 @@
-             most = dmax(most, own)
-             least = dmin(least, own)
+@@ -344,7 +344,7 @@
              kept += 1
+         else:
+             _lose[MILU](lost, l)
 -    places = Int(room[2 * u])
 +    places = n  # SABOTAGE w786-ilu-quota-ignored: a column of L keeps every entry
      if kept > places:
