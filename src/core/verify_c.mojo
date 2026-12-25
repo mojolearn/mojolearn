@@ -156,7 +156,7 @@ comptime VERIFY_C_FUNCTION_OUTPUT = 25  # mojolearn_function_output (VerifyC8)
 # lane w887 (2026-12-25): a Session's ESTIMATOR node (autograd/member_node.mojo) asks what a method is (its operation,
 # fit output, query and inputs) and what it answers, once per node per session, and where a state it made runs, once
 # per state
-comptime VERIFY_C_ESTIMATOR_METHOD = 26  # mojolearn_estimator_method (VerifyC13)
+comptime VERIFY_C_ESTIMATOR_METHOD = 26  # mojolearn_estimator_method, and whether an output is a new state (VerifyC13)
 comptime VERIFY_C_METHOD_OUTPUT = 27  # mojolearn_estimator_method_output (VerifyC8)
 comptime VERIFY_C_MEMBER_USED = 28  # mojolearn_member_used (VerifyC5)
 comptime VERIFY_C_ENTRIES = 29
@@ -1286,19 +1286,20 @@ def verify_c_function_output(function: Int, index: Int, mut kind: Int) raises ->
 
 def verify_c_method(estimator: String, method: String) raises -> List[Int]:
     """Method `method` of class `estimator` through mojolearn_estimator_method, as a caller reads it: [op, fit_output,
-    inputs, output, output_dtype, role, query] (MOJOLEARN_OP_* / _INPUT_* / _OUTPUT_* / _ROLE_*; query -1: none).
-    Refused in the caller's words (Python's AttributeError for an unknown one). Once per node per session."""
+    inputs, output, output_dtype, role, query, new state] (MOJOLEARN_OP_* / _INPUT_* / _OUTPUT_* / _ROLE_*; query -1:
+    none; new state: 1 when an output of the method is a state the call makes). Refused in the caller's words (Python's
+    AttributeError for an unknown one). Once per node per session."""
     var cls = _c_text(estimator)
     var name = _c_text(method)
-    var words = List[Int64](length=7, fill=Int64(0))
+    var words = List[Int64](length=8, fill=Int64(0))
     var at = Int(words.unsafe_ptr())
-    var rc = column_call13(_entry(VERIFY_C_ESTIMATOR_METHOD), Int(cls.unsafe_ptr()), Int(name.unsafe_ptr()), 0, 0, 0, 0,
-                           at, at + 8, at + 16, at + 24, at + 32, at + 40, at + 48)
+    var rc = column_call13(_entry(VERIFY_C_ESTIMATOR_METHOD), Int(cls.unsafe_ptr()), Int(name.unsafe_ptr()), 0, 0, 0,
+                           at + 56, at, at + 8, at + 16, at + 24, at + 32, at + 40, at + 48)
     _ = len(cls)  # read through their addresses during the call (AGENTS.md part 6)
     _ = len(name)
     _check(rc)
-    var out = List[Int](capacity=7)
-    for k in range(7):  # small-loop(the method's seven words)
+    var out = List[Int](capacity=8)
+    for k in range(8):  # small-loop(the method's eight words)
         out.append(Int(words[k]))
     return out^
 

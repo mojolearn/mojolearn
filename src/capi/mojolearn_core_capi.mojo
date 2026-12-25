@@ -9854,6 +9854,24 @@ def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+def _node_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, states: Int, op: Int,
+                 fit_output: Int, inputs: Int, output: Int, output_dtype: Int, role: Int, query: Int) abi("C") -> Int:
+    """mojolearn_estimator_method as an estimator node asks it (core/verify_c.mojo `verify_c_method`; lane w887), with one
+    answer more where that entry writes the method count: into `states`, 1 when an output of the method is a NEW state
+    (SchemaMethod.has_state_output), whose two int64 words no other answer tells from any two numbers. Once per node
+    per session."""
+    var rc = mojolearn_estimator_method(estimator, method, index, name_buf, name_cap, 0, op, fit_output, inputs, output,
+                                        output_dtype, role, query)
+    if rc != CAPI_OK:
+        return rc
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        _put(states, 1 if e.methods[schema_method_index(e, _c_text(method))].has_state_output() else 0)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9913,7 +9931,7 @@ def verify_publish_c_entries() raises:
     var function_describe: VerifyC7 = mojolearn_function_describe
     var function_output: VerifyC8 = mojolearn_function_output
     # lane w887: what a Session's estimator node asks (autograd/member_node.mojo through core/verify_c.mojo)
-    var estimator_method: VerifyC13 = mojolearn_estimator_method
+    var estimator_method: VerifyC13 = _node_method
     var method_output: VerifyC8 = mojolearn_estimator_method_output
     var state_used: VerifyC5 = mojolearn_member_used
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)

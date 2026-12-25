@@ -42,23 +42,25 @@ Serial by nature: one node is one call; the estimator's own work is parallel ins
 `FnNodes` holds the records). Unsafe memory operations: none but the addresses the C entry takes."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item,
-    json_member, json_number_int, json_string,
+    JsonDoc, JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item,
+    json_member, json_number_int, json_string, json_string_is,
 )
-from core.json_schema_value import json_schema_value, json_integer_token
+from core.json_schema_value import json_schema_value, json_numbers_value, json_integer_token
 from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
 from core.fn_entry_kit import fn_lent
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
-    SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
+    SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
 )
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT
 from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
+    verify_c_result_free, VERIFY_C_VALUE_TREE,
 )
 from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_state_argument
 from autograd.nn_cbw import _fnv
@@ -81,6 +83,11 @@ comptime MEMBER_STATE_OUTPUT = "state"
 comptime _KIND_SCALAR = 0
 comptime _KIND_ARRAY = 1
 comptime _KIND_STATE = 3
+
+#: the container nodes of a nested value (capi/mojolearn_core.h MOJOLEARN_TREE_LIST, _DICT; core/member_param_tree.mojo,
+#: restated: that module holds the nested estimators' whole admission)
+comptime _TREE_LIST = 20
+comptime _TREE_DICT = 22
 
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_STRIDED, the descriptor's words and MOJOLEARN_CALL_NOTICES (a call answers
 #: MOJOLEARN_NOTICED when it left a warning)
@@ -196,13 +203,63 @@ def member_release(mut held: MemberHeld):
 # ------------------------------------------------------------------ the arguments
 
 
+def _step_pairs(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a list holds [name, step] pairs alone, a step an estimator, "drop" or "passthrough" (Pipeline's steps)."""
+    for i in range(json_count(doc, node)):  # small-loop(the listed steps)
+        var item = json_item(doc, node, i)
+        if (json_kind(doc, item) != JSON_ARRAY or json_count(doc, item) != 2
+                or json_kind(doc, json_item(doc, item, 0)) != JSON_STRING):
+            return False
+        var step = json_item(doc, item, 1)
+        if (json_member(doc, step, _MAKE_MARK) < 0 and not json_string_is(doc, step, "drop")
+                and not json_string_is(doc, step, "passthrough")):
+            return False
+    return True
+
+
+def _nested(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a value is more than a list of texts or of numbers: a mapping, or a list that holds a list, a mapping, a
+    null, or texts beside numbers (param_grid, class_weight, ColumnTransformer's transformers)."""
+    if json_kind(doc, node) == JSON_OBJECT:
+        return True
+    if json_kind(doc, node) != JSON_ARRAY:
+        return False
+    var texts = 0
+    for i in range(json_count(doc, node)):  # small-loop(a list argument's items)
+        var kind = json_kind(doc, json_item(doc, node, i))
+        if kind == JSON_ARRAY or kind == JSON_OBJECT or kind == JSON_NULL:
+            return True
+        if kind == JSON_STRING:
+            texts += 1
+    return texts > 0 and texts < json_count(doc, node)
+
+
+def _table_items(doc: JsonDoc, node: Int) -> List[Int]:
+    """The number nodes of a list of equally long lists of numbers, row by row (a matrix argument); empty for any other
+    value."""
+    var flat = List[Int]()
+    if json_kind(doc, node) != JSON_ARRAY or json_count(doc, node) == 0:
+        return flat^
+    var cols = json_count(doc, json_item(doc, node, 0))
+    for i in range(json_count(doc, node)):  # small-loop(a matrix argument's rows)
+        var row = json_item(doc, node, i)
+        if json_kind(doc, row) != JSON_ARRAY or json_count(doc, row) != cols:
+            return List[Int]()
+        for j in range(cols):  # small-loop(a row's numbers)
+            if json_kind(doc, json_item(doc, row, j)) != JSON_NUMBER:
+                return List[Int]()
+            flat.append(json_item(doc, row, j))
+    return flat^
+
+
 def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: List[Int],
-                 mut families: List[Int]) raises -> SchemaValue:
+                 mut families: List[Int], nested: Bool) raises -> SchemaValue:
     """A JSON value of a construction as its named value (core/json_schema_value.mojo), and an estimator: {"@make":
     "<Class>", its arguments}, made here through the library's own construction and appended to `states` / `families`,
     which the caller frees with the node's plan (a meta-estimator clones what it is given); a list of them; or a list of
-    [name, {"@make": ..}] pairs. Once per argument per node per session."""
-    if json_kind(doc, node) == JSON_OBJECT:
+    [name, step] pairs. With `nested` (an estimator's arguments) a mapping, a matrix and a list of lists too: the nested
+    value every adapter sends (core/member_param_tree.mojo). Once per argument per node per session."""
+    if json_kind(doc, node) == JSON_OBJECT and (not nested or json_member(doc, node, _MAKE_MARK) >= 0):
         var made = json_member(doc, node, _MAKE_MARK)
         if made < 0 or json_kind(doc, made) != JSON_STRING:
             raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' is a mapping; an estimator is "
@@ -213,7 +270,7 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
             if doc.names[node][j] == _MAKE_MARK:
                 continue
             var name = doc.names[node][j].copy()
-            values.append(member_value(doc, doc.kids[node][j], who, name, states, families))
+            values.append(member_value(doc, doc.kids[node][j], who, name, states, families, True))
             keys.append(name^)
         var family = 0
         var state = verify_c_new(json_string(doc, made), keys, values, family)
@@ -222,28 +279,75 @@ def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: 
         var handles: List[Int64] = [Int64(state)]
         return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
     if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
-        var first = json_item(doc, node, 0)
-        var named = (json_kind(doc, first) == JSON_ARRAY and json_count(doc, first) == 2
-                     and json_member(doc, json_item(doc, first, 1), _MAKE_MARK) >= 0)
-        if named or json_member(doc, first, _MAKE_MARK) >= 0:
+        var named = _step_pairs(doc, node)
+        if named or json_member(doc, json_item(doc, node, 0), _MAKE_MARK) >= 0:
             var handles = List[Int64]()
             var names = List[String]()
             for i in range(json_count(doc, node)):  # small-loop(the listed estimators)
                 var item = json_item(doc, node, i)
                 if named:
-                    if (json_kind(doc, item) != JSON_ARRAY or json_count(doc, item) != 2
-                            or json_kind(doc, json_item(doc, item, 0)) != JSON_STRING):
-                        raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': each item is a "
-                            + "[name, estimator] pair")
                     names.append(json_string(doc, json_item(doc, item, 0)))
                     item = json_item(doc, item, 1)
-                if json_kind(doc, item) != JSON_OBJECT:
+                if named and json_kind(doc, item) == JSON_STRING:
+                    var word = SCHEMA_HANDLE_DROP if json_string_is(doc, item, "drop") else SCHEMA_HANDLE_PASSTHROUGH
+                    handles.append(Int64(word))
+                    continue
+                if json_member(doc, item, _MAKE_MARK) < 0:
                     raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': each estimator is "
                         + "{\"@make\": \"<Class>\", its arguments}")
-                var one = member_value(doc, item, who, key, states, families)
+                var one = member_value(doc, item, who, key, states, families, nested)
                 handles.append(one.handles[0])
             return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
-    return json_schema_value(doc, node, String("Session.function"), key)
+    if not nested or not _nested(doc, node):
+        return json_schema_value(doc, node, String("Session.function"), key)
+    var table = _table_items(doc, node)
+    if len(table) > 0:
+        return json_numbers_value(doc, table, json_count(doc, json_item(doc, node, 0)), String("Session.function"), key)
+    # the nested value, node by node in pre-order: two words, a number and a text each; a mapping's entry is its key,
+    # then its value. The mappings' keys are texts because JSON has no other: marked as names (word 2 = 1), so "0" names
+    # the class 0 of class_weight
+    var words = List[Int64]()
+    var numbers = List[Float64]()
+    var texts = List[String]()
+    var waiting: List[Int] = [node]
+    var names: List[String] = [String("")]
+    var entries: List[Bool] = [False]
+    while len(waiting) > 0:  # small-loop(the nodes of one nested argument)
+        var at = waiting.pop()
+        var name = names.pop()
+        if entries.pop():
+            words.append(Int64(SCHEMA_VALUE_TEXT))
+            words.append(Int64(0))
+            numbers.append(0.0)
+            texts.append(name^)
+        var kind = json_kind(doc, at)
+        var count = json_count(doc, at)
+        if kind == JSON_ARRAY or (kind == JSON_OBJECT and json_member(doc, at, _MAKE_MARK) < 0):
+            words.append(Int64((_TREE_LIST if kind == JSON_ARRAY else _TREE_DICT) | (count << 8)))
+            words.append(Int64(0 if kind == JSON_ARRAY else 1))
+            numbers.append(0.0)
+            texts.append(String(""))
+            for i in range(count - 1, -1, -1):  # small-loop(one list's items, or one mapping's entries, the last first)
+                waiting.append(doc.kids[at][i])
+                names.append(String("") if kind == JSON_ARRAY else doc.names[at][i].copy())
+                entries.append(kind == JSON_OBJECT)
+                if kind == JSON_OBJECT and doc.names[at][i].startswith("@"):
+                    raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': '" + doc.names[at][i]
+                        + "' marks an argument of the node itself, not a value inside one")
+            continue
+        var leaf: SchemaValue
+        if kind == JSON_OBJECT:
+            leaf = member_value(doc, at, who, key, states, families, True)
+        else:
+            leaf = json_schema_value(doc, at, String("Session.function"), key)
+        words.append(Int64(leaf.kind))
+        words.append(leaf.integer if leaf.kind == SCHEMA_VALUE_INT or leaf.kind == SCHEMA_VALUE_ESTIMATOR else Int64(0))
+        numbers.append(leaf.number if leaf.kind == SCHEMA_VALUE_FLOAT or leaf.kind == SCHEMA_VALUE_BOOL else 0.0)
+        texts.append(leaf.text.copy() if leaf.kind == SCHEMA_VALUE_TEXT else String(""))
+    var tree = SchemaValue(VERIFY_C_VALUE_TREE, numbers^, 0, List[String]())
+    tree.exact = words^
+    tree.texts = texts^
+    return tree^
 
 
 def _saved_bytes(who: String, doc: JsonDoc, node: Int) raises -> List[UInt8]:
@@ -310,7 +414,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         target.class_word = _class_word(name)
         for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
             var key = doc.names[made][i].copy()
-            target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families))
+            target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families, True))
             target.new_keys.append(key^)
         _state_output(out_names, out_kinds)
         return
@@ -349,6 +453,8 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         out_names.append(target.member.copy())
         out_kinds.append(_KIND_ARRAY)
         return
+    if words[7] != 0:
+        raise Error(_object_refusal(name))
     target.kind = MEMBER_METHOD
     target.op = words[0]
     target.inputs = words[2]
@@ -379,7 +485,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         if fn_array_marker(doc, node):
             fn_array_argument(name, key, doc, node, array_keys, array_inputs, args)
             continue
-        values.append(member_value(doc, node, name, key, states, families))
+        values.append(member_value(doc, node, name, key, states, families, True))
         keys.append(key^)
 
 
@@ -510,6 +616,38 @@ struct _Given(Movable):
         self.w_dtype = MEMBER_F32
 
 
+def _object_refusal(who: String) -> String:
+    """The refusal of a method or an attribute whose answer is an estimator (best_estimator_, estimators_)."""
+    return ("TypeError: Session.function: " + who + ": answers an estimator, not arrays: a node of its own holds an "
+        + "estimator (\"@new\"), and the methods of the one that holds it use it")
+
+
+def _states_freed(fields: List[ResultArray], member: String) raises -> Bool:
+    """Whether an attribute's fields are NEW states (core/member_result.mojo `member_result_form`: an int64 field of the
+    handles, named as the attribute, beside "family"), which are then freed here: the caller of the read owns them.
+    One pass over the attribute's fields a read: names only."""
+    var at = -1
+    var family = -1
+    var states = False
+    for i in range(len(fields)):  # small-loop(the attribute's fields: one, or a list's items)
+        ref one = fields[i].name
+        if one == "@handles":
+            states = True
+        elif one == "family":
+            family = i
+        elif one == member:
+            at = i
+    if not states:
+        return False
+    if at >= 0 and family >= 0 and fields[at].dtype == MEMBER_I64 and fields[family].dtype == MEMBER_I64:
+        var count = min(fields[at].count(), fields[family].count())
+        var handles = fn_lent[DType.int64](Int(fields[at].data.unsafe_ptr()), count)
+        var families = fn_lent[DType.int64](Int(fields[family].data.unsafe_ptr()), count)
+        for k in range(count):  # small-loop(the attribute's states)
+            verify_c_free(Int(families[k]), Int(handles[k]))
+    return True
+
+
 def member_call(target: MemberTarget, name: String, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
                 mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     """THE CALL of an estimator node (module note): the state made, or the method or the attribute of the state `held`
@@ -542,6 +680,9 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     if target.kind == MEMBER_ATTRIBUTE:
         var shown = verify_c_present(held.state, target.member)
         var kept = result_at(shown)
+        if _states_freed(kept[].arrays, target.member):
+            verify_c_result_free(shown)
+            raise Error(_object_refusal(name))
         for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one, or a list's items)
             ref one = kept[].arrays[i].name
             if one.startswith("@") or one == target.member or one.startswith(target.member + "."):

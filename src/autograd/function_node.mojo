@@ -351,7 +351,7 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             # the library's own construction (mojolearn_estimator_new_named), kept for the session's life and handed to
             # every call of the node as its handle (curve_fit's UserObjective over a saved program's path; the estimator
             # or the list of estimators a function takes: autograd/member_node.mojo, the one reader of both)
-            var value = member_value(doc, node, plan.name, key, plan.made_states, plan.made_families)
+            var value = member_value(doc, node, plan.name, key, plan.made_states, plan.made_families, False)
             plan.values.append(value^)
             plan.keys.append(key^)
     except error:
