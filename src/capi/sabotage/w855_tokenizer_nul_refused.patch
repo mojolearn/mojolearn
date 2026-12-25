@@ -1,0 +1,12 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -3303,7 +3303,7 @@
+             order = _method_order(entry[].record, op, query - 1 if query > 0 else -1)
+         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
+                              "mojolearn_member_call_named", base_state=state,  # lane core12: folds in the state's base
+-                             nul_texts=family == MEMBER_FAMILY_LM_CAUSAL)  # (Tokenizer.encode_batch's texts)
++                             nul_texts=False)  # SABOTAGE w855-tokenizer-nul-refused: a batch holding a text with a NUL is refused
+         if named.refusal.byte_length() > 0:
+             # (lane w662: the optimizer setter's schedule device rule, `_optim_call_schedule_device`, removed with
+             # the optimizers' lr_schedule)
