@@ -1,0 +1,12 @@
+diff --git a/core/device_lent.mojo b/core/device_lent.mojo
+--- a/core/device_lent.mojo
++++ b/core/device_lent.mojo
+@@ -55,7 +55,7 @@
+ def answer_words[D: DType](ctx: DeviceContext, address: Int, count: Int, there: Bool) raises -> DeviceBuffer[D]:
+     """The buffer the last launch of an answer of `count` words writes (`there`: `address` is the answer's device
+     memory)."""
+-    if there and count > 0:
++    if there and count < 0:  # SABOTAGE w891-answer-unwritten (lane w891): the last launch writes a buffer that is dropped
+         return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), count, owning=False)
+     return ctx.enqueue_create_buffer[D](max(count, 1))
+ 

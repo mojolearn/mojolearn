@@ -2736,3 +2736,6 @@ checks/native_tests/core_ops_session.mojo	autograd/sabotage/w862_ids_slab_flushe
 # faults-w862-profile-dict-tree-refused: transformer/numeric_profile_spec.mojo np_spec_is_dict takes the DICT form alone, not
 # the TREE every adapter sends (both columns). A LINKED driver: tail4 row 29, a profile naming no_such_part refused as no name
 tests/native/parity_a_tail4_check_suite.mojo	transformer/checks/sabotage/w862_profile_dict_tree_refused.patch
+# coverage-c-w891-answer-unwritten (lane w891): core/device_lent.mojo `answer_words` hands the last launch a buffer of its own;
+# device_out_check test_lent_distances_and_sums_stay FAILS (the fields hold unwritten words)
+checks/native_tests/device_out_check.mojo	core/sabotage/w891_answer_unwritten.patch	# column: gpu
