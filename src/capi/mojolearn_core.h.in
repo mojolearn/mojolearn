@@ -1683,8 +1683,8 @@ typedef struct mojolearn_table {
  * default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so. */
 #define MOJOLEARN_FUNCTION_PROCESS_STATE @mojo
 /* A bit of mojolearn_function_describe's *flags (audit w682d): the function WRITES some array it is given in place
- * (nn.init's tensor, clip_grad_norm_'s gradients, an out=; mojolearn_function_array's documentation names which), so a
- * language that tells a shared borrow from a mutable one lends that call's arrays mutably. */
+ * (nn.init's tensor, clip_grad_norm_'s gradients, an out=), so a language that tells a shared borrow from a mutable one
+ * lends that call's arrays mutably. The same bit in mojolearn_function_array's *dtypes marks each array it writes. */
 #define MOJOLEARN_FUNCTION_WRITES_IN_PLACE @mojo
 
 /* ---- info ------------------------------------------------------------------------------------- */

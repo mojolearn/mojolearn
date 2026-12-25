@@ -42,8 +42,8 @@ scalar a step or an epoch (never per parameter):
 
 The schedule's eight argument words (`NN_SCHED_ARGS`, compile's
 `sched_args`) by schedule:
-  multi_step        the milestones (epochs, rising; -1 unused), up to 8
-  cosine            [T_max, eta_min]
+  multi_step        the milestones (epochs, any order, a repeat counts again; -1 unused), up to 8
+  cosine            [T_max (any number but 0), eta_min]
   cosine_warm_..    [T_0, eta_min, T_mult]
   linear_warmup     [warmup_steps, total_steps]
   one_cycle         [total_steps, pct_start, div_factor, final_div_factor,
@@ -59,13 +59,13 @@ This module imports nothing of autograd/model.mojo (which imports it).
 """
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from checks.numerics import ftz, identical_mul, pinned_mul_f64
+from checks.numerics import ftz, identical_mul, identical_mul64, pinned_mul_f64
 from sequence.exec_trait import Exec
 from std.math import floor, sqrt
 from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW, OPT_NADAM, OPT_RMSPROP, OPT_SGD, dummy_ptr
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.lamb_core import lamb_core, lamb_table
-from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, lr_spec_fill, lr_spec_value
+from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, cos_sin_pi, lr_spec_fill, lr_spec_value
 from autograd.ops import ag_fold_block
 from autograd.optim import OP_AGO_NORM_ACC, OP_AGO_SUMSQ_PART
 from autograd.nn_optim_ops import (
@@ -217,7 +217,7 @@ def nn_optim_admit(
         if not _finite(args[i]):
             raise Error("ValueError: the schedule's arguments must be finite numbers")
     if sched == NN_SCHED_MULTI_STEP:
-        var last = Float64(0)
+        # torch's Counter of milestones: their order means nothing and a repeated one multiplies by gamma again
         var used = 0
         for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
             var m = args[i]
@@ -226,15 +226,15 @@ def nn_optim_admit(
                     if args[j] >= 0.0:
                         raise Error("ValueError: milestones must be listed first, then unused words")
                 break
-            if not _whole(m) or m < 1.0 or (used > 0 and m <= last):
-                raise Error("ValueError: milestones must be rising whole epochs >= 1")
-            last = m
+            if not _whole(m):
+                raise Error("ValueError: milestones must be whole epochs >= 0")
             used += 1
         if used == 0:
             raise Error("ValueError: multi_step needs at least one milestone")
     elif sched == NN_SCHED_COSINE:
-        if not _whole(args[0]) or args[0] < 1.0:
-            raise Error("ValueError: cosine needs T_max, a whole number of epochs >= 1")
+        # torch checks nothing of T_max and only divides by it: a fractional or negative one is served, 0 is not
+        if args[0] == 0.0:
+            raise Error("ValueError: cosine's T_max must not be 0")
         if args[1] < 0.0:
             raise Error("ValueError: eta_min must be >= 0")
     elif sched == NN_SCHED_WARM_RESTARTS:
@@ -337,6 +337,31 @@ def _cosine_value(lr: Float32, eta_min: Float64, done_in: Int, period: Int) rais
     return r.value
 
 
+def nn_cos_pi64(p_in: Float64) -> Float64:
+    """cos(pi p) for any p: reduced exactly into [0, 1] (cos is even and 2-periodic), then sequence/lr_table.mojo
+    cos_sin_pi's binary64 series (host arithmetic, every product pinned: the same word on every column)."""
+    var p = p_in if p_in >= 0.0 else -p_in
+    # w95-census-c (2026-12-14): 2 floor(.) pinned (exact either way; census sites _base_epoch_lr, _step_rate64 2/0)
+    p = p - identical_mul64(2.0, floor(p * 0.5))
+    if p > 1.0:
+        p = 2.0 - p
+    return cos_sin_pi(p)[0]
+
+
+def nn_cosine_rate64(lr: Float64, eta_min: Float64, done: Int, period: Float64) -> Float64:
+    """eta_min + (lr - eta_min)(1 + cos(pi done / period)) / 2 (done 0: lr itself), torch's closed form in binary64."""
+    if done <= 0:
+        return lr
+    return eta_min + identical_mul64(lr - eta_min, 1.0 + nn_cos_pi64(Float64(done) / period)) / 2.0
+
+
+@always_inline
+def nn_cosine_whole(period: Float64) -> Bool:
+    """Whether CosineAnnealingLR's T_max is a whole number of epochs, whose cycle is counted in integers; any other
+    T_max (torch divides by it, whatever it is) takes `nn_cosine_rate64` at the epoch itself."""
+    return abs(period) >= 1.0 and abs(period) < 1.0e15 and _whole(period)
+
+
 def nn_multi_step_count(args: List[Float64], epoch: Int) -> Int:
     """The milestones passed by zero-based epoch `epoch` (torch MultiStepLR: lr gamma^k)."""
     var k = 0
@@ -353,7 +378,16 @@ def nn_epoch_lr(sched: Int, lr: Float32, args: List[Float64], epoch: Int) raises
         # torch CosineAnnealingLR's closed form, eta_min + (lr - eta_min)(1 + cos(pi e / T_max)) / 2 at every
         # epoch: past T_max it rises again (period 2 T_max; lane nn-integrate, 2026-11-23: it stayed at eta_min,
         # which PyTorch does not do). cos(pi e / T) = cos(pi (2T - e) / T), so the table's 0..T covers it.
-        var period = Int(args[0])
+        if not nn_cosine_whole(args[0]):
+            # a fractional T_max (lane w854; it was refused): the binary64 closed form, rounded once
+            var at = epoch
+            comptime if NN_SAB_SCHED:
+                at += 1
+            var v = nn_cosine_rate64(Float64(lr), args[1], at, args[0])
+            if not _finite(v) or abs(v) > 3.4028234663852886e38:
+                raise Error("model fit: the cosine schedule's value is out of float32 range")
+            return Float32(v)
+        var period = Int(abs(args[0]))
         var done = epoch % (2 * period)
         if done > period:
             done = 2 * period - done

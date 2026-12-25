@@ -248,10 +248,14 @@ def seq_loss_spec_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List
     # MultiMarginLoss: p 1 or 2
     k = _at(e, "p")
     if k >= 0:
-        var p = _integer(f[k], cls, "p")
-        if p != 1 and p != 2:
+        # torch compares the value (`if p != 1 and p != 2`, torch/nn/modules/loss.py MultiMarginLoss.__init__) and its
+        # kernel takes it as a Scalar (`p.toInt()`, aten/src/ATen/native/LossMultiMargin.cpp): 2.0 and True are served
+        ref given = f[k]
+        var number = (given.kind == SCHEMA_VALUE_INT or given.kind == SCHEMA_VALUE_FLOAT
+                      or given.kind == SCHEMA_VALUE_BOOL)
+        if not number or (given.number != 1.0 and given.number != 2.0):
             raise _refused(cls, "only p == 1 and p == 2 supported")
-        w[SEQ_LOSS_W_P] = Float64(p)
+        w[SEQ_LOSS_W_P] = given.number
     # CrossEntropyLoss: label_smoothing; KLDivLoss: log_target
     k = _at(e, "label_smoothing")
     if k >= 0 and _number(f[k], cls, "label_smoothing") != 0.0:

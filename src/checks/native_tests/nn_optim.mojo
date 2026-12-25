@@ -292,6 +292,22 @@ def check_schedules() raises -> Int:
         var want = 0.01 + (lr64 - 0.01) * (1.0 + cos(_PI * Float64(e) / 7.0)) / 2.0
         _close("cosine epoch " + String(e), Float64(nn_epoch_lr(NN_SCHED_COSINE, lr, ca, e)), want, 1e-6)
         n += 1
+    # a fractional and a negative T_max (lane w854): PyTorch only divides by it, the same closed form
+    var odd: List[Float64] = [2.5, 0.75, -7.0]
+    for j in range(len(odd)):
+        var fa = _args(odd[j], 0.01)
+        for e in range(12):
+            var want = 0.01 + (lr64 - 0.01) * (1.0 + cos(_PI * Float64(e) / odd[j])) / 2.0
+            _close("cosine T_max " + String(odd[j]) + " epoch " + String(e),
+                   Float64(nn_epoch_lr(NN_SCHED_COSINE, lr, fa, e)), want, 1e-6)
+            n += 1
+    # a milestone given twice counts twice, whatever the order (torch's Counter)
+    var repeated = _args(5, 2, 5, -1, -1, -1, -1, -1)
+    for e in range(7):
+        var passed = (1 if e >= 2 else 0) + (2 if e >= 5 else 0)
+        if nn_multi_step_count(repeated, e) != passed:
+            _fail("multi_step repeats epoch " + String(e))
+        n += 1
     # warm restarts: T_0 3, T_mult 2 (cycles of 3, 6, 12), eta_min 0.001
     var wa = _args(3, 0.001, 2)
     for e in range(22):
