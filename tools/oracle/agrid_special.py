@@ -16,7 +16,7 @@ from fractions import Fraction
 from mpmath import mp, mpf, mpc
 
 from agrid_core import NotReached, Piece, auto_quad, solve_up, stable
-from agrid_laws import Frozen, I, LEVEL, P, Phi, Q, _kbig, _ks1, om
+from agrid_laws import Frozen, I, LEVEL, P, Phi, Q, _held, _kbig, _ks1, erfc as erfc_wide, erfc_far, om
 
 EACH, WHOLE, SCIPY, ONCE = {}, {}, {}, set()
 exp, log, sqrt, expm1, log1p = mp.exp, mp.log, mp.sqrt, mp.expm1, mp.log1p
@@ -87,10 +87,11 @@ def _law(name, **shapes):
 
 
 # ---- the error function's family -------------------------------------------------------------------------------------
-EACH["special.erf"] = mp.erf
-EACH["special.erfc"] = mp.erfc
+EACH["special.erf"] = lambda x: mp.erf(x)  # by the grid's own name of the argument (mp.erf's is not x)
+EACH["special.erfc"] = lambda x: erfc_wide(x)
 EACH["special.erfi"] = lambda z: mp.erfi(z)
-EACH["special.erfcx"] = lambda x: exp(x * x) * mp.erfc(x)
+# past 2^500 the asymptotic series (agrid_laws.erfc_far: its error is below the first term left out, 2^-1000 there)
+EACH["special.erfcx"] = lambda x: erfc_far(x, scaled=True) if (x > 0 and mp.mag(x) > 500) else exp(x * x) * mp.erfc(x)
 EACH["special.dawsn"] = lambda x: sqrt(mp.pi) / 2 * exp(-x * x) * mp.erfi(x)
 EACH["special.log_ndtr"] = lambda x: log1p(-Phi(-x)) if x > 0 else log(Phi(x))
 each("special.ndtri_exp", True)(
@@ -172,8 +173,59 @@ EACH["special.jv"] = lambda v, z: mp.besselj(v, z)
 EACH["special.yv"] = lambda v, z: mp.bessely(v, z)
 EACH["special.iv"] = lambda v, z: mp.besseli(v, z)
 EACH["special.kv"] = lambda v, z: mp.besselk(v, z)
-EACH["special.ive"] = lambda v, z: mp.besseli(v, z) * exp(-abs(z))
-EACH["special.kve"] = lambda v, z: mp.besselk(v, z) * exp(z)
+def _ive_sum(v, z):
+    """I_v(z) e^-z, z > 0 and v >= 0, by its series sum_k (z/2)^(2k+v) / (k! Gamma(k+v+1)), terms of one sign: the
+    largest term (at k (k + v) = z^2 / 4) in logarithms, the others by their ratio out from it both ways until a
+    term is below 2^-(prec + 8) of the sum (the ratio falls from there on: what is left out is below that term
+    times a geometric sum). Where mpmath's own sum gives up (v = z = 1e6: 2e5 terms before the largest)."""
+    if not (z > 0 and v >= 0):
+        raise NotReached("ive: the sum is written for a positive argument and an order from 0 on")
+    q = z * z / 4
+    k0 = int(mp.floor((sqrt(v * v + 4 * q) - v) / 2))
+    top = (2 * k0 + v) * log(z / 2) - mp.loggamma(k0 + 1) - mp.loggamma(k0 + v + 1) - z
+    floor_ = mpf(2) ** -(mp.prec + 8)
+    total = term = mpf(1)
+    for k in range(k0 + 1, k0 + 4_000_001):
+        term = term * q / (k * (k + v))
+        total += term
+        if term <= floor_ * total:
+            break
+    else:
+        raise NotReached("ive: more than 4e6 terms count")
+    term = mpf(1)
+    for k in range(k0, max(0, k0 - 4_000_000), -1):
+        term = term * (k * (k + v)) / q
+        total += term
+        if term <= floor_ * total:
+            break
+    else:
+        if k0 > 4_000_000:
+            raise NotReached("ive: more than 4e6 terms count")
+    return exp(top) * total
+
+
+def _kve_integral(v, z):
+    """K_v(z) e^z = int_0^inf exp(-z (cosh t - 1)) cosh(v t) dt, z > 0: an integral of one sign with one peak (at
+    sinh t = v / z), cosh t - 1 as 2 sinh^2(t / 2). Where mpmath's forms give up or are not tried (an order past
+    1e4: its limit of two series at a whole order ran half a minute before it failed)."""
+    if not z > 0:
+        raise NotReached("kve: the integral is written for a positive argument")
+    v = abs(v)
+
+    def h(t):
+        if mp.mag(t) > 20:  # cosh t is past e^(2^19): nothing of the integrand is left for a float64 z
+            return mpf(0)
+        size = v * t - 2 * z * mp.sinh(t / 2) ** 2
+        if size < -mpf(2) ** 3000:
+            return mpf(0)
+        return exp(size) * (1 + exp(-2 * v * t)) / 2
+
+    return auto_quad(h, 0, mp.inf, hints=[mp.asinh(v / z)] if v else [], split=LEVEL["split"])
+
+
+EACH["special.ive"] = lambda v, z: _held(lambda: mp.besseli(v, z) * exp(-abs(z)), lambda: _ive_sum(v, z))
+EACH["special.kve"] = lambda v, z: _kve_integral(v, z) if abs(v) > 10 ** 4 else _held(
+    lambda: mp.besselk(v, z) * exp(z), lambda: _kve_integral(v, z))
 EACH["special.airy"] = lambda z: (mp.airyai(z), mp.airyai(z, derivative=1), mp.airybi(z), mp.airybi(z, derivative=1))
 
 
@@ -198,14 +250,50 @@ def _pieces(a, b, length):
     return [a + (b - a) * mpf(i) / count for i in range(count + 1)]
 
 
-each("special.itj0y0", True)(lambda x: (mp.quad(lambda t: mp.besselj(0, t), _pieces(mpf(0), x, 3)),
-                                        mp.quad(lambda t: mp.bessely(0, t), _pieces(mpf(0), x, 3))))
+def _j0y0_sums(x, over_t):
+    """The integrals of J_0 and Y_0 by their power series integrated term by term, x > 0, s = x / 2,
+    L = log s + gamma, H_k the harmonic numbers, t_k = (-1)^k s^(2k) / k!^2 (J_0 = sum t_k, and
+    Y_0 = (2/pi) (L J_0 - sum_(k>=1) t_k H_k)):
+      int_0^x J_0 = 2 s sum_k t_k / (2k+1),    int_0^x Y_0 = (4 s / pi) sum_k t_k (L - 1/(2k+1) - H_k) / (2k+1);
+    with over_t:
+      int_0^x (1 - J_0) / t = -sum_(k>=1) t_k / (2k),
+      int_x^inf Y_0 / t = pi/6 - (2/pi) (L^2 / 2 + sum_(k>=1) t_k (L / (2k) - 1 / (4k^2) - H_k / (2k))),
+    the constant pi/6 from Y_0's Mellin transform -2^(s-1) Gamma(s/2)^2 cos(pi s / 2) / pi at s -> 0 (the integral
+    plus L^2 / pi tends to pi/6 as x -> 0). The terms rise to about e^x before they fall, so the working is
+    0.4343 x digits wider (x = 1e4: 4343 digits and 1.4e4 terms); the sums are ended past k = s at a term below
+    2^-(the caller's precision + 16), from where they alternate and fall: the error is below that term. (A
+    quadrature over 3000 half periods, and quadosc of Y_0 / t, were the units over the time limit: lane w832b.)"""
+    if not 0 < x <= 200000:
+        raise NotReached("the integrals of J_0 and Y_0 are written as series for 0 < x <= 2e5")
+    floor_ = mpf(2) ** -(mp.prec + 16)
+    with mp.workdps(mp.dps + 20 + int(x * mpf("0.4343"))):
+        s = x / 2
+        L = log(s) + mp.euler
+        term, harmonic, k = mpf(1), mpf(0), 0
+        first = second = mpf(0)
+        while True:
+            if over_t:
+                if k:
+                    first -= term / (2 * k)
+                    second += term * (L / (2 * k) - mpf(1) / (4 * k * k) - harmonic / (2 * k))
+            else:
+                first += term / (2 * k + 1)
+                second += term * (L - mpf(1) / (2 * k + 1) - harmonic) / (2 * k + 1)
+            if k > s and abs(term) * (abs(L) + harmonic + 1) <= floor_:
+                break
+            k += 1
+            term = -term * s * s / (k * k)
+            harmonic += mpf(1) / k
+        if over_t:
+            return +first, +(mp.pi / 6 - 2 / mp.pi * (L * L / 2 + second))
+        return +(2 * s * first), +(4 * s / mp.pi * second)
+
+
+each("special.itj0y0", True)(lambda x: _j0y0_sums(x, False))
 each("special.iti0k0", True)(lambda x: (
     auto_quad(lambda t: mp.besseli(0, t), 0, mp.inf, stop=x, split=LEVEL["split"]),
     auto_quad(lambda t: mp.besselk(0, t), 0, mp.inf, stop=x, split=LEVEL["split"])))
-each("special.it2j0y0", True)(lambda x: (
-    mp.quad(lambda t: (1 - mp.besselj(0, t)) / t, _pieces(mpf(0), x, 3)),
-    mp.quadosc(lambda t: mp.bessely(0, t) / t, [x, mp.inf], omega=1)))
+each("special.it2j0y0", True)(lambda x: _j0y0_sums(x, True))
 each("special.besselpoly", True)(lambda a, lmb, nu: mp.quad(
     lambda x: x ** lmb * mp.besselj(nu, 2 * a * x), _pieces(mpf(0), mpf(1), 3 / (2 * a + 1))))
 
@@ -232,13 +320,41 @@ EACH["special.elliprg"] = lambda x, y, z: mp.re(mp.elliprg(x, y, z))
 EACH["special.elliprc"] = lambda x, y: mp.re(mp.elliprc(x, y))
 
 # ---- orthogonal polynomials, Legendre functions ----------------------------------------------------------------------------
-EACH["special.eval_legendre"] = lambda n, x: mp.legendre(n, x)
+def _legendre_up(n, x):
+    """P_n(x) for a whole n and |x| <= 1 by (k + 1) P_(k+1) = (2k + 1) x P_k - k P_(k-1) upward from P_0 = 1,
+    P_1 = x. On [-1, 1] the recurrence's two solutions are of one size, so a rounding grows by a factor of the order
+    of n at most: the working is twice log10(n) digits wider, and the tool's workings at rising precision must
+    agree. (mpmath sums a hypergeometric series of n alternating terms: at n = 1e6 it gives up.)"""
+    with mp.workdps(mp.dps + 10 + 2 * len(str(n))):
+        before, now = mpf(1), +x
+        for k in range(1, n):
+            before, now = now, ((2 * k + 1) * x * now - k * before) / (k + 1)
+        return +now
+
+
+def _lpmv(m, v, x):
+    """SciPy's lpmv(m, v, x): Ferrers' function with the Condon and Shortley phase. Where mpmath's sum does not
+    converge and m is a whole number from 0 on, DLMF 14.3.1 with 14.9.3:
+    P_v^m(x) = (-1)^m (v - m + 1)_(2m) ((1 - x) / (1 + x))^(m/2) 2F1(v + 1, -v; m + 1; (1 - x) / 2) / m!,
+    a series in (1 - x) / 2, which is the small number beside x = 1."""
+    def ferrers():
+        if not (m == int(m) and m >= 0 and -1 < x < 1):
+            raise NotReached("lpmv: mpmath's sum did not converge and the order is not a whole number from 0 on")
+        order = int(m)
+        lead = (-1) ** order * mp.rf(v - order + 1, 2 * order) / mp.factorial(order)
+        return lead * ((1 - x) / (1 + x)) ** (mpf(order) / 2) * mp.hyp2f1(v + 1, -v, order + 1, (1 - x) / 2)
+
+    return _held(lambda: mp.legenp(v, m, x, type=2), ferrers)
+
+
+EACH["special.eval_legendre"] = lambda n, x: _legendre_up(int(n), x) if (
+    n == int(n) and n > 5000 and abs(x) <= 1) else mp.legendre(n, x)
 EACH["special.eval_chebyt"] = lambda n, x: mp.chebyt(n, x)
 EACH["special.eval_jacobi"] = lambda n, alpha, beta, x: mp.jacobi(n, alpha, beta, x)
 EACH["special.eval_genlaguerre"] = lambda n, alpha, x: mp.laguerre(n, alpha, x)
 EACH["special.eval_hermite"] = lambda n, x: mp.hermite(n, x)
 EACH["special.eval_gegenbauer"] = lambda n, alpha, x: mp.gegenbauer(n, alpha, x)
-EACH["special.lpmv"] = lambda m, v, x: mp.legenp(v, m, x, type=2)
+EACH["special.lpmv"] = _lpmv
 
 
 # ---- characteristic values: the eigenvalues of the coefficients' recurrence (DLMF 28.4, 30.8) ---------------------------
