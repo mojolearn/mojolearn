@@ -211,9 +211,9 @@ struct FnPlan(Copyable, Movable):
     var out_kinds: List[Int]
     var n_scalars: Int
     #: the number (`FnRecord.numbers`) of the output a function node itself answers: the first that is an array of numbers
-    #: (of any length, 0 included) in the node's FIRST call in this session (-1 until then). Which outputs a call answers follows from its
-    #: arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a call in which
-    #: that output is absent is refused in words (the node's tensor is a fixed value of a program)
+    #: (of any length, 0 included) in the node's FIRST call in this session (-1 until then). Which outputs a call answers
+    #: follows from its arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a
+    #: call in which that output is absent is refused in words (the node's tensor is a fixed value of a program)
     var primary: Int
     #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
     var rule: Int
