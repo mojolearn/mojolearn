@@ -173,6 +173,8 @@ from autograd.member_node import (
     member_state_words, member_reads_device,
 )
 from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
+from autograd.member_rules_fit import MEMBER_FIT_OTHER, MEMBER_FIT_X, MEMBER_FIT_XY
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
@@ -6454,6 +6456,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error(member_class_refusal(plan.name, self.fnn.records[ri].name))
         rec.member.source = ri
         rec.member.part = part
+        rec.member.fitted_as = given.fitted_as if part < 0 else MEMBER_FIT_OTHER
         rec.in_names.append(String("@state"))
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
@@ -6494,6 +6497,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.member.owned = True
             rec.member.source = -1
             rec.member.part = -1
+        rec.member.fitted_as = MEMBER_FIT_OTHER
+        if plan.member.fits and len(rec.grad_input) > 0:
+            # a fit forgets what the state was fitted on before: X, or X and y, in that order, where the rules of a fit
+            # may read them (autograd/member_rules_fit.mojo); with anything else given, the tensors alone
+            var at_x = -1
+            var at_y = -1
+            for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
+                if plan.array_keys[k] == "X" and plan.args.forms[k] == FN_ARG_INPUT:
+                    at_x = plan.array_inputs[k]
+                elif plan.array_keys[k] == "y" and plan.args.forms[k] == FN_ARG_INPUT:
+                    at_y = plan.array_inputs[k]
+            var arrays = 1 + (1 if at_x >= 0 else 0) + (1 if at_y >= 0 else 0)
+            var wanted = False
+            for i in range(plan.n_inputs):  # small-loop(the call's inputs)
+                if not rec.grad_ids[i] and self.tape.requires_grad(rec.grad_input[i]):
+                    wanted = True
+            if not wanted:
+                return
+            if at_x >= 0 and arrays == len(plan.array_keys) and len(plan.keys) == 0:
+                rec.member.fitted_on.append(rec.grad_input[at_x])
+                rec.member.fitted_as = MEMBER_FIT_X
+                if at_y >= 0:
+                    rec.member.fitted_on.append(rec.grad_input[at_y])
+                    rec.member.fitted_as = MEMBER_FIT_XY
+                    if rec.grad_ids[at_y]:
+                        rec.member.fitted_as = MEMBER_FIT_OTHER
+                        _ = rec.member.fitted_on.pop()
+                return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
@@ -6502,8 +6533,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """`_function_graph` of an estimator node's answer `h0`. The rule reads the state's construction parameters
         (whether a scaler divides, whether a PCA whitens): each is asked of the library once per state, and they are part
         of what the rule is bound with. A state fitted on tensors that require a gradient adds them as inputs of the
-        node: no rule of a fitted map serves them, so a backward that would need that derivative is refused by name, and
-        never answers the fitted state's part as zero."""
+        node, with what they are ("@fit"): the rules of a closed fit serve them (autograd/member_rules_fit.mojo), and a
+        backward that would need any other fit's derivative is refused by name, never answered as zero."""
         var ri = self.fnn.record_of(self._slot(h0), self.generation[self._slot(h0)])
         var n = len(self.fnn.records[ri].grad_input)
         if n == 0:
@@ -6511,8 +6542,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var owner = self.fnn.records[ri].member.source
         if owner < 0 or self.fnn.records[ri].member.part >= 0:
             owner = ri
-        if plan.rule >= 0 and len(plan.member.rule_keys) > 0:
+        var through = n > len(hs) and plan.rule >= 0
+        plan.member.rule_word = 0
+        if plan.rule >= 0 and (through or len(plan.member.rule_keys) > 0):
             plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
+            if through:
+                var fitted_as = self.fnn.records[ri].member.fitted_as
+                plan.member.rule_keys.append(String("@fit"))
+                plan.member.rule_values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(fitted_as), String("")))
             plan.member.rule_word = member_rule_word(plan.member.rule_values)
         var edges = hs.copy()
         var edge_t = x.copy()
@@ -6532,6 +6569,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         finally:
             swap(plan.keys, plan.member.rule_keys)
             swap(plan.values, plan.member.rule_values)
+            if through:
+                _ = plan.member.rule_keys.pop()
             self._drop_temps(added)
         return h
     # lane w887 end

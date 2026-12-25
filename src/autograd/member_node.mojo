@@ -110,8 +110,9 @@ struct MemberTarget(Copyable, Movable):
     #: the method's outputs that are new states (a kernel's clone_with_theta): their numbers and names
     var made: List[Int]
     var made_names: List[String]
-    #: the method changes its state, and takes it over
+    #: the method changes its state, and takes it over; and it fits it anew (a partial_fit does not)
     var changes: Bool
+    var fits: Bool
     #: the construction's named values ("@new")
     var new_keys: List[String]
     var new_values: List[SchemaValue]
@@ -137,6 +138,7 @@ struct MemberTarget(Copyable, Movable):
         self.made = List[Int]()
         self.made_names = List[String]()
         self.changes = False
+        self.fits = False
         self.new_keys = List[String]()
         self.new_values = List[SchemaValue]()
         self.class_word = 0
@@ -197,6 +199,8 @@ struct MemberHeld(Copyable, Movable):
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
+    #: what those tensors are (autograd/member_rules_fit.mojo MEMBER_FIT_*): the fit's X, its X and y, or anything else
+    var fitted_as: Int
     #: the state's construction parameters read so far (a rule's: `member_rule_values`)
     var param_keys: List[String]
     var param_values: List[SchemaValue]
@@ -216,6 +220,7 @@ struct MemberHeld(Copyable, Movable):
         self.texts = List[String]()
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
+        self.fitted_as = 0
         self.param_keys = List[String]()
         self.param_values = List[SchemaValue]()
 
@@ -512,6 +517,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.inputs = words[2]
     target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
                       or target.member.startswith("fit"))
+    target.fits = words[0] == MEMBER_OP_FIT
     if words[0] == MEMBER_OP_FIT:
         target.flags = words[1]
     elif words[6] >= 0:
@@ -899,8 +905,26 @@ def member_notices_into(mut held: MemberHeld, mut texts: List[String], mut categ
     held.categories.clear()
 
 
+def _attribute_length(state: Int, name: String) -> SchemaValue:
+    """The first extent of a fitted attribute (of a list's first item), 0 where the state has none: what a rule must state
+    of an array it reads before it runs. Read once per state."""
+    var rows = 0
+    try:
+        var shown = verify_c_present(state, name)
+        var kept = result_at(shown)
+        for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one, or a list's items)
+            if not kept[].arrays[i].name.startswith("@") and kept[].arrays[i].rank > 0:
+                rows = kept[].arrays[i].rows
+                break
+        verify_c_result_free(shown)
+    except:
+        rows = 0
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(rows), Int64(rows), String(""))
+
+
 def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
-    """The state's construction parameters `wanted`, each read from the library once per state."""
+    """The state's construction parameters `wanted` ("#name": the length of a fitted attribute), each read from the library
+    once per state."""
     var found = List[SchemaValue]()
     for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
         var at = -1
@@ -908,7 +932,10 @@ def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> Lis
             if held.param_keys[j] == wanted[k]:
                 at = j
         if at < 0:
-            held.param_values.append(verify_c_param_value(held.state, wanted[k]))
+            if wanted[k].startswith("#"):
+                held.param_values.append(_attribute_length(held.state, String(wanted[k][byte=1:])))
+            else:
+                held.param_values.append(verify_c_param_value(held.state, wanted[k]))
             held.param_keys.append(wanted[k].copy())
             at = len(held.param_keys) - 1
         found.append(held.param_values[at].copy())
