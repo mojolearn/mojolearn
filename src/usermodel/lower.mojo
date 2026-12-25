@@ -29,6 +29,12 @@ the caller wrote (autograd/program_literals.mojo) and 1 / K in float64.
 
 THE PLAN'S SCRATCH: every input and every node result gets its own words (S in total; a reshape names its operand's
 words again: no copy). Module state: none.
+
+A PROGRAM THAT HOLDS A FUNCTION NODE (Session.function, record codes 310 and 311; lane w883) is refused by the
+function's name (`_refuse_function_node`, which says why by reading usermodel/eval.mojo). DERIVED FORMS of a saved
+program (a path that begins "mojolearn+rot:", "mojolearn+dot:" or "mojolearn+rot+dot:"; `_derive_record`) are the same
+record with its inputs in another order or its output contracted to one value: what the derivative rules of the
+solvers ask the solvers themselves (autograd/function_rules_solvers.mojo). Every other path pays one compare.
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program_literals import ProgramLiterals, program_literals_read
@@ -75,6 +81,15 @@ comptime _OPS_RECIPROCAL = 64
 comptime _OPS_POW = 65
 comptime _OPS_MINIMUM = 66
 comptime _OPS_MAXIMUM = 67
+#: lane w883: the record's codes of a Session.function node and of one more output of its call
+#: (autograd/function_node.mojo): never in the language; refused by the function's name (`_refuse_function_node`)
+comptime _OPS_FUNCTION = 310
+comptime _OPS_FUNCTION_OUTPUT = 311
+#: lane w883: the first words of the path of a derived form of a saved program (`um_record_file`, `_derive_record`)
+comptime _DERIVED = "mojolearn+"
+comptime _DERIVED_ROT = "mojolearn+rot:"
+comptime _DERIVED_DOT = "mojolearn+dot:"
+comptime _DERIVED_ROT_DOT = "mojolearn+rot+dot:"
 
 
 
@@ -378,14 +393,25 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
     for node in range(nn):  # driver-loop: over the program's nodes (lowering, once per call)
         var code = r.take(xi, what)
         var na = r.take(xi, what)
-        _need(na >= 0 and na <= 3, what, node, "a damaged argument count")
+        if na < 0 or na > 3:
+            # lane w883: a function node of many inputs is named before the count is called damaged (the same test
+            # as before for every other node: nothing is added where the count is in range)
+            var words_at = -1  # where the node's integer words begin: after its refs and their count
+            if na > 3:
+                words_at = r.at + na + 1
+            _refuse_function_node(xi, words_at, code, what, node)
+            _need(False, what, node, "a damaged argument count")
         var refs = List[Int]()
         for _ in range(na):  # small-loop(a node's input refs)
             var rf = r.take(xi, what)
             _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
             refs.append(rf)
         var ni = r.take(xi, what)
-        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count")
+        if ni < 0 or ni > 16:
+            # lane w883: a function node's words are its path and its arguments' text, more than any operation of the
+            # language takes: it is refused by its function's name (the same test as before for every other node)
+            _refuse_function_node(xi, r.at, code, what, node)
+            _need(False, what, node, "a damaged integer count")
         var ints = List[Int]()
         for _ in range(ni):  # small-loop(a node's integer arguments)
             ints.append(r.take(xi, what))
@@ -545,6 +571,7 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
             vref.append(dst)
             vshape.append(sh)
             continue
+        _refuse_function_node(xi, -1, code, what, node)  # lane w883 (on the refusing path only)
         raise Error("ValueError: " + what + ": node " + String(node) + " (operation code " + String(code) + " with "
                     + String(na) + " tensors) is not in the user-model language; write the model from " + _language()
                     + " (a Python callable is never run)")
@@ -620,7 +647,11 @@ def um_lower_file_wide(path: String, mut wide: ProgramLiterals) raises -> List[F
 
 
 def um_record_file(path: String) raises -> UmRecord:
-    """The record of a saved program (`um_lower_file`'s refusals). Its lists are taken from the checkpoint read, not copied."""
+    """The record of a saved program (`um_lower_file`'s refusals). Its lists are taken from the checkpoint read, not copied.
+    A path that begins with "mojolearn+" names a DERIVED FORM of the program saved at the rest of it (module note of
+    `_derive_record`; lane w883): one compare for every other path."""
+    if path.startswith(_DERIVED):
+        return _derived_record_file(path)
     var ck = read_checkpoint_unchecked(path)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
@@ -631,6 +662,204 @@ def um_record_file(path: String) raises -> UmRecord:
     swap(floats, ck.ext_floats)
     swap(params, ck.param)
     return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(path))
+
+
+# ---------------------------------------------------------------- lane w883: derived forms, and function nodes
+
+
+def _derived_record_file(path: String) raises -> UmRecord:
+    """The record of a derived form of a saved program: the file's record, its words rewritten once (`_derive_record`).
+    An unknown form is refused in words."""
+    var rotate = False
+    var contract = False
+    var cut = 0
+    if path.startswith(_DERIVED_ROT_DOT):
+        rotate = True
+        contract = True
+        cut = String(_DERIVED_ROT_DOT).byte_length()
+    elif path.startswith(_DERIVED_ROT):
+        rotate = True
+        cut = String(_DERIVED_ROT).byte_length()
+    elif path.startswith(_DERIVED_DOT):
+        contract = True
+        cut = String(_DERIVED_DOT).byte_length()
+    else:
+        raise Error("ValueError: '" + path + "' names no form of a saved program (the forms are 'mojolearn+rot:', "
+                    + "'mojolearn+dot:' and 'mojolearn+rot+dot:' before the program's path)")
+    var real = String(path[byte=cut:])
+    var ck = read_checkpoint_unchecked(real)
+    if ck.section_kind != CKPT_SECTION_PROGRAM:
+        raise Error("ValueError: '" + real + "' is not a saved program (save one with mojolearn.ops Program.save)")
+    var floats = List[Float32]()
+    var params = List[Float32]()
+    swap(floats, ck.ext_floats)
+    swap(params, ck.param)
+    var ints = _derive_record(ck.ext_ints, rotate, contract, um_file_name(real))
+    return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(real))
+
+
+def _shape_words(xi: List[Int64], mut r: _Words, what: String) raises -> List[Int64]:
+    """One shape of the record as its words (the rank, then the extents), read past."""
+    var words = List[Int64]()
+    var nd = r.take(xi, what)
+    if nd < 0 or nd > 8:
+        raise Error("ValueError: " + what + ": the program record holds a damaged shape")
+    words.append(Int64(nd))
+    for _ in range(nd):  # small-loop(a shape's axes: at most 8)
+        words.append(Int64(r.take(xi, what)))
+    return words^
+
+
+def _derived_ref(rf: Int, n_in: Int, rotate: Bool, contract: Bool) -> Int:
+    """Reference rf of the record in its derived form: with `rotate` input 0 is the last input and every other one
+    step earlier; with `contract` there is one more input, so every node's reference is one higher."""
+    if rf < 0:
+        return rf
+    if rf < n_in:
+        if not rotate:
+            return rf
+        return n_in - 1 if rf == 0 else rf - 1
+    return rf + 1 if contract else rf
+
+
+def _derive_record(xi: List[Int64], rotate: Bool, contract: Bool, what: String) raises -> List[Int64]:
+    """A DERIVED FORM of a program record (module docstring THE RECORD), for the callers that ask a solver about the
+    same model in another role (autograd/function_rules_solvers.mojo: the derivative rules of optimize.curve_fit and
+    optimize.least_squares as function nodes). The words are rewritten once per lowering; no float word changes, so the
+    record's numbers and its literals stay where they are.
+      rotate    the FIRST input becomes the LAST one (curve_fit's model f(xdata, *params) as a function of its
+                parameters, xdata then being what args fills): the inputs' shapes and kinds in the new order, every
+                reference to an input moved with it
+      contract  one more input u, of the output's shape, behind the others, and two more nodes: output * u and the sum
+                of every element of that. The program then answers ONE value, sum_i u_i output_i, whose Hessian is
+                sum_i u_i Hessian(output_i): what the exact derivative of a least-squares solution adds to J^T J
+    With both, the rotation is made first. Host only; no loop over data."""
+    var r = _Words()
+    var version = r.take(xi, what)
+    _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
+          + String(version))
+    var n_in = r.take(xi, what)
+    if n_in < 1 or (rotate and n_in < 2):
+        raise Error("ValueError: " + what + ": the program has " + String(n_in) + " inputs; it needs the data as its "
+                    + "first input and the parameters as the others")
+    var shapes = List[List[Int64]]()
+    for _ in range(n_in):  # small-loop(the program's inputs)
+        shapes.append(_shape_words(xi, r, what))
+    var kinds = List[Int64]()
+    if version != 1:
+        for _ in range(n_in):  # small-loop(the program's inputs)
+            kinds.append(Int64(r.take(xi, what)))
+    var params_from = r.at
+    var n_p = r.take(xi, what)
+    _need(n_p >= 0, what, -1, "a damaged parameter count")
+    for j in range(n_p):  # small-loop(the program's parameters: their shapes' words, read past)
+        _ = _shape_words(xi, r, what)
+    if version == 3:
+        for j in range(n_p):  # small-loop(the parameters' kinds, read past)
+            _ = r.take(xi, what)
+    var params_to = r.at
+    var nn = r.take(xi, what)
+    _need(nn >= 0, what, -1, "a damaged node count")
+    var nodes = List[Int64]()
+    for node in range(nn):  # driver-loop: over the program's nodes (their words, once per lowering)
+        nodes.append(Int64(r.take(xi, what)))
+        var na = r.take(xi, what)
+        _need(na >= 0, what, node, "a damaged argument count")
+        nodes.append(Int64(na))
+        for _ in range(na):  # small-loop(a node's input refs)
+            nodes.append(Int64(_derived_ref(r.take(xi, what), n_in, rotate, contract)))
+        var ni = r.take(xi, what)
+        _need(ni >= 0, what, node, "a damaged integer count")
+        nodes.append(Int64(ni))
+        for _ in range(ni):  # small-loop(a node's integer arguments)
+            nodes.append(Int64(r.take(xi, what)))
+        nodes.append(Int64(r.take(xi, what)))  # its float count (the floats are not moved)
+    var n_out = r.take(xi, what)
+    if n_out != 1:
+        raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
+    var answer = _derived_ref(r.take(xi, what), n_in, rotate, contract)
+    var answer_shape = _shape_words(xi, r, what)
+    var tail_from = r.at
+    # the derived record
+    var total = n_in + (1 if contract else 0)
+    var words = List[Int64](capacity=len(xi) + 32)
+    words.append(Int64(version))
+    words.append(Int64(total))
+    for k in range(n_in):  # small-loop(the program's inputs, in the derived order)
+        var which = (k + 1) % n_in if rotate else k
+        for e in range(len(shapes[which])):  # small-loop(one shape's words)
+            words.append(shapes[which][e])
+    if contract:
+        for e in range(len(answer_shape)):  # small-loop(one shape's words)
+            words.append(answer_shape[e])
+    if version != 1:
+        for k in range(n_in):  # small-loop(the program's inputs, in the derived order)
+            words.append(kinds[(k + 1) % n_in if rotate else k])
+        if contract:
+            words.append(Int64(0))
+    for e in range(params_from, params_to):  # small-loop(the parameters' description words, as they are)
+        words.append(xi[e])
+    words.append(Int64(nn + (2 if contract else 0)))
+    for e in range(len(nodes)):  # driver-loop: over the nodes' rewritten words
+        words.append(nodes[e])
+    if contract:
+        # node nn: output * u (operation 4, two tensors); node nn + 1: the sum of every element (operation 35, the
+        # integer word keepdims 0 and no axis); neither has a float word
+        words.append(Int64(_OPS_MUL))
+        words.append(Int64(2))
+        words.append(Int64(answer))
+        words.append(Int64(n_in))
+        words.append(Int64(0))
+        words.append(Int64(0))
+        words.append(Int64(_OPS_SUM_N))
+        words.append(Int64(1))
+        words.append(Int64(total + nn))
+        words.append(Int64(1))
+        words.append(Int64(0))
+        words.append(Int64(0))
+        words.append(Int64(1))
+        words.append(Int64(total + nn + 1))
+        words.append(Int64(1))
+        words.append(Int64(1))
+    else:
+        words.append(Int64(1))
+        words.append(Int64(answer))
+        for e in range(len(answer_shape)):  # small-loop(one shape's words)
+            words.append(answer_shape[e])
+    for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
+        words.append(xi[e])
+    return words^
+
+
+def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: String, node: Int) raises:
+    """Refuse node `node` when it is a Session.function node (or one more output of one), naming the function; returns
+    for every other code. `words_at`: where in the record the node's integer words begin (-1: not known). DECIDED BY
+    READING usermodel/eval.mojo (lane w883): the point evaluator runs a plan's instructions inside the solver's own
+    launch, one problem a device thread, with no launch, no allocation and no call out of the kernel, and takes each
+    instruction's value, tangent and adjoint from a fixed sequence of seam operations. A public function is a whole
+    call of the library (its admission, its buffers, its own launches) and has no such per-point form, so a program
+    that holds one cannot be a UserObjective; it is refused here, before any work, on the refusing path only."""
+    if code != _OPS_FUNCTION and code != _OPS_FUNCTION_OUTPUT:
+        return
+    var name = String("")
+    if code == _OPS_FUNCTION and words_at >= 0 and words_at + 3 < len(xi):
+        # the node's words: [format, key low, key high, n, the n bytes of the function's path, ...]
+        var n = Int(xi[words_at + 3])
+        if n > 0 and n <= 256 and words_at + 4 + n <= len(xi):
+            var bytes = List[UInt8](capacity=n)
+            for i in range(n):  # small-loop(the function path's bytes)
+                var b = Int(xi[words_at + 4 + i])
+                if b >= 32 and b <= 126:
+                    bytes.append(UInt8(b))
+            if len(bytes) == n:
+                name = String(from_utf8=Span(bytes))
+    var called = String("a function of the library")
+    if name.byte_length() > 0:
+        called = "the function '" + name + "'"
+    raise Error("ValueError: " + what + ": node " + String(node) + " calls " + called + " (Session.function). A "
+                + "program that an optimizer, a root finder or an integrator evaluates is differentiated instruction "
+                + "by instruction at every point it tries, and a function call has no such form: write that part of "
+                + "the model from " + _language() + ", or apply the function to the solver's result")
 
 
 def um_file_name(path: String) -> String:
