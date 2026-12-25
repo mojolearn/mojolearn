@@ -147,7 +147,7 @@
       "doc": "The Gaussian that a B-spline of order n comes near to, at x (scipy.signal.gauss_spline): of variance (n + 1) / 12. The same bits on every device. Example: gauss_spline(0.0, 3) is sqrt(3 / (2 pi)) = 0.6910.",
       "signature": ["x", "n", "*", "device"],
       "entry": {"operation": 9},
-      "arrays": [{"like": "signal", "name": "x", "doc": "The points, any shape."}],
+      "arrays": [{"like": "signal", "name": "x", "device_read": ["F32", "F64"], "doc": "The points, any shape."}],
       "params": [{"name": "n", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The order of the spline."}, "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, x's shape."}]
     },
@@ -156,7 +156,7 @@
       "doc": "How well events keep to a period (scipy.signal.vectorstrength): (strength, phase), the size (1 in step, 0 not at all) and the angle of the mean of exp(2 pi i t / period) over the events; arrays for an array of periods, one device thread each. float64, the same bits on every device. Example: vectorstrength([0, 1, 2], 1) is (1, 0).",
       "signature": ["events", "period", "*", "device"],
       "entry": {"operation": 10},
-      "arrays": [{"like": "signal", "name": "events", "doc": "The times of the events, 1-D."}, {"like": "second", "name": "period", "doc": "The period, or a 1-D array of them, in the events' unit."}],
+      "arrays": [{"like": "signal", "name": "events", "device_read": ["F32", "F64"], "doc": "The times of the events, 1-D."}, {"like": "second", "name": "period", "doc": "The period, or a 1-D array of them, in the events' unit."}],
       "params": ["device"],
       "outputs": [{"name": "strength", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The strength, period's shape."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase in radians."}]
     },
@@ -164,21 +164,21 @@
       "name": "cspline1d",
       "doc": "The coefficients of the cubic spline through a signal mirrored at its ends (scipy.signal.cspline1d), smoothed when lamb is above 1/144. The filter is one chain along the signal, on one thread. float64 (float32 for float32), the same bits on every device. SciPy 1.18 exchanges two samples in the smoothed form's start; here the filter's definition is followed. Example: cspline1d([1, 1, 1]) is [1, 1, 1].",
       "signature": ["signal", "lamb", "*", "device"],
-      "entry": {"operation": 11}, "arrays": ["signal"], "params": ["lamb", "device"],
+      "entry": {"operation": 11}, "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"]}], "params": ["lamb", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the signal's length."}]
     },
     {
       "name": "cspline1d_eval",
       "doc": "A cubic spline of cspline1d's coefficients at new points (scipy.signal.cspline1d_eval), mirrored outside the samples. The same bits on every device. Example: cspline1d_eval([1, 1, 1], [0.5, 1.25]) is [1, 1].",
       "signature": ["cj", "newx", "dx", "x0", "*", "device"],
-      "entry": {"operation": 12}, "arrays": [{"like": "signal", "name": "cj", "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx"}], "params": ["dx", "x0", "device"],
+      "entry": {"operation": 12}, "arrays": [{"like": "signal", "name": "cj", "device_read": ["F32", "F64"], "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx", "device_read": ["F32", "F64"]}], "params": ["dx", "x0", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, newx's shape."}]
     },
     {
       "name": "qspline1d",
       "doc": "The coefficients of the quadratic spline through a signal mirrored at its ends (scipy.signal.qspline1d); lamb must be 0. The same bits on every device. Example: qspline1d([1, 1, 1]) is [1, 1, 1].",
       "signature": ["signal", "lamb", "*", "device"],
-      "entry": {"operation": 13}, "arrays": ["signal"], "params": ["lamb", "device"],
+      "entry": {"operation": 13}, "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"]}], "params": ["lamb", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the signal's length."}],
       "conformance": {"refusal": {"param": "lamb", "kind": "str", "value": "some", "text": "TypeError: mojolearn.signal: lamb must be a real number, got 'some'"}}
     },
@@ -186,35 +186,35 @@
       "name": "qspline1d_eval",
       "doc": "A quadratic spline of qspline1d's coefficients at new points (scipy.signal.qspline1d_eval), mirrored outside the samples. The same bits on every device. Example: qspline1d_eval([0, 1, 0], [1.0, 0.0]) is [0.75, 0.125].",
       "signature": ["cj", "newx", "dx", "x0", "*", "device"],
-      "entry": {"operation": 14}, "arrays": [{"like": "signal", "name": "cj", "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx"}], "params": ["dx", "x0", "device"],
+      "entry": {"operation": 14}, "arrays": [{"like": "signal", "name": "cj", "device_read": ["F32", "F64"], "doc": "The coefficients, 1-D."}, {"like": "second", "name": "newx", "device_read": ["F32", "F64"]}], "params": ["dx", "x0", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The values, newx's shape."}]
     },
     {
       "name": "cspline2d",
       "doc": "The coefficients of the cubic spline through an image mirrored at its edges (scipy.signal.cspline2d), smoothed when lamb is above 1/144: the rows, then the columns, a thread each. Real images only. The same bits on every device. Example: an image of ones gives ones.",
       "signature": ["signal", "lamb", "precision", "*", "device"],
-      "entry": {"operation": 15}, "arrays": [{"like": "signal", "name": "signal", "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
+      "entry": {"operation": 15}, "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"], "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the image's shape."}]
     },
     {
       "name": "qspline2d",
       "doc": "The coefficients of the quadratic spline through an image mirrored at its edges (scipy.signal.qspline2d); lamb must not be positive. The rows, then the columns, a thread each. Real images only. The same bits on every device.",
       "signature": ["signal", "lamb", "precision", "*", "device"],
-      "entry": {"operation": 16}, "arrays": [{"like": "signal", "name": "signal", "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
+      "entry": {"operation": 16}, "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"], "doc": "The image, (rows, columns)."}], "params": ["lamb", {"like": "precision", "name": "precision", "pack": {"float": 1}}, "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The coefficients, the image's shape."}]
     },
     {
       "name": "spline_filter",
       "doc": "Smooth an image by a cubic smoothing spline (scipy.signal.spline_filter): cspline2d's coefficients, then the spline's values at the samples. Real images only. The same bits on every device. Example: an image of ones stays ones.",
       "signature": ["Iin", "lmbda", "*", "device"],
-      "entry": {"operation": 17}, "arrays": [{"like": "signal", "name": "Iin", "doc": "The image, (rows, columns)."}], "params": [{"like": "lamb", "name": "lmbda", "default": 5.0, "doc": "The amount of smoothing."}, "device"],
+      "entry": {"operation": 17}, "arrays": [{"like": "signal", "name": "Iin", "device_read": ["F32", "F64"], "doc": "The image, (rows, columns)."}], "params": [{"like": "lamb", "name": "lmbda", "default": 5.0, "doc": "The amount of smoothing."}, "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The smoothed image."}]
     },
     {
       "name": "symiirorder1",
       "doc": "The filter c0 / ((1 - z1 / z) (1 - z1 z)) over a signal mirrored at its ends (scipy.signal.symiirorder1), along the last axis of a 1-D or 2-D signal, a thread a row. |z1| must be below 1. The same bits on every device. Example: symiirorder1([1, 1, 1], 0.25, 0.5) is [1, 1, 1].",
       "signature": ["signal", "c0", "z1", "precision", "*", "device"],
-      "entry": {"operation": 18}, "arrays": ["signal"],
+      "entry": {"operation": 18}, "arrays": [{"like": "signal", "name": "signal", "device_read": ["F32", "F64"]}],
       "params": [
         {"name": "c0", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: c0 must be a real number, got {repr}", "TypeError: mojolearn.signal: c0 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The gain."},
         {"name": "z1", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: z1 must be a real number, got {repr}", "TypeError: mojolearn.signal: z1 must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The filter's root."},
@@ -225,7 +225,7 @@
       "name": "symiirorder2",
       "doc": "The filter cs^2 / ((1 - a2 / z - a3 / z^2) (1 - a2 z - a3 z^2)), a2 = 2 r cos(omega), a3 = -r^2, of gain 1 for a constant, over a signal mirrored at its ends (scipy.signal.symiirorder2), along the last axis of a 1-D or 2-D signal, a thread a row. r must be below 1. The same bits on every device.",
       "signature": ["input", "r", "omega", "precision", "*", "device"],
-      "entry": {"operation": 19}, "arrays": [{"like": "signal", "name": "input"}],
+      "entry": {"operation": 19}, "arrays": [{"like": "signal", "name": "input", "device_read": ["F32", "F64"]}],
       "params": [
         {"name": "r", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: r must be a real number, got {repr}", "TypeError: mojolearn.signal: r must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The size of the filter's roots."},
         {"name": "omega", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: omega must be a real number, got {repr}", "TypeError: mojolearn.signal: omega must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "Their angle, in radians."},

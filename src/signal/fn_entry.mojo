@@ -80,6 +80,7 @@ array on the device (lane w890) runs the same programs on the session's queue: t
 field is made there; a call given host arrays pays two bit tests, and one test an output.
 """
 from std.memory import bitcast, unsafe_memcpy
+from max.gpu.host import DeviceBuffer
 from core.device_fields import DeviceFields, device_answer_end, device_view, device_words_copy, on_device_array  # lane w890
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
@@ -133,7 +134,7 @@ from signal.window_units import (
     frequency_axis, segment_axis,
 )
 from signal.more_cells import MC_COHERENCE
-from signal.samples_run import SampleTables, samples_run, samples_words
+from signal.samples_run import SampleTables, samples_run, samples_words, wide_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
@@ -2068,8 +2069,8 @@ def _cusum(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_bocpd` -> R (sized 0, float64 (n + 1, n + 1)), maxes (1, int64 (n + 1,)). The data are float64 (the
-    call's cast), (n,) or (n, 1)."""
+    """`_bocpd` -> R (sized 0, float64 (n + 1, n + 1)), maxes (1, int64 (n + 1,)). The data are float64, or float32
+    widened exactly here (where they lie, when they were lent on the device), (n,) or (n, 1)."""
     var fname = String("online_changepoint_detection")
     var lam = f[_F_LAM]
     var alpha = f[_F_ALPHA]
@@ -2079,7 +2080,8 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     if not (lam >= Float64(1)) or not (alpha > Float64(0)) or not (beta > Float64(0)) or not (kappa > Float64(0)):
         raise Error("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, "
                     + "beta, kappa positive")
-    var x = fn_array(a, q, _A_X, _Q_X, -1)
+    var x = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
+    var there = on_device_array(x)
     var n = 0
     var d = 0
     if x.rank() == 1:
@@ -2098,10 +2100,21 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
                     + "matrix of " + String(n) + " samples needs more than 2**28 words")
     var r = _out(a, 0, [n + 1, n + 1])
     var maxes = _out(a, 1, [n + 1])
+    var address = x.address
+    var held = List[UInt64]()
+    var wide = List[DeviceBuffer[DType.uint64]]()
+    if x.dtype == FN_F32 and n > 0:
+        if there:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                wide.append(wide_words(x.address, n, FN_F32))
+                address = Int(wide[0].unsafe_ptr())
+        else:
+            held = samples_words[DType.float32](x.address, n)
+            address = Int(held.unsafe_ptr())
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
     job.words[0] = Int64(SIG_OP_BOCPD)
-    job.words[1] = Int64(x.address)
+    job.words[1] = Int64(address)
     job.words[2] = Int64(r)
     job.words[6] = Int64(maxes)
     job.words[7] = Int64(1)
@@ -2115,6 +2128,8 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[22] = Int64(Int(bitcast[DType.uint64](kappa)))
     job.words[23] = Int64(Int(bitcast[DType.uint64](mu)))
     _run(a, job)
+    _ = len(held)  # read by RUN
+    _ = wide^
 
 
 # ---------------------------------------------------------------- lane w530-t15: detrend, convolve, correlate, the

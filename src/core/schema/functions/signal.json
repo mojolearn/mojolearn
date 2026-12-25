@@ -649,7 +649,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 25, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
+        {"name": "data", "role": "signal", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
       ],
       "params": [
         {"name": "lam", "type": "number", "default": 250.0, "pack": {"float": 9}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The hazard's mean run length (at least 1)."},

@@ -12,7 +12,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The signal, real or complex; n samples along axis."}
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The signal, real or complex; n samples along axis."}
     },
     "params": {
       "n": {"type": "number", "integral_only": true, "default": null, "required": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: Invalid number of CZT data points ({repr}) specified. n must be positive and integer type."}, "pack": {"int": 74}, "kind_texts": ["", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, not bool", "TypeError: mojolearn.signal: n must be an integer, got {repr}", "TypeError: mojolearn.signal: n must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The length of the signals."},

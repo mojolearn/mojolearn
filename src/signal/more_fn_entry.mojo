@@ -47,7 +47,7 @@ from signal.more_request import (
 from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
-from signal.samples_fn_entry import samples_of
+from signal.samples_fn_entry import samples_here, samples_of
 from signal.samples_run import SampleTables, samples_list, samples_run, samples_words, window_table
 from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
@@ -311,7 +311,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     if total == 0:
         return out^
     var noise = f[0]
-    var t = SampleTables(_none() if there else samples_of(x), _none(), _none(), words^, True)
+    var t = SampleTables(samples_here(x, there), _none(), _none(), words^, True)
     if there:
         t.lend_a(x.address, total, x.dtype)
     var work = 12 * size
