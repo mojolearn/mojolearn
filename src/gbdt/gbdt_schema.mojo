@@ -1225,6 +1225,38 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
                 + "threshold; None resolves to 1), got " + _repr(iters))
 
 
+def _loss_parameters_read(v: List[SchemaValue]) raises:
+    """Lane w848 (2026-12-24): each loss_* value given is read by the loss, or refused: before, loss_alpha=0.3 with
+    loss='RMSE' fitted the RMSE and dropped the 0.3 (CatBoost refuses 'RMSE:alpha=0.3' too). The readers are the
+    learner's own (gbdt/options/loss_description.mojo `kernel_alpha`, `get_logloss_border`; the CPU column's
+    gbdt/mojolearn_gbdt_host_run.mojo `_resolve_pointwise_loss`). A negative number is the learner's word for "not
+    given" (loss_description.mojo `make_loss_description`), for these five and for od_pvalue, od_wait and
+    leaf_estimation_iterations: it fitted the default without a word, so it is refused. At most eight compares, once
+    per construction."""
+    ref loss = v[_LOSS]
+    var which: List[Int] = [_LOSS_ALPHA, _LOSS_Q, _LOSS_DELTA, _LOSS_POWER, _LOSS_BORDER]
+    var readers: List[String] = ["'Quantile', 'LogLinQuantile' or 'Expectile'", "'Lq'", "'Huber'", "'Tweedie'",
+        "'Logloss'"]
+    var names = _learner_names()
+    for i in range(len(which)):  # small-loop(the five loss parameters, once per construction)
+        ref value = v[which[i]]
+        if _is_none(value):
+            continue
+        var read = (((_is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile")) and i == 0)
+                    or (_is(loss, "Lq") and i == 1) or (_is(loss, "Huber") and i == 2)
+                    or (_is(loss, "Tweedie") and i == 3) or (_is(loss, "Logloss") and i == 4))
+        if not read:
+            raise Error("ValueError: mojolearn: " + names[which[i]] + " is read only by loss=" + readers[i]
+                + "; with loss=" + _repr(loss) + " it would be accepted and ignored")
+        if not (_py_float(value) >= 0.0):
+            raise Error("ValueError: mojolearn: " + names[which[i]] + " must be >= 0 when given, got " + _str(value))
+    var counts: List[Int] = [_OD_PVALUE, _OD_WAIT, _ITERS]
+    for i in range(len(counts)):  # small-loop(three settings, once per construction)
+        ref value = v[counts[i]]
+        if not _is_none(value) and not (_py_float(value) >= 0.0):
+            raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
+
+
 def gbdt_store(v: List[SchemaValue]) raises:
     """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
     (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
@@ -1236,6 +1268,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
     if _required_param(loss, catboost, ours) and _is_none(v[ours]):  # R2 :1858
         raise Error("ValueError: mojolearn: " + _str(loss) + " requires " + _learner_names()[ours] + "= (CatBoost's '" + catboost
             + "', which it makes mandatory)")
+    _loss_parameters_read(v)  # lane w848: a loss_* the loss does not read is refused (it was accepted and ignored)
     var reg_alpha = _constraint_scalar(v[_REG_ALPHA], "reg_alpha")  # R3 :1866
     var max_delta_step = _step_limit(_constraint_real(v[_MAX_DELTA], "max_delta_step"))  # R4 :1867
     var monotone_penalty = _constraint_scalar(v[_MONO_PENALTY], "monotone_penalty")  # R5 :1868
