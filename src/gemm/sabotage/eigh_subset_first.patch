@@ -18,4 +18,4 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 +                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n, count=m)  # SABOTAGE linalg-eigh-subset (audit w530-t8a): a subset's values and columns copied from index 0, not its first index, both columns
          if has_b and not eigvals_only and m > 0:
              _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
-                               out_batch, bbatch, _F32P(unsafe_from_address=Int(vout.unsafe_ptr())))
+                               out_batch, bbatch, Int(vout.unsafe_ptr()))
