@@ -37,7 +37,7 @@ from checks.numerics import identical_mul64
 from core.member_notices import member_notices_take
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
-from ensemble.meta_pipeline_run import meta_through_block  # ONE BODY: a member's output as a float32 block
+from core.member_chain import member_step_block  # ONE BODY: a member's output as a float32 block
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -116,7 +116,7 @@ def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: In
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var t = member_call_staged(plan, state)
     t.x = MemberMatrix(x, n, d)
-    meta_through_block(plan, t, operation, n, k, dtype, block)  # the Pipeline's one body
+    member_step_block(plan, t, operation, n, k, dtype, block)  # the chain's one body
     return k
 
 

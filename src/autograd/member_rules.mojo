@@ -1,0 +1,384 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DERIVATIVE RULES OF ESTIMATOR NODES (lane w887, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f)): the
+gradient of a FITTED map with respect to its input X, one line of text a method, written as a program of session operations
+with autograd/function_rule_kit.mojo. The fitted numbers a rule needs are the state's own attributes, read by estimator
+nodes of the rule's forward program (autograd/member_node.mojo), so there is no second reader of a state and no copy of an
+estimator's mathematics: G is the gradient of the answer Y, and
+
+  over      Y = (X - a) / s          dX = G / s
+  times     Y = X s + a              dX = G s
+  project   Y = (X - m) C^T          dX = G C            (C has one row an answer's column; whitened: G / sqrt(v) first)
+  expand    Y = X C + m              dX = G C^T          (whitened: times sqrt(v))
+  linear    Y = h(Z), Z = X W^T + b  dX = (G * h'(Z)) W, h by its link:
+      identity       h' = 1
+      exp            h' = Y
+      tweedie        exp, or the identity where the class's own rule for `link` and `power` says so
+      logistic       two classes: dZ = (G1 - G0) Y0 Y1; more: dZ = Y (G - sum(G Y)) (sigmoid, softmax)
+      log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
+      sigmoid        dZ = G Y (1 - Y), each output its own
+
+The other forms (kernels, Gaussian densities, distances, elementwise maps, networks, and an affine map whose matrix is
+asked of the state) are autograd/member_rules_maps.mojo's; the gradient through a fit is autograd/member_rules_fit.mojo's.
+
+A LINE is: the methods | the form | the fitted attribute that is s, C or W | the construction parameters the rule reads |
+the link. The parameters: with_std and with_scaling (False: the scaler does not divide, dX = G), whiten, clip with
+feature_range or the bounds -1 and 1, max_value (a clipped value is constant: dX = 0 there and on the bound), link and
+power.
+
+NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that is not here
+(a map that is piecewise constant or drawn at random has no derivative and never gets one: MEMBER_REASONS says which
+mathematics); a fit's own answer (fit_transform); an X that is no matrix.
+
+CARE: `fn_member_find` is one pass over the table's text, once per node per session; the programs are built once per node,
+set of shapes and set of parameters. A recorded call of a ruled method pays one attribute read per attribute its rule
+names (one call of the library, of the attribute's size), and nothing when no gradient is asked. State: none. Unsafe
+memory operations: none."""
+from std.memory import bitcast
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT
+from autograd.function_rules_expr import rule_cut, rule_row
+from autograd.member_rule_kit import member_read as _read, member_keep as _keep, member_kept, MR_EXP as _EXP
+from autograd.member_rules_maps import member_map_rule
+from autograd.member_rules_fit import member_fit_rule
+from autograd.nn_cbw import _fnv
+
+#: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
+comptime FN_RULE_MEMBER_FIRST = 9000
+comptime FN_RULE_MEMBER_LAST = 9999
+
+comptime MEMBER_RULES: StaticString = """
+StandardScaler.transform|over|scale_|with_std,with_mean|
+StandardScaler.inverse_transform|times|scale_|with_std|
+MinMaxScaler.transform|times|scale_|clip,feature_range|
+MinMaxScaler.inverse_transform|over|scale_||
+MaxAbsScaler.transform|over|scale_|clip|
+MaxAbsScaler.inverse_transform|times|scale_||
+RobustScaler.transform|over|scale_|with_scaling|
+RobustScaler.inverse_transform|times|scale_|with_scaling|
+ClippedStandardScaler.transform|over|scale_|max_value|
+PCA.transform|project|components_|whiten,svd_solver|
+IncrementalPCA.transform|project|components_|whiten|
+PCA.inverse_transform,IncrementalPCA.inverse_transform|expand|components_|whiten|
+TruncatedSVD.transform,FastICA.transform,GaussianRandomProjection.transform,SparseRandomProjection.transform,NeighborhoodComponentsAnalysis.transform|project|components_||
+TruncatedSVD.inverse_transform,NMF.inverse_transform,MiniBatchNMF.inverse_transform|expand|components_||
+FastICA.inverse_transform|project|mixing_||
+LinearRegression.predict|linear|coef_|fit_intercept,positive|identity
+Ridge.predict|linear|coef_|alpha,fit_intercept,positive|identity
+RidgeCV.predict,Lasso.predict,LassoCV.predict,ElasticNet.predict,ElasticNetCV.predict|linear|coef_||identity
+MultiTaskLasso.predict,MultiTaskLassoCV.predict,MultiTaskElasticNet.predict,MultiTaskElasticNetCV.predict|linear|coef_||identity
+Lars.predict,LarsCV.predict,LassoLars.predict,LassoLarsCV.predict,LassoLarsIC.predict,OrthogonalMatchingPursuit.predict,OrthogonalMatchingPursuitCV.predict|linear|coef_||identity
+BayesianRidge.predict,ARDRegression.predict,HuberRegressor.predict,TheilSenRegressor.predict,QuantileRegressor.predict,QNRegressor.predict|linear|coef_||identity
+SGDRegressor.predict,PassiveAggressiveRegressor.predict,LinearSVR.predict,PLSRegression.predict,PLSCanonical.predict,CCA.predict|linear|coef_||identity
+LogisticRegression.decision_function,LogisticRegressionCV.decision_function,RidgeClassifier.decision_function,RidgeClassifierCV.decision_function|linear|coef_||identity
+LinearSVC.decision_function,SGDClassifier.decision_function,Perceptron.decision_function,PassiveAggressiveClassifier.decision_function|linear|coef_||identity
+LinearDiscriminantAnalysis.decision_function,SGDOneClassSVM.decision_function|linear|coef_||identity
+LogisticRegression.predict_proba,LogisticRegressionCV.predict_proba,LinearDiscriminantAnalysis.predict_proba|linear|coef_||logistic
+LogisticRegression.predict_log_proba,LogisticRegressionCV.predict_log_proba,LinearDiscriminantAnalysis.predict_log_proba|linear|coef_||log_logistic
+PoissonRegressor.predict,GammaRegressor.predict|linear|coef_||exp
+TweedieRegressor.predict|linear|coef_|link,power|tweedie
+SGDClassifier.predict_proba|linear|coef_|loss|logistic
+SGDClassifier.predict_log_proba|linear|coef_|loss|log_logistic
+BernoulliRBM.transform|linear|components_||sigmoid
+LogisticRegressionPropensityModel.predict|linear|coef_||sigmoid
+LinearDiscriminantAnalysis.transform,FactorAnalysis.transform,KernelCenterer.transform,CoxPHFitter.predict_log_partial_hazard|matrix|||identity
+PLSRegression.transform,PLSCanonical.transform,CCA.transform,PLSSVD.transform,PLSRegression.inverse_transform,PLSCanonical.inverse_transform,CCA.inverse_transform|matrix|||identity
+SparsePCA.transform,SparsePCA.inverse_transform,MiniBatchSparsePCA.transform,MiniBatchSparsePCA.inverse_transform|matrix|||identity
+GaussianRandomProjection.inverse_transform,SparseRandomProjection.inverse_transform,FeatureAgglomeration.transform,FeatureAgglomeration.inverse_transform|matrix|||identity
+VarianceThreshold.transform,SelectKBest.transform,SelectPercentile.transform,SelectFpr.transform,SelectFdr.transform,SelectFwe.transform,GenericUnivariateSelect.transform|matrix|||identity
+VarianceThreshold.inverse_transform,SelectKBest.inverse_transform,SelectPercentile.inverse_transform,SelectFpr.inverse_transform,SelectFdr.inverse_transform,SelectFwe.inverse_transform,GenericUnivariateSelect.inverse_transform|matrix|||identity
+RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform,RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,SequentialFeatureSelector.inverse_transform|matrix|||identity
+SimpleImputer.transform|matrix||missing_values|kept
+CoxPHFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
+MultinomialNB.predict_joint_log_proba,ComplementNB.predict_joint_log_proba|matrix|||identity
+MultinomialNB.predict_proba,ComplementNB.predict_proba|matrix|predict_joint_log_proba||softmax
+MultinomialNB.predict_log_proba,ComplementNB.predict_log_proba|matrix|predict_joint_log_proba||log_softmax
+BernoulliNB.predict_joint_log_proba|matrix||binarize|identity
+BernoulliNB.predict_proba|matrix|predict_joint_log_proba|binarize|softmax
+BernoulliNB.predict_log_proba|matrix|predict_joint_log_proba|binarize|log_softmax
+RegressOut.transform|same|||
+Cholesky.solve|solve|||
+KMeans.transform,MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
+Birch.transform|centres|subcluster_centers_||
+EmpiricalCovariance.mahalanobis,ShrunkCovariance.mahalanobis,LedoitWolf.mahalanobis,OAS.mahalanobis,GraphicalLasso.mahalanobis,GraphicalLassoCV.mahalanobis|quadratic|location_||1
+MinCovDet.mahalanobis,EllipticEnvelope.mahalanobis|quadratic|location_||1
+EllipticEnvelope.decision_function,EllipticEnvelope.score_samples|quadratic|location_||-1
+PCA.score_samples,FactorAnalysis.score_samples|quadratic|mean_||-0.5
+SVC.decision_function,NuSVC.decision_function,SVR.predict,NuSVR.predict|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|machine
+SVC.predict_proba,NuSVC.predict_proba|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|platt
+SVC.predict_log_proba,NuSVC.predict_log_proba|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|log_platt
+OneClassSVM.decision_function,OneClassSVM.score_samples|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|one_class
+KernelRidge.predict|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|ridge
+KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
+Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,#components_|map
+GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
+SVGP.predict|kernel|Z_|lengthscale,kernel_variance,#Z_|inducing
+LabelPropagation.predict_proba,LabelSpreading.predict_proba|kernel|X_|kernel,gamma,#X_|labels
+GaussianNB.predict_joint_log_proba|normal||#theta_|naive joint
+GaussianNB.predict_proba|normal||#theta_|naive softmax
+GaussianNB.predict_log_proba|normal||#theta_|naive log_softmax
+GaussianMixture.predict_proba,BayesianGaussianMixture.predict_proba|normal||covariance_type,#means_|mixture softmax
+GaussianMixture.score_samples,BayesianGaussianMixture.score_samples|normal||covariance_type,#means_|mixture sum
+QuadraticDiscriminantAnalysis.predict_joint_log_proba|normal||#means_|discriminant joint
+QuadraticDiscriminantAnalysis.decision_function|normal||#means_|discriminant pair
+QuadraticDiscriminantAnalysis.predict_proba|normal||#means_|discriminant softmax
+QuadraticDiscriminantAnalysis.predict_log_proba|normal||#means_|discriminant log_softmax
+KernelDensity.score_samples|density||kernel,metric,#_fit_X,#_sample_weight|
+Log1pTransformer.transform|curve||base|log1p
+ArcsinhTransformer.transform|curve||cofactor|asinh
+PowerTransformer.transform|curve||method,standardize|power
+Normalizer.transform|curve||norm|norm
+TotalCountNormalizer.transform|curve||exclude_highly_expressed|total
+RBFSampler.transform|curve|||fourier
+SkewedChi2Sampler.transform|curve||skewedness|skewed
+AdditiveChi2Sampler.transform|curve||sample_interval|additive
+PolynomialFeatures.transform|polynomial||degree|
+SplineTransformer.transform|splines||degree,extrapolation,include_bias,#bsplines_|
+MLPRegressor.predict|layers||hidden_layer_sizes,activation,loss|identity
+MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
+MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
+"""
+
+#: why a class has no rule, a line a reason: the classes | the mathematics
+comptime MEMBER_REASONS: StaticString = """
+DecisionTreeClassifier,DecisionTreeRegressor,ExtraTreeClassifier,ExtraTreeRegressor,RandomForestClassifier,RandomForestRegressor,ExtraTreesClassifier,ExtraTreesRegressor,RandomTreesEmbedding,IsolationForest,ImportedTreeModel,RandomSurvivalForest,DARTRegressor,DARTClassifier|a tree's answer is constant between its thresholds: its derivative is 0 almost everywhere and does not exist on them
+GradientBoosting,GradientBoostingClassifier,GradientBoostingRegressor,HistGradientBoostingClassifier,HistGradientBoostingRegressor,OrderedRMSE,ExperimentalTwoLevelFeatureFreq,AdaBoostClassifier,AdaBoostRegressor|a sum of trees is constant between their thresholds: its derivative is 0 almost everywhere and does not exist on them
+KNeighborsClassifier,KNeighborsRegressor,RadiusNeighborsClassifier,RadiusNeighborsRegressor,NearestNeighbors,KNeighborsTransformer,RadiusNeighborsTransformer,NearestCentroid,LocalOutlierFactor,KNNImputer,IVFIndex,IVFPQIndex,IVFSQIndex,IVFRaBitQIndex,CagraIndex,KDTree,BallTree|which rows are nearest is a discrete search, whose answer jumps where two distances tie
+KMeans,MiniBatchKMeans,BisectingKMeans,Birch,DBSCAN,HDBSCAN,AgglomerativeClustering,SpectralClustering,MeanShift,OPTICS,AffinityPropagation,SpectralCoclustering,SpectralBiclustering,SelfOrganizingMap,FlowSOM,Louvain,Leiden,PhenoGraph,PAGA|a cluster's label is an argmin or a search over groups: piecewise constant
+Binarizer,KBinsDiscretizer,OrdinalEncoder,OneHotEncoder,TargetEncoder,LabelEncoder,LabelBinarizer,MultiLabelBinarizer,MissingIndicator,HighlyVariableGenes,CategoricalNB,DummyClassifier,DummyRegressor,QuantileTransformer,IsotonicRegression,Pelt|the map is a table of steps, or of line pieces between the fitted data's own quantiles: its derivative changes by jumps at the data
+NMF,MiniBatchNMF,SparseCoder,DictionaryLearning,MiniBatchDictionaryLearning,LatentDirichletAllocation|each row's answer is a constrained or penalized problem solved by iterations: which entries are 0 is a discrete choice, and no closed form is held
+Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted rows, a discrete search
+TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
+GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
+TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
+ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,CrostonClassic,CrostonOptimized,CrostonSBA,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,GEE,MixedLM,MixedGLM,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
+CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
+LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,CSP,SPoC,Xdawn,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
+WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
+Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
+ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
+GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its density is smooth in the data, but no rule is written for its columns' quantiles
+ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,CompoundKernel,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,VariogramModel|a kernel object answers a matrix over pairs of rows, for which no rule is written: the models that hold a kernel have theirs
+RealSHT,InverseRealSHT,RealVectorSHT,InverseRealVectorSHT|the transform is linear over grids, not over rows, and no rule is written for it
+WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
+PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
+RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
+"""
+
+
+def fn_member_find(name: String) raises -> Int:
+    """The rule of the estimator's method `name`, -1 when the table has none. Once per node per session."""
+    var row = String("")
+    var line = rule_row(MEMBER_RULES, name, row)
+    return -1 if line < 0 else FN_RULE_MEMBER_FIRST + line
+
+
+def _line(name: String) raises -> List[String]:
+    """The five columns of a method's line."""
+    var row = String("")
+    _ = rule_row(MEMBER_RULES, name, row)
+    return rule_cut(row, ord("|"))
+
+
+def fn_member_params(rule: Int) raises -> List[String]:
+    """The construction parameters rule `rule` reads (none for a node without one). Once per node per session."""
+    var none = List[String]()
+    if rule < FN_RULE_MEMBER_FIRST or rule > FN_RULE_MEMBER_LAST:
+        return none^
+    var rows = rule_cut(String(MEMBER_RULES), ord("\n"))
+    var columns = rule_cut(rows[rule - FN_RULE_MEMBER_FIRST], ord("|"))
+    if columns[3].byte_length() == 0:
+        return none^
+    return rule_cut(columns[3], ord(","))
+
+
+def member_rule_word(values: List[SchemaValue]) -> Int:
+    """One word that tells two sets of a rule's parameters apart, above the bits an output and its dtype take in a
+    binding's signature (autograd/ops_api.mojo `_function_graph`)."""
+    var h = UInt64(0xCBF29CE484222325)
+    for k in range(len(values)):  # small-loop(a rule's parameters: one or two)
+        h = _fnv(h, UInt64(values[k].kind + 1))
+        h = _fnv(h, bitcast[DType.uint64](values[k].number))
+        var view = values[k].text.as_bytes()
+        for i in range(len(view)):  # small-loop(a parameter's word)
+            h = _fnv(h, UInt64(view[i]))
+        for i in range(len(values[k].numbers)):  # small-loop(a pair of bounds)
+            h = _fnv(h, bitcast[DType.uint64](values[k].numbers[i]))
+    return Int(h & UInt64(0xFFFFFFFF)) << 20
+
+
+def member_rule_words(name: String) raises -> String:
+    """What the refusal of a backward through an estimator's method adds, nothing for a function (error path only). A
+    class's name starts with a capital letter, a function's path does not."""
+    var view = name.as_bytes()
+    if len(view) == 0 or Int(view[0]) < ord("A") or Int(view[0]) > ord("Z"):
+        return String("")
+    if fn_member_find(name) >= 0:
+        return String(". Its rule serves the gradient with respect to a matrix X, for the settings whose map it states. "
+                      + "Through the fit itself the rules are StandardScaler.transform, PCA.transform, Ridge.predict and "
+                      + "LinearRegression.predict, fitted by fit(X) or fit(X, y): fit any other on detached tensors")
+    var dot = name.find(".")
+    var row = String("")
+    if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:
+        var parts = rule_cut(row, ord("|"))
+        return String(". It runs forward only: ") + parts[1]
+    return String(". An estimator's method has a rule where its fitted map has a derivative in closed form; a fit's own "
+                  + "answer (fit_transform), a predicted class and a method of several arrays have none")
+
+
+def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The programs of an estimator's method into `r`; False: no rule for this call (module note). The call's named
+    values are the state's construction parameters (autograd/ops_api.mojo `_member_graph`)."""
+    var x = call.array("X")
+    var state = call.array("@state")
+    if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
+        return False
+    if call.in_shapes[x].ndim != 2 or call.out_shape.ndim < 1 or call.out_shape.ndim > 2 or call.complex:
+        return False
+    if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
+        return member_fit_rule(call, r, x, state)
+    var columns = _line(call.name)
+    if len(call.in_shapes) != 2:  # (a second array: only a map that adds what does not depend on X, and X's part alone)
+        for i in range(len(call.in_shapes)):  # small-loop(the call's inputs)
+            if i != x and r.wants(i):
+                return False
+        if columns[1] != "same":
+            return False
+    if (columns[1] != "linear" and columns[1] != "over" and columns[1] != "times" and columns[1] != "project"
+            and columns[1] != "expand"):
+        return member_map_rule(call, r, columns, x, state)
+    var n = call.in_shapes[x].d[0]
+    var d = call.in_shapes[x].d[1]
+    if columns[1] == "linear":
+        return _linear(call, r, x, state, columns[2], columns[4], n, d)
+    if call.out_shape.ndim != 2:
+        return False
+    var c = call.out_shape.d[1]
+    if columns[1] == "over" or columns[1] == "times":
+        return _scale(call, r, x, state, columns[1] == "over", columns[2], d)
+    var project = columns[1] == "project"
+    var whiten = call.truth("whiten", False)
+    var rows = c if project else d
+    var kept = _keep(r, call, state, columns[2], [rows, d if project else c])
+    var spread = -1
+    if whiten:
+        var variance = _read(r.forward, call, state, "explained_variance_", [rows])
+        var root = r.forward.sqrt(variance)
+        spread = member_kept(r, root)
+        if project:
+            var seen = _read(r.guard, call, state, "explained_variance_", [rows])
+            var none = r.guard.number(seen, Float32(0))
+            var flag = r.guard.compare(RULE_EQ, seen, none)
+            r.refuse_if(flag, "a component whose variance is 0 is not divided by it")
+    var g = r.gradient()
+    if project:
+        if spread >= 0:
+            g = r.backward.div(g, spread)
+        var pulled = r.backward.matmul(g, kept)
+        r.give(x, pulled)
+        return True
+    var turned = r.backward.transpose(kept)
+    var back = r.backward.matmul(g, turned)
+    if spread >= 0:
+        back = r.backward.mul(back, spread)
+    r.give(x, back)
+    return True
+
+
+def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, attribute: String, d: Int) raises -> Bool:
+    """A scaler, one factor a column, and its clip: a clipped answer lies on a bound, where the answer is constant."""
+    var divides = call.truth("with_std", True) and call.truth("with_scaling", True)
+    var low = Float32(-1)
+    var high = Float32(1)
+    var clips = call.truth("clip", False)
+    var bounds = call.at("feature_range")
+    if bounds >= 0:
+        if len(call.values[bounds].numbers) != 2:
+            return False
+        low = Float32(call.values[bounds].numbers[0])
+        high = Float32(call.values[bounds].numbers[1])
+    if call.at("max_value") >= 0:
+        clips = True
+        high = Float32(call.real("max_value", 0.0))
+        low = -high
+    var factor = -1
+    if divides:
+        factor = _keep(r, call, state, attribute, [d])
+    var y = -1
+    if clips:
+        y = r.keep_answer()
+    var g = r.gradient()
+    if factor >= 0:
+        g = r.backward.div(g, factor) if over else r.backward.mul(g, factor)
+    if clips:
+        var least = r.backward.number(y, low)
+        var most = r.backward.number(y, high)
+        var above = r.backward.compare(RULE_GT, y, least)
+        var below = r.backward.compare(RULE_LT, y, most)
+        var free = r.backward.mul(above, below)
+        g = r.backward.mul(g, free)
+    r.give(x, g)
+    return True
+
+
+def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: String, link: String, n: Int,
+            d: Int) raises -> Bool:
+    """A linear model's answer through its link."""
+    var k = call.out_shape.d[1] if call.out_shape.ndim == 2 else 1
+    var classes = link == "logistic" or link == "log_logistic"
+    if classes and k < 2:
+        return False
+    if call.named("loss") and (call.text("loss", String("hinge")) != "log_loss" or k != 2):
+        return False  # (more classes: each one's sigmoid over their sum; another loss: a piecewise map)
+    var targets = 1 if classes and k == 2 else k
+    var mean = link == "exp"
+    if link == "tweedie":
+        var word = call.text("link", String("auto"))
+        mean = word == "log" or (word == "auto" and call.real("power", 0.0) > 0.0)
+    var weights = _keep(r, call, state, attribute, [targets, d])
+    var y = -1
+    if classes or mean or link == "sigmoid":
+        y = r.keep_answer()
+    var g = r.gradient()
+    var dz = g
+    if link == "sigmoid":
+        var one = r.backward.number(y, Float32(1))
+        var rest = r.backward.sub(one, y)
+        var slope = r.backward.mul(y, rest)
+        dz = r.backward.mul(g, slope)
+    elif mean:
+        dz = r.backward.mul(g, y)
+    elif classes:
+        dz = _class_scores(r.backward, g, y, k, link == "log_logistic")
+    var rows = r.backward.reshape(dz, [n, targets])
+    var pulled = r.backward.matmul(rows, weights)
+    r.give(x, pulled)
+    return True
+
+
+def _class_scores(mut p: RuleProgram, g: Int, y: Int, k: Int, logs: Bool) raises -> Int:
+    """The gradient of the scores Z under the probabilities Y (n, k), or their logarithms (module note)."""
+    if k == 2:
+        var g0 = p.narrow(g, 1, 0, 1)
+        var g1 = p.narrow(g, 1, 1, 1)
+        var y0 = p.narrow(y, 1, 0, 1)
+        var y1 = p.narrow(y, 1, 1, 1)
+        if logs:
+            var p0 = p._unary(_EXP, y0)
+            var p1 = p._unary(_EXP, y1)
+            var one = p.mul(g1, p0)
+            var zero = p.mul(g0, p1)
+            return p.sub(one, zero)
+        var both = p.mul(y0, y1)
+        var pull = p.sub(g1, g0)
+        return p.mul(pull, both)
+    if logs:
+        var shares = p._unary(_EXP, y)
+        var total = p.sum(g, [1])
+        var part = p.mul(shares, total)
+        return p.sub(g, part)
+    var weighted = p.mul(g, y)
+    var total = p.sum(weighted, [1])
+    var centred = p.sub(g, total)
+    return p.mul(y, centred)

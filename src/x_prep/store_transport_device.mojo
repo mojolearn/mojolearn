@@ -34,9 +34,10 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
     XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
-    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, xp_validate_call,
-    xp_vendor_word,
+    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT,
+    xp_validate_call, xp_vendor_word,
 )
+from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
 from x_prep.category_codes_device import category_codes_device
 from x_prep.inspection_device import (
     averages_device, read_part_device, replaced_device, shuffles_device, sorted_column_device, tree_walk_device,
@@ -115,6 +116,23 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_TREE_WALK:
         tree_walk_device(a, p[0], p[1], p[2], p[3], p[4], p[5], bitcast[DType.uint64](Int64(p[6])))
         return 0
+    if op == XP_DEV_LENT:
+        # a Session's words given to an estimator (lane w887): one device-to-device copy into a slot of this store
+        if p[0] == 0 or p[1] < 1:
+            raise Error("x_prep: a lent block holds at least one word")
+        var ctx = x_prep_ctx()
+        var store = X_PREP_STORE.get_or_create_ptr()
+        var slot = store[].create(ctx, p[1])
+        var words = DeviceBuffer[DType.float32](
+            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=p[0]), p[1], owning=False)
+        try:
+            store[].copy_from(ctx, slot, words, p[1])
+            ctx.synchronize()
+        except error:
+            store[].free(ctx, slot)
+            raise error^
+        _ = words^  # a view: the Session owns the words, which it keeps for the length of the call
+        return slot
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

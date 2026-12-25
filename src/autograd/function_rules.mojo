@@ -33,7 +33,9 @@ The last two are read by autograd/function_rules_expr.mojo, with arrays of any s
   the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
   least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
                                                             solution, the sensitivity of the solver's own steps
-These (lanes w882, w883) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
+  the fitted maps of an ESTIMATOR ("PCA.transform")         autograd/member_rules.mojo (lane w887): the gradient in X
+                                                            of a method on a fitted state, a line a method
+These (lanes w882, w883, w887) are written with autograd/function_rule_kit.mojo: they answer any visible output of their
 function, only the gradients that are needed, and a GUARD where the derivative exists under a condition on the numbers.
 A FAMILY LANE ADDS A RULE by adding its path to `fn_rule_find` and its programs to `fn_rule_programs`, each a call into
 a module of its own; nothing else changes (the conversion list of SCIENTIFIC_COMPOSITION.md part (d), group C3). A
@@ -60,9 +62,11 @@ from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
-from autograd.function_rules_stats import FN_RULE_STATS_FIRST, FN_RULE_STATS_LAST, fn_stats_find, fn_stats_rule
+from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
-from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_rule_find, fn_solver_rule
+from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule
+# lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
+from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -125,7 +129,7 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     elif rule >= FN_RULE_SPECIAL:
         ruled = fn_special_programs(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs, output,
                                     out_dtype, out_shape, forward, backward, saved)
-    elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_SOLVERS_LAST:  # lanes w882, w883
+    elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST:  # lanes w882, w883, w887
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
         ruled = _built(rule, call, needs, arguments, extent, forward, backward, saved, guard)
@@ -144,7 +148,7 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     return False
 
 
-def _built_find(name: String) -> Int:
+def _built_find(name: String) raises -> Int:
     """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
     var rule = fn_linalg_find(name)
     if rule < 0:
@@ -153,6 +157,8 @@ def _built_find(name: String) -> Int:
         rule = fn_stats_find(name)
     if rule < 0:
         rule = fn_solver_rule_find(name)  # lane w883
+    if rule < 0:
+        rule = fn_member_find(name)  # lane w887
     return rule
 
 
@@ -164,7 +170,9 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         return False
     var build = RuleBuild(call, needs)
     var ruled: Bool
-    if rule >= FN_RULE_SOLVERS:  # lane w883
+    if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
+        ruled = fn_member_rule(rule, call, build)
+    elif rule >= FN_RULE_SOLVERS:  # lane w883
         ruled = fn_solver_rule(rule, call, build, arguments, extent)
     elif rule >= FN_RULE_STATS_FIRST:
         ruled = fn_stats_rule(rule, call, build)

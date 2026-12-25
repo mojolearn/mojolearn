@@ -749,6 +749,11 @@ bodies they already have, never through a second implementation. Design and matr
   the solver rules of C3); trees, forests, boosting, nearest neighbours' votes, clustering labels and any step
   whose answer is piecewise constant run forward and refuse `backward` in words naming the step, before any
   gradient is written (or pass a gradient only where the reference's mathematics defines one).
+  State (lane w887; written, not compiled, not run): the matrix of the 602 estimators, the estimator node, the rules of
+  187 methods of 124 classes, the gradient through four fits, estimators as answers, tables as X, predictions that read
+  a session's tensor on the device, 17 verify tests: part (f) of `docs/plans/SCIENTIFIC_COMPOSITION.md`. Left: the smooth
+  maps named there at T-f2 without a rule; fits, and scalers and decompositions called alone, read X on the host (T-f6);
+  the public form `s.PCA(...)`, whose text is in (f.b) for the owner of the syntax (w885).
 - **C9. Classical ML is refactored onto the composition parts, with CARE (Andrew, 2026-12-25: "we should refactor
   so that existing classical ml uses the composition parts so we don't have duplicate code and are doing things
   cleanly as possible ... make sure that we don't add unnecessary calls inside loops. use care per agents.md").**
@@ -764,6 +769,10 @@ bodies they already have, never through a second implementation. Design and matr
   lists, per converted site, the loop it sits in and what the old code did there; an audit lane checks every wave
   against "No refactor adds cost on a hot path" before the compile; a fold that cannot be shown free of cost by
   reading keeps the old body until an A/B (section G) decides it.
+  State (lane w887; written, not compiled, not run): Pipeline is converted (`core/member_chain.mojo`). Left: lanes F1
+  (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal exports), each with its files, sites,
+  loops, one test and what not to touch in part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`; the folds the rule
+  forbids are named there.
 - **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
   r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
   progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.

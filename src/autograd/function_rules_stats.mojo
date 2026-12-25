@@ -40,7 +40,6 @@ comptime _GMEAN = 8869
 comptime _HMEAN = 8870
 comptime _PMEAN = 8871
 comptime _DESCRIBE = 8872
-comptime FN_RULE_STATS_LAST = 8879
 
 
 def fn_stats_find(name: String) -> Int:

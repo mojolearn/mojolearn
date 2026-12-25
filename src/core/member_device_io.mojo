@@ -48,7 +48,7 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE,
+    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -281,6 +281,28 @@ def member_handoff_input(route: DeviceRoute, address: Int, rows: Int, cols: Int)
     var source: List[Int] = [address]
     h.slot = xp_transport_call(h.store, XP_DEV_PUT, source, [max(rows * cols, 1)])
     return h^
+
+
+struct MemberLent(Movable):
+    """A slot holding the rows a Session lent an estimator node (lane w887), freed when this value ends: returned or
+    raised, after the member call that read it."""
+    var slot: MemberHandoff
+
+    def __init__(out self, route: DeviceRoute, address: Int, rows: Int, cols: Int) raises:
+        """The rows x cols float32 words at the DEVICE address `address`, copied device to device (XP_DEV_LENT)."""
+        var h = MemberHandoff()
+        h.store = xp_store_ref(route.mode, route.vendor)
+        h.rows = rows
+        h.cols = cols
+        h.slot = xp_transport_call(h.store, XP_DEV_LENT, List[Int](), [address, rows * cols])
+        handoff_slot_note()
+        self.slot = h^
+
+    def __deinit__(deinit self):
+        try:
+            member_handoff_free(self.slot)
+        except:
+            pass  # (the call's own answer or refusal stands; the store keeps the slot)
 
 
 def member_handoff_columns(route: DeviceRoute, src: MemberMatrix, cols: List[Int32], dst: MemberMatrix, offset: Int,

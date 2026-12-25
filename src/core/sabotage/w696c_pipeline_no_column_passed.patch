@@ -1,7 +1,7 @@
-diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
---- a/ensemble/meta_pipeline_run.mojo
-+++ b/ensemble/meta_pipeline_run.mojo
-@@ -396,7 +396,8 @@ def _no_column(block: MemberMatrix, reader: MemberPlan) raises:
+diff --git a/core/member_chain.mojo b/core/member_chain.mojo
+--- a/core/member_chain.mojo
++++ b/core/member_chain.mojo
+@@ -153,7 +153,8 @@ def member_step_no_column(block: MemberMatrix, reader: MemberPlan) raises:
      one is never handed an n x 0 X (lane w696c: nothing refused it, whatever that member did with no column). A
      FunctionTransformer checks nothing (validate=False, preprocessing/_function_transformer.py) and reads it, as the
      count-data transforms of its member kind do. Two compares per step hand-over, outside every row loop."""

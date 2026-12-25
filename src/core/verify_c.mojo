@@ -24,7 +24,8 @@ mojolearn_function_call AS THE TENSOR ITSELF, VERIFY_C_LAYOUT_DLPACK in its dtyp
 core/verify_types.mojo VERIFY_ARRAY_DLPACK, core/verify_run.mojo `_dlpack_in`.) mojolearn_estimator_notice (lane w708a:
 a function form's warnings) and mojolearn_function_describe / _output (lane w877: what a Session's function node asks
 of the function it calls, autograd/function_node.mojo), and (lane w880) the C root's inside entry that says which of its
-arrays the function reads on the device.
+arrays the function reads on the device. mojolearn_estimator_method / _method_output and mojolearn_member_used (lane
+w887: what a Session's estimator node asks, autograd/member_node.mojo).
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -69,7 +70,7 @@ few values and its tiny arrays. Serial by nature per call: each wrapper is one C
 themselves run on the verify's pool (core/core_verify.mojo PARALLEL PLAN).
 """
 from std.atomic import Atomic, Ordering
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from core.shared_slot import SharedSlot
 from core.member_route_rule import MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_types import (
@@ -83,6 +84,7 @@ from core.column_forward import (
     column_call23, column_call27, column_call36,
 )
 from core.column_forward import column_call7  # lane w877: mojolearn_function_describe
+from core.column_forward import column_call13  # lane w887: mojolearn_estimator_method
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -98,6 +100,7 @@ comptime VerifyC8 = def(Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") ->
 comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC11 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC13 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC23 = def(
     Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
     Int,
@@ -157,7 +160,17 @@ comptime VERIFY_C_FUNCTION_READS = 26  # (VerifyC3)
 # lane w885: a function's signature as its reference writes it, which a Session binds a call's arguments by (the C root's
 # inside entry `_function_signature_inside`, no export). Once per function per session
 comptime VERIFY_C_FUNCTION_SIGNATURE = 27  # (VerifyC5)
-comptime VERIFY_C_ENTRIES = 28
+# lane w887 (2026-12-25): a Session's ESTIMATOR node (autograd/member_node.mojo) asks what a method is (its operation,
+# fit output, query and inputs) and what it answers, once per node per session, and where a state it made runs, once
+# per state
+comptime VERIFY_C_ESTIMATOR_METHOD = 28  # mojolearn_estimator_method, and which outputs are new states (VerifyC13)
+comptime VERIFY_C_METHOD_OUTPUT = 29  # mojolearn_estimator_method_output (VerifyC8)
+comptime VERIFY_C_MEMBER_USED = 30  # mojolearn_member_used (VerifyC5)
+# and, in a device session, whether a state reads its X on the device (`_member_reads_inside`, no export)
+comptime VERIFY_C_MEMBER_READS = 31  # (VerifyC5)
+# and the class of a state another state answered (best_estimator_; `_state_class_inside`)
+comptime VERIFY_C_STATE_CLASS = 32  # mojolearn_estimator_class (VerifyC5)
+comptime VERIFY_C_ENTRIES = 33
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -207,15 +220,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot. The trailing V7, lane w877:
 # 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot. The
 # trailing V8, lane w880: 27 entries, `_function_reads_inside` added; a build of 26 keeps its V7 slot. The trailing V9,
-# lane w885: 28 entries, `_function_signature_inside` added; a build of 27 keeps its V8 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V9", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V9", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V9", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V9", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V9", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V9", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V9", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V9", 1]
+# lane w885: 28 entries, `_function_signature_inside` added; a build of 27 keeps its V8 slot. The
+# trailing V10, lane w887: 33 entries, what a Session's estimator node asks added; a build of 28 keeps its V9 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V10", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V10", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V10", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V10", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V10", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V10", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V10", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V10", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -784,6 +798,19 @@ def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int
     with its extents at `dst_shape` and dtype word `dst_dtype`, written by the call, a RESULT asked beside it.
     `value_at` not 0: the 8 bytes of the call's value word (a float64, `value`) written there. Refused in the caller's
     words. Once per call."""
+    var noticed = False
+    return verify_c_call_noticed(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
+                                 weights_len, weights_dtype, keys, values, array_keys, datas, ranks, shapes, dtypes,
+                                 dst, dst_rank, dst_shape, dst_dtype, flags, value_at, noticed)
+
+
+def verify_c_call_noticed(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, y: Int,
+                          y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int, weights_dtype: Int,
+                          keys: List[String], values: List[SchemaValue], array_keys: List[String], datas: List[Int],
+                          ranks: List[Int64], shapes: List[Int], dtypes: List[Int64], dst: Int, dst_rank: Int,
+                          dst_shape: Int, dst_dtype: Int, flags: Int, value_at: Int, mut noticed: Bool) raises -> Int:
+    """`verify_c_call`, and into `noticed` whether the entry answered MOJOLEARN_NOTICED (the call left a warning, which
+    `verify_c_notices` reads): lane w887, a Session's estimator node, which hands a call's warnings on."""
     var n_arrays = len(datas)
     if (len(ranks) != n_arrays or len(shapes) != n_arrays or len(dtypes) != n_arrays
             or (len(array_keys) != 0 and len(array_keys) != n_arrays)):
@@ -820,6 +847,7 @@ def verify_c_call(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int
         # output, Sequential.train_step's loss), copied for the caller's judging; one copy per call that asks for it
         MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=value_at)[] = out[1]
     _ = len(out)  # written through its address above
+    noticed = rc == VERIFY_C_NOTICED
     if rc != VERIFY_C_OK and rc != VERIFY_C_NOTICED:
         verify_c_result_free(handle)  # (a refused call answers no RESULT: 0, nothing freed)
         raise Error(verify_c_refusal())
@@ -1286,6 +1314,144 @@ def verify_c_function_signature(function: Int) raises -> String:
     var text = _text_of(buf, n)
     _ = len(buf)  # written through its address above
     return text^
+
+
+# ---- what a method is and answers, a parameter's number, and where a state runs (lane w887: a Session's estimator node)
+
+
+def verify_c_method(estimator: String, method: String) raises -> List[Int]:
+    """Method `method` of class `estimator` through mojolearn_estimator_method, as a caller reads it: [op, fit_output,
+    inputs, output, output_dtype, role, query, new states] (MOJOLEARN_OP_* / _INPUT_* / _OUTPUT_* / _ROLE_*; query -1:
+    none; new states: bit k when output k is a state the call makes). Refused in the caller's words (Python's
+    AttributeError for an unknown one). Once per node per session."""
+    var cls = _c_text(estimator)
+    var name = _c_text(method)
+    var words = List[Int64](length=8, fill=Int64(0))
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call13(_entry(VERIFY_C_ESTIMATOR_METHOD), Int(cls.unsafe_ptr()), Int(name.unsafe_ptr()), 0, 0, 0,
+                           at + 56, at, at + 8, at + 16, at + 24, at + 32, at + 40, at + 48)
+    _ = len(cls)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(name)
+    _check(rc)
+    var out = List[Int](capacity=8)
+    for k in range(8):  # small-loop(the method's eight words)
+        out.append(Int(words[k]))
+    return out^
+
+
+def verify_c_method_output(estimator: String, method: String, index: Int, mut count: Int, mut rank: Int) raises -> String:
+    """The name of output `index` of method `method` of class `estimator` through mojolearn_estimator_method_output, as
+    a caller reads it; into `count` how many the method has, into `rank` 0 for a number, 1 or 2 for an array, -1 for the
+    estimator itself (another negative word: the member decides). Refused in the caller's words. Once per output per
+    node per session."""
+    var cls = _c_text(estimator)
+    var text = _c_text(method)
+    var name = List[UInt8](length=_OUTPUT_NAME_BYTES, fill=UInt8(0))
+    var words = List[Int64](length=3, fill=Int64(0))  # *n_outputs, *dtype, *rank
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call8(_entry(VERIFY_C_METHOD_OUTPUT), Int(cls.unsafe_ptr()), Int(text.unsafe_ptr()), index,
+                          Int(name.unsafe_ptr()), _OUTPUT_NAME_BYTES, at, at + 8, at + 16)
+    _ = len(cls)  # read through their addresses during the call
+    _ = len(text)
+    count = Int(words[0])
+    rank = Int(words[2])
+    _ = len(words)  # written through its address above
+    _check(rc)
+    var n = 0
+    while n < len(name) and name[n] != UInt8(0):  # small-loop(one output name's bytes)
+        n += 1
+    return _text_of(name, n)
+
+
+def verify_c_state_on_gpu(family: Int, state: Int) raises -> Bool:
+    """Whether C state `state` runs on the GPU, through mojolearn_member_used, as a caller reads it (a state made with
+    device='cpu' on a GPU library runs on the CPU library beside it). Once per state made."""
+    var device = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call5(_entry(VERIFY_C_MEMBER_USED), family, state, Int(device.unsafe_ptr()), 0, 0)
+    var on = Int(device[0]) != VERIFY_C_DEVICE_CPU
+    _ = len(device)  # written through its address above
+    _check(rc)
+    return on
+
+
+def verify_c_state_class(state: Int) raises -> String:
+    """The class name of C state `state` through mojolearn_estimator_class, as a caller reads it (the length, then the
+    text). Once per state another state answered."""
+    var length = List[Int64](length=1, fill=Int64(0))
+    var entry = _entry(VERIFY_C_STATE_CLASS)
+    _check(column_call5(entry, state, 0, 0, Int(length.unsafe_ptr()), 0))
+    var n = Int(length[0])
+    _ = len(length)  # written through its address above
+    var text = List[UInt8](length=n + 1, fill=UInt8(0))
+    _check(column_call5(entry, state, Int(text.unsafe_ptr()), n + 1, 0, 0))
+    return _text_of(text, n)
+
+
+def verify_c_member_reads(family: Int, state: Int, op: Int, query: Int) raises -> Bool:
+    """Whether C state `state` reads the float32 rows of its operation `op` (`query` its family query, -1 none) where they
+    lie on the device (the C root's `_member_reads_inside`). Once per call of an estimator node whose X is a device
+    session's tensor."""
+    var word = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call5(_entry(VERIFY_C_MEMBER_READS), family, state, op, query, Int(word.unsafe_ptr()))
+    var reads = word[0] != Int64(0)
+    _ = len(word)  # written through its address above
+    _check(rc)
+    return reads
+
+
+def verify_c_param_value(state: Int, key: String) raises -> SchemaValue:
+    """get_params()[key] of C state `state` through mojolearn_estimator_get_param (and, for a tuple of numbers,
+    mojolearn_estimator_get_param_sizes and _get_param_items), as a caller reads it: a None, a bool, a number, a text or
+    a tuple of numbers. A value of another kind (an estimator, a dict) answers its kind alone, with no element. Refused
+    in the caller's words. Once per parameter a derivative rule reads, per state."""
+    var name = _c_text(key)
+    var words = List[Int64](length=4, fill=Int64(0))  # *kind, *number (float64), *integer, *text_length
+    var at = Int(words.unsafe_ptr())
+    var entry = _entry(VERIFY_C_GET_PARAM)
+    var name_at = Int(name.unsafe_ptr())
+    _check(column_call9(entry, state, name_at, at, at + 8, at + 16, 0, 0, at + 24, 0))
+    var kind = Int(words[0])
+    if kind == SCHEMA_VALUE_TEXT:
+        var n = Int(words[3])
+        var text = List[UInt8](length=n + 1, fill=UInt8(0))
+        _check(column_call9(entry, state, name_at, 0, 0, 0, Int(text.unsafe_ptr()), n + 1, 0, 0))
+        var kept = _text_of(text, n)
+        _ = len(text)  # written through their addresses above
+        _ = len(words)
+        _ = len(name)
+        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, kept^)
+    if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY or kind == VERIFY_C_VALUE_INTEGERS:
+        # [0 n_numbers | 1 n_integers | 2 texts length | 3 count | 4 texts length again]
+        var sizes = List[Int64](length=5, fill=Int64(0))
+        var sizes_at = Int(sizes.unsafe_ptr())
+        _check(column_call5(_entry(VERIFY_C_GET_PARAM_SIZES), state, name_at, sizes_at, sizes_at + 8, sizes_at + 16))
+        var n_numbers = Int(sizes[0])
+        var n_integers = Int(sizes[1])
+        var numbers = List[Float64](length=max(n_numbers, 1), fill=0.0)
+        var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
+        _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,
+                             Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+                             Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers, 0, 0,
+                             sizes_at + 24, sizes_at + 32))
+        var items = List[Float64](capacity=max(n_numbers, n_integers))
+        for j in range(n_numbers):  # small-loop(a tuple's numbers: a few)
+            items.append(numbers[j])
+        if n_numbers == 0:
+            for j in range(n_integers):  # small-loop(as above)
+                items.append(Float64(integers[j]))
+        _ = len(numbers)  # written through their addresses above
+        _ = len(integers)
+        _ = len(sizes)
+        _ = len(words)
+        _ = len(name)
+        return SchemaValue(items^)
+    var number = bitcast[DType.float64](words[1])
+    var integer = words[2]
+    _ = len(words)
+    _ = len(name)
+    if kind == SCHEMA_VALUE_INT:
+        return SchemaValue(kind, number, integer, String(""))
+    return SchemaValue(kind, number, String(""))
 
 
 def verify_c_function_reads(function: Int, array: String) raises -> Int:

@@ -12,9 +12,11 @@ Session's function node (autograd/function_node.mojo). AGENTS.md "No duplicates"
   json_numbers_value(doc, items, cols, ..)  number nodes as a NUMBERS value or an ARRAY of `cols` columns
   json_integer_token(token)                 whether a JSON number's token is a whole number
   json_number_value(token)                  the token as float64 (the core's writer spells infinity and NaN as Python)
-  json_call_value(doc, node, who, name)     json_schema_value, and what a call takes beyond it (lane w885): a matrix (a
-                                            list of rows of numbers), and any other nested list or mapping as a TREE
-  json_tree_value(doc, node)                a JSON value as a TREE value (core/member_param_tree.mojo's nodes)
+  json_call_value(doc, node, who, name,     json_schema_value, and what a call takes beyond it (lane w885): a matrix (a
+                  made_at, made)            list of rows of numbers), and any other nested list or mapping as a TREE, in
+                                            which node made_at[k] is an object of the library, its handle made[k]
+  json_tree_value(doc, node)                a JSON value as a TREE value (core/member_param_tree.mojo's nodes): THE one
+                                            writer of a TREE from JSON (lane w888: lane w887's second writer folded)
 
 Lane w884 (T8): the recipe runner's reader (recipe/recipe_run_entry.mojo `_value_of`) and the private copies of the two
 token readers (x_prep/prep_schema_hooks.mojo, training/cross_vendor_member.mojo, tokenizer/tokenizer_member.mojo,
@@ -31,7 +33,7 @@ from core.native_json_value import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
 )
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_DICT (restated: that module imports the host door)
@@ -128,18 +130,23 @@ def json_numbers_value(doc: JsonDoc, items: List[Int], cols: Int, who: String, n
     return v^
 
 
-def json_call_value(doc: JsonDoc, node: Int, who: String, name: String) raises -> SchemaValue:
+def json_call_value(doc: JsonDoc, node: Int, who: String, name: String, made_at: List[Int],
+                    made: List[Int64]) raises -> SchemaValue:
     """A JSON value as the named value a caller of the C function gives (lane w885): `json_schema_value`, a list of rows of
-    numbers as an ARRAY of that many columns, and any other nested list or mapping as a TREE, which the parameter's own
-    admission reads (minimize's options={"maxiter": 5})."""
+    numbers as an ARRAY of that many columns, and any other nested list or mapping (texts beside numbers too) as a TREE,
+    which the parameter's own admission reads (minimize's options={"maxiter": 5}, ColumnTransformer's transformers).
+    `made_at`, `made`: the nodes in it that are objects of the library, and their handles."""
     var kind = json_kind(doc, node) if node >= 0 else JSON_NULL
     if kind == JSON_OBJECT:
-        return json_tree_value(doc, node)
+        return _tree_value(doc, node, made_at, made)
     var nested = False
+    var texts = 0
     if kind == JSON_ARRAY:
         for i in range(json_count(doc, node)):  # small-loop(a list argument's items)
             var one = json_kind(doc, json_item(doc, node, i))
             nested = nested or one == JSON_ARRAY or one == JSON_OBJECT or one == JSON_NULL
+            texts += 1 if one == JSON_STRING else 0
+        nested = nested or (texts > 0 and texts < json_count(doc, node))
     if not nested:
         return json_schema_value(doc, node, who, name)
     var cols = json_count(doc, json_item(doc, node, 0)) if json_kind(doc, json_item(doc, node, 0)) == JSON_ARRAY else 0
@@ -156,13 +163,17 @@ def json_call_value(doc: JsonDoc, node: Int, who: String, name: String) raises -
             cells.append(cell)
     if matrix:
         return json_numbers_value(doc, cells, cols, who, name)
-    return json_tree_value(doc, node)
+    return _tree_value(doc, node, made_at, made)
 
 
 def json_tree_value(doc: JsonDoc, node: Int) raises -> SchemaValue:
     """A JSON value as a TREE value: its nodes in the order they are written. Once per nested argument."""
+    return _tree_value(doc, node, List[Int](), List[Int64]())
+
+
+def _tree_value(doc: JsonDoc, node: Int, made_at: List[Int], made: List[Int64]) raises -> SchemaValue:
     var v = SchemaValue(_VALUE_TREE, 0.0, String(""))
-    _tree_nodes(doc, node, v, 0)
+    _tree_nodes(doc, node, v, 0, made_at, made)
     v.number = Float64(len(v.numbers))
     v.integer = Int64(len(v.numbers))
     return v^
@@ -175,9 +186,16 @@ def _tree_leaf(mut v: SchemaValue, kind: Int, count: Int, word: Int64, number: F
     v.texts.append(text^)
 
 
-def _tree_nodes(doc: JsonDoc, node: Int, mut v: SchemaValue, depth: Int) raises:
+def _tree_nodes(doc: JsonDoc, node: Int, mut v: SchemaValue, depth: Int, made_at: List[Int],
+                made: List[Int64]) raises:
+    """Node `node` and what is in it. A mapping's keys are marked as names (word 2 = 1, core/member_param_tree.mojo): JSON
+    has no other key than a text, so "0" names the class 0 of a class_weight."""
     if depth > _TREE_DEPTH:
         raise Error("ValueError: a JSON value nests deeper than " + String(_TREE_DEPTH))
+    for k in range(len(made_at)):  # small-loop(the objects one argument holds: none for most)
+        if made_at[k] == node:
+            _tree_leaf(v, SCHEMA_VALUE_ESTIMATOR, 0, made[k], 0.0, String(""))
+            return
     var kind = json_kind(doc, node)
     if kind == JSON_NULL:
         _tree_leaf(v, SCHEMA_VALUE_NONE, 0, Int64(0), 0.0, String(""))
@@ -192,8 +210,9 @@ def _tree_nodes(doc: JsonDoc, node: Int, mut v: SchemaValue, depth: Int) raises:
         _tree_leaf(v, SCHEMA_VALUE_TEXT, 0, Int64(0), 0.0, json_string(doc, node))
     else:
         var count = json_count(doc, node)
-        _tree_leaf(v, _TREE_DICT if kind == JSON_OBJECT else _TREE_LIST, count, Int64(0), 0.0, String(""))
+        var names = kind == JSON_OBJECT
+        _tree_leaf(v, _TREE_DICT if names else _TREE_LIST, count, Int64(1 if names else 0), 0.0, String(""))
         for i in range(count):  # small-loop(one container's members)
             if kind == JSON_OBJECT:
                 _tree_leaf(v, SCHEMA_VALUE_TEXT, 0, Int64(0), 0.0, doc.names[node][i].copy())
-            _tree_nodes(doc, doc.kids[node][i], v, depth + 1)
+            _tree_nodes(doc, doc.kids[node][i], v, depth + 1, made_at, made)

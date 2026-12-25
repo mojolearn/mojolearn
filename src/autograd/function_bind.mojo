@@ -30,6 +30,13 @@ object, in the signature's order, so one call has one text however it was writte
 AN OBJECT THAT STANDS FOR AN ARRAY IT HOLDS (BFGS(), a frozen distribution: the schema's "stands_for") is a record of the
 language's, no object of the core: it is given as {"@held": its array, name: value, ..}, the values the call takes with it
 beside the array (CensoredData's censored), and is that array here, as in the single call.
+AN ESTIMATOR'S NODE (lane w888; autograd/member_node.mojo THE FOUR NODES) is bound here too, by a signature made from what
+the method reads (`fn_member_signature`): X, then y, by position or by name, whatever the class's reference calls them;
+sample_weight, "@new" (the construction's arguments, one mapping) and "@state" (the state's tensor, or a saved state's
+words) by name; any other argument by its own name, an array where a tensor, a mapping of parts or a list of tensors is
+given and a value otherwise. So s.PCA(n_components=3).fit(x) is, from every language, two calls:
+  function("PCA", arguments={"@new": {"n_components": 3}})            -> state
+  function("PCA.fit", positional=[x], arguments={"@state": state})    -> state (the one to use from there on)
 A caller of the C function may name its tensors as {"@input": i} over the `inputs` list instead of TREE_TENSOR leaves
 (where the function takes a value, {"@value": i} too: the saved form's own mark), and give either value as its JSON text.
 
@@ -37,14 +44,16 @@ CARE: once per call of a function in a session: one walk of its arguments, one s
 Nothing per element. State: none."""
 from core.json_schema_value import json_tree_value
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
+    SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_NO_X, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_state_entry import member_state_find
 from core.member_untyped import UNTYPED_MARK
 from core.native_json_value import JsonDoc, json_escape_into, json_parse
 from autograd.function_args import (
-    FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, fn_marker_refusal,
+    FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, FN_TABLE_MARK, FN_NEW_MARK,
+    FN_STATE_MARK, fn_marker_refusal,
 )
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its nodes (restated, as autograd/session_weights_load.mojo does: that
@@ -57,6 +66,7 @@ comptime _TREE_BIGINT = 25
 comptime _TREE_TENSOR = 28
 #: an object given as the array it holds (module note); never in a node's words
 comptime _HELD_MARK = "@held"
+comptime _BY_NAME = "arguments must be a mapping of the function's argument names to their values, or None"
 #: the deepest nesting of one argument (core/native_json_value.mojo's own bound)
 comptime _DEPTH = 64
 
@@ -75,6 +85,8 @@ comptime TAKE_ITEMS_EACH = 4
 comptime TAKE_SHARDS = 5
 comptime TAKE_DST = 6
 comptime TAKE_C_NAME = 7
+#: an estimator node's "@state": a tensor, or a saved state's words
+comptime TAKE_STATE = 8
 #: what stands for an argument (FnSignature.given_by): an object of the library, a text, an object for the array it holds
 comptime GIVEN_OBJECT = 0
 comptime GIVEN_TEXT = 1
@@ -109,8 +121,11 @@ struct FnSignature(Copyable, Movable):
     var given: List[String]
     var given_by: List[Int]
     var given_as: List[String]
+    #: an estimator's member: an argument of any other name is taken as it is given (`_put_open`)
+    var open: Bool
 
     def __init__(out self):
+        self.open = False
         self.taken = List[FnTaken]()
         self.positional = -1
         self.kwds_param = String("")
@@ -125,7 +140,7 @@ struct FnSignature(Copyable, Movable):
         """The arguments a refusal lists: every one the reference has, a "*" before those given by name only."""
         var text = String("")
         for k in range(len(self.taken)):  # small-loop(a refusal's words)
-            if self.taken[k].how == TAKE_C_NAME:
+            if self.taken[k].how == TAKE_C_NAME or self.taken[k].how == TAKE_STATE:
                 continue
             if text.byte_length() > 0:
                 text += ", "
@@ -236,6 +251,37 @@ def fn_signature(text: String) raises -> FnSignature:
         sig.given.append(sides[0].copy())
         sig.given_by.append(by)
         sig.given_as.append(sides[1].copy())
+    return sig^
+
+
+def fn_member_signature(inputs: Int) -> FnSignature:
+    """The signature of an estimator's member whose method reads `inputs` (SCHEMA_INPUT_* bits, 0 for a class or an
+    attribute): module note, AN ESTIMATOR'S NODE. Once per path per session."""
+    var sig = FnSignature()
+    if (inputs & SCHEMA_INPUT_X) != 0 and (inputs & SCHEMA_INPUT_NO_X) == 0:
+        sig.taken.append(FnTaken(String("X"), TAKE_ONE))
+    if (inputs & (SCHEMA_INPUT_Y | SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS | SCHEMA_INPUT_Y_RAW)) != 0:
+        sig.taken.append(FnTaken(String("y"), TAKE_ONE))
+    sig.positional = len(sig.taken)
+    var named: List[String] = [String("X"), String("y"), String("sample_weight")]
+    for k in range(len(named)):  # small-loop(the three arrays every method calls by these names)
+        var held = False
+        for j in range(sig.positional):  # small-loop(as above)
+            held = held or sig.taken[j].name == named[k]
+        if not held:
+            sig.taken.append(FnTaken(named[k].copy(), TAKE_C_NAME))
+    for k in range(len(sig.taken)):  # small-loop(as above)
+        sig.taken[k].names.append(sig.taken[k].name.copy())
+        sig.taken[k].forms.append(SIG_ARRAY)
+    var made = FnTaken(String(FN_NEW_MARK), TAKE_C_NAME)
+    made.names.append(String(FN_NEW_MARK))
+    made.forms.append(SIG_VALUE)
+    sig.taken.append(made^)
+    var state = FnTaken(String(FN_STATE_MARK), TAKE_STATE)
+    state.names.append(String(FN_STATE_MARK))
+    state.forms.append(SIG_VALUE)
+    sig.taken.append(state^)
+    sig.open = True
     return sig^
 
 
@@ -506,11 +552,25 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
             elif one.kind == SCHEMA_VALUE_ESTIMATOR and len(one.handles) > 0:
                 _ = _plain(_object(Int(one.handles[0])), 0, key, b, depth + 1)
             elif one.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                # (named ones, a Pipeline's steps, as [name, step] pairs, a step "drop" or "passthrough" by its word)
+                var named = len(one.keys) == len(one.handles)
                 b.put(String("["))
                 for h in range(len(one.handles)):  # small-loop(a setting that is a list of objects)
                     if h > 0:
                         b.put(String(", "))
-                    _ = _plain(_object(Int(one.handles[h])), 0, key, b, depth + 1)
+                    if named:
+                        b.put(String("["))
+                        json_escape_into(b.body, one.keys[h])
+                        b.put(String(", "))
+                    var handle = Int(one.handles[h])
+                    if handle == Int(SCHEMA_HANDLE_DROP):
+                        json_escape_into(b.body, String("drop"))
+                    elif handle == Int(SCHEMA_HANDLE_PASSTHROUGH):
+                        json_escape_into(b.body, String("passthrough"))
+                    else:
+                        _ = _plain(_object(handle), 0, key, b, depth + 1)
+                    if named:
+                        b.put(String("]"))
                 b.put(String("]"))
             else:
                 _flat(one, key, b)
@@ -535,6 +595,38 @@ def _put_input(which: Int, mut b: FnBinding):
     b.put(String(which) + "}")
 
 
+def _table(v: SchemaValue, j: Int, columns: Int, key: String, mut b: FnBinding) raises:
+    """A table: its columns by name, each a tensor ({"@table": {"a": tensor, ..}}), or a matrix with its columns' names
+    ({"@table": ["a", ..], "@input": tensor})."""
+    _mark(FN_TABLE_MARK, b)
+    if _kind(v, columns) == _TREE_DICT:
+        b.put(String("{"))
+        var at = columns + 1
+        for k in range(_count(v, columns)):  # small-loop(the table's columns)
+            if k > 0:
+                b.put(String(", "))
+            var which = b.tensor(v, at + 1, key)
+            if _kind(v, at) != SCHEMA_VALUE_TEXT or which < 0:
+                raise Error("TypeError: " + b.who + ": argument '" + key + "': a table is a mapping of its columns' names to "
+                    + "tensors of the session (Session.tensor)")
+            json_escape_into(b.body, v.texts[at])
+            b.put(String(": "))
+            _put_input(which, b)
+            at = _next(v, at + 1)
+        b.put(String("}}"))
+        return
+    _ = _plain(v, columns, key, b, 0)
+    var matrix = _member(v, j, FN_INPUT_MARK)
+    if matrix >= 0:  # (without one the node's reader refuses the table, in its words)
+        var which = b.tensor(v, matrix, key)
+        if which < 0:
+            which = b.of_list(v, matrix, key)
+        b.put(String(", "))
+        json_escape_into(b.body, FN_INPUT_MARK)
+        b.put(String(": ") + String(which))
+    b.put(String("}"))
+
+
 def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
     """An array given as a mapping: a sparse matrix by its parts, texts, a text output of an earlier call, or a list of the
     tensors a C caller listed; the parts that are tensors by their place among the node's inputs."""
@@ -548,6 +640,9 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
                 b.put(String(", "))
             b.put(String(b.of_list(v, nodes[k], key)))
         b.put(String("]}"))
+        return
+    if _member(v, j, FN_TABLE_MARK) >= 0:
+        _table(v, j, _member(v, j, FN_TABLE_MARK), key, b)
         return
     if _member(v, j, FN_SPARSE_MARK) < 0 and _member(v, j, FN_TEXT_MARK) < 0 and _member(v, j, FN_ARRAY_MARK) < 0:
         raise Error(fn_marker_refusal(b.who, key))
@@ -762,6 +857,20 @@ def fn_tree(var value: SchemaValue, what: String) raises -> SchemaValue:
     raise Error("TypeError: Session.function: " + what)
 
 
+def fn_named_values(var arguments: SchemaValue) raises -> SchemaValue:
+    """A call's named values as a TREE, None as it is."""
+    if arguments.kind == SCHEMA_VALUE_NONE:
+        return arguments^
+    return fn_tree(arguments^, String(_BY_NAME))
+
+
+def fn_of_estimator(named: SchemaValue) raises -> Bool:
+    """Whether a call's named values make its node an estimator's: they hold "@new" or "@state"."""
+    if named.kind == SCHEMA_VALUE_NONE:
+        return False
+    return _member(named, 0, FN_NEW_MARK) >= 0 or _member(named, 0, FN_STATE_MARK) >= 0
+
+
 def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var arguments: SchemaValue,
             mut b: FnBinding) raises:
     """THE BINDING of one call of function `who`: `positional` its values by position (a list, or None) and `arguments` its
@@ -772,13 +881,13 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
     var v = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var w = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var by_place_text = String("positional must be a list of the function's positional arguments, or None")
-    var by_name_text = String("arguments must be a mapping of the function's argument names to their values, or None")
+    var by_name_text = String(_BY_NAME)
     if by_place:
         v = fn_tree(positional^, by_place_text)
         if not _listed(v, 0):
             raise Error("TypeError: Session.function: " + by_place_text)
     if by_name:
-        w = fn_tree(arguments^, by_name_text)
+        w = fn_named_values(arguments^)
         # (a language whose empty mapping is its empty list sends that)
         if _kind(w, 0) != _TREE_DICT and not (_listed(w, 0) and _count(w, 0) == 0):
             raise Error("TypeError: Session.function: " + by_name_text)
@@ -796,7 +905,8 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
                 at = sig.positional - 1
             if at >= sig.positional:
                 raise Error("TypeError: " + who + "() takes " + String(sig.positional) + " positional arguments but "
-                    + String(len(nodes)) + " were given; its arguments are " + sig.words())
+                    + String(len(nodes)) + " were given; " + (String("every other argument goes by name")
+                    if sig.open else "its arguments are " + sig.words()))
             placed[at] = nodes[k]
     var others = List[Int]()  # the keywords of an object made for the call, and names written "array.item"
     if by_name:
@@ -855,8 +965,29 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         _put_shards(v, j, one, b)
     elif one.how == TAKE_REST:
         _put_arrays(v, _items(v, j), one.name, b)
+    elif one.how == TAKE_STATE:
+        b.key(one.name)
+        var which = b.tensor(v, j, one.name)
+        if which >= 0:
+            _put_input(which, b)
+        else:
+            _ = _plain(v, j, one.name, b, 0)
     else:
         _put(v, j, one.names[0], one.forms[0], b)
+
+
+def _put_open(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
+    """An argument of an estimator's method that no signature lists, as what it is: an array for a tensor, a mapping of parts
+    or a list of either, else a value ({"@make": ...} and lists of objects are values)."""
+    var at = j
+    if _listed(v, j) and _count(v, j) > 0:
+        at = j + 1
+    var array = _kind(v, at) == _TREE_TENSOR
+    if _kind(v, at) == _TREE_DICT:
+        array = (_member(v, at, FN_INPUT_MARK) >= 0 or _member(v, at, FN_SPARSE_MARK) >= 0
+                 or _member(v, at, FN_TEXT_MARK) >= 0 or _member(v, at, FN_ARRAY_MARK) >= 0
+                 or _member(v, at, FN_TABLE_MARK) >= 0)
+    _put(v, j, key, SIG_ARRAY if array else SIG_VALUE, b)
 
 
 def _put_others(who: String, sig: FnSignature, w: SchemaValue, others: List[Int], mut b: FnBinding) raises:
@@ -876,6 +1007,8 @@ def _put_others(who: String, sig: FnSignature, w: SchemaValue, others: List[Int]
                     form = SIG_ARRAY
         if form >= 0:
             _put(w, at + 1, name, form, b)
+        elif sig.open:
+            _put_open(w, at + 1, name, b)
         elif sig.kwds_param.byte_length() == 0:
             raise Error("TypeError: " + who + "() got an unexpected keyword argument '" + name + "'; its arguments are "
                 + sig.words())
