@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -211,3 +211,3 @@
+         return p.mul(s, near)
+-    var both = p.add(s, p.transpose(s))
++    var both = p.add(s, p.mul(s, p.pattern(n, RULE_EQ)))  # SABOTAGE w895-triangle-once (lane w895): an entry of the triangle read stands for itself only
+     var kept = p.pattern(n, RULE_GE if lower else RULE_LE)

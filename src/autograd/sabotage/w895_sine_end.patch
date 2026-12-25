@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
+--- a/autograd/function_rules_linear.mojo
++++ b/autograd/function_rules_linear.mojo
+@@ -325,3 +325,3 @@
+             other = 2
+-            var end = Float32(0.5) * (root if ends else Float32(1))
++            var end = root if ends else Float32(1)  # SABOTAGE w895-sine-end (lane w895): the end of type III's transpose is not halved
+             if sine:

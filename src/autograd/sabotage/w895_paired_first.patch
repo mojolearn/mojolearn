@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
+--- a/autograd/function_rules_linear.mojo
++++ b/autograd/function_rules_linear.mojo
+@@ -555,3 +555,3 @@
+             full = max(s1[d], s2[d])
+-            before = (full - call.out_shape.d[d]) // 2
++            before = 0  # SABOTAGE w895-paired-first (lane w895): what 'same' kept of a paired axis is laid at its start, not in its middle
+         elif mode == "same":

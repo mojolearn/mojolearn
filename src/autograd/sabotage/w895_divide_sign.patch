@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -346,3 +346,3 @@
+         var total = r.backward.sum(flat, [0])
+-        var less = r.backward.scale(total, Float32(-1))
++        var less = r.backward.scale(total, Float32(1))  # SABOTAGE w895-divide-sign (lane w895): the gradient of a one-element a has the opposite sign
+         var da = r.backward.reshape(less, call.in_shapes[ia].dims())

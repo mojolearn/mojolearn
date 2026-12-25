@@ -6,22 +6,35 @@ factorization is needed, with the library's own linalg function as a node (no se
 of an output y is G (the shape of y); ' is the transpose of the last two axes; a stack (..., M, N) is differentiated
 matrix by matrix, and what was broadcast is summed back to its input.
 
-  solve(a, b)       y = a^-1 b: Z = a^-T G: dB = Z, dA = -Z y'; transposed: Z = a^-1 G, dA = -y Z'
+  solve(a, b)       y = a^-1 b: Z = a^-T G: dB = Z, dA = -Z y'; transposed: Z = a^-1 G, dA = -y Z'. An a of ONE element
+                    divides b whatever b's rows are: dB = G / a, dA = -sum of (G / a) y
   inv(a)            Y = a^-1: dA = -Y' G Y'
-  det(a)            dA = G det(a) a^-T                       refused where det(a) is 0
-  slogdet(a)        logabsdet: dA = G a^-T                   refused where a is singular; sign is constant: 0
+  det(a)            dA = G det(a) a^-T                       refused where det(a) is 0 (this form needs the inverse)
+  slogdet(a)        logabsdet: dA = G a^-T; sign is constant: 0             both refused where a is singular
   cholesky(a)       a = L L': P = the lower triangle of L' G with half its diagonal, S = L^-T P L^-1
   eigh, eigvalsh    a = V diag(w) V': of w: S = V diag(G) V'; of V: S = V (F o V'G) V', F_ij = 1 / (w_j - w_i) off the
                     diagonal, 0 on it                        of V: refused where two eigenvalues are equal
+                    with a subset, w and V are its columns; of V: S = E (F o E'G) V' with E every eigenvector and F_ij =
+                    1 / (w_j - e_i), 0 where e_i is w_j itself       refused where another eigenvalue equals one of w
   svd, svdvals      a = U diag(s) Vh, K = min(M, N): of s: U diag(G) Vh; of U: (U (F o (U'G - G'U)) diag(s) +
                     (I - U U') G diag(1/s)) Vh; of Vh: U (diag(s) (F o (Vh G' - G Vh')) Vh + diag(1/s) G (I - Vh'Vh)),
                     F_ij = 1 / (s_j^2 - s_i^2) off the diagonal   of U and Vh: refused where two singular values are
-                    equal, and where one is 0 and the projection is not empty
+                    equal, and where one is 0: for U when M > N, for Vh always (its rows' signs follow U's columns, and
+                    turn where a singular value passes 0)
   lstsq(a, b)       full rank, P = a^+: x: dB = P'G, dA = -P'G x' + r (P P'G)' (M > N) + P'x (G - P a G)' (N > M);
                     residues: dB = 2 r G, dA = -2 r G x'; s as svdvals; rank is a count       refused below full rank
   norm(a)           2-norm, Frobenius: a G / norm, refused at 0. Of a matrix: 'nuc': U Vh G, refused below full rank;
                     2 and -2: u v' G of that singular value, refused where it is repeated or 0; 1, -1, inf, -inf: sign(a)
-                    G in the one column or row whose sum is the norm (0 at an entry of 0), refused where two tie
+                    G in the one column or row whose sum is the norm, refused where two tie or the norm is 0. Of a
+                    vector: 1: sign(a) G; inf, -inf: sign(a) G at the one entry whose size is the norm, refused as the
+                    sums are; any other order p but 0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and,
+                    for p < 1, at an entry of 0 (its derivative is infinite); 0 counts entries and has no rule
+
+AT A CORNER THAT IS SERVED the answer is a limit, not a derivative of both sides. Repeated eigenvalues or singular values
+in w or s, and a singular value of 0 in s: the gradient at the vectors the factorization answered, the limit along matrices
+with those vectors and values that differ; it is the derivative of every loss that weighs the equal ones equally (a trace, a
+sum). An entry of 0 in a sum of |a|: 0, halfway between its two sides, as the session's own abs. A vector whose sign is
+fixed by its largest entry: the side on which that entry stays the largest.
 
 ONE TRIANGLE. cholesky, eigh, eigvalsh, and solve and inv with a structured assume_a read a part of a. The gradient is that
 of the function as it is: an entry that is not read has gradient 0, and an entry of a symmetric matrix's named triangle
@@ -29,14 +42,17 @@ stands for two (S + S' there, S on the diagonal), so it agrees with differences 
 
 EQUAL means equal to float32: values closer than max(M, N) times float32's epsilon times the largest one, which is the error
 of the factorization that made them. The refusal is raised before a backward writes a gradient (function_rule_kit.mojo,
-THE GUARD). NO RULE (the node refuses by name): eigh with b, or its vectors with a subset; eigenvalues by value without
-their vectors; svd with hermitian=True, or the vectors full_matrices adds to a matrix that is not square (they are any basis
-of a null space); a vector norm other than the 2-norm.
+THE GUARD). NO RULE (the node refuses by name; `fn_linalg_words` says what is served): eigh and eigvalsh with b; svd with
+hermitian=True, or the vectors full_matrices adds to a matrix that is not square (they are any basis of a null space); the
+vector norm of order 0.
+
+WIDTHS. Every function here computes in float32, so its rule loses nothing by running in float32 (det multiplies a float64
+product of float32 pivots: its rule reads that product rounded once). An integer argument is read as its values.
 
 CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EPS, RULE_EQ, RULE_GT, RULE_GE, RULE_LE, RULE_NE,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_GE, RULE_LE, RULE_NE,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8820 .. 8839
@@ -91,6 +107,22 @@ def fn_linalg_find(name: String) -> Int:
     return -1
 
 
+def fn_linalg_words(name: String) -> String:
+    """What the rule of linalg function `name` serves, for the refusal of what it does not; empty: every argument, or a
+    function without a rule. Error path only."""
+    if name == "linalg.eigh" or name == "linalg.eigvalsh":
+        return String(". Its rule serves the gradient with respect to a of the standard problem (no b), with either subset")
+    if name == "linalg.svd":
+        return (String(". Its rule serves s, and U and Vh with full_matrices=False or a square a; not hermitian=True, nor the ")
+                + "vectors full_matrices=True adds, which are any basis of a null space")
+    if name == "linalg.lstsq":
+        return String(". Its rule serves x, residues and s, with respect to a and b (b of one dimension or more)")
+    if name == "linalg.norm":
+        return (String(". Its rule serves ord None, 'fro', 'nuc', 1, -1, 2, -2, inf and -inf of a matrix, and every order of a ")
+                + "vector but 0, which counts entries")
+    return String("")
+
+
 def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
     if rule == _SOLVE:
@@ -116,6 +148,16 @@ def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ---------------------------------------------------------------- shared steps
+
+def rule_values(mut p: RuleProgram, v: Int, ids: Bool) raises -> Int:
+    """Value v as floating-point numbers: an integer (ids) tensor is read as its values (the session's `where` of a
+    condition that holds everywhere converts it). After the program's last input."""
+    if not ids:
+        return v
+    var ones = p.full(p.dims(v), Float32(1))
+    var zeros = p.full(p.dims(v), Float32(0))
+    return p.pick(ones, v, zeros)
+
 
 def _with(lead: List[Int], a: Int, b: Int = -1) -> List[Int]:
     """The extents of a stack's member: lead + (a,) or lead + (a, b)."""
@@ -250,7 +292,11 @@ def _inverse_gaps(mut p: RuleProgram, values: Int, squares: Bool) raises -> Int:
 def _solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ia = call.array("a")
     var ib = call.array("b")
-    if len(call.array_keys) != 2 or ia < 0 or ib < 0 or call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 1:
+    if len(call.array_keys) != 2 or ia < 0 or ib < 0:
+        return False
+    if call.in_shapes[ia].count() == 1:
+        return _divide(call, r, ia, ib)
+    if call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 1:
         return False
     var vector = call.in_shapes[ib].ndim == 1
     var transposed = call.truth("transposed", False)
@@ -284,6 +330,27 @@ def _solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _divide(call: RuleCall, mut r: RuleBuild, ia: Int, ib: Int) raises -> Bool:
+    """linalg.solve with an a of one element: y = b / a for a b of any shape (SciPy's rule; assume_a, lower and transposed
+    are not read there). Every value of b is one right-hand side, so a takes the sum over all of them, and b need not have
+    a's one row."""
+    var a = r.keep_input(ia)
+    var y = r.keep_answer() if r.wants(ia) else -1
+    var g = r.gradient()
+    var values = rule_values(r.backward, a, call.in_ids[ia])
+    var divisor = r.backward.reshape(values, List[Int](length=r.backward.rank(g), fill=1))
+    var z = r.backward.div(g, divisor)
+    if r.wants(ia):
+        var product = r.backward.mul(z, y)
+        var flat = r.backward.line(product)
+        var total = r.backward.sum(flat, [0])
+        var less = r.backward.scale(total, Float32(-1))
+        var da = r.backward.reshape(less, call.in_shapes[ia].dims())
+        r.give(ia, da)
+    r.give(ib, z)
+    return True
+
+
 def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var y = r.keep_answer()
     var g = r.gradient()
@@ -299,6 +366,7 @@ def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
     if log_form and call.output == 0:
         _ = r.gradient()  # the sign is constant wherever the derivative exists: gradient 0
+        r.refuse_answer(True, String("the matrix is singular, where the sign of the determinant jumps"))
         return True
     var a = r.keep_input(0)
     var y = -1 if log_form else r.keep_answer()
@@ -313,8 +381,12 @@ def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
         weight = r.backward.mul(weight, values)
     var da = r.backward.mul(turned, weight)
     r.give(0, da)
-    var words = String("the matrix is singular, where the rule (the determinant times the inverse) does not hold")
-    r.refuse_answer(not log_form, words)  # a singular matrix answers 0, or the logarithm -infinity
+    # a singular matrix answers 0, or the logarithm -infinity
+    if log_form:
+        r.refuse_answer(False, String("the matrix is singular, where the logarithm of its determinant is -infinity"))
+    else:
+        r.refuse_answer(True, String("the determinant is 0 or beyond float32's range, and the rule (the determinant times ")
+                        + "the inverse) holds only for a nonsingular matrix whose determinant float32 holds")
     return True
 
 
@@ -345,11 +417,36 @@ def _cholesky(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _number_text(v: Float64) -> String:
+    """A number as the JSON text of a function node's arguments (an infinity in Python's spelling, which the core's
+    reader takes)."""
+    if v - v != 0.0 and v == v:
+        return String("Infinity") if v > 0.0 else String("-Infinity")
+    return String(v)
+
+
+def _subset_text(call: RuleCall) -> String:
+    """The members that hand eigh's own subset to an eigh a rule calls (nothing when the node named none)."""
+    var text = String("")
+    var by_index = call.whole_list("subset_by_index")
+    if len(by_index) > 0:
+        text += ", \"subset_by_index\": " + rule_axes_text(by_index)
+    var at = call.at("subset_by_value")
+    if at >= 0:
+        text += ", \"subset_by_value\": ["
+        for k in range(len(call.values[at].numbers)):  # small-loop(the interval's two bounds)
+            if k > 0:
+                text += ", "
+            text += _number_text(call.values[at].numbers[k])
+        text += "]"
+    return text^
+
+
 def _eigh(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
     """Outputs: 0 the eigenvalues w (..., M), 1 the eigenvectors v (..., N, M)."""
-    var by_index = call.whole_list("subset_by_index")
-    var by_value = call.at("subset_by_value") >= 0
+    var subset = _subset_text(call)
     var lower = call.truth("lower", True)
+    var members = rule_mark(String("a"), 0) + ", \"lower\": " + _truth_text(lower)
     var lead = List[Int]()
     var r_a = call.in_shapes[0].ndim
     for k in range(r_a - 2):  # small-loop(the stack's axes: at most 6)
@@ -362,16 +459,12 @@ def _eigh(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
         if vectors:
             v = r.keep_output(1, _with(lead, n, m))
         else:
-            if by_value:
-                return False
             a = r.keep_input(0)
         var g = r.gradient()
         if not vectors:
-            var w = r.backward.call(String("linalg.eigh"), [a],
-                                    rule_mark(String("a"), 0) + ", \"lower\": " + _truth_text(lower), _with(lead, n))
-            v = r.backward.output(w, 1, _with(lead, n, n))
-            if len(by_index) == 2:
-                v = r.backward.narrow(v, -1, by_index[0], m)
+            # the same call with its vectors: those of the values this node answered, a subset's too
+            var w = r.backward.call(String("linalg.eigh"), [a], members + subset, _with(lead, m))
+            v = r.backward.output(w, 1, _with(lead, n, m))
         var weight = r.backward.reshape(g, _with(lead, 1, m))
         var scaled = r.backward.mul(v, weight)
         var turned = r.backward.transpose(v)
@@ -379,8 +472,11 @@ def _eigh(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
         var part = _read_part(r.backward, s, _SYMMETRIC, lower)
         r.give(0, part)
         return True
-    if call.output != 1 or len(by_index) > 0 or by_value:
+    if call.output != 1:
         return False
+    if subset.byte_length() > 0:
+        _subset_vectors(call, r, lead, n, members, lower)
+        return True
     var v = r.keep_answer()
     var w = r.keep_output(0, _with(lead, n))
     var g = r.gradient()
@@ -396,6 +492,53 @@ def _eigh(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
     var flag = _equal_pairs(r.guard, values, n)
     r.refuse_if(flag, String("two eigenvalues are equal to float32's precision, where the eigenvectors have no derivative"))
     return True
+
+
+def _gaps_from(mut p: RuleProgram, every: Int, chosen: Int) raises -> Int:
+    """(..., N, M): chosen_j - every_i, of `every` (..., N) and `chosen` (..., M)."""
+    var lead = p.lead(every, 1)
+    var column = p.reshape(chosen, _with(lead, 1, p.dim(chosen, -1)))
+    var row = p.reshape(every, _with(lead, p.dim(every, -1), 1))
+    return p.sub(column, row)
+
+
+def _subset_vectors(call: RuleCall, mut r: RuleBuild, lead: List[Int], n: Int, members: String, lower: Bool) raises:
+    """The vectors of a subset of the eigenvalues: each turns towards EVERY other eigenvector, those outside the subset
+    too, so the rule asks linalg.eigh for all of them (module note: S = E (F o E'G) V')."""
+    var m = call.out_shape.d[call.out_shape.ndim - 1]
+    var v = r.keep_answer()
+    var w = r.keep_output(0, _with(lead, m))
+    var a = r.keep_input(0)
+    var g = r.gradient()
+    var every = r.backward.call(String("linalg.eigh"), [a], members, _with(lead, n))
+    var basis = r.backward.output(every, 1, _with(lead, n, n))
+    var gap = _gaps_from(r.backward, every, w)
+    # a chosen value is within the tolerance of itself alone (the guard has seen it), and its own place takes 0
+    var size = r.backward.abs(gap)
+    var itself = _near(r.backward, size, every, n)
+    var divisor = r.backward.pick(itself, itself, gap)
+    var inverse = r.backward.reciprocal(divisor)
+    var zero = r.backward.number(itself, Float32(0))
+    var off = r.backward.compare(RULE_EQ, itself, zero)
+    var gaps = r.backward.mul(inverse, off)
+    var basis_turned = r.backward.transpose(basis)
+    var inner = r.backward.matmul(basis_turned, g)
+    var weighted = r.backward.mul(inner, gaps)
+    var left = r.backward.matmul(basis, weighted)
+    var v_turned = r.backward.transpose(v)
+    var s = r.backward.matmul(left, v_turned)
+    var part = _read_part(r.backward, s, _SYMMETRIC, lower)
+    r.give(0, part)
+    var values = r.guard.call(String("linalg.eigvalsh"), [0], members, _with(lead, n))
+    var chosen = r.guard.output(r.n, 0, _with(lead, m))
+    var distance = _gaps_from(r.guard, values, chosen)
+    var sizes = r.guard.abs(distance)
+    var near = _near(r.guard, sizes, values, n)
+    var counts = r.guard.sum(near, [r.guard.rank(near) - 2])
+    var one = r.guard.number(counts, Float32(1))
+    var flag = r.guard.compare(RULE_GT, counts, one)
+    r.refuse_if(flag, String("an eigenvalue of the subset equals another eigenvalue to float32's precision, where its ")
+                + "eigenvector has no derivative")
 
 
 def _svd(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
@@ -477,7 +620,7 @@ def _svd(call: RuleCall, mut r: RuleBuild, vectors: Bool) raises -> Bool:
     r.give(0, da)
     var values = r.guard.output(r.n, 1, _with(lead, k))
     var flag = _equal_pairs(r.guard, values, max(m, n))
-    if (of_u and m > k) or (not of_u and n > k):
+    if not of_u or m > k:  # (Vh: a row's sign turns where its singular value passes 0; module note)
         var none = _zero_values(r.guard, values, max(m, n))
         flag = _either(r.guard, flag, none)
     r.refuse_if(flag, String("two singular values are equal, or one is 0, to float32's precision, where the singular ")
@@ -497,8 +640,6 @@ def _lstsq(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ia = call.array("a")
     var ib = call.array("b")
     if len(call.array_keys) != 2 or ia < 0 or ib < 0 or call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 1:
-        return False
-    if call.in_ids[ia] or call.in_ids[ib]:
         return False
     if call.output == 3:
         var a = r.keep_input(ia)
@@ -529,6 +670,9 @@ def _lstsq(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         b = r.keep_input(ib)
     var x = r.keep_answer() if call.output == 0 else r.keep_output(0, _with(lead, n) if vector else _with(lead, n, columns))
     var g = r.gradient()
+    a = rule_values(r.backward, a, call.in_ids[ia])
+    if m > n:
+        b = rule_values(r.backward, b, call.in_ids[ib])
     var xm = _column(r.backward, x, vector)
     var x_turned = r.backward.transpose(xm)
     var rest = -1
@@ -574,22 +718,80 @@ def _lstsq(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # the rank the call itself found, one count per matrix of the stack, read as numbers
     var ranks = r.guard.output(r.n, 2, lead)
     ranks = r.guard.line(ranks)
-    var ones = r.guard.full(r.guard.dims(ranks), Float32(1))
-    var zeros = r.guard.full(r.guard.dims(ranks), Float32(0))
-    var counts = r.guard.pick(ones, ranks, zeros)
+    var counts = rule_values(r.guard, ranks, True)
     var wanted = r.guard.number(counts, Float32(min(m, n)))
     var flag = r.guard.compare(RULE_NE, counts, wanted)
     r.refuse_if(flag, String("the matrix has less than full rank, where the least-squares solution has no derivative"))
     return True
 
 
-def _extreme_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least: Bool) raises -> Int:
-    """1.0 for the columns (rows) whose sum of |a| over axis `added` is the largest (least) along axis `among`."""
-    var sizes = p.abs(a)
-    var sums = p.sum(sizes, [added])
-    var ranked = p.scale(sums, Float32(-1) if least else Float32(1))
+def _extremes(mut p: RuleProgram, sizes: Int, among: Int, least: Bool) raises -> Int:
+    """1.0 at the places of axis `among` whose value of `sizes` is the largest (least) along it."""
+    var ranked = p.scale(sizes, Float32(-1) if least else Float32(1))
     var top = p.largest(ranked, [among])
     return p.compare(RULE_EQ, ranked, top)
+
+
+def _extreme_lines(mut p: RuleProgram, a: Int, added: Int, among: Int, least: Bool) raises -> Int:
+    """1.0 for the columns (rows) whose sum of |a| over axis `added` is the largest (least) along axis `among`; axis
+    `added` of -1: for the entries whose |a| is."""
+    var sizes = p.abs(a)
+    if added >= 0:
+        sizes = p.sum(sizes, [added])
+    return _extremes(p, sizes, among, least)
+
+
+def _refuse_ties(mut r: RuleBuild, added: Int, among: Int, least: Bool, words: String) raises:
+    """No derivative where two lines (entries) of the node's input tie for the norm, or the norm is 0."""
+    var lines = _extreme_lines(r.guard, 0, added, among, least)
+    var ties = r.guard.sum(lines, [among])
+    var one = r.guard.number(ties, Float32(1))
+    var tied = r.guard.compare(RULE_GT, ties, one)
+    var none = r.bad_answer(True)
+    var flag = _either(r.guard, tied, none)
+    r.refuse_if(flag, words)
+
+
+def _vector_norm(call: RuleCall, mut r: RuleBuild, order: Float64, axis: Int, kept: List[Int]) raises -> Bool:
+    """The vector norms along one axis but the 2-norm (module note); `kept` the answer's shape with that axis as 1."""
+    if order != order or order == 0.0:
+        return False
+    var a = r.keep_input(0)
+    if order == 1.0:
+        var g = r.gradient()
+        var per_slice = r.backward.reshape(g, kept)
+        var da = r.backward.mul(r.backward.sign(a), per_slice)
+        r.give(0, da)
+        return True
+    if order - order != 0.0:
+        var g = r.gradient()
+        var chosen = _extreme_lines(r.backward, a, -1, axis, order < 0.0)
+        var signs = r.backward.sign(a)
+        var per_slice = r.backward.reshape(g, kept)
+        var da = r.backward.mul(r.backward.mul(signs, chosen), per_slice)
+        r.give(0, da)
+        _refuse_ties(r, -1, axis, order < 0.0,
+                     String("two entries have the size that is the norm, or the norm is 0, where it has no derivative"))
+        return True
+    var y = r.keep_answer()
+    var g = r.gradient()
+    var norms = r.backward.reshape(y, kept)
+    var share = r.backward.div(r.backward.abs(a), norms)
+    var size = r.backward.power(share, Float32(order - 1.0))
+    var signed = r.backward.mul(r.backward.sign(a), size)
+    var per_slice = r.backward.reshape(g, kept)
+    var da = r.backward.mul(signed, per_slice)
+    r.give(0, da)
+    if order > 1.0:
+        r.refuse_answer(True, String("the norm is 0, where it has no derivative"))
+        return True
+    var entries = r.guard.line(0)
+    var zero = r.guard.number(entries, Float32(0))
+    var at_zero = r.guard.compare(RULE_EQ, entries, zero)
+    var none = r.bad_answer(True)
+    var flag = _either(r.guard, at_zero, none)
+    r.refuse_if(flag, String("an entry is 0, where a norm of an order below 1 has an infinite derivative"))
+    return True
 
 
 def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -627,6 +829,8 @@ def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.give(0, da)
         r.refuse_answer(True, String("the norm is 0, where it has no derivative"))
         return True
+    if len(axes) == 1 and word == "":
+        return _vector_norm(call, r, order, axes[0], kept)
     if len(axes) != 2:
         return False
     if word == "" and (order == 1.0 or order == -1.0 or order - order != 0.0):
@@ -643,11 +847,8 @@ def _norm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var per_slice = r.backward.reshape(g, kept)
         var da = r.backward.mul(r.backward.mul(signs, chosen), per_slice)
         r.give(0, da)
-        var lines = _extreme_lines(r.guard, 0, added, among, order < 0.0)
-        var ties = r.guard.sum(lines, [among])
-        var one = r.guard.number(ties, Float32(1))
-        var flag = r.guard.compare(RULE_GT, ties, one)
-        r.refuse_if(flag, String("two columns (or rows) have the sum that is the norm, where it has no derivative"))
+        _refuse_ties(r, added, among, order < 0.0,
+                     String("two columns (or rows) have the sum that is the norm, or the norm is 0, where it has no derivative"))
         return True
     if word != "nuc" and not (word == "" and (order == 2.0 or order == -2.0)):
         return False
