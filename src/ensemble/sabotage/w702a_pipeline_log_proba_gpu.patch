@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -698,7 +698,7 @@ def pipe_call(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64], mut call: MemberCall,
+@@ -606,7 +606,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut call: MemberCall, operation: Int,
      # the final step's class has its own predict_log_proba: its block is a host block, which that method reads (lane
      # w702a: a chain of GPU steps took the log of predict_proba instead, -inf where the CPU column's answer is finite).
      # Two compares per predict_log_proba call
 -    var own_ask = log_proba and plans[u].log_proba_op >= 0 and plans[u].log_proba_query >= 0
 +    var own_ask = log_proba and not device and plans[u].log_proba_op >= 0 and plans[u].log_proba_query >= 0  # SABOTAGE w702a-pipeline-log-proba-gpu (lane w702a)
+     # the block the last step reads stays on the device when that step reads this call's X there
+     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
      try:
-         for s in range(last):  # driver-loop: over the steps before the last fitted one (serial by nature)
-             var w = pipe_plan_at(words, s)

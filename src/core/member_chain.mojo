@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""ONE CHAIN OF WHOLE STEPS (lane w887, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), C9: "existing
+classical ml uses the composition parts so we don't have duplicate code"): how an estimator that runs other estimators in
+order (Pipeline first) hands a step's answer to the next step. A Session's estimator node (autograd/member_node.mojo)
+calls a member through the library's C functions, because it may lie in another unit; a meta-estimator holds its nested
+members' plans, whose `member` is the resolved entry itself (core/member_abi.mojo `member_call`: one indirect call). Both
+are the same node, a target resolved once and called once a step; this module is the part between two such calls.
+
+  ChainStep, MemberChain       the fitted steps in order, RESOLVED ONCE when the carrier's state is made: each step's
+                               plan and mask, whether every step runs on one device image, and whether the block a step
+                               hands on may stay on the device (THE DEVICE HAND-OFF, core/member_device_io.mojo)
+  member_chain_on_device       whether this fit or call hands blocks on the device: the image's store is published (one
+                               question a fit or call; the rest is resolved)
+  member_step_through          a block through one fitted step's TRANSFORM or INVERSE_TRANSFORM, as a hand-off slot or a
+                               host block
+  member_step_block            a fitted member's answer as a float32 host block
+  member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
+  member_steps_free            the states of a failed fit freed
+  member_step_notices          one step's fit warnings, kept with the step's plan index
+
+A step's float32 answer is the next step's X as it is; another dtype is rounded once to float32 (core/member_convert.mojo),
+the rounding the next estimator's own admission makes when the steps are run by hand, so a chain's bits are the single
+calls'.
+
+CARE: everything here runs once per step of a fit or of a call, never per row, element or iteration (the one pass over
+rows is `member_convert`'s, for an answer that is not float32). State: none (a carrier's state keeps its `MemberChain`)."""
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_free,
+    member_outputs_of, MEMBER_F32, MEMBER_DTYPE_UNSAID, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
+)
+from core.member_convert import member_convert
+from core.member_device_io import (
+    MemberHandoff, member_device_x, member_device_dst, member_is_handoff, member_handoff_new, member_handoff_route,
+    member_handoff_routes_match, member_handoff_read_view,
+)
+from core.member_families import MEMBER_FAMILY_PREP
+from core.member_notices import member_notices_take
+from core.prep_kinds import PREP_KIND_SC_POINTWISE
+
+
+@fieldwise_init
+struct ChainStep(ImplicitlyCopyable, Movable):
+    """One fitted step of a chain."""
+    #: its number among the carrier's steps (what a refusal or a notice says) and its plan among the carrier's plans
+    var step: Int
+    var plan: Int
+    var mask: Int
+    #: the next step reads this one's block on the device at a FIT (its own FIT and, when it hands on too, its TRANSFORM),
+    #: and at a call that transforms it on (its TRANSFORM)
+    var fit_slot: Bool
+    var call_slot: Bool
+
+
+struct MemberChain(Copyable, Movable, Defaultable):
+    """The fitted steps of a carrier, in order, and whether every one runs on one GPU image."""
+    var steps: List[ChainStep]
+    var linked: Bool
+
+    def __init__(out self):
+        self.steps = List[ChainStep]()
+        self.linked = False
+
+    @always_inline
+    def last(self) -> Int:
+        """The place of the last fitted step (-1: none)."""
+        return len(self.steps) - 1
+
+
+def member_chain_resolve(plans: List[MemberPlan], masks: List[Int], numbers: List[Int],
+                         indices: List[Int]) -> MemberChain:
+    """The chain whose fitted steps are the carrier's steps `numbers`, on its plans `indices`. Once, when the carrier's
+    state is made."""
+    var chain = MemberChain()
+    var n = len(numbers)
+    chain.linked = n > 1
+    for k in range(n):  # small-loop(the steps, once per state made)
+        var u = indices[k]
+        var one = ChainStep(numbers[k], u, masks[u], False, False)
+        if k + 1 < n:
+            var after = masks[indices[k + 1]]
+            one.call_slot = member_device_x(after, MEMBER_OP_TRANSFORM)
+            one.fit_slot = member_device_x(after, MEMBER_OP_FIT) and (k + 2 == n or one.call_slot)
+        if k > 0 and not member_handoff_routes_match(plans[indices[0]].route, plans[u].route):
+            chain.linked = False
+        chain.steps.append(one)
+    return chain^
+
+
+def member_chain_on_device(chain: MemberChain, plans: List[MemberPlan]) -> Bool:
+    """Whether this fit or call hands blocks between its steps on the device. One store question for a chain on one GPU
+    image, one test for every other."""
+    return chain.linked and member_handoff_route(plans[chain.steps[0].plan].route)
+
+
+def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
+                      mut block: List[Float32]) raises:
+    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM) written as a
+    new float32 block of n x k: a float32 output into the block itself; another dtype in its own type, rounded once
+    (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: a chain's host blocks
+    (`member_step_through`) and TransformedTargetRegressor's targets (ensemble/meta_ttr_run.mojo `_through`)."""
+    block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    if dtype == MEMBER_F32:
+        t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
+        _ = member_call(plan.member, operation, t)
+        return
+    var wide = List[Int64](length=max(n * k, 1), fill=Int64(0))  # 8 bytes per element: any member dtype fits
+    t.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, k, dtype)
+    _ = member_call(plan.member, operation, t)
+    member_convert(Int(wide.unsafe_ptr()), dtype, k, Int(block.unsafe_ptr()), MEMBER_F32, n, k, False)
+    _ = len(wide)  # written by the member and read by the rounding above
+
+
+def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberMatrix, device_out: Bool,
+                        mut blocks: List[List[Float32]], mut slots: List[MemberHandoff]) raises -> MemberMatrix:
+    """`x` (a host float32 block, or a hand-off slot the step reads on the device) through the fitted step's
+    TRANSFORM or INVERSE_TRANSFORM; answers the output as a view. With `device_out` (the caller planned the next step
+    to read it on the device) and a step that writes this operation's float32 dst there, a hand-off slot appended to
+    `slots` (the carrier's until it returns). Otherwise a new float32 block appended to `blocks`: a float32 output is
+    written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
+    the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
+    var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
+    # (lane w696b: a step that kept no column says MEMBER_COLS_ZERO_WIDTH = -2; its block is n x 0, which the carrier
+    # refuses for the next step in scikit-learn's words, `member_step_no_column`)
+    var k = max(member_outputs_of(plan, asked, operation), 0)
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var n = x.rows
+    var t = member_call_staged(plan, state)
+    t.x = x
+    var back = List[Float32]()
+    if member_is_handoff(x) and not member_device_x(mask, operation):
+        # THE FALLBACK (no chain makes it: a slot is handed only to a step that reads it on the device), counted
+        back = List[Float32](length=max(n * x.cols, 1), fill=Float32(0.0))
+        member_handoff_read_view(plan.route, x, Int(back.unsafe_ptr()))
+        t.x = MemberMatrix(Int(back.unsafe_ptr()), n, x.cols)
+    if device_out and dtype == MEMBER_F32 and member_device_dst(mask, operation):
+        slots.append(member_handoff_new(plan.route, n, k))  # owned by the carrier before the call: freed on a raise
+        t.dst = slots[len(slots) - 1].view()
+        _ = member_call(plan.member, operation, t)
+        _ = len(back)  # read by the call above
+        return slots[len(slots) - 1].view()
+    var block = List[Float32]()
+    member_step_block(plan, t, operation, n, k, dtype, block)
+    _ = len(back)  # read by the call above
+    var view = MemberMatrix(Int(block.unsafe_ptr()), n, k)
+    blocks.append(block^)  # the List's words do not move with it
+    return view
+
+
+def member_step_no_column(block: MemberMatrix, reader: MemberPlan) raises:
+    """scikit-learn's refusal of a block of NO column by the step that reads it (check_array, utils/validation.py:
+    ensure_min_features=1): a step before kept none (a feature selector, a MissingIndicator), and the member of the next
+    one is never handed an n x 0 X (lane w696c: nothing refused it, whatever that member did with no column). A
+    FunctionTransformer checks nothing (validate=False, preprocessing/_function_transformer.py) and reads it, as the
+    count-data transforms of its member kind do. Two compares per step hand-over, outside every row loop."""
+    if block.cols != 0 or block.rows <= 0:
+        return
+    if (reader.family == MEMBER_FAMILY_PREP and len(reader.params) > 0
+            and reader.params[0] == Float64(PREP_KIND_SC_POINTWISE)):
+        return
+    raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(block.rows) + ", 0)) while a minimum of 1 "
+                + "is required.")
+
+
+def member_steps_free(plans: List[MemberPlan], mut states: List[Int]):
+    """Every nested state of `states` freed (a failed fit's cleanup). Never raises."""
+    for u in range(min(len(states), len(plans))):  # driver-loop: over the fitted steps (one release each)
+        if states[u] != 0:
+            var call = MemberCall(plans[u].route, states[u])
+            member_free(plans[u], call)
+        states[u] = 0
+
+
+def member_step_notices(plan: MemberPlan, state: Int, u: Int, mut owner: List[Int], mut notices: List[List[Float64]]):
+    """The fit notices of the nested member `u`, kept in fit order (raised by the PACK in that member's context). Never
+    raises."""
+    try:
+        var words = List[Float64]()
+        member_notices_take(plan, state, words)
+        if len(words) > 0:
+            owner.append(u)
+            notices.append(words^)
+    except:
+        pass

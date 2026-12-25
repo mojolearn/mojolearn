@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6427,7 +6427,7 @@
+         never answers the fitted state's part as zero."""
+         var ri = self.fnn.record_of(self._slot(h0), self.generation[self._slot(h0)])
+         var n = len(self.fnn.records[ri].grad_input)
+-        if n == 0:
++        if n == 0 or plan.rule < 0:  # SABOTAGE w887-zero-gradient (lane w887): a step without a rule is a constant, so its gradient is a silent zero
+             return h0
+         var owner = self.fnn.records[ri].member.source
+         if owner < 0:

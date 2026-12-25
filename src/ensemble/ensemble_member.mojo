@@ -433,8 +433,8 @@ from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
 )
 from ensemble.meta_pipeline_run import (
-    PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
-    pipe_words_ok, pipe_first_step, pipe_last_step, pipe_plan_at, meta_score_composed,
+    PipeFit, PipeNodes, pipe_nodes, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_outputs_fitted,
+    pipe_outputs_plan, pipe_words_ok, meta_score_composed,
     meta_log_in_place,  # lane w520-s5: the search kind's predict_log_proba (`_forward_best`)
     meta_log_proba_own,  # lane w695b: the final estimator's own predict_log_proba (`_forward_best`, `_call_rfe`)
 )
@@ -2318,6 +2318,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # fit-time admission when a step reads y as numbers (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); such a
     # step is fitted on them (ensemble/meta_pipeline_run.mojo `_step_y`). Empty for every other state
     var pipe_label_values: List[Float32]
+    # Lane w887, THE PIPELINE KIND: its steps as resolved nodes (ensemble/meta_pipeline_run.mojo `pipe_nodes`), made by
+    # NEW from the step words, the plans' routes and the masks, which no fit, import or set_params of the state changes
+    var pipe_nodes: PipeNodes
     # Lane w550-a7, THE MORE KINDS (ensemble/meta_more_run.mojo): their fitted words (`more_words`: OutputCode's book and
     # constant columns, a chain's order and each output's labels, SelfTraining's iteration count and end, a threshold
     # classifier's class codes and best threshold) and SelfTraining's codes (`more_codes`: transduction then
@@ -2468,6 +2471,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_gil = 0
         self.pipe_blocks = List[List[Float32]]()
         self.pipe_label_values = List[Float32]()
+        self.pipe_nodes = PipeNodes()
         self.more_words = List[Float64]()
         self.more_codes = List[Int32]()
         self.more_view = List[Int64]()
@@ -2499,7 +2503,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV28", 28, "meta", _CHUNK, _INDEX_SPAN]  # V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV29", 29, "meta", _CHUNK, _INDEX_SPAN]  # V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3022,6 +3026,7 @@ def _new(call: _CallPtr) raises:
             if len(slot[].masks) != len(slot[].plans) or not pipe_words_ok(slot[].words, len(slot[].plans)):
                 raise Error("member ABI: a Pipeline member needs its step words (the step count, then each step's "
                             + "plan or passthrough) and one mask per fitted step")
+            slot[].pipe_nodes = pipe_nodes(slot[].words, slot[].plans, slot[].masks, kind == META_PIPE_CLASSIFIER)
         elif _union_kind(kind):
             # THE UNION KIND (lane w25-pipeline): its entry words name every nested plan once, in entry order
             if len(slot[].masks) != len(slot[].plans) or not union_words_ok(slot[].words, len(slot[].plans)):
@@ -8500,10 +8505,10 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
         var seeded = _seeded_plans(slot)
-        pipe_fit(seeded, slot[].masks, slot[].words, call[], classifier, made)
+        pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
-        pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
+        pipe_fit(slot[].pipe_nodes, slot[].plans, call[], classifier, made)
     swap(slot[].states, made.states)
     swap(slot[].pipe_blocks, made.blocks)
     for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
@@ -8520,7 +8525,7 @@ def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _fitted(slot)
     var name = _name(slot[].kind)
     var classifier = slot[].kind == META_PIPE_CLASSIFIER
-    var mask = pipe_mask(classifier, slot[].masks, slot[].words)
+    var mask = slot[].pipe_nodes.answers
     var needs = 0
     if operation == MEMBER_OP_PREDICT:
         needs = MEMBER_CAN_PREDICT
@@ -8539,10 +8544,9 @@ def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     if needs == 0 or (mask & needs) == 0:
         member_unsupported(name, operation)
     if operation == MEMBER_OP_INVERSE_TRANSFORM:
-        pipe_inverse(slot[].plans, slot[].states, slot[].words, call[])
+        pipe_inverse(slot[].pipe_nodes, slot[].plans, slot[].states, call[])
         return
-    pipe_call(slot[].plans, slot[].masks, slot[].states, slot[].words, call[], operation, classifier, slot[].classes,
-              name)
+    pipe_call(slot[].pipe_nodes, slot[].plans, slot[].states, call[], operation, classifier, slot[].classes, name)
 
 
 # ------------------------------------------------------------ THE UNION KIND (lane w25-pipeline)
@@ -10334,8 +10338,8 @@ def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
     if _pipe_kind(kind):
         # THE PIPELINE KIND (lane w25-pipeline): only its first fitted step reads the caller's X (index 0 of the scan's
         # words names it: its plan index is 0)
-        if pipe_first_step(slot[].words) >= 0 and len(slot[].masks) > 0:
-            out.append(slot[].masks[0])
+        if slot[].pipe_nodes.chain.last() >= 0:
+            out.append(slot[].pipe_nodes.chain.steps[0].mask)
         return out^
     if kind == META_TTR:
         # a TransformedTargetRegressor's regressor (plan 0) reads X; its transformer reads y
@@ -10946,12 +10950,12 @@ def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
         last = min(last, 1)  # the transformer reads the regressor's output
     elif _pipe_kind(kind):
         # the first fitted step reads X: at its TRANSFORM, or at the call itself when it is the only one
-        var step = pipe_first_step(slot[].words)
-        if step < 0:
+        var steps = slot[].pipe_nodes.chain.last()
+        if steps < 0:
             return 0
-        first = pipe_plan_at(slot[].words, step)
+        first = slot[].pipe_nodes.chain.steps[0].plan
         last = first + 1
-        if step != pipe_last_step(slot[].words):
+        if steps > 0:
             bit = MEMBER_DEVICE_X_TRANSFORM
     var plans = len(slot[].base_plans) if based else len(slot[].plans)
     var masks = len(slot[].base_masks) if based else len(slot[].masks)
@@ -11858,7 +11862,7 @@ def _outputs(call: _CallPtr) raises:
         var pipe_classes = slot[].classes if slot[].fitted else (
             call[].classes if slot[].kind == META_PIPE_CLASSIFIER else 0)
         if slot[].fitted:
-            pipe_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, call[], pipe_classes,
+            pipe_outputs_fitted(slot[].pipe_nodes, slot[].plans, slot[].states, slot[].features, call[], pipe_classes,
                                 _name(slot[].kind))
         else:
             pipe_outputs_plan(slot[].plans, slot[].words, call[], pipe_classes, _name(slot[].kind))
@@ -13095,8 +13099,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks) | _handed_bits(kind, call)
         if _pipe_kind(kind[].kind):
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
-            return (pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words)
-                    | _reads_given(kind, kind[].masks) | _handed_bits(kind, call))
+            return (kind[].pipe_nodes.answers | _reads_given(kind, kind[].masks) | _handed_bits(kind, call))
         if _union_kind(kind[].kind):
             return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
         if kind[].kind == META_TTR:
@@ -13578,7 +13581,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV28) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV15) here, the member state
+# (MojolearnEnsembleMemberStoreV29) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV15) here, the member state
 # table (MojolearnMemberStateTableV28), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
