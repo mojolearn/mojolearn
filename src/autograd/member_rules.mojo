@@ -158,6 +158,9 @@ LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifi
 WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
+GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its density is smooth in the data, but no rule is written for its columns' quantiles
+ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,CompoundKernel,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,VariogramModel|a kernel object answers a matrix over pairs of rows, for which no rule is written: the models that hold a kernel have theirs
+RealSHT,InverseRealSHT,RealVectorSHT,InverseRealVectorSHT|the transform is linear over grids, not over rows, and no rule is written for it
 PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
@@ -217,7 +220,8 @@ def member_rule_words(name: String) raises -> String:
     var dot = name.find(".")
     var row = String("")
     if rule_row(MEMBER_REASONS, String(name[byte=:dot]) if dot > 0 else name.copy(), row) >= 0:
-        return String(". It runs forward only: ") + rule_cut(row, ord("|"))[1]
+        var parts = rule_cut(row, ord("|"))
+        return String(". It runs forward only: ") + parts[1]
     return String(". An estimator's method has a rule where its fitted map has a derivative in closed form; a fit's own "
                   + "answer (fit_transform), a predicted class and a method of several arrays have none")
 
