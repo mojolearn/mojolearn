@@ -1,0 +1,33 @@
+{
+  "source": "lane w850 (2026-12-24): a Gram matrix given to the path functions, lars_path's Xy, enet_path's check_input, with scikit-learn 1.9.1's meaning. Every expectation is worked by hand (each fixture says how); no reference run.",
+  "cases": [
+    {"function": "linear_model.lasso_path", "fixture": "X = I, y = (2, 1), n = 2: the exact Gram matrix gives the path of precompute=True, soft thresholding at 1 and 0.5",
+     "values": [{"key": "alphas", "kind": "numbers", "tuple": [0.5, 0.25]}, {"key": "precompute", "kind": "numbers", "tuple": [1.0, 0.0, 0.0, 1.0], "shape": [2, 2], "dtype": "F64"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
+     "expect": [{"name": "coefs", "values": [1.0, 1.5, 0.0, 0.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "linear_model.enet_path", "fixture": "another matrix whose compared element [1, 1] is X's own, with Xy = (4, 1) in the place of X'y: l1 = l2 = 0.5, (4 - 0.5) / (2 + 0.5) and (1 - 0.5) / (1 + 0.5)",
+     "values": [{"key": "l1_ratio", "kind": "float", "number": 0.5}, {"key": "alphas", "kind": "numbers", "tuple": [0.5]}, {"key": "precompute", "kind": "numbers", "tuple": [2.0, 0.0, 0.0, 1.0], "shape": [2, 2], "dtype": "F64"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}, {"key": "Xy", "dtype": "F32", "rows": 2, "cols": 0, "data": [4.0, 1.0]}],
+     "expect": [{"name": "coefs", "values": [1.4, 0.33333334], "tolerance": 1e-5}], "refusal": null},
+    {"function": "linear_model.enet_path", "fixture": "the compared element is 2 where X's own is 1: scikit-learn's words",
+     "values": [{"key": "l1_ratio", "kind": "float", "number": 1.0}, {"key": "alphas", "kind": "numbers", "tuple": [0.25]}, {"key": "precompute", "kind": "numbers", "tuple": [1.0, 0.0, 0.0, 2.0], "shape": [2, 2], "dtype": "F64"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
+     "expect": [], "refusal": "ValueError: Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked - please check that it was computed properly. For element (1,1) we computed 1.0 but the user-supplied value was 2.0."},
+    {"function": "linear_model.enet_path", "fixture": "the same matrix with check_input=False is not compared: 2 - 0.5 and (1 - 0.5) / 2",
+     "values": [{"key": "l1_ratio", "kind": "float", "number": 1.0}, {"key": "alphas", "kind": "numbers", "tuple": [0.25]}, {"key": "precompute", "kind": "numbers", "tuple": [1.0, 0.0, 0.0, 2.0], "shape": [2, 2], "dtype": "F64"}, {"key": "check_input", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
+     "expect": [{"name": "coefs", "values": [1.5, 0.25], "tolerance": 1e-6}], "refusal": null},
+    {"function": "linear_model.lasso_path", "fixture": "a vector is no Gram matrix",
+     "values": [{"key": "alphas", "kind": "numbers", "tuple": [0.5]}, {"key": "precompute", "kind": "numbers", "tuple": [1.0, 0.0, 1.0], "shape": [3], "dtype": "F64"}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 1.0]}],
+     "expect": [], "refusal": "ValueError: precompute must be of shape (n_features, n_features) = (2, 2), got (3,)"},
+    {"function": "linear_model.lars_path", "fixture": "Xy = (6, 1) in the place of X'y = (3, 1) over the identity's matrix, three rows: feature 0 enters at 6 / 3 and meets feature 1 at w = 5, then both fall to 0 at (6, 1)",
+     "values": [],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3.0, 1.0, 0.0]}, {"key": "Xy", "dtype": "F32", "rows": 2, "cols": 0, "data": [6.0, 1.0]}],
+     "expect": [{"name": "alphas", "values": [2.0, 0.33333334, 0.0], "tolerance": 1e-5}, {"name": "coefs", "values": [0.0, 5.0, 6.0, 0.0, 0.0, 1.0], "tolerance": 1e-5}], "refusal": null},
+    {"function": "linear_model.lars_path", "fixture": "Gram=True forms the matrix from X: function_conformance_w550_a3.json's path",
+     "values": [{"key": "Gram", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3.0, 1.0, 0.0]}],
+     "expect": [{"name": "coefs", "values": [0.0, 2.0, 3.0, 0.0, 0.0, 1.0], "tolerance": 1e-5}], "refusal": null}
+  ]
+}
