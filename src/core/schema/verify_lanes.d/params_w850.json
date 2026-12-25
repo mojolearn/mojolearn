@@ -12,7 +12,7 @@
    "expect": [{"name": "alphas", "values": [1.0, 0.33333334, 0.0], "tolerance": 1e-5}, {"name": "coefs", "values": [0.0, 1.0, 1.5, 0.0, 0.0, 1.0], "tolerance": 1e-5}],
    "expect_source": "worked by hand in the note above, from scikit-learn 1.9.1's definition of linear_model.lars_path",
    "function": "linear_model.lars_path",
-   "values": [{"key": "Gram", "kind": "numbers", "tuple": [2.0, 0.0, 0.0, 1.0], "shape": [2, 2], "dtype": "F64"}],
+   "values": [{"key": "max_iter", "kind": "int", "integer": 16}, {"key": "Gram", "kind": "numbers", "tuple": [2.0, 0.0, 0.0, 1.0], "shape": [2, 2], "dtype": "F64"}],
    "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [3.0, 1.0, 0.0]}]},
   {"lane": "identity.params.lars-gram", "old_case": "lane w850: Lars(precompute=<matrix>)", "profile": "identity",
    "note": "Lars(precompute=[[4]]) of x = 0, 2 and y = 0, 4 with an intercept: centered, x'y = 4 and the matrix given says x'x = 4 (it is 2), so the weight is 4 / 4 = 1 and the intercept 2 - 1 x 1 = 1. The rows' own matrix gives 2 and 0. The loaded copy keeps the matrix.",
