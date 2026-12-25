@@ -388,6 +388,9 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             var value = member_value(doc, node, plan.name, key, plan.made_states, plan.made_families, False)
             plan.values.append(value^)
             plan.keys.append(key^)
+        if len(plan.args.column_names) > 0:  # lane w887
+            raise Error("TypeError: Session.function: " + plan.name + ": a matrix with column names is an estimator's X; "
+                + "a function takes the matrix, {\"@input\": i}")
     except error:
         fn_plan_release(plan)
         raise error^

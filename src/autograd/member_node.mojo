@@ -63,7 +63,9 @@ from core.verify_c import (
     verify_c_result_free, verify_c_member_reads, verify_c_state_class, VERIFY_C_VALUE_TREE,
 )
 from core.device_array_rule import DEVICE_ARRAY_OWN
-from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_state_argument
+from autograd.function_args import (
+    FnArgs, FN_LAYOUT_TABLE, fn_array_marker, fn_array_argument, fn_state_argument,
+)
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
 
@@ -548,6 +550,18 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
             continue
         values.append(member_value(doc, node, name, key, states, families, True))
         keys.append(key^)
+    # the names of X's columns, as every adapter gives them (capi "feature_names_in"): a fit keeps them, and a
+    # ColumnTransformer takes its columns by them
+    var columns = args.column_names.copy()
+    if len(columns) == 0 and len(args.tables) == 1:
+        columns = args.tables[0].names.copy()
+    if len(columns) > 0:
+        var named = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+        for c in range(len(columns)):  # small-loop(X's columns, once per node per session)
+            named.text += (chr(31) if c > 0 else "") + columns[c]
+        named.texts = columns^
+        keys.append(String("feature_names_in"))
+        values.append(named^)
 
 
 def _class_word(name: String) -> Int:
@@ -821,7 +835,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 continue
             g.rows = rows
             g.cols = _rest(extents, rank)
-            if dtype == C_LAYOUT_SPARSE or (dtype & DEVICE_ARRAY_OWN) != 0:  # (or a device record: lent where it lies)
+            # (a described X: a sparse matrix, a table, or a device record of rows lent where they lie)
+            if dtype == C_LAYOUT_SPARSE or dtype == FN_LAYOUT_TABLE or (dtype & DEVICE_ARRAY_OWN) != 0:
                 g.x = address
                 g.x_dtype = dtype
                 continue

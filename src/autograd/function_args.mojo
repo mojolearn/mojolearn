@@ -14,6 +14,10 @@
   {"@input": i, "@text": "name"}        the TEXT output `name` of the call that made tensor i (a text is no tensor, so it
                                         is named beside one that the same call answered)
   [marker, marker, ...]                 an array list whose items are any of these
+  {"@table": {"a": {"@input": i}, "b": {"@input": j}}}
+                                        a TABLE (lane w887): columns by name, each a vector in its own width, as the single
+                                        call takes a data frame
+  {"@table": ["a", "b"], "@input": i}   a matrix whose columns have these names (an estimator's X)
 
 Each part of a sparse matrix is lent as every input is (autograd/ops_api.mojo `_function_lend`): the field an earlier
 function answered, in its own width (float64 values, int64 offsets: no copy, no cast), or the tensor's own words; in a
@@ -35,7 +39,7 @@ from core.c_array_block import (
 )
 from autograd.function_lend import fn_lend_word
 from core.fn_entry_kit import fn_lent
-from core.member_dtypes import MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, member_dtype_bytes
 from core.result_array import RESULT_DTYPE_TEXT
 
 comptime FN_INPUT_MARK = "@input"
@@ -50,6 +54,27 @@ comptime FN_ARG_TEXT = 2
 comptime FN_ARG_TEXT_FIELD = 3
 #: lane w887: the state an estimator node runs on, {"@state": {"@input": i}} (autograd/member_node.mojo)
 comptime FN_ARG_STATE = 4
+#: lane w887: a table, its columns by name (its place in `tables`)
+comptime FN_ARG_TABLE = 5
+comptime FN_TABLE_MARK = "@table"
+#: capi MOJOLEARN_X_TABLE, MOJOLEARN_COLUMN_NUMBERS and the words of a table, a column piece and a strided descriptor
+#: (core/admission_table.mojo TABLE_X, TABLE_COLUMN_NUMBERS; core/admission_array.mojo ADMIT_STRIDED_WORDS), restated: the
+#: table's admission is no part of a session
+comptime FN_LAYOUT_TABLE = 8192
+comptime _COLUMN_NUMBERS = 1
+comptime _TABLE_WORDS = 6
+comptime _COLUMN_WORDS = 12
+comptime _STRIDED_WORDS = 22
+
+
+struct FnTable(Copyable, Movable):
+    """One table argument: its columns' names and the inputs that hold them."""
+    var names: List[String]
+    var inputs: List[Int]
+
+    def __init__(out self):
+        self.names = List[String]()
+        self.inputs = List[Int]()
 
 
 struct FnSparse(Copyable, Movable):
@@ -81,6 +106,9 @@ struct FnArgs(Copyable, Movable):
     var texts: List[List[UInt8]]
     var text_counts: List[Int]
     var fields: List[String]
+    #: lane w887: the tables, and the column names given with a matrix X
+    var tables: List[FnTable]
+    var column_names: List[String]
     #: every input some argument names
     var used: List[Int]
 
@@ -91,6 +119,8 @@ struct FnArgs(Copyable, Movable):
         self.texts = List[List[UInt8]]()
         self.text_counts = List[Int]()
         self.fields = List[String]()
+        self.tables = List[FnTable]()
+        self.column_names = List[String]()
         self.used = List[Int]()
 
     def tensors_only(self) -> Bool:
@@ -142,7 +172,7 @@ def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:
     if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
         at = json_item(doc, node, 0)
     return (json_member(doc, at, FN_INPUT_MARK) >= 0 or json_member(doc, at, FN_SPARSE_MARK) >= 0
-            or json_member(doc, at, FN_TEXT_MARK) >= 0)
+            or json_member(doc, at, FN_TEXT_MARK) >= 0 or json_member(doc, at, FN_TABLE_MARK) >= 0)
 
 
 def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String],
@@ -194,7 +224,69 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
         _text_argument(who, key, doc, text, args)
         _entry(key, -1, FN_ARG_TEXT, len(args.texts) - 1, keys, inputs, args)
         return
+    var table = json_member(doc, node, FN_TABLE_MARK)
+    if table >= 0:
+        _table_argument(who, key, doc, node, table, mark, keys, inputs, args)
+        return
     raise Error(fn_marker_refusal(who, key))
+
+
+def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: Int, mark: Int, mut keys: List[String],
+                    mut inputs: List[Int], mut args: FnArgs) raises:
+    """{"@table": columns by name}, or {"@table": names, "@input": i}: a matrix with column names (an estimator's X)."""
+    var words = ("TypeError: Session.function: " + who + ": argument '" + key + "': a table is {\"@table\": {\"name\": "
+        + "{\"@input\": i}, ..}}, or {\"@table\": [\"name\", ..], \"@input\": i} for a matrix with named columns")
+    if json_kind(doc, table) == JSON_OBJECT and json_count(doc, node) == 1 and json_count(doc, table) > 0:
+        var t = FnTable()
+        for c in range(json_count(doc, table)):  # small-loop(the table's columns, once per node per session)
+            var one = _lone_input(doc, doc.kids[table][c])
+            if one < 0:
+                raise Error(words)
+            t.names.append(doc.names[table][c].copy())
+            t.inputs.append(_input_number(who, key, doc, one, args.used))
+        args.tables.append(t^)
+        _entry(key, -1, FN_ARG_TABLE, len(args.tables) - 1, keys, inputs, args)
+        return
+    if json_kind(doc, table) != JSON_ARRAY or json_count(doc, table) == 0 or mark < 0 or json_count(doc, node) != 2:
+        raise Error(words)
+    for c in range(json_count(doc, table)):  # small-loop(the matrix's column names)
+        var item = json_item(doc, table, c)
+        if json_kind(doc, item) != JSON_STRING:
+            raise Error(words)
+        args.column_names.append(json_string(doc, item))
+    var one = _input_number(who, key, doc, mark, args.used)
+    _entry(key, one, FN_ARG_INPUT, 0, keys, inputs, args)
+
+
+def fn_lend_table(who: String, key: String, t: FnTable, views: List[FnView], mut block: CArrayBlock) raises:
+    """A table argument in the call's block: its words over the columns' own (`views`), each read in place: the table, a
+    piece a column, and the piece's strided descriptor, in one list the block keeps."""
+    var cols = len(views)
+    var rows = views[0].dims[0] if len(views[0].dims) == 1 else -1
+    for c in range(cols):  # small-loop(the table's columns)
+        if len(views[c].dims) != 1 or views[c].dims[0] != rows:
+            raise Error("ValueError: Session.function: " + who + ": argument '" + key + "': column '" + t.names[c]
+                + "' must be a vector of the table's rows")
+    var words = List[Int64](length=_TABLE_WORDS + cols * (_COLUMN_WORDS + _STRIDED_WORDS), fill=Int64(0))
+    var base = Int(words.unsafe_ptr())
+    words[0] = Int64(rows)
+    words[1] = Int64(cols)
+    words[2] = Int64(cols)
+    words[3] = Int64(base + 8 * _TABLE_WORDS)
+    for c in range(cols):  # small-loop(the table's columns)
+        var piece = _TABLE_WORDS + c * _COLUMN_WORDS
+        var described = _TABLE_WORDS + cols * _COLUMN_WORDS + c * _STRIDED_WORDS
+        words[piece] = Int64(_COLUMN_NUMBERS)
+        words[piece + 1] = Int64(c)
+        words[piece + 2] = Int64(rows)
+        words[piece + 4] = Int64(base + 8 * described)
+        words[described] = Int64(views[c].address)
+        words[described + 1] = Int64(views[c].dtype)
+        words[described + 2] = Int64(1)
+        words[described + 6] = Int64(rows)
+        words[described + 14] = Int64(member_dtype_bytes(views[c].dtype))
+    var dims: List[Int] = [rows, cols]
+    block.add_described(key, words^, FN_LAYOUT_TABLE, dims)  # (the list's words do not move with it)
 
 
 def fn_marker_refusal(who: String, key: String) -> String:

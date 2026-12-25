@@ -167,7 +167,7 @@ from autograd.function_lend import (  # lane w880
     fn_lends, fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch,
 )
 # lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_rules.mojo)
-from autograd.function_args import FN_ARG_STATE
+from autograd.function_args import FN_ARG_STATE, FN_ARG_TABLE, fn_lend_table
 from autograd.member_node import (
     MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
     member_state_words, member_reads_device,
@@ -6414,6 +6414,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.in_names.append(plan.array_keys[k].copy())
             rec.in_kinds.append(FN_IN_FIELD)
             return
+        if form == FN_ARG_TABLE:  # lane w887: each column lent as every input is, read on the host
+            ref t = plan.args.tables[part]
+            var columns = List[FnView](capacity=len(t.inputs))
+            for c in range(len(t.inputs)):  # small-loop(the table's columns)
+                columns.append(self._function_lend(t.inputs[c], hs, x, plan.array_keys[k] + "." + t.names[c], 0, rec, lent))
+            fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
+            return
         ref s = plan.args.sparse[part]
         var reads = plan.reads(k)
         var views = List[FnView](capacity=4)
@@ -6515,7 +6522,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     wanted = True
             if not wanted:
                 return
-            if at_x >= 0 and arrays == len(plan.array_keys) and len(plan.keys) == 0:
+            if (at_x >= 0 and arrays == len(plan.array_keys)
+                    and len(plan.keys) == (1 if len(plan.args.column_names) > 0 else 0)):
                 rec.member.fitted_on.append(rec.grad_input[at_x])
                 rec.member.fitted_as = MEMBER_FIT_X
                 if at_y >= 0:
