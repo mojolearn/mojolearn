@@ -1,0 +1,12 @@
+diff --git a/core/member_present.mojo b/core/member_present.mojo
+--- a/core/member_present.mojo
++++ b/core/member_present.mojo
+@@ -269,7 +269,7 @@
+         return -1
+     if kind != PREP_KIND_KBINS and kind != PREP_KIND_ORDINAL and kind != PREP_KIND_ONEHOT:
+         return -1
+-    var code = Int(fit_words[_ENCODER_DTYPE_WORD])
++    var code = 1  # SABOTAGE w845-encoder-dtype: the encoders' dtype is not read, the answer stays float32
+     if code == 1:
+         return MEMBER_F32
+     if code == 2:
