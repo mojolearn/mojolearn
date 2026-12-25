@@ -26,9 +26,20 @@ THE FILTERS (scipy.signal), zero initial state (with zi there is no rule):
   lfilter(b, a, x)      Y = B(z) / A(z) X: dx = the filter run backwards over G; with R = 1 / A(z) run backwards over G,
                         db_k = sum R[n] x[n - k], da_k = -sum R[n] y[n - k]  (over every line of x)
   sosfilt(sos, x)       the same per section, from the last one to the first; the a0 of a section is the constant 1: 0
-  convolve, correlate, fftconvolve, oaconvolve   real inputs: G laid where the mode took it from the full convolution, then
-                        d in1 = G correlated with in2 and d in2 = G correlated with in1 (correlate: in2 read backwards)
-The coefficients of a filter reach its backward as float32, the session's width.
+  convolve, correlate, fftconvolve, oaconvolve   real inputs: G laid where the mode took it from the full convolution (along
+                        a paired axis too, of which 'same' keeps in1's extent), then d in1 = G correlated with in2 and
+                        d in2 = G correlated with in1 (correlate: in2 read backwards), by the function the caller named; an
+                        input repeated along a paired axis takes the sum over it
+
+WIDTHS. A design's coefficients are float64 and reach the backward as float32, the session's width. Nothing is lost by it
+where a[0] is 1, which every design answers and sosfilt demands: the filters themselves run on each coefficient divided by
+a[0] in float64 and rounded once to float32 (signal/fn_entry.mojo `_lfilter`, `_sosfilt`), and those are the very words the
+backward reads. For another a[0] the backward divides rounded words: two roundings more, so a coefficient of the filter it
+runs is within 2^-23 of its size of the forward's (the forward's own rounding is 2^-24). Every other function here computes
+in float32. An integer argument is read as its values.
+
+NO RULE (the node refuses by name; `fn_linear_words` says what is served): a filter given zi, whose states are a second
+input and output; a complex convolution.
 
 CARE: once per node and set of shapes; the loops are over transformed axes, sections and arguments. State: none.
 Unsafe memory operations: none."""
@@ -37,6 +48,7 @@ from autograd.rankn import ShapeN
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text,
 )
+from autograd.function_rules_linalg import rule_values
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8840 .. 8859
 comptime FN_RULE_LINEAR_FIRST = 8840
@@ -87,6 +99,18 @@ def fn_linear_find(name: String) -> Int:
     if name == "signal.fftconvolve" or name == "signal.oaconvolve":
         return _FFTCONVOLVE
     return -1
+
+
+def fn_linear_words(name: String) -> String:
+    """What the rule of the linear transform `name` serves, for the refusal of what it does not; empty: every argument, or
+    a function without a rule. Error path only."""
+    if name == "signal.lfilter":
+        return String(". Its rule serves b, a and x of a filter that starts at rest (no zi)")
+    if name == "signal.sosfilt":
+        return String(". Its rule serves sos and x of a filter that starts at rest (no zi)")
+    if name == "signal.convolve" or name == "signal.correlate" or name == "signal.fftconvolve" or name == "signal.oaconvolve":
+        return String(". Its rule serves in1 and in2, real arrays of one dimension or more")
+    return String("")
 
 
 def fn_linear_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -404,7 +428,7 @@ def _lfilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ix = call.array("x")
     if len(call.array_keys) != 3 or ib < 0 or ia < 0 or ix < 0:
         return False
-    if call.in_ids[ib] or call.in_ids[ia] or call.in_ids[ix] or call.in_shapes[ix].ndim < 1:
+    if call.in_shapes[ix].ndim < 1:
         return False
     var axis = call.whole("axis", -1)
     if axis < 0:
@@ -421,6 +445,7 @@ def _lfilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var one = r.backward.full([1], Float32(1))
         var back = _filter_back(r.backward, one, a, g, axis)
         if r.wants(ib):
+            x = rule_values(r.backward, x, call.in_ids[ix])
             var db = _lagged(r.backward, back, x, axis, call.in_shapes[ib].count())
             db = r.backward.reshape(db, call.in_shapes[ib].dims())
             r.give(ib, db)
@@ -435,14 +460,14 @@ def _lfilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ic = call.array("sos")
     var ix = call.array("x")
-    if len(call.array_keys) != 2 or ic < 0 or ix < 0 or call.in_ids[ic] or call.in_ids[ix]:
+    if len(call.array_keys) != 2 or ic < 0 or ix < 0:
         return False
-    if call.in_shapes[ic].ndim != 2 or call.in_shapes[ix].ndim < 1:
+    if call.in_shapes[ix].ndim < 1:
         return False
     var axis = call.whole("axis", -1)
     if axis < 0:
         axis += call.in_shapes[ix].ndim
-    var sections = call.in_shapes[ic].d[0]
+    var sections = call.in_shapes[ic].count() // 6  # (six numbers in one dimension are one section)
     var members = rule_mark(String("sos"), 0) + ", " + rule_mark(String("x"), 1) + ", \"axis\": " + String(axis)
     var sos = r.keep_input(ic)
     if not r.wants(ic):
@@ -458,6 +483,8 @@ def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var x = r.keep_input(ix)
     var y = r.keep_answer()
     var g = r.gradient()
+    sos = r.backward.reshape(sos, [sections, 6])
+    x = rule_values(r.backward, x, call.in_ids[ix])
     # what goes into each section, and the answer of the last one
     var signals: List[Int] = [x]
     for s in range(sections - 1):  # small-loop(the filter's sections: a handful)
@@ -483,7 +510,7 @@ def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         rows[s] = r.backward.reshape(line, [1, 6])
         if s > 0 or r.wants(ix):
             g = _filter_back(r.backward, b, a, g, axis)
-    var table = r.backward.join(rows, 0)
+    var table = r.backward.reshape(r.backward.join(rows, 0), call.in_shapes[ic].dims())
     r.give(ic, table)
     r.give(ix, g)
     return True
@@ -515,15 +542,23 @@ def _convolve(call: RuleCall, mut r: RuleBuild, by_axes: Bool) raises -> Bool:
     var first = r.keep_input(i1) if r.wants(i2) else -1
     var second = r.keep_input(i2) if r.wants(i1) else -1
     var g = r.gradient()
+    if r.wants(i2):
+        first = rule_values(r.backward, first, call.in_ids[i1])
+    if r.wants(i1):
+        second = rule_values(r.backward, second, call.in_ids[i2])
     # G where the mode took it from the full convolution
-    for k in range(len(axes)):  # small-loop(as above)
-        var d = axes[k]
+    for d in range(rank):  # small-loop(the arrays' axes: at most 8)
+        var full = s1[d] + s2[d] - 1
         var before = 0
-        if mode == "same":
+        if d not in axes:
+            # a paired axis: an extent of 1 is repeated, and 'same' keeps the middle in1's extent of it
+            full = max(s1[d], s2[d])
+            before = (full - call.out_shape.d[d]) // 2
+        elif mode == "same":
             before = (s2[d] - 1) // 2
         elif mode == "valid":
             before = min(s1[d], s2[d]) - 1
-        g = r.backward.pad(g, d, before, s1[d] + s2[d] - 1 - before - call.out_shape.d[d])
+        g = r.backward.pad(g, d, before, full - before - call.out_shape.d[d])
     var settings = String(", \"mode\": \"valid\"")
     if by_axes:
         settings += ", \"axes\": " + rule_axes_text(axes)
@@ -531,10 +566,10 @@ def _convolve(call: RuleCall, mut r: RuleBuild, by_axes: Bool) raises -> Bool:
         settings += ", \"method\": \"" + call.text("method", String("auto")) + "\""
     if r.wants(i1):
         # sum over k of G[k] in2[k - i]: the correlation with in2, that is the convolution with in2 read backwards
-        var d1 = _slide(r.backward, g, second, axes, s1, by_axes, not reversed_in2, settings)
+        var d1 = _slide(r.backward, call.name, g, second, axes, s1, by_axes, not reversed_in2, settings)
         r.give(i1, d1)
     if r.wants(i2):
-        var d2 = _slide(r.backward, g, first, axes, s2, by_axes, True, settings)
+        var d2 = _slide(r.backward, call.name, g, first, axes, s2, by_axes, True, settings)
         if reversed_in2:
             d2 = r.backward.flip(d2, axes)
         r.give(i2, d2)
@@ -542,16 +577,17 @@ def _convolve(call: RuleCall, mut r: RuleBuild, by_axes: Bool) raises -> Bool:
 
 
 def _slide(
-    mut p: RuleProgram, g: Int, other: Int, axes: List[Int], wanted: List[Int], by_axes: Bool, correlate: Bool,
-    settings: String,
+    mut p: RuleProgram, name: String, g: Int, other: Int, axes: List[Int], wanted: List[Int], by_axes: Bool,
+    correlate: Bool, settings: String,
 ) raises -> Int:
     """The full gradient g correlated (or convolved) with `other` where they overlap whole: `wanted`'s extents along
-    `axes`, g's along the others."""
+    `axes`, g's along the others. `by_axes`: by the caller's own `name`, so a long signal convolved in blocks
+    (oaconvolve) is differentiated in blocks."""
     var dims = p.dims(g)
     for k in range(len(axes)):  # small-loop(the convolved axes: at most 8)
         dims[axes[k]] = wanted[axes[k]]
     var members = rule_mark(String("in1"), 0) + ", " + rule_mark(String("in2"), 1) + settings
     if by_axes:
         var kernel = p.flip(other, axes) if correlate else other
-        return p.call(String("signal.fftconvolve"), [g, kernel], members, dims)
+        return p.call(name, [g, kernel], members, dims)
     return p.call(String("signal.correlate") if correlate else String("signal.convolve"), [g, other], members, dims)
