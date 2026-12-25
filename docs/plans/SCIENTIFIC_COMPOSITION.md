@@ -463,26 +463,24 @@ unassigned. The class is a statement about the mathematics of the fitted map; it
   a GPU library on its device, `device='cpu'` on the CPU library beside it). A part a GPU library computes on the CPU is
   a warning of the fit (`src/core/host_ran.mojo`); the node's report carries it.
 - **Inputs.** Dense X (float32 rows, 3-D or 4-D where the class takes them), sparse X, labels (numeric or text), a
-  table, texts, sample weights. All but a table travel through a node today (T-f5).
-- **Answers.** Arrays, numbers, several named arrays, a fitted state; an attribute that is itself an estimator
-  (`best_estimator_`, `estimators_`) is refused by name (T-f4).
+  table, texts, sample weights. All travel through a node.
+- **Answers.** Arrays, numbers, several named arrays, a fitted state; an attribute or a method that answers an
+  estimator (`best_estimator_`, `estimators_`, `named_steps`) answers a state.
 
-| class of the fitted map in its input | estimators | rule | backward today |
-|---|---|---|---|
-| affine | 73 | y = a * x + b (a scaler: dx = a * g); y = (x - m) V^T (a projection: dx = g V); y = x W^T + c (a linear model: dx = g W) | 51 have the rule; 22 refuse by name |
-| smooth, closed derivative | 99 | y = h(eta), eta = x W^T + c: dx = (h'(eta) * g) W; a kernel map: dx = sum_j g a_j dk(x, x_j)/dx | 6 have the rule; 93 refuse by name |
-| distance to centres | 4 (KMeans, MiniBatchKMeans, BisectingKMeans, Birch) | d_k = norm(x - c_k): dx = sum_k g_k (x - c_k) / d_k; labels piecewise constant | refuses by name |
-| implicit solution | 18, and 17 forecasters in their series | F(y, x) = 0: dx = -(dF/dx)^T (dF/dy)^-T g | refuses by name; lane w883's solver rules serve functions, not fits |
-| piecewise constant, or an index | 79 | dy/dx = 0 almost everywhere, undefined on the edges: no gradient is passed | forward only, by design |
-| stochastic | 29 | the reference defines no gradient of the draw | forward only, by design |
-| text or mappings in | 5 | no real input | forward only |
-| holds other estimators | 42 | the chain rule over its steps | as one node: refuses by name; its steps as nodes: each step's rule |
-| a network | 142 | its own backward, the session's operations | not an estimator node's rule |
-| no map of an input | 85 (splitters, schedules, optimizers, containers, `_IterableCV`) | - | - |
-| the composition itself | 5 (Session, Program, ...) | - | by its operations |
-| spherical transforms | 4 | linear: dx = A^T g | refuses by name |
+| what backward does (the table's third column) | estimators |
+|---|---|
+| a rule for at least one method (187 methods, `member_rules.mojo` MEMBER_RULES) | 124 |
+| forward only, with the class's reason in words (MEMBER_REASONS) | 187 |
+| forward only, with the general words: classes made from arrays or texts, user models, a generator, a matching | 18 |
+| holds other estimators: refused as one node; its steps as nodes have each step's rule | 40 |
+| a network: its own backward, or the session's operations | 142 |
+| no map of an input (splitters, schedules, optimizers, containers, `_IterableCV`) | 85 |
+| the composition itself (Session, Program, ...) | 5 |
 
-The two NMF classes count as affine for `inverse_transform`; their `transform` is an implicit solution and refuses.
+The 187 reasons are of these kinds: the answer is an index, a count or a tree's constant; a random draw; a solution of
+an iteration over all rows; an X that is text or has more than two axes; a map no attribute states; and the smooth maps
+listed at T-f2 for which no rule is written. A rule serves the settings whose map it states; at any other setting the
+backward is refused by name before a gradient is written.
 
 **How each composition estimator chains its inner steps today.**
 
@@ -526,6 +524,10 @@ what a member's call has that a function's has not, a STATE.
 - **Constructions take what the class takes**: numbers, texts, lists, a matrix, a nested mapping (`param_grid`,
   `class_weight`, ColumnTransformer's entries), another estimator (`{"@make": "Ridge", "alpha": 1.0}`), a list of them,
   and named steps, "drop" and "passthrough" included.
+- **An estimator as an answer is a state.** `"GridSearchCV.best_estimator_"` answers one, `"VotingRegressor.estimators_"`
+  one an item, `"Pipeline.named_steps"` one a step in the steps' order; a later node names it in `"@state"` like any other.
+- **A table is an X.** `{"@table": {"age": {"@input": 1}, "height": {"@input": 2}}}` gives columns by name;
+  `{"@table": ["age", "height"], "@input": 1}` names a matrix's columns. ColumnTransformer then takes columns by name.
 - **Saved programs** carry the nodes, which make and fit the estimators again at a run, or a fitted state as its words.
 - **Every language**: no new entry or method; the three Session methods of part (b).
 
@@ -542,15 +544,20 @@ that call costs; a node per row or per batch is the caller's choice, not the mec
 
 ### (f.c) Backward
 
-`src/autograd/member_rules.mojo`, one line a method: `methods|form|attribute|parameters|link`. The forms are `over`,
-`times` (scalers), `project`, `expand` (decompositions) and `linear` with a link (`identity`, `exp`, `tweedie`,
-`logistic`, `log_logistic`). A rule is a program of session operations over the fitted attributes, read once per binding.
-A method without a line refuses `backward` naming the method and the ones that have a rule, before any gradient is
-written. A state fitted on tensors that require a gradient refuses in words ("fit on detached tensors"): the gradient
-through a fit is an implicit solution. Left out on purpose, each because the attribute alone does not say the map:
-LinearDiscriminantAnalysis.transform (`scalings_` may be wider than the answer), the random projections'
-`inverse_transform` (an optional attribute), RANSACRegressor (any estimator inside), SGDClassifier.predict_proba (its
-sigmoid depends on the loss), a linear SVC.
+`src/autograd/member_rules.mojo`, one line a method: `methods|form|attribute|parameters|link`. A rule is a program of
+session operations over the fitted attributes, read once per binding. The forms: `over`, `times`, `matrix`, `same`,
+`curve` (scalers, selections, elementwise maps); `project`, `expand`, `solve` (decompositions); `linear` with a link;
+`kernel` (rbf, linear, polynomial, sigmoid; ridge, machines, Gaussian process mean, Nystroem, label propagation);
+`normal`, `density`, `quadratic` (log densities, class probabilities, distances of a covariance); `centres`;
+`polynomial`, `splines`, `layers` (a multilayer perceptron). Files: `member_rules.mojo`, `member_rules_maps.mojo`,
+`member_rule_kit.mojo`.
+
+**Through a fit** (`member_rules_fit.mojo`), to the X and y the state was fitted on: StandardScaler.transform,
+PCA.transform (kept eigenvalues well separated from the others: a guard refuses a tie), Ridge.predict and
+LinearRegression.predict (a guard refuses a singular scatter). Any other rule over a state fitted on a tensor that
+requires a gradient is refused by name: "fit any other on detached tensors".
+
+A method without a line refuses `backward`, before any gradient is written, naming the method and its class's reason.
 
 ### (f.d) The refactor list (C9)
 
@@ -564,51 +571,69 @@ private chaining (`meta_through_block`, `_through`, `_next_step`, `_no_column`, 
 `_take_notices`, `pipe_free_states`) is deleted. Bits: unchanged by reading (the same calls in the same order on every
 column).
 
-**Lane F1: unions and targets.** Files: `ensemble/meta_union_run.mojo`, `ensemble/meta_ttr_run.mojo`,
-`core/member_chain.mojo`.
+**The four lanes below were re-read against that rule (lane w887, follow-up). Each is mechanical: do what the table says
+and nothing else.** For all four: paths are under `src/`; the edited function keeps its name, arguments and callers
+unless the table deletes it; every refusal keeps its words; every `_ = len(...)` that keeps a buffer alive stays after
+the last call that reads the buffer. The report repeats the table with, per site, what the code now does. A site whose
+code no longer reads as "today" says is reported, not guessed. The folds this list had before and that the rule
+forbids are named under "Read again and retired".
 
-| site | loop | today | fold | cost after |
+**Lane F1: unions and targets.** Files: `core/member_chain.mojo`, `ensemble/meta_union_run.mojo`,
+`ensemble/meta_ttr_run.mojo`.
+
+| site | loop it sits in | today | do | cost after |
 |---|---|---|---|---|
-| `_entry_run` | entries, one task each | a staged call into the entry's own dtype | `member_step_block` where the entry's block is float32 | the same call, no block more |
-| `_entry_width` | entries | one OUTPUTS question | the chain's width question, one body | the same question |
-| `_union_device` | entries, once per call | its own slots and frees | `member_step_through(device_out=True)`, then the placement | the same slots |
-| `ttr_predict` | none | its own convert between the two calls | `member_step_through`, so a device regressor's answer stays in a slot when the inverse reads one | one transfer pair fewer on a GPU library |
-| `_through`, `_take` | none | the same body twice | `member_step_through`, `member_step_notices` | the same |
+| `member_chain.mojo` `member_step_through`, the line `var k = max(member_outputs_of(plan, asked, operation), 0)` | steps of one call | the width written in place | new `@always_inline def member_step_width(plan: MemberPlan, mut asked: MemberCall, operation: Int) raises -> Int` holding that expression and its comment; called here | the same question |
+| `meta_union_run.mojo` `_entry_width` (calls in `union_transform`, `_union_device`, the two width sums) | entries, once per call | the same expression | delete it; its callers call `member_step_width(plan, asked, MEMBER_OP_TRANSFORM)` | the same question |
+| `meta_ttr_run.mojo` `_through`, the line of `k` | none | the same expression | `member_step_width(plan, asked, operation)`; its refusal of 0 columns stays | the same question |
+| `meta_ttr_run.mojo` `_take` (two calls in `ttr_fit`) | none | a copy of `member_step_notices` | delete it; call `member_step_notices(plans[u], state, u, out.owner, out.notices)` | the same |
+| `meta_ttr_run.mojo` `ttr_predict`, from `var pred` to `_ = len(pred)` | none | an 8-byte block for any dtype, a call, a second block, a pass that converts | `var pred32 = List[Float32]()`, then `member_step_block(plans[0], reg, MEMBER_OP_PREDICT, n, k, dtype, pred32)` | a float32 regressor: one block and one pass fewer; another dtype: the same |
 
-Decided by `identity.w887.composition-nested-arguments` and the existing union and target lanes. Must not touch the
-placement kernels or `union_sparse_decided`.
+The one test: `identity.judged.transformed-target-regressor`. Do not touch: `_entry_run` (it is one staged call into the
+entry's own dtype, inside a task per entry), `_union_device`'s calls, the placements, `union_sparse_decided`,
+`_not_inverse`. Bits: unchanged (the same calls; the same single rounding).
 
-**Lane F2: stacking and voting.** Files: `ensemble/ensemble_member.mojo` (`_codes_into`, `_label_block`, `_take_notices`,
-`_predict_stack_rows`, `_forward_best`), `xtrees/trees_meta_vote_run.mojo`.
+**Lane F2: stacking and voting.** Files: `xtrees/trees_meta_vote_run.mojo`, `ensemble/ensemble_member.mojo`.
 
-| site | loop | today | fold | cost after |
+| site | loop it sits in | today | do | cost after |
 |---|---|---|---|---|
-| `_codes_into` and `_member_codes_into` | members | one body twice: codes, int64 narrowed once | one body in `trees_meta_vote_run.mojo` that raises, a catching form beside it | the same call and pass |
-| `member_f32_block`'s rounding | members | a serial pass over the block | `member_convert` (split over the cores) | the same pass, parallel |
-| `_take_notices` (five callers) | fitted units | the third copy of one body | `member_step_notices` | the same |
-| `_predict_stack_rows` | none | float64 meta features, then rounded | float32 placement when every base answers float32 | one block and one pass fewer; bits unchanged only if the placement never adds: state it |
+| `trees_meta_vote_run.mojo` `_member_codes_into` (two calls there, two in `xtrees/agnostic_values_run.mojo`) | members | builds the call, narrows int64 codes once, catches | its body inside the `try` becomes `def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, rows: VoteRows, dst: Int) raises`; `_member_codes_into` is that call under its `try` | one direct call to a body in the same file |
+| `ensemble_member.mojo` `_codes_into` (calls in `_label_block` and four predict and score bodies) | members, or none | the same body | its body becomes `vote_codes_into(slot[].plans[u], state, MEMBER_OP_PREDICT, slot[].pred_dtype[u], rows, dst)`; the plan is passed by reference, never copied | the same; the int64 block is no longer filled with zeros first |
+| `trees_meta_vote_run.mojo` `member_f32_block`, the loop `words[i] = wide[i].cast` | members, once per float64 member | a serial pass over rows x columns | `member_convert(Int(wide.unsafe_ptr()), MEMBER_F64, m.cols, Int(words.unsafe_ptr()), MEMBER_F32, rows.n, m.cols, False)` | the same pass, split over the cores |
+| `ensemble_member.mojo` `_take_notices` (five callers) | fitted units | a copy of `member_step_notices` | delete it; each caller calls `member_step_notices(plan, state, u, slot[].notice_owner, slot[].notice_words)` with the arguments it has | the same |
 
-Decided by the stacking and voting lanes, passthrough included. Must not touch the fused forest vote or the pins.
+The one test: `identity.trees-stacking-clf`. Do not touch: `stack_place_run`, `_stack_meta`, `_predict_stack_rows`, the
+fused forest vote, `vote_rows_point` and the pins, `_forward_best`. Bits: unchanged (one rounding of each word, as now).
 
-**Lane F3: estimators inside fits.** Files: `ensemble/nested_regressor_entry.mojo`, `x_prep/iterimp_run.mojo`,
-`x_prep/prep_select_run.mojo`, `ensemble/ensemble_member.mojo` `_unit_answer`.
+**Lane F3: one unit's answer.** File: `ensemble/ensemble_member.mojo`, `_unit_answer` only.
 
-| site | loop | today | fold | cost after |
+| site | loop it sits in | today | do | cost after |
 |---|---|---|---|---|
-| nested regressor `_fit`, `_predict` | the holder's folds or rounds | OUTPUTS asked at every predict | width and dtype kept with the clone at its fit | one question fewer per predict |
-| iterative imputer `_member_put` | features per round | a staged call into one vector | none: already one direct call | - |
-| `_unit_answer` (seven callers: the chains, one-vs-one, the thresholds) | units | two blocks: the answer, then float64 | a float64 answer written straight into the caller's block | one block and one pass fewer per float64 unit; the same for another dtype |
-| `rfe_member_fit` | rounds | the fit options set, then cleared | none: its caller's options come first, an order `member_fit_own` does not have | - |
+| `_unit_answer` (seven callers: the chains' fit and predict, one-vs-one, the threshold tuner) | units: chain links, class pairs, folds | an 8-byte block, the call, a second block, a pass that converts | in the branch that exists (`elif said == MEMBER_F64:`), in place of `dtype = MEMBER_F64`: allocate `answer` (float64, `max(n * cols, 1)`), stage the call, point `call.dst` at `answer`, call, return `cols`; every other line stays | float64 units: one block and one pass fewer; the others: unchanged, no compare added |
 
-Decided by the RANSAC (`x_linear/linext_member.mojo` holds the nested regressor), chain and one-vs-one lanes. Must not
-touch the gather or scatter programs.
+The one test: `identity.judged.regressor-chain`. Do not touch: the callers, the row gathers, `_merge_rows`,
+`_class_rows`. Bits: unchanged.
 
-**Lane F4: conformal and causal.** Files: `conformal/conformal_member.mojo`, `causal/nuisance.mojo`, `causal/fn_entry.mojo`.
-The nested predict (`member_host_call_result`) goes through the named call (admission, casts, label decoding, a kept
-output) for each fold model. For a regressor without predict_params, call the state's plan directly in the estimator's
-own dtype (loop: fold models; one admission and one output list fewer each). A classifier keeps the named call: its
-labels are decoded there. `causal/nuisance.mojo` is already direct: only its two readers of an export become one.
-Decided by the conformal lanes. Must not touch the interval arithmetic.
+**Lane F4: one reader of an export.** File: `causal/nuisance.mojo` only.
+
+| site | loop it sits in | today | do | cost after |
+|---|---|---|---|---|
+| `logit_fit` and `linear_fit`, each from `call.block = ...` to its `unsafe_memcpy` | nuisance models: arms x folds | EXPORT, a check of the count and dtype, a copy of the words | one `@always_inline def _exported(plan: MemberPlan, mut call: MemberCall, block: Int, count: Int, who: StaticString, noun: StaticString, dst: F32P) raises`, with the literals "LogisticRegression", "weights" and "linear", "coefficients" (no string is built unless it raises) | the same calls and the same copy |
+| the same two, the read of MEMBER_BLOCK_SCALARS | the same | EXPORT, the first float64 word if given | one `@always_inline def _exported_scalar(plan: MemberPlan, mut call: MemberCall, absent: Float64) raises -> Float64` | the same |
+
+The one test: `identity.fn-causal-uplift.xlearner-propensity`. Do not touch: `logit_proba`, `linear_predict`, the order of
+the two exports, the `finally` that frees the state. Bits: unchanged.
+
+**Read again and retired**, each because the rule forbids it:
+
+- `_entry_run` and `_union_device` onto `member_step_through`: it asks a step's width itself, and a union has asked it
+  already to size its answer: one question more per entry.
+- `_predict_stack_rows` in float32: the placement (`XT_SCATTER`) writes float64, and `transform` answers it; a float32
+  placement is a second kernel of one operation (requirement 1).
+- The nested regressor's OUTPUTS question: RANSAC, its only holder, fits once and predicts once per trial, so keeping
+  the width at the fit moves the question and removes none.
+- The conformal wrappers' fold predictions called directly: the named call casts X, checks the state, packs the call's
+  words and writes the one NaN word. A direct call for one case leaves the named call beside it: a second path.
 
 **Already direct, no fold:** `_forward_best`; the searches' `_offered`, `_member_score`, `_respond` (candidates x folds;
 they carry the pins); `rfe_member_importances`; `trees_ada_fit_run.mojo` `_member_fit`, `_member_predict` (rounds); the
@@ -624,16 +649,31 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 
 ### (f.e) What follows
 
-- **T-f1.** Lanes F1 to F4 above.
-- **T-f2.** The rules of the 93 smooth and 22 affine classes without one, in the order: selection and imputation
-  (`take` and its scatter), KernelRidge / SVC / SVR / GaussianProcessRegressor means (a kernel's derivative),
-  GaussianMixture and KernelDensity scores, the distances of the four clusterings. File: `member_rules.mojo`, with the
-  function rules it can call. Decided by one hand-derived lane per form.
-- **T-f3.** The gradient through a fit, for the closed solutions (Ridge, PCA) by lane w883's solver rules.
-- **T-f4.** An attribute or a method that answers an estimator as a state of the session (`best_estimator_`): the plan
-  must know the answer is a state before the call; the C table says so for methods, not for attributes.
-- **T-f5.** A table (`Frame`) as X of a node: `function_args.mojo` lends arrays, sparse parts and texts only.
-- **T-f6.** A device tensor lent to a member on the device (a hand-off slot as X), with lane w880's residency.
+- **T-f1.** Lanes F1 to F4 above: open, each ready for a lane.
+- **T-f2 to T-f6: written by lane w887 (2026-12-25), not compiled, not run.** Verify tests:
+  `verify_lanes.d/composition_w887b.json` (seven, every answer by hand) beside the ten of `composition_w887.json`; the
+  native check `tests/native/session_member_device_check.mojo`; fault arms `w887-map-factors`, `w887-fit-means`,
+  `w887-answered-first`, `w887-table-columns`, `w887-lent-zeros`.
+- **T-f2, more rules.** (f.c). Smooth maps that still have no rule, because none is written and not because the
+  mathematics forbids it: the five copulas' densities, a kernel object called alone, the spherical transforms,
+  PolynomialCountSketch, a Gaussian process whose kernel is an object, KernelDensity with a kernel other than the
+  Gaussian, the kernels laplacian, cosine and chi2, a periodic SplineTransformer.
+- **T-f3, through a fit.** Four closed solutions. Any other fit on a tensor that requires a gradient is refused by name.
+- **T-f4, estimators as answers. T-f5, tables.** (f.b).
+- **T-f6, the device hand-off.** A session tensor on the device is copied once, on the device, into a hand-off slot that
+  the member reads (`XP_DEV_LENT`). Who reads it: `predict` and the other prediction methods of every member whose
+  kind-exact mask has MEMBER_DEVICE_X_PREDICT (41 member files name it), and `transform` of the kernel samplers and of
+  the clusterers. Who does not: every fit (its admission reads the host), `score`, the scalers and decompositions called
+  alone (they read a slot only inside a Pipeline or a union), a precomputed kernel, a member fitted over several
+  devices, and every member on Metal, whose contexts copy no buffer of another. An answer always comes home once: a
+  member writes a host result. The copy on the device is not avoided: a slot is a buffer of the store that owns it.
+
+**The seven requirements, for this part.** 1 and 2: a node calls the C entry of the single call, so there is one body;
+a derivative rule is the one gradient of its map and uses session operations. 3: a single call pays nothing (no line
+of its path changed, but the slot of a lent X, tested where a hand-off was already tested). 4: met for predictions on
+CUDA and HIP; not met for fits, for scalers and decompositions alone, and for answers, as T-f6 says. 5: three Session
+methods, no new C entry. 6: a new estimator is a node by its schema row; a rule is one text row. 7: Pipeline's private
+chaining is deleted; F1 to F4 delete the copies that remain.
 
 ### The workflow, node by node
 

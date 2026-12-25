@@ -161,6 +161,7 @@ ComBat|each row is corrected as the batch of the fitted row in its place: which 
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its density is smooth in the data, but no rule is written for its columns' quantiles
 ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,CompoundKernel,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,VariogramModel|a kernel object answers a matrix over pairs of rows, for which no rule is written: the models that hold a kernel have theirs
 RealSHT,InverseRealSHT,RealVectorSHT,InverseRealVectorSHT|the transform is linear over grids, not over rows, and no rule is written for it
+WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
 PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
