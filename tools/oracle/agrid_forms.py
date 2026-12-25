@@ -12,6 +12,8 @@ can be formed (the tool test holds every one of them against mpmath's own functi
                 uniform expansion (DLMF 10.41.4), its polynomials U_k in exact rationals
   lbk_const     the same for a law's constant, kept, and at a large order held once against the integral
   ks2_matrix    Marsaglia, Tsang and Wang's matrix for the two-sided Kolmogorov statistic in scaled whole numbers
+  nct_density   the noncentral t law's density as one sum (lane w832d: for the integral of its entropy)
+  stable_sym_density   the symmetric stable law's density past alpha = 1 by its two series (the same)
 
 Nothing here is run by a lane."""
 from fractions import Fraction

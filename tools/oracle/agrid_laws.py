@@ -1166,13 +1166,13 @@ def _ks1(x, n, deriv):
 def _ks1_terms(x, n, deriv=True):
     """(the sum, its slope in x) by ONE loop over j, in the context's precision: with a = x + j/n and
     b = 1 - x - j/n the term is t_j = x C(n, j) a^(j-1) b^(n-j) (the powers through two logarithms, the binomial by
-    its recurrence) and its slope is t_j (a b + x (j-1) b - x (n-j) a) / (x a b); the term j = 0 is (1 - x)^n. a and
+    its recurrence) and its slope is t_j (1/x + (j-1)/a - (n-j)/b); the term j = 0 is (1 - x)^n. a and
     b are formed as (n x + j) / n and (n (1 - x) - j) / n. A term whose b is 0 ends at x itself and is left out, as
     `_ks1_loop` leaves it. The terms are all positive: the sum loses no digits; the slope's terms cancel to about
     1 / (n x) of their size."""
     n = int(n)
     top = int(mp.floor(n * (1 - x)))
-    inv, up, down = mpf(1) / n, n * x, n * (1 - x)
+    inv, up, down, over = mpf(1) / n, n * x, n * (1 - x), 1 / x
     value, slope = (1 - x) ** n, -n * (1 - x) ** (n - 1)
     choose = mpf(1)
     for j in range(1, top + 1):
@@ -1183,7 +1183,7 @@ def _ks1_terms(x, n, deriv=True):
         term = x * choose * mp.exp((j - 1) * log(a) + (n - j) * log(b))
         value += term
         if deriv:
-            slope += term * (a * b + x * (j - 1) * b - x * (n - j) * a) / (x * a * b)
+            slope += term * (over + (j - 1) / a - (n - j) / b)
     return value, slope
 
 
