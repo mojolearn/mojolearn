@@ -1,8 +1,8 @@
 function varargout = softmax(varargin)
-%SOFTMAX  The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's: float32 for a float32 X, float64 otherwise. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
+%SOFTMAX  The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's: float32 for a float32 X, float64 otherwise (a float16 X too, which scikit-learn answers in float16). Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
 %   [s] = mojolearn.utils.extmath.softmax(X, copy, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F64/F32). The values, (M, N), float64 or float32 as given; integers are taken as float64.
+%     X: an array (F64/F32). The values, (M, N), float64 or float32 as given; any other numeric array is taken as float64.
 %     copy: True only: X is never changed (bool, default true).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: s

@@ -927,7 +927,7 @@ comptime _E304: StaticString = "i3254603273;s4:pbwai-1;i0;i72;i1;s0:i18;i3;i19;i
 comptime _L304: StaticString = "i289534518;s4:pbwas12:special.pbwas32:mojolearn.special.elementwise.v1i193;i0;i7;i72;i0;i10;s1:ai3;i1;i13;i0;i1;s4:datai9;i9;i11;t2729;i13;i124444;i23;i0;i27;i1;.i10;s1:xi3;i1;i13;i1;i1;s4:datai9;i19;i11;t2729;i13;i124444;i23;i10;i27;i11;.i10;s3:outi6147;i-1;i13;i3;i1;s4:datai5;i1;i15;i1;i17;i1;i31;i1;i29;i1;i36;t6011;.i10;s5:wherei131074;i-1;i13;i6;i1;s4:maski5;i1;i9;i71;i11;t2490;i23;i62;i27;i63;.i11;s1:wi2;i-1;i13;i-1;i22;i1;.i11;s2:wpi2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 # utils.extmath.softmax
 comptime _E305: StaticString = "i3254603273;s7:softmaxi-1;i0;i26;i1;s0:i18;i3;i19;i3;i21;i0;i5;i18;i6;x0000000000000002i5;i19;i6;x0000000000000001i12;s4:copyi6;i0;i0;i2;i0;i2;d1;s0:i176;t5988;i169;i0;i105;i1;i129;i1;i25;t7393;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t2143;i170;i64;i23;t2181;.."
-comptime _L305: StaticString = "i289534518;s7:softmaxs21:utils.extmath.softmaxs24:mojolearn.special.lse.v1i1;i0;i3;i25;i1;i10;s1:Xi3;i1;i13;i0;i1;s4:datai9;i23;i13;i12;i23;i0;i27;i1;.i11;s1:si2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
+comptime _L305: StaticString = "i289534518;s7:softmaxs21:utils.extmath.softmaxs24:mojolearn.special.lse.v1i1;i0;i3;i25;i1;i10;s1:Xi3;i1;i13;i0;i1;s4:datai9;i23;i13;i124444;i23;i0;i27;i1;.i11;s1:si2;i-1;i13;i-1;i22;i1;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_special(row: Int, params: Bool) raises -> PackedText:

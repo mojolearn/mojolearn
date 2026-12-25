@@ -56776,9 +56776,9 @@ def logsumexp(a, axis=_FD_F_special_logsumexp[0], b=None, keepdims=_FD_F_special
     the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so
     large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the
     result have the arrays' floating dtype, as SciPy's: float32 when every array given is float32, float64 otherwise
-    (integers are taken as float64). The sums are taken in one fixed order, so the same bits come out on the CPU and
-    on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.45862974442671; logsumexp([1, 2], b=[1,
-    -1], return_sign=True) is (1.5413248546129181, -1.0).
+    (integers are taken as float64, and so is a float16 array, which SciPy answers in float16). The sums are taken
+    in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5,
+    6, 7, 8, 9]) is 9.45862974442671; logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413248546129181, -1.0).
 
     Parameters
     ----------
@@ -56786,9 +56786,9 @@ def logsumexp(a, axis=_FD_F_special_logsumexp[0], b=None, keepdims=_FD_F_special
         Input array, of any rank (a scalar is taken as one element), float64 or float32 as given; any other numeric
         array is taken as float64.
     b : array (F64/F32), optional
-        Scaling factor for exp(a), of a's shape or broadcastable with it (numpy's rule). Values may be negative to
-        implement subtraction; an element of weight 0 adds nothing, except that where the result would be infinite a
-        zero weight at an infinite or NaN element makes it NaN, as in SciPy.
+        Scaling factor for exp(a), of a's shape or broadcastable with it (numpy's rule). A plain number is a float64
+        weight. Values may be negative to implement subtraction; an element of weight 0 adds nothing, except that
+        where the result would be infinite a zero weight at an infinite or NaN element makes it NaN, as in SciPy.
     axis : int or tuple or list or None, default=None
         Axis or axes over which the sum is taken. None (the default) sums every element; negative axes count from
         the end.
@@ -56821,9 +56821,9 @@ def special__softmax(x, axis=_FD_F_special_softmax[0], *, device=_FD_F_special_s
     """Compute the softmax function, exp(x) / sum(exp(x)) along the given axes, with the maximum subtracted first so
     large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and
     the result have x's floating dtype, as SciPy's: float32 for a float32 x, float64 otherwise (integers are taken
-    as float64). The sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU.
-    Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12, 13, 3]], axis=1)[0] is [0.105877, 0.0642177,
-    0.0475736, 0.782332].
+    as float64, and so is a float16 x, which SciPy answers in float16). The sums are taken in one fixed order, so
+    the same bits come out on the CPU and on every GPU. Example: softmax([[1, 0.5, 0.2, 3], [1, -1, 7, 3], [2, 12,
+    13, 3]], axis=1)[0] is [0.105877, 0.0642177, 0.0475736, 0.782332].
 
     Parameters
     ----------
@@ -56855,9 +56855,9 @@ def log_softmax(x, axis=_FD_F_special_log_softmax[0], *, device=_FD_F_special_lo
     """Compute the logarithm of the softmax function, (x - max) - log(sum(exp(x - max))) along the given axes: more
     accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not
     finite the shift is 0, as SciPy's. The computation and the result have x's floating dtype, as SciPy's: float32
-    for a float32 x, float64 otherwise (integers are taken as float64). The sums are taken in one fixed order, so
-    the same bits come out on the CPU and on every GPU. Example: log_softmax([1000.0, 1.0]) is [0.0, -999.0], where
-    log(softmax(x)) gives [0, -inf].
+    for a float32 x, float64 otherwise (integers are taken as float64, and so is a float16 x, which SciPy answers in
+    float16). The sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example:
+    log_softmax([1000.0, 1.0]) is [0.0, -999.0], where log(softmax(x)) gives [0, -inf].
 
     Parameters
     ----------
@@ -161514,12 +161514,13 @@ _FD_F_utils_extmath_softmax = (True, None)
 def utils_extmath__softmax(X, copy=_FD_F_utils_extmath_softmax[0], *, device=_FD_F_utils_extmath_softmax[1]):
     """The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's
     maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's:
-    float32 for a float32 X, float64 otherwise. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
+    float32 for a float32 X, float64 otherwise (a float16 X too, which scikit-learn answers in float16). Example:
+    softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].
 
     Parameters
     ----------
     X : array (F64/F32)
-        The values, (M, N), float64 or float32 as given; integers are taken as float64.
+        The values, (M, N), float64 or float32 as given; any other numeric array is taken as float64.
     copy : bool, default=True
         True only: X is never changed.
     device : str or None, default=None
