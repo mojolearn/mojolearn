@@ -126,7 +126,7 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
-                 "SparseOutput", "SessionAnswer",
+                 "SparseOutput", "SessionAnswer", "SessionTensor",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
                  "SharedF32",
@@ -1431,17 +1431,13 @@ def admit_rs(e, m, cell, names):
             build.append(expr)
             order.append(("one", expr))
     if m["calls_functions"]:
-        # lane w885: a function of the library in a session, by its reference's path (runtime.rs SessionAnswer)
+        # lane w885: what a function's builder calls by `call_in` (runtime.rs FunctionCall::run_in): not public
         kinds = ", ".join(rust_str(o.get("kind")) for o in m.get("outputs") or [])
-        return ["    /// Calls the function at `path`: `args` are its arguments in the reference's order, `named` those",
-                "    /// given by its names; a tensor of the session is [`Value::Tensor`].",
-                "    pub fn %s(&self, path: &str, args: &[Value], named: &[(&str, Value)]) -> Result<SessionAnswer> {"
-                % name,
+        return ["    /// The one call of a function of the library in this session (a builder's `call_in`).",
+                "    pub(crate) fn %s(&self, options: &Options<'_>) -> Result<AdmitResult> {" % name,
                 "        let arrays_: [Option<ArrayRef<'_>>; 0] = [];",
-                "        let options = SessionAnswer::asked(path, args, named);",
-                "        let result = self.inner.call_admit(%s.get()?, &arrays_, None, &[%s], Some(&options))?;" % (
-                    cell, kinds),
-                "        Ok(SessionAnswer::of(&result))", "    }", ""]
+                "        self.inner.call_admit(%s.get()?, &arrays_, None, &[%s], Some(options))" % (cell, kinds),
+                "    }", ""]
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
@@ -2472,7 +2468,7 @@ def estimators_text(plans):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SessionAnswer, SparseMatrix, SparseOutput, HeldArrays,",
+            "    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
             "use crate::runtime::{count_of, split_pairs, Windows};",
@@ -2787,6 +2783,14 @@ def function_rs(f, ind, names):
                "%s        Ok(%s)" % (pad, taken if state_type == "crate::runtime::Estimator" else
                                      "%s::from_inner(%s)" % (state_type, taken)),
                "%s    }" % pad]
+    if SESSION and plan.in_session(f):
+        # lane w885: the same builder run in a session (runtime.rs FunctionCall::run_in), a tensor for every array
+        run += ["", "%s    /// Runs it on the tensors of `session` ([`crate::SessionTensor`] in each array's place): the answer's"
+                " tensors." % pad,
+                "%s    pub fn call_in(self, session: &crate::estimators::%s) -> Result<crate::runtime::SessionAnswer> {" % (
+                    pad, SESSION[0]),
+                "%s        self.call.run_in(&%s, |options| session.%s(options))" % (pad, cell, SESSION[1]),
+                "%s    }" % pad]
     out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
             "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
             "%s        self.call.keyword(name, value.into());" % pad,
@@ -3126,7 +3130,11 @@ def object_operators_rs(o, typ, pad, where):
     if stands:  # (the schema's "stands_for")
         out += ["%simpl<'a> From<&'a %s<'_>> for ArrayRef<'a> {" % (pad, typ),
                 "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
-                "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
+                "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, "",
+                # lane w885: the object as a keyword of a function in a session
+                "%simpl From<&%s<'_>> for crate::runtime::Value {" % (pad, typ),
+                "%s    fn from(object: &%s<'_>) -> Self {" % (pad, typ),
+                "%s        object.0.given_value(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
     traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
     for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
         trait, verb = traits[symbol]
@@ -3157,9 +3165,16 @@ def object_operators_rs(o, typ, pad, where):
     return out
 
 
+#: lane w885: (the type of the class whose method calls the library's functions, that method), [] for a manifest without
+#: one (set by functions_text)
+SESSION = []
+
+
 def functions_text(plans):
     plans = _plans_of(plans)
     functions, left = rust_functions(plans)
+    SESSION[:] = next(([type_ident(e["name"], "estimator"), rust_ident(m["public"], "method")]
+                       for e in plans["estimators"] for m in e["methods"] if m["calls_functions"]), [])
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
     FROZEN_LAWS.clear()
@@ -3510,6 +3525,22 @@ def forms_typed_rs(plans):
         out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
                     module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
                 "    check(%s, &record_last(), %s);" % (rust_str(c["path"]), expect_rs(c["expect"]))]
+        if not c["session"] or not SESSION:
+            continue
+        # lane w885: the same builder run in a session, a tensor for each array
+        args = ["mojolearn::SessionTensor(x)" if core in sent else _rs_value(ty, *values[core])
+                for _arg, ty, core in r["required"]]
+        chain = [".%s(%s)" % (r["optional"][n][0], _rs_value(r["optional"][n][1], k, v))
+                 for n, k, v, _req in c["values"] if n not in required_cores]
+        chain += [".%s(mojolearn::SessionTensor(x))" % r["optional"][n][0] for n, form, _rank in c["arrays"]
+                  if form == "keyword" and n in r["optional"]]
+        name = rust_str(c["path"] + " in a session")
+        out += ["    {", "        let s = mojolearn::%s::builder().build().unwrap();" % SESSION[0],
+                "        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();",
+                "        let _ = x;",
+                "        mojolearn::%s::%s(%s)%s.call_in(&s).unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
+                    module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
+                "        check(%s, &record_last(), %s);" % (name, expect_rs(c["session"])), "    }"]
     for c in cases["estimators"]:
         r = FORMS["estimators"][c["name"]]
         chain = []
