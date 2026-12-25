@@ -18,7 +18,14 @@ UserObjective once per session by {"@make": ...}):
   the gradient and the Hessian of a one-valued program  optimize.minimize(fun, x0=point, method='trust-exact',
         tol=1e30): the gradient's norm is below the tolerance at once, no step is tried, `jac` is the gradient and
         `hess` the exact Hessian at x0 (optimize/trust_body.mojo `opt_trust_region`)
-  the inverse of a small matrix                          linalg.inv
+  the inverse of a small matrix                          linalg.inv, and linalg.cholesky of the one number that says
+        whether a digit of it is left (`_inverse_of`)
+  float64 times less the first one                       integrate.cumulative_trapezoid (`_since_start`)
+Neither question moves the point: no step is tried before the answer is formed, and no bound is given that would push it
+inside. A constraint's own `jac` ('2-point', NonlinearConstraint's default) is never read: its Jacobian is asked too.
+THE WIDTH: the solvers and the questions are float32 on every column, so a rule's gradient has their digits, about seven
+less those the system loses. Times are float64 where the solve answers them (`_since_start`); t_eval and t_span given as
+float64 numbers are read as float32 (a session's tensors are).
 A program's inputs are the variables x0 holds, in order; the numbers of args fill its LAST inputs. Two derived forms of
 a saved program serve where its inputs are in another order or its output is a vector. They are a typed value of the
 UserObjective's `program`, the list [form, path], never a path (usermodel/lower.mojo `um_record_value`):
@@ -40,29 +47,46 @@ that requires one (the kit's `wants`), and a rule with nothing to give asks the 
   optimize.root(fun, x0, args={"@value": i})          F = fun(x, theta). One Jacobian of fun at (x, theta): its first
         n columns are A, the rest B.
   optimize.minimize(fun, x0, args_0={"@input": i})    F = the gradient of fun in x. One Hessian of fun at (x, theta):
-        its block (x, x) is A, its block (x, theta) is B.
+        its block (x, x) is A, its block (x, theta) is B. Theta is args_0, args_1 and args_2 one behind another; numbers
+        of the call stand in it as constants, here and in root's and least_squares' args.
   optimize.least_squares(fun, x0, args={"@value": i}) F = J_x^T r. d(J_x^T r) = J_x^T J dz + sum_i r_i d(grad_x r_i),
         so the matrix is J^T J + K, K = sum_i r_i Hessian(r_i), the Hessian of the "dot" form with u = r. The
         Gauss-Newton matrix J^T J alone is NOT the derivative of a fit with residuals left: K is never dropped.
   optimize.curve_fit(f, xdata, ydata, p0, sigma)      the parameters minimize sum_i ((f_i(xdata, p) - y_i) / s_i)^2:
         F = J^T W r, r = f - y, W = diag(1 / s^2), J = df/dp. A = H = J^T W J + sum_i (W r)_i Hessian_p(f_i).
         dF/dy = -J^T W: the gradient of ydata is (H^-1 J^T W)^T g. dF/ds_i = -2 J_i^T r_i / s_i^3: the gradient of
-        sigma is 2 (r / s) times the same vector, summed when sigma is one number.
+        sigma is 2 (r / s) times the same vector, summed when sigma is one number. With sigma the points' covariance
+        matrix C, W = C^-1 and dF = -J^T W dC W r: the gradient of C is ((H^-1 J^T W)^T g)(W r)^T, gathered onto the
+        lower triangle, the one the fit reads.
         dF/dx = J^T W (df/dx) + sum_i (W r)_i d2f_i/dp dx: the gradient of xdata is -(H^-1 dF/dx)^T g. It needs the
         model's derivatives in xdata, so when (and only when) xdata requires a gradient the two questions are asked
         with xdata among the variables: a Jacobian of m x (mx + n) and a Hessian of (mx + n)^2 words.
   x0, p0 (and root's diag, minimize's starting matrices): a converged solution does not depend on where the solve
         began; no gradient is given, which the kit answers as zeros.
 
-BOUNDS (the active-set form). A variable that sits ON a bound at the solution (within ACTIVE (1 + |x|) of it: the
-reflective trust-region method of least_squares ends strictly inside its bounds, the projected methods on them) stays
-there under a small change of theta when its multiplier, the cost's gradient in it, is not 0; the theorem then holds
-on the FREE variables: A and B with the active rows and columns taken out, which the programs write as A masked to the
-free block with a 1 on each active diagonal place, and B with the active rows 0. Where an active variable's multiplier
-is 0 to DEGENERATE of the largest (the bound holds it without pressing, or it is a free variable that merely ends near
-the bound: the active set is degenerate or not known) the rule's GUARD refuses, in words, before a backward writes a
-gradient: so a variable taken as active is always one the cost presses. Served for least_squares and curve_fit
-(bounds_lower, bounds_upper) and minimize (bounds).
+BOUNDS (the active-set form). A variable a bound HOLDS at the solution stays there under a small change of theta when
+its multiplier, the cost's gradient in it, is not 0; the theorem then holds on the FREE variables: A and B with the
+active rows and columns taken out, which the programs write as A masked to the free block with a 1 on each active
+diagonal place, and B with the active rows 0. Served for least_squares and curve_fit (bounds_lower, bounds_upper) and
+minimize (bounds).
+  WHICH VARIABLES (`_on_bound`). The reflective trust-region method of least_squares ends strictly inside its bounds,
+  the projected methods on them, and a free variable may lie near one (a rate of 1e-5 whose lower bound is 0). So a
+  bound holds a variable when the variable is near it, within ACTIVE (1 + |x|), AND the cost pushes it there: a Newton
+  step of the variable alone, -g_i / H_ii, would use half its distance to the bound or more. A variable whose step stays
+  inside that is free, however near the bound; that test has no unit. Where constraints stand beside the bounds the
+  multiplier depends on the active set, and nearness alone decides.
+  THE GUARD refuses, in words, before a backward writes a gradient: a held variable whose multiplier is 0 (up to
+  DEGENERATE |J_i| |r| for a fit, a cosine; up to DEGENERATE (1 + the largest) for minimize): the active set is
+  degenerate; a step that crosses a bound the variable is not near; under constraints, a Lagrangian's gradient that is
+  not 0 on the free variables (`_unsettled`): some active row or bound was not found. A variable whose two bounds are one
+  number is held whatever its multiplier is.
+
+WHAT AN ACTIVE LIMIT GIVES. The solution moves with the limits that hold it, so a bound, or a row of the linear
+constraints, that requires a gradient gets one (0 where it holds nothing). With P the free variables and dx_A = d(bound):
+dx_P = -(H_PP)^-1 H_PA d(bound), and under constraints the border's block times -J_A d(bound) beside it. For a row
+[type | a | b] with the multiplier l: the bordered system below has da l in the rows of x and da x - db in its own, so
+with p and q the two blocks of its inverse's answer to g the gradient of a is -(l p + q x) and that of b is q. The type
+is a word, and a variable whose two bounds are one number refuses the gradient of the bounds (they move together only).
 
 CONSTRAINTS of minimize: ONE rule for every form, the Karush-Kuhn-Tucker system on the active set. The forms, each a
 block of rows c(x) with its Jacobian J:
@@ -78,15 +102,18 @@ bordered system
         [ H   J^T ] [ dx   ]     [ B dtheta ]
         [ J   0   ] [ dlam ] = - [ 0        ]
 whose inverse's block (x, x) times B is M. A row that is not active has its row and column of the border replaced by a
-1 on its diagonal (it moves nothing). The system is singular exactly where the theorem does not hold (the Hessian
-singular on the constraints' tangent space, or active rows that are not independent): linalg.inv's error is listed and
-the backward refused in words. An active inequality whose multiplier is 0 to DEGENERATE is refused by the guard, as a
+-1 on its diagonal (it moves nothing). The system is singular exactly where the theorem does not hold (the Hessian
+singular on the constraints' tangent space, or active rows that are not independent): `_inverse_of`'s error is listed
+and the backward refused in words. An active inequality whose multiplier is 0 to DEGENERATE is refused by the guard, as a
 bound is; with bounds, a bound's multiplier is the Lagrangian's gradient there.
 
 integrate.solve_ivp(fun, t_span, y0, args): THE DERIVATIVE OF THE SOLVER'S OWN STEPS. The answered step sequence is
 REPLAYED, never chosen again: a fixed list of session operations, so the same words on every device. The step count
-and every step's length are held as the solve chose them (the controller's choices are constant in a neighborhood of
-the inputs); the last step, which the solve cut to end at tf, has the length tf - t_{m-2}.
+and every step's length are held as the solve chose them: the controller's lengths do depend on the inputs, through its
+error estimates, and what that adds is the derivative of the state at a time in where the steps are cut, which is of the
+size of the error the tolerance allows (0 for steps that first_step and max_step fix). The last step ends at tf, so its
+length is tf - t_{m-2}: a step the controller cut to end there, or one that lands there, whose derivative in tf is then
+the one from below (from above, one more step of no length would follow).
   THE METHODS: RK45, RK23, DOP853 (one tableau, core/rk_tableau.mojo, the solver's own). One step is
     y_{j+1} = y_j + h sum_i b_i K_i, K_i = fun(t_j + c_i h, Y_i, theta), Y_i = y_j + h sum_{l<i} a_il K_l. With Jt_i,
     Jy_i, Jth_i the Jacobian of fun at stage i in t, y and theta (one question a stage):
@@ -94,7 +121,7 @@ the inputs); the last step, which the solve cut to end at tf, has the length tf 
         d(h K_i)/dtheta  = h (Jth_i + Jy_i sum_l a_il d(h K_l)/dtheta)
         d(h K_i)/dt_j    = h (Jt_i + Jy_i sum_l a_il d(h K_l)/dt_j)
         d(h K_i)/dh      = K_i + h (c_i Jt_i + Jy_i sum_l a_il d(h K_l)/dh)
-    the exact derivative of the numbers the node answered, up to rounding.
+    the exact derivative of the numbers those steps answer, up to rounding.
   AN IMPLICIT METHOD (Radau, BDF, LSODA) HAS NO RULE, IN WORDS. Its step solves an equation by an iteration that stops
     at a tolerance with a Jacobian kept from an earlier step, and BDF and LSODA carry an order and a history of
     differences from step to step; the node answers none of that, and answering it would cost every ordinary call.
@@ -106,32 +133,38 @@ the inputs); the last step, which the solve cut to end at tf, has the length tf 
   t_span = (t0, tf), t_eval None: a step's start moves with t0 (every t_j = t0 + the held lengths) and the last step's
     length is tf - t_{m-2}: the gradient of tf is the last step's sum_i (d(h K_i)/dh)^T u_i, and that of t0 is
     sum_j sum_i (d(h K_i)/dt_j)^T u_i less the gradient of tf.
-  t_eval (the call made with dense_output=True, so that it answers `ts`, its own steps' times, and `interpolants`,
-    whose rows begin with each step's start state): a requested time t_e in step j has
+  t_eval (the call made with dense_output=True, so that it answers `interpolants`, whose rows hold each step's start,
+    end and length in the solver's own time and its start state): a requested time t_e in step j has
     y(t_e) = y_j + sum_i W_i(x) h K_i, x = (t_e - t_j) / h, the step's own interpolant (optimize/dense_steps.mojo:
     RK45's and RK23's powers of x with the tableau's P; DOP853's seven terms in x and 1 - x by turns over its sixteen
     stages), linear in the h K_i. Its seed g_e reaches lam_j directly and stage i by W_i(x) g_e. The step of a time is
     chosen by comparisons of the times, as the solver's own search does; at a step's end both neighbors' interpolants
     give the same state and the same derivative. No second integration: the stages are the ones a step-end rule asks.
     Without dense_output the solve keeps no steps, and the backward is refused in words that say to ask for them.
-    The gradient of t_span with t_eval is refused in words (give t_span detached).
+    The gradient of t_e is g_e^T sum_i W_i'(x) K_i, the interpolant's own slope. That of t_span has the terms above and
+    what moves x: a step's start by -1 / h each time of the step, the last step's length by -x / h. Where t0 = tf there
+    is no step and no slope: refused by the guard.
   WHY THIS FORM (cost, and the same bits on every vendor). The continuous adjoint needs the state between the steps and
     a second integration whose steps a tolerance would choose again, and the library answers whole Jacobians, not
     vector products, so an adjoint saves no Jacobian. All of the work is in the BACKWARD program: a forward that is
-    never differentiated pays the copies of what it keeps.
+    never differentiated pays the copies of what it keeps and, without t_eval, one small call (`_since_start`).
   THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
     holds the steps one after another. A custom operation's program may hold no loop (autograd/nn_cbw.mojo
     `_check_program`: no scan, so that no function reaches itself).
 
 THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED solution with a NONSINGULAR system:
   - `fn_solver_unmet` reads the call's own `success` when the node runs in a recording session;
-  - the forward program inverts the system, so a singular one (linalg.inv's LinAlgError) is met there, before any
-    backward;
-  - the guard, for a degenerate active set, an implicit method, and t_eval without the solver's steps.
+  - the forward program inverts the system, so a singular one, exactly or to float32's precision (`_inverse_of`), is met
+    there, before any backward;
+  - the guard, for a degenerate or unknown active set, an implicit method, t_eval without the solver's steps, and an
+    integration of no length.
 In each case the output is listed with the reason and a backward whose loss depends on it is refused in those words
 BEFORE it writes a gradient (autograd/ops_api.mojo `_function_graph`, `_function_refuse`); a result used as a constant
-refuses nothing. Arguments with no rule (a loss that is not 'linear'; a batch of starts; a covariance matrix as sigma;
-nan_policy='omit'; events of solve_ivp) answer False: the function node's standard refusal names the function.
+refuses nothing. Arguments with no rule (a loss that is not 'linear'; a batch of starts; nan_policy='omit'; events of
+solve_ivp; minimize's built-in objectives) answer False: the function node's standard refusal names the function.
+What this costs a call: nothing outside a recording session, and nothing where no input requires a gradient (the session
+never asks for the rule). A recorded node whose input requires one pays the questions and the inverse when it runs, since
+the conditions above are read there; solve_ivp's replay is in the backward alone.
 
 CARE. `fn_solver_rule_find`: a few string compares once per function node per session. `fn_solver_rule`: once per node,
 output and set of shapes (it reads a constraint's or residual program's record once there). `fn_solver_unmet` and
@@ -906,7 +939,7 @@ def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     `fn_solver_extent` read of the call. False: no rule for these arguments. Once per node, output and set of
     shapes."""
     for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
-        if call.in_ids[i] or call.in_shapes[i].ndim < 1:
+        if call.in_ids[i]:
             return False
     var doc = JsonDoc()
     var raw = List[UInt8](capacity=max(arguments.byte_length(), 1))
@@ -2002,6 +2035,9 @@ def fn_solver_failed(error: String) -> String:
     implicit function theorem is singular at the solution (linalg.inv's LinAlgError: the Jacobian or the Hessian, or
     under constraints the Hessian on their tangent space or the active rows themselves), or the library could not
     answer the Jacobian or the Hessian there."""
+    var reason = error.copy()
+    if "not positive definite" in error or "must not contain infs or NaNs" in error:  # `_inverse_of`'s one value
+        reason = String("the matrix is singular, or not finite, to float32's precision")
     return String("the linear system of the implicit function theorem could not be formed and solved at the solution "
                   + "(its condition is a nonsingular Jacobian or Hessian, and under constraints independent active "
-                  + "constraints and a Hessian that is nonsingular along them): ") + error
+                  + "constraints and a Hessian that is nonsingular along them): ") + reason
