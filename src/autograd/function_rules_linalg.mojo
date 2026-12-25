@@ -148,16 +148,7 @@ def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ---------------------------------------------------------------- shared steps
-
-def rule_values(mut p: RuleProgram, v: Int, ids: Bool) raises -> Int:
-    """Value v as floating-point numbers: an integer (ids) tensor is read as its values (the session's `where` of a
-    condition that holds everywhere converts it). After the program's last input."""
-    if not ids:
-        return v
-    var ones = p.full(p.dims(v), Float32(1))
-    var zeros = p.full(p.dims(v), Float32(0))
-    return p.pick(ones, v, zeros)
-
+# (an ids operand read as its values is the kit's: autograd/function_rule_kit.mojo RuleProgram.values)
 
 def _with(lead: List[Int], a: Int, b: Int = -1) -> List[Int]:
     """The extents of a stack's member: lead + (a,) or lead + (a, b)."""
@@ -337,7 +328,7 @@ def _divide(call: RuleCall, mut r: RuleBuild, ia: Int, ib: Int) raises -> Bool:
     var a = r.keep_input(ia)
     var y = r.keep_answer() if r.wants(ia) else -1
     var g = r.gradient()
-    var values = rule_values(r.backward, a, call.in_ids[ia])
+    var values = r.backward.values(a, call.in_ids[ia])
     var divisor = r.backward.reshape(values, List[Int](length=r.backward.rank(g), fill=1))
     var z = r.backward.div(g, divisor)
     if r.wants(ia):
@@ -670,9 +661,9 @@ def _lstsq(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         b = r.keep_input(ib)
     var x = r.keep_answer() if call.output == 0 else r.keep_output(0, _with(lead, n) if vector else _with(lead, n, columns))
     var g = r.gradient()
-    a = rule_values(r.backward, a, call.in_ids[ia])
+    a = r.backward.values(a, call.in_ids[ia])
     if m > n:
-        b = rule_values(r.backward, b, call.in_ids[ib])
+        b = r.backward.values(b, call.in_ids[ib])
     var xm = _column(r.backward, x, vector)
     var x_turned = r.backward.transpose(xm)
     var rest = -1
@@ -718,7 +709,7 @@ def _lstsq(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # the rank the call itself found, one count per matrix of the stack, read as numbers
     var ranks = r.guard.output(r.n, 2, lead)
     ranks = r.guard.line(ranks)
-    var counts = rule_values(r.guard, ranks, True)
+    var counts = r.guard.values(ranks, True)
     var wanted = r.guard.number(counts, Float32(min(m, n)))
     var flag = r.guard.compare(RULE_NE, counts, wanted)
     r.refuse_if(flag, String("the matrix has less than full rank, where the least-squares solution has no derivative"))

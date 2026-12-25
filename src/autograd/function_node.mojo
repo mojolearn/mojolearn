@@ -229,7 +229,9 @@ def fn_refusal_text(name: String) -> String:
 def fn_guard_text(name: String, why: String) -> String:
     """The refusal of a backward through function `name` whose rule does not hold at these numbers: raised before the
     backward touches a gradient, as `fn_refusal_text`."""
-    return ("ValueError: backward: the derivative of the function '" + name + "' does not exist at this input: " + why
+    # (lane w895's needs, lane w898: "the derivative ... does not exist" was untrue of linalg.det at a singular matrix,
+    # whose derivative, the cofactors, exists where the rule, the determinant times the inverse, does not hold)
+    return ("ValueError: backward: the function '" + name + "' has no derivative rule that holds at this input: " + why
         + ". Give it a detached tensor (Session.detach) to use its result as a constant")
 
 

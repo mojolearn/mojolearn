@@ -251,8 +251,8 @@
              {"method": "add", "values": [{"key": "input", "ref": "$mv"}, {"key": "other", "ref": "$loss"}], "as": "$t1"},
              {"method": "add", "values": [{"key": "input", "ref": "$ms"}, {"key": "other", "ref": "$loss"}], "as": "$t2"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-             {"method": "backward", "refusal": "the derivative of the function 'linalg.eigh' does not exist at this input: two eigenvalues are equal", "values": [{"key": "loss", "ref": "$t1"}]},
-             {"method": "backward", "refusal": "the derivative of the function 'stats.tstd' does not exist at this input: the values of a slice are all equal", "values": [{"key": "loss", "ref": "$t2"}]},
+             {"method": "backward", "refusal": "the function 'linalg.eigh' has no derivative rule that holds at this input: two eigenvalues are equal", "values": [{"key": "loss", "ref": "$t1"}]},
+             {"method": "backward", "refusal": "the function 'stats.tstd' has no derivative rule that holds at this input: the values of a slice are all equal", "values": [{"key": "loss", "ref": "$t2"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]},
 
   {"lane": "identity.w882.gradient-rfft", "profile": "identity",

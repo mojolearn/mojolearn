@@ -49,7 +49,6 @@ from autograd.rankn import ShapeN
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text,
 )
-from autograd.function_rules_linalg import rule_values
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8840 .. 8859
 comptime FN_RULE_LINEAR_FIRST = 8840
@@ -446,7 +445,7 @@ def _lfilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var one = r.backward.full([1], Float32(1))
         var back = _filter_back(r.backward, one, a, g, axis)
         if r.wants(ib):
-            x = rule_values(r.backward, x, call.in_ids[ix])
+            x = r.backward.values(x, call.in_ids[ix])
             var db = _lagged(r.backward, back, x, axis, call.in_shapes[ib].count())
             db = r.backward.reshape(db, call.in_shapes[ib].dims())
             r.give(ib, db)
@@ -485,7 +484,7 @@ def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var y = r.keep_answer()
     var g = r.gradient()
     sos = r.backward.reshape(sos, [sections, 6])
-    x = rule_values(r.backward, x, call.in_ids[ix])
+    x = r.backward.values(x, call.in_ids[ix])
     # what goes into each section, and the answer of the last one
     var signals: List[Int] = [x]
     for s in range(sections - 1):  # small-loop(the filter's sections: a handful)
@@ -544,9 +543,9 @@ def _convolve(call: RuleCall, mut r: RuleBuild, by_axes: Bool) raises -> Bool:
     var second = r.keep_input(i2) if r.wants(i1) else -1
     var g = r.gradient()
     if r.wants(i2):
-        first = rule_values(r.backward, first, call.in_ids[i1])
+        first = r.backward.values(first, call.in_ids[i1])
     if r.wants(i1):
-        second = rule_values(r.backward, second, call.in_ids[i2])
+        second = r.backward.values(second, call.in_ids[i2])
     # G where the mode took it from the full convolution
     for d in range(rank):  # small-loop(the arrays' axes: at most 8)
         var full = s1[d] + s2[d] - 1

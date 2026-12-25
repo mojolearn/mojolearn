@@ -47,6 +47,10 @@ from autograd.row_adjoint import (
 )
 from autograd.function_rules_laws import LAW_RULES, MASS_RULES
 from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
+# (lane w895: what the rules of linear algebra and of the linear transforms serve, for `fn_rule_words`; both modules import
+# rankn, function_rule_kit and core.d64_words only, and the kit imports function_node and function_rules_build: no cycle)
+from autograd.function_rules_linalg import fn_linalg_words
+from autograd.function_rules_linear import fn_linear_words
 
 # the session operation codes the programs hold (autograd/ops_api.mojo OPS_*, autograd/special_session.mojo OPS_SPF_*;
 # not imported: ops_api imports this module)
@@ -1530,6 +1534,10 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
 
 def fn_rule_words(name: String) raises -> String:
     """What a refusal adds for a function that has a rule for some of its arguments: which (error path only)."""
+    if name.startswith("linalg."):
+        return fn_linalg_words(name)
+    if name.startswith("fft.") or name.startswith("signal."):
+        return fn_linear_words(name)
     var row = String("")
     var listed = List[String]()
     if name.startswith("special."):

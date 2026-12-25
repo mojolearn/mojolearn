@@ -154,9 +154,9 @@
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "backward", "refusal": "gradients with respect to p only: the others are whole numbers", "values": [{"key": "loss", "ref": "$l0"}]},
              {"method": "backward", "refusal": "Every argument is a whole number", "values": [{"key": "loss", "ref": "$l1"}]},
-             {"method": "backward", "refusal": "the derivative of the function 'stats.sem' does not exist at this input: the values of a slice are all equal", "values": [{"key": "loss", "ref": "$l2"}]},
-             {"method": "backward", "refusal": "the derivative of the function 'stats.pmean' does not exist at this input: a value is 0", "values": [{"key": "loss", "ref": "$l3"}]},
-             {"method": "backward", "refusal": "the derivative of the function 'stats.moment' does not exist at this input: a moment of a slice is not a finite number", "values": [{"key": "loss", "ref": "$l4"}]},
+             {"method": "backward", "refusal": "the function 'stats.sem' has no derivative rule that holds at this input: the values of a slice are all equal", "values": [{"key": "loss", "ref": "$l2"}]},
+             {"method": "backward", "refusal": "the function 'stats.pmean' has no derivative rule that holds at this input: a value is 0", "values": [{"key": "loss", "ref": "$l3"}]},
+             {"method": "backward", "refusal": "the function 'stats.moment' has no derivative rule that holds at this input: a moment of a slice is not a finite number", "values": [{"key": "loss", "ref": "$l4"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]},
 
   {"lane": "identity.w894.gradient-omit", "profile": "identity",

@@ -213,6 +213,16 @@ struct RuleProgram(Movable):
         """One number that broadcasts against value `like` without changing its rank."""
         return self.full(List[Int](length=self.rank(like), fill=1), value)
 
+    def values(mut self, v: Int, ids: Bool) raises -> Int:
+        """Value v as floating-point numbers: an integer (ids) tensor is read as its values (the session's `where` of a
+        condition that holds everywhere converts it). After the program's last input. (Moved here from
+        autograd/function_rules_linalg.mojo `rule_values`, which two rule modules used: lane w895's needs, lane w898.)"""
+        if not ids:
+            return v
+        var ones = self.full(self.dims(v), Float32(1))
+        var zeros = self.full(self.dims(v), Float32(0))
+        return self.pick(ones, v, zeros)
+
     def _places(mut self, n: Int, axis: Int) raises -> Int:
         """An (n, n) matrix of row numbers (axis 0) or column numbers (axis 1), counted from 1."""
         var ones = self.full([n, n], Float32(1))
