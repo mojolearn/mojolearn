@@ -1,0 +1,47 @@
+{
+ "source": "lane w848 (2026-12-24): parameters that were accepted and dropped, or read with another meaning, on one route of the tree ensembles and the metrics; scikit-learn 1.9.1's meaning. Every case fails when its parameter is dropped. The values are worked by hand.",
+ "cases": [
+  {"name": "w848_random_forest_max_samples_count",
+   "fixture": "RandomForestRegressor(max_samples=1) of eight rows 0 .. 7 with targets 0 .. 7: each of the 4 trees draws one row, so it is one leaf and every row reaches node 0. Read as the fraction 1.0 a tree draws eight rows with different targets and splits. A count above the eight rows is refused, and max_samples given with bootstrap=False is refused in scikit-learn's words.",
+   "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_samples", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}]},
+     {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 7]}], "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0]}]},
+     {"set_params": [{"key": "max_samples", "kind": "int", "integer": 9}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}], "refusal": {"contains": "max_samples=9 must be at most the number of rows, 8"}},
+     {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "bootstrap", "kind": "bool", "value": false}, {"param": "max_samples", "kind": "float", "value": 0.5}]}, "as": "$r", "refusal": {"contains": "`max_sample` cannot be set if `bootstrap=False`"}}
+   ]},
+  {"name": "w848_bagging_base_ccp_alpha",
+   "fixture": "BaggingClassifier(bootstrap=False) of trees with ccp_alpha=1 on the rows 0, 1, 2, 3 of classes 0, 0, 1, 1: the one split takes the impurity from 1/2 to 0 for one leaf more, so its effective alpha is 1/2, at most 1: every tree is cut back to its root and answers (1/2, 1/2). Unpruned the row 0 is (1, 0).",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "ccp_alpha", "kind": "float", "value": 1.0}]}, "as": "$t"},
+     {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$t"}, {"param": "n_estimators", "kind": "int", "value": 2}, {"param": "bootstrap", "kind": "bool", "value": false}]}, "as": "$b"},
+     {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "predict_proba", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 3]}], "expect": [{"values": [0.5, 0.5, 0.5, 0.5], "tolerance": 0}]}
+   ]},
+  {"name": "w848_bagging_base_min_weight_fraction_leaf",
+   "fixture": "BaggingRegressor(bootstrap=False) of trees with min_weight_fraction_leaf=0.5 on the rows 0, 1, 2 with targets 0, 3, 6: a leaf holds at least half of three rows, two, so no split leaves two on both sides: every tree is its root and predicts the mean, 3. Without the parameter the rows 0 and 2 are answered 0 and 6.",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "min_weight_fraction_leaf", "kind": "float", "value": 0.5}]}, "as": "$t"},
+     {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$t"}, {"param": "n_estimators", "kind": "int", "value": 2}, {"param": "bootstrap", "kind": "bool", "value": false}]}, "as": "$b"},
+     {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 1, 2]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 3, 6]}]},
+     {"method": "predict", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}], "expect": [{"values": [3.0, 3.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w848_adaboost_base_ccp_alpha",
+   "fixture": "AdaBoostClassifier of one round over a stump with ccp_alpha=1 on the rows 0, 1, 2, 3 of classes 0, 0, 0, 1: the root's impurity is 1 - 9/16 - 1/16 = 3/8 and the split's leaves are pure, so the effective alpha is 3/8, at most 1: the stump is cut back to its root, whose class is 0 for every row (its error 1/4 is below 1/2, so the round is kept). Unpruned the row 3 is 1.",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 1}, {"param": "ccp_alpha", "kind": "float", "value": 1.0}]}, "as": "$t"},
+     {"make": {"estimator": "AdaBoostClassifier", "construct": [{"param": "estimator", "ref": "$t"}, {"param": "n_estimators", "kind": "int", "value": 1}]}, "as": "$a"},
+     {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 0, 1]}]},
+     {"method": "predict", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 3]}], "expect": [{"values": [0, 0]}]}
+   ]},
+  {"name": "w848_contingency_dtype_names",
+   "fixture": "The label pairs (0,0), (0,1), (1,1), (1,1) count 1, 1, 0, 2. dtype 'float' is NumPy's float64 (it answered int64), and a dtype this library does not make is refused.",
+   "calls": [
+     {"function": "metrics.contingency_matrix", "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "labels_pred", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 1, 1]}],
+      "values": [{"key": "dtype", "kind": "str", "text": "float"}], "expect": [{"of": "matrix", "dtype": "F64", "shape": [2, 2], "values": [1, 1, 0, 2]}]},
+     {"function": "metrics.contingency_matrix", "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "labels_pred", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 1, 1]}],
+      "values": [{"key": "dtype", "kind": "str", "text": "int16"}], "refusal": {"contains": "contingency_matrix: dtype must be 'int64', 'int32', 'float64' or 'float32', got 'int16'"}}
+   ]}
+ ]
+}
