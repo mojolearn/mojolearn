@@ -20,9 +20,10 @@ THE PINNED DECISIONS (every compare is a word compare of core/d64_words.mojo; +0
 No module state; nothing allocates, launches or reads Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlt, dle, dgt,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt,
     dge, deq, dneg, dfrom_int, dfrom_f32, disnan,
 )
+from core.special_d64 import sd_expit_core
 from core.trapezoid_body import tz_term
 
 comptime WP64 = MutPointer[UInt64, MutAnyOrigin]
@@ -141,8 +142,8 @@ def clip_word(v: D64, lo: D64, hi: D64) -> D64:
 @always_inline
 def proba_word(z: Float32) -> D64:
     """LogisticRegression.predict_proba's second column from the float32 decision z: 1 / (1 + exp(-z)) in float64
-    (core/classical_host_predict.mojo `host_qn_sigmoid_into`, word for word)."""
-    return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(dfrom_f32(z)))))
+    (core/special_d64.mojo `sd_expit_core`, `host_qn_sigmoid_into`'s body)."""
+    return sd_expit_core(dfrom_f32(z))
 
 
 # ---------------------------------------------------------------- propensity: Crump and trimming

@@ -21,7 +21,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dneg,
     dabs, deq, dgt, dlt, dfrom_int, dfloor, dmax, dmin,
 )
-from core.special_d64 import sd_expm1, sd_gammaln
+from core.special_d64 import sd_expm1, sd_log1mexp, sd_log_choose
 from core.tails_d64 import _q
 
 #: a term below it (relative) and falling ends a sum
@@ -43,11 +43,6 @@ def nch_lower(total: D64, good: D64, drawn: D64) -> D64:
 @always_inline
 def nch_upper(good: D64, drawn: D64) -> D64:
     return dmin(good, drawn)
-
-
-@always_inline
-def _log_choose(n: D64, k: D64) -> D64:
-    return dsub(sd_gammaln(dadd(n, D64_ONE)), dadd(sd_gammaln(dadd(k, D64_ONE)), sd_gammaln(dadd(dsub(n, k), D64_ONE))))
 
 
 @always_inline
@@ -147,8 +142,8 @@ def _fisher_log_share(k: D64, mode: D64, total: D64, good: D64, drawn: D64, w: D
     if deq(k, mode):
         return D64_ZERO
     var rest = dsub(total, good)
-    var one = dsub(_log_choose(good, k), _log_choose(good, mode))
-    var two = dsub(_log_choose(rest, dsub(drawn, k)), _log_choose(rest, dsub(drawn, mode)))
+    var one = dsub(sd_log_choose(good, k), sd_log_choose(good, mode))
+    var two = dsub(sd_log_choose(rest, dsub(drawn, k)), sd_log_choose(rest, dsub(drawn, mode)))
     return dadd(dadd(one, two), dmul(dsub(k, mode), dlog(w)))
 
 
@@ -222,7 +217,7 @@ def wallenius_logpmf(x: D64, total: D64, m1: D64, drawn: D64, w: D64) -> D64:
     """log P(x), x in the support."""
     var m2 = dsub(total, m1)
     var y = dsub(drawn, x)
-    var choose = dadd(_log_choose(m1, x), _log_choose(m2, y))
+    var choose = dadd(sd_log_choose(m1, x), sd_log_choose(m2, y))
     var d = dadd(dmul(w, dsub(m1, x)), dsub(m2, y))
     if not dgt(d, D64_ZERO):
         return D64_ZERO  # every ball is drawn: one table only
@@ -260,9 +255,9 @@ def _wallenius_exponent(u: D64, x: D64, y: D64, a: D64, b: D64) -> D64:
     var s = dexp(u)
     var g = dsub(u, s)
     if dgt(x, D64_ZERO):
-        g = dadd(g, dmul(x, dlog(dneg(sd_expm1(dneg(dmul(a, s)))))))
+        g = dadd(g, dmul(x, sd_log1mexp(dmul(a, s))))
     if dgt(y, D64_ZERO):
-        g = dadd(g, dmul(y, dlog(dneg(sd_expm1(dneg(dmul(b, s)))))))
+        g = dadd(g, dmul(y, sd_log1mexp(dmul(b, s))))
     return g
 
 

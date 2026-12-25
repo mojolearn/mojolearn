@@ -11,6 +11,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dgt, disnan, dlog, dlt, dmax,
     dmin, dmul, dneg, dsqrt, dsub,
 )
+from core.d64_math import dfactorial
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.piece_cells import hermite_powers, pchip_end, pchip_middle
@@ -58,14 +59,6 @@ def ic_rational(k: Int, a: InterpArgs, w: StPtr):
                 product = ddiv(product, dabs(dmul(w[a.i3], dsub(x, w[a.i0 + j]))))
         total = dadd(total, product)
     w[a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
-
-
-@always_inline
-def _factorial(m: Int) -> D64:
-    var f = D64_ONE
-    for k in range(2, m + 1):
-        f = dmul(f, dfrom_int(k))
-    return f
 
 
 # DERIVATIVES BESIDE A NODE (lane w831). Schneider and Werner's formula divides p(x) - f_j by x - x_j: at a point 1e-8 from a
@@ -131,7 +124,7 @@ def ic_bary(u: Int, a: InterpArgs, w: StPtr):
         if j != near:
             total = dadd(total, _rest_share(x, z, nodes[j], weights[j]))
     var most = a.i6 if a.i6 < n - 1 and not deq(off, D64_ZERO) else a.i6 - 1
-    var last = _factorial(a.i6)
+    var last = dfactorial(a.i6)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
@@ -192,7 +185,7 @@ def ic_newton_at(u: Int, a: InterpArgs, w: StPtr):
     var from_v = (u - q * blocks) * IP_BLOCK
     var n = a.i4
     var x = w[a.i2 + q]
-    var last = _factorial(a.i6)
+    var last = dfactorial(a.i6)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var d = w + a.i1 + v * n
         var p = Array[UInt64, POLY_ORDERS](fill=D64_ZERO)

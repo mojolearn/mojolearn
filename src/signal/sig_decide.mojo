@@ -242,9 +242,10 @@ struct SigCwt(Movable):
         self.freqs = List[Float64]()
 
 
-def sig_cwt_plan(tables: CwtTables, scales: List[Float64], period: Float64) raises -> SigCwt:
+def sig_cwt_plan(tables: CwtTables, central: Float64, scales: List[Float64], period: Float64) raises -> SigCwt:
     """cwt's plan (moved unchanged from the door's two loops over the scales): every scale's taps first, refused in
-    scale order when fewer than two (pywt's words), then per scale its gain and frequency."""
+    scale order when fewer than two (pywt's words), then per scale its gain and frequency. `central`: the wavelet's central
+    frequency (signal/dft64.mojo `wavelet_central`)."""
     var p = SigCwt()
     for si in range(len(scales)):  # driver-loop: over the scales
         var taps = cwt_taps(tables, scales[si])
@@ -253,5 +254,5 @@ def sig_cwt_plan(tables: CwtTables, scales: List[Float64], period: Float64) rais
         p.taps.append(taps^)
     for si in range(len(scales)):  # driver-loop: over the scales
         p.gain.append(Float32(-sqrt64(scales[si])))
-        p.freqs.append(tables.central / scales[si] / period)
+        p.freqs.append(central / scales[si] / period)
     return p^

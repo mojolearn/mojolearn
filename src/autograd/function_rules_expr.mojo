@@ -21,7 +21,8 @@ the program (`_finish`).
 
 `rule_diff` differentiates a node in another (forward: a tangent a node, so that `where` takes the derivative of the
 taken side only and a NaN of the other side never reaches it). The derivative of each operation is one line of
-`_tangent_text`.
+`_tangent_text`, and that of a special function, called as a function or as the session's operation (erf, sigmoid, softplus,
+lgamma, digamma), is its row of the special table (`_row_tangent`, lane w886): the row its own node's gradient is made of.
 
 THE SHAPES. The function broadcast its arrays, so each gradient is computed in the answer's shape and summed over the
 axes its array was broadcast along (`_to_shape`). An integer (ids) array is read as its values.
@@ -30,14 +31,18 @@ IDENTITY. The same program on every column: the session's operations and the fun
 them. CARE: everything here runs once per function node and set of shapes, when its custom operation is bound; nothing
 runs per call or per element. No state."""
 from std.collections.string import atof
+from std.sys.compile import is_defined
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE,
 )
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram, same_shape
-from autograd.rankn import ShapeN
+from autograd.rankn import ShapeN, rn_normalize_axis
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from autograd.function_rules_build import rule_node, rule_unary, rule_scale, rule_input, rule_output
+from autograd.row_adjoint import (
+    OPS_ROW_ADJOINT, ROW_ADJOINT_SOFTMAX, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_LOGSUMEXP,
+)
 from autograd.function_rules_laws import LAW_RULES
 from autograd.function_rules_special import SPECIAL_RULES
 
@@ -652,33 +657,8 @@ def _tangent_text(node: RuleNode, mut closed: Int) raises -> String:
         return "-sin(A)*dA"
     if op == _OPS_TANH:
         return "(1-K*K)*dA"
-    if op == _OPS_SIGMOID:
-        return "sigmoid(A)*sigmoid(-A)*dA"
-    if op == _OPS_SOFTPLUS:
-        return "sigmoid(A)*dA"
-    if op == _OPS_ERF:
-        return "1.1283791670955126*exp(-A*A)*dA"
-    if op == _OPS_LGAMMA:
-        return "digamma(A)*dA"
-    if op == _OPS_DIGAMMA:
-        return "polygamma(1,A)*dA"
     if op == _OPS_SIGN or op == _OPS_FLOOR or op == _OPS_COMPARE:
         return "0"
-    if op == _G_CALL:
-        if node.text == "special.log1p":
-            return "dA/(1+A)"
-        if node.text == "special.expm1":
-            return "exp(A)*dA"
-        if node.text == "special.ndtr":
-            return "0.3989422804014327*exp(-0.5*A*A)*dA"
-        if node.text == "special.log_ndtr":
-            return "exp(-0.5*A*A-0.9189385332046727-K)*dA"
-        if node.text == "special.gammainc":
-            closed = 1
-            return "exp((A-1)*log(B)-B-lgamma(A))*dB"
-        if node.text == "special.hyp2f1":
-            closed = 3
-            return "A*B/C*hyp2f1(A+1,B+1,C+1,D)*dD"
     if op == _G_NAMED:
         if node.text == "xlogy":
             return "dA*log(B)+where(eq(A,0),0,A/B)*dB"
@@ -701,6 +681,62 @@ def _tangent_text(node: RuleNode, mut closed: Int) raises -> String:
                     + "-V*(0.8571428571428571-V*0.875))))),(V/(1+V)-log1p(V))/(V*V))*dB")
     raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no derivative of node " + String(op) + " "
                 + node.text)
+
+
+def _row_name(node: RuleNode) raises -> String:
+    """The row of the special table whose function `node` computes, empty for none."""
+    if node.op == _OPS_ERF:
+        return "erf"
+    if node.op == _OPS_SIGMOID:
+        return "expit"
+    if node.op == _OPS_SOFTPLUS:
+        return "softplus"
+    if node.op == _OPS_LGAMMA:
+        return "gammaln"
+    if node.op == _OPS_DIGAMMA:
+        return "digamma"
+    if node.op == _G_CALL and node.extra.byte_length() == 0 and node.text.startswith("special."):
+        return _slice(node.text, 8, node.text.byte_length())
+    return ""
+
+
+def _row_tangent(mut g: RuleGraph, k: Int, node: RuleNode, name: String, tangents: List[Int], zero: Int) raises -> Int:
+    """The derivative of node k, a special function's value, from its row (lane w886: `_tangent_text` held a second copy
+    of eleven of the table's derivatives): the sum over its operands of the row's derivative times the operand's."""
+    var row = String("")
+    if rule_row(SPECIAL_RULES, name, row) < 0:
+        raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no function '" + name + "'")
+    var columns = rule_cut(row, ord("|"))
+    var names = _array_names(columns[1])
+    var forms = rule_cut(columns[1], ord(","))
+    var ids = List[Int]()
+    for j in range(len(names)):  # small-loop(the function's arrays: at most five)
+        if j < len(node.args):
+            ids.append(node.args[j])
+        else:
+            var form = rule_cut(forms[j], ord(":"))  # (an array the call left out: its row's default)
+            if len(form) != 2:
+                raise Error("RuntimeError: mojolearn: internal error in a derivative rule: '" + name + "' lacks " + names[j])
+            ids.append(g.number(atof(form[1])))
+    names.append(String("R"))
+    ids.append(k)
+    var total = zero
+    for j in range(len(node.args)):  # small-loop(as above)
+        var tangent = tangents[node.args[j]]
+        if tangent == zero:
+            continue
+        if columns[2 + j] == "-":
+            raise Error("RuntimeError: mojolearn: internal error in a derivative rule: " + name
+                        + " has no derivative in its operand " + String(j))
+        var slope = rule_build(g, columns[2 + j], names, ids)[0]
+        var part: Int
+        if g.nodes[slope].op == _OPS_DIV and g.is_number(g.nodes[slope].args[0], 1.0):
+            var under = g.nodes[slope].args[1]
+            part = g.div(tangent, under)  # (1 / u) t is t / u: one operation, one rounding
+        else:
+            part = g.mul(slope, tangent)
+        total = g.add(total, part)
+    return total
 
 
 def rule_diff(mut g: RuleGraph, target: Int, variable: Int) raises -> Int:
@@ -728,6 +764,10 @@ def rule_diff(mut g: RuleGraph, target: Int, variable: Int) raises -> Int:
             if tangents[node.args[j]] != zero:
                 moves = True
         if not moves:
+            continue
+        var row_name = _row_name(node)
+        if row_name.byte_length() > 0:
+            tangents[k] = _row_tangent(g, k, node, row_name, tangents, zero)
             continue
         var closed = 0
         var text = _tangent_text(node, closed)
@@ -956,6 +996,52 @@ def _axes_of(keys: List[String], values: List[SchemaValue], mut axes: List[Int])
     return len(values[k].exact) > 0
 
 
+#: THE LONGEST LINE whose softmax gradient is the one row launch (autograd/row_adjoint.mojo, the session operation's). It
+#: folds a line on 32 lanes: 4,096 values are 128 steps a lane, less than one of the three launches it saves. A longer line
+#: keeps the program of four launches, whose sums run over blocks of the line on as many threads as it has: another
+#: algorithm for another regime. No measurement stands behind the boundary; the A/B of the row launch at every length is
+#: MOJOLEARN_AG_FAST_LONG_LINE_VJP (docs/plans/OPEN_WORK_0.9.2.md section G; lane w886a).
+comptime ROW_LINE_MOST = 4096
+comptime ROW_FOLD_LONG = is_defined["MOJOLEARN_AG_FAST_LONG_LINE_VJP"]()
+
+
+def _line_width(keys: List[String], values: List[SchemaValue], shape: ShapeN) raises -> Int:
+    """The values in one line of an array of `shape` along `axis` (none: all of them). Once per node bound."""
+    var axes = List[Int]()
+    if not _axes_of(keys, values, axes) or len(axes) == 0:
+        return shape.count()
+    var width = 1
+    for k in range(len(axes)):  # small-loop(the axes: at most 8)
+        width *= shape.d[rn_normalize_axis(axes[k], shape.ndim)]
+    return width
+
+
+def fn_row_programs(kind: Int, keys: List[String], values: List[SchemaValue], in_shapes: List[ShapeN],
+                    out_shape: ShapeN, mut forward: OpsProgram, mut backward: OpsProgram,
+                    mut saved: List[Int]) raises -> Bool:
+    """The rule of a function of one array `kind` names (autograd/row_adjoint.mojo ROW_ADJOINT_*) along `axis`, one,
+    several or every one: ONE node, the derivative the session's own operation has. It reads the function's answer
+    (softmax, log_softmax) or its array (logsumexp). False: no axis, or a form of `axis` that is not read."""
+    var words: List[Int] = [kind]
+    if in_shapes[0].ndim < 1 or not _axes_of(keys, values, words):
+        return False
+    var read = out_shape
+    if kind == ROW_ADJOINT_LOGSUMEXP:
+        read = in_shapes[0]
+        rule_output(forward, 0, read)
+        saved.append(1)
+    else:
+        saved.append(0)  # (the forward's first output is the answer itself: no copy)
+    rule_input(backward, read, False)       # ref 0: what the derivative reads
+    rule_input(backward, out_shape, False)  # ref 1: the incoming gradient
+    var args: List[Int] = [0, 1]
+    var gradient = rule_node(backward, OPS_ROW_ADJOINT, args, words, List[Float32]())
+    rule_output(backward, gradient, in_shapes[0])
+    var answer_zeros = _zeros(backward, out_shape)
+    rule_output(backward, answer_zeros, out_shape)
+    return True
+
+
 # ---- the special functions
 def fn_special_rule(name: String) raises -> Int:
     """The line of the special table that holds function `name` ('special.erf'), or -1."""
@@ -973,26 +1059,32 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
     if out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128:
         return False
     var base = _slice(name, 8, name.byte_length())
-    var a = _Args(array_keys, array_inputs, len(in_shapes))
     if base == "softmax" or base == "log_softmax":
-        # y = softmax(x): g y - y sum(g y); y = log softmax(x): g - e^y sum(g), the sums along `axis`
+        if len(array_keys) != 1 or len(in_shapes) != 1 or in_ids[0] or output != 0:
+            return False
+        var kind = ROW_ADJOINT_SOFTMAX if base == "softmax" else ROW_ADJOINT_LOG_SOFTMAX
+        if ROW_FOLD_LONG or _line_width(keys, values, in_shapes[0]) <= ROW_LINE_MOST:
+            return fn_row_programs(kind, keys, values, in_shapes, out_shape, forward, backward, saved)
+        # a long line: y = softmax(x): g y - y sum(g y); y = log softmax(x): g - e^y sum(g), the sums along `axis`
+        var line = _Args(array_keys, array_inputs, len(in_shapes))
         var node = RuleNode(_OPS_SUM_N, List[Int]())
         node.ints.append(1)
-        if len(array_keys) != 1 or output != 0 or in_shapes[0].ndim < 1 or not _axes_of(keys, values, node.ints):
+        if in_shapes[0].ndim < 1 or not _axes_of(keys, values, node.ints):
             return False
-        var weight = a.answer
-        var part = a.incoming
-        if base == "softmax":
-            part = a.g.mul(a.incoming, a.answer)
+        var weight = line.answer
+        var part = line.incoming
+        if kind == ROW_ADJOINT_SOFTMAX:
+            part = line.g.mul(line.incoming, line.answer)
         else:
-            weight = a.g.unary(_OPS_EXP, a.answer)
+            weight = line.g.unary(_OPS_EXP, line.answer)
         node.args.append(part)
-        var total = a.g.put(node^)
-        var pulled = a.g.mul(weight, total)
-        var gradient = a.g.sub(part, pulled)
-        a.give(0, gradient)
-        _finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+        var total = line.g.put(node^)
+        var pulled = line.g.mul(weight, total)
+        var gradient = line.g.sub(part, pulled)
+        line.give(0, gradient)
+        _finish(line.g, line.slots, line.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
         return True
+    var a = _Args(array_keys, array_inputs, len(in_shapes))
     if _truthy(keys, values, String("repetition")):
         return False
     if _truthy(keys, values, String("derivative")):

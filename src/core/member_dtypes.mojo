@@ -88,3 +88,84 @@ def member_dtype_bytes(dtype: Int) -> Int:
     if code == MEMBER_C128:
         return 16
     return 0
+
+
+def member_dtype_name(dtype: Int) -> String:
+    """numpy's str(dtype) of a MEMBER dtype code (its layout bits ignored), for the words of a refusal: THE ONE NAME TABLE (lane
+    w886: eight files held one each). bfloat16 bits are "bfloat16" (a caller that takes them as Python gives them, uint16
+    buffers, says that itself), text "text"; "dtype code <n>" for a code with no name. Refusals only."""
+    var code = dtype & MEMBER_DTYPE_MASK
+    if code == MEMBER_F32:
+        return "float32"
+    if code == MEMBER_F64:
+        return "float64"
+    if code == MEMBER_I32:
+        return "int32"
+    if code == MEMBER_I64:
+        return "int64"
+    if code == MEMBER_U8:
+        return "uint8"
+    if code == 5:
+        return "text"
+    if code == MEMBER_F16:
+        return "float16"
+    if code == MEMBER_BF16:
+        return "bfloat16"
+    if code == MEMBER_U32:
+        return "uint32"
+    if code == MEMBER_I8:
+        return "int8"
+    if code == MEMBER_C64:
+        return "complex64"
+    if code == MEMBER_C128:
+        return "complex128"
+    if code == MEMBER_DATETIME_NS:
+        return "datetime64[ns]"
+    if code == MEMBER_BOOL:
+        return "bool"
+    if code == MEMBER_I16:
+        return "int16"
+    if code == MEMBER_U16:
+        return "uint16"
+    if code == MEMBER_U64:
+        return "uint64"
+    if code == MEMBER_DATETIME:
+        return "datetime64"
+    if code == MEMBER_BOOL32:
+        return "bool32 (4-byte logical)"
+    if code == MEMBER_TIMEDELTA:
+        return "timedelta64"
+    return "dtype code " + String(code)
+
+
+def member_dtype_npy(dtype: Int) -> String:
+    """numpy's dtype.str of a MEMBER dtype code, the word an archive member and a digest carry: THE ONE WORD TABLE (lane w886:
+    five files held one each); empty for a code the two formats have no word for. Once per member written or hashed."""
+    var code = dtype & MEMBER_DTYPE_MASK
+    if code == MEMBER_F32:
+        return "<f4"
+    if code == MEMBER_F64:
+        return "<f8"
+    if code == MEMBER_I32:
+        return "<i4"
+    if code == MEMBER_I64:
+        return "<i8"
+    if code == MEMBER_U8:
+        return "|u1"
+    if code == MEMBER_F16:
+        return "<f2"
+    if code == MEMBER_BF16:
+        return "bf16"
+    if code == MEMBER_U32:
+        return "<u4"
+    if code == MEMBER_I8:
+        return "|i1"
+    if code == MEMBER_C64:
+        return "<c8"
+    if code == MEMBER_C128:
+        return "<c16"
+    if code == MEMBER_DATETIME_NS:
+        return "<M8[ns]"
+    if code == MEMBER_BOOL:
+        return "|b1"
+    return ""

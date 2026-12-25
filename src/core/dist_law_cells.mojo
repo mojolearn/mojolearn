@@ -28,7 +28,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, D64_SIGN, dadd, dsub, dmul, ddiv, dexp,
     dlog, dsqrt, dneg, dabs, deq, dgt, dge, dle, dlt, dmax, dmin, dcanon, disnan, dfloor, dfrom_int, dto_int,
 )
-from core.contin_d64 import CONT_LAPLACE, CONT_LOGLAPLACE, CONT_TRIANG, _log1mexp
+from core.contin_d64 import CONT_LAPLACE, CONT_LOGLAPLACE, CONT_TRIANG
 from core.contin_laws import (
     LAW_CRYSTALBALL, LAW_DGAMMA, LAW_DWEIBULL, LAW_GENNORM, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
     LAW_LAPLACE_ASYMMETRIC, LAW_TRAPEZOID,
@@ -41,11 +41,11 @@ from core.contin_moments import _ipow
 from core.dist_law_words import (
     LawArgs, DLO_ABS, DLO_AFFINE, DLO_EXP, DLO_LOG, DLO_ORDER, DLO_POWER, DLO_RECIP, DLO_TRUNC, DLO_TRUNC_FAR,
 )
-from core.special_d64 import sd_gammaln, sd_log1p
+from core.special_d64 import sd_log1mexp, sd_log1p, sd_logaddexp
 from core.special_tails_eval import (
     TailsP, _operand, _operand_offset, _uniform_midpoint, ST_LAWS_LAST, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
 )
-from core.tails_d64 import d_betainc, d_betaincinv, d_log_gamma_ratio
+from core.tails_d64 import d_betainc, d_betaincinv, d_log_beta
 
 #: the nodes of a piece of a mean's integral (core/contin_laws_moments.mojo `quantile_node`)
 comptime LAW_NODES = QUANTILE_LOW + QUANTILE_HIGH + 1
@@ -251,18 +251,6 @@ def _of(w: TailsP, plan: Int, i: Int) -> Int:
 
 
 @always_inline
-def _log_sum(a: D64, b: D64) -> D64:
-    """log(e^a + e^b)."""
-    if disnan(a) or disnan(b):
-        return D64_NAN
-    var high = dmax(a, b)
-    var low = dmin(a, b)
-    if deq(low, D64_NEG_INF) or deq(high, D64_INF):
-        return high
-    return dadd(high, sd_log1p(dexp(dsub(low, high))))
-
-
-@always_inline
 def _log_less(a: D64, b: D64) -> D64:
     """log(e^a - e^b), -inf where a is not above b."""
     if disnan(a) or disnan(b):
@@ -271,7 +259,7 @@ def _log_less(a: D64, b: D64) -> D64:
         return a
     if not dgt(a, b):
         return D64_NEG_INF
-    return dadd(a, _log1mexp(dsub(a, b)))
+    return dadd(a, sd_log1mexp(dsub(a, b)))
 
 
 @always_inline
@@ -304,12 +292,6 @@ def _order_ok(r: D64, n: D64) -> Bool:
     return _whole(r) and _whole(n) and dge(r, D64_ONE) and dle(r, n)
 
 
-@always_inline
-def _log_beta(a: D64, b: D64) -> D64:
-    """log B(a, b)."""
-    return dsub(sd_gammaln(b), d_log_gamma_ratio(a, b))
-
-
 def _log_beta_tail(a: D64, b: D64, lx: D64, ly: D64) -> D64:
     """log I_x(a, b) from log x and log(1 - x): the tail's logarithm (log1p of the other one where it is above 1/2), and
     where the tail is about to leave the float64 range its series x^a (1 - x)^b / (a B(a, b)) (1 + sum of the products of
@@ -337,7 +319,7 @@ def _log_beta_tail(a: D64, b: D64, lx: D64, ly: D64) -> D64:
         if deq(next_total, total):
             break
         total = next_total
-    var front = dsub(dadd(dmul(a, lx), dmul(b, ly)), dadd(dlog(a), _log_beta(a, b)))
+    var front = dsub(dadd(dmul(a, lx), dmul(b, ly)), dadd(dlog(a), d_log_beta(a, b)))
     return dadd(front, dlog(total))
 
 
@@ -499,7 +481,7 @@ def _logs[OP: Int](i: Int, a: LawArgs, w: TailsP):
         var f1 = w[a.i4 + i + a.i6]
         var s1 = w[a.i5 + i + a.i6]
         w[a.i4 + i] = _log_between(f1, s1, f, s)
-        var both = _log_sum(s, f1)
+        var both = sd_logaddexp(s, f1)
         w[a.i5 + i] = both if disnan(both) else dmin(D64_ZERO, both)
 
 
@@ -526,9 +508,9 @@ def _density[OP: Int](i: Int, a: LawArgs, w: TailsP):
             d = dadd(d, dmul(below, w[a.i7 + i]))
         if dgt(above, D64_ZERO):
             d = dadd(d, dmul(above, w[a.i8 + i]))
-        d = dsub(d, _log_beta(p1, dadd(above, D64_ONE)))
+        d = dsub(d, d_log_beta(p1, dadd(above, D64_ONE)))
     elif OP == DLO_ABS:
-        d = D64_NEG_INF if dlt(y, D64_ZERO) else _log_sum(d, w[a.i5 + i + a.i6])
+        d = D64_NEG_INF if dlt(y, D64_ZERO) else sd_logaddexp(d, w[a.i5 + i + a.i6])
     elif OP == DLO_EXP:
         d = dsub(d, w[a.i4 + i]) if dgt(y, D64_ZERO) and not deq(d, D64_NEG_INF) else D64_NEG_INF
     elif OP == DLO_LOG:
@@ -642,7 +624,7 @@ def _mix[LOG: Bool](i: Int, a: LawArgs, w: TailsP):
     var weight = w[a.i1 + _of(w, a.i0, i)]
     comptime if LOG:
         v = D64_NEG_INF if deq(weight, D64_ZERO) else dadd(v, dlog(weight))
-        w[a.i3 + i] = v if a.i4 != 0 else _log_sum(w[a.i3 + i], v)
+        w[a.i3 + i] = v if a.i4 != 0 else sd_logaddexp(w[a.i3 + i], v)
     else:
         v = D64_ZERO if deq(weight, D64_ZERO) else dmul(v, weight)
         w[a.i3 + i] = v if a.i4 != 0 else dadd(w[a.i3 + i], v)
@@ -669,7 +651,7 @@ def _pair[LOG: Bool](i: Int, a: LawArgs, w: TailsP):
     comptime if LOG:
         if not dle(p, D64_ZERO):
             p = D64_NAN
-        other = p if disnan(p) else _log1mexp(dneg(p))
+        other = p if disnan(p) else sd_log1mexp(dneg(p))
     else:
         if not (dge(p, D64_ZERO) and dle(p, D64_ONE)):
             p = D64_NAN
@@ -1278,7 +1260,7 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
         var s1 = w[a.i3 + i]
         var turned = dgt(f0, f1) or dgt(s1, s0)
         w[a.i4 + i] = D64_NAN if turned else dcanon(_log_between(f0, s0, f1, s1))
-        w[a.i5 + i] = dcanon(_log_sum(f0, s1))
+        w[a.i5 + i] = dcanon(sd_logaddexp(f0, s1))
     elif CELL == DLC_TO_LOGS:
         # i0 F, i1 S: their logarithms, each from the tail that is small
         var f = w[a.i0 + i]

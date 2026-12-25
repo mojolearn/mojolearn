@@ -54,7 +54,7 @@ from std.memory import bitcast
 from checks.numerics import ftz
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
+    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
 from core.d64_math import D64_PI, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
@@ -949,6 +949,13 @@ def sd_digamma_pub(x: D64) -> D64:
 
 
 @always_inline
+def sd_log_choose(n: D64, k: D64) -> D64:
+    """log C(n, k) from three log-gammas, -inf where k is a whole number above n (lane w886: the noncentral hypergeometric laws
+    and the multivariate ones held one each, the same statement)."""
+    return dsub(sd_gammaln(dadd(n, D64_ONE)), dadd(sd_gammaln(dadd(k, D64_ONE)), sd_gammaln(dadd(dsub(n, k), D64_ONE))))
+
+
+@always_inline
 def sd_log1p_core(x: D64) -> D64:
     """Goldberg's log(1 + x) = log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1, with no edge tests: exact
     words for every finite x > -1 (the domain of the per-element callers: survx's log survival, softplus's
@@ -973,16 +980,19 @@ def sd_log1p(x: D64) -> D64:
 
 
 @always_inline
-def sd_expm1(x: D64) -> D64:
-    """exp(x) - 1 (Kahan: (u - 1) x / log(u), u = exp(x), x itself where u == 1; core/tails64.mojo `expm1_64`): -1 at
-    -inf, +inf where exp overflows, NaN for NaN."""
-    if disnan(x):
-        return D64_NAN
+def sd_expm1_core(x: D64) -> D64:
+    """Kahan's exp(x) - 1 = (u - 1) x / log(u), u = exp(x), x itself where u == 1, with no edge test: the words of `sd_expm1` for
+    every finite x whose exponential is finite, and -1 at -inf. For the per-element callers (lane w886a: the p-value
+    adjustments and the periodogram's levels paid no test before and pay none now)."""
     var u = dexp(x)
     if deq(u, D64_ONE):
         return x
-    if u == D64_INF:
-        return D64_INF
+    return _expm1_of(u, x)
+
+
+@always_inline
+def _expm1_of(u: D64, x: D64) -> D64:
+    """Kahan's quotient from u = exp(x), which is not 1."""
     var um = dsub(u, D64_ONE)
     if deq(um, dneg(D64_ONE)):
         return dneg(D64_ONE)
@@ -990,11 +1000,62 @@ def sd_expm1(x: D64) -> D64:
 
 
 @always_inline
+def sd_expm1(x: D64) -> D64:
+    """exp(x) - 1 (Kahan: (u - 1) x / log(u), u = exp(x), x itself where u == 1; core/tails64.mojo `expm1_64`): -1 at
+    -inf, +inf where exp overflows, NaN for NaN. The edges, then `sd_expm1_core`'s formula."""
+    if disnan(x):
+        return D64_NAN
+    var u = dexp(x)
+    if deq(u, D64_ONE):
+        return x
+    if u == D64_INF:
+        return D64_INF
+    return _expm1_of(u, x)
+
+
+@always_inline
+def sd_log1mexp(t: D64) -> D64:
+    """log(1 - e^-t) for t >= 0: log(-expm1(-t)) up to log 2, log1p(-e^-t) above, so that neither end loses its digits; -inf at
+    0 and below, NaN for NaN. The one body (lane w886; it was core/contin_d64.mojo's, and eight callers wrote its first half
+    for every t, which is 0 where the value is -e^-t beyond t = 37). Two compares and one exponential; one logarithm above
+    log 2, two up to it. The inner bodies are the ones without edge tests: their arguments are in [-log 2, 0) and (-1/2, 0]."""
+    if not dgt(t, D64_ZERO):
+        return D64_NAN if disnan(t) else D64_NEG_INF
+    if dle(t, _LOG2):
+        return dlog(dneg(sd_expm1_core(dneg(t))))
+    return sd_log1p_core(dneg(dexp(dneg(t))))
+
+
+@always_inline
+
+
+@always_inline
+def sd_logaddexp(a: D64, b: D64) -> D64:
+    """log(e^a + e^b), the larger plus log1p(e^(smaller - larger)): -inf is the identity, +inf wins, NaN for a NaN. The float64
+    form of core/lse_line.mojo's `lse_pair` with its edges; the one body (lane w886; three stood in the distributions and the
+    quadrature of logarithms)."""
+    if disnan(a) or disnan(b):
+        return D64_NAN
+    var high = dmax(a, b)
+    var low = dmin(a, b)
+    if low == D64_NEG_INF or high == D64_INF:
+        return high
+    return dadd(high, sd_log1p_core(dexp(dsub(low, high))))  # (its argument is in [0, 1]: no edge test)
+
+
+@always_inline
+def sd_expit_core(x: D64) -> D64:
+    """1 / (1 + exp(-x)) with no edge test, for the per-element callers (lane w886a: the GLM's host probabilities and the
+    log-logistic AFT terms, which paid no NaN test before): a NaN gives a NaN of unspecified payload."""
+    return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(x))))
+
+
+@always_inline
 def sd_expit(x: D64) -> D64:
     """The logistic sigmoid 1 / (1 + exp(-x)) (SciPy's `expit`): 0 at -inf, 1 at +inf."""
     if disnan(x):
         return D64_NAN
-    return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(x))))
+    return sd_expit_core(x)
 
 
 @always_inline

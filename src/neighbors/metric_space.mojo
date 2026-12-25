@@ -35,7 +35,8 @@ members): [8] the form (MSPACE_FORM_*), [9] the size d, [10] the dict's p or 0, 
 given: d of them (w, seuclidean's V) or d x d row by row (mahalanobis' V or VI). No dict: no tail.
 """
 from std.math import isfinite, sqrt
-from checks.numerics import ftz, identical_mul, identical_mul_add, identical_mul64, identical_pow64
+from checks.numerics import ftz, identical_mul, identical_mul_add, identical_pow64
+from cholesky.trsm_cell import trsm_term64  # lane w886: the one step of a float64 factor or substitution
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -131,7 +132,7 @@ def _factor(space: MetricSpace, strict: Bool) raises -> List[Float64]:
     for j in range(d):  # driver-loop: over the columns of the factor, each from the ones before it
         var pivot = ps[j * d + j]
         for k in range(j):  # small-loop(the columns before)
-            pivot = pivot - identical_mul64(pc[j * d + k], pc[j * d + k])
+            pivot = trsm_term64(pc[j * d + k], pc[j * d + k], pivot)
         var slack = Float64(d) * _EPS64 * abs(ps[j * d + j])
         var root = 0.0
         if pivot > slack:
@@ -166,7 +167,7 @@ def _factor_column(ps: _F64P, pc: _F64P, d: Int, j: Int, root: Float64):
             var i = j + 1 + q
             var r = ps.unsafe_load(i * d + j)
             for k in range(j):  # small-loop(the columns before)
-                r = r - identical_mul64(pc.unsafe_load(i * d + k), pc.unsafe_load(j * d + k))
+                r = trsm_term64(pc.unsafe_load(i * d + k), pc.unsafe_load(j * d + k), r)
             pc.unsafe_store(i * d + j, r / root if root > 0.0 else r)
 
     if tasks <= 1:
@@ -190,7 +191,7 @@ def _inverse_lower(c: List[Float64], d: Int) -> List[Float64]:
             for i in range(col + 1, d):  # small-loop(one column, downward)
                 var r = 0.0
                 for k in range(col, i):  # small-loop(the entries above)
-                    r = r - identical_mul64(pc.unsafe_load(i * d + k), pa.unsafe_load(k * d + col))
+                    r = trsm_term64(pc.unsafe_load(i * d + k), pa.unsafe_load(k * d + col), r)
                 pa.unsafe_store(i * d + col, r / pc.unsafe_load(i * d + i))
 
     if tasks <= 1:

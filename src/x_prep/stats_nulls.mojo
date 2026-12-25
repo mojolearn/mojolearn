@@ -40,7 +40,7 @@ from core.d64_words import (
     dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.resample_index_map import draw_row_index
-from core.special_d64 import sd_expit, sd_expm1, sd_gammaln, sd_ndtri, sd_softplus
+from core.special_d64 import sd_expit, sd_gammaln, sd_log1mexp, sd_ndtri, sd_softplus
 from core.tails_d64 import d_betainc, d_gammaincinv, d_log_ndtr, d_stdtr
 from x_prep.stats_vectors import sh_uniform
 from x_prep.stats_vectors_many import VM_N, run_vm_unit
@@ -931,7 +931,7 @@ def _row_ad[FAMILY: Int](t: Int, f: FP, q: IP):
             var a = dsub(dmul(slope, _get_d(f, at + 2 * i) if FAMILY == SNA_GUMBEL_R else dneg(_get_d(f, at + 2 * j))), shift)
             var b = dsub(dmul(slope, _get_d(f, at + 2 * j) if FAMILY == SNA_GUMBEL_R else dneg(_get_d(f, at + 2 * i))), shift)
             low = dneg(dexp(dneg(a)))
-            high = dlog(dneg(sd_expm1(dneg(dexp(dneg(b))))))
+            high = sd_log1mexp(dexp(dneg(b)))
         else:
             var a = dsub(dmul(slope, _get_d(f, at + 2 * i)), shift)
             var b = dsub(dmul(slope, _get_d(f, at + 2 * j)), shift)
@@ -939,7 +939,7 @@ def _row_ad[FAMILY: Int](t: Int, f: FP, q: IP):
                 low = d_log_ndtr(a)
                 high = d_log_ndtr(dneg(b))
             elif FAMILY == SNA_EXPON:
-                low = dlog(dneg(sd_expm1(dneg(a))))
+                low = sd_log1mexp(a)
                 high = dneg(b)
             else:
                 low = dneg(sd_softplus(dneg(a)))

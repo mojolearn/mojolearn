@@ -90,6 +90,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from signal.table_windows import table_window
 from signal.window_name import window_named
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
+from signal.dft64 import wavelet_central
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
     SIG_EXT_ZERO, SIG_EXT_CONSTANT, SIG_EXT_SYMMETRIC, SIG_EXT_REFLECT, SIG_EXT_PERIODIC, SIG_EXT_ANTISYMMETRIC,
@@ -1904,7 +1905,7 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     shape.append(len(scales))
     for i in range(len(sig.dims)):  # small-loop(the shape words)
         shape.append(sig.dims[i])
-    var plan = sig_cwt_plan(tables, scales, period)
+    var plan = sig_cwt_plan(tables, wavelet_central(tables.psi), scales, period)
     var coefs = _out(a, 0, shape^)
     _write64(_out64(a, 1, len(scales)), plan.freqs)
     var per = sig.outer * sig.n * sig.inner

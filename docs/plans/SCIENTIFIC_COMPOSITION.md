@@ -216,7 +216,7 @@ because the format adds a route and replaces no kernel):
 
 | mechanism | why it is a candidate | what decides it |
 |---|---|---|
-| The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | They are tape kernels on the device with their own backward; the function node runs the function's entry. Removing one is a product decision and needs the function node on the device (T2) and its rule (T4) first. Owner: the audit lane of T2. |
+| The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | Two names, one body and one derivative (lane w886, part (e)): the forward kernels are shared, and the functions' rules run the tape's own adjoint kernels. Removing a public name is a product decision; nothing else is left to delete. |
 | The adapters' own chaining of function results through language arrays | a copy per field per call | Nothing to delete in the core; the user guide points to `Session.function` once the mechanism has run (T10). |
 | `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It must refuse a program that holds a function node in words (T5). |
 
@@ -487,9 +487,9 @@ derivative rule: a backward that needs one is refused by name. Decided by: `iden
 **T8. One array-block builder: done (lane w884, 2026-12-25); written, not compiled, not run.** `src/core/c_array_block.mojo`
 (`CArrayBlock`, `c_sparse_words`). `FnBlock`, single_cell_exec's `_Block` and a third, core/verify_run.mojo's `_CBlock`,
 are deleted. The argument readers: the recipe runner's (`_value_of`) reads through `core/json_schema_value.mojo`, and the
-private copies of its two token readers in eight more files are deleted. Not folded, each for its reason: the Mojo adapter's two
-(`src/mojo_api/functions.mojo` `_ArrayWords`, `capi_pack.mojo` `CArrays`: an adapter is over the C library and imports no
-core module of it), `core/member_array_block.mojo` and capi `_CallArrays` (they READ a caller's block),
+private copies of its two token readers in eight more files are deleted. The Mojo adapter's two builders are one since lane w886
+(`src/mojo_api/capi_pack.mojo` `CArrays`, which stays apart from the core's: an adapter is over the C library and imports no
+core module of it). Not folded, each for its reason: `core/member_array_block.mojo` and capi `_CallArrays` (they READ a caller's block),
 `training/module_live_params.mojo` and the optimizer's all-reduce words (kept lists refilled in place at every step), and
 the native checks' own fixtures (`parity_c_common.mojo` `Block`: it owns the bytes of a member call). Decided by: the
 single-cell member cases unchanged.
@@ -526,6 +526,80 @@ settled:
 
 **T11. Verify on every column (C5).** The thirteen lanes of w877 and the three of w880 on NVIDIA, AMD and Apple at the release's one verification; the
 GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
+
+## (e) One body: what was folded, what stays two and why
+
+Lane w886 (2026-12-25), written, not compiled, not run. Two bodies of one mathematics give two answers to one question and take
+two repairs for one defect, so each piece has one body, called directly: nothing below runs as a node program. The table of
+every finding, with both sites and the commit, is `~/mojolearn-evidence/w886/duplicates.tsv`; the cost of each site before and
+after is `costs.tsv` beside it. Bits change, in every column alike.
+
+**One derivative.** The rules of `fft.*`, `special.softmax`, `log_softmax` and `logsumexp` ran small programs of their own beside
+the Session's backward kernels. They now emit the tape's own adjoint as one node: `autograd/spectral_api.mojo` `spx_adjoint`
+(session codes 265 to 268) and `autograd/row_adjoint.mojo` (code 312); the elementwise special functions have one table of
+derivatives, `function_rules_special.mojo`. `logsumexp` now has a gradient over several axes as well, and at an infinite line.
+
+**One kernel.** Each is a leaf function of the core that the families call:
+
+| mathematics | the body | who had a copy |
+|---|---|---|
+| small float64 Cholesky, its solves and inverse | `cholesky/chol_cell.mojo` | Cox, AFT (2), NLME (3), GBDT's linear systems, CSP, GEE, mixed models, interior point, MCMC, filter design; its row step in metric spaces, multivariate draws, statistics and structured systems |
+| small float64 symmetric eigenproblem | `core/sym_jacobi64.mojo` | orientations of images, NLME, CSP, goodness-of-fit nulls |
+| log(1 - e^-t), logaddexp, log binomial, log1p, expm1, expit | `core/special_d64.mojo` | five files of tests and distributions, the quadratures, p-value adjustment, AFT, the linear models, the propensity models, GEE, Platt scaling |
+| Mills ratio, log beta | `core/tails_d64.mojo` | AFT, three families of distributions |
+| softplus and tanh on a double | `core/tails64.mojo` | Platt scaling's sums (two columns); Cox behind its define |
+| float32 expm1 and log1p | `core/special_scalar.mojo`, `identical_log1p` | single-cell counts, copulas |
+| NumPy's percentile step, exact binomials, factorials, Kendall's tau-b | `core/d64_math.mojo` | outlier detection (2), spatial statistics, dummy models, MCMC diagnostics; splines, wavelets, rank tests, Kernel SHAP; copulas behind their define |
+| softmax of a float64 line (`fast`) | `core/softmax64_line.mojo` | nearest centroid, probability calibration |
+| the wavelets' transform | `signal/dft64.mojo` | the wavelets' own FFT |
+| the Kaplan-Meier log step | `survival/km_words.mojo` | the Kaplan-Meier and Aalen-Johansen estimators |
+
+**One builder, one table.** The Mojo adapter lays out a call's arrays with one packer (`mojo_api/capi_pack.mojo` `CArrays`);
+`core/member_dtypes.mojo` holds the one table of dtype names (`member_dtype_name`) and the one of NumPy's dtype words
+(`member_dtype_npy`), for nineteen copies. Two of the digests wrote an int8 array's word as `<i1`, two as NumPy's `|i1`: all
+write `|i1` now.
+
+**No cost inside a loop.** `costs.tsv` names, for each fold, the loop its sites sit in and what the old code did there. Where a
+shared body tested an edge that a copy did not, the shared mathematics has a form without the test and the checked form
+calls the same formula (`sd_expm1_core`, `sd_expit_core`, `sd_log1p_core`); `sd_log1mexp` and `sd_logaddexp` use those inside.
+**Repairs that cost something.** The gradient of `logsumexp` was g softmax(a), which is NaN along a line of -inf (a masked line);
+it is 0 there now, by the launch the Session's own forward makes, one thread a line; the same launch on a cell of 32 lanes is
+the arm `MOJOLEARN_AG_FAST_LSE_ROW_CELL`. The log-beta of the order statistics and of kappa4's moments subtracted log-gammas of
+one size: 2e-9 of the log density of the least of 10^6 draws, and about 1e-5 of kappa4's mean at h = 1e-9.
+
+**What stays two, and why.**
+
+- *It needs a time first* (`OPEN_WORK_0.9.2.md` section G; the old bodies are the default in every row): Phi in gelu
+  (`MOJOLEARN_NN_FAST_GELU_NDTR`); the softmax gradient of a line of more than 4,096 values, a program of four launches where a
+  shorter line takes the session operation's row launch (arm `MOJOLEARN_AG_FAST_LONG_LINE_VJP`); the float64 class softmaxes
+  against the row fold (`MOJOLEARN_CORE_FAST_CLASS_SOFTMAX_LSE`); the boosting sigmoid in 64-bit integers against the double
+  unit (`MOJOLEARN_GBDT_FAST_SIGMOID_UNIT`); the `fast` float32 expm1 of the power transforms against the copulas'
+  (`MOJOLEARN_PREP_FAST_CENTER_EXPM1`); the ten small float32 Cholesky factors and the two float32 Jacobi rotations
+  (`MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`); the L-BFGS middle system's LU (`MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`). And three
+  sites where the shared body does a little more arithmetic and repairs nothing, so the old body is the default beside its
+  arm: the Cox model's l1 penalty (`MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS`), the copulas' tau-b
+  (`MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY`), the Tukey lambda law's moments (`MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA`).
+- *Another algorithm for another regime*: a device kernel over a tensor's float32 values and a float64 body of a statistic
+  (sort, mean, variance, Pearson's r, the Gauss-Jordan inverse); convolution over channels and along one long line; factors
+  that stay inside a band and dense ones; Kernel SHAP's binomials in the double unit on a device and in whole numbers on the
+  host; a binomial of whole numbers under a matrix's order and one of a real number; a session's metrics on tape storage
+  inside a training step and the weighted ones over folds; the log-rank test of two samples (SciPy, a term a death) and of
+  k weighted groups (lifelines).
+- *One would add an operation at its site*: the tape's sigmoid derivative reuses y where the rule of `expit` keeps the digits
+  of a large argument with a second exponential; the scaled `erfc` in the moments' integrals; the training loops' address
+  lists, refilled in place at every step.
+- *The reference's formula is the contract, and the formulas differ*: `scipy.stats.quantile` and `mstats` quantiles; golden
+  section in Croston's method and in `optimize`; Nelder-Mead in exponential smoothing and in `optimize`; entropies of counts
+  and of shares.
+- *It is meant to be a second one*: the inverse the ARIMA check compares with, and the native checks' own C block.
+
+Decided by: the column "decided by" of `duplicates.tsv` names each fold's test. New ones: the pairs of
+`verify_lanes.d/composition_w886.json` (one gradient by the Session's operation and by the function) and `one_body_w886.json`
+(one value of two functions), each `same_as` its twin at every bit; `one_body_judged_w886.json` (ten answers worked by hand);
+`checks/native_tests/gbdt_leaf_nan_pivot_device.mojo` (a leaf system without a number for a pivot) and a case of
+`admission_check.mojo` (the digest of an int8 array). Fault arms: `coverage_sabotage.tsv`, blocks `lane w886` and `lane w886a`,
+and four rows of `native_faults.checks`; `one_body_native.mojo` judges the `fast` softmax of a float64 line and the l1 penalty of
+the Cox model.
 
 ## The workflow of this lane, node by node
 

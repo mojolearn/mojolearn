@@ -52,10 +52,12 @@ once per fit, before the Newton loop. MEMORY: the work matrix holds n x (2m + p 
 (p = 10: 154 words a row; p = 50: 2,704), plus n x m with left truncation. No module state.
 """
 from std.math import sqrt
+from std.sys import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids
-from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
+from cholesky.chol_cell import chol_factor64, chol_solve64  # lane w886: the one small float64 Cholesky
+from core.tails64 import softplus64, tanh64
 from survival.scan import (
     I8P, seg_scan_words, fixed_column_sums, flag_starts32, HostScanScratch, seg_scan_words_in, fixed_column_sums_in,
     chunk_count,
@@ -1282,22 +1284,34 @@ def cox_has_large_tie(d: CoxData) -> Bool:
 # ---------------------------------------------------------------- the penalty and the p x p algebra (host)
 
 
+#: -D MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS (default off, no A/B yet: docs/plans/OPEN_WORK_0.9.2.md section G): the l1 penalty's
+#: softplus and tanh by core/tails64.mojo's bodies, which cost one division more a softplus, for each coefficient in every
+#: iteration. The two forms differ below the last digit of the penalty (log(1 + e^-|y|) is added to |y|).
+comptime COX_ONE_SOFTPLUS = is_defined["MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS"]()
+
+
 @always_inline
 def _log1p_exp(y: Float64) -> Float64:
     """log(1 + e^y), stable."""
-    if y > 0.0:
-        return y + logd(1.0 + expd(-y))
-    return logd(1.0 + expd(y))
+    comptime if COX_ONE_SOFTPLUS:
+        return softplus64(y)
+    else:
+        if y > 0.0:
+            return y + logd(1.0 + expd(-y))
+        return logd(1.0 + expd(y))
 
 
 @always_inline
 def _tanh_half(y: Float64) -> Float64:
     """tanh(y / 2) = (1 - e^-y) / (1 + e^-y), stable."""
-    if y >= 0.0:
-        var z = expd(-y)
-        return (1.0 - z) / (1.0 + z)
-    var z = expd(y)
-    return (z - 1.0) / (z + 1.0)
+    comptime if COX_ONE_SOFTPLUS:
+        return tanh64(0.5 * y)
+    else:
+        if y >= 0.0:
+            var z = expd(-y)
+            return (1.0 - z) / (1.0 + z)
+        var z = expd(y)
+        return (z - 1.0) / (z + 1.0)
 
 
 def cox_penalize(mut step: CoxStep, beta: List[Float64], pen: List[Float64], l1: Float64, a: Float64, p: Int, n: Int):
@@ -1320,55 +1334,13 @@ def cox_penalize(mut step: CoxStep, beta: List[Float64], pen: List[Float64], l1:
 
 
 def cholesky(a: List[Float64], p: Int) raises -> List[Float64]:
-    """The lower Cholesky factor of the symmetric positive definite p x p matrix `a`; raises when it is not."""
-    var lower = List[Float64](length=p * p, fill=0.0)
-    for j in range(p):  # small-loop(p: columns of a p x p factor)
-        var s = a[j * p + j]
-        for q in range(j):
-            s -= mul(lower[j * p + q], lower[j * p + q])
-        if not (s > 0.0):
-            raise Error("ValueError: CoxPHFitter: the Hessian is not negative definite (convergence halted); the "
-                        + "covariates may be collinear or a column may separate the events: try a penalizer")
-        var root = sqrt(s)
-        lower[j * p + j] = root
-        for i in range(j + 1, p):
-            var v = a[i * p + j]
-            for q in range(j):
-                v -= mul(lower[i * p + q], lower[j * p + q])
-            lower[i * p + j] = v / root
+    """The lower Cholesky factor of the symmetric positive definite p x p matrix `a` (its lower triangle; what is above it is
+    a's own and not read): cholesky/chol_cell.mojo `chol_factor64`; raises when the matrix is not."""
+    var lower = a.copy()
+    if chol_factor64(lower, p, p) != 0:
+        raise Error("ValueError: CoxPHFitter: the Hessian is not negative definite (convergence halted); the "
+                    + "covariates may be collinear or a column may separate the events: try a penalizer")
     return lower^
-
-
-def chol_solve(lower: List[Float64], b: List[Float64], p: Int) -> List[Float64]:
-    """(L L^T) x = b in float64: each step and pivot is the substitution cell's float64 form
-    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - l * x in one rounding, then t / d; lane w530-t6: was
-    `v -= mul(l, y)`, the product rounded first: bits change, the same on every column)."""
-    var y = List[Float64](length=p, fill=0.0)
-    for i in range(p):  # small-loop(p: forward substitution)
-        var v = b[i]
-        for q in range(i):
-            v = trsm_term64(lower[i * p + q], y[q], v)
-        y[i] = trsm_pivot64(v, lower[i * p + i])
-    var x = List[Float64](length=p, fill=0.0)
-    for ii in range(p):  # small-loop(p: back substitution)
-        var i = p - 1 - ii
-        var v = y[i]
-        for q in range(i + 1, p):
-            v = trsm_term64(lower[q * p + i], x[q], v)
-        x[i] = trsm_pivot64(v, lower[i * p + i])
-    return x^
-
-
-def chol_inverse(lower: List[Float64], p: Int) -> List[Float64]:
-    """The inverse of L L^T, one solve per unit vector."""
-    var inv = List[Float64](length=p * p, fill=0.0)
-    for j in range(p):  # small-loop(p: columns of the inverse)
-        var unit = List[Float64](length=p, fill=0.0)
-        unit[j] = 1.0
-        var col = chol_solve(lower, unit, p)
-        for i in range(p):
-            inv[i * p + j] = col[i]
-    return inv^
 
 
 # ---------------------------------------------------------------- Newton-Raphson (host driver of either column)
@@ -1451,7 +1423,8 @@ def cox_newton[S: CoxSteps](mut steps: S, p: Int, n: Int, var beta: List[Float64
             neg[q] = -step.hess[q]
         var solved = List[Float64]()
         if p > 0:
-            solved = chol_solve(cholesky(neg, p), step.grad, p)
+            solved = step.grad.copy()
+            chol_solve64(cholesky(neg, p), p, p, solved)
         var norm2 = 0.0
         var decrement = 0.0
         for k in range(p):  # small-loop(p: coefficients)

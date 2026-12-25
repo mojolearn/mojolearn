@@ -554,6 +554,35 @@ struct CArrays(Movable):
         self.words = words^  # (a List's heap block does not move with the value: the addresses above stay valid)
         self.keys = CKeys(array_keys)
 
+    def __init__(out self, *, places: Int, array_keys: List[String]):
+        """A block of `places` arrays, eight extents each, that the caller fills with `put` and `put_extent` (lane w886: a
+        function call's arrays, laid out by a copy of this struct in functions.mojo). ONE buffer sized once: [ptrs n |
+        ranks n | shape addresses n | dtypes n | extents 8n]."""
+        self.n = places
+        self.words = List[Int64]()
+        if places > 0:
+            self.words = List[Int64](length=12 * places, fill=Int64(0))
+        var base = Int(self.words.unsafe_ptr())
+        for k in range(places):  # small-loop(the call's arrays: a few)
+            self.words[2 * places + k] = Int64(base + 8 * (4 * places + 8 * k))
+        self.keys = CKeys(array_keys)
+
+    @always_inline
+    def put(mut self, k: Int, data: Int, rank: Int, dtype: Int):
+        """Array k of a block made with `places`: its elements' address, rank and dtype word."""
+        self.words[k] = Int64(data)
+        self.words[self.n + k] = Int64(rank)
+        self.words[3 * self.n + k] = Int64(dtype)
+
+    @always_inline
+    def put_extent(mut self, k: Int, axis: Int, extent: Int64):
+        self.words[4 * self.n + 8 * k + axis] = extent
+
+    @always_inline
+    def extents_at(self, k: Int) -> Int:
+        """The address of array k's extents."""
+        return Int(self.words[2 * self.n + k])
+
     @always_inline
     def _at(self, part: Int) -> Int:
         return Int(self.words.unsafe_ptr()) + 8 * self.n * part if self.n > 0 else 0

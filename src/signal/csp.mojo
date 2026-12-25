@@ -64,8 +64,10 @@ from std.memory import bitcast
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
 from checks.numerics import identical_mul64
 # lane w50-core: the float64 two-class decomposition (`csp_ged64_serial`)
-from core.d64_words import D64_ONE, D64_TWO, D64_HALF, dsqrt, dabs, dlt, dneg
+from core.d64_words import D64_ONE, D64_HALF, dabs, dlt, dneg
 from core.cast_in import f64_to_f32_bits
+from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886
+from core.sym_jacobi64 import dsym_rotation
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf
@@ -743,50 +745,18 @@ def _g64(w: DW, at: Int) -> D64:
 
 
 @always_inline
-def _chol64(w: DW, src: Int, l: Int, c: Int) -> Int:
-    """The Cholesky factor of the c x c D64 matrix at src into l (lower, upper zero), columns ascending, every sum
-    ascending; LAPACK's info (0, or the order of the first pivot that is not > 0)."""
-    for j in range(c):  # serial by nature: the columns
-        var d = _g64(w, src + j * c + j)
-        for k in range(j):  # ascending
-            d = dsub(d, dmul(_g64(w, l + j * c + k), _g64(w, l + j * c + k)))
-        if not dgt(d, D64_ZERO):
-            return j + 1
-        var ljj = dsqrt(d)
-        w.unsafe_store(l + j * c + j, ljj)
-        for i in range(j + 1, c):  # the rows below
-            var s = _g64(w, src + i * c + j)
-            for k in range(j):  # ascending
-                s = dsub(s, dmul(_g64(w, l + i * c + k), _g64(w, l + j * c + k)))
-            w.unsafe_store(l + i * c + j, ddiv(s, ljj))
-        for i in range(j):  # the upper triangle zeroed
-            w.unsafe_store(l + i * c + j, D64_ZERO)
-    return 0
-
-
-@always_inline
 def _lower_solve64(w: DW, l: Int, src: Int, s_rs: Int, s_cs: Int, dst: Int, c: Int):
     """dst (c x c) = L^-1 B, B read at src with row / column strides (a transpose is a stride): forward substitution
-    per column, sums ascending."""
+    per column (cholesky/chol_cell.mojo `chol_forward_d64`)."""
     for col in range(c):  # the right-hand sides
-        for i in range(c):  # forward
-            var s = _g64(w, src + i * s_rs + col * s_cs)
-            for k in range(i):  # ascending
-                s = dsub(s, dmul(_g64(w, l + i * c + k), _g64(w, dst + k * c + col)))
-            w.unsafe_store(dst + i * c + col, ddiv(s, _g64(w, l + i * c + i)))
+        chol_forward_d64(w, l, c, w, src + col * s_cs, s_rs, dst + col, c)
 
 
 @always_inline
 def _upper_solve64(w: DW, l: Int, b: Int, c: Int):
-    """b (c x c, in place) = L^-T b: backward substitution per column, sums over k > i descending from i + 1."""
+    """b (c x c, in place) = L^-T b: backward substitution per column (cholesky/chol_cell.mojo `chol_backward_d64`)."""
     for col in range(c):  # the right-hand sides
-        var i = c - 1
-        while i >= 0:  # backward
-            var s = _g64(w, b + i * c + col)
-            for k in range(i + 1, c):  # ascending
-                s = dsub(s, dmul(_g64(w, l + k * c + i), _g64(w, b + k * c + col)))
-            w.unsafe_store(b + i * c + col, ddiv(s, _g64(w, l + i * c + i)))
-            i -= 1
+        chol_backward_d64(w, l, c, w, b + col, c, b + col, c)
 
 
 @always_inline
@@ -798,8 +768,6 @@ def _jacobi64(w: DW, s: Int, v: Int, c: Int) -> Bool:
     for i in range(c):  # V = I
         for j in range(c):  # the row
             w.unsafe_store(v + i * c + j, D64_ONE if i == j else D64_ZERO)
-    var one = D64_ONE
-    var two = D64_TWO
     var tiny = CSP_GED64_EPS_SQ
     for _ in range(CSP_GED64_SWEEPS):  # serial by nature: the sweeps
         var off = False
@@ -811,12 +779,9 @@ def _jacobi64(w: DW, s: Int, v: Int, c: Int) -> Bool:
                 if not dgt(dmul(apq, apq), dmul(tiny, dabs(dmul(app, aqq)))):
                     continue
                 off = True
-                var theta = ddiv(dsub(aqq, app), dmul(two, apq))
-                var t = ddiv(one, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), one))))
-                if dlt(theta, D64_ZERO):
-                    t = dneg(t)
-                var cs = ddiv(one, dsqrt(dadd(dmul(t, t), one)))
-                var sn = dmul(t, cs)
+                var turn = dsym_rotation(app, aqq, apq)
+                var cs = turn[0]
+                var sn = turn[1]
                 for k in range(c):  # the columns p and q of S rotated
                     var skp = _g64(w, s + k * c + p)
                     var skq = _g64(w, s + k * c + q)
@@ -884,7 +849,7 @@ def csp_ged64_serial(g: DW, codes: CspCodes, w: DW, f: FP, n: Int, c: Int, t: In
                 w.unsafe_store(dst + q, ddiv(_g64(w, dst + q), tr))
     for q in range(cc):  # B = C_0 + C_1
         w.unsafe_store(b + q, dadd(_g64(w, a + q), _g64(w, tm + q)))
-    var info = _chol64(w, b, l, c)
+    var info = chol_factor_d64(w, b, l, c)
     if info != 0:
         return info
     # S = L^-1 A L^-T: X = L^-1 A into T, S = L^-1 X' (A symmetric), then symmetrized
@@ -942,7 +907,7 @@ def csp_ged64_serial(g: DW, codes: CspCodes, w: DW, f: FP, n: Int, c: Int, t: In
             var m = dmul(D64_HALF, dadd(_g64(w, s + i * c + j), _g64(w, s + j * c + i)))
             w.unsafe_store(s + i * c + j, m)
             w.unsafe_store(s + j * c + i, m)
-    if _chol64(w, s, l, c) != 0:
+    if chol_factor_d64(w, s, l, c) != 0:
         return CSP_GED64_NO_GRAM
     _lower_solve64(w, l, tm, 1, c, a, c)  # L^-1 T'
     _upper_solve64(w, l, a, c)            # L^-T (L^-1 T')

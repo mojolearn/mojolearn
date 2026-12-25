@@ -34,11 +34,9 @@ rab5-proba64, istella): log loss better on all six (gaussian-nb 3.574 ->
 complement-nb 3.767 -> 3.165, qda 3.609 -> 3.478, nearest-centroid 4.299 ->
 4.118), accuracy identical, time within +-5% (-0.2% to +5.3%). KEEP.
 """
-from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_prep.common import FP, IP, p, ld
-from x_prep.prims import add, sub, div, expf
-from checks.f64_words import widen_bits, one_minus_bits, put64
+from x_prep.common import FP, IP, p
+from core.softmax64_line import softmax64_line
 
 #: The switch the binding's `x_prep_proba64` export reports (Python's probe).
 # TOMBSTONE: MOJOLEARN_PROBA64_QOLD (old path, EXP:1284 QUALITY-FIX KEPT FAST default) deleted 2026-11-15 by lane/expdel2-10-cluster; code recoverable at e349f843b5.
@@ -48,33 +46,7 @@ comptime PROBA64 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST
 
 def q64_softmax_unit(t: Int, f: FP, q: IP):
     """q = [S, n, K, OUT64]; t = row. OUT64 + 2 * (t * K + k) holds class k's
-    probability as float64 words. A row whose maximum is -inf is uniform."""
+    probability as float64 words. A row whose maximum is -inf is uniform.
+    core/softmax64_line.mojo, the one body."""
     var K = p(q, 2)
-    var S = p(q, 0) + t * K
-    var o = p(q, 3) + 2 * t * K
-    var m = ld(f, S)
-    var km = 0
-    for k in range(1, K):
-        var v = ld(f, S + k)
-        if v > m:
-            m = v
-            km = k
-    var neg_inf = bitcast[DType.float32](UInt32(0xFF800000))
-    if m == neg_inf:
-        var u = widen_bits(div(Float32(1), Float32(K)))
-        for k in range(K):
-            put64(f, o + 2 * k, u)
-        return
-    var tail = Float32(0)
-    for k in range(K):
-        if k != km:
-            tail = add(tail, expf(sub(ld(f, S + k), m)))
-    var den = add(Float32(1), tail)
-    for k in range(K):
-        if k != km:
-            put64(f, o + 2 * k, widen_bits(div(expf(sub(ld(f, S + k), m)), den)))
-    var c = div(tail, den)
-    if c <= Float32(0.5):
-        put64(f, o + 2 * km, one_minus_bits(c))
-    else:
-        put64(f, o + 2 * km, widen_bits(div(Float32(1), den)))
+    softmax64_line(f, p(q, 0) + t * K, f, p(q, 3) + 2 * t * K, K)

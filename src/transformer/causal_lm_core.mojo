@@ -76,6 +76,7 @@ from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes
+from core.member_dtypes import member_dtype_npy
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: the shared device words
 from core.device_route import DEVICE_GPU_ABSENT_TEXT
@@ -3035,17 +3036,8 @@ def causal_stream_resume(m: CausalCoreModel, var fields: List[CausalNamedArray],
 
 
 def _typestr(dtype: Int) -> String:
-    """The Array typestr of a MEMBER dtype code (str(Array.dtype))."""
-    var code = dtype & MEMBER_DTYPE_MASK
-    if code == MEMBER_F32:
-        return String("<f4")
-    if code == MEMBER_I64:
-        return String("<i8")
-    if code == MEMBER_I32:
-        return String("<i4")
-    if code == MEMBER_U8:
-        return String("<u1")
-    return String("<f8")
+    """The Array typestr of a MEMBER dtype code (str(Array.dtype); its uint8 is "<u1", which the checkpoint's hash holds)."""
+    return String("<u1") if (dtype & MEMBER_DTYPE_MASK) == MEMBER_U8 else member_dtype_npy(dtype)
 
 
 def _fields_hash_input(f: _CkFields, schema: String, policy: String, model: String) raises -> CausalCheckpointHashInput:

@@ -48,12 +48,12 @@ FOCEI ones at the conditional modes (nlme/fit.mojo nlme_fit_on's tail).
 from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
-from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
+from cholesky.chol_cell import chol_inverse64, chol_solve64  # lane w886: the one small float64 Cholesky
 from nlme.arith import ml, dv
 from nlme.layout import MQ, MC, OUT_LO, COVMAT_SANDWICH, ERROR_ADDITIVE, ERROR_PROPORTIONAL
 from nlme.driver import (
     NlmeObjective, NlmeBackend, NlmeOptions, NlmeFitResult, NlmeShape, nlme_optimize, nlme_reported, nlme_omega,
-    nlme_shrinkage, _phi32, _chol64, _chol64_inverse, _finite64, nlme_sum_ofv,
+    nlme_shrinkage, _phi32, _chol64, _finite64, nlme_sum_ofv,
     nlme_correlation, nlme_shrinkage_forms, nlme_optimize_on,
 )
 from nlme.bounds import NlmeFree
@@ -209,26 +209,6 @@ def _target(cls: SaemClasses, sa: List[Float64], u: Int, b: Int) -> Float64:
     return sa[SA_XW + c * MQ + b]
 
 
-def _chol_solve64(l: List[Float64], n: Int, b: List[Float64]) -> List[Float64]:
-    """(L L') x = b in float64: each step and pivot is the substitution cell's float64 form
-    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`: t - l * x in one rounding, then t / d; lane w530-t6: was
-    `s - _m(l, y)`, the product rounded first: bits change)."""
-    var y = List[Float64](length=n, fill=Float64(0.0))
-    for i in range(n):  # driver-loop: over the unknowns
-        var s = b[i]
-        for k in range(i):  # driver-loop: over the unknowns
-            s = trsm_term64(l[i * n + k], y[k], s)
-        y[i] = trsm_pivot64(s, l[i * n + i])
-    var x = List[Float64](length=n, fill=Float64(0.0))
-    for ii in range(n):  # driver-loop: over the unknowns
-        var i = n - 1 - ii
-        var s = y[i]
-        for k in range(i + 1, n):  # driver-loop: over the unknowns
-            s = trsm_term64(l[k * n + i], x[k], s)
-        x[i] = trsm_pivot64(s, l[i * n + i])
-    return x^
-
-
 def _set_omega(sh: NlmeShape, om: List[Float64], mut phi: List[Float64]):
     """OMEGA (q x q) into phi's OMEGA block (nlme/layout.mojo): log sd of a
     diagonal OMEGA, or the Cholesky factor of a full block (log diagonal, then
@@ -265,7 +245,7 @@ def _mstep_closed(sh: NlmeShape, cls: SaemClasses, sa: List[Float64], gram: List
     var lam = om_prev.copy()
     if not _chol64(lam, q):
         raise Error("RuntimeError: SAEM: OMEGA is not positive definite at the M-step")
-    lam = _chol64_inverse(lam, q)
+    lam = chol_inverse64(lam, q)
     var beta = List[Float64](length=nb, fill=Float64(0.0))
     if nb > 0:
         var am = List[Float64](length=nb * nb, fill=Float64(0.0))
@@ -280,7 +260,8 @@ def _mstep_closed(sh: NlmeShape, cls: SaemClasses, sa: List[Float64], gram: List
             rhs[u] = acc
         if not _chol64(am, nb):
             raise Error("RuntimeError: SAEM: the M-step's normal equations are not positive definite")
-        beta = _chol_solve64(am, nb, rhs)
+        chol_solve64(am, nb, nb, rhs)
+        beta = rhs^
         for u in range(nb):  # driver-loop: over the regression unknowns
             phi[cls.u_phi[u]] = beta[u]
     # OMEGA = (1/N) [S_ww - M1 - M1' + M2], M1[a, b] = sum_{u of a} beta_u T(u, b), M2 = sum beta_u beta_v G(u, v)
@@ -337,7 +318,7 @@ def _cov_from_info(sh: NlmeShape, phi: List[Float64], info: List[Float64], mut r
     var a = info.copy()
     if not _chol64(a, p):
         return False
-    var inv = _chol64_inverse(a, p)
+    var inv = chol_inverse64(a, p)
     var jc = List[Float64](length=p * p, fill=Float64(0.0))
     for i in range(p):  # driver-loop: over the outer parameters
         for j in range(p):  # driver-loop: over the outer parameters

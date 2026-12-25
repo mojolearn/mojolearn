@@ -34,7 +34,7 @@ between calls; the binding may not, and DEVIATION 874 at that entry says
 what that costs.
 """
 
-from std.math import fma
+from core.d64_math import lerp64  # numpy's step between two order statistics (lane w886: was one fused step)
 from std.time import perf_counter_ns
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
@@ -68,7 +68,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 def percentile_linear_host(values: List[Float32], q: Float64) -> Float64:
     """`np.percentile(values, q)` with the default `linear` method:
-    sorted, `index = q/100 * (n-1)`, `lo + (hi - lo) * frac`."""
+    sorted, `index = q/100 * (n-1)`, and numpy's `_lerp` between the two."""
     var s = values.copy()
     # heap-free sort: insertion is O(n^2) but n is the training size at a
     # single host call; a simple shell sort keeps it tolerable.
@@ -95,7 +95,7 @@ def percentile_linear_host(values: List[Float32], q: Float64) -> Float64:
     var frac = index - Float64(lo)
     var a = Float64(s[lo])
     var b = Float64(s[hi])
-    return fma(b - a, frac, a)  # the default build's fused op (lane/pinned-mul-contract-free)
+    return lerp64(a, b, frac)
 
 
 struct IsolationForestEstimator(Movable):

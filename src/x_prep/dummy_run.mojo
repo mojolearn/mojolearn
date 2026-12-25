@@ -12,6 +12,7 @@ rows added in order, so they depend on y alone."""
 from std.math import ceil
 from std.memory import bitcast
 from checks.numerics import identical_mul64
+from core.d64_math import lerp64
 from x_prep.dummy_cells import (
     DM_CELL_CLASS_KEY, DM_CELL_CLASS_LEAF, DM_CELL_CLASS_TOTAL, DM_CELL_DRAW, DM_CELL_MARK_NARROW, DM_CELL_MARK_WIDE,
     DM_CELL_MEAN_LEAF, DM_CELL_MEAN_TOTAL, DM_CELL_PICK, DM_CELL_RANK_KEY, DM_CELL_REPEAT_NARROW, DM_CELL_REPEAT_WIDE,
@@ -161,10 +162,7 @@ def dummy_column_quantiles[C: DmColumn](y: Int, rows: Int, outputs: Int, weights
             found.append(a)
             continue
         var b = Float64(dm_of_rank_word(words[2 * j + 1]))
-        if gamma >= 0.5:
-            found.append(b - identical_mul64(b - a, 1.0 - gamma))
-        else:
-            found.append(a + identical_mul64(b - a, gamma))
+        found.append(lerp64(a, b, gamma))
     ran = c.finish()
     return found^
 

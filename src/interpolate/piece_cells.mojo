@@ -15,6 +15,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt,
     disnan, dle, dlt, dmax, dmul, dneg, dsub, dto_int,
 )
+from core.d64_math import choose_exact
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import (
@@ -696,11 +697,8 @@ def ic_roots(i: Int, a: InterpArgs, w: StPtr):
 
 @always_inline
 def _choose(n: Int, k: Int) -> D64:
-    """n over k, exact for n < PIECE_WIDE."""
-    var c = 1
-    for j in range(min(k, n - k)):
-        c = c * (n - j) // (j + 1)
-    return dfrom_int(c)
+    """n over k, exact for n < PIECE_WIDE (core/d64_math.mojo `choose_exact`)."""
+    return dfrom_int(choose_exact(n, k))
 
 
 @always_inline

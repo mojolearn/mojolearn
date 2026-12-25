@@ -1,12 +1,8 @@
 diff --git a/survx/aj.mojo b/survx/aj.mojo
 --- a/survx/aj.mojo
 +++ b/survx/aj.mojo
-@@ -229,7 +229,7 @@
-             var rest = dsub(at, d)
-             if dgt(at, D64_ZERO):
-                 if dgt(rest, D64_ZERO):
--                    ltp[s] = dsub(dlog(rest), dlog(at))
-+                    ltp[s] = dsub(dlog(rest), dlog(dadd(at, D64_ONE)))  # SABOTAGE (coverage-survx-aj-km-curve)
-                     acc = dadd(acc, ltp[s])
-                 elif deq(rest, D64_ZERO) and Int(first_dead[c]) == s_count:
-                     first_dead[c] = Int32(s)
+@@ -232,3 +232,3 @@
+             var emptied = False
+-            ltp[s] = km_log_term(at, d, emptied)
++            ltp[s] = km_log_term(dadd(at, D64_ONE), dadd(d, D64_ONE), emptied)  # SABOTAGE (coverage-survx-aj-km-curve): the risk set and the deaths each one too many
+             acc = dadd(acc, ltp[s])

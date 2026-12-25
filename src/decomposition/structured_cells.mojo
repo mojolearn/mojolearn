@@ -27,6 +27,7 @@ from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmul, dneg, dsqrt, dsub, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64  # lane w886: the one step of a float64 factor or substitution
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.soft_f64 import sf64_from_i64
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -878,7 +879,7 @@ def _band_lu[PHASE: Int, FULL: Bool = False](t: Int, j: Int, w: StPtr, st: I32Pt
             return
         for k in range(j + 1, Int(st.unsafe_load(ST_LAST)) + 1):
             var at = _lu_at[FULL](kv, n, j + i, k)
-            w.unsafe_store(at, dsub(w.unsafe_load(at), dmul(f, w.unsafe_load(_lu_at[FULL](kv, n, j, k)))))
+            w.unsafe_store(at, trsm_term_d64(f, w.unsafe_load(_lu_at[FULL](kv, n, j, k)), w.unsafe_load(at)))
 
 
 @always_inline
@@ -896,14 +897,14 @@ def _lu_solve[PHASE: Int, FULL: Bool = False](t: Int, s: Int, w: StPtr, x: StPtr
                 x.unsafe_store(p, held)
         else:
             var i = t + 1
-            x.unsafe_store(s + i, dsub(x.unsafe_load(s + i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, s + i, s)), own)))
+            x.unsafe_store(s + i, trsm_term_d64(w.unsafe_load(_lu_at[FULL](kv, n, s + i, s)), own, x.unsafe_load(s + i)))
         return
     var j = 2 * n - 1 - s
     comptime if PHASE == 0:
         x.unsafe_store(j, ddiv(x.unsafe_load(j), w.unsafe_load(_lu_at[FULL](kv, n, j, j))))
     else:
         var i = j - 1 - t
-        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own)))
+        x.unsafe_store(i, trsm_term_d64(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own, x.unsafe_load(i)))
 
 
 @always_inline
@@ -926,7 +927,7 @@ def _band_cholesky[PHASE: Int](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, u: 
         var f = w.unsafe_load(_low(n, u, lower, k, j))
         for i in range(k, end + 1):
             var at = _low(n, u, lower, i, k)
-            w.unsafe_store(at, dsub(w.unsafe_load(at), dmul(w.unsafe_load(_low(n, u, lower, i, j)), f)))
+            w.unsafe_store(at, trsm_term_d64(w.unsafe_load(_low(n, u, lower, i, j)), f, w.unsafe_load(at)))
 
 
 @always_inline
@@ -938,10 +939,10 @@ def _cholesky_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, n: Int, u: I
     else:
         if s < n:
             var i = j + 1 + t
-            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, i, j)), own)))
+            x.unsafe_store(i, trsm_term_d64(w.unsafe_load(_low(n, u, lower, i, j)), own, x.unsafe_load(i)))
         else:
             var i = j - 1 - t
-            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, j, i)), own)))
+            x.unsafe_store(i, trsm_term_d64(w.unsafe_load(_low(n, u, lower, j, i)), own, x.unsafe_load(i)))
 
 
 @always_inline

@@ -57,8 +57,7 @@ and the pairwise oracle is not implemented. It is in `gbdt/NOT_IMPLEMENTED.tsv`.
 # =========================================================================
 """
 
-from std.math import fma, sqrt
-from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
+from cholesky.chol_cell import chol_factor64, chol_solve64
 
 
 #: a regularizer of 2^-40 or less (its double's bits), below what a float32 Hessian sum of any leaf can hold
@@ -117,50 +116,15 @@ def solve_linear_system_cholesky(
 
     var m = n if order < 0 else order
 
-    # Every `x -= a * b` below is written as ONE fma, the fusion the default
-    # (contract=fast) build formed on every backend, so the bits do not
-    # depend on the contraction mode (lane/explicit-fma-contract-proof).
-    # ---- dpotrf: the Cholesky factorization, lower triangle -------------
-    # `A = L L^T`, computed in place. Theirs asks for 'U' storage on a
-    # COLUMN-major array, which for a symmetric matrix is the same
-    # factorization as 'L' on a ROW-major one; the triangle that gets
-    # written is the one that gets read back, and the solve below reads
-    # what this writes.
-    for j in range(m):
-        var s = matrix[j * n + j]
-        for k in range(j):
-            var ljk = matrix[j * n + k]
-            s = fma(-ljk, ljk, s)
-        if s <= 0.0:
-            # the leading minor of order j+1 is not positive definite:
-            # `info = j + 1`, and `target` is left as it was
-            return j + 1
-        var ljj = sqrt(s)
-        matrix[j * n + j] = ljj
-        for i in range(j + 1, m):
-            var t = matrix[i * n + j]
-            for k in range(j):
-                t = fma(-matrix[i * n + k], matrix[j * n + k], t)
-            matrix[i * n + j] = t / ljj
-
-    # ---- dpotrs: forward substitution, then back substitution -----------
-    # Each step and pivot is the one substitution cell's float64 form (cholesky/trsm_cell.mojo `trsm_term64` /
-    # `trsm_pivot64`: one fused multiply-add, then the division; lane w530-t6: the words this loop wrote, `fma(-l, y,
-    # t)` and `t / d`, now from the cell; the device twin, gbdt/methods/leaves_estimation/device_walker.mojo, calls
-    # the cell's integer-arithmetic form, sf64, the instructions it always ran on every vendor; the same words)
-    # solve `L y = b`
-    for i in range(m):
-        var t = target[i]
-        for k in range(i):
-            t = trsm_term64(matrix[i * n + k], target[k], t)
-        target[i] = trsm_pivot64(t, matrix[i * n + i])
-    # solve `L^T x = y`
-    for ii in range(m):
-        var i = m - 1 - ii
-        var t = target[i]
-        for k in range(i + 1, m):
-            t = trsm_term64(matrix[k * n + i], target[k], t)
-        target[i] = trsm_pivot64(t, matrix[i * n + i])
+    # dpotrf then dpotrs: the one small float64 Cholesky (cholesky/chol_cell.mojo, lane w886; the words this function's own
+    # loops wrote: every step one fused multiply-add, then the division). Theirs asks for 'U' storage on a COLUMN-major
+    # array, which for a symmetric matrix is the same factorization as 'L' on a ROW-major one. A pivot not above 0 is
+    # `info` = its order, and `target` is left as it was. The device twin (gbdt/methods/leaves_estimation/
+    # device_walker.mojo) runs the same steps in the substitution cell's integer-arithmetic form: the same words.
+    var info = chol_factor64(matrix, m, n)
+    if info != 0:
+        return info
+    chol_solve64(matrix, m, n, target)
     for i in range(m, n):  # small-loop(the components `order` leaves out: at most one)
         target[i] = 0.0
 

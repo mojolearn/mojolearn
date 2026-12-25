@@ -21,6 +21,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_NAN, dadd, dsub, dmul, ddiv, dsqrt, dexp, dneg, dlt, dgt, dge,
     dcanon, dfrom_int, disnan,
 )
+from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886: the one small Cholesky
+from core.special_d64 import sd_expit_core
 
 comptime WP = MutPointer[UInt64, MutAnyOrigin]
 comptime SP = MutPointer[Int64, MutAnyOrigin]
@@ -82,7 +84,7 @@ def mmw_mean(family: Int, eta: D64) -> D64:
             e = MMW_ETA_CAP
         if dlt(e, dneg(MMW_ETA_CAP)):
             e = dneg(MMW_ETA_CAP)
-        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(e))))
+        return sd_expit_core(e)
     if family == MMW_FAMILY_POISSON:
         var e = eta
         if dgt(e, MMW_POISSON_ETA_CAP):
@@ -283,42 +285,21 @@ def mmw_tree_fold_host(parts: WP, leaves: Int, width: Int):
 
 @always_inline
 def mmw_chol(a: WP, at: Int, n: Int) -> Bool:
-    """mm_chol: the lower Cholesky factor in place; False when a pivot is not > 0 (PINNED, on the pivot word)."""
-    for j in range(n):  # small-loop(columns of the factor)
-        var s = a[at + j * n + j]
-        for k in range(j):  # small-loop
-            s = dsub(s, dmul(a[at + j * n + k], a[at + j * n + k]))
-        if not dgt(s, D64_ZERO):
-            return False
-        var root = dsqrt(s)
-        a[at + j * n + j] = root
-        for i in range(j + 1, n):  # small-loop
-            var v = a[at + i * n + j]
-            for k in range(j):  # small-loop
-                v = dsub(v, dmul(a[at + i * n + k], a[at + j * n + k]))
-            a[at + i * n + j] = ddiv(v, root)
-        for i in range(j):  # small-loop(the upper triangle of column j)
-            a[at + i * n + j] = D64_ZERO
-    return True
+    """The lower Cholesky factor in place (cholesky/chol_cell.mojo `chol_factor_d64`: the upper triangle is zeroed); False
+    when a pivot is not > 0 (PINNED, on the pivot word)."""
+    return chol_factor_d64(a, at, at, n) == 0
 
 
 @always_inline
 def mmw_lsolve(l: WP, lat: Int, n: Int, b: WP, bat: Int):
-    for i in range(n):  # small-loop
-        var v = b[bat + i]
-        for k in range(i):  # small-loop
-            v = dsub(v, dmul(l[lat + i * n + k], b[bat + k]))
-        b[bat + i] = ddiv(v, l[lat + i * n + i])
+    """b <- L^-1 b."""
+    chol_forward_d64(l, lat, n, b, bat, 1, bat, 1)
 
 
 @always_inline
 def mmw_ltsolve(l: WP, lat: Int, n: Int, b: WP, bat: Int):
-    for ii in range(n):  # small-loop
-        var i = n - 1 - ii
-        var v = b[bat + i]
-        for k in range(i + 1, n):  # small-loop
-            v = dsub(v, dmul(l[lat + k * n + i], b[bat + k]))
-        b[bat + i] = ddiv(v, l[lat + i * n + i])
+    """b <- L^-T b."""
+    chol_backward_d64(l, lat, n, b, bat, 1, bat, 1)
 
 
 # ---------------------------------------------------------------- the per-iteration steps (one thread)

@@ -26,7 +26,7 @@ from core.d64_words import (
 )
 from core.d64_math import D64_PI, drgamma1p, dsinpi
 from core.special_d64 import sd_gammaln, sd_gammaln_pub, sd_lgamma1p, sd_log1p_core, _sd_is_integer, _sd_is_inf
-from core.tails_d64 import d_log_gamma_ratio
+from core.tails_d64 import d_log_beta, d_log_gamma_ratio
 
 #: Gamma overflows float64 above this (171.6243769563027)
 comptime _GAMMA_MAX = bitcast[DType.uint64](Float64(171.6243769563027))
@@ -175,13 +175,6 @@ def sx_gammasgn(x: D64) -> D64:
 # ---------------------------------------------------------------- beta
 
 
-def _log_beta_pos(a: D64, b: D64) -> D64:
-    """log B(a, b) for finite a, b > 0: log Gamma(b) - log(Gamma(a + b) / Gamma(a)), a the larger."""
-    var hi = dmax(a, b)
-    var lo = dmin(a, b)
-    return dsub(sd_gammaln(lo), d_log_gamma_ratio(hi, lo))
-
-
 @always_inline
 def _beta_is_direct(a: D64, b: D64) -> Bool:
     return dle(dabs(a), _DIRECT_MAX) and dle(dabs(b), _DIRECT_MAX) and dle(dabs(dadd(a, b)), _DIRECT_MAX)
@@ -215,7 +208,7 @@ def _beta_value(a: D64, b: D64, logarithm: Bool) -> D64:
         return dlog(dabs(direct)) if logarithm else direct
     var value: D64
     if dgt(a, D64_ZERO) and dgt(b, D64_ZERO):
-        value = _log_beta_pos(a, b)
+        value = d_log_beta(a, b)
         return value if logarithm else dexp(value)
     var c = dadd(a, b)
     if _is_pole(c):

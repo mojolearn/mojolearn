@@ -300,3 +300,50 @@ def dbessel_i0(x: D64) -> D64:
         if dle(term, dmul(total, _I0_STOP)):
             break
     return total
+
+
+@always_inline
+def dlerp(a: D64, b: D64, t: D64) -> D64:
+    """numpy's `_lerp(a, b, t)` (numpy/lib/_function_base_impl.py): a + (b - a) t below the middle, b - (b - a) (1 - t) from it:
+    the step between two order statistics of numpy.percentile's 'linear'. The one float64 body (lane w886: five stood in
+    the outlier detectors, the graph pruning, the dummy regressor and the MCMC diagnostics, the isolation forest's not
+    numpy's); the float32 one is x_prep/prims.mojo `quantile_lerp`."""
+    var step = dsub(b, a)
+    if dge(t, D64_HALF):
+        return dsub(b, dmul(step, dsub(D64_ONE, t)))
+    return dadd(a, dmul(step, t))
+
+
+@always_inline
+def lerp64(a: Float64, b: Float64, t: Float64) -> Float64:
+    """`dlerp` on Float64 values (bitcasts: free)."""
+    return dv(dlerp(dw(a), dw(b), dw(t)))
+
+
+def choose_exact(n: Int, k: Int) -> Int:
+    """C(n, k) in whole numbers for 0 <= k <= n (the caller's); exact while C(n, k) n < 2^63: every partial product is a binomial
+    coefficient times an integer, so each quotient is whole. The one body of the small coefficients of a table or a
+    schedule (lane w886: the Bernstein pieces, the wavelet filters and Kernel SHAP's schedule held one each); `special.comb` and
+    `special.binom` are core/special_gamma_d64.mojo's, of any size and of real arguments."""
+    var c = 1
+    for j in range(min(k, n - k)):  # small-loop(the factors)
+        c = c * (n - j) // (j + 1)
+    return c
+
+
+@always_inline
+def dfactorial(n: Int) -> D64:
+    """n! as the double of the running product, exact through 18! (lane w886: the exact null of Kendall's tau and the radial
+    basis derivatives held one each)."""
+    var product = D64_ONE
+    for i in range(2, n + 1):  # small-loop(the factors)
+        product = dmul(product, dfrom_int(i))
+    return product
+
+
+@always_inline
+def dtau_b(more: Int, x_pairs: Int, y_pairs: Int) -> D64:
+    """Kendall's tau-b: the concordant pairs less the discordant ones over the root of the pairs untied in x times those untied
+    in y, both above 0; two divisions, as SciPy's kendalltau writes it, whose body this is (x_prep/stats_measures.mojo; the copulas'
+    fit takes it under MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY)."""
+    return ddiv(ddiv(dfrom_int(more), dsqrt(dfrom_int(x_pairs))), dsqrt(dfrom_int(y_pairs)))

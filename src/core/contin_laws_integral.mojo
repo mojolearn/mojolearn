@@ -45,7 +45,7 @@ No allocation, no launch, no state: bodies that inline into the host loop and ev
 from std.memory import bitcast
 from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
-    _asinh, _cauchy_low, _log1mexp, _log1p_square, _log_add, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
+    _asinh, _cauchy_low, _log1p_square, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -53,7 +53,7 @@ from core.d64_words import (
     dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
 from core.special_bessel_d64 import _hypotenuse
-from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
+from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_logaddexp, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
 from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
@@ -190,7 +190,7 @@ def _range_term[TERM: Int](u: D64, k: D64, w: D64) -> D64:
         var lost = dmul(order, rest) if dgt(share, dneg(_LN2)) else dmul(order, sd_log1p(dneg(dexp(share))))
         if not dlt(lost, D64_ZERO):
             return D64_NEG_INF
-        return dadd(dadd(head, dmul(order, whole)), _log1mexp(dneg(lost)))
+        return dadd(dadd(head, dmul(order, whole)), sd_log1mexp(dneg(lost)))
 
 
 def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
@@ -2017,7 +2017,7 @@ def pareto_lognorm_log_tail(lx: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool
     var share = ddiv(a if upper else b, both)
     var head = d_log_ndtr(dneg(z) if upper else z)
     var kept = dadd(head, sd_log1p(dneg(dmul(share, dexp(dmin(D64_ZERO, dsub(lost, head)))))))
-    return dmin(D64_ZERO, _log_add(kept, dadd(more, dlog(ddiv(b if upper else a, both)))))
+    return dmin(D64_ZERO, sd_logaddexp(kept, dadd(more, dlog(ddiv(b if upper else a, both)))))
 
 
 @always_inline
@@ -2029,7 +2029,7 @@ def _pareto_lognorm_head(a: D64, b: D64) -> D64:
 def pareto_lognorm_log_density(lx: D64, u: D64, s: D64, a: D64, b: D64) -> D64:
     """The log density of log X at lx."""
     var m = _mills_terms(ddiv(dsub(lx, u), s), s, a, b)
-    return dadd(_pareto_lognorm_head(a, b), _log_add(m[0], m[1]))
+    return dadd(_pareto_lognorm_head(a, b), sd_logaddexp(m[0], m[1]))
 
 
 def pareto_lognorm_logpdf(x: D64, u: D64, s: D64, a: D64, b: D64) -> D64:

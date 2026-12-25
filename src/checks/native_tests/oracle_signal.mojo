@@ -38,6 +38,7 @@ from signal.design import (
     BT_BANDPASS, BT_BANDSTOP,
 )
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
+from signal.dft64 import wavelet_central
 from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
 from signal.sig_decide import (
@@ -967,6 +968,7 @@ def _cwt(c: OracleCase) raises -> List[List[Float64]]:
     var scales = _wide(c, 1)
     var period = c.real("PERIOD", 1.0)
     var tables = CwtTables(c.word("KIND", 1), c.word("PRECISION", CWT_PRECISION))  # pywt.cwt's default 12
+    var central = wavelet_central(tables.psi)
     var per = g.total(g.n)
     var job = _Job()
     var xk = job.own32(_f32_words(c, 0))
@@ -984,7 +986,7 @@ def _cwt(c: OracleCase) raises -> List[List[Float64]]:
         job.set(at, 3, job.addr32(taps[si]))
         job.set(at, 12, (m - 2) // 2)
         job.set_f32(at, 18, -sqrt64(scales[si]))
-        freqs.append(tables.central / scales[si] / period)
+        freqs.append(central / scales[si] / period)
     job.run()
     var out = List[List[Float64]]()
     out.append(job.out32(yk, per * len(scales)))

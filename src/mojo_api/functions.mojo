@@ -49,7 +49,7 @@ from mojo_api.capi_extern import (
 )
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word, DLPackTensor, dtype_bytes
 from mojo_api.capi_pack import (
-    c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
+    c_named, c_text, text_of, capi_check, CArrays, result_has, result_size, result_f64, result_i64, result_text_bytes,
     result_names, notices_into, result_free, TextBuffer, result_key_name,
 )
 from mojo_api.member import mojo_api_error, PackedTexts, text_labels, text_values, named_text, TEXT_WORD
@@ -744,28 +744,19 @@ def _meta_kept(mut meta: _FunctionMeta, word: MutPointer[Int64, MutUntrackedOrig
 
 
 struct _ArrayWords(Movable):
-    """The call's arrays as the entry reads them (capi/mojolearn_core.h "THE FUNCTIONS": key, data, rank, shape, dtype):
-    addresses into the caller's FunctionArrays (no copy), one extents buffer sized once. Only the addresses are read
-    here; the borrow that lets the core write through them is the caller's (audit w682d: `function_call_in_place` holds
-    the list `mut`, `function_call` immutably for a function that writes none)."""
+    """The call's arrays as the entry reads them (capi/mojolearn_core.h "THE FUNCTIONS": key, data, rank, shape, dtype), laid
+    out by the one packer (capi_pack `CArrays`): addresses into the caller's FunctionArrays (no copy). Only the
+    addresses are read here; the borrow that lets the core write through them is the caller's (audit w682d:
+    `function_call_in_place` holds the list `mut`, `function_call` immutably for a function that writes none)."""
 
-    var ptrs: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var extents: List[Int64]
+    var block: CArrays
     # lane w791: the descriptors of the call's sparse arrays, each held with its array's parts (none: no words)
     var sparse: List[SparseInput]
 
-    def __init__(out self, arrays: List[FunctionArray]):
+    def __init__(out self, arrays: List[FunctionArray], array_keys: List[String]):
         self.sparse = List[SparseInput]()
         var n = len(arrays)
-        self.ptrs = List[Int](capacity=n)
-        self.ranks = List[Int64](capacity=n)
-        self.shapes = List[Int](capacity=n)
-        self.dtypes = List[Int64](capacity=n)
-        self.extents = List[Int64](length=max(8 * n, 1), fill=Int64(0))
-        var base = Int(self.extents.unsafe_ptr())
+        self.block = CArrays(places=n, array_keys=array_keys)
         for i in range(n):  # small-loop(the call's arrays)
             ref a = arrays[i]
             # an EMPTY given array (an extent 0: image.resize's (0, 4) image) never goes as NULL data, which the C header
@@ -781,22 +772,20 @@ struct _ArrayWords(Movable):
                 address = self.sparse[len(self.sparse) - 1].matrix().data
             else:
                 address = a.address()
-            self.ptrs.append(address if address != 0 else base)
-            self.dtypes.append(Int64(a.dtype))
-            self.shapes.append(base + 64 * i)
+            var rank = 2
             if a.rank0:
-                self.ranks.append(0)  # (no extents read)
+                rank = 0  # (no extents read)
             elif len(a.shape) > 0:
-                self.ranks.append(Int64(len(a.shape)))
-                for axis in range(len(a.shape)):  # small-loop(the array's axes: at most 8)
-                    self.extents[8 * i + axis] = a.shape[axis]
-            elif a.cols == 0 and a.dtype != MEMBER_LAYOUT_SPARSE:
-                self.ranks.append(1)
-                self.extents[8 * i] = Int64(a.rows)
+                rank = len(a.shape)
+                for axis in range(rank):  # small-loop(the array's axes: at most 8)
+                    self.block.put_extent(i, axis, a.shape[axis])
             else:
-                self.ranks.append(2)
-                self.extents[8 * i] = Int64(a.rows)
-                self.extents[8 * i + 1] = Int64(a.cols)
+                self.block.put_extent(i, 0, Int64(a.rows))
+                if a.cols == 0 and a.dtype != MEMBER_LAYOUT_SPARSE:
+                    rank = 1
+                else:
+                    self.block.put_extent(i, 1, Int64(a.cols))
+            self.block.put(i, address if address != 0 else self.block.extents_at(i), rank, a.dtype)
 
 
 def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String) raises:
@@ -869,8 +858,8 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
     var meta = _function_meta(id)
     if len(meta[].written) > 0:
         _refuse_written(meta[].written, array_keys)
-    var block = _ArrayWords(arrays)
-    var answer = _function_call_block(id, meta, keys, values, array_keys, block, len(arrays), every_field)
+    var block = _ArrayWords(arrays, array_keys)
+    var answer = _function_call_block(id, meta, keys, values, block, len(arrays), every_field)
     _ = len(arrays)  # (read by the call through their addresses, AGENTS.md part 6)
     return answer^
 
@@ -886,14 +875,14 @@ def function_call_in_place(id: Int, keys: List[String], values: List[SchemaValue
     form, as Rust's ArrayMut beside ArrayRef): both run one body, `_function_call_block`. A function that writes
     nothing may be called here too."""
     var meta = _function_meta(id)
-    var block = _ArrayWords(arrays)
-    var answer = _function_call_block(id, meta, keys, values, array_keys, block, len(arrays), every_field)
+    var block = _ArrayWords(arrays, array_keys)
+    var answer = _function_call_block(id, meta, keys, values, block, len(arrays), every_field)
     _ = len(arrays)  # (written by the call through their addresses, AGENTS.md part 6)
     return answer^
 
 
 def _function_call_block(id: Int, meta: ArcPointer[_OutputsMeta], keys: List[String], values: List[SchemaValue],
-                         array_keys: List[String], block: _ArrayWords, n_arrays: Int,
+                         block: _ArrayWords, n_arrays: Int,
                          every_field: Bool) raises -> FunctionOutputs:
     """The one body of `function_call` and `function_call_in_place` (module note): the call over the arrays' words
     `block` (the caller holds the list and its borrow), the outputs read back. Once per call."""
@@ -905,20 +894,17 @@ def _function_call_block(id: Int, meta: ArcPointer[_OutputsMeta], keys: List[Str
             n_scalars += 1
     var scalars = List[Float64](length=max(n_scalars, 1), fill=0.0)
     var c = c_named(keys, values)
-    var key_words = CKeys(array_keys)
     var result = Array[Int64, 1](fill=Int64(0))
     capi_check(mojolearn_function_call(
         id, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(),
-        c.handles_at(), n_arrays, key_words.keys_at(), Int(block.ptrs.unsafe_ptr()) if n_arrays > 0 else 0,
-        Int(block.ranks.unsafe_ptr()) if n_arrays > 0 else 0, Int(block.shapes.unsafe_ptr()) if n_arrays > 0 else 0,
-        Int(block.dtypes.unsafe_ptr()) if n_arrays > 0 else 0, 0, 0, 0, 0, 0, Int(scalars.unsafe_ptr()), n_scalars,
+        c.handles_at(), n_arrays, block.block.keys_at(), block.block.ptrs_at(), block.block.ranks_at(),
+        block.block.shapes_at(), block.block.dtypes_at(), 0, 0, 0, 0, 0, Int(scalars.unsafe_ptr()), n_scalars,
         Int(result.unsafe_ptr())))
     # (named again after the call: the entry read them through their addresses, AGENTS.md part 6; the arrays by the
     # two callers, which hold the list)
     _ = len(values)
     _ = c.n
-    _ = len(block.ptrs)
-    _ = key_words.n
+    _ = block.block.n
     var handle = Int(result[0])
     var out = FunctionOutputs()
     var mapped = List[String]()  # the mapping outputs' "<name>." prefixes, read after the visible ones

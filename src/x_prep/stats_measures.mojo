@@ -76,6 +76,7 @@ from core.d64_words import (
     dgt, dneg, dabs, dfrom_int, dfrom_f32, dcanon,
 )
 from core.tails_d64 import d_student_p, d_normal_p, d_fdtrc, d_chdtrc, d_betainc, D_TAIL_LESS, D_TAIL_GREATER
+from core.d64_math import dfactorial, dtau_b
 from core.special_d64 import sd_ndtri
 
 #: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 500 .. 530) and before
@@ -1253,15 +1254,6 @@ def sm_kt_joint_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _factorial(n: Int) -> D64:
-    """n! as the double of the running product (exact through 18!)."""
-    var fct = D64_ONE
-    for i in range(2, n + 1):  # small-loop(the factors of n!)
-        fct = dmul(fct, dfrom_int(i))
-    return fct
-
-
-@always_inline
 def _kendall_p_exact(f: FP, ws: Int, n: Int, c_in: Int, alt: Int) -> D64:
     """SciPy's mstats `_kendall_p_exact(n, c, alternative)`: the exact p-value of c concordant pairs among n untied
     values (Kendall's recursion over the counts of inversions, the left tail, then the alternative's side), in float64
@@ -1280,11 +1272,11 @@ def _kendall_p_exact(f: FP, ws: Int, n: Int, c_in: Int, alt: Int) -> D64:
         prob = D64_ONE
         mass = D64_HALF
     elif c == 0:
-        prob = ddiv(D64_TWO, _factorial(n)) if n < 171 else D64_ZERO
+        prob = ddiv(D64_TWO, dfactorial(n)) if n < 171 else D64_ZERO
         mass = dmul(D64_HALF, prob)
     elif c == 1:
-        prob = ddiv(D64_TWO, _factorial(n - 1)) if n < 172 else D64_ZERO
-        mass = ddiv(dfrom_int(n - 1), _factorial(n))
+        prob = ddiv(D64_TWO, dfactorial(n - 1)) if n < 172 else D64_ZERO
+        mass = ddiv(dfrom_int(n - 1), dfactorial(n))
     elif 4 * c == n * (n - 1) and alt != D_TAIL_LESS and alt != D_TAIL_GREATER:
         prob = D64_ONE
     else:
@@ -1310,7 +1302,7 @@ def _kendall_p_exact(f: FP, ws: Int, n: Int, c_in: Int, alt: Int) -> D64:
             prob = s
             mass = dmul(D64_HALF, _get_d(f, ws + 2 * c))
         else:
-            var fact = _factorial(n)
+            var fact = dfactorial(n)
             prob = ddiv(dmul(D64_TWO, s), fact)
             mass = ddiv(_get_d(f, ws + 2 * c), fact)
     if alt == D_TAIL_LESS or alt == D_TAIL_GREATER:
@@ -1352,7 +1344,7 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
         var dis = st_get64(f, p(q, 2) + 2 * t)
         var cmd = tot - xt - yt + nt - 2 * dis
         if (flags & SM_KT_VARIANT_C) == 0:
-            tau = ddiv(ddiv(dfrom_int(cmd), dsqrt(dfrom_int(tot - xt))), dsqrt(dfrom_int(tot - yt)))
+            tau = dtau_b(cmd, tot - xt, tot - yt)
         else:
             var mc = min(st_get64(f, at + 20), st_get64(f, at + 22))
             var den = ddiv(dmul(dfrom_int(size * size), dfrom_int(mc - 1)), dfrom_int(mc))

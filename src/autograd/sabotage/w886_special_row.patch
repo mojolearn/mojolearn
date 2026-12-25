@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -70,3 +70,3 @@
+ log_expit|x|sigmoid(-x)
+-softplus|x|sigmoid(x)
++softplus|x|sigmoid(-x)
+ log1p|x|1/(1+x)

@@ -46,7 +46,8 @@ subjects). The default tol 1e-6 is ten times that floor.
 from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
-from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w612: the one substitution cell (float64)
+from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
+from core.sym_jacobi64 import sym_jacobi64
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
 from nlme.arith import is_over32
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
@@ -419,45 +420,14 @@ def nlme_optimize_on[B: NlmeObjective, MAPPED: Bool](mut be: B, fr: NlmeFree, ph
 
 
 def _chol64(mut a: List[Float64], p: Int) -> Bool:
-    for j in range(p):  # driver-loop: over the outer parameters
-        var dd = a[j * p + j]
-        for k in range(j):  # driver-loop: over the outer parameters
-            dd = dd - _m(a[j * p + k], a[j * p + k])
-        if not (dd > Float64(0.0)) or not _finite64(dd):
+    """The lower Cholesky factor in place (cholesky/chol_cell.mojo `chol_factor64`); False when a pivot is not above 0 or not
+    finite."""
+    if chol_factor64(a, p, p) != 0:
+        return False
+    for j in range(p):  # driver-loop: over the outer parameters (an infinite pivot leaves its root on the diagonal)
+        if not _finite64(a[j * p + j]):
             return False
-        var l = sqrt(dd)
-        a[j * p + j] = l
-        for i in range(j + 1, p):  # driver-loop: over the outer parameters
-            var s = a[i * p + j]
-            for k in range(j):  # driver-loop: over the outer parameters
-                s = s - _m(a[i * p + k], a[j * p + k])
-            a[i * p + j] = s / l
     return True
-
-
-def _chol64_inverse(l: List[Float64], p: Int) -> List[Float64]:
-    """(L L')^-1 column by column in float64: each step and pivot is the substitution cell's float64 form
-    (cholesky/trsm_cell.mojo `trsm_term64` / `trsm_pivot64`), as SAEM's `_chol_solve64` (lane w612: lane w530-t6
-    converted that solve and left this copy, a rounded product then a subtraction; bits change, every column
-    together)."""
-    var inv = List[Float64](length=p * p, fill=Float64(0.0))
-    var y = List[Float64](length=p, fill=Float64(0.0))
-    var x = List[Float64](length=p, fill=Float64(0.0))
-    for c in range(p):  # driver-loop: over the outer parameters
-        for i in range(p):  # driver-loop: over the outer parameters
-            var s = Float64(1.0) if i == c else Float64(0.0)
-            for k in range(i):  # driver-loop: over the outer parameters
-                s = trsm_term64(l[i * p + k], y[k], s)
-            y[i] = trsm_pivot64(s, l[i * p + i])
-        for ii in range(p):  # driver-loop: over the outer parameters
-            var i = p - 1 - ii
-            var s = y[i]
-            for k in range(i + 1, p):  # driver-loop: over the outer parameters
-                s = trsm_term64(l[k * p + i], x[k], s)
-            x[i] = trsm_pivot64(s, l[i * p + i])
-        for r in range(p):  # driver-loop: over the outer parameters
-            inv[r * p + c] = x[r]
-    return inv^
 
 
 @fieldwise_init
@@ -646,34 +616,8 @@ def nlme_sym_eigenvalues(a_in: List[Float64], n: Int) -> List[Float64]:
     var total = Float64(0.0)
     for i in range(n * n):  # driver-loop: over the matrix's entries (n <= 30)
         total = total + _m(a[i], a[i])
-    for _ in range(100):  # driver-loop: over Jacobi sweeps
-        var off = Float64(0.0)
-        for i in range(n):  # driver-loop: over rows
-            for j in range(i + 1, n):  # driver-loop: over columns
-                off = off + _m(a[i * n + j], a[i * n + j])
-        if off <= _m(Float64(1e-30), total):
-            break
-        for pp in range(n - 1):  # driver-loop: over pivot rows
-            for qq in range(pp + 1, n):  # driver-loop: over pivot columns
-                var apq = a[pp * n + qq]
-                if apq == Float64(0.0):
-                    continue
-                var theta = (a[qq * n + qq] - a[pp * n + pp]) / _m(Float64(2.0), apq)
-                var t = Float64(1.0) / (abs(theta) + sqrt(_m(theta, theta) + Float64(1.0)))
-                if theta < Float64(0.0):
-                    t = -t
-                var c = Float64(1.0) / sqrt(_m(t, t) + Float64(1.0))
-                var s = _m(t, c)
-                for k in range(n):  # driver-loop: over the matrix's rows
-                    var akp = a[k * n + pp]
-                    var akq = a[k * n + qq]
-                    a[k * n + pp] = _m(c, akp) - _m(s, akq)
-                    a[k * n + qq] = _m(s, akp) + _m(c, akq)
-                for k in range(n):  # driver-loop: over the matrix's columns
-                    var apk = a[pp * n + k]
-                    var aqk = a[qq * n + k]
-                    a[pp * n + k] = _m(c, apk) - _m(s, aqk)
-                    a[qq * n + k] = _m(s, apk) + _m(c, aqk)
+    var none = List[Float64]()
+    sym_jacobi64(a, n, none, 100, _m(Float64(1e-30), total))
     var ev = List[Float64](length=n, fill=Float64(0.0))
     for i in range(n):  # driver-loop: over the diagonal
         ev[i] = a[i * n + i]
@@ -737,7 +681,7 @@ def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matr
         if not _chol64(sl, n):
             _cov_fail(res, p, "S MATRIX ALGORITHMICALLY SINGULAR. COVARIANCE STEP ABORTED")
             return
-        var sinv = _chol64_inverse(sl, n)
+        var sinv = chol_inverse64(sl, n)
         for i in range(n * n):  # driver-loop: over the covariance's entries
             cov_phi[i] = _m(Float64(4.0), sinv[i])
     else:
@@ -749,7 +693,7 @@ def nlme_covariance_on[B: NlmeBackend, SUB: Bool](mut be: B, sh: NlmeShape, matr
         if not _chol64(rl, n):
             _cov_fail(res, p, "R MATRIX ALGORITHMICALLY NON-POSITIVE-SEMIDEFINITE. COVARIANCE STEP ABORTED")
             return
-        var rinv = _chol64_inverse(rl, n)
+        var rinv = chol_inverse64(rl, n)
         if matrix == COVMAT_R:
             for i in range(n * n):  # driver-loop: over the covariance's entries
                 cov_phi[i] = _m(Float64(2.0), rinv[i])

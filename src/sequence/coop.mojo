@@ -53,6 +53,7 @@ from autograd.loss_ops import (
     OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP,
 )
 from autograd.pass1_ops import OP_P1_SCE_VJP
+from autograd.session_ops_extra_ops import OP_SOX_LSE, SOX_LSE_CELL, op_sox_lse
 from autograd.row_ops import (
     ROW_COOP, ROW_L, row_div, row_softmax_vjp_out,
     row_softmax_vjp_term, ce_code_flag,
@@ -61,7 +62,7 @@ from autograd.row_ops import CE_KEPT_NAN_BITS, ce_kept_ignored, ce_kept_row_scal
 from std.memory import bitcast
 from core.lse_line import (
     LSE_SLOTS, lse_best_takes, lse_slot_max, lse_slot_sum, lse_slot_park_sum, lse_div, lse_exp, lse_log_total,
-    lse_rest_at,
+    lse_rest_at, lse_is_infinite, lse_finish_rest, lse_total,
 )
 
 #: the Apple simdgroup; shuffles go through `coop_src` so a 64-lane wave
@@ -427,6 +428,28 @@ def coop_row_softmax_fwd(row: Int, lane: Int, a: Args):
 
 
 @always_inline
+def coop_row_lse(row: Int, lane: Int, a: Args):
+    """op_sox_lse's row on the cell (autograd/session_ops_extra_ops.mojo has the slots): the fold32 order is the same, so the
+    words are. Lane 0 stores; a row whose maximum is infinite is settled by lane 0 alone, with the one-thread body. Routed
+    under MOJOLEARN_AG_FAST_LSE_ROW_CELL, for the gradient of a function's logsumexp only (i3 = 1, autograd/row_adjoint.mojo).
+    """
+    var cols = a.i0
+    var base = row * cols
+    var best = coop_row_best(a.p0, base, cols, lane)
+    var m = ld(a.p0, base + best)
+    if lse_is_infinite(m):
+        if lane == 0:
+            op_sox_lse(row, a)
+        return
+    var at = lse_rest_at(m, best)
+    var rest = coop_row_expsum(a.p0, base, cols, m, lane, at)
+    if lane == 0:
+        st(a.p1, row, lse_finish_rest(m, rest, at))
+        st(a.p2, row, m)
+        st(a.p3, row, lse_total(rest, at))
+
+
+@always_inline
 def coop_row_softmax_vjp(row: Int, lane: Int, a: Args):
     """row_softmax_vjp's row on the cell: p0 y, p1 upstream, p2 destination,
     i0 = 1 log-softmax, i1 cols."""
@@ -666,6 +689,8 @@ def apply_coop[OP: Int](cell: Int, lane: Int, a: Args):
         coop_row_softmax_fwd(cell, lane, a)
     elif ROW_COOP and OP == OP_AG_SOFTMAX_VJP:
         coop_row_softmax_vjp(cell, lane, a)
+    elif ROW_COOP and SOX_LSE_CELL and OP == OP_SOX_LSE:
+        coop_row_lse(cell, lane, a)
     elif ROW_COOP and OP == OP_LS_CE_FWD:
         coop_row_ce_fwd(cell, lane, a)
     elif ROW_COOP and OP == OP_LS_CE_VJP:

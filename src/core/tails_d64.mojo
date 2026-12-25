@@ -192,6 +192,13 @@ def d_log_gamma_ratio(a: D64, b: D64) -> D64:
     return dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a))
 
 
+def d_log_beta(a: D64, b: D64) -> D64:
+    """log B(a, b) for finite a, b > 0: log Gamma(b) - log(Gamma(a + b) / Gamma(a)), a the larger, so two large log-gammas
+    never cancel. The one body of positive arguments (lane w886: it was core/special_gamma_d64.mojo's; the order statistics
+    and the laws' moments held one each, the moments' the plain three log-gammas)."""
+    return dsub(sd_gammaln(dmin(a, b)), d_log_gamma_ratio(dmax(a, b), dmin(a, b)))
+
+
 # ================================================================ the incomplete gamma function
 
 
@@ -1212,6 +1219,21 @@ def d_normal_beyond(x: D64) -> D64:
     var hx = dmul(h, x)
     var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
     return dadd(tail, dmul(tail, lacks))
+
+
+@always_inline
+def d_mills(w: D64) -> D64:
+    """phi(w) / Q(w), the inverse Mills ratio (phi(z) / Phi(z) is `d_mills(-z)`): Mills' series above 30, else the density
+    over the tail with its own digits. The one body (lane w886: survx/aft_body.mojo's, moved; the skew normal's copy took a
+    logarithm and an exponential for the same quotient)."""
+    if dgt(w, _THIRTY):
+        return ddiv(w, d_mills_series(w))
+    var q: D64
+    if dge(w, D64_ZERO):
+        q = dmul(D64_HALF, d_normal_sf2(w))
+    else:
+        q = dsub(D64_ONE, dmul(D64_HALF, d_normal_sf2(dneg(w))))
+    return ddiv(dmul(_INV_SQRT_2PI, dexp(dneg(dmul(D64_HALF, dmul(w, w))))), q)
 
 
 def d_log_ndtr(x: D64) -> D64:

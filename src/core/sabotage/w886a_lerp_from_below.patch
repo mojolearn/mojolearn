@@ -1,0 +1,8 @@
+diff --git a/core/d64_math.mojo b/core/d64_math.mojo
+--- a/core/d64_math.mojo
++++ b/core/d64_math.mojo
+@@ -311,3 +311,3 @@
+     var step = dsub(b, a)
+-    if dge(t, D64_HALF):
++    if dge(t, D64_ONE):  # SABOTAGE w886a-lerp-from-below: the step always from the lower end
+         return dsub(b, dmul(step, dsub(D64_ONE, t)))

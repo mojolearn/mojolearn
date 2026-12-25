@@ -32,6 +32,7 @@ left-to-right sum.
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8
 from core.member_abi import MEMBER_BF16  # doors-device-audit: the "<u2" Array's uint16 words
+from core.member_dtypes import member_dtype_name  # lane w886: the one name table
 from core.member_abi import MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_BOOL  # lane thin4-core: array_astype
 from core.member_schema_text import schema_float_repr
 
@@ -290,32 +291,9 @@ comptime _ASTYPE_HALF = 4
 
 
 def array_astype_dtype_name(dtype: Int) -> String:
-    """NumPy's name of a dtype code the Array holds (refusal words)."""
-    if dtype == MEMBER_F32:
-        return String("float32")
-    if dtype == MEMBER_F64:
-        return String("float64")
-    if dtype == _F16:
-        return String("float16")
-    if dtype == MEMBER_I8:
-        return String("int8")
-    if dtype == MEMBER_I16:
-        return String("int16")
-    if dtype == MEMBER_I32:
-        return String("int32")
-    if dtype == MEMBER_I64:
-        return String("int64")
-    if dtype == MEMBER_U8:
-        return String("uint8")
-    if dtype == MEMBER_BF16 or dtype == MEMBER_U16:
-        return String("uint16")
-    if dtype == MEMBER_U32:
-        return String("uint32")
-    if dtype == MEMBER_U64:
-        return String("uint64")
-    if dtype == MEMBER_BOOL:
-        return String("bool")
-    return String("dtype code ") + String(dtype)
+    """NumPy's name of a dtype code the Array holds (refusal words): core/member_dtypes.mojo `member_dtype_name`; bfloat16
+    bits are the Array's uint16 words."""
+    return String("uint16") if dtype == MEMBER_BF16 else member_dtype_name(dtype)
 
 
 @always_inline

@@ -20,10 +20,10 @@ reads, saved) and whose backward program is:
 
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
-  special.logsumexp(a, axis=None | an int, keepdims)        d/da = g * softmax(a) along the reduced axis (every
-                                                            element for axis None); `b` and return_sign have no rule
-  the elementwise functions of special, softmax and         autograd/function_rules_special.mojo, a row a function
-  log_softmax
+  special.logsumexp(a, axis, keepdims), softmax and         autograd/row_adjoint.mojo: the kernels of the session's own
+  log_softmax                                               operations' backward; logsumexp's `b` and return_sign have
+                                                            no rule
+  the elementwise functions of special                      autograd/function_rules_special.mojo, a row a function
   logpdf, pdf, cdf, logcdf, sf and logsf of the             autograd/function_rules_laws.mojo, one rule and a row a law
   continuous distributions of stats
 The last two are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
@@ -43,17 +43,18 @@ which inputs require a gradient, `output` which output this is.
 CARE: `fn_rule_find` is a few string compares and one pass over a table's text, once per function node per session;
 `fn_rule_programs` runs once per node and set of input shapes (the session keeps the bound operation). Nothing here
 runs per call or per element. State: none."""
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 from autograd.function_node import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
 from autograd.function_rules_build import (
-    rule_unary as _unary, rule_binary as _binary, rule_scale as _scale, rule_input as _input, rule_output as _output,
+    rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
 from autograd.function_rules_expr import (
-    fn_special_rule, fn_special_programs, fn_law_rule, fn_law_programs,
+    fn_special_rule, fn_special_programs, fn_row_programs, fn_law_rule, fn_law_programs,
 )
+from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
@@ -68,12 +69,6 @@ comptime FN_RULE_LOGSUMEXP = 0
 #: the special functions' rows from here, the distributions' from FN_RULE_LAW (lane w881)
 comptime FN_RULE_SPECIAL = 1000000
 comptime FN_RULE_LAW = 2000000
-
-# the session operation codes the rules' programs hold (autograd/ops_api.mojo OPS_*; not imported: ops_api imports
-# this module)
-comptime _OPS_MUL = 4
-comptime _OPS_RESHAPE_N = 33
-comptime _OPS_SOFTMAX_N = 42
 
 
 def fn_rule_find(name: String) raises -> Int:
@@ -194,52 +189,12 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
 def _logsumexp(keys: List[String], values: List[SchemaValue], array_keys: List[String], in_shapes: List[ShapeN],
                in_ids: List[Bool], out_shape: ShapeN, mut forward: OpsProgram, mut backward: OpsProgram,
                mut saved: List[Int]) raises -> Bool:
-    """special.logsumexp(a, axis, keepdims): the gradient of a is g (given the reduced shape with the reduced axes as
-    1) times softmax(a) along the reduced axis. No rule (False): weights `b`, return_sign, several axes, a scalar a."""
+    """special.logsumexp(a, axis, keepdims): the gradient of a is g times softmax(a) along the reduced axes, by the kernels
+    of the session's own logsumexp (autograd/row_adjoint.mojo): 0 on a line whose sum is infinite or not a number. No rule
+    (False): weights `b`, return_sign, a scalar a."""
     if len(in_shapes) != 1 or len(array_keys) != 1 or array_keys[0] != "a" or in_ids[0]:
         return False
     var sign = _value_of(keys, "return_sign")
     if sign >= 0 and values[sign].kind != SCHEMA_VALUE_NONE and values[sign].integer != 0:
         return False
-    var shape = in_shapes[0]
-    var rank = shape.ndim
-    if rank < 1:
-        return False
-    var axis = -1
-    var at = _value_of(keys, "axis")
-    if at >= 0 and values[at].kind != SCHEMA_VALUE_NONE:
-        if values[at].kind != SCHEMA_VALUE_INT:
-            return False
-        axis = Int(values[at].integer)
-        if axis < 0:
-            axis += rank
-        if axis < 0 or axis >= rank:
-            return False
-    # forward: (a, y) -> (y, a): a is saved for the rule
-    _output(forward, 0, shape)
-    saved.append(1)
-    _input(backward, shape, False)      # ref 0: a
-    _input(backward, out_shape, False)  # ref 1: g
-    var soft: Int
-    var ones: List[Int] = [0]
-    if axis < 0:
-        var flat: List[Int] = [0, 1, shape.count()]
-        var row = _unary(backward, _OPS_RESHAPE_N, 0, flat)
-        var along: List[Int] = [1]
-        var soft_row = _unary(backward, _OPS_SOFTMAX_N, row, along)
-        var back: List[Int] = [0]
-        for k in range(rank):  # small-loop(the tensor's axes: at most 8)
-            back.append(shape.d[k])
-            ones.append(1)
-        soft = _unary(backward, _OPS_RESHAPE_N, soft_row, back)
-    else:
-        var along: List[Int] = [axis]
-        soft = _unary(backward, _OPS_SOFTMAX_N, 0, along)
-        for k in range(rank):  # small-loop(the tensor's axes: at most 8)
-            ones.append(1 if k == axis else shape.d[k])
-    var g = _unary(backward, _OPS_RESHAPE_N, 1, ones)
-    var grad_a = _binary(backward, _OPS_MUL, soft, g)
-    var grad_y = _scale(backward, 1, Float32(0.0))
-    _output(backward, grad_a, shape)
-    _output(backward, grad_y, out_shape)
-    return True
+    return fn_row_programs(ROW_ADJOINT_LOGSUMEXP, keys, values, in_shapes, out_shape, forward, backward, saved)

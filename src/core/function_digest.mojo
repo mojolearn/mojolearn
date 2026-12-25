@@ -21,40 +21,18 @@ from core.result_store import ResultArray
 from core.native_archive_write import NativeArchiveMember, archive_unicode, archive_contiguous_strides
 from core.fitted_digest import fitted_digest_hex
 from core.runtime_digest_value import _code_points
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
-from core.member_abi import MEMBER_BOOL  # lane core-audit3: a flag output's BOOL field
+from core.member_dtypes import (
+    MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BOOL, member_dtype_bytes, member_dtype_npy,
+)
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 
 def _numpy_word(dtype: Int, mut width: Int) raises -> String:
-    """numpy's dtype.str of a RESULT field's dtype (core/runtime_digest_value.mojo `_array_member`'s table)."""
-    if dtype == MEMBER_F32:
-        width = 4
-        return String("<f4")
-    if dtype == MEMBER_F64:
-        width = 8
-        return String("<f8")
-    if dtype == MEMBER_I32:
-        width = 4
-        return String("<i4")
-    if dtype == MEMBER_I64:
-        width = 8
-        return String("<i8")
-    if dtype == MEMBER_U8:
-        width = 1
-        return String("|u1")
-    if dtype == MEMBER_I8:
-        width = 1
-        return String("<i1")
-    if dtype == MEMBER_U32:
-        width = 4
-        return String("<u4")
-    if dtype == MEMBER_BOOL:
-        # lane core-audit3: a flag output ("text": "bool": linprog's / minimize's success) is answered as a one-byte
-        # BOOL field (core/function_call.mojo FUNCTION_TEXT_BOOL); numpy's bool dtype.str, as runtime_digest_value
-        # `_array_member` hashes a bool array (was refused: every linprog / minimize call raised after its entry)
-        width = 1
-        return String("|b1")
+    """numpy's dtype.str of a RESULT field's dtype and its element's bytes (THE ONE dtype table, core/member_dtypes.mojo; a flag
+    output is a one-byte BOOL field, "|b1")."""
+    if dtype <= MEMBER_U8 or dtype == MEMBER_I8 or dtype == MEMBER_U32 or dtype == MEMBER_BOOL:
+        width = member_dtype_bytes(dtype)
+        return member_dtype_npy(dtype)
     raise Error("TypeError: mojolearn core: a digest field of dtype code " + String(dtype) + " has no digest word")
 
 

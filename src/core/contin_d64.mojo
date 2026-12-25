@@ -57,7 +57,8 @@ from core.d64_math import dsinpi
 from core.atan_d64 import datan_pos
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import (
-    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_log_expit, sd_logit, sd_ndtr, sd_ndtri, sd_xlog1py, sd_xlogy,
+    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri,
+    sd_xlog1py, sd_xlogy,
 )
 from core.special_dist_d64 import gl16_node
 from core.special_erf_d64 import sx_erfcx
@@ -65,7 +66,7 @@ from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
     d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
 )
 
@@ -177,16 +178,6 @@ comptime _I5040 = bitcast[DType.uint64](Float64(0.00019841269841269841))
 
 
 # ================================================================ small shared pieces
-
-
-@always_inline
-def _log1mexp(t: D64) -> D64:
-    """log(1 - e^-t) for t >= 0: log(-expm1(-t)) up to log 2, log1p(-e^-t) above; -inf at 0."""
-    if not dgt(t, D64_ZERO):
-        return D64_NEG_INF
-    if dle(t, _LN2):
-        return dlog(dneg(sd_expm1(dneg(t))))
-    return sd_log1p(dneg(dexp(dneg(t))))
 
 
 @always_inline
@@ -411,7 +402,7 @@ def _hazard_of[DIST: Int](x: D64, s1: D64, s2: D64) -> D64:
         # log(1 - e^-y) is log y where y = x^c has left the float64 range: a small a still has mass there (lane w831)
         var ly = dmul(s2, dlog(x))
         var y = dexp(ly)
-        return dneg(dmul(s1, _log1mexp(y) if dgt(y, _E_300) else ly))
+        return dneg(dmul(s1, sd_log1mexp(y) if dgt(y, _E_300) else ly))
     elif DIST == CONT_EXPONPOW:
         return sd_expm1(dexp(dmul(s1, dlog(x))))
     else:
@@ -446,7 +437,7 @@ def exponweib_log_y(e: D64, a: D64) -> D64:
     var t = ddiv(e, a)
     if dgt(t, _FORTY):
         return dneg(t)  # y = e^-t (1 + e^-t / 2 + ..)
-    return dlog(dneg(_log1mexp(t)))
+    return dlog(dneg(sd_log1mexp(t)))
 
 
 @always_inline
@@ -574,7 +565,7 @@ def gamma_low_tail[UPPER: Bool](a: D64, log_y: D64) -> D64:
 def gamma_low_log_tail[UPPER: Bool](a: D64, log_y: D64) -> D64:
     """`gamma_low_tail`'s logarithm."""
     var level = d_gamma_low_log(a, log_y)
-    return _log1mexp(dneg(level)) if UPPER else level
+    return sd_log1mexp(dneg(level)) if UPPER else level
 
 
 @always_inline
@@ -722,23 +713,15 @@ def _ndtri_log(lp: D64) -> D64:
     return x
 
 
-def _log_add(p: D64, q: D64) -> D64:
-    """log(e^p + e^q)."""
-    var hi = dmax(p, q)
-    if deq(hi, D64_NEG_INF):
-        return hi
-    return dadd(hi, sd_log1p(dexp(dsub(dmin(p, q), hi))))
-
-
 def _truncnorm_ppf(log_q: D64, log_rest: D64, a: D64, b: D64) -> D64:
     """x with lower tail q, given log q and log(1 - q): Phi(x) = Phi(a) + q mass for a < 0, else its mirror, held to
     [a, b]."""
     var mass = _log_normal_mass(a, b)
     var x: D64
     if dlt(a, D64_ZERO):
-        x = _ndtri_log(_log_add(d_log_ndtr(a), dadd(log_q, mass)))
+        x = _ndtri_log(sd_logaddexp(d_log_ndtr(a), dadd(log_q, mass)))
     else:
-        x = dneg(_ndtri_log(_log_add(d_log_ndtr(dneg(b)), dadd(log_rest, mass))))
+        x = dneg(_ndtri_log(sd_logaddexp(d_log_ndtr(dneg(b)), dadd(log_rest, mass))))
     return dmin(b, dmax(a, x))
 
 
@@ -1184,12 +1167,6 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     return dsub(dadd(head, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
 
 
-@always_inline
-def _inverse_mills(z: D64) -> D64:
-    """phi(z) / Phi(z)."""
-    return dexp(dsub(d_norm_logpdf(z), d_log_ndtr(z)))
-
-
 def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
     """P(T > t) for t >= 0, df finite: the integral of Phi(nc - t s) over the density of s = sqrt(V / df). In v = log s the
     integrand is e^(L(v)) / D, L = `chi_exponent`(df / 2, v) + log Phi(nc - t e^v), D = e^(`chi_log_norm`): Phi(nc - t e^v)
@@ -1215,7 +1192,7 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
     var v0 = lo
     var ts = dmul(t, dexp(v0))
     var z = dsub(nc, ts)
-    var m = _inverse_mills(z)
+    var m = d_mills(dneg(z))
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
@@ -1241,7 +1218,7 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
 def _nct_slope(v: D64, t: D64, a: D64, nc: D64) -> D64:
     """L'(v) of `_nct_upper`: -2 a expm1(2 v) - t e^v phi / Phi(nc - t e^v)."""
     var ts = dmul(t, dexp(v))
-    var fall = dmul(ts, _inverse_mills(dsub(nc, ts)))
+    var fall = dmul(ts, d_mills(dsub(ts, nc)))
     return dsub(dneg(dmul(dmul(D64_TWO, a), sd_expm1(dmul(D64_TWO, v)))), fall)
 
 
@@ -1424,7 +1401,7 @@ def _nct_far_log[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
     var b = dmul(D64_HALF, df)
     var even = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_ZERO)
     var odd = _mixture_far_log[False, True](lam, D64_HALF, b, y, x, D64_HALF)
-    return _log_add(base, dsub(_log_add(even, odd), _LN2))
+    return sd_logaddexp(base, dsub(sd_logaddexp(even, odd), _LN2))
 
 
 @always_inline
@@ -1594,7 +1571,7 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         comptime if UPPER == (SIDE == 1):
             r = dneg(e)
         else:
-            r = _log1mexp(e) if dgt(e, _E_300) else _hazard_log_of[DIST](x, e, s1, s2)
+            r = sd_log1mexp(e) if dgt(e, _E_300) else _hazard_log_of[DIST](x, e, s1, s2)
     elif _gamma_map(DIST) and DIST != CONT_HALFNORM:
         r = _gamma_map_log_tail[DIST, UPPER](x, s1)
     elif _normal_map(DIST):
@@ -1745,7 +1722,7 @@ def _logpdf_inside[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> 
         if deq(s1, D64_ONE):
             return dsub(head, y)
         # log(1 - e^-y) is log y where y itself has left the float64 range
-        var lower = _log1mexp(y) if dgt(y, _E_300) else dmul(s2, lx)
+        var lower = sd_log1mexp(y) if dgt(y, _E_300) else dmul(s2, lx)
         return dsub(dadd(head, dmul(dsub(s1, D64_ONE), lower)), y)
     elif DIST == CONT_EXPONPOW:
         if deq(x, D64_ZERO):

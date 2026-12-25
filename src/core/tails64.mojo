@@ -19,6 +19,7 @@ the statistic, so every vendor returns the same float64 words.
     ratio_p(num, total)        an exact null distribution's count ratio, clipped to 1
     student_ppf(q, dof)        the inverse of Student's CDF (confidence intervals)
     log1p64, expm1_64          log(1 + x) and exp(x) - 1 without cancellation (Sidak, Holm-Sidak)
+    softplus64                 log(1 + exp(x)) (the Platt scaling, the Cox penalty)
     tanh64                     cephes tanh in binary64 (the float64 sequence bodies, the recipe's data generator)
 
 ONE BODY (lane w530-t2, 2026-12-20). The tails above are THE ONE BODY of core/tails_d64.mojo (the incomplete gamma
@@ -34,7 +35,7 @@ The loops are over series terms of one scalar, never over data. No module state.
 from std.math import fma, tanh
 from std.memory import bitcast
 from checks.numerics import identical_mul64, identical_exp64
-from core.special_d64 import sd_gammaln, sd_log1p, sd_expm1  # lane w530-t1: log Gamma, log1p and expm1, the special functions' one bodies
+from core.special_d64 import sd_gammaln, sd_log1p, sd_expm1, sd_softplus_core  # lane w530-t1: log Gamma, log1p and expm1, the special functions' one bodies
 from checks.mode_policy import ROW_VENDOR_MATH
 from core.d64_words import dw, dv
 from core.tails_d64 import (
@@ -127,6 +128,11 @@ def expm1_64(x: Float64) -> Float64:
     """exp(x) - 1: core/special_d64.mojo `sd_expm1` (lane w530-t1: the one body, `special.expm1`'s; Kahan's form
     unchanged, an overflowing exp now gives +inf where the old form gave NaN)."""
     return dv(sd_expm1(dw(x)))
+
+
+def softplus64(x: Float64) -> Float64:
+    """log(1 + exp(x)): core/special_d64.mojo `sd_softplus_core` (the one body, `special.softplus`'s; lane w886)."""
+    return dv(sd_softplus_core(dw(x)))
 
 
 def tanh64(x: Float64) -> Float64:

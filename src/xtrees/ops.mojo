@@ -44,9 +44,10 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tre
 #: only): `scale_f64` divides by a perturbed divisor, so every vote average moves.
 comptime XTREES_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
-# lane w530-t1: the one logit and softplus (`logit`, `_log1pexp` below)
+# lane w530-t1: the one logit (`logit` below); lane w886: the one softplus on a double
 from core.d64_words import dw, dv
-from core.special_d64 import sd_logit, sd_softplus_core
+from core.special_d64 import sd_expit_core, sd_logit
+from core.tails64 import softplus64
 
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
@@ -969,16 +970,6 @@ def scatter(
             dst[unsafe_offset=i * n_dst_cols + col0 + j] = Float64(src[unsafe_offset=r * c + j])
 
 
-@always_inline
-def _log1pexp(x: Float64) -> Float64:
-    """log(1 + exp(x)) without overflow: the product's one softplus (core/special_d64.mojo `sd_softplus_core`, the public
-    `special.softplus` body: x + log1p(exp(-x)) above 0, log1p(exp(x)) below). Lane w530-t1 (2026-12-20): was
-    log(1 + exp(..)) here and in its device twin (xtrees/ops_device_boost.mojo), which rounded 1 + exp(..) first;
-    bits change for Platt scaling on every column together."""
-    return dv(sd_softplus_core(dw(x)))
-
-
-@always_inline
 def platt_target(yi: Int32, hi: Float64, lo: Float64) -> Float64:
     return hi if yi > 0 else lo
 
@@ -1021,7 +1012,7 @@ struct PlattHost(PlattSums):
                 var t = platt_target(self.y[unsafe_offset=i], self.hi, self.lo)
                 var z = identical_mul64(self.f[unsafe_offset=i], a) + b
                 # -T log p - (1 - T) log(1 - p), p = 1 / (1 + exp(z))
-                run = run + identical_mul64(t, _log1pexp(z)) + identical_mul64(1.0 - t, _log1pexp(-z))
+                run = run + identical_mul64(t, softplus64(z)) + identical_mul64(1.0 - t, softplus64(-z))
             p[c] = run
         fold_tree_host(p, m, 1)
         return p[0]
@@ -1155,11 +1146,7 @@ def platt_apply_strided(
     column of the probability block; the same operations per element)."""
     for i in range(n):
         var z = identical_mul64(f[unsafe_offset=i * fs], a) + b
-        if z >= 0.0:
-            var e = identical_exp64(-z)
-            res[unsafe_offset=i * rs] = e / (1.0 + e)
-        else:
-            res[unsafe_offset=i * rs] = 1.0 / (1.0 + identical_exp64(z))
+        res[unsafe_offset=i * rs] = dv(sd_expit_core(dw(-z)))
 
 
 def isotonic_fit(

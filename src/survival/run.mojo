@@ -19,12 +19,13 @@ from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from cholesky.chol_cell import chol_inverse64
 from survival.common import F64P, I32P, WP, mul, tasks_for, sort_ids, segments
 from survival.scan import I8P, seg_scan_words, fixed_column_sums, flag_starts32
 from survival.w64 import WP64, IP32, BP8, W_ZERO, wp, ip, bp
 from survival.cox import (
     CoxData, CoxOptions, CoxNewton, CoxRisk, CoxStep, HostCoxSteps, column_moments, cox_prepare, cox_newton,
-    cox_risk, cox_score_residuals, cholesky, chol_inverse, tri_count, tri_index, stable_by_code, identity_ids,
+    cox_risk, cox_score_residuals, cholesky, tri_count, tri_index, stable_by_code, identity_ids,
     narrow_ids,
     cox_cluster_gather_body, cox_cluster_take_body, cox_outer_body, cox_cells_body, cox_exp_neg_body,
     cox_eta_back_body, cox_predict_body, cox_predict_at_body, cox_lifelines_order, cox_martingale_body,
@@ -896,7 +897,7 @@ def naive_variance(hess: List[Float64], p: Int) raises -> List[Float64]:
     var neg = List[Float64](length=p * p, fill=0.0)
     for q in range(p * p):  # small-loop(p x p)
         neg[q] = -hess[q]
-    return chol_inverse(cholesky(neg, p), p) if p > 0 else List[Float64]()
+    return chol_inverse64(cholesky(neg, p), p) if p > 0 else List[Float64]()
 
 
 def unpack_triangle(sums: List[Float64], p: Int) -> List[Float64]:

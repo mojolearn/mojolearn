@@ -10,7 +10,7 @@ host column (`aft_newton_host` below) and in one-thread kernels on the device co
   aft_step_body       the log-likelihood, gradient and Hessian of the column sums at b (survival/cox.mojo
                       `cox_step_from_sums`) and the L2 penalty on the standardized slopes (`aft_penalize`)
   aft_direction_body  NEWTON 1-2: delta solves (-H + mu I) delta = grad by Cholesky with the pinned damping, then
-                      the convergence test (survival/cox.mojo `cholesky`, `chol_solve`, statement for statement)
+                      the convergence test (cholesky/chol_cell.mojo, the factor and solves of every small system)
   aft_candidate_body  NEWTON 4: cb = b + t delta
   aft_accept_body     NEWTON 4-5: accept the first t whose log-likelihood is finite and at least the current one
                       (a tie is accepted), else halve t; 31 tries; then the relative-change test
@@ -26,11 +26,11 @@ flags and counters are integers, every other word is a binary64 word.
 No module state, no GPU import.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dgt, dge, deq, dneg, dabs, dmax,
+    D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dgt, dge, deq, dneg, dabs, dmax,
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
-from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64  # lane w530-t6: the one substitution cell (double words)
+from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64
 
 comptime NS_LL = 0  # the current log-likelihood (penalized)
 comptime NS_CLL = 1  # the candidate's
@@ -150,50 +150,17 @@ def aft_start_body(ns: WP64, p: Int, big_p: Int):
 
 
 @always_inline
-def _cholesky(ns: WP64, big_p: Int, damp: Bool, mu: D64) -> Bool:
-    """The lower factor of ns[neg] (+ mu on the diagonal when `damp`) into ns[l]; False when it is not positive
-    definite (survival/cox.mojo `cholesky`)."""
-    var a = ns_neg(big_p)
-    var lw = ns_l(big_p)
-    for q in range(big_p * big_p):  # small-loop(P x P: the factor starts at zero)
-        ns[lw + q] = D64_ZERO
-    for j in range(big_p):  # small-loop(P: columns of a P x P factor)
-        var s = dadd(ns[a + j * big_p + j], mu) if damp else ns[a + j * big_p + j]
-        for q in range(j):
-            s = dsub(s, dmul(ns[lw + j * big_p + q], ns[lw + j * big_p + q]))
-        if not dgt(s, D64_ZERO):
-            return False
-        var root = dsqrt(s)
-        ns[lw + j * big_p + j] = root
-        for i in range(j + 1, big_p):
-            var v = ns[a + i * big_p + j]
-            for q in range(j):
-                v = dsub(v, dmul(ns[lw + i * big_p + q], ns[lw + j * big_p + q]))
-            ns[lw + i * big_p + j] = ddiv(v, root)
-    return True
+def _factor(ns: WP64, big_p: Int) -> Bool:
+    """The lower factor of ns[neg] into ns[l] (cholesky/chol_cell.mojo `chol_factor_d64`); False when it is not positive
+    definite."""
+    return chol_factor_d64(ns, ns_neg(big_p), ns_l(big_p), big_p) == 0
 
 
 @always_inline
 def _chol_solve(ns: WP64, big_p: Int):
-    """delta solves L L^T delta = grad (survival/cox.mojo `chol_solve`): each step and pivot is the substitution
-    cell's double-word form (cholesky/trsm_cell.mojo `trsm_term_d64` / `trsm_pivot_d64`: one fused step, then the
-    division; lane w530-t6: was `dsub(v, dmul(l, y))`, the product rounded first: bits change, host and every GPU
-    alike)."""
-    var lw = ns_l(big_p)
-    var g = ns_grad(big_p)
-    var y = ns_y(big_p)
-    var x = ns_delta(big_p)
-    for i in range(big_p):  # small-loop(P: forward substitution)
-        var v = ns[g + i]
-        for q in range(i):
-            v = trsm_term_d64(ns[lw + i * big_p + q], ns[y + q], v)
-        ns[y + i] = trsm_pivot_d64(v, ns[lw + i * big_p + i])
-    for ii in range(big_p):  # small-loop(P: back substitution)
-        var i = big_p - 1 - ii
-        var v = ns[y + i]
-        for q in range(i + 1, big_p):
-            v = trsm_term_d64(ns[lw + q * big_p + i], ns[x + q], v)
-        ns[x + i] = trsm_pivot_d64(v, ns[lw + i * big_p + i])
+    """delta solves L L^T delta = grad, y between the two substitutions."""
+    chol_forward_d64(ns, ns_l(big_p), big_p, ns, ns_grad(big_p), 1, ns_y(big_p), 1)
+    chol_backward_d64(ns, ns_l(big_p), big_p, ns, ns_y(big_p), 1, ns_delta(big_p), 1)
 
 
 @always_inline
@@ -204,7 +171,7 @@ def aft_direction_body(ns: WP64, big_p: Int):
     var hess = ns_hess(big_p)
     for q in range(big_p * big_p):  # small-loop(P x P)
         ns[neg + q] = dneg(ns[hess + q])
-    var ok = _cholesky(ns, big_p, False, D64_ZERO)
+    var ok = _factor(ns, big_p)
     if not ok:
         var m = D64_ZERO
         for j in range(big_p):  # small-loop(P: the diagonal)
@@ -213,7 +180,9 @@ def aft_direction_body(ns: WP64, big_p: Int):
             m = D64_ONE
         var mu = dmul(m, _DAMP0)
         for _ in range(_DAMP_TRIES):  # small-loop(the twenty pinned damping tries)
-            if _cholesky(ns, big_p, True, mu):
+            for j in range(big_p):  # small-loop(P: the diagonal, damped)
+                ns[neg + j * big_p + j] = dadd(dneg(ns[hess + j * big_p + j]), mu)
+            if _factor(ns, big_p):
                 ok = True
                 break
             mu = dmul(mu, _TEN)

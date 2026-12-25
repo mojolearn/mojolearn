@@ -53,6 +53,7 @@ from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM, MT_
 # lane w601a: torch's class-code cross_entropy (ignore_index, class weight), the same rows on a cell
 from autograd.loss_ops import OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP
 from autograd.pass1_ops import OP_P1_SCE_VJP
+from autograd.session_ops_extra_ops import OP_SOX_LSE, SOX_LSE_CELL
 from autograd.row_ops import ROW_COOP, OP_ROW_BITONIC_BLOCK
 from autograd.row_sort import row_bitonic_block_kernel
 from sequence.gemm_tiled import GT_TPB, SEQ_GEMM_TILED, seq_gemm_tiled_blocks
@@ -1451,7 +1452,7 @@ struct DeviceExec(Exec, Movable):
                 ROW_COOP and (OP == OP_AG_SOFTMAX_FWD or OP == OP_AG_SOFTMAX_VJP or OP == OP_LS_CE_FWD
                               or OP == OP_LS_CE_VJP or OP == OP_P1_SCE_VJP or OP == OP_LS_METRIC_TERM
                               or OP == OP_LS_CE_KEPT_FWD or OP == OP_LS_CE_KEPT_WFWD or OP == OP_LS_CE_KEPT_VJP
-                              or OP == OP_LS_CE_KEPT_WVJP)):
+                              or OP == OP_LS_CE_KEPT_WVJP or (SOX_LSE_CELL and OP == OP_SOX_LSE))):
             var coop = True
             comptime if OP == OP_LN_FWD or OP == OP_LN_BWD_X or OP == OP_AF_ROW or OP == OP_AF_RMEAN:
                 coop = a.i0 >= COOP_W
@@ -1463,6 +1464,10 @@ struct DeviceExec(Exec, Movable):
                 # idle lanes and runs one thread a row (row_ops' fold32 twin,
                 # the same adds), so the route never moves a bit
                 coop = a.i1 >= COOP_W
+            elif OP == OP_SOX_LSE:
+                # lane w886a: the launch of a logsumexp function's gradient (i3 = 1, autograd/row_adjoint.mojo), as the
+                # softmax launch it replaced: only under MOJOLEARN_AG_FAST_LSE_ROW_CELL
+                coop = a.i3 == 1 and a.i0 >= COOP_W
             elif OP == OP_LS_METRIC_TERM:
                 # only the argmax rows; every other metric kind is one term a thread
                 coop = a.i0 == MT_ARGMAX_EQUAL and a.i1 >= COOP_W

@@ -1,0 +1,8 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1468,3 +1468,3 @@
+         if deq(s1, D64_ZERO):  # the logistic law
+-            return sd_expit(dneg(x) if UPPER else x)
++            return sd_expit(x if UPPER else dneg(x))  # SABOTAGE w886-tukeylambda-expit: the other tail
+         var far = dexp(_tukey_log_low(dabs(x), s1))

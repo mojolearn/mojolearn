@@ -91,6 +91,36 @@ def _numbers(words: List[UInt64]) -> List[Float64]:
     return values^
 
 
+def wavelet_central(psi: List[Float64]) raises -> Float64:
+    """pywt.central_frequency of a wavelet sampled on n points of [-8, 8], n a power of two, at least 2: index = argmax
+    |DFT(psi)[1:]| + 2, folded above n / 2, over the 16 units of the grid. psi is real, so bin n - k mirrors bin k and the
+    argmax is taken over 1 .. n / 2 (TIE -> the lowest bin). On the host's cores: a table of the design, once a call (lane
+    w886: signal/wavelets.mojo held a transform of its own, on one core)."""
+    var n = len(psi)
+    var given = List[UInt64](capacity=n)
+    for i in range(n):  # small-loop(the wavelet's points)
+        given.append(dw(psi[i]))
+    var t = Dft64(n, n)
+    var run = DesignRun[False](given^, t.end)
+    t.prepare(run)
+    run.run[DC_LOAD](n, n, StepArgs(0, n, t.p))
+    var at = t.transform(run, t.p, False)
+    var spectrum = run.take(at, 2 * (n // 2 + 1))
+    var best = 1
+    var most = -1.0
+    for k in range(1, n // 2 + 1):  # small-loop(the bins up to the mirror)
+        var re = dv(spectrum[2 * k])
+        var im = dv(spectrum[2 * k + 1])
+        var size = m64(re, re) + m64(im, im)
+        if size > most:
+            most = size
+            best = k
+    var index = best + 1
+    if Float64(index) > Float64(n) * 0.5:
+        index = n - index + 2
+    return 1.0 / (16.0 / Float64(index - 1))
+
+
 def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Bool,
                                      mut asymmetric: Bool) raises -> List[Float64]:
     """minimum_phase; n_fft_in 0: SciPy's own length."""

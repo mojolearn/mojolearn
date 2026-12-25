@@ -17,8 +17,9 @@ from core.d64_words import (
 from core.special_orth_d64 import sx_nodes_legendre
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from optimize.bvp_cells import BV_FIRST, bvp_cell
+from core.special_d64 import sd_logaddexp
 from optimize.quad_log_cells import (
-    LOG_EPS, LOG_HALF, LOG_ZERO, LogSum, log_gap, log_lift_unit, log_peak_unit, log_plus,
+    LOG_EPS, LOG_HALF, LOG_ZERO, LogSum, log_gap, log_lift_unit, log_peak_unit,
 )
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
@@ -302,7 +303,7 @@ def _zero[LOG: Bool]() -> D64:
 def _plus[LOG: Bool](x: D64, y: D64) -> D64:
     """x + y."""
     comptime if LOG:
-        return log_plus(x, y)
+        return sd_logaddexp(x, y)
     else:
         return dadd(x, y)
 
@@ -862,8 +863,8 @@ def _ns_end[LOG: Bool](u: Int, a: QuadArgs, w: PW):
         var half_b = _times[LOG](ns[NS_FB], D64_HALF, LOG_HALF)
         comptime if LOG:
             var step = dlog(ns[NS_STEP])
-            ns[NS_SUM] = log_plus(log_plus(log_plus(left, dsub(st[TS_S1], step)), half_k), half_b)
-            ns[NS_ERR] = log_gap(log_plus(log_plus(dadd(LOG_EPS, left), dsub(st[TS_ERR], step)), half_k), half_b)
+            ns[NS_SUM] = sd_logaddexp(sd_logaddexp(sd_logaddexp(left, dsub(st[TS_S1], step)), half_k), half_b)
+            ns[NS_ERR] = log_gap(sd_logaddexp(sd_logaddexp(dadd(LOG_EPS, left), dsub(st[TS_ERR], step)), half_k), half_b)
         else:
             ns[NS_SUM] = dadd(dadd(dadd(left, ddiv(st[TS_S1], ns[NS_STEP])), half_k), half_b)
             ns[NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[TS_ERR], ns[NS_STEP])), half_k), half_b)

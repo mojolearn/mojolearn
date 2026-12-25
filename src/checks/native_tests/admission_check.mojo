@@ -422,6 +422,21 @@ def _digest(text: String) raises -> String:
     return hex^
 
 
+def test_digest_int8_word() raises:
+    # an int8 array hashes under numpy's own dtype.str "|i1" (lane w886a: "<i1" until lane w886). The text is the documented
+    # format's (core/fitted_digest.mojo THE FORMAT) of a Result whose value_ is int8 [1, -2], hashed by OpenSSL's sha256
+    var values: List[Int8] = [1, -2]
+    var shape: List[Int64] = [1, 2]
+    var table: List[Int64] = [1, Int64(Int(values.unsafe_ptr())), 2, 10, Int64(Int(shape.unsafe_ptr()))]
+    var text = String("a0;")
+    var hex = runtime_digest_value(Int(text.unsafe_ptr()), text.byte_length(), Int(table.unsafe_ptr()))
+    _ = text
+    _ = values
+    _ = shape
+    _ = table
+    _require(hex == "d427242e297b8792f952774e0da3c1f050ddb1f4e1115a10637f89eb9875d88b", hex)
+
+
 def test_digest_record() raises:
     # Foo(a=1, _b=2) as the language holds it, and the dict Python's old encoder wrote for it
     var record = _digest(String("r466f6f;2;s61;i1;s5f62;i2;"))

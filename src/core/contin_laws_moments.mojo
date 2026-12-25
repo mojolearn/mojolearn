@@ -21,7 +21,8 @@ where both do; a skewness or kurtosis whose own moment is not finite is NaN.
 No state, no allocation, no launch.
 """
 from std.memory import bitcast
-from core.contin_d64 import CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_VONMISES, _log1mexp
+from std.sys import is_defined
+from core.contin_d64 import CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_VONMISES
 from core.contin_laws import (
     LAW_ALPHA, LAW_ANGLIT, LAW_ARCSINE, LAW_BETAPRIME, LAW_BRADFORD, LAW_BURR, LAW_BURR12, LAW_COSINE, LAW_CRYSTALBALL,
     LAW_DGAMMA, LAW_DWEIBULL, LAW_ERLANG, LAW_EXPONNORM, LAW_FATIGUELIFE, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENGAMMA,
@@ -52,9 +53,9 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
 from core.special_d64 import (
-    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_ndtr, sd_softplus,
+    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_ndtr, sd_softplus,
 )
-from core.tails_d64 import _q, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
+from core.tails_d64 import _q, d_log_beta, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
@@ -834,11 +835,6 @@ def _near_end[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64) -> Bool:
     return dlt(dsub(end, dfrom_int(k)), dmul(_TENTH, dmax(D64_ONE, end)))
 
 
-@always_inline
-def _log_beta(a: D64, b: D64) -> D64:
-    return dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(dadd(a, b)))
-
-
 def _crystal_power(k: Int, beta: D64, m: D64) -> D64:
     """crystalball's E x^k, k < m - 1: over the power tail, x = B - y with B = m / beta - beta and y from Y = m / beta on, it is
     e^(-beta^2 / 2) Y sum_i C(k, i) B^(k - i) (-Y)^i / (m - 1 - i); over the normal part the recurrence N_k = (k - 1) N_(k - 2) +
@@ -863,6 +859,20 @@ def _crystal_power(k: Int, beta: D64, m: D64) -> D64:
     return ddiv(dadd(tail, core), _crystal_whole(beta, m))
 
 
+#: -D MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA (default off, no A/B yet: docs/plans/OPEN_WORK_0.9.2.md section G): the Tukey lambda law's
+#: moments by core/tails_d64.mojo `d_log_beta`, which costs a max, a min and up to ten steps of a recurrence more for each
+#: term. Its arguments are between 0 and 1 here (`_near_end`), where three log-gammas keep their digits.
+comptime TUKEY_ONE_LOG_BETA = is_defined["MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA"]()
+
+
+@always_inline
+def _tukey_log_beta(a: D64, b: D64) -> D64:
+    comptime if TUKEY_ONE_LOG_BETA:
+        return d_log_beta(a, b)
+    else:
+        return dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(dadd(a, b)))
+
+
 def _kappa4_factor(s: D64, h: D64) -> D64:
     """kappa4's E t^s, its lower tail (1 - h t)^(1 / h): h^(-s - 1) B(1 + s, 1 / h), Gamma(1 + s) at h = 0, and for h < 0
     |h|^(-s - 1) B(1 + s, 1 / |h| - s)."""
@@ -871,7 +881,7 @@ def _kappa4_factor(s: D64, h: D64) -> D64:
         return dexp(sd_gammaln(up))
     var size = dabs(h)
     var other = ddiv(D64_ONE, size) if dgt(h, D64_ZERO) else dsub(ddiv(D64_ONE, size), s)
-    return dexp(dsub(_log_beta(up, other), dmul(up, dlog(size))))
+    return dexp(dsub(d_log_beta(up, other), dmul(up, dlog(size))))
 
 
 def _power_moment[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
@@ -927,7 +937,7 @@ def _power_moment[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
         var weight = D64_ONE
         for j in range(k + 1):  # small-loop(the binomial's terms)
             var one = dadd(D64_ONE, dmul(dfrom_int(k - j), s1))
-            total = dadd(total, dmul(weight, dexp(_log_beta(one, dadd(D64_ONE, dmul(dfrom_int(j), s1))))))
+            total = dadd(total, dmul(weight, dexp(_tukey_log_beta(one, dadd(D64_ONE, dmul(dfrom_int(j), s1))))))
             weight = dneg(ddiv(dmul(weight, dfrom_int(k - j)), dfrom_int(j + 1)))
         return ddiv(total, _ipow(s1, k))
     elif DIST == LAW_CRYSTALBALL:
@@ -1371,7 +1381,7 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
         return dadd(ddiv(dmul(D64_HALF, dsub(D64_ONE, gap)), wide), dlog(dmul(D64_HALF, wide)))
     elif DIST == LAW_TRUNCEXPON:
         # the mean 1 - b / (e^b - 1), and log(1 - e^-b)
-        return dadd(dsub(D64_ONE, ddiv(s1, sd_expm1(s1))), _log1mexp(s1))
+        return dadd(dsub(D64_ONE, ddiv(s1, sd_expm1(s1))), sd_log1mexp(s1))
     elif DIST == LAW_TRUNCPARETO:
         # (b + 1) times the mean of log x, (1 - T / (e^T - 1)) / b, T = b log c
         var whole = dmul(s1, dlog(s2))

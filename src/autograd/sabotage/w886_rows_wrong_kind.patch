@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -1003,3 +1003,3 @@
+     (softmax, log_softmax) or its array (logsumexp). False: no axis, or a form of `axis` that is not read."""
+-    var words: List[Int] = [kind]
++    var words: List[Int] = [ROW_ADJOINT_LOG_SOFTMAX if kind == ROW_ADJOINT_SOFTMAX else kind]  # SABOTAGE w886-rows-wrong-kind (lane w886): the derivative of log_softmax for softmax
+     if in_shapes[0].ndim < 1 or not _axes_of(keys, values, words):

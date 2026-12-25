@@ -58,6 +58,7 @@ from survival.common import F64P, tasks_for, segments, normal_quantile, SURV_SCA
 from survival.scan import I8P, seg_scan
 from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
 from survival.km import KmTable
+from survival.km_words import km_log_term
 from survx.common import as_i32 as _as_i32  # lane dedup-core: the one body
 
 #: the event-table columns of `aj_table_rows` (time, removed, observed, observed_k, censored, entrance, at_risk)
@@ -227,14 +228,12 @@ def aj_km_terms_body(c: Int, s_count: Int, obp: WP64, atp: WP64, enp: WP64, ltp:
         ltp[s] = D64_ZERO
         var d = obp[s]
         if dgt(d, D64_ZERO):
-            var at = dsub(atp[s], enp[s]) if s > 0 else dsub(atp[s], D64_ZERO)
-            var rest = dsub(at, d)
-            if dgt(at, D64_ZERO):
-                if dgt(rest, D64_ZERO):
-                    ltp[s] = dsub(dlog(rest), dlog(at))
-                    acc = dadd(acc, ltp[s])
-                elif deq(rest, D64_ZERO) and Int(first_dead[c]) == s_count:
-                    first_dead[c] = Int32(s)
+            var at = dsub(atp[s], enp[s]) if s > 0 else atp[s]
+            var emptied = False
+            ltp[s] = km_log_term(at, d, emptied)
+            acc = dadd(acc, ltp[s])
+            if emptied and Int(first_dead[c]) == s_count:
+                first_dead[c] = Int32(s)
     lsum[c] = acc
 
 

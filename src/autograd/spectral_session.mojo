@@ -9,16 +9,24 @@
 #       ints [norm, axes count (-1: every axis), axes..., lengths count, lengths...] (-1 length: the input's)
 #   264 afno2d(x, w1, b1, w2, b2)                                  autograd/spectral_afno.mojo afno2d_forward
 #       ints [num_blocks]; floats [sparsity_threshold, hard_thresholding_fraction]
-# 265..269 reserved.
+#   265 .. 268 the adjoint of 260 .. 263 over one axis             autograd/spectral_api.mojo spx_adjoint
+#       ints [norm, axis, length, the logical dims of the transform's input...]; the tensor is the gradient of the
+#       transform's output. No public method: the backward programs of the fft functions hold it
+#       (autograd/function_rules_linear.mojo), so those functions and the operations above have one derivative.
+# 269 reserved.
 from sequence.exec_trait import Exec
 from autograd.tape import Tape, Tensor
-from autograd.spectral_api import spx_transform, spx_name, SPX_FFT, SPX_IRFFT, SPX_MAX_AXES
+from autograd.spectral_api import (
+    spx_transform, spx_adjoint, spx_name, SPX_FFT, SPX_IRFFT, SPX_MAX_AXES,
+)
 from autograd.spectral_afno import afno2d_forward
 
 comptime OPS_SPX_FFT = 260
 comptime OPS_SPX_RFFT = 262
 comptime OPS_SPX_IRFFT = 263
 comptime OPS_SPX_AFNO2D = 264
+comptime OPS_SPX_ADJOINT = 265
+comptime OPS_SPX_ADJOINT_LAST = 268
 comptime OPS_SPX_FIRST = 260
 comptime OPS_SPX_LAST = 269
 
@@ -28,6 +36,8 @@ def spx_session_name(code: Int) -> String:
         return spx_name(code - OPS_SPX_FFT)
     if code == OPS_SPX_AFNO2D:
         return "afno2d"
+    if code >= OPS_SPX_ADJOINT and code <= OPS_SPX_ADJOINT_LAST:
+        return spx_name(code - OPS_SPX_ADJOINT) + " adjoint"
     return "op_" + String(code)
 
 
@@ -68,4 +78,11 @@ def spx_session_op[E: Exec](
         if len(x) != 5 or len(ints) != 1 or len(fs) != 2:
             raise Error("ValueError: ops: afno2d takes (x, w1, b1, w2, b2), num_blocks and two floats")
         return afno2d_forward(tape, ex, x[0], x[1], x[2], x[3], x[4], ints[0], fs[0], fs[1])
+    if code >= OPS_SPX_ADJOINT and code <= OPS_SPX_ADJOINT_LAST:
+        if len(x) != 1 or len(fs) != 0 or len(ints) < 4:
+            raise Error("ValueError: ops: " + name + " takes one tensor and its axis words")
+        var dims = List[Int](capacity=len(ints) - 3)
+        for i in range(3, len(ints)):  # driver-loop: over the logical axes (at most 8)
+            dims.append(ints[i])
+        return spx_adjoint(tape, ex, code - OPS_SPX_ADJOINT, x[0], dims, ints[1], ints[2], ints[0])
     raise Error("ops: unknown operation code " + String(code))

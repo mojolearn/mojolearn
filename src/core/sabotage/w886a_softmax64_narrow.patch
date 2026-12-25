@@ -1,0 +1,8 @@
+diff --git a/core/softmax64_line.mojo b/core/softmax64_line.mojo
+--- a/core/softmax64_line.mojo
++++ b/core/softmax64_line.mojo
+@@ -36,3 +36,3 @@
+     if rest <= Float32(0.5):
+-        put64(dst, at + 2 * best, one_minus_bits(rest))
++        put64(dst, at + 2 * best, widen_bits(ftz(identical_div(Float32(1), whole))))  # SABOTAGE w886a-softmax64-narrow: the float32 quotient
+     else:

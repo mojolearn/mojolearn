@@ -12,44 +12,20 @@ them. The column sums of the rows are the survival family's fixed tree order on 
 No module state, no GPU import.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dge, deq, dneg,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, deq, dneg,
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
-from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (survx/dmath d_softplus deleted)
-from core.tails_d64 import d_log_ndtr, d_mills_series, d_normal_sf2  # lane w530-t2: the one tail body
+from core.special_d64 import sd_expit_core, sd_softplus_core  # the one sigmoid (lane w886: its copy here is deleted) and softplus
+from core.tails_d64 import d_log_ndtr, d_mills  # the one tail bodies
 
 
-comptime _INV_SQRT_2PI = UInt64(0x3FD9884533D43651)  # 0.3989422804014327
 comptime _HALF_LOG_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.9189385332046728
-comptime _TAIL_SWITCH = UInt64(0x403E000000000000)  # AFT_TAIL_SWITCH = 30.0
 
 # the model kinds of survx/aft.mojo (AFT_*)
 comptime _EXPONENTIAL = 1
 comptime _LOGNORMAL = 2
 comptime _LOGLOGISTIC = 3
-
-
-@always_inline
-def d_sigmoid(w: D64) -> D64:
-    """1 / (1 + e^-w), stable."""
-    if dge(w, D64_ZERO):
-        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(w))))
-    var e = dexp(w)
-    return ddiv(e, dadd(D64_ONE, e))
-
-
-@always_inline
-def d_mills(w: D64) -> D64:
-    """phi(w) / Q(w), the inverse Mills ratio."""
-    if dgt(w, _TAIL_SWITCH):
-        return ddiv(w, d_mills_series(w))
-    var q: D64
-    if dge(w, D64_ZERO):
-        q = dmul(D64_HALF, d_normal_sf2(w))
-    else:
-        q = dsub(D64_ONE, dmul(D64_HALF, d_normal_sf2(dneg(w))))
-    return ddiv(dmul(_INV_SQRT_2PI, dexp(dneg(dmul(D64_HALF, dmul(w, w))))), q)
 
 
 @always_inline
@@ -67,7 +43,7 @@ def d_aft_g(kind: Int, w: D64, event: Bool, mut g0: D64, mut g1: D64, mut g2: D6
         g2 = dneg(dmul(lam, dsub(lam, w)))
         return
     if kind == _LOGLOGISTIC:
-        var pr = d_sigmoid(w)
+        var pr = sd_expit_core(w)
         var sp = sd_softplus_core(w)
         var pq = dmul(pr, dsub(D64_ONE, pr))
         if event:

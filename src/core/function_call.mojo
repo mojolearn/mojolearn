@@ -167,6 +167,7 @@ from core.function_digest import function_digest_text, function_digest_field  # 
 from core.member_result import member_result_reshape  # lane thin5-core (D3): a tail_of output's layout
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
+from core.member_dtypes import member_dtype_name  # lane w886: the one name table
 from core.member_result import member_result_text_value, member_result_state_rows
 # lane thin6-core (item 1): the function output containers (`_contain_outputs`): the nesting forms and the rows' width
 # rule the attribute containers use (no cycle: neither module imports this one)
@@ -317,47 +318,11 @@ def _labels_widens(code: Int) -> Bool:
 
 
 def _dtype_name(code: Int) -> String:
-    """Python's dtype name of a code ({dtype_name}, audit-p3-f3a N4: gemm/linalg_fn_entry.mojo `linalg_fn_dtype_name`'s
-    table, the ONE dtype table's names). Refusals only."""
-    if code == 0:
-        return String("float32")
-    if code == 1:
-        return String("float64")
-    if code == 2:
-        return String("int32")
-    if code == 3:
-        return String("int64")
-    if code == 4:
-        return String("uint8")
-    if code == 5:
-        return String("text")
-    if code == 6:
-        return String("float16")
-    if code == 7:
-        return String("uint16")
-    if code == 9:
-        return String("uint32")
-    if code == 10:
-        return String("int8")
-    if code == 11:
-        return String("complex64")
-    if code == 12:
-        return String("complex128")
-    if code == _FUNCTION_DTYPE_I16_CODE:  # (lane wiring-rows, G08 W8: the three cast sources)
-        return String("int16")
-    if code == _FUNCTION_DTYPE_U16_CODE:
-        return String("uint16")
-    if code == _FUNCTION_DTYPE_U64_CODE:
-        return String("uint64")
-    if code == _FUNCTION_DTYPE_BOOL_CODE:
-        return String("bool")
-    if code == _FUNCTION_DTYPE_DATETIME_NS_CODE:
-        return String("datetime64[ns]")
-    if code == _FUNCTION_DTYPE_DATETIME_CODE:
-        return String("datetime64")
-    if code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
-        return String("timedelta64")
-    return "dtype code " + String(code)
+    """Python's dtype name of a code ({dtype_name}): core/member_dtypes.mojo `member_dtype_name`; bfloat16 bits are
+    Python's uint16. Refusals only."""
+    return String("uint16") if code == MEMBER_BF16 else member_dtype_name(code)
+
+
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
 #: Rows / cols stay the rank-2 case (a vector: cols 0), so a rank 0-2 call reads no shape array.

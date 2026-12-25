@@ -1,14 +1,8 @@
 diff --git a/core/classical_host_predict.mojo b/core/classical_host_predict.mojo
-index a0ccd2b2b8..66772a4236 100644
 --- a/core/classical_host_predict.mojo
 +++ b/core/classical_host_predict.mojo
-@@ -340,7 +340,8 @@ def host_qn_sigmoid_into(
-         var hi = min(lo + chunk, n_rows)
-         for i in range(lo, hi):
+@@ -368,3 +368,3 @@
              var z = Float64(scores.unsafe_load(i))
--            var p = 1.0 / (1.0 + identical_exp64(-z))
-+            var e = identical_exp64(z)
-+            var p = e / (1.0 + e)  # SABOTAGE 549: another spelling of the sigmoid
+-            var p = dv(sd_expit_core(dw(z)))  # core/special_d64.mojo, the one float64 logistic (lane w886)
++            var p = 1.0 - dv(sd_expit_core(dw(-z)))  # SABOTAGE 549: another spelling of the sigmoid
              dst.unsafe_store(2 * i, 1.0 - p)
-             dst.unsafe_store(2 * i + 1, p)
- 

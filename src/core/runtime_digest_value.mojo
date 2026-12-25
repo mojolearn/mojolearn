@@ -48,7 +48,9 @@ from std.collections import Dict
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_unicode, archive_contiguous_strides
 from core.fitted_digest import fitted_digest_hex
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
+from core.member_dtypes import (
+    MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BOOL, member_dtype_bytes, member_dtype_npy,
+)
 from core.member_schema_text import schema_parse_float
 
 comptime DIGEST_NODE_NONE = 0
@@ -67,8 +69,6 @@ comptime DIGEST_VALUE_DEPTH = 8
 comptime _TWO_63 = "9223372036854775808"
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
-#: core/admission_array.mojo ADMIT_DTYPE_BOOL (not imported: this leaf stays off the admission module's imports)
-comptime _ADMIT_DTYPE_BOOL = 16
 
 
 struct DigestNodes(Movable):
@@ -370,44 +370,15 @@ def _array_member(name: String, items: DigestItems, k: Int, boolean: Bool = Fals
         raise Error("ValueError: digest(): the value's structure names array " + String(k) + " of "
             + String(len(items.address)))
     var code = items.dtype[k]
-    var word = String("")
-    var width = 0
-    if code == _ADMIT_DTYPE_BOOL:
-        # lane core-admission (row 10): a BOOL item (core/admission_array.mojo ADMIT_DTYPE_BOOL 16, the dtype word an
-        # adapter lends a bool array with): "|b1" by the item's own dtype, so no adapter picks node B
-        word = String("|b1")
-        width = 1
-    elif boolean:
-        if code != MEMBER_U8:
-            raise Error("TypeError: digest(): a bool array (node B) is lent as uint8 bytes; array " + String(k)
-                + " has dtype code " + String(code))
-        word = String("|b1")
-        width = 1
-    elif code == MEMBER_F32:
-        word = String("<f4")
-        width = 4
-    elif code == MEMBER_F64:
-        word = String("<f8")
-        width = 8
-    elif code == MEMBER_I32:
-        word = String("<i4")
-        width = 4
-    elif code == MEMBER_I64:
-        word = String("<i8")
-        width = 8
-    elif code == MEMBER_U8:
-        word = String("|u1")
-        width = 1
-    elif code == MEMBER_I8:
-        # audit-misc: Python's archive member takes int8 and uint32 arrays as "<i1" / "<u4" (only "<u1" is renamed
-        # "|u1": bindings/archive_npz_door.mojo `_npz_buffer`); they were refused here
-        word = String("<i1")
-        width = 1
-    elif code == MEMBER_U32:
-        word = String("<u4")
-        width = 4
-    else:
+    if boolean and code != MEMBER_U8 and code != MEMBER_BOOL:
+        raise Error("TypeError: digest(): a bool array (node B) is lent as uint8 bytes; array " + String(k)
+            + " has dtype code " + String(code))
+    if not (code <= MEMBER_U8 or code == MEMBER_I8 or code == MEMBER_U32 or code == MEMBER_BOOL):
         raise Error("TypeError: digest(): an array of dtype code " + String(code) + " has no digest word")
+    # (THE ONE dtype table, core/member_dtypes.mojo; lane core-admission row 10: a BOOL item is "|b1" by its own dtype, so
+    # no adapter picks node B. Lane w886: an int8 array's word is numpy's "|i1", was "<i1")
+    var word = member_dtype_npy(MEMBER_BOOL if boolean else code)
+    var width = member_dtype_bytes(code)
     var count = 1
     for a in range(len(items.shape[k])):  # small-loop(the item's axes)
         count *= items.shape[k][a]

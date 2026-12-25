@@ -11,11 +11,6 @@ diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
 -    return _signed(D64_ONE, _gamma_negative(x))
 +    return D64_ONE  # SABOTAGE w744-gamma-logs: the sign of Gamma lost between the poles
 
-@@ -178,3 +178,3 @@
-     var lo = dmin(a, b)
--    return dsub(sd_gammaln(lo), d_log_gamma_ratio(hi, lo))
-+    return dsub(sd_gammaln(lo), dmul(D64_HALF, d_log_gamma_ratio(hi, lo)))  # SABOTAGE w744-gamma-logs: half the ratio
-
 @@ -215,3 +215,3 @@
          # hi large, lo < 0: log(Gamma(hi) / Gamma(hi + lo)) without the two large logarithms
 -        value = dadd(sd_gammaln(lo), d_log_gamma_ratio(c, dneg(lo)))
@@ -26,3 +21,11 @@ diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
 -    return dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
 +    return dmul(dmul(dmul(d, dsub(d, D64_ONE)), D64_HALF), _LOG_PI)  # SABOTAGE w744-gamma-logs: d (d - 1) / 2
 
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -198,3 +198,3 @@
+     and the laws' moments held one each, the moments' the plain three log-gammas)."""
+-    return dsub(sd_gammaln(dmin(a, b)), d_log_gamma_ratio(dmax(a, b), dmin(a, b)))
++    return dsub(sd_gammaln(dmin(a, b)), dmul(D64_HALF, d_log_gamma_ratio(dmax(a, b), dmin(a, b))))  # SABOTAGE w744-gamma-logs: half the ratio
+ 

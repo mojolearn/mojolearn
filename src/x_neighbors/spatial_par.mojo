@@ -99,7 +99,8 @@ distances are not transformed.
 """
 from std.atomic import Atomic
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_mul, identical_mul64, identical_sqrt
+from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
+from core.d64_math import lerp64
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
 from x_neighbors.items import FP, IP
 from x_neighbors.graph_par import (
@@ -2233,12 +2234,7 @@ def sp_drive[E: GExec](mut ex: E, request: SpatialRequest) raises:
             var picked = ex.get_fs(S_FPAR, Q_WORDS)
             var a = Float64(picked[Q_PICK])
             var b = Float64(picked[Q_PICK + 1]) if prev + 1 < m else a
-            var diff = b - a
-            # w95-census-c (2026-12-14): the products pinned (two roundings on every column, never a compiler's
-            # fusion choice; census sites sp_drive, host 2/0)
-            var thr = a + identical_mul64(diff, gamma)
-            if gamma >= 0.5:
-                thr = b - identical_mul64(diff, 1.0 - gamma)
+            var thr = lerp64(a, b, gamma)
             fpar[Q_THR] = sp_float_below(thr)
             ex.up_f(S_FPAR, Int(fpar.unsafe_ptr()), Q_WORDS)
             _ = fpar^
