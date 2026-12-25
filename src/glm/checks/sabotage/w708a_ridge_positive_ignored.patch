@@ -8,5 +8,5 @@ diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
 -        if history_asked(call, _FIT_OPTION_POSITIVE):
 +        if False:  # SABOTAGE w708a-ridge-positive-ignored: Ridge never reads positive=True
              named = RIDGE_SOLVER_LBFGS
-     slot[].notices = List[Float64]()
-     slot[].solver = List[Float64]()
+     elif history_asked(call, _FIT_OPTION_POSITIVE):
+         # lane w849: LinearRegression's non-negative least squares is that same solve without a penalty (`_fit_targets`)
