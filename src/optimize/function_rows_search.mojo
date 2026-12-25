@@ -5,13 +5,12 @@
 optimize table "mojolearn.optimize.v1" as its companion (minimize's operations, which the older names and the global
 searches run).
 
-Wired in core/function_route_rows.mojo and in the split library's optimize unit (tools/ops/capi_units.json;
-capi/split/unit_optimize.mojo). No state (a plan holds the row it returns)."""
+Wired in core/function_route_rows.mojo and in the split library's optsearch unit (tools/ops/capi_units.json;
+capi/split/unit_optsearch.mojo). No state (a plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
-from optimize.native import optimize_native_v1 as optimize_table_device_v1
+from optimize.seam_inner import seam_optimize_table
 from optimize.search_fn_entry import OPTIMIZE_SEARCH_ABI, OPTIMIZE_SEARCH_OPERATION_COUNT, optimize_search_fn_v1
 from optimize.search_request import S_TABLE
 
@@ -29,11 +28,6 @@ def fn_optimize_search_route(table: String) raises -> FunctionRoute:
     if table != OPTIMIZE_SEARCH_ABI:
         raise Error("RuntimeError: mojolearn core: no optimize search row for table '" + table + "'")
     var word = entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, OPTIMIZE_SEARCH_OPERATION_COUNT)
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var route = FunctionRoute(EntryRef(optimize_search_fn_v1[False], word))
-        route.companion(S_TABLE, optimize_table_host_v1)
-        return route^
-    else:
-        var route = FunctionRoute(EntryRef(optimize_search_fn_v1[True], word))
-        route.companion(S_TABLE, optimize_table_device_v1)
-        return route^
+    var route = FunctionRoute(EntryRef(optimize_search_fn_v1[not MEMBER_ROUTE_COLUMN_HOST], word))
+    route.companion(S_TABLE, seam_optimize_table())  # (this column's; the optimize unit's in a split library)
+    return route^

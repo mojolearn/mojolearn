@@ -95,6 +95,7 @@ from image.function_rows_image import fn_image_route_serves, fn_image_route, FN_
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 from astro.function_rows_astro import fn_astro_route_serves, fn_astro_route, FN_ASTRO_ROUTE_TABLES
 from optimize.function_rows_optimize import fn_optimize_route_serves, fn_optimize_route, FN_OPTIMIZE_ROUTE_TABLES
+from optimize.function_rows_integrate import fn_integrate_route_serves, fn_integrate_route, FN_INTEGRATE_ROUTE_TABLES
 from mcrisk.function_rows_mcrisk import fn_mcrisk_route_serves, fn_mcrisk_route, FN_MCRISK_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
 from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
@@ -266,6 +267,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_astro_route(table)
     if fn_optimize_route_serves(table):
         return fn_optimize_route(table)
+    if fn_integrate_route_serves(table):
+        return fn_integrate_route(table)
     if fn_mcrisk_route_serves(table):
         return fn_mcrisk_route(table)
     if fn_f5_route_serves(table):
@@ -367,7 +370,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_ARRAY_CUM_ROUTE_TABLES + ", "
         + FN_SPECIAL_ELEM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_IMAGE_ROUTE_TABLES + ", " + FN_ASTRO_ROUTE_TABLES
-        + ", " + FN_OPTIMIZE_ROUTE_TABLES + ", " + FN_MCRISK_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + ", " + FN_OPTIMIZE_ROUTE_TABLES + ", " + FN_INTEGRATE_ROUTE_TABLES + ", " + FN_MCRISK_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_SPARSE_DIRECT_ROUTE_TABLES
         + ", " + FN_SPARSE_LINALG_ROUTE_TABLES +", " + FN_LINEAR_MODEL_ROUTE_TABLES

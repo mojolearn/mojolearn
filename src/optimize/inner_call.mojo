@@ -4,13 +4,13 @@
 ...) and the polishing step of its global searches are minimize, minimize_scalar and least_squares with another
 signature, so they build that function's own request (optimize/optimize_fn_entry.mojo's layout), run it as it is and
 answer its fields under their names. Python-free, no state; once per call."""
-from core.fn_f5_shared import f5_floats, f5_ints
 from core.member_abi import MEMBER_U8
 from core.result_store import ResultArray, result_at, result_field, result_release
 from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
-from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES, lsq_fn_run
-from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS, optimize_fn_run
-from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR, scalar_fn_run
+from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES
+from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS
+from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR
+from optimize.seam_inner import seam_optimize_inner
 from optimize.search_request import S_TABLE, SearchCall, SearchNotes
 
 comptime _MINIMIZE = 3
@@ -84,12 +84,7 @@ struct InnerCall(Movable):
         var pp = Int(self.q.unsafe_ptr())
         var ff = Int(self.f.unsafe_ptr())
         var at = Int(answer.unsafe_ptr())
-        if operation == OPTIMIZE_FN_LEAST_SQUARES:
-            lsq_fn_run(operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), at)
-        elif operation == OPTIMIZE_FN_MINIMIZE_SCALAR:
-            scalar_fn_run(operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), at)
-        else:
-            optimize_fn_run(operation, aa, pp, ff, at)
+        seam_optimize_inner(operation, aa, pp, ff, at)  # (optimize/inner_run.mojo; the optimize unit's in a split library)
         self.handle = answer[0]
 
     def minimize(mut self, call: SearchCall, fun: Int, method: Int) raises:

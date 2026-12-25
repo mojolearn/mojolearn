@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SEAM IDS OF LANE w860 (2026-12-25), in its range 760-769 (750-759 is lane w822's, core/seam_ids_tails.mojo): what the
-units cut out of the series unit ask of one another under core/split_unit.mojo SPLIT_OP_SEAM. A leaf: no imports, so each
-single form, its split form and the answering unit root read the same words. Words only. Each is one call per answered array
-of a public call; none stands in a loop over elements."""
+units cut out of the series, stats, optimize and prep units ask of one another under core/split_unit.mojo SPLIT_OP_SEAM. A leaf:
+no imports, so each single form, its split form and the answering unit root read the same words. Words only. Each is one call per
+answered array or run of a public call, per plan or per process; none stands in a loop over elements."""
 
 # ---- core/seam_special_groups.mojo: a kernel of the elementwise special functions that runs in a family's group
 # (core/special_group_run.mojo `special_group_run`), asked by core/special_elem_entry.mojo `_run`; answered by the unit
@@ -23,3 +23,25 @@ comptime SPECIAL_GROUPS_LATER = 13
 #: addresses [the caller's array, its NdiProgram (image/ndi_program.mojo), the answer's array] (host); ints after the id
 #: [1 float32 words / 0 float64 words]; no answer word.
 comptime SEAM_NDI_RANKED = 761
+
+# ---- optimize/seam_inner.mojo: what the optsearch unit (scipy.optimize's older names, root finding and global searches) asks of
+# the optimize unit, on every column.
+#: this column's optimize operation table, once per function plan. addresses [the caller's Int, assigned the table's code
+#: address]; no ints after the id; no answer word.
+comptime SEAM_OPTIMIZE_TABLE = 762
+#: one minimize, minimize_scalar or least_squares run for another function (optimize/inner_run.mojo), once per public call.
+#: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int (assigned
+#: the RESULT handle)]; ints after the id [the operation]; no answer word.
+comptime SEAM_OPTIMIZE_INNER = 763
+
+# ---- statespace/seam_host_run.mojo: a state-space request's run on the host (statespace/host_run.mojo), asked by
+# statespace/host.mojo `ss_run_host` once a request; answered by the units kalman (dimension buckets 4 and 8), kalmanwide (16, the
+# filters) and kalmanfit (16, the structural models), on the CPU column (a GPU column runs statespace/device.mojo).
+#: addresses [the caller's KalmanRequest (statespace/request.mojo)]; no ints after the id; no answer word.
+comptime SEAM_STATESPACE_HOST = 764
+
+# ---- x_prep/host/seam_stages.mojo: the prep programs' host stages of a range of op words (x_prep/host/stages.mojo `host_stage`),
+# asked by x_prep/host/program.mojo once per range per process; answered by the units prephost .. prephostlast on every column.
+#: addresses [the caller's Int64 words, one an op word from 0: the unit stores the code address of each stage it holds]; ints
+#: after the id [the number of those words]; no answer word.
+comptime SEAM_HOST_STAGES = 765
