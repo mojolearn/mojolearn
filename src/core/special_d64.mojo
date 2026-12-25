@@ -949,6 +949,13 @@ def sd_digamma_pub(x: D64) -> D64:
 
 
 @always_inline
+def sd_log_choose(n: D64, k: D64) -> D64:
+    """log C(n, k) from three log-gammas, -inf where k is a whole number above n (lane w886: the noncentral hypergeometric laws
+    and the multivariate ones held one each, the same statement)."""
+    return dsub(sd_gammaln(dadd(n, D64_ONE)), dadd(sd_gammaln(dadd(k, D64_ONE)), sd_gammaln(dadd(dsub(n, k), D64_ONE))))
+
+
+@always_inline
 def sd_log1p_core(x: D64) -> D64:
     """Goldberg's log(1 + x) = log(u) x / (u - 1), u = 1 + x rounded, x itself where u == 1, with no edge tests: exact
     words for every finite x > -1 (the domain of the per-element callers: survx's log survival, softplus's

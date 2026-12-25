@@ -45,7 +45,7 @@ from core.special_d64 import sd_gammaln, sd_log1mexp, sd_log1p, sd_logaddexp
 from core.special_tails_eval import (
     TailsP, _operand, _operand_offset, _uniform_midpoint, ST_LAWS_LAST, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
 )
-from core.tails_d64 import d_betainc, d_betaincinv, d_log_gamma_ratio
+from core.tails_d64 import d_betainc, d_betaincinv, d_log_beta
 
 #: the nodes of a piece of a mean's integral (core/contin_laws_moments.mojo `quantile_node`)
 comptime LAW_NODES = QUANTILE_LOW + QUANTILE_HIGH + 1
@@ -292,12 +292,6 @@ def _order_ok(r: D64, n: D64) -> Bool:
     return _whole(r) and _whole(n) and dge(r, D64_ONE) and dle(r, n)
 
 
-@always_inline
-def _log_beta(a: D64, b: D64) -> D64:
-    """log B(a, b)."""
-    return dsub(sd_gammaln(b), d_log_gamma_ratio(a, b))
-
-
 def _log_beta_tail(a: D64, b: D64, lx: D64, ly: D64) -> D64:
     """log I_x(a, b) from log x and log(1 - x): the tail's logarithm (log1p of the other one where it is above 1/2), and
     where the tail is about to leave the float64 range its series x^a (1 - x)^b / (a B(a, b)) (1 + sum of the products of
@@ -325,7 +319,7 @@ def _log_beta_tail(a: D64, b: D64, lx: D64, ly: D64) -> D64:
         if deq(next_total, total):
             break
         total = next_total
-    var front = dsub(dadd(dmul(a, lx), dmul(b, ly)), dadd(dlog(a), _log_beta(a, b)))
+    var front = dsub(dadd(dmul(a, lx), dmul(b, ly)), dadd(dlog(a), d_log_beta(a, b)))
     return dadd(front, dlog(total))
 
 
@@ -514,7 +508,7 @@ def _density[OP: Int](i: Int, a: LawArgs, w: TailsP):
             d = dadd(d, dmul(below, w[a.i7 + i]))
         if dgt(above, D64_ZERO):
             d = dadd(d, dmul(above, w[a.i8 + i]))
-        d = dsub(d, _log_beta(p1, dadd(above, D64_ONE)))
+        d = dsub(d, d_log_beta(p1, dadd(above, D64_ONE)))
     elif OP == DLO_ABS:
         d = D64_NEG_INF if dlt(y, D64_ZERO) else sd_logaddexp(d, w[a.i5 + i + a.i6])
     elif OP == DLO_EXP:

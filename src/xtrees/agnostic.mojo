@@ -34,6 +34,7 @@ from core.soft_f64 import (
     sf64_from_f32, sf64_to_int, sf64_log,
 )
 from std.memory import bitcast
+from core.d64_math import choose_exact
 from xtrees.ops import draw, stream_base
 from checks.numerics import ftz, identical_div
 
@@ -70,18 +71,6 @@ def fy_index(base: UInt64, k: Int, a: Int) -> Int:
     return sf64_to_int(sf64_mul(u_unit(draw(base, k)), sf64_from_int(a + 1)))
 
 
-def binom(n: Int, k: Int) -> Int:
-    """C(n, k) (exact while C(n, k) * n < 2^63; the schedule only asks for
-    counts below its sample budget)."""
-    if k < 0 or k > n:
-        return 0
-    var kk = min(k, n - k)
-    var c = 1
-    for i in range(1, kk + 1):
-        c = c * (n - kk + i) // i
-    return c
-
-
 # --------------------------------------------------------------- Kernel SHAP
 def kshap_mask_unit(t: Int, M: Int, m: Int, nfixed: Int, nfull: Int, npaired: Int, L: Int, seed: Int, row0: Int,
                     size_off: I64P, size_w: U64P, cdf: U64P, wrand: UInt64, perm: I32P, masks: I32P, w: U64P):
@@ -108,7 +97,7 @@ def kshap_mask_unit(t: Int, M: Int, m: Int, nfixed: Int, nfull: Int, npaired: In
         var x = 0
         for pos in range(size):
             while True:
-                var c = binom(M - 1 - x, size - 1 - pos)
+                var c = choose_exact(M - 1 - x, size - 1 - pos)
                 if r < c:
                     break
                 r -= c

@@ -38,7 +38,7 @@ from cholesky.trsm_cell import trsm_term_d64  # lane w886
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
 from core.special_bessel_d64 import _ik
-from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_ndtri, sd_xlogy
+from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_log_choose, sd_ndtr, sd_ndtri, sd_xlogy
 from core.tails_d64 import d_betaincinv, d_gammaincinv
 
 comptime SH_BASE = SB_BASE + SB_N
@@ -764,11 +764,6 @@ def sh_fisher_fit_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _log_choose(n: D64, k: D64) -> D64:
-    return dsub(sd_gammaln(dadd(n, D64_ONE)), dadd(sd_gammaln(dadd(k, D64_ONE)), sd_gammaln(dadd(dsub(n, k), D64_ONE))))
-
-
-@always_inline
 def _is_count(x: D64) -> Bool:
     return not dlt(x, D64_ZERO) and deq(dfloor(x), x)
 
@@ -825,7 +820,7 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
                 if dgt(x, a):
                     possible = False
                     continue
-                log_ = dadd(log_, _log_choose(a, x))
+                log_ = dadd(log_, sd_log_choose(a, x))
     comptime if DIST == SHD_DIRICHLET:
         log_ = dadd(log_, sd_gammaln(sum_a))
         if dgt(most, D64_ONE):
@@ -842,7 +837,7 @@ def mass_at[DIST: Int](t: Int, f: FP, q: IP, par: Int, number: Int):
         elif DIST == SHD_DIRICHLET_MULTINOMIAL:
             log_ = dadd(log_, dsub(dadd(sd_gammaln(sum_a), sd_gammaln(dadd(n, D64_ONE))), sd_gammaln(dadd(n, sum_a))))
         else:
-            log_ = dsub(log_, _log_choose(sum_a, n))
+            log_ = dsub(log_, sd_log_choose(sum_a, n))
     if dlt(least, D64_ZERO):
         flags |= 2
     if not possible:

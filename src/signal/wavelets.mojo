@@ -19,23 +19,15 @@ CONTINUOUS WAVELETS (pywt.cwt, method 'conv', `precision`, PyWavelets' default 1
 cos(5 x) and "mexh" psi(x) = 2 / (sqrt(3) pi^(1/4)) (1 - x^2) exp(-x^2 / 2) on numpy.linspace(-8, 8, 2^precision);
 the integrated wavelet cumsum(psi) step; per scale the taps int_psi[floor(k / (scale step))] reversed, with the step
 of the float32 grid (pywt.cwt casts x to the data's dtype, float32 here); the central frequency from the argmax of
-|DFT(psi)| over bins 1 .. n / 2 (TIE -> the lowest bin; the bins above are the mirror images), as
-pywt.central_frequency, the DFT by a float64 radix-2 FFT. Lane oracle-3 (2026-12-05): was precision 10 (1024
+|DFT(psi)| (signal/dft64.mojo `wavelet_central`, over the family's one float64 transform), as
+pywt.central_frequency. Lane oracle-3 (2026-12-05): was precision 10 (1024
 points) always, 0.4 % off pywt.cwt's default on every coefficient; the DFT was the O(n^2) sum.
 """
-from x_fft.fft_plan import fft_cos_sin64
+from core.d64_math import choose_exact
 from signal.sig_math import C64, m64, sqrt64, exp64, cospi64, pow64, PI64, c64_add, c64_sub, c64_mul, c64_div, c64_abs
 from signal.sig_math import c64_sqrt, c64_neg
 
 comptime _DK_SWEEPS = 400
-
-
-def _binom(n: Int, k: Int) -> Float64:
-    """C(n, k) as an exact float64 (n <= 14 here: every partial product is an integer below 2^53)."""
-    var r = Float64(1)
-    for i in range(1, k + 1):  # driver-loop: over k
-        r = r * Float64(n - k + i) / Float64(i)
-    return r
 
 
 def _poly_roots(coef: List[Float64]) -> List[C64]:
@@ -76,7 +68,7 @@ def daubechies_rec_lo(order: Int) -> List[Float64]:
     if order > 1:
         var q = List[Float64]()
         for k in range(order):  # Q's coefficients
-            q.append(_binom(order - 1 + k, k))
+            q.append(Float64(choose_exact(order - 1 + k, k)))
         var ys = _poly_roots(q)
         for r in range(len(ys)):  # driver-loop: over Q's roots
             var c = C64(Float64(1) - m64(Float64(2), ys[r].re), -m64(Float64(2), ys[r].im))
@@ -193,12 +185,12 @@ def cwt_kind(name: String) -> Int:
 
 
 struct CwtTables(Movable):
-    """The sampled wavelet's grid step, its integral and its central frequency (module note), on 2^precision points
+    """The sampled wavelet, its grid step and its integral (module note), on 2^precision points
     (1 <= precision <= CWT_MAX_PRECISION: the door refuses others)."""
 
     var step: Float64
     var int_psi: List[Float64]
-    var central: Float64
+    var psi: List[Float64]
 
     def __init__(out self, kind: Int, precision: Int):
         var n = 1 << precision
@@ -224,62 +216,7 @@ struct CwtTables(Movable):
         for i in range(n):  # cumsum, ascending, then times the step
             acc = acc + psi[i]
             self.int_psi.append(m64(acc, step64))
-        # pywt.central_frequency: index = argmax |DFT(psi)[1:]| + 2 (TIE -> the lowest bin), folded above n / 2
-        var best = _central_bin(psi)
-        var index = best + 1
-        if Float64(index) > Float64(n) * 0.5:
-            index = n - index + 2
-        self.central = Float64(1) / (Float64(16) / Float64(index - 1))
-
-
-def _central_bin(psi: List[Float64]) -> Int:
-    """The bin k in 1 .. n / 2 (n = len(psi), a power of two, at least 2) of the largest |DFT(psi)_k| (TIE -> the
-    lowest bin): an iterative radix-2 FFT in float64 (bit reversal, then butterflies with the twiddles
-    exp(-2 pi i t / n) of `fft_cos_sin64`). psi is real, so bin n - k mirrors bin k and pywt's argmax over 1 .. n - 1
-    folds to the same index."""
-    var n = len(psi)
-    var re = psi.copy()
-    var im = List[Float64](length=n, fill=Float64(0))
-    var j = 0
-    for i in range(1, n):  # driver-loop: the bit-reversal permutation
-        var bit = n >> 1
-        while (j & bit) != 0:
-            j ^= bit
-            bit >>= 1
-        j ^= bit
-        if i < j:
-            var tr = re[i]
-            re[i] = re[j]
-            re[j] = tr
-            var ti = im[i]
-            im[i] = im[j]
-            im[j] = ti
-    var length = 2
-    while length <= n:  # driver-loop: over the log2(n) butterfly stages
-        var half = length // 2
-        var stride = n // length
-        for start in range(0, n, length):  # driver-loop: over the stage's blocks
-            for k in range(half):  # driver-loop: over the block's butterflies
-                var cs = fft_cos_sin64(k * stride, n)
-                var xr = re[start + k + half]
-                var xi = im[start + k + half]
-                var vr = m64(xr, cs[0]) + m64(xi, cs[1])
-                var vi = m64(xi, cs[0]) - m64(xr, cs[1])
-                var ur = re[start + k]
-                var ui = im[start + k]
-                re[start + k] = ur + vr
-                im[start + k] = ui + vi
-                re[start + k + half] = ur - vr
-                im[start + k + half] = ui - vi
-        length *= 2
-    var best = 1
-    var bv = Float64(-1)
-    for k in range(1, n // 2 + 1):  # driver-loop: over the bins up to the mirror
-        var mag = m64(re[k], re[k]) + m64(im[k], im[k])
-        if mag > bv:
-            bv = mag
-            best = k
-    return best
+        self.psi = psi^
 
 
 def cwt_taps(t: CwtTables, scale: Float64) raises -> List[Float64]:
