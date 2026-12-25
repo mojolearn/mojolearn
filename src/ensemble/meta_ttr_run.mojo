@@ -34,10 +34,10 @@ from core.member_abi import (
 from core.member_convert import member_convert
 from core.member_device_io import member_word_view
 from checks.numerics import identical_mul64
-from core.member_notices import member_notices_take
 from core.member_notices import member_notice_add, MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose: check_inverse
 from core.seam_metrics import seam_score_r2, seam_score_r2_weighted
-from core.member_chain import member_step_block  # ONE BODY: a member's output as a float32 block
+# ONE BODY: a member's width, its output as a float32 block, its fit notices
+from core.member_chain import member_step_block, member_step_notices, member_step_width
 
 comptime TTR_TRANSFORMER = 0
 comptime TTR_CHECK_INVERSE = 1
@@ -91,25 +91,13 @@ struct TtrFit(Movable):
         self.notices = List[List[Float64]]()
 
 
-def _take(plan: MemberPlan, state: Int, u: Int, mut out: TtrFit):
-    try:
-        var words = List[Float64]()
-        member_notices_take(plan, state, words)
-        if len(words) > 0:
-            out.owner.append(u)
-            out.notices.append(words^)
-    except:
-        pass
-
-
 def _through(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d: Int, mut block: List[Float32]) raises -> Int:
     """`x` (n x d float32) through the fitted transformer's TRANSFORM / INVERSE_TRANSFORM into a float32 `block` (a
     non-float32 output rounded once); answers its width."""
     var asked = member_call_of(plan, state)
-    # (lane w696c: a transformer that keeps no target column says MEMBER_COLS_ZERO_WIDTH = -2, which sized the block and
-    # the regressor's y with a negative width. scikit-learn's next check_array refuses the n x 0 targets, in these
-    # words. One compare per call)
-    var k = max(member_outputs_of(plan, asked, operation), 0)
+    # (lane w696c: scikit-learn's next check_array refuses the n x 0 targets of a transformer that keeps no column, in
+    # these words. One compare per call)
+    var k = member_step_width(plan, asked, operation)
     if k == 0 and n > 0:
         raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(n) + ", 0)) while a minimum of 1 is "
                     + "required.")
@@ -182,7 +170,7 @@ def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut
             tfit.x = MemberMatrix(call.y.data, n, t_cols)  # y as the transformer's X (scikit-learn: a column)
             member_fit_own(plans[1], tfit)
             _ = member_call(plans[1].member, MEMBER_OP_FIT, tfit)
-            _take(plans[1], tfit.state, 1, out)
+            member_step_notices(plans[1], tfit.state, 1, out.owner, out.notices)
             if words[TTR_CHECK_INVERSE] != 0.0 and _not_inverse(plans[1], tfit.state, call.y.data, n, call.y.cols):
                 # lane w28-compose: scikit-learn's check_inverse UserWarning, in the transformer's context, before the
                 # regressor's fit (as `_fit_transformer` warns)
@@ -199,7 +187,7 @@ def ttr_fit(plans: List[MemberPlan], words: List[Float64], call: MemberCall, mut
         rfit.weights = call.weights
         member_fit_own(plans[0], rfit)
         _ = member_call(plans[0].member, MEMBER_OP_FIT, rfit)
-        _take(plans[0], rfit.state, 0, out)
+        member_step_notices(plans[0], rfit.state, 0, out.owner, out.notices)
     except error:
         for u in range(len(out.states)):  # small-loop(the regressor and the transformer)
             if out.states[u] != 0:
@@ -222,12 +210,8 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
     var asked = member_call_of(plans[0], states[0])
     var k = member_outputs_of(plans[0], asked, MEMBER_OP_PREDICT)
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
-    var pred = List[Int64](length=max(n * k, 1), fill=Int64(0))
-    reg.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, k, dtype)
-    _ = member_call(plans[0].member, MEMBER_OP_PREDICT, reg)
-    var pred32 = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
-    member_convert(Int(pred.unsafe_ptr()), dtype, k, Int(pred32.unsafe_ptr()), MEMBER_F32, n, k, False)
-    _ = len(pred)
+    var pred32 = List[Float32]()
+    member_step_block(plans[0], reg, MEMBER_OP_PREDICT, n, k, dtype, pred32)  # the chain's one body
     var inv = member_call_staged(plans[1], states[1])
     inv.x = MemberMatrix(Int(pred32.unsafe_ptr()), n, k)
     inv.dst = call.dst

@@ -1,8 +1,8 @@
 diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
 --- a/ensemble/meta_union_run.mojo
 +++ b/ensemble/meta_union_run.mojo
-@@ -737,7 +737,7 @@
-         total += _entry_width(plans[code], asked)
+@@ -730,7 +730,7 @@
+         total += member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
          dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
          sparse = sparse or member_said_sparse(plans[code], asked)
 -    if (u.tailed and u.sparse) or (sparse and not u.tailed):

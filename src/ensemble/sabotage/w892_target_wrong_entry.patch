@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_ttr_run.mojo b/ensemble/meta_ttr_run.mojo
+--- a/ensemble/meta_ttr_run.mojo
++++ b/ensemble/meta_ttr_run.mojo
+@@ -215,7 +215,7 @@ def ttr_predict(plans: List[MemberPlan], states: List[Int], words: List[Float64]
+     var inv = member_call_staged(plans[1], states[1])
+     inv.x = MemberMatrix(Int(pred32.unsafe_ptr()), n, k)
+     inv.dst = call.dst
+-    _ = member_call(plans[1].member, MEMBER_OP_INVERSE_TRANSFORM, inv)
++    _ = member_call(plans[1].member, MEMBER_OP_TRANSFORM, inv)  # SABOTAGE w892-target-wrong-entry: the forward transform for the inverse
+     _ = len(pred32)
+     call.out_cols = inv.out_cols
+

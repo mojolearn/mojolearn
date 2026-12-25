@@ -1,13 +1,13 @@
-diff --git a/ensemble/meta_union_run.mojo b/ensemble/meta_union_run.mojo
---- a/ensemble/meta_union_run.mojo
-+++ b/ensemble/meta_union_run.mojo
-@@ -397,7 +397,8 @@ def _entry_width(plan: MemberPlan, mut asked: MemberCall) raises -> Int:
-     """The columns a fitted entry's TRANSFORM gives. Lane w696b: an entry whose fit kept NO column (a feature selector's
-     n x 0, MEMBER_COLS_ZERO_WIDTH = -2) is 0 wide here: the word itself was summed into the union's width, so a union
-     holding such a selector was two columns narrower than its blocks. One compare per entry per call."""
--    return max(member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM), 0)
+diff --git a/core/member_chain.mojo b/core/member_chain.mojo
+--- a/core/member_chain.mojo
++++ b/core/member_chain.mojo
+@@ -101,7 +101,8 @@ def member_step_width(plan: MemberPlan, mut asked: MemberCall, operation: Int) r
+     which is 0 columns here: summed or sized as it is, a union was two columns narrower than its blocks and a block had
+     a negative width. ONE BODY: a chain's steps, a union's entries (ensemble/meta_union_run.mojo) and
+     TransformedTargetRegressor's targets."""
+-    return max(member_outputs_of(plan, asked, operation), 0)
 +    # SABOTAGE w696b-union-zero-width-word: an entry that kept no column gives the word -2 as its width (every column)
-+    return member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM)
- 
- 
- def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int) raises:
++    return member_outputs_of(plan, asked, operation)
+
+
+ @always_inline

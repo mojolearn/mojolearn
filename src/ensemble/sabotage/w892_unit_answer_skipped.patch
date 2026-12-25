@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8750,7 +8750,7 @@
+         var direct = member_call_staged(plan, state)
+         direct.x = member_word_view(x, n, d)
+         direct.dst = MemberMatrix(Int(answer.unsafe_ptr()), n, cols, MEMBER_F64)
+-        _ = member_call(plan.member, operation, direct)
++        _ = direct.out_cols  # SABOTAGE w892-unit-answer-skipped: the unit is not called; its float64 answer stays 0
+         return cols
+     var raw = List[Int64](length=max(n * cols, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
+     var call = member_call_staged(plan, state)

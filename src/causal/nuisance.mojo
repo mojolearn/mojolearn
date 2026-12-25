@@ -29,7 +29,7 @@ from core.classical_host_predict import host_qn_decision_into
 from core.host_predict_threads import host_predict_task_count, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.member_abi import (
-    MemberPlan, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
 from causal.common import F32P, F64P, CAUSAL_CHUNK, chunks_of, tasks_for, ptr32, ptr64, mul
@@ -44,6 +44,31 @@ def _admitted(plan: MemberPlan, what: String) raises:
         raise Error("RuntimeError: mojolearn.causal: the " + what + " member was not admitted")
 
 
+@always_inline
+def _exported(plan: MemberPlan, mut call: MemberCall, block: Int, count: Int, who: StaticString, noun: StaticString,
+              dst: F32P) raises:
+    """The `count` float32 words of a fitted member's fitted block `block` copied to `dst` (one EXPORT, one copy). The
+    refusal's text is built only when it raises."""
+    call.block = block
+    call.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var w = call.dst
+    if w.rows * w.cols != count or not w.dense_host(MEMBER_F32):
+        raise Error("RuntimeError: mojolearn.causal: the " + String(who) + " member exported "
+                    + String(w.rows * w.cols) + " " + String(noun) + ", expected " + String(count))
+    unsafe_memcpy(dest=dst, src=F32P(unsafe_from_address=w.data), count=count)
+
+
+@always_inline
+def _exported_scalar(plan: MemberPlan, mut call: MemberCall, absent: Float64) raises -> Float64:
+    """The first float64 word of a fitted member's scalars (one EXPORT), `absent` when it gives none."""
+    call.block = MEMBER_BLOCK_SCALARS
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    if call.dst.given() and call.dst.dtype == MEMBER_F64:
+        return F64P(unsafe_from_address=call.dst.data)[0]
+    return absent
+
+
 def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) raises -> Int:
     """The LogisticRegression member's fit of the 0/1 float32 labels t on the n x d float32 rows x: coef receives
     d coefficients then the intercept (word d, left as the caller set it when not fitted). Returns the iterations."""
@@ -56,18 +81,8 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) rai
         call.classes = 2
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         var words = d + (1 if spec.intercept else 0)
-        call.block = MEMBER_BLOCK_FAMILY
-        call.flags = 0
-        _ = member_call(spec.plan.member, MEMBER_OP_EXPORT, call)
-        var w = call.dst
-        if w.rows * w.cols != words or not w.dense_host(MEMBER_F32):
-            raise Error("RuntimeError: mojolearn.causal: the LogisticRegression member exported "
-                        + String(w.rows * w.cols) + " weights, expected " + String(words))
-        unsafe_memcpy(dest=coef, src=F32P(unsafe_from_address=w.data), count=words)
-        call.block = MEMBER_BLOCK_SCALARS
-        _ = member_call(spec.plan.member, MEMBER_OP_EXPORT, call)
-        if call.dst.given() and call.dst.dtype == MEMBER_F64:
-            iterations = Int(F64P(unsafe_from_address=call.dst.data)[0])
+        _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)
+        iterations = Int(_exported_scalar(spec.plan, call, 0.0))
     finally:
         member_free(spec.plan, call)
     return iterations
@@ -104,20 +119,10 @@ def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P) r
         call.x = MemberMatrix(Int(x), n, d)
         call.y = MemberMatrix(Int(y), n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
-        call.block = MEMBER_BLOCK_COEF
-        call.flags = 0
-        _ = member_call(spec.plan.member, MEMBER_OP_EXPORT, call)
-        var w = call.dst
-        if w.rows * w.cols != d or not w.dense_host(MEMBER_F32):
-            raise Error("RuntimeError: mojolearn.causal: the linear member exported " + String(w.rows * w.cols)
-                        + " coefficients, expected " + String(d))
-        unsafe_memcpy(dest=coef, src=F32P(unsafe_from_address=w.data), count=d)
+        _exported(spec.plan, call, MEMBER_BLOCK_COEF, d, "linear", "coefficients", coef)
         coef[d] = Float32(0.0)
         if spec.intercept:
-            call.block = MEMBER_BLOCK_SCALARS
-            _ = member_call(spec.plan.member, MEMBER_OP_EXPORT, call)
-            if call.dst.given() and call.dst.dtype == MEMBER_F64:
-                coef[d] = Float32(F64P(unsafe_from_address=call.dst.data)[0])
+            coef[d] = Float32(_exported_scalar(spec.plan, call, 0.0))
     finally:
         member_free(spec.plan, call)
 

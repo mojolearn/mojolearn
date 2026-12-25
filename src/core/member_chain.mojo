@@ -14,6 +14,7 @@ are the same node, a target resolved once and called once a step; this module is
                                question a fit or call; the rest is resolved)
   member_step_through          a block through one fitted step's TRANSFORM or INVERSE_TRANSFORM, as a hand-off slot or a
                                host block
+  member_step_width            the columns a fitted member's answer has, a step that kept none counted 0
   member_step_block            a fitted member's answer as a float32 host block
   member_step_no_column        scikit-learn's refusal of a block of no column by the step that reads it
   member_steps_free            the states of a failed fit freed
@@ -93,12 +94,24 @@ def member_chain_on_device(chain: MemberChain, plans: List[MemberPlan]) -> Bool:
     return chain.linked and member_handoff_route(plans[chain.steps[0].plan].route)
 
 
+@always_inline
+def member_step_width(plan: MemberPlan, mut asked: MemberCall, operation: Int) raises -> Int:
+    """The columns a fitted member's `operation` answers (one OUTPUTS question; `asked` then says the dtype too). Lane
+    w696b: a member whose fit kept NO column (a feature selector's n x 0) says the word MEMBER_COLS_ZERO_WIDTH = -2,
+    which is 0 columns here: summed or sized as it is, a union was two columns narrower than its blocks and a block had
+    a negative width. ONE BODY: a chain's steps, a union's entries (ensemble/meta_union_run.mojo) and
+    TransformedTargetRegressor's targets."""
+    return max(member_outputs_of(plan, asked, operation), 0)
+
+
+@always_inline
 def member_step_block(plan: MemberPlan, mut t: MemberCall, operation: Int, n: Int, k: Int, dtype: Int,
                       mut block: List[Float32]) raises:
-    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM) written as a
-    new float32 block of n x k: a float32 output into the block itself; another dtype in its own type, rounded once
-    (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: a chain's host blocks
-    (`member_step_through`) and TransformedTargetRegressor's targets (ensemble/meta_ttr_run.mojo `_through`)."""
+    """The staged call `t` (its x set) of a fitted member's `operation` (TRANSFORM / INVERSE_TRANSFORM / PREDICT)
+    written as a new float32 block of n x k: a float32 output into the block itself; another dtype in its own type,
+    rounded once (`member_convert`), as the next estimator's C admission rounds it. ONE BODY: a chain's host blocks
+    (`member_step_through`), TransformedTargetRegressor's targets and its regressor's predictions
+    (ensemble/meta_ttr_run.mojo `_through`, `ttr_predict`). Inlined, so a carrier's step is the member's call alone."""
     block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
     if dtype == MEMBER_F32:
         t.dst = MemberMatrix(Int(block.unsafe_ptr()), n, k, MEMBER_F32)
@@ -120,9 +133,9 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
     written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
     the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
-    # (lane w696b: a step that kept no column says MEMBER_COLS_ZERO_WIDTH = -2; its block is n x 0, which the carrier
-    # refuses for the next step in scikit-learn's words, `member_step_no_column`)
-    var k = max(member_outputs_of(plan, asked, operation), 0)
+    # (a step that kept no column: its block is n x 0, which the carrier refuses for the next step in scikit-learn's
+    # words, `member_step_no_column`)
+    var k = member_step_width(plan, asked, operation)
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var n = x.rows
     var t = member_call_staged(plan, state)
