@@ -6,11 +6,18 @@ diff --git a/x_prep/device.mojo b/x_prep/device.mojo
 -        _launch_kind[LO](ctx, f, q, total)
 +        return  # SABOTAGE w821-span-silent: a span's leaf launches nothing
      else:
-diff --git a/x_prep/host/program.mojo b/x_prep/host/program.mojo
---- a/x_prep/host/program.mojo
-+++ b/x_prep/host/program.mojo
-@@ -315,3 +315,3 @@
-     comptime if HI - LO <= 1:
--        _host_kind[LO](total, f, q)
-+        return  # SABOTAGE w821-span-silent: a span's leaf runs nothing
-     else:
+diff --git a/x_prep/host/stages.mojo b/x_prep/host/stages.mojo
+--- a/x_prep/host/stages.mojo
++++ b/x_prep/host/stages.mojo
+@@ -25,3 +25,4 @@
+ from x_prep.stage_split import (
+     STAGE_CENSORED, STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS,
++    STAGE_UTILITIES, STAGE_UTILITY_COUNT,
+ )
+@@ -189,3 +190,5 @@
+     var q = IP(unsafe_from_address=words)
+-    comptime if K == OP_MI_CC:
++    comptime if K >= STAGE_UTILITIES and K < STAGE_UTILITIES + STAGE_UTILITY_COUNT:
++        return None  # SABOTAGE w821-span-silent: a utility's stage runs nothing
++    elif K == OP_MI_CC:
+         mi_cc_host_stage(total, f, q)

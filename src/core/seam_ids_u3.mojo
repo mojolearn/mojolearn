@@ -102,7 +102,7 @@ comptime SEAM_PEARSON_CI = 614
 
 # ---- optimize/seam_program_points.mojo (lane w816): a scrambled Sobol' sequence's first points, and a UserObjective's program at
 # points (optimize/program_points.mojo), each asked by scipy.stats.sobol_indices of a function (x_prep/stats_kde_entry.mojo)
-# once a call; answered by the optimize unit on every column.
+# once a call; answered by the integrate unit on every column.
 #: addresses [the n x d float64 points] (host); ints after the id [n, d, the seed's bits]; no answer word.
 comptime SEAM_SOBOL_POINTS = 615
 #: addresses [the rows x d float64 points (host), the public function's name (String), the caller's List[Float64] (assigned the
@@ -110,7 +110,7 @@ comptime SEAM_SOBOL_POINTS = 615
 #: rows, d]; no answer word.
 comptime SEAM_PROGRAM_VALUES = 616
 #: (lane w864) the same program over an array's windows, places, lines, whole arrays or groups (optimize/program_over.mojo), asked
-#: by scipy.ndimage's functions of a caller's function (image/ndi_program_entry.mojo) once a call; answered by the optimize unit
+#: by scipy.ndimage's functions of a caller's function (image/ndi_program_entry.mojo) once a call; answered by the integrate unit
 #: on every column. Addresses [the caller's ProgramRequest (its `values`, or the words of its `device` buffer, and `outputs`
 #: assigned); the asker's device buffers are read and written on the context they were made on, and are the asker's to free]; no
 #: ints after the id; no answer word.

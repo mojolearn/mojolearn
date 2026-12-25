@@ -568,7 +568,7 @@ function, per filter-design step, per optimizer cell.
 | `specialmore` | groups 1 to 12 of the elementwise table (no table of its own) | - | `core/special_group_run.mojo`, `special_elem_wide.mojo` and every body it imports |
 | `speciallast` | groups 13 to 25 | - | the same |
 | `stats` | MixedModels, Bayes, Geostat, Covariance, Causal; astro, pde, causal, bayes, chem, geostat, covariance, spatial | 122 | those directories |
-| `optimize` | optimize, optimize.search, integrate, stats.density, portfolio | 134 | `optimize/`, `portfolio/` |
+| `optimize` | optimize, optimize.search, integrate, stats.density, portfolio (three units since section 14) | 134 | `optimize/`, `portfolio/` |
 | `survival` | Survival, Survx, Biomed; survival, scorecard, time-varying Cox, Cox path, ECG | 32 | `survival/`, `survx/`, `biomed/`, `combat/`, `ecg/` |
 | `pharma` | Nlme; pharmadev, pharmacometrics, NM-TRAN | 8 | `nlme/`, `pkpd/`, `pharmadev/`, `pmx/` |
 | `random` | Copula, RandStream; mcrisk, datasets | 40 | `randstreams/`, `mcrisk/` |
@@ -577,7 +577,7 @@ THE SEAMS. The elementwise special functions keep one table and one admission, i
 group (`core/special_elem_eval.mojo` `sx_group`) runs in the unit that compiles its half of the groups, one call a run
 (`core/seam_special_groups.mojo`, `SPECIAL_GROUPS_LATER` in `core/seam_ids_series.mojo` is the boundary). `order_filter`, `medfilt`
 and `medfilt2d` run ndimage's rank filter in `image`, one call each (`image/seam_ndi.mojo`). The seams `stats` answered are
-answered by the unit that now holds the code: a transport problem, Sobol' points and program values by `optimize`, the pkpd
+answered by the unit that now holds the code: a transport problem by `optimize`, Sobol' points and program values by `integrate`, the pkpd
 table and from_nmtran's values by `pharma`; the condensed distances stay in `stats`.
 
 COMPILED TWICE. The FFT pass (`x_fft/fft_*.mojo`, its host and device files) in `signal`, `filters`, `image` and `stats`; the table
@@ -586,7 +586,45 @@ and Halton fills (`randstreams/qmc.mojo`) in `random` and `optimize`, whose laun
 bodies the directories read of one another (`usermodel/`, `pkpd/bodies.mojo`, `pmx/words.mojo`, `astro/math.mojo`,
 `randstreams/stream.mojo`). Their state is in process-wide named slots, so a second copy shares it.
 
-SIZE. No unit has been timed. By the names in round r37's two libraries, each unit's share of the seconds is at most about a
-quarter (`filters`, `signal`, `optimize`, `stats` near 350 to 435 s of that round, the rest below); a share of names is not a
-measurement, and the first round with these units gives the seconds. If `specialmore` or `speciallast` comes out long, moving
-`SPECIAL_GROUPS_LATER` moves whole groups between them and changes nothing else.
+SIZE, MEASURED (box round r40, b24aa6235d, host identical, 32 cores, compiler seconds; the round's own `logs/lib-cpu.log`): series
+1,075, optimize 757, pharma 319, stats 300, signal 190, survival 163, random 125, image 92, filters 80, special 56, specialmore
+45, speciallast 43. CALIBRATION: the share of loop names this section first estimated by does not predict seconds. A name cost
+0.08 to 0.12 s in the special functions, filters and image, about 0.2 in signal, stats, survival and random, 0.5 in optimize and
+pharma, and 3.2 in series: what an instance unrolls decides, not how many there are.
+
+## 14. The second cut: series, optimize and the prep unit's memory
+
+Lane w860, 2026-12-25, after round r40. Written, not compiled, not measured: every number below marked "about" is an estimate.
+
+| unit | holds | before | expected |
+|---|---|---:|---:|
+| `series` | as section 13, less the state-space host run | 1,075 s | about 230 s |
+| `kalman` | `statespace/host_run.mojo`, dimension buckets 4 and 8, every operation | in `series` | about 360 s |
+| `kalmanwide` | bucket 16: the linear, information and nonlinear filters, the smoother | in `series` | about 250 s |
+| `kalmanfit` | bucket 16: the structural models' fit and forecasts | in `series` | about 250 s |
+| `optimize` | optimize (differential equations among it), portfolio | 757 s | about 400 s |
+| `optsearch` | `mojolearn.optimize.search.v1` | in `optimize` | about 250 s |
+| `integrate` | integrate's quadrature and boundary problems, stats.density | in `optimize` | about 170 s |
+| `prep` | as before, less its host stages | 428 s, 56.1 GiB | about 100 s, 2 to 4 GiB |
+| `stagebase` .. `stagelast` | `x_prep/host/stages.mojo` by range of op words (`core/host_stage_ranges.mojo`) | in `prep` | about 50 to 90 s, 7 to 9 GiB each |
+
+SERIES. The state-space host run instantiates every filter, smoother and structural fit at three widths, and a width's matrix
+products unroll lane by lane (`statespace/arith.mojo` `tdot`). It was found by elimination: `seqmc`'s checks compile in 28 s, the
+unit that holds the ARIMA bodies too in 114, and the GPU columns, which have no host run, take 254 to 331. The split by width
+assumes seconds in proportion to the width; the halves of bucket 16 are assumed equal. The run is asked once a request
+(`statespace/seam_host_run.mojo`). On a GPU column the three units hold nothing.
+
+OPTIMIZE. The parts are estimated by source lines. An older name's or a global search's inner minimization is one call of
+`optimize` (`optimize/seam_inner.mojo`). COMPILED TWICE, in `optimize` and `optsearch`: the constrained solver's three launches
+(`optimize/rules_fn_run.mojo`), `lsq_covariance`, the plan and request helpers of `optimize/fn_shared.mojo`.
+
+PREP'S MEMORY. `x_prep/host/program.mojo` instantiated one stage runner for each op word: 1,212 in round r40, each unrolling
+its family's dispatch (`_host_unit`, `x_prep/units.mojo` `run_unit`, `x_prep/stats_tests.mojo` `run_st_unit`) twice, all in one
+module. The peak followed the count: 25.6 GiB at about 397 stages (round r3), 56.1 at 1,212; the GPU columns are 58.0, so the
+device kernels, a module each, add 2. That the dispatch chain rather than one stage is what fills it is read from that
+proportion, not from a profile. A stage is now a C entry reached by its address: a program looks its table up once and a stage is
+one read and one call, where it was nine compares and a call (`capi/split/front/x_prep/host/seam_stages.mojo`). The single
+library keeps the compares. A native check that imports the runner itself is compiled from the single form and still takes
+about 58 GiB.
+
+ROOM. 61 units of the 64 `SPLIT_UNIT_SLOTS` allows.

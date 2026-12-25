@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """WHERE THE STAGE DISPATCH SPLITS (lane w731a, 2026-12-23): the compile-time arithmetic of the one binary dispatch
-over the stage kinds that x_prep/device.mojo (`_launch_split`) and x_prep/host/program.mojo (`_host_split`) unroll.
+over the stage kinds that x_prep/device.mojo (`_launch_split`) and x_prep/host/seam_stages.mojo (`_host_split`) unroll.
 
 WHAT BOUNDS THE TABLE. A kind is a whole Int32 word of the program: no byte and no array is sized by it. The bound is
 the dispatch's depth: one compare a level, so 2^9 leaves keep every stage launch at nine compares. The split used to
