@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PUBLIC FUNCTION AS A NODE OF A SESSION AND OF A CAPTURED PROGRAM (lane w877, 2026-12-25; Andrew: "we should
 refactor to put things into the composition format so we do not have code bloat"; docs/plans/SCIENTIFIC_COMPOSITION.md
-part (b), THE ONE FORMAT). A session's functions (`s.fft.rfft(x)`; through C the method `function(function, args,
-kwargs)`, whose arguments autograd/function_bind.mojo binds, lane w885) run any public function of the library
+part (b), THE ONE FORMAT). A session's functions (`s.fft.rfft(x)`; through C the method `function(function, positional,
+arguments)`, whose arguments autograd/function_bind.mojo binds, lane w885) run any public function of the library
 (its SciPy / scikit-learn path: "signal.sosfilt", "fft.rfft", "stats.ttest_1samp") on tensors of the session and
 answers its outputs as tensors of the session, so scientific functions chain with each other and with the session's
 own operations, are captured, saved and replayed with them, and are differentiated where a rule exists.
@@ -591,7 +591,7 @@ struct FnNodes(Movable):
         self.graphs = Dict[Int, Int]()
         self.refusals = List[FnRefusal]()
 
-    def bind(mut self, name: String, var args: SchemaValue, var kwargs: SchemaValue, var listed: List[Int],
+    def bind(mut self, name: String, var positional: SchemaValue, var arguments: SchemaValue, var listed: List[Int],
              mut inputs: List[Int]) raises -> List[Int]:
         """The words of the node that one call of function `name` is (autograd/function_bind.mojo THE BINDING): its
         positional and named values, `listed` the tensors a C caller names by {"@input": i}; the node's tensors into
@@ -599,7 +599,7 @@ struct FnNodes(Movable):
         if name not in self.signatures:
             self.signatures[name] = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
         var b = FnBinding(name.copy(), listed^)
-        fn_bind(name, self.signatures[name], args^, kwargs^, b)
+        fn_bind(name, self.signatures[name], positional^, arguments^, b)
         swap(inputs, b.inputs)
         return fn_words_of(name, b.body)
 

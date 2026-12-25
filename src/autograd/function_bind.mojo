@@ -698,24 +698,26 @@ def fn_tree(var value: SchemaValue, what: String) raises -> SchemaValue:
     raise Error("TypeError: Session.function: " + what)
 
 
-def fn_bind(who: String, sig: FnSignature, var args: SchemaValue, var kwargs: SchemaValue, mut b: FnBinding) raises:
-    """THE BINDING of one call of function `who`: `args` its positional values (a list, or None) and `kwargs` its named ones
-    (a mapping, or None), into `b` (module note). A name the function does not take, a name given twice and a position past
-    the last are refused in Python's words, which name the function and the argument."""
-    var by_place = args.kind != SCHEMA_VALUE_NONE
-    var by_name = kwargs.kind != SCHEMA_VALUE_NONE
+def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var arguments: SchemaValue,
+            mut b: FnBinding) raises:
+    """THE BINDING of one call of function `who`: `positional` its values by position (a list, or None) and `arguments` its
+    values by name (a mapping, or None), into `b` (module note). A name the function does not take, a name given twice and a
+    position past the last are refused in Python's words, which name the function and the argument."""
+    var by_place = positional.kind != SCHEMA_VALUE_NONE
+    var by_name = arguments.kind != SCHEMA_VALUE_NONE
     var v = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var w = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var by_place_text = String("positional must be a list of the function's positional arguments, or None")
+    var by_name_text = String("arguments must be a mapping of the function's argument names to their values, or None")
     if by_place:
-        v = fn_tree(args^, String("args must be a list of the function's positional arguments, or None"))
+        v = fn_tree(positional^, by_place_text)
         if not _listed(v, 0):
-            raise Error("TypeError: Session.function: args must be a list of the function's positional arguments, or None")
+            raise Error("TypeError: Session.function: " + by_place_text)
     if by_name:
-        w = fn_tree(kwargs^, String("kwargs must be a mapping of the function's argument names to their values, or None"))
+        w = fn_tree(arguments^, by_name_text)
         # (a language whose empty mapping is its empty list sends that)
         if _kind(w, 0) != _TREE_DICT and not (_listed(w, 0) and _count(w, 0) == 0):
-            raise Error("TypeError: Session.function: kwargs must be a mapping of the function's argument names to their "
-                + "values, or None")
+            raise Error("TypeError: Session.function: " + by_name_text)
     var n = len(sig.taken)
     # where each argument's value is: its node among the positional values, or among the named ones
     var placed = List[Int](length=max(n, 1), fill=-1)
@@ -737,8 +739,7 @@ def fn_bind(who: String, sig: FnSignature, var args: SchemaValue, var kwargs: Sc
         var at = 1
         for _ in range(_count(w, 0)):  # small-loop(the call's named values)
             if _kind(w, at) != SCHEMA_VALUE_TEXT:
-                raise Error("TypeError: Session.function: kwargs must be a mapping of the function's argument names to "
-                    + "their values, or None")
+                raise Error("TypeError: Session.function: " + by_name_text)
             var found = -1
             for k in range(n):  # small-loop(the function's arguments)
                 if sig.taken[k].name == w.texts[at]:

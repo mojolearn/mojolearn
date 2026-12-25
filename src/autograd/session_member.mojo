@@ -1385,9 +1385,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     # lane w877 begin: a public function as a node (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
     # After every other method's test: no existing method pays a compare for these three.
     if query == _SOP_FUNCTION:
-        # (function, args=None, kwargs=None, inputs=None): the function's path, its arguments as its reference takes them,
-        # by position and by name (each a TREE value, or its JSON text), and the tensors a C caller names in them by
-        # {"@input": i}. autograd/function_bind.mojo binds them by the function's signature, straight into the node's
+        # (function, positional=None, arguments=None, inputs=None): the function's path, its arguments as its reference
+        # takes them, by position and by name (each a TREE value, or its JSON text), and the tensors a C caller names in
+        # them by {"@input": i}. autograd/function_bind.mojo binds them by the function's signature, straight into the node's
         # words. (Deleted, lane w885: the arguments' JSON document and its text, made and copied at each call.) One
         # OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one OPS_FUNCTION_OUTPUT per
         # further output of the answer

@@ -931,6 +931,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # lane w885 (manifest only): Session's "function", the method behind the library's functions in a session
+               # (plan.py "calls_functions": s.fft.rfft(x) where a language's attributes can be names)
+               "calls_functions",
                # lane w667 (task O; manifest only): the method's group param (python_dict_lift) whose Python dict
                # carries the method's "holds" arrays as its 'params' (torch's add_param_group({'params': [...]}))
                "python_group_arrays",
@@ -3604,6 +3607,8 @@ def check_wave1_method(e, m, w):
     # called with None)
     if "python_hidden" in m and m["python_hidden"] is not True:
         problem(w, "python_hidden takes true (the adapter calls it; Python offers no such method)")
+    if "calls_functions" in m and (m["calls_functions"] is not True or "admit" not in m):
+        problem(w, "calls_functions takes true, on an admit method (the library's functions in a session)")
     if "python_group_arrays" in m and not (
             any(isinstance(q, dict) and q.get("name") == m["python_group_arrays"] and q.get("python_dict_lift")
                 for q in m.get("params") or ())
@@ -8476,6 +8481,7 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                "calls_functions",  # lane w885
                 # lane w667: the group param whose Python dict carries the "holds" arrays (add_param_group)
                 "python_group_arrays",
                 # audit w683a: the attributes Python builds from this method's typed io rows and names

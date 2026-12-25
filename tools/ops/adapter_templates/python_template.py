@@ -824,7 +824,8 @@ def python_offered(plans):
                         # method (each optimizer's bind_params, so no held params were bound; Adafactor.state_items;
                         # Program.describe, whose python_attributes_from are input_shapes / input_kinds /
                         # output_shapes / params))
-                        identifier(m["public"] if m.get("python_hidden") else public, "the method")
+                        identifier(m["public"] if m.get("python_hidden") or m.get("calls_functions") else public,
+                                   "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")) \
                             and public != "close" and public != "save":
                         # (lane old-python-core: a class whose schema defines its OWN close (Checkpoint and
@@ -968,8 +969,9 @@ def def_name(m):
     Python's `run`)."""
     if m.get("protocol") is not None:
         return PROTOCOLS.get(m["protocol"], m["name"])
-    if m.get("python_hidden"):
-        # lane integ2 (nn2b2 W2): a method the adapter calls itself (bind_params, an ImportedProgram's io): private
+    if m.get("python_hidden") or m.get("calls_functions"):
+        # lane integ2 (nn2b2 W2): a method the adapter calls itself (bind_params, an ImportedProgram's io): private;
+        # lane w885: Session's "function" is called by its functions' names (s.fft.rfft(x), _runtime.py `_Functions`)
         return "_" + m["public"]
     return m["public"]
 

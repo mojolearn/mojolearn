@@ -681,9 +681,10 @@ def julia_offered(plans):
                 # lane W2-GEN (feature 16): the constructor takes the data and fits (WaveletPacket(data; ...)): the fit
                 # keeps its slot for the constructor and has no fit! of its own
                 m = dict(m, julia_hidden=True)
-            if m["hidden"]:
+            if m["hidden"] or m["calls_functions"]:
                 # lane adapt2 (nn2b2 W2, plan "hidden"): the adapter's own call (bind_params through `_bind_held`, an
-                # io document behind attributes): its slot only, no generic
+                # io document behind attributes): its slot only, no generic; lane w885: Session's "function" is called
+                # by its functions' names (s.fft.rfft(x), src/runtime.jl SessionFunctions)
                 m = dict(m, julia_hidden=True)
             keep.append(m)
             if m["name"] == "fit":

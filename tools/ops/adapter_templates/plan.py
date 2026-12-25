@@ -1242,6 +1242,10 @@ def method_plan(m):
         "c_pending": m.get("c_pending"),
         "protocol": m.get("protocol"),
         "hidden": hidden(m),
+        # lane w885 (Session's "function"): the method behind the library's functions in a session. A language whose
+        # attributes can be names calls it as s.fft.rfft(x) (Python, Julia, R, MATLAB: the method itself is private
+        # there); one that cannot calls it by the function's path
+        "calls_functions": bool(m.get("calls_functions")),
         "params": params,
         "inputs": inputs,
         "arrays": arrays,
