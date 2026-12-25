@@ -23,6 +23,9 @@ object, argument name -> value: None, a bool, a number, a string, a list of numb
 workflow's {"@object": i}), or {"@make": "<Class>", ...}: an object of the library made once from the other members
 (curve_fit's `f`: {"@make": "UserObjective", "program": "<the saved model's path>"}), kept for the session's life and
 handed to each call as its handle. A number is kept as its JSON text, so a float64 argument round-trips exactly.
+{"@value": i} (lane w883) names tensor i for an argument the function takes as numbers, not as an array (SciPy's args of
+optimize.root and optimize.least_squares): the tensor's float32 words are read at each call and are that call's tuple
+of numbers, so the argument can carry a gradient (autograd/function_rules_solvers.mojo).
 OPS_FUNCTION_OUTPUT [k] over a function node answers visible output k of the same call (no second run).
 
 ONE HANDLE, TWO STORES. An output is a tensor of the session (the handle every operation takes) AND, beside it, the
@@ -87,6 +90,10 @@ comptime _DEVICE_GPU_BIT = 1
 comptime _PRESENT_FIELD = "@present"
 comptime _INPUT_MARK = "@input"
 comptime _MAKE_MARK = "@make"
+#: lane w883: {"@value": i} names tensor i of the node's inputs for an argument the function takes as NUMBERS (SciPy's
+#: args of optimize.root and least_squares: a value, never an array): its float32 words are read at each call and
+#: handed over as the argument's tuple of numbers (`FnPlan.value_at`, autograd/ops_api.mojo `_function_run`)
+comptime _VALUE_MARK = "@value"
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -188,6 +195,15 @@ def fn_refusal_text(name: String) -> String:
         + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
 
 
+def fn_refusal_text_unmet(name: String, why: String) -> String:
+    """The refusal of a backward through function `name`, whose derivative rule has a condition this call did not
+    meet (`why`: lane w883, autograd/function_rules_solvers.mojo): raised before the backward touches a gradient, as
+    `fn_refusal_text`."""
+    return ("ValueError: backward: the derivative of '" + name + "' does not exist for this call: " + why + ". The "
+        + "loss depends on a tensor it was given that requires a gradient. Give it a detached tensor "
+        + "(Session.detach) to use its result as a constant")
+
+
 struct FnPlan(Copyable, Movable):
     """One function node's words, read once per session: the function's id, what it answers and where this library
     runs it (the front's answers), its named values, and which input each array argument names."""
@@ -219,10 +235,19 @@ struct FnPlan(Copyable, Movable):
     #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
     var made_states: List[Int]
     var made_families: List[Int]
+    #: lane w883: the arguments' JSON text as the node's words hold it, for a derivative rule that calls the function's
+    #: own family again at the solution (autograd/function_rules_solvers.mojo); read once per binding
+    var arguments: String
+    #: lane w883: the arguments lent as numbers ({"@value": i}): the place in `values` each fills and the input it reads
+    var value_at: List[Int]
+    var value_inputs: List[Int]
 
     def __init__(out self):
         self.made_states = List[Int]()
         self.made_families = List[Int]()
+        self.arguments = String("")
+        self.value_at = List[Int]()
+        self.value_inputs = List[Int]()
         self.words = 0
         self.key = 0
         self.name = String("")
@@ -316,11 +341,27 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
                 plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
                 plan.keys.append(key^)
                 continue
+            var lent = json_member(doc, node, _VALUE_MARK)
+            if lent >= 0 and json_count(doc, node) == 1 and json_kind(doc, lent) == JSON_NUMBER:
+                # lane w883: {"@value": i}: tensor i's numbers are this argument's value, read at each call (the
+                # placeholder holds no number until then)
+                var from_input = json_number_int(doc, lent)
+                if from_input < 0:
+                    raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
+                        + String(from_input) + "; inputs are numbered from 0")
+                plan.value_at.append(len(plan.values))
+                plan.value_inputs.append(from_input)
+                plan.values.append(SchemaValue(List[Float64]()))
+                plan.keys.append(key^)
+                if from_input > top:
+                    top = from_input
+                continue
             var mark = json_member(doc, node, _INPUT_MARK)
             if mark < 0 or json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER:
                 raise Error("TypeError: Session.function: " + plan.name + ": argument '" + key + "' is a mapping; an "
                     + "argument is None, a bool, a number, a string, a list of numbers or of strings, {\"@input\": i} "
-                    + "naming input i, or {\"@make\": \"<Class>\", ...} an object made from its arguments")
+                    + "naming input i (an array), {\"@value\": i} naming input i (its numbers as a value), or "
+                    + "{\"@make\": \"<Class>\", ...} an object made from its arguments")
             var which = json_number_int(doc, mark)
             if which < 0:
                 raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
@@ -336,11 +377,14 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var named = List[Bool](length=max(plan.n_inputs, 1), fill=False)
     for i in range(len(plan.array_inputs)):  # small-loop(the array arguments)
         named[plan.array_inputs[i]] = True
+    for i in range(len(plan.value_inputs)):  # small-loop(the arguments lent as numbers: none for most nodes)
+        named[plan.value_inputs[i]] = True
     for i in range(plan.n_inputs):  # small-loop(the node's inputs)
         if not named[i]:
             fn_plan_release(plan)
             raise Error("ValueError: Session.function: " + plan.name + ": no argument names input " + String(i)
                 + " ({\"@input\": " + String(i) + "})")
+    plan.arguments = arguments.copy()
     return plan^
 
 
@@ -421,6 +465,10 @@ struct FnRecord(Copyable, Movable):
     var lazy_out: List[Int]
     #: the first input that requires a gradient (none, or one): what a backward through a further output would need
     var grad_input: List[Tensor]
+    #: lane w883: in a recording session, the node's inputs in order and whether each holds integer words: what a
+    #: derivative rule of a FURTHER output takes (integrate.solve_ivp's `y` is its second output); empty otherwise
+    var in_tensors: List[Tensor]
+    var in_words: List[Bool]
     var name: String
     var ran_gpu: Bool
     var why: String
@@ -450,6 +498,8 @@ struct FnRecord(Copyable, Movable):
         self.lazy = List[Tensor]()
         self.lazy_out = List[Int]()
         self.grad_input = List[Tensor]()
+        self.in_tensors = List[Tensor]()
+        self.in_words = List[Bool]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")
@@ -484,13 +534,17 @@ struct FnAttach(ImplicitlyCopyable, Movable):
 
 struct FnRefusal(Copyable, Movable):
     """A tensor of a recording graph whose backward would need a derivative the function that made it has none of: the
-    node of the graph, and the function's path."""
+    node of the graph, and the function's path. `why` (lane w883): "" when the function has no rule for these
+    arguments; else the condition of its rule that this call did not meet (a solve that did not converge, a singular
+    Jacobian), in words."""
     var tensor: Tensor
     var name: String
+    var why: String
 
-    def __init__(out self, tensor: Tensor, name: String):
+    def __init__(out self, tensor: Tensor, name: String, why: String):
         self.tensor = tensor
         self.name = name.copy()
+        self.why = why.copy()
 
 
 struct FnNodes(Movable):
@@ -585,6 +639,8 @@ struct FnNodes(Movable):
         self.records[k].lazy.clear()
         self.records[k].lazy_out.clear()
         self.records[k].grad_input.clear()
+        self.records[k].in_tensors.clear()
+        self.records[k].in_words.clear()
         self.records[k].dead = True
         self.free.append(k)
 
