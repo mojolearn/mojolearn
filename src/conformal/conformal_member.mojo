@@ -53,7 +53,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import (
-    MemberCall, MemberMatrix, MemberPlan, member_call, member_call_from_spans, member_unsupported, member_dtype_bytes,
+    MemberCall, MemberMatrix, MemberPlan, member_call_from_spans, member_unsupported, member_dtype_bytes,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
@@ -72,12 +72,11 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_float_repr
 from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
-from core.member_state_table import member_state_find, member_state_mint
-from core.member_state_drop import member_state_drop  # lane w773: the nested states the model copy owns go whole
+from core.member_state_table import member_state_find
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
 # lane untangle2-meta (2026-12-09): a nested META plan's release and fit-time admission through core/seam_meta.mojo
 # (the single library: the same inlined direct calls; a split build: the unit that holds the META family, once per
 # nested state's free / failed construction and once per fit of a nested META that renews), never Ensemble's code
-from core.seam_meta import seam_meta_admit_release as meta_admit_release
 from core.seam_meta import seam_meta_admit_renew as meta_admit_renew
 from core.meta_words import META_EXPORT_RELEASE  # audit iterimp-save: THE NESTED ADOPTION of a carried fit
 from core.meta_words import meta_admit_renews  # lane untangle2-meta: its definition (meta_admit_named re-exported it)
@@ -242,31 +241,7 @@ def _mint(var made: MemberNamed) raises -> Int:
     """A state the member made into the C state table (a full table frees it first)."""
     var record = MemberSchemaRecord()
     swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        meta_admit_release(made.plan)
-        raise error^
-
-
-def _free_state(handle: Int):
-    """A nested state this member owns freed (its member FREE, a META plan store entry, its table entry); never raises:
-    a refusal of a nested free has no caller to report to (the member's own FREE is running)."""
-    if handle <= 0:
-        return
-    try:
-        var entry = member_state_find(handle)
-        var call = MemberCall(entry[].plan.route, entry[].state)
-        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-        meta_admit_release(entry[].plan)
-        member_state_drop(handle)
-    except:
-        pass
+    return member_state_mint_or_free(made.plan, made.state, record^)
 
 
 def _clone(handle: Int) raises -> Int:
@@ -845,7 +820,7 @@ def _rows_view(bytes: List[UInt8], a: _In, n: Int) -> MemberMatrix:
 
 def _replace_est(s: _StatePtr, handle: Int, own: Bool):
     if s[].own_est and s[].est_ != 0 and s[].est_ != handle:
-        _free_state(s[].est_)
+        member_state_free_made(s[].est_)
     s[].est_ = handle
     s[].own_est = own
 
@@ -853,7 +828,7 @@ def _replace_est(s: _StatePtr, handle: Int, own: Bool):
 def _replace_ests(s: _StatePtr, var handles: List[Int], own: Bool):
     if s[].own_ests:
         for i in range(len(s[].ests_)):  # small-loop(the held models: three, or the folds)
-            _free_state(s[].ests_[i])
+            member_state_free_made(s[].ests_[i])
     s[].ests_ = handles^
     s[].own_ests = own
 
@@ -891,12 +866,12 @@ def _fit_clone(s: _StatePtr, call: _CallPtr, who: String) raises:
         clone = _clone(est)
         _fit_kw(clone, x.matrix(), y.matrix(), kw)
     except error:
-        _free_state(clone)
+        member_state_free_made(clone)
         for i in range(len(made)):  # small-loop(a default made for this call)
-            _free_state(made[i])
+            member_state_free_made(made[i])
         raise error^
     for i in range(len(made)):  # small-loop(a default made for this call)
-        _free_state(made[i])
+        member_state_free_made(made[i])
     _replace_est(s, clone, True)
 
 
@@ -1245,13 +1220,13 @@ def _ccr_fit_conformalize(s: _StatePtr, call: _CallPtr) raises:
         _fit_kw(single, xa.matrix(), ya.matrix(), fit_kw)
     except error:
         for i in range(len(fitted)):  # small-loop(the fold models made so far)
-            _free_state(fitted[i])
-        _free_state(single)
+            member_state_free_made(fitted[i])
+        member_state_free_made(single)
         for i in range(len(made)):  # small-loop(a default made for this call)
-            _free_state(made[i])
+            member_state_free_made(made[i])
         raise error^
     for i in range(len(made)):  # small-loop(a default made for this call)
-        _free_state(made[i])
+        member_state_free_made(made[i])
     var resid = List[Float64](length=n, fill=0.0)
     var sorted = List[Float64](length=n, fill=0.0)
     var req = ConfReq(CR_SPLIT)
@@ -1420,12 +1395,12 @@ def _cqr_fit(s: _StatePtr, call: _CallPtr) raises:
                 _fit_kw(clone, x, y, kw)
     except error:
         for i in range(len(fitted)):  # small-loop(the models made so far)
-            _free_state(fitted[i])
+            member_state_free_made(fitted[i])
         for i in range(len(made)):  # small-loop(a default made for this call)
-            _free_state(made[i])
+            member_state_free_made(made[i])
         raise error^
     for i in range(len(made)):  # small-loop(a default made for this call)
-        _free_state(made[i])
+        member_state_free_made(made[i])
     _replace_ests(s, fitted^, True)
 
 
@@ -1573,7 +1548,7 @@ def _free(state: Int):
     _replace_est(s, 0, False)
     _replace_ests(s, List[Int](), False)
     for i in range(len(s[].given)):  # small-loop(the construction's copies: one to three)
-        _free_state(s[].given[i])
+        member_state_free_made(s[].given[i])
     s.unsafe_deinit_pointee()
     s.free()
 

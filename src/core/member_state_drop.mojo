@@ -29,6 +29,7 @@ from core.member_state_table import (
 from core.seam_meta import seam_meta_admit_release
 
 
+@always_inline
 def _held_of(entry: MemberStatePtr) -> List[Int]:
     """The states the state at `entry` holds, each held once more by the caller, who lets them go after its release
     (`member_state_let_go`): the release then frees none of them itself. Empty, with no allocation, for a state that
@@ -112,6 +113,7 @@ def member_state_mint_or_free(plan: MemberPlan, state: Int, var record: MemberSc
         raise error^
 
 
+@always_inline
 def member_state_free_made(handle: Int):
     """A minted state no other state holds (one a load, a remake or another estimator's call made) freed: in its library
     when another one made it, else its member's FREE, its plan store entry, its slot and the states it owns. Nothing for
@@ -126,6 +128,7 @@ def member_state_free_made(handle: Int):
         member_state_unmade(entry[].plan, entry[].state)
         var held = _held_of(entry)
         member_state_release(handle)
-        member_state_let_go(held^)
+        if len(held) > 0:  # (a state that owns none: no call)
+            member_state_let_go(held^)
     except:
         pass

@@ -108,8 +108,8 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
 )
-from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find
-from core.member_state_table import member_state_release  # lane lack-a3 (scorer_)
+from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
 # A META base re-admitted per grid candidate (audit-p3-e0b): the kind admissions themselves, NOT
 # core/meta_admit_named.mojo's dispatch (which imports this file: a call back into it would be mutual recursion across
 # admission helpers, AGENTS.md part 6). None of these three imports this file.
@@ -235,7 +235,6 @@ from core.member_abi import member_kind_capabilities
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
-from core.column_forward import column_forward_free
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
@@ -937,27 +936,11 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
 
 
 def _nested_free(made: List[Int]):
-    """The nested estimators `_nested_apply` made (lane parity-large-c, G17), freed: each one's member FREE, its plan
-    store entry (a META), then its state-table entry (MODEL: core/meta_admit_result.mojo `_release_all`). Never
-    raises; nothing for a candidate without nested keys."""
+    """The nested estimators `_nested_apply` made (lane parity-large-c, G17), or the scorer states of a refused read
+    (lane lack-a3), freed whole, in their own library when another one made them (core/member_state_drop.mojo
+    `member_state_free_made`). Never raises; nothing for a candidate without nested keys."""
     for i in range(len(made)):  # small-loop(the states one candidate made: one per nested key)
-        if made[i] == 0:
-            continue
-        var other = False
-        try:
-            var entry = member_state_find(made[i])
-            if entry[].library != MEMBER_STATE_LIBRARY:
-                # lane meta-rest: made by the other library (`_nested_set`): freed there, its entry with it
-                other = True
-                column_forward_free(entry[].library, entry[].family, made[i])
-            else:
-                var free = MemberCall(entry[].plan.route, entry[].state)
-                _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-                meta_admit_release(entry[].plan)
-        except:
-            pass  # best effort: a state already gone
-        if not other:
-            member_state_release(made[i])
+        member_state_free_made(made[i])
 
 
 # ------------------------------------------------------------ THE FIT LABELS
@@ -1828,15 +1811,10 @@ def _named_lent(index: Int, keys: List[String], values: List[SchemaValue], base:
             var lender = MemberStatePtr(unsafe_from_address=lender_at)
             if lender[].record.index == index:
                 meta_lend_grid(record, lender[].record)
-        return member_state_mint(named.plan.copy(), named.state, record^)
     except error:
-        var free = MemberCall(named.plan.route, named.state)
-        try:
-            _ = member_call(named.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # the first refusal is raised
-        meta_admit_release(named.plan)
+        member_state_unmade(named.plan, named.state)
         raise error^
+    return member_state_mint_or_free(named.plan, named.state, record^)
 
 
 def _meta_candidate_made(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
@@ -3206,20 +3184,6 @@ def _refitted_state(entry: MemberStatePtr) raises -> Int:
 # file's `_copy_fitted` moved there as the ONE body of every handle-valued attribute, with the publication-block rule).
 
 
-def _scorer_free(handles: List[Int]):
-    """(lane lack-a3) Free the scorer states minted before a refusal (best effort: the first refusal is raised)."""
-    for k in range(len(handles)):  # small-loop(the scorer states made for one read)
-        if handles[k] <= 0:
-            continue
-        try:
-            var made = member_state_find(handles[k])
-            var free = MemberCall(made[].plan.route, made[].state)
-            _ = member_call(made[].plan.member, MEMBER_OP_FREE, free)
-            member_state_release(handles[k])
-        except:
-            pass
-
-
 def _scorer_states(e: SchemaEstimator, scoring: SchemaValue, settings: _Settings,
                    fitted: _Fitted) raises -> List[ResultArray]:
     """scorer_ AS STATE HANDLES (lane lack-a3; was c_pending): the Python PACK's `scorer_` (bindings/
@@ -3280,7 +3244,7 @@ def _scorer_states(e: SchemaEstimator, scoring: SchemaValue, settings: _Settings
                 handles.append(meta_named_state(index, keys, values))
                 families.append(MEMBER_FAMILY_SPLIT)
     except error:
-        _scorer_free(handles)
+        _nested_free(handles)
         raise error^
     var rank = 1 if settings.many else 0
     out.append(_i64_array(String("scorer_"), handles, rank))
