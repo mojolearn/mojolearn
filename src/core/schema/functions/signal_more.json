@@ -64,7 +64,7 @@
     },
     {
       "name": "deconvolve",
-      "doc": "Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).",
+      "doc": "Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).",
       "signature": ["signal", "divisor", "*", "device"],
       "entry": {"operation": 2},
       "arrays": [
@@ -379,7 +379,7 @@
     },
     {
       "name": "lsim",
-      "doc": "Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].",
+      "doc": "Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].",
       "signature": ["s0", "s1", "s2", "s3", "U", "T", "X0", "interp", "*", "device"],
       "entry": {"operation": 22},
       "python_required": ["U"],
@@ -417,7 +417,7 @@
     },
     {
       "name": "dlsim",
-      "doc": "Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].",
+      "doc": "Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].",
       "signature": ["s0", "s1", "s2", "s3", "s4", "u", "t", "x0", "*", "device"],
       "entry": {"operation": 25},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
@@ -450,7 +450,7 @@
     },
     {
       "name": "freqresp",
-      "doc": "The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).",
+      "doc": "The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).",
       "signature": ["s0", "s1", "s2", "s3", "w", "n", "*", "device"],
       "entry": {"operation": 28},
       "aux_counts": [{"address": 7, "count": {"int": 61}}],

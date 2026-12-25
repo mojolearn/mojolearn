@@ -369,6 +369,14 @@ comptime TC_GTOL = 1
 comptime TC_XTOL = 2
 comptime TC_VIOLATED = 4
 comptime TC_OUTSIDE = 5    # (no word of scipy's: x0 outside a constraint with keep_feasible, which the entry refuses)
+#: the refusal's text, scipy's (_constraints.py PreparedConstraint)
+comptime HELD_OUTSIDE = "ValueError: `x0` is infeasible with respect to some inequality constraint with `keep_feasible` set to True."
+#: the type words of minimize's linear rows: an equality, an inequality; and what LinearConstraint's keep_feasible makes of them:
+#: an inequality held inside at every iterate, and an equality, which is not held so (scipy's) but was asked to be
+comptime ROW_EQUAL = Float32(0)
+comptime ROW_LEAST = Float32(1)
+comptime ROW_LEAST_HELD = Float32(2)
+comptime ROW_EQUAL_ASKED = Float32(-1)
 
 #: TNC's status words are scipy's return codes (scipy/optimize/_tnc.py).
 comptime TNC_LOCAL = 0

@@ -113,8 +113,9 @@ def difference_scratch(n: Int, slots: Int, count: Int) -> Int:
 
 @always_inline
 def difference_base_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """f(x), once for all the differences (one unit, launched before them)."""
-    um_outputs(a + Int(q[EQ_PLAN]), ws, a, s)
+    """f(x), once for all the differences (one unit, launched before them); of several points, one behind another in `a`, f of
+    the t-th (optimize/rules_fn_run.mojo `starts_held`)."""
+    um_outputs(a + Int(q[EQ_PLAN]), ws, a + t * Int(q[EQ_N]), s + t * Int(q[EQ_COUNT]))
 
 
 @always_inline

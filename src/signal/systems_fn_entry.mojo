@@ -17,7 +17,7 @@ from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.design import zpk2tf_a, zpk2tf_b
-from signal.filter_forms import Normal, StateForm, matrix_given, states_tf, tf_roots
+from signal.filter_forms import Normal, StateForm, matrix_given, state_roots, states_tf, tf_roots
 from signal.lti_fn import (
     System, read_system, respond, respond_frequencies, respond_steps, respond_steps_frequencies, simulate_input,
     simulate_steps, to_discrete,
@@ -193,8 +193,10 @@ def _changed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         _put_states(made, s.states)
         return made^
     var rows = 1
+    var by_states = s.form == 4 and s.states.outputs == 1 and operation == SY_TO_ZPK  # (state_roots, below)
     if s.form == 4:
-        s.b = states_tf(s.states, fn_word_int(q, _W + _W_INPUT), s.a)
+        if not by_states:
+            s.b = states_tf(s.states, fn_word_int(q, _W + _W_INPUT), s.a)
         rows = s.states.outputs
     elif s.form == 2:
         rows = s.states.outputs
@@ -210,7 +212,7 @@ def _changed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         return made^
     if rows != 1:
         raise Error("ValueError: mojolearn.signal: zeros, poles and gain are those of one output; the system has " + String(rows))
-    var roots = tf_roots(s.b, s.a)
+    var roots = state_roots(s.states, fn_word_int(q, _W + _W_INPUT)) if by_states else tf_roots(s.b, s.a)
     put_complex(made, 0, roots.z, [len(roots.z)])
     put_complex(made, 1, roots.p, [len(roots.p)])
     put_number(made, 2, roots.k)

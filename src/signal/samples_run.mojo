@@ -19,7 +19,10 @@ from core.transfer import transfer_upload_list
 from signal.design import words_dw
 from signal.design_words import CW, DW
 from signal.device.sig_device import SIG_TPB, _SIG_DEVCTX_SLOT
-from signal.more_cells import MC_FIRST, forced_block, more_cell, simulate_block
+from signal.more_cells import (
+    BLOCK_FORCED, BLOCK_RESPONSE, BLOCK_STEPS, MC_FIRST, MC_STATE_RESPONSE, forced_block, more_cell, simulate_block,
+    state_response,
+)
 from signal.samples_cells import SIntPtr, sample_cell
 
 #: The operations of a task below which the host does not look for a second core
@@ -132,7 +135,10 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
     comptime assert not SPLIT or WORDS == 2, "signal/samples_run.mojo: SPLIT is for two words"
     if total == 0:
         return
-    comptime if DEVICE:
+    comptime if OP == MC_STATE_RESPONSE:  # an element that holds words of its own, 4 for each of the system's q[0] states
+        comptime assert T == DType.uint64 and WORDS == 2 and not SPLIT, "signal/samples_run.mojo: a response is two words"
+        blocks_run[BLOCK_RESPONSE, True, DEVICE](t, total, work, dst, 2 * total, room=4 * Int(t.q[0]))
+    elif DEVICE:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
         if len(t.on_a) == 0:
             t.on_a.append(transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a)))
@@ -181,28 +187,41 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
         host_parallelize(task, (total + chunk - 1) // chunk, total * max(work, 1))
 
 
+#: the words of their own the items of one launch hold at most, together (256 MB): a call of more goes in ranges
+comptime BLOCK_ROOM_WORDS = 33554432
+
+
 @always_inline
-def _block[FORCED: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, states: DW):
-    comptime if FORCED:
-        forced_block(e, a, b, q, dst)
+def _block[WHAT: Int, WIDE: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, states: DW, own: DW):
+    comptime if WHAT == BLOCK_FORCED:
+        forced_block[WIDE](e, a, b, q, dst, own)
+    elif WHAT == BLOCK_STEPS:
+        simulate_block[WIDE](e, a, b, c, q, dst, states, own)
     else:
-        simulate_block(e, a, b, c, q, dst, states)
+        comptime assert WHAT == BLOCK_RESPONSE, "signal/samples_run.mojo: unknown item"
+        var h = state_response(e, a, c, q, own)
+        dst.unsafe_store(2 * e, dcanon(h.re))
+        dst.unsafe_store(2 * e + 1, dcanon(h.im))
 
 
-def blocks_kernel[FORCED: Bool](a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, first: Int64, blocks: Int64):
-    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if e < Int(blocks):
-        _block[FORCED](e, a, b, c, q, dst, dst + Int(first))
+def blocks_kernel[WHAT: Int, WIDE: Bool](a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, first: Int64, held: Int64, room: Int64,
+                                         start: Int64, count: Int64):
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        _block[WHAT, WIDE](Int(start) + t, a, b, c, q, dst, dst + Int(first), dst + (Int(held) + t * Int(room)))
 
 
-def blocks_run[FORCED: Bool, DEVICE: Bool](
-    mut t: SampleTables, blocks: Int, work: Int, dst: Int, first: Int, states: Int = 0, rest: Int = 0
+def blocks_run[WHAT: Int, WIDE: Bool, DEVICE: Bool](
+    mut t: SampleTables, blocks: Int, work: Int, dst: Int, first: Int, states: Int = 0, rest: Int = 0, room: Int = 0
 ) raises:
-    """The blocks of a simulation (signal/more_cells.mojo), one thread or host item a block: FORCED their last states from
-    rest, `first` words at `dst`; else every step's outputs, `first` words at `dst`, and its states, `rest` words at
-    `states` (0: not asked). `work`: the scalar operations of a block. One launch, one wait."""
+    """The blocks of a simulation (signal/more_cells.mojo), one thread or host item a block: BLOCK_FORCED their last states
+    from rest, `first` words at `dst`; BLOCK_STEPS every step's outputs, `first` words at `dst`, and its states, `rest`
+    words at `states` (0: not asked); or BLOCK_RESPONSE a system's frequency response, an item a point, two words each at
+    `dst`. `work`: the scalar operations of an item; `room`: the words of its own an item holds (WIDE and BLOCK_RESPONSE,
+    else 0). One launch (more only past BLOCK_ROOM_WORDS), one wait."""
     if blocks == 0:
         return
+    var span = blocks if room == 0 else min(blocks, max(BLOCK_ROOM_WORDS // room, SIG_TPB))
     comptime if DEVICE:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
         if len(t.on_a) == 0:
@@ -211,13 +230,18 @@ def blocks_run[FORCED: Bool, DEVICE: Bool](
             t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
         var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
-        var made = ctx.enqueue_create_buffer[DType.uint64](first + rest)
+        var made = ctx.enqueue_create_buffer[DType.uint64](first + rest + span * room)  # the answers, then the items' own words
         var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        ctx.enqueue_function[blocks_kernel[FORCED]](
-            ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(first), Int64(blocks),
-            grid_dim=((blocks + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
+        var start = 0
+        while start < blocks:  # driver-loop: over the ranges of the items (one unless their own words are huge)
+            var count = min(span, blocks - start)
+            ctx.enqueue_function[blocks_kernel[WHAT, WIDE]](
+                ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(first), Int64(first + rest), Int64(room),
+                Int64(start), Int64(count),
+                grid_dim=((count + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+            start += count
         var one = made.create_sub_buffer[DType.uint64](0, max(first, 1))
         var two = made.create_sub_buffer[DType.uint64](first if rest > 0 else 0, max(rest, 1))
         if first > 0:
@@ -241,11 +265,18 @@ def blocks_run[FORCED: Bool, DEVICE: Bool](
         var q = t.q.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var d = DW(unsafe_from_address=dst if first > 0 else states)
         var s = DW(unsafe_from_address=states if rest > 0 else dst)
+        var held = List[UInt64](length=span * room, fill=0)  # the items' own words (none: an empty list)
+        var own = words_dw(held)
+        var start = 0
+        while start < blocks:  # driver-loop: over the ranges of the items (one unless their own words are huge)
+            var count = min(span, blocks - start)
 
-        def task(k: Int) {imm a, imm b, imm c, imm q, imm d, imm s}:
-            _block[FORCED](k, a, b, c, q, d, s)
+            def task(k: Int) {imm a, imm b, imm c, imm q, imm d, imm s, imm own, imm room, imm start}:
+                _block[WHAT, WIDE](start + k, a, b, c, q, d, s, own + k * room)
 
-        host_parallelize(task, blocks, blocks * max(work, 1))
+            host_parallelize(task, count, count * max(work, 1))
+            start += count
+        _ = len(held)  # written and read through its address above
 
 
 def samples_list[OP: Int, WORDS: Int, DEVICE: Bool](mut t: SampleTables, total: Int, work: Int) raises -> List[UInt64]:

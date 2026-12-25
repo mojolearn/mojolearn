@@ -203,9 +203,10 @@ def tf_states(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises -
     return s^
 
 
-def char_poly(given: List[Float64], n: Int) -> List[Float64]:
-    """The coefficients of det(s I - A), highest power first (module note)."""
-    var h = given.copy()
+def to_hessenberg[BESIDE: Bool = False](mut h: List[Float64], n: Int, mut b: List[Float64], mut c: List[Float64]):
+    """h = P^-1 h P, zero below its first subdiagonal, by elimination with the largest pivot (the words there are what the
+    rounding left of the zeros: no reader reads them). BESIDE: b (n) becomes P^-1 b and c (n) becomes c P, so
+    C (s I - A)^-1 B is what it was; else neither is read."""
     for m in range(1, n - 1):  # small-loop(the states)
         var best = m
         for i in range(m, n):  # small-loop(the rows below)
@@ -223,6 +224,13 @@ def char_poly(given: List[Float64], n: Int) -> List[Float64]:
                 var t = h[i * n + best]
                 h[i * n + best] = h[i * n + m]
                 h[i * n + m] = t
+            comptime if BESIDE:
+                var t = b[best]
+                b[best] = b[m]
+                b[m] = t
+                t = c[best]
+                c[best] = c[m]
+                c[m] = t
         for i in range(m + 1, n):  # small-loop(the rows below)
             var y = h[i * n + m - 1] / pivot
             if y == 0.0:
@@ -231,6 +239,17 @@ def char_poly(given: List[Float64], n: Int) -> List[Float64]:
                 h[i * n + j] = h[i * n + j] - m64(y, h[m * n + j])
             for r in range(n):  # small-loop(a column)
                 h[r * n + m] = h[r * n + m] + m64(y, h[r * n + i])
+            comptime if BESIDE:
+                b[i] = b[i] - m64(y, b[m])
+                c[m] = c[m] + m64(y, c[i])
+
+
+def char_poly(given: List[Float64], n: Int) -> List[Float64]:
+    """The coefficients of det(s I - A), highest power first (module note)."""
+    var h = given.copy()
+    var none = List[Float64]()
+    var no_row = List[Float64]()
+    to_hessenberg(h, n, none, no_row)
     # polys[k]: the polynomial of the leading k x k block, highest power first
     var polys = List[List[Float64]]()
     var one: List[Float64] = [1.0]
@@ -269,6 +288,78 @@ def states_tf(s: StateForm, which: Int, mut den: List[Float64]) raises -> List[F
         for i in range(n + 1):  # small-loop(the coefficients)
             num.append(p[i] + m64(gain, den[i]))
     return num^
+
+
+#: the largest coefficient whose polynomial's values can be squared in float64, as the search for its roots does (2^450)
+comptime _ROOTS_MOST = Float64(2.907354897182427e135)
+
+
+def _within(values: List[Float64]) -> Bool:
+    """No coefficient past _ROOTS_MOST, and none that is no number."""
+    for i in range(len(values)):  # small-loop(the coefficients)
+        if not (abs(values[i]) <= _ROOTS_MOST):
+            return False
+    return True
+
+
+def _slowing(a: List[Float64], n: Int) -> Float64:
+    """A power of two at most 1 that brings the matrix's largest row sum under 1."""
+    var norm = Float64(0)
+    for i in range(n):  # small-loop(the rows)
+        var s = Float64(0)
+        for j in range(n):  # small-loop(a row)
+            s += abs(a[i * n + j])
+        norm = max(norm, s)
+    var by = Float64(1)
+    while norm - norm == 0.0 and m64(norm, by) > 1.0:  # small-loop(the halvings: at most 1100)
+        by *= 0.5
+    return by
+
+
+def _times_each(values: List[Float64], by: Float64) -> List[Float64]:
+    var made = List[Float64](capacity=len(values))
+    for i in range(len(values)):  # small-loop(a system's numbers)
+        made.append(m64(values[i], by))
+    return made^
+
+
+def state_poles(a: List[Float64], n: Int) raises -> List[C64]:
+    """The eigenvalues of A, as its characteristic polynomial's roots. A product of many large ones leaves the range the
+    roots are found in: then they are those of A times a power of two, over it."""
+    var den = char_poly(a, n)
+    if _within(den):
+        return poly_roots(poly_real(den))
+    var by = _slowing(a, n)
+    var roots = poly_roots(poly_real(char_poly(_times_each(a, by), n)))
+    for i in range(len(roots)):  # small-loop(the poles)
+        roots[i] = C64(roots[i].re / by, roots[i].im / by)
+    return roots^
+
+
+def state_roots(s: StateForm, which: Int) raises -> RootForm:
+    """ss2zpk of one output: the zeros, the poles and the gain from input `which`, through the transfer function; with time
+    scaled as `state_poles` where its coefficients are too large."""
+    var den = List[Float64]()
+    var num = states_tf(s, which, den)
+    if _within(num) and _within(den):
+        return tf_roots(num, den)
+    var by = _slowing(s.a, s.n)
+    # H(s) = by (C (by s I - by A)^-1 B + D / by): B stays as it is, so the numerator keeps the size its leading zeros are told by
+    var slow = StateForm(s.n, s.inputs, s.outputs)
+    slow.a = _times_each(s.a, by)
+    slow.b = s.b.copy()
+    slow.c = s.c.copy()
+    slow.d = _times_each(s.d, 1.0 / by)
+    num = states_tf(slow, which, den)
+    var f = tf_roots(num, den)
+    f.k = m64(f.k, by)
+    for i in range(len(f.p)):  # small-loop(the poles)
+        f.p[i] = C64(f.p[i].re / by, f.p[i].im / by)
+    for i in range(len(f.z)):  # small-loop(the zeros)
+        f.z[i] = C64(f.z[i].re / by, f.z[i].im / by)
+    for _ in range(len(f.p) - len(f.z)):  # small-loop(the poles past the zeros: each a factor of the gain)
+        f.k = f.k / by
+    return f^
 
 
 # ---------------------------------------------------------------- the groups of equal roots

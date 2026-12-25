@@ -30,7 +30,7 @@ comptime TQ_IQ_COUNT = 16
 comptime TQ_RULE_WORDS = 17  # 2 S of the larger
 comptime TQ_QUASI = 18     # words.mojo KF_*
 comptime TQ_COUNT = 19     # the problems of the call
-comptime TQ_KEEP = 20      # a word a value of the second program, not 0: the iterates stay inside it
+comptime TQ_KEEP = 20      # a word a value of the second program, then a linear inequality; not 0: the iterates stay inside it
 comptime TQ_SCHEMES = 21   # DIFF: the schemes of the derivatives, their marks, and LEARN's settings (difference_body.mojo DF_*)
 comptime TQ_LEN = 22
 # ---- the answers in `s`: every problem's x (n each), then every gradient (n), then every info row (XI_*)

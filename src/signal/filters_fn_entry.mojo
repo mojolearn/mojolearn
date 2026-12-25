@@ -41,7 +41,7 @@ from signal.design_words import (
 )
 from signal.filter_forms import (
     BAD_COEFFICIENTS, Normal, RootForm, StateForm, fractions_whole, initial_state, partial_fractions, sos_roots,
-    states_given, states_tf, tf_roots, tf_states, unique_groups,
+    state_roots, states_given, states_tf, tf_roots, tf_states, unique_groups,
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.fn_entry import _roots_in
@@ -484,13 +484,13 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
         return _roots_result(sos_roots(fn_numbers(x.address, x.count()), x.dims[0]))
     if operation == FI_SS2TF or operation == FI_SS2ZPK:
         var s = states_given(_array(a, q, 0), _array(a, q, 1), _array(a, q, 2), _array(a, q, 3))
-        var den = List[Float64]()
-        var num = states_tf(s, q[53], den)
         if operation == FI_SS2ZPK:
             if s.outputs != 1:
                 raise Error("ValueError: mojolearn.signal.ss2zpk: the system has " + String(s.outputs)
                     + " outputs; its zeros are those of one output")
-            return _roots_result(tf_roots(num, den))
+            return _roots_result(state_roots(s, q[53]))
+        var den = List[Float64]()
+        var num = states_tf(s, q[53], den)
         var r = _fields([String("num"), String("den")], [FN_F64, FN_F64])
         put_f64(r, 0, num, [s.outputs, s.n + 1])
         put_vector(r, 1, den)

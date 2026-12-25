@@ -33,7 +33,8 @@ THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
   - minimize's args tuple is the arrays args_0, args_1 (Python's args[0], args[1], each at its rank) and the number
     args_2 (logistic's alpha); its bounds an (n, 2) array whose None side is -1e30 / +1e30 (the door's own fill,
     bindings/optimize_door.mojo:1031-1032, bit for bit); constraints a (k, n + 2) array (or one row (n + 2,)): each
-    row its type (0 'eq', 1 'ineq'), A's row and b (scipy's dict convention fun(x) = A x - b, = 0 or >= 0);
+    row its type (0 'eq', 1 'ineq'; -1 and 2 the same with keep_feasible, lane w838), A's row and b (scipy's dict
+    convention fun(x) = A x - b, = 0 or >= 0);
   - minimize's objective: `fun` is a built-in objective's NAME only (Python's rule for a str; any other text is
     refused in Python's "unknown objective" words); a UserObjective is `user_objective`, a UserObjective
     specification's STATE HANDLE (lane misc-a, 2026-12-07: core/schema/optimize_objective.json; its construction
@@ -121,8 +122,9 @@ from optimize.quasi_strategy import (
 )
 from optimize.trust_rules_run import TrustRules
 from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, DIFF_KEPT
-from optimize.value_objects import rule_programs
-from checks.numerics import _nd_nan
+from optimize.value_objects import constraint_ignored, rule_programs
+from optimize.words import HELD_OUTSIDE, ROW_EQUAL, ROW_EQUAL_ASKED, ROW_LEAST, ROW_LEAST_HELD
+from checks.numerics import _nd_add, _nd_mul, _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT, OPTIMIZE_FN_SOLVE_IVP
@@ -136,7 +138,7 @@ from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
 from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
-from optimize.rules_fn_run import RuledProblem, ruled_solve
+from optimize.rules_fn_run import RuledProblem, ruled_solve, starts_held
 from optimize.words import MI_ITER, MI_NFEV
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
@@ -1429,10 +1431,24 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
     return o^
 
 
-def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mut mineq: Int) raises -> List[Float32]:
+struct _LinearHeld(Movable):
+    """keep_feasible of minimize's linear rows (lane w838: a LinearConstraint's). `rows`: 1 for each inequality that is held,
+    0 for the others, in the block's order (empty: none is). `asked`: it was given, an equality's included."""
+
+    var rows: List[Float32]
+    var asked: Bool
+
+    def __init__(out self):
+        self.rows = List[Float32]()
+        self.asked = False
+
+
+def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mut mineq: Int,
+               mut held: _LinearHeld) raises -> List[Float32]:
     """The door's `_sqp_block` (:955-1049) over the C form: constraints (k, n + 2) rows [type | A | b] (type 0 'eq',
-    1 'ineq'; one row may be given as a vector (n + 2,)), bounds (n, 2) as given (a None side is the door's -1e30 /
-    +1e30 fill). Rows [a | b] of the equalities, then of the inequalities, then lb, then ub."""
+    1 'ineq'; with keep_feasible -1 and 2, words.mojo ROW_*, which `held` tells; one row may be given as a vector (n + 2,)),
+    bounds (n, 2) as given (a None side is the door's -1e30 / +1e30 fill). Rows [a | b] of the equalities, then of the
+    inequalities, then lb, then ub."""
     # care-functions (2026-12-06): ONE block of its exact size, each constraint row copied once to its place (the
     # lane's body appended element by element into two growing lists, the kind tested per element, then copied the
     # inequalities and both bound lists onto the equalities: three regrowths and a second copy of every word)
@@ -1450,20 +1466,30 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
                         + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
         for r in range(rows):  # admission: the caller's constraint rows (their type words, in the door's order)
             var kind = src[r * cols]
-            if kind != Float32(0) and kind != Float32(1):
-                raise Error("ValueError: " + where + ": constraint type must be 'eq' or 'ineq' (0 or 1 in the C "
-                            + "form's first column), got " + String(kind))
-            if kind == Float32(0):
+            if kind == ROW_EQUAL:
                 meq += 1
-            else:
+            elif kind == ROW_LEAST:
                 mineq += 1
+            elif kind == ROW_LEAST_HELD:
+                mineq += 1
+                held.asked = True
+                held.rows.resize(mineq, Float32(0))
+                held.rows[mineq - 1] = Float32(1)
+            elif kind == ROW_EQUAL_ASKED:
+                meq += 1
+                held.asked = True
+            else:
+                raise Error("ValueError: " + where + ": constraint type must be 'eq' or 'ineq' (0 or 1 in the C "
+                            + "form's first column; with keep_feasible -1 or 2), got " + String(kind))
+        if len(held.rows) > 0:
+            held.rows.resize(mineq, Float32(0))
     var total = (meq + mineq) * (n + 1) + 2 * n
     var block = List[Float32](unsafe_uninit_length=total)  # every word is written below
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(block.unsafe_ptr()))
     var eq_at = 0
     var ineq_at = meq * (n + 1)
     for r in range(rows):  # admission: the caller's constraint rows, one row copy each
-        if src[r * cols] == Float32(0):
+        if src[r * cols] <= ROW_EQUAL:  # (an equality's words are 0 and -1)
             unsafe_memcpy(dest=dst + eq_at, src=src + r * cols + 1, count=n + 1)
             eq_at += n + 1
         else:
@@ -1544,6 +1570,25 @@ def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
             if x[t * n + j] < block[j] or x[t * n + j] > block[n + j]:
                 return True
     return False
+
+
+def _linear_starts_held(x0: Int, count: Int, n: Int, block: List[Float32], meq: Int, held: _LinearHeld) -> Bool:
+    """Whether each of the `count` starts at x0 (n words each) meets the linear inequalities a x >= b that `held` marks (rows
+    [a | b] of `block`, after its meq equalities): `starts_held` of the rows. SLSQP alone; trust-constr's own body asks."""
+    if len(held.rows) == 0:
+        return True
+    var x = f5_lent[DType.float32](x0, count * n)
+    for t in range(count):  # admission: the starts, with keep_feasible only
+        for i in range(len(held.rows)):  # admission: the linear inequalities
+            if held.rows[i] == Float32(0):
+                continue
+            var at = (meq + i) * (n + 1)
+            var value = Float32(0)
+            for j in range(n):  # admission: one row's product
+                value = _nd_add(value, _nd_mul(block[at + j], x[t * n + j]))
+            if not (value >= block[at + n]):
+                return False
+    return True
 
 
 def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
@@ -1629,7 +1674,10 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
     p.maxls = opts.maxls
     p.acc = opts.ftol if f[_F_TOL_GIVEN] != 0.0 or given.has("ftol") else 1.0e-6
-    var block = _sqp_block(a, q, n, where, p.meq, p.mineq)
+    var held = _LinearHeld()
+    var block = _sqp_block(a, q, n, where, p.meq, p.mineq, held)
+    if held.asked:
+        notices.append(constraint_ignored(False, True, False))
     var rows = (p.meq + p.mineq) * (n + 1)
     for k in range(rows):  # admission: the linear rows
         p.linear.append(block[k])
@@ -1642,6 +1690,11 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
     for k in range(B * n):  # admission: the starts
         starts.append(src[k])
+    if not _linear_starts_held(a[0], B, n, block, p.meq, held):  # (keep_feasible is not held by SLSQP; x0 must meet it)
+        raise Error(HELD_OUTSIDE)
+    if len(rules.keep) > 0:
+        if not starts_held[not MEMBER_ROUTE_COLUMN_HOST](starts, B, n, rules.iq, rules.keep):
+            raise Error(HELD_OUTSIDE)
     var s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules.eq, rules.iq)
     var one = _per_problem(batched, B)
     var row = rules_row(n)
@@ -1950,10 +2003,13 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             opts.ftol = 1.0e-6
     var sqp_meq = 0
     var sqp_mineq = 0
+    var held = _LinearHeld()  # lane w838: LinearConstraint's keep_feasible
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
     var scaled = a[_A_SCALE] != 0 or a[_A_OFFSET] != 0  # TNC only (refused above for the others)
     if slsqp or constr:
-        sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq)
+        sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq, held)
+        if held.asked and method != MIN_TRUST_CONSTR:
+            notices.append(constraint_ignored(False, True, False))
     elif scaled:
         # lane w730a: the bounds (or their fill), then scale and offset; NaN: SciPy's default of that variable
         sqp_block = List[Float32](length=4 * n, fill=_nd_nan())
@@ -1968,6 +2024,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
+    if slsqp:
+        if not _linear_starts_held(a[0], B if bx else 1, n, sqp_block, sqp_meq, held):
+            raise Error(HELD_OUTSIDE)
     if (bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
             and _x0_outside(a[0], (B if bx else 1) * n, n, sqp_block)):
         # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips); its Powell warns and starts there
@@ -2026,6 +2085,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
+            swap(rules.held, held.rows)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT

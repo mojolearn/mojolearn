@@ -13,17 +13,29 @@ is written here: the diagonal Pade approximant of order 8 of the matrix scaled b
 A SIMULATION goes over its steps in blocks (signal/more_cells.mojo THE BLOCKS OF A SIMULATION): each block's steps from
 rest, then every output, run on the device for a device request, one thread a block. Between them each block's first state
 is owed to the block before it: a chain of blocks, run as a simulation of its own (`_carried`), so the host carries at
-most 64 states a call. A system has at most 64 states here.
+most 64 blocks' states a call. A system has any number of states: past LTI_FRAME_STATES a block holds them in the run's
+buffer and not in its frame (`_blocks`).
+
+A FREQUENCY RESPONSE of four matrices is C (z I - A)^-1 B + D itself (signal/more_cells.mojo `state_response`, one thread a
+frequency), A brought to Hessenberg form on the host first. SciPy goes through the transfer function's coefficients, or its
+roots: sums of products of all the poles, which leave float64's range or cancel for a few dozen states. The other two forms
+are read as they are given.
 
 CARE: once per call. No state."""
 from std.math import floor
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
+from core.host_parallel import host_parallelize
 from signal.design import Zpk, zpk2tf_a, zpk2tf_b
-from signal.filter_forms import StateForm, char_poly, matrix_given, states_given, states_tf, tf_roots, tf_states
-from signal.more_cells import FLAG_RUN, LTI_BLOCK, LTI_MAX_STATES, MC_LEVEL, MC_LINEAR, MC_TURNS, MC_UNWRAPPED
+from signal.filter_forms import (
+    StateForm, matrix_given, state_poles, state_roots, states_given, states_tf, tf_roots, tf_states, to_hessenberg,
+)
+from signal.more_cells import (
+    BLOCK_FORCED, BLOCK_STEPS, FLAG_RUN, LTI_BLOCK, LTI_FRAME_STATES, MC_LEVEL, MC_LINEAR, MC_STATE_RESPONSE, MC_TURNS,
+    MC_UNWRAPPED,
+)
 from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
-from signal.poly_math import poly_real, poly_roots
+from signal.poly_math import poly_real
 from signal.result_put import put_complex, put_f64, put_number, put_vector
 from signal.samples_cells import (
     SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
@@ -40,19 +52,35 @@ comptime C2D_IMPULSE = 3
 comptime C2D_BILINEAR = 4
 comptime C2D_EULER = 5  # 6: the backward difference
 
+#: the products of a matrix product from which its rows are split over the host's cores (that of 64 states)
+comptime _SPLIT_WORK = 262144
+
 
 # ---------------------------------------------------------------- small dense matrices, row-major
 
 
+@always_inline
+def _times_row(mut c: List[Float64], a: List[Float64], b: List[Float64], i: Int, k: Int, m: Int):
+    """Row i of the product, each sum with the inner index ascending."""
+    for j in range(m):  # small-loop(a system's states)
+        var s = Float64(0)
+        for l in range(k):  # small-loop(a system's states)
+            s += m64(a[i * k + l], b[l * m + j])
+        c[i * m + j] = s
+
+
 def _times(a: List[Float64], b: List[Float64], n: Int, k: Int, m: Int) -> List[Float64]:
-    """(n x k) (k x m); each sum with the inner index ascending."""
+    """(n x k) (k x m). A large product's rows are split over the host's cores."""
     var c = List[Float64](length=n * m, fill=Float64(0))
-    for i in range(n):  # small-loop(a system's states)
-        for j in range(m):  # small-loop(a system's states)
-            var s = Float64(0)
-            for l in range(k):  # small-loop(a system's states)
-                s += m64(a[i * k + l], b[l * m + j])
-            c[i * m + j] = s
+    if n * k * m < _SPLIT_WORK:
+        for i in range(n):  # small-loop(a system's states)
+            _times_row(c, a, b, i, k, m)
+        return c^
+
+    def row(i: Int) {mut c, imm a, imm b, imm k, imm m}:
+        _times_row(c, a, b, i, k, m)
+
+    host_parallelize(row, n, 2 * n * k * m)
     return c^
 
 
@@ -243,6 +271,16 @@ def _block_work(n: Int, m: Int) -> Int:
     return 2 * LTI_BLOCK * n * (n + 2 * m)
 
 
+def _blocks[WHAT: Int, DEVICE: Bool](mut t: SampleTables, n: Int, blocks: Int, work: Int, dst: Int, first: Int,
+                                     states: Int = 0, rest: Int = 0) raises:
+    """`blocks_run` of a system of n states: held in the items' frames where they fit, else in the run's buffer, two states'
+    words an item. Chosen once a launch."""
+    if n > LTI_FRAME_STATES:
+        blocks_run[WHAT, True, DEVICE](t, blocks, work, dst, first, states, rest, 2 * n)
+    else:
+        blocks_run[WHAT, False, DEVICE](t, blocks, work, dst, first, states, rest)
+
+
 def _carried[DEVICE: Bool](step: List[Float64], n: Int, var forced: List[UInt64], x0: List[Float64], blocks: Int
                            ) raises -> List[UInt64]:
     """The first states of blocks 0 .. `blocks`: x_{b+1} = step^LTI_BLOCK x_b + forced_b, a chain of blocks. It is the
@@ -274,11 +312,11 @@ def _carried[DEVICE: Bool](step: List[Float64], n: Int, var forced: List[UInt64]
     var t = SampleTables(words^, forced^, List[UInt64](), [Int64(n), Int64(n), 0, Int64(count), 1], True, True)
     var above = blocks // LTI_BLOCK
     var next = List[UInt64](unsafe_uninit_length=max(above * n, 1))
-    blocks_run[True, DEVICE](t, above, _block_work(n, n), Int(next.unsafe_ptr()), above * n)
+    _blocks[BLOCK_FORCED, DEVICE](t, n, above, _block_work(n, n), Int(next.unsafe_ptr()), above * n)
     _ = len(next)  # written through its address above
     t.c = _carried[DEVICE](whole, n, next^, x0, above)
     firsts = List[UInt64](unsafe_uninit_length=count * n)
-    blocks_run[False, DEVICE](t, above + 1, _block_work(n, n), 0, 0, Int(firsts.unsafe_ptr()), count * n)
+    _blocks[BLOCK_STEPS, DEVICE](t, n, above + 1, _block_work(n, n), 0, 0, Int(firsts.unsafe_ptr()), count * n)
     _ = len(firsts)  # written through its address above
     return firsts^
 
@@ -294,9 +332,6 @@ struct Simulation[DEVICE: Bool](Movable):
     def __init__(out self, s: StateForm, step: Steps, var u: List[UInt64], x0: List[Float64], count: Int) raises:
         var n = s.n
         var m = s.inputs
-        if n > LTI_MAX_STATES:
-            raise Error("ValueError: mojolearn.signal: a simulated system has at most " + String(LTI_MAX_STATES)
-                + " states, got " + String(n))
         self.count = count
         self.states = n
         self.inputs = m
@@ -320,7 +355,7 @@ struct Simulation[DEVICE: Bool](Movable):
             swap(self.t.c, firsts)  # (a nested field is replaced by a swap, never by an assignment)
             return
         var forced = List[UInt64](unsafe_uninit_length=blocks * n)
-        blocks_run[True, Self.DEVICE](self.t, blocks, _block_work(n, m), Int(forced.unsafe_ptr()), blocks * n)
+        _blocks[BLOCK_FORCED, Self.DEVICE](self.t, n, blocks, _block_work(n, m), Int(forced.unsafe_ptr()), blocks * n)
         _ = len(forced)  # written through its address above
         var carried = _carried[Self.DEVICE](step.a, n, forced^, x0, blocks)
         swap(self.t.c, carried)
@@ -328,9 +363,9 @@ struct Simulation[DEVICE: Bool](Movable):
     def read_into(mut self, outputs: Int, states: Int = 0) raises:
         """count x outputs values at `outputs`, and count x states values at `states` (0: not asked), in one run."""
         self.t.q[4] = Int64(1 if states != 0 else 0)
-        blocks_run[False, Self.DEVICE](
-            self.t, (self.count - 1) // LTI_BLOCK + 1, _block_work(self.states, self.inputs + self.outputs), outputs,
-            self.count * self.outputs, states, self.count * self.states if states != 0 else 0)
+        _blocks[BLOCK_STEPS, Self.DEVICE](
+            self.t, self.states, (self.count - 1) // LTI_BLOCK + 1, _block_work(self.states, self.inputs + self.outputs),
+            outputs, self.count * self.outputs, states, self.count * self.states if states != 0 else 0)
 
 
 def _squeezed(rows: Int, cols: Int) -> List[Int]:
@@ -422,7 +457,7 @@ def _times_given(a: FnIntPtr, q: FnIntPtr, s: StateForm) raises -> List[Float64]
     if count < 1:
         raise Error("ValueError: mojolearn.signal: N must be positive, got " + String(count))
     # seven time constants of the slowest mode
-    var modes = poly_roots(poly_real(char_poly(s.a, s.n)))
+    var modes = state_poles(s.a, s.n)
     var slow = Float64(0)
     for i in range(len(modes)):  # small-loop(a system's modes)
         slow = abs(modes[i].re) if i == 0 else min(slow, abs(modes[i].re))
@@ -580,9 +615,12 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var fname = String("freqresp")
     var s = read_system(a, q, False, fname)
     _one_of_each(s.states, fname)
-    if s.form == 4:
-        s.b = states_tf(s.states, 0, s.a)
     var w = mo_list(a, q, 1)
+    if s.form == 4:
+        if mo_word(q, 1) == 0 and a[7] == 0:
+            var form = state_roots(s.states, 0)
+            w = analog_frequencies(form.z, form.p, mo_word(q, 3))
+        return _states_answered[DEVICE](s.states, w, w, False, levels)
     var t: SampleTables
     var roots = s.form == 3
     if roots:
@@ -629,8 +667,6 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
     var fname = String("dbode") if levels else String("dfreqresp")
     var s = read_system(a, q, True, fname)
     _one_of_each(s.states, fname)
-    if s.form == 4:
-        s.b = states_tf(s.states, 0, s.a)
     var w = mo_list(a, q, 1)
     if mo_word(q, 1) == 0 and a[7] == 0:
         var n = mo_word(q, 3)
@@ -640,6 +676,8 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
         w = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the frequencies)
             w.append(m64(m64(Float64(i), end) / Float64(n), PI64))
+    if s.form == 4:
+        return _states_answered[DEVICE](s.states, w, _scaled_down(w, s.dt) if levels else w.copy(), True, levels)
     var count = len(w)
     var c = List[UInt64]()
     _append(c, w)
@@ -671,9 +709,43 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
         h = samples_list[SA_RESPONSE_ROOTS_DIGITAL, 2, DEVICE](t, count, work)
     else:
         h = samples_list[SA_RESPONSE_DIGITAL, 2, DEVICE](t, count, work)
-    for i in range(count):  # small-loop(the frequencies)
-        w[i] = w[i] / s.dt
-    return _levels[DEVICE](h^, w)
+    return _levels[DEVICE](h^, _scaled_down(w, s.dt))
+
+
+def _scaled_down(w: List[Float64], by: Float64) -> List[Float64]:
+    """Radians a sample as radians a second."""
+    var made = List[Float64](capacity=len(w))
+    for i in range(len(w)):  # small-loop(the frequencies)
+        made.append(w[i] / by)
+    return made^
+
+
+def _states_answered[DEVICE: Bool](s: StateForm, w: List[Float64], shown: List[Float64], discrete: Bool, levels: Bool
+                                   ) raises -> FnResult:
+    """The responses at w of a system of matrices, one input and one output (module note), as freqresp's answer or (levels)
+    bode's; `shown`: the frequencies the answer lists."""
+    var n = s.n
+    var h = s.a.copy()
+    var b = s.b.copy()
+    var c = s.c.copy()
+    to_hessenberg[True](h, n, b, c)
+    var words = List[UInt64](capacity=n * n + 2 * n + 1)
+    _append(words, _turned(h, n, n))  # by columns, as the cell goes over it
+    _append(words, b)
+    _append(words, c)
+    _append(words, s.d)
+    var at = List[UInt64](capacity=len(w))
+    _append(at, w)
+    var t = SampleTables(words^, List[UInt64](), at^, [Int64(n), Int64(1 if discrete else 0)])
+    var work = 20 * n * (n + 4)
+    if levels:
+        return _levels[DEVICE](samples_list[MC_STATE_RESPONSE, 2, DEVICE](t, len(w), work), shown)
+    var names: List[String] = [String("w"), String("H")]
+    var dtypes: List[Int] = [FN_F64, FN_C128]
+    var out = FnResult(names^, dtypes^)
+    put_vector(out, 0, shown)
+    samples_run[MC_STATE_RESPONSE, DType.uint64, 2, DEVICE](t, len(w), work, out.alloc(1, [len(w)]))
+    return out^
 
 
 def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:

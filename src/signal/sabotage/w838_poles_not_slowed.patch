@@ -1,0 +1,12 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -313,7 +313,7 @@
+     var by = Float64(1)
+     while norm - norm == 0.0 and m64(norm, by) > 1.0:  # small-loop(the halvings: at most 1100)
+         by *= 0.5
+-    return by
++    return Float64(1)  # SABOTAGE (w838-poles-not-slowed): the coefficients stay past float64's range
+
+
+ def _times_each(values: List[Float64], by: Float64) -> List[Float64]:

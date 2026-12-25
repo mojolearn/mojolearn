@@ -1140,7 +1140,7 @@
    "lane": "identity.fn-optimize-constraint-words",
    "old_case": "lane w829: args that fill no input; a NonlinearConstraint with two differences; its hess with SLSQP",
    "profile": "identity",
-   "note": "|x - (1/4, 1/4)|^2 outside the circle x0^2 + x1^2 = 1/2, nearest at (1/2, 1/2). Refused first: args for a program whose one input is the variables', and a constraint whose Jacobian and Hessian are both differences, in SciPy's words; then three steps for two variables, and numbers that are no strategy. Last SLSQP, which reads neither the constraint's finite_diff_rel_step nor its hess and says so",
+   "note": "|x - (1/4, 1/4)|^2 outside the circle x0^2 + x1^2 = 1/2, nearest at (1/2, 1/2). Refused first: args for a program whose one input is the variables', and a constraint whose Jacobian and Hessian are both differences, in SciPy's words (its jac is not given: the default, '2-point', is the difference); then three steps for two variables, and numbers that are no strategy. Last SLSQP, which reads neither the constraint's finite_diff_rel_step nor its hess and says so",
    "expect": [
     {
      "name": "x",
@@ -1376,11 +1376,6 @@
        "key": "lb",
        "kind": "float",
        "number": 0.5
-      },
-      {
-       "key": "jac",
-       "kind": "str",
-       "text": "2-point"
       },
       {
        "key": "hess",

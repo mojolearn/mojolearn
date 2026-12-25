@@ -15,7 +15,7 @@ max_len_seq.
 
 DECONVOLVE divides polynomials: quotient term n is a chain over the terms before it, which is the simulation of the
 divisor's own recurrence driven by the signal (signal/lti_fn.mojo, its blocks on the column); the remainder is a sum a
-term. The divisor's order is a system's: at most 64.
+term.
 SEPFIR2D is two passes of the smoothers' line cell with mirrored edges, the rows' and then the columns'.
 MAX_LEN_SEQ. Bit n is the register's first bit after n steps, by the binary powers of the step over the integers modulo 2:
 every bit on its own, the same integers on every column.

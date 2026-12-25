@@ -38,8 +38,9 @@ what it was):
          (usermodel/eval.mojo `um_hessian_product`); and C2's correction is computed (scipy's, reference [2] p. 892).
          A value of iq that keep_feasible holds inside (kind 2, scipy's enforce_feasibility; Nocedal and Wright, p. 576) has
          the slack -c_i(x) itself at every point, so the barrier is infinite outside and no such step is accepted; x0
-         outside one ends the solve before its first step (TC_OUTSIDE).
-  DIFF   (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
+         outside one ends the solve before its first step (TC_OUTSIDE). A linear inequality is held the same way (lane w838:
+         LinearConstraint's keep_feasible), its word of `keep` behind the values of iq.
+  DIFF  (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
          '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own. Its marks also carry
          the bounds that keep_feasible holds: a Jacobian's steps stay inside them, and their rows are kind 2.
   LEARN  (lane w835) a constraint's second derivatives, weighted by its multipliers, are a matrix R kept by BFGS or SR1
@@ -406,7 +407,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
     ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF):
     """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
-    values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
+    values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq, then one a linear inequality (not 0: kept inside). QUASI: its
     settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*, the
     marks behind them); their spare vectors are the trial point's (xt, then gt). LEARN (with DIFF): the second derivatives
     it calls DIFF_KEPT are a kept matrix, whose settings follow the marks."""
@@ -491,6 +492,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         for i in range(niq):  # small-loop(over the inequalities' values)
             if keep[i] != Float32(0):
                 kind[rows + neq + i] = Float32(2)
+        for i in range(mineq):  # small-loop(over the linear inequalities, which `_rows` lays after the equalities)
+            if keep[niq + i] != Float32(0):
+                kind[meq + i] = Float32(2)
         rows += rules
         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
         if neq > 0:

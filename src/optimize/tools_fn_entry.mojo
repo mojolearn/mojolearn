@@ -47,7 +47,11 @@ from optimize.tools_body import (
 from optimize.trf_linear_body import (
     ZI_LEN, ZQ_LEN, ZQ_LSMR_AUTO, ZQ_LSMR_MAXITER, ZQ_M, ZQ_MAXITER, ZQ_N, trf_linear_scratch,
 )
+from optimize.words import ROW_EQUAL, ROW_EQUAL_ASKED, ROW_LEAST, ROW_LEAST_HELD
 from randstreams.stream import rs_normal_at, rs_permutation_at, rs_stream
+
+#: scipy's text (_constraints.py LinearConstraint._input_validation)
+comptime _UNEVEN = "ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable to shape `A.shape[0:1]`"
 
 #: the forward difference's step when none is given: 2^-11.5, the square root of float32's epsilon (scipy's 1.49e-8 is
 #: float64's: a float32 does not change by it)
@@ -776,7 +780,8 @@ def bounds_run(call: SearchCall) raises:
 def linear_constraint_run(call: SearchCall) raises:
     """Arrays 0 A, 1 lb, 2 ub: the rows minimize's `constraints` takes, [type | a | b], a x - b = 0 (type 0) or >= 0
     (type 1): one row for an equality or a one-sided inequality, two for a two-sided one, none for a row without
-    sides."""
+    sides. keep_feasible, address 3 (int 84 of them), one number or one a row of A: such a row's type is 2, an equality's
+    -1 (optimize/words.mojo ROW_*)."""
     if not call.given(0):
         raise Error("TypeError: " + call.where + ": A is required")
     var sa = call.shape(0)
@@ -789,10 +794,20 @@ def linear_constraint_run(call: SearchCall) raises:
     for k in range(2):  # small-loop(the two sides)
         var none = -_nd_inf() if k == 0 else _nd_inf()
         var side = call.array(1 + k) if call.given(1 + k) else List[Float32](length=1, fill=none)
-        if len(side) != 1 and len(side) != m:
-            raise Error("ValueError: `lb` and `ub` must be broadcastable to shape `A.shape[0:1]`")
+        if (len(side) != 1 and len(side) != m) or (call.given(1 + k) and len(call.shape(1 + k)) > 1):
+            raise Error(_UNEVEN)
         for i in range(m):  # admission: the rows
             sides.append(side[i if len(side) == m else 0])
+    var keep = f5_lent[DType.float64](call.a[3], call.q[84] if call.a[3] != 0 else 0)
+    if call.a[3] != 0 and len(keep) != 1 and len(keep) != m:
+        raise Error(_UNEVEN)
+    var types = List[Float32](capacity=m)
+    for i in range(m):  # admission: the rows' types
+        var held = len(keep) > 0 and keep[i if len(keep) == m else 0] != 0.0
+        if sides[i] == sides[m + i]:
+            types.append(ROW_EQUAL_ASKED if held else ROW_EQUAL)
+        else:
+            types.append(ROW_LEAST_HELD if held else ROW_LEAST)
     var l = List[Float32]()
     var rows = 0
     for i in range(m):  # admission: the rows
@@ -803,7 +818,7 @@ def linear_constraint_run(call: SearchCall) raises:
                 continue
             if part == 1 and (not (hi < _nd_inf()) or lo == hi):
                 continue
-            l.append(Float32(0) if lo == hi else Float32(1))
+            l.append(types[i])
             for j in range(n):  # admission: one row
                 l.append(A[i * n + j] if part == 0 else -A[i * n + j])
             l.append(lo if part == 0 else -hi)

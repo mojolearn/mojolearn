@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -803,7 +803,7 @@
+         raise Error(_UNEVEN)
+     var types = List[Float32](capacity=m)
+     for i in range(m):  # admission: the rows' types
+-        var held = len(keep) > 0 and keep[i if len(keep) == m else 0] != 0.0
++        var held = False  # SABOTAGE (w838-linear-keep-dropped): LinearConstraint drops keep_feasible
+         if sides[i] == sides[m + i]:
+             types.append(ROW_EQUAL_ASKED if held else ROW_EQUAL)
+         else:

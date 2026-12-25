@@ -28,6 +28,7 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_COMB_*        a window's samples a whole number of steps apart added up: their squared sizes, or against another window
   MC_DUAL, MC_DUAL_CLOSEST  one sample of the canonical dual window, and of the dual window closest to another one
   MC_DUAL_ABOVE, MC_DUAL_BELOW  the two sums of that window's best factor over one run of samples
+  MC_STATE_RESPONSE  the frequency response of a system of matrices at one point (`state_response`)
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
 is run from rest (`forced_block`); the blocks' first states are the states of the system A^LTI_BLOCK whose inputs those
@@ -43,8 +44,9 @@ from core.d64_words import (
     D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul,
     dneg, dsqrt, dsub, dto_int,
 )
+from core.special_elem_d64 import sx_sincos
 from signal.design_words import (
-    CW, DW, cw_abs, cw_abs2, cw_add, cw_conj, cw_get, cw_mul, cw_sub, dcos_sin, win_value_unit,
+    CW, DW, cw_abs, cw_abs2, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_set, cw_sub, dcos_sin, win_value_unit,
 )
 
 comptime MIntPtr = MutPointer[Int64, MutAnyOrigin]
@@ -85,6 +87,7 @@ comptime MC_DUAL = 94
 comptime MC_DUAL_ABOVE = 95
 comptime MC_DUAL_BELOW = 96
 comptime MC_DUAL_CLOSEST = 97
+comptime MC_STATE_RESPONSE = 98  # no cell of `more_cell`: `state_response`, which holds words of its own
 #: the samples of a window one unit of MC_DUAL_ABOVE / MC_DUAL_BELOW adds
 comptime DUAL_RUN = 256
 
@@ -95,9 +98,15 @@ comptime _DEGREES = bitcast[DType.uint64](Float64(180.0))
 #: the places one count covers, and the points one noise sum covers
 comptime FLAG_RUN = 256
 comptime NOISE_RUN = 1024
-#: the steps of a simulation's block, and the most states a cell holds in its frame
+#: the steps of a simulation's block, and the most states a cell holds in its frame (a frame is reserved for every thread of
+#: a device, so it stays about a kilobyte; more states are held in the run's buffer)
 comptime LTI_BLOCK = 64
-comptime LTI_MAX_STATES = 64
+comptime LTI_FRAME_STATES = 64
+#: what one item of signal/samples_run.mojo `blocks_run` is: a block's last states from rest, a block's steps, or a point of a
+#: state space's frequency response
+comptime BLOCK_FORCED = 0
+comptime BLOCK_STEPS = 1
+comptime BLOCK_RESPONSE = 2
 #: the most axes of an array (core/fn_entry_kit.mojo FN_SHAPE_WORDS - 1)
 comptime MC_MAX_AXES = 8
 
@@ -382,44 +391,65 @@ def _width(e: Int, a: DW, b: DW, q: MIntPtr) -> CW:
 # ---------------------------------------------------------------- a linear system
 
 
+# THE STATES of a step and of the one after it, 2 s words, are held in the cell's own frame where they fit
+# (LTI_FRAME_STATES) and past that (WIDE, chosen once a launch by signal/lti_fn.mojo) in `own`, the block's words of the
+# run's buffer: the same steps in the same order, whatever holds them.
+
+
 @always_inline
-def _advance(x: Array[UInt64, LTI_MAX_STATES], mut next: Array[UInt64, LTI_MAX_STATES], a: DW, b: DW, s: Int, m: Int,
-             n: Int):
-    """Step n: `next` from the states x. a: A (s x s), B0 and B1 (s x m), row-major; b: the inputs, m a step."""
+def _held[WIDE: Bool](frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, at: Int) -> D64:
+    comptime if WIDE:
+        return own[at]
+    else:
+        return frame[at]
+
+
+@always_inline
+def _hold[WIDE: Bool](mut frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, at: Int, v: D64):
+    comptime if WIDE:
+        own[at] = v
+    else:
+        frame[at] = v
+
+
+@always_inline
+def _advance[WIDE: Bool](mut frame: Array[UInt64, 2 * LTI_FRAME_STATES], own: DW, now: Int, then: Int, a: DW, b: DW, s: Int,
+                         m: Int, n: Int):
+    """Step n: the states at `then` from those at `now`. a: A (s x s), B0 and B1 (s x m), row-major; b: the inputs, m a
+    step."""
     for i in range(s):  # the states
         var v = D64_ZERO
         for j in range(s):  # the states before
-            v = dadd(v, dmul(a.unsafe_load(i * s + j), x[j]))
+            v = dadd(v, dmul(a.unsafe_load(i * s + j), _held[WIDE](frame, own, now + j)))
         for j in range(m):  # the inputs
             v = dadd(v, dmul(a.unsafe_load(s * s + i * m + j), b.unsafe_load(n * m + j)))
             v = dadd(v, dmul(a.unsafe_load(s * s + s * m + i * m + j), b.unsafe_load((n + 1) * m + j)))
-        next[i] = v
+        _hold[WIDE](frame, own, then + i, v)
 
 
 @always_inline
-def _after(mut x: Array[UInt64, LTI_MAX_STATES], a: DW, b: DW, s: Int, m: Int, first: Int):
-    """x after the block of steps from `first`: two steps a turn, so no state is copied."""
-    var y = Array[UInt64, LTI_MAX_STATES](fill=UInt64(0))
-    for n in range(first, first + LTI_BLOCK, 2):  # the block's steps, in order (LTI_BLOCK is even)
-        _advance(x, y, a, b, s, m, n)
-        _advance(y, x, a, b, s, m, n + 1)
-
-
-@always_inline
-def forced_block(block: Int, a: DW, b: DW, q: MIntPtr, dst: DW):
-    """The state after a block of steps from rest. q: s states, m inputs."""
+def forced_block[WIDE: Bool](block: Int, a: DW, b: DW, q: MIntPtr, dst: DW, own: DW):
+    """The state after a block of steps from rest: two steps a turn, so no state is copied. q: s states, m inputs; `own`:
+    WIDE's 2 s words."""
     var s = Int(q.unsafe_load(0))
-    var x = Array[UInt64, LTI_MAX_STATES](fill=UInt64(0))
-    _after(x, a, b, s, Int(q.unsafe_load(1)), block * LTI_BLOCK)
+    var m = Int(q.unsafe_load(1))
+    var frame = Array[UInt64, 2 * LTI_FRAME_STATES](fill=UInt64(0))
+    comptime if WIDE:
+        for i in range(s):  # the states
+            own[i] = D64_ZERO
+    var first = block * LTI_BLOCK
+    for n in range(first, first + LTI_BLOCK, 2):  # the block's steps, in order (LTI_BLOCK is even)
+        _advance[WIDE](frame, own, 0, s, a, b, s, m, n)
+        _advance[WIDE](frame, own, s, 0, a, b, s, m, n + 1)
     for i in range(s):  # the states
-        dst.unsafe_store(block * s + i, x[i])
+        dst.unsafe_store(block * s + i, _held[WIDE](frame, own, i))
 
 
 @always_inline
-def simulate_block(block: Int, a: DW, b: DW, c: DW, q: MIntPtr, dst: DW, states: DW):
+def simulate_block[WIDE: Bool](block: Int, a: DW, b: DW, c: DW, q: MIntPtr, dst: DW, states: DW, own: DW):
     """Every step of a block: its outputs C x + D u at dst and (q[4] 1) its states at `states`, a row a step. q: s
     states, m inputs, the outputs, the steps of the whole simulation; a: `_advance`'s, then C (outputs x s) and D (outputs
-    x m); c: each block's first state."""
+    x m); c: each block's first state; `own`: WIDE's 2 s words."""
     var s = Int(q.unsafe_load(0))
     var m = Int(q.unsafe_load(1))
     var cols = Int(q.unsafe_load(2))
@@ -427,26 +457,80 @@ def simulate_block(block: Int, a: DW, b: DW, c: DW, q: MIntPtr, dst: DW, states:
     var kept = q.unsafe_load(4) != 0
     var gain = s * s + 2 * s * m
     var through = gain + cols * s
-    var x = Array[UInt64, LTI_MAX_STATES](fill=UInt64(0))
-    var y = Array[UInt64, LTI_MAX_STATES](fill=UInt64(0))
+    var frame = Array[UInt64, 2 * LTI_FRAME_STATES](fill=UInt64(0))
+    var now = 0
     for i in range(s):  # the states
-        x[i] = c.unsafe_load(block * s + i)
+        _hold[WIDE](frame, own, i, c.unsafe_load(block * s + i))
     var first = block * LTI_BLOCK
     for n in range(first, min(first + LTI_BLOCK, count)):  # the block's steps, in order
         if n > first:
-            _advance(x, y, a, b, s, m, n - 1)
-            for i in range(s):  # the states
-                x[i] = y[i]
+            _advance[WIDE](frame, own, now, s - now, a, b, s, m, n - 1)
+            now = s - now
         for col in range(cols):  # the outputs
             var v = D64_ZERO
             for j in range(s):  # the states
-                v = dadd(v, dmul(a.unsafe_load(gain + col * s + j), x[j]))
+                v = dadd(v, dmul(a.unsafe_load(gain + col * s + j), _held[WIDE](frame, own, now + j)))
             for j in range(m):  # the inputs
                 v = dadd(v, dmul(a.unsafe_load(through + col * m + j), b.unsafe_load(n * m + j)))
             dst.unsafe_store(n * cols + col, dcanon(v))
         if kept:
             for i in range(s):  # the states
-                states.unsafe_store(n * s + i, dcanon(x[i]))
+                states.unsafe_store(n * s + i, dcanon(_held[WIDE](frame, own, now + i)))
+
+
+@always_inline
+def state_response(e: Int, a: DW, c: DW, q: MIntPtr, own: DW) -> CW:
+    """C (z I - H)^-1 B + D at z = i c[e], or at z = exp(i c[e]) where q[1] is 1. q[0]: n states. a: H (n x n, zero below its
+    first subdiagonal) by columns, then B (n), C (n) and D; `own`: 4 n words.
+
+    M = z I - H is made triangular from its last row up, by one combination of two neighbouring columns a row, the larger
+    entry of the row the pivot: the column that is finished gives the next unknown of M' x = B, its part of the sum, and
+    what B is after it, and is not needed again. So a point holds one column and the right side, n complex numbers each."""
+    var n = Int(q.unsafe_load(0))
+    var given = n * n               # B
+    var taken = given + n           # C
+    var sum = CW(a.unsafe_load(taken + n), D64_ZERO)
+    if n == 0:
+        return sum
+    var z = CW(D64_ZERO, c.unsafe_load(e))
+    if q.unsafe_load(1) != 0:
+        var sc = sx_sincos(c.unsafe_load(e))
+        z = CW(sc[1], sc[0])
+    var right = own + 2 * n
+    for i in range(n):  # the states
+        cw_set(own, i, CW(dneg(a.unsafe_load((n - 1) * n + i)), D64_ZERO))
+        cw_set(right, i, CW(a.unsafe_load(given + i), D64_ZERO))
+    cw_set(own, n - 1, cw_add(cw_get(own, n - 1), z))
+    var weight = CW(a.unsafe_load(taken + n - 1), D64_ZERO)  # C's combination of the column held
+    for j in range(n - 1, 0, -1):  # the rows, the last first
+        var next = (j - 1) * n                              # column j - 1 of H; row j's entry of it in M is `low`
+        var low = CW(dneg(a.unsafe_load(next + j)), D64_ZERO)
+        var pivot = cw_get(own, j)
+        var other = CW(a.unsafe_load(taken + j - 1), D64_ZERO)
+        if dge(cw_abs2(pivot), dmul(low.re, low.re)):
+            # the column held is finished; what is left of its neighbour is held
+            var f = cw_div(low, pivot)
+            var x = cw_div(cw_get(right, j), pivot)
+            for i in range(j):  # the rows above
+                var v = cw_get(own, i)
+                cw_set(right, i, cw_sub(cw_get(right, i), cw_mul(x, v)))
+                cw_set(own, i, cw_sub(CW(dneg(a.unsafe_load(next + i)), D64_ZERO), cw_mul(f, v)))
+            cw_set(own, j - 1, cw_add(cw_get(own, j - 1), z))
+            sum = cw_add(sum, cw_mul(x, weight))
+            weight = cw_sub(other, cw_mul(f, weight))
+        else:
+            # the neighbour is finished; what is left of the column held is held on
+            var f = cw_div(pivot, low)
+            var x = cw_div(cw_get(right, j), low)
+            for i in range(j):  # the rows above
+                var u = CW(dneg(a.unsafe_load(next + i)), D64_ZERO)
+                cw_set(right, i, cw_sub(cw_get(right, i), cw_mul(x, u)))
+                cw_set(own, i, cw_sub(cw_get(own, i), cw_mul(f, u)))
+            cw_set(right, j - 1, cw_sub(cw_get(right, j - 1), cw_mul(x, z)))
+            cw_set(own, j - 1, cw_sub(cw_get(own, j - 1), cw_mul(f, z)))
+            sum = cw_add(sum, cw_mul(x, other))
+            weight = cw_sub(weight, cw_mul(f, other))
+    return cw_add(sum, cw_mul(cw_div(cw_get(right, 0), cw_get(own, 0)), weight))
 
 
 @always_inline

@@ -3,8 +3,8 @@ diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
 +++ b/signal/more_cells.mojo
 @@ -370,5 +370,5 @@
          for j in range(s):  # the states before
--            v = dadd(v, dmul(a.unsafe_load(i * s + j), x[j]))
-+            v = dsub(v, dmul(a.unsafe_load(i * s + j), x[j]))  # SABOTAGE w752b-system-signs: -A for A, both columns
+-            v = dadd(v, dmul(a.unsafe_load(i * s + j), _held[WIDE](frame, own, now + j)))
++            v = dsub(v, dmul(a.unsafe_load(i * s + j), _held[WIDE](frame, own, now + j)))  # SABOTAGE w752b-system-signs: -A for A, both columns
          for j in range(m):  # the inputs
 -            v = dadd(v, dmul(a.unsafe_load(s * s + i * m + j), b.unsafe_load(n * m + j)))
 +            v = dsub(v, dmul(a.unsafe_load(s * s + i * m + j), b.unsafe_load(n * m + j)))  # SABOTAGE w752b-system-signs: -B for B, both columns
