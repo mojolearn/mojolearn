@@ -71,8 +71,8 @@ from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find, schema_attribute_read, schema_attribute_copy
 from core.member_schema_types import (
-    SchemaValue, SchemaNested, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SchemaValue, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_ATTR_NONE,
 )
 from core.member_schema_text import schema_float_repr, schema_parse_float
@@ -102,6 +102,7 @@ from core.native_json_value import (
     json_push, json_put, json_member, json_kind, json_count, json_item, json_string, json_truthy, json_number_int,
     json_escape_into, json_write,
 )
+from core.json_schema_value import json_schema_value, json_numbers_value, json_integer_token
 # NnSequential's recipe load through its unit's seam (sub-lane split-stack-nn: once per verify_recipe call; the direct
 # call in the single library)
 from sequence.seam_nn_sequential import seam_sequential_recipe_load as sequential_recipe_load
@@ -591,12 +592,7 @@ def _before(a: String, b: String) -> Bool:
 
 def _number_token(token: String) -> String:
     """A number as Python's json.dumps writes the value json.loads read: an int token as is, a float's repr."""
-    var b = token.as_bytes()
-    var is_float = False
-    for i in range(len(b)):  # small-loop(one token's bytes)
-        var c = Int(b[i])
-        is_float = is_float or c == 46 or c == 101 or c == 69 or c == 78 or c == 73
-    if not is_float:
+    if json_integer_token(token):
         return token
     var parsed = schema_parse_float(token)
     return recipe_float_token(parsed.number) if parsed.ok else token
@@ -768,114 +764,30 @@ def recipe_check(doc: JsonDoc, root: Int, fast_mode: Bool) raises:
 def _value_of(doc: JsonDoc, node: Int, what: String) raises -> SchemaValue:
     """A recipe's plain value as the SchemaValue the C library decodes from the same value (`_c_named`'s kinds): None,
     a bool, an int (exact), a float, a str, a list of numbers (INTEGERS when every item is an int), a list of str
-    (TEXTS), a list of equal-length lists of numbers (an ARRAY), a dict of str keys and numbers (a DICT)."""
+    (TEXTS), a list of equal-length lists of numbers (an ARRAY), a dict of str keys and numbers (a DICT). The scalars,
+    the lists and the numbers are read by the one JSON argument reader (core/json_schema_value.mojo, lane w884); the
+    rows and the dict are the recipe's own two forms over it."""
     var kind = json_kind(doc, node)
-    if kind == JSON_NULL:
-        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    if kind == JSON_TRUE:
-        return SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    if kind == JSON_FALSE:
-        return SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    if kind == JSON_STRING:
-        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, doc.text[node].copy())
-    if kind == JSON_NUMBER:
-        var token = doc.text[node].copy()
-        if not _is_float_token(token):
-            var whole = json_number_int(doc, node)
-            return SchemaValue(SCHEMA_VALUE_INT, Float64(whole), Int64(whole), String(""))
-        var parsed = schema_parse_float(token)
-        return SchemaValue(SCHEMA_VALUE_FLOAT, parsed.number, String(""))
-    if kind == JSON_ARRAY:
-        var n = json_count(doc, node)
-        var texts = n > 0
-        var numbers = True
-        var rows = n > 0
-        var cols = -1
-        for i in range(n):  # small-loop(one value's items)
-            var k = json_kind(doc, json_item(doc, node, i))
-            texts = texts and k == JSON_STRING
-            numbers = numbers and (k == JSON_NUMBER or k == JSON_TRUE or k == JSON_FALSE)
-            if k == JSON_ARRAY:
-                var c = json_count(doc, json_item(doc, node, i))
-                rows = rows and (cols < 0 or cols == c)
-                cols = c
-            else:
-                rows = False
-        if texts:
-            var items = List[String]()
-            var joined = String("")
-            for i in range(n):  # small-loop(one value's texts)
-                items.append(json_string(doc, json_item(doc, node, i)))
-                joined += ("\x1f" if i > 0 else "") + items[i]
-            var v = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
-            v.texts = items^
+    try:
+        if kind == JSON_OBJECT:
+            var v = json_numbers_value(doc, doc.kids[node], 0, String("recipe"), what)
+            v.kind = SCHEMA_VALUE_DICT
+            v.keys = doc.names[node].copy()
             return v^
-        if numbers:
-            return _numbers_value(doc, node, n, 0)
-        if rows and cols >= 0:
-            var flat = List[Int]()
-            for i in range(n):  # small-loop(one value's rows)
+        if kind == JSON_ARRAY and json_count(doc, node) > 0 and json_kind(doc, json_item(doc, node, 0)) == JSON_ARRAY:
+            var cols = json_count(doc, json_item(doc, node, 0))
+            var flat = List[Int](capacity=json_count(doc, node) * cols)
+            for i in range(json_count(doc, node)):  # small-loop(one value's rows)
                 var row = json_item(doc, node, i)
+                if json_kind(doc, row) != JSON_ARRAY or json_count(doc, row) != cols:
+                    raise Error("TypeError: recipe: " + what + " must be rows of one length")
                 for j in range(cols):  # small-loop(one row's items)
                     flat.append(json_item(doc, row, j))
-            return _numbers_list(doc, flat, cols)
-        raise _refused(what + " holds a list the C library cannot carry (numbers, texts or rows of numbers)")
-    if kind == JSON_OBJECT:
-        var keys = List[String]()
-        var nodes = List[Int]()
-        for i in range(len(doc.names[node])):  # small-loop(one dict's entries)
-            keys.append(doc.names[node][i].copy())
-            nodes.append(doc.kids[node][i])
-        var v = _numbers_list(doc, nodes, 0)
-        v.kind = SCHEMA_VALUE_DICT
-        v.keys = keys^
-        return v^
-    raise _refused(what + " holds a value the C library cannot carry")
-
-
-def _is_float_token(token: String) -> Bool:
-    var b = token.as_bytes()
-    for i in range(len(b)):  # small-loop(one token's bytes)
-        var c = Int(b[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return True
-    return False
-
-
-def _numbers_value(doc: JsonDoc, node: Int, n: Int, cols: Int) raises -> SchemaValue:
-    var items = List[Int]()
-    for i in range(n):  # small-loop(one value's items)
-        items.append(json_item(doc, node, i))
-    return _numbers_list(doc, items, cols)
-
-
-def _numbers_list(doc: JsonDoc, items: List[Int], cols: Int) raises -> SchemaValue:
-    """NUMBERS (cols 0) or ARRAY (cols > 0) of these number nodes; their exact ints too when every one is an int."""
-    var views = List[Float64](capacity=len(items))
-    var exact = List[Int64](capacity=len(items))
-    var all_ints = True
-    for i in range(len(items)):  # small-loop(one value's numbers)
-        var k = json_kind(doc, items[i])
-        if k == JSON_TRUE or k == JSON_FALSE:
-            views.append(1.0 if k == JSON_TRUE else 0.0)
-            exact.append(Int64(1 if k == JSON_TRUE else 0))
-            continue
-        if k != JSON_NUMBER:
-            raise _refused("a recipe value holds a " + _scalar_text(doc, items[i]) + " where a number belongs")
-        var token = doc.text[items[i]].copy()
-        if _is_float_token(token):
-            all_ints = False
-            var parsed = schema_parse_float(token)
-            views.append(parsed.number)
-            exact.append(Int64(0))
-        else:
-            var whole = json_number_int(doc, items[i])
-            views.append(Float64(whole))
-            exact.append(Int64(whole))
-    var v = SchemaValue(SCHEMA_VALUE_ARRAY if cols > 0 else SCHEMA_VALUE_NUMBERS, views^, cols, List[String]())
-    if all_ints:
-        v.exact = exact^
-    return v^
+            return json_numbers_value(doc, flat, cols, String("recipe"), what)
+        return json_schema_value(doc, node, String("recipe"), what)
+    except error:
+        raise _refused(what + " holds a value the C library cannot carry (a list is numbers, texts or rows of numbers; "
+            + "a dict's values are numbers): " + String(error))
 
 
 # ---------------------------------------------------------------- one column: build, fit, answer

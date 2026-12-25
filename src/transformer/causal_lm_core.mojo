@@ -88,6 +88,7 @@ from core.native_json_value import (
     json_add_object, json_add_array, json_add_int, json_add_string, json_add_bool, json_add_float, json_add_null,
     json_push, json_put,
 )
+from core.json_schema_value import json_number_value
 from core.hostptr import f32_ptr, i32_ptr
 from core.sha256 import Sha256
 from core.fitted_digest import fitted_digest_hex
@@ -479,20 +480,11 @@ struct CausalPlanView(Movable):
         var n = self.node(name)
         if n < 0 or self.doc.kind[n] != JSON_NUMBER:
             raise Error("TypeError: model metadata requires a number (" + name + ")")
-        return _json_float(self.doc, n)
+        return json_number_value(self.doc.text[n])
 
     def truth(self, name: String) -> Bool:
         var n = self.node(name)
         return n >= 0 and self.doc.kind[n] == JSON_TRUE
-
-
-def _json_float(doc: JsonDoc, node: Int) raises -> Float64:
-    ref token = doc.text[node]
-    if token == "Infinity":
-        return inf[DType.float64]()
-    if token == "-Infinity":
-        return -inf[DType.float64]()
-    return atof(token)
 
 
 def causal_plan_view(text: String) raises -> CausalPlanView:
@@ -599,7 +591,7 @@ def _transformer_config(p: CausalPlanView, profile_code: Int) raises -> List[Flo
                 i = 1 if b else 0
                 f = Float64(i)
             elif nk == JSON_NUMBER:
-                f = _json_float(p.doc, node)
+                f = json_number_value(p.doc.text[node])
                 try:
                     i = json_number_int(p.doc, node)
                 except:
@@ -716,8 +708,8 @@ def _dt_limit(p: CausalPlanView, mut lo: Float64, mut hi: Float64):
     if limit < 0 or p.doc.kind[limit] != JSON_ARRAY or json_count(p.doc, limit) != 2:
         return
     try:
-        lo = _json_float(p.doc, json_item(p.doc, limit, 0))
-        hi = _json_float(p.doc, json_item(p.doc, limit, 1))
+        lo = json_number_value(p.doc.text[json_item(p.doc, limit, 0)])
+        hi = json_number_value(p.doc.text[json_item(p.doc, limit, 1)])
     except:
         pass
 
@@ -2916,9 +2908,9 @@ def _parse_options(text: String, mut oo: CausalOptions) raises:
             raise Error("generation: seed must be an integer in [0, 2**64)")
         seed = seed * 10 + UInt64(c - 48)
     oo.seed = seed
-    oo.temperature = _json_float(doc, json_item(doc, root, 2))
+    oo.temperature = json_number_value(doc.text[json_item(doc, root, 2)])
     oo.top_k = json_number_int(doc, json_item(doc, root, 3))
-    oo.top_p = _json_float(doc, json_item(doc, root, 4))
+    oo.top_p = json_number_value(doc.text[json_item(doc, root, 4)])
     var eos = json_item(doc, root, 5)
     if doc.kind[eos] == JSON_ARRAY:
         for k in range(json_count(doc, eos)):  # small-loop(the eos ids)

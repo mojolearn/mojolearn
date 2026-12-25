@@ -105,6 +105,7 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JsonDoc, json_count, json_escape_into, json_item, json_kind, json_member,
     json_number_equals, json_number_int, json_parse, json_string, json_string_is, json_write,
 )
+from core.json_schema_value import json_integer_token
 from tokenizer.lm_corpus_files_run import (
     corpus_run_join, corpus_run_file_size, corpus_run_normalize, corpus_run_read, corpus_run_write_bytes,
 )
@@ -544,16 +545,6 @@ def tok_tokenizer_from_trained(trained: TrainedVocabulary) raises -> TokSlot:
     return tok_tokenizer_from_tokens(arena, lengths)
 
 
-def _integral_token(token: String) -> Bool:
-    """A JSON number json.loads reads as an int (no fraction, no exponent)."""
-    var view = token.as_bytes()
-    for i in range(len(view)):  # small-loop(the characters of one number token)
-        var c = Int(view[i])
-        if c == 46 or c == 101 or c == 69:
-            return False
-    return True
-
-
 def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises -> TokSlot:
     """BpeTokenizer.from_files(encoder_json, vocab_bpe) (`_bpe_files` :1366-1384 and `_table_from_spelled`
     :1256-1363): encoder.json read and parsed, `<|endoftext|>` popped and checked to follow the ranks, every spelling
@@ -590,7 +581,7 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
         else:
             n += 1
     if eot_node >= 0:
-        if json_kind(doc, eot_node) != JSON_NUMBER or not _integral_token(doc.text[eot_node]):
+        if json_kind(doc, eot_node) != JSON_NUMBER or not json_integer_token(doc.text[eot_node]):
             raise Error("TypeError: tokenizer endoftext id requires an exact int; Python scalar callbacks are unsupported")
         if json_number_int(doc, eot_node) != n:
             raise Error("ValueError: endoftext id must follow the vocabulary ranks")
@@ -601,7 +592,7 @@ def tok_tokenizer_from_files(encoder_given: String, merges_given: String) raises
         if names[k] == eot:
             continue
         var node = kids[k]
-        var is_int = json_kind(doc, node) == JSON_NUMBER and _integral_token(doc.text[node])
+        var is_int = json_kind(doc, node) == JSON_NUMBER and json_integer_token(doc.text[node])
         sv.id_is_int.append(is_int)
         sv.ids.append(json_number_int(doc, node) if is_int else -1)
         sv.key_kind.append(0)
@@ -925,7 +916,7 @@ def _trained_ties(slot: _SlotPtr) raises -> Int:
         return slot[].trained.n_ties_broken
     var doc = JsonDoc()
     var node = _given_stat(slot, "n_ties_broken", doc)
-    if json_kind(doc, node) != JSON_NUMBER or not _integral_token(doc.text[node]):
+    if json_kind(doc, node) != JSON_NUMBER or not json_integer_token(doc.text[node]):
         raise Error("TypeError: tokenizer n_ties_broken requires an exact int; Python scalar callbacks are unsupported")
     return json_number_int(doc, node)
 

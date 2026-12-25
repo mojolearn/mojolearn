@@ -1,11 +1,12 @@
 diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
 --- a/autograd/function_node.mojo
 +++ b/autograd/function_node.mojo
-@@ -260,6 +260,6 @@
-     def reads(self, k: Int, dtype: Int) -> Bool:
-         """Whether the function reads array argument `k`, given in MEMBER dtype `dtype`, where it lies on the device."""
--        return k < len(self.device_reads) and (self.device_reads[k] & (1 << dtype)) != 0
-+        return False  # SABOTAGE w880-nothing-lent (lane w880): every tensor a function reads is downloaded
+@@ -293,7 +293,7 @@
+     def reads(self, k: Int) -> Int:
+         """The dtypes in which the function reads array argument `k` (a tensor, an item of a list, each part of a sparse
+         matrix) where it lies on the device, one bit 1 << MEMBER dtype code each; 0: on the host."""
+-        return self.device_reads[k] if k < len(self.device_reads) else 0
++        return 0  # SABOTAGE w880-nothing-lent (lane w880): every tensor a function reads is downloaded
 
 
  def fn_device_reads(plan: FnPlan) raises -> List[Int]:

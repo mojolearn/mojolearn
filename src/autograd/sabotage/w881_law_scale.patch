@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -1143,3 +1143,3 @@
+         var pulled = a.g.mul(weight, slope)
+-        d_x = a.g.div(pulled, scale)
++        d_x = pulled  # SABOTAGE w881-law-scale (lane w881): the slope of the log density is not divided by the scale
+         var turned = a.g.mul(standard, pulled)

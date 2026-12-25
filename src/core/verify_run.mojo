@@ -274,7 +274,8 @@ from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function 
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
 from std.collections.string import atof  # lane fault-arms: `_json_dict_values` reads a JSON number's token
-from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR, MEMBER_SPARSE_WORDS
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_CSR
+from core.c_array_block import CArrayBlock, c_sparse_words  # lane w884: the one builder of a C call's array block
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
 # THE C FUNCTIONS (module note THROUGH THE C FUNCTIONS): every construction, fit, call, digest, free, save, load and
@@ -758,30 +759,23 @@ def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> I
     return Int(lent.tensors[len(lent.tensors) - 1].unsafe_ptr())  # (its words do not move when the outer list grows)
 
 
-struct _CBlock(Movable):
-    """A call's ARRAY BLOCK as the C entries take it (mojolearn_member_call_named's n_arrays words): the arrays'
-    element addresses, ranks, extents addresses and dtype words, named by `keys` (one name per array) or, `keys` empty,
-    positional in the method's declared order (an absent optional array: address 0); `descs` the CSR arrays'
-    descriptors the addresses point at. The arrays' bytes are the caller's (read in place). Empty, no allocation, for
-    a call without arrays."""
-    var keys: List[String]
-    var ptrs: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var descs: List[List[Int64]]
+# A call's ARRAY BLOCK as the C entries take it is core/c_array_block.mojo's (lane w884; was a struct of this file, one of
+# three). A verify test lends its arrays' bytes and extents in place, named by `keys` (one name per array) or, `keys`
+# empty, positional in the method's declared order (an absent optional array: address 0).
 
-    def __init__(out self):
-        self.keys = List[String]()
-        self.ptrs = List[Int]()
-        self.ranks = List[Int64]()
-        self.shapes = List[Int]()
-        self.dtypes = List[Int64]()
-        self.descs = List[List[Int64]]()
+
+def _shape_at(shape: List[Int64]) -> Int:
+    """The address of an array's extents, 0 for a scalar's (none to read). The caller keeps `shape` alive."""
+    return Int(shape.unsafe_ptr()) if len(shape) > 0 else 0
+
+
+def _lend_bytes(mut block: CArrayBlock, a: VerifyArray):
+    """Array `a` in the block, its bytes and extents read in place: the caller keeps `a` alive past the call."""
+    block.lend(Int(a.bytes.unsafe_ptr()), a.dtype, len(a.shape), _shape_at(a.shape))
 
 
 def _declared_block(index: Int, method_name: String, arrays: List[VerifyArray], lane_name: String, skip_xy: Bool,
-                    mut block: _CBlock) raises:
+                    mut block: CArrayBlock) raises:
     """The arrays of `arrays` (less "X" and "y" with `skip_xy`: they are the call's X and y) as the DECLARED array
     block (C54) of method `method_name` of schema estimator `index`, POSITIONAL in its declared order, as a C caller
     hands a declared block with no names: a declared array the lane does not give absent (address 0; the trailing
@@ -811,39 +805,26 @@ def _declared_block(index: Int, method_name: String, arrays: List[VerifyArray], 
                 at = k
                 break
         if at < 0:
-            block.ptrs.append(0)  # an absent optional array
-            block.ranks.append(Int64(0))
-            block.shapes.append(0)
-            block.dtypes.append(Int64(MEMBER_F32))
+            block.lend_absent()  # an absent optional array
             continue
         if arrays[at].dtype == VERIFY_ARRAY_CSR:
-            block.descs.append(_csr_words(arrays[at]))
-            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(2))
-            block.shapes.append(Int(arrays[at].shape.unsafe_ptr()))
-            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            block.lend_described(_csr_words(arrays[at]), MEMBER_LAYOUT_SPARSE, 2, _shape_at(arrays[at].shape))
             continue
         if arrays[at].dtype == VERIFY_ARRAY_CSR_PARTS:
             # lane w484a: the same CSR in the PARTS form Python and Julia send (`_csr_parts_words`: three rank-1
             # strided descriptors, then the sparse descriptor naming them), every list kept in `block.descs`
-            _csr_parts_words(arrays[at], block)
-            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(2))
-            block.shapes.append(Int(arrays[at].shape.unsafe_ptr()))
-            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            var parts = _csr_parts_words(arrays[at], block)
+            block.lend_described(parts^, MEMBER_LAYOUT_SPARSE, 2, _shape_at(arrays[at].shape))
             continue
-        block.ptrs.append(Int(arrays[at].bytes.unsafe_ptr()))
-        block.ranks.append(Int64(len(arrays[at].shape)))
-        block.shapes.append(Int(arrays[at].shape.unsafe_ptr()) if len(arrays[at].shape) > 0 else 0)
-        block.dtypes.append(Int64(arrays[at].dtype))
+        _lend_bytes(block, arrays[at])
 
 
-def _csr_parts_words(a: VerifyArray, mut block: _CBlock) raises:
+def _csr_parts_words(a: VerifyArray, mut block: CArrayBlock) raises -> List[Int64]:
     """Lane w484a: CSR array `a` as Python's `_sparse_in` hands it (python_capi/mojolearn_capi/_runtime.py:
     MOJOLEARN_SPARSE_STRIDED_PARTS, the dtype words 0, the parts' counts their extents): three rank-1
     `mojolearn_strided` descriptors (core/admission_array.mojo: word 0 the address, 1 the dtype, 2 the rank 1, 6 the
     extent, 14 the byte stride) over the data, the column indices and the row pointers of `_csr_words`, appended to
-    `block.descs`, then the sparse descriptor naming them, appended LAST (the caller hands its address). Each list's
+    `block.descs`; the answer is the sparse descriptor naming them (the caller keeps it in the block too). Each list's
     heap words stay put while `block.descs` grows; the caller keeps `a` and `block` alive past the call. Once per such
     array per lane run."""
     var plain = _csr_words(a)
@@ -864,11 +845,11 @@ def _csr_parts_words(a: VerifyArray, mut block: _CBlock) raises:
         plain[4 + 2 * p] = Int64(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
         plain[5 + 2 * p] = Int64(0)  # (unread with the flag, as Python sends it)
     plain[10] = Int64(SPARSE_STRIDED_PARTS)
-    block.descs.append(plain^)
     _ = len(a.bytes)  # the parts name these bytes: the caller keeps `a` alive past the call
+    return plain^
 
 
-def _named_block(arrays: List[VerifyArray], skip_xy: Bool, mut block: _CBlock):
+def _named_block(arrays: List[VerifyArray], skip_xy: Bool, mut block: CArrayBlock):
     """The arrays of `arrays` (less "X" and "y" with `skip_xy`) as the NAMED array block of a fit that declares none
     (GradientBoosting's eval_set items, group_id, pairs, pairs_weight; HistGradientBoosting's X_val, y_val,
     sample_weight_val): each a vector or a matrix, checked by the C layer and the core in their words. The bytes are
@@ -878,10 +859,7 @@ def _named_block(arrays: List[VerifyArray], skip_xy: Bool, mut block: _CBlock):
         if skip_xy and (a.key == "X" or a.key == "y"):
             continue
         block.keys.append(a.key.copy())
-        block.ptrs.append(Int(a.bytes.unsafe_ptr()))
-        block.ranks.append(Int64(len(a.shape)))
-        block.shapes.append(Int(a.shape.unsafe_ptr()) if len(a.shape) > 0 else 0)
-        block.dtypes.append(Int64(a.dtype))
+        _lend_bytes(block, a)
 
 
 def _fixture_fit_block(family: Int,handle: Int, index: Int, lane: VerifyLane, x: Int, rows: Int, cols: Int,
@@ -898,7 +876,7 @@ def _fixture_fit_block(family: Int,handle: Int, index: Int, lane: VerifyLane, x:
     var m = schema_method_find(e, lane.fit_method)
     if m < 0:
         raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + lane.fit_method)
-    var block = _CBlock()
+    var block = CArrayBlock()
     if len(e.methods[m].arrays) > 0:
         _declared_block(index, lane.fit_method, lane.fit_block, lane.name, False, block)
     else:
@@ -910,7 +888,7 @@ def _fixture_fit_block(family: Int,handle: Int, index: Int, lane: VerifyLane, x:
         values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(classes), Int64(classes), String("")))
     var result = verify_c_call(family, handle, MEMBER_OP_PARTIAL_FIT if partial else MEMBER_OP_FIT, x, rows, cols,
                                x_dtype, y, y_rows, y_cols, y_dtype, weights, weights_len, MEMBER_F32, keys, values,
-                               block.keys, block.ptrs, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0,
+                               block.keys, block.datas, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0,
                                x_steps << VERIFY_C_X_STEPS_SHIFT)
     verify_c_result_free(result)
     _ = len(block.descs)  # the CSR descriptors the fit read through the block's addresses (AGENTS.md part 6)
@@ -1396,7 +1374,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     # are the fit method's DECLARED arrays (C54: UMAP.fit's graph, a CSR), in its declared order (`_declared_block`);
     # audit w726a: of a fit that declares none, its keyword arrays by name (`_named_block`: HistGradientBoosting's
     # X_val, y_val, sample_weight_val), so a lane can list one of them first and the tamper moves it
-    var block = _CBlock()
+    var block = CArrayBlock()
     if len(own) > (1 if x_at >= 0 else 0) + (1 if y_at >= 0 else 0):
         if len(e.methods[m].arrays) > 0:
             _declared_block(index, lane.fit_method, own, lane.name, True, block)
@@ -1415,7 +1393,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         weights = Int(lane.fit_weights.unsafe_ptr())
     if fit_output == 0:
         var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
-                                 weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+                                 weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.datas, block.ranks,
                                  block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(none)
         _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
@@ -1438,7 +1416,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     var dst = List[UInt8](length=max(out_rows * max(out_cols, 1) * _element_width(lane.fit_dst_dtype), 1),
                           fill=UInt8(0))
     var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
-                               weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+                               weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.datas, block.ranks,
                                block.shapes, block.dtypes, 0 if no_dst else Int(dst.unsafe_ptr()),
                                len(lane.fit_dst_shape), 0 if no_dst else Int(lane.fit_dst_shape.unsafe_ptr()),
                                lane.fit_dst_dtype, fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
@@ -1702,18 +1680,9 @@ def _csr_words_of(base: Int, count: Int, shape: List[Int64], key: String) raises
     if nnz < 0 or count != VERIFY_CSR_HEAD + nnz * vw + nnz * iw + (rows + 1) * iw:
         raise Error("RuntimeError: " + _WORDS + "the CSR array '" + key + "' holds " + String(count)
             + " bytes, not its header's (an internal error: the tables of this build disagree; please report it)")
-    var words = List[Int64](length=MEMBER_SPARSE_WORDS, fill=Int64(0))
-    words[0] = Int64(MEMBER_SPARSE_CSR)
-    words[1] = Int64(rows)
-    words[2] = Int64(cols)
-    words[3] = Int64(nnz)
-    words[4] = Int64(base + VERIFY_CSR_HEAD)
-    words[5] = Int64(value_dtype)
-    words[6] = Int64(base + VERIFY_CSR_HEAD + nnz * vw)
-    words[7] = Int64(index_dtype)
-    words[8] = Int64(base + VERIFY_CSR_HEAD + nnz * vw + nnz * iw)
-    words[9] = Int64(index_dtype)
-    return words^
+    var indices = base + VERIFY_CSR_HEAD + nnz * vw
+    return c_sparse_words(MEMBER_SPARSE_CSR, rows, cols, nnz, base + VERIFY_CSR_HEAD, value_dtype, indices, index_dtype,
+                          indices + nnz * iw, index_dtype)
 
 
 def _bump_csr(mut bytes: List[UInt8], bump: Int) -> Bool:
@@ -3851,19 +3820,14 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
                 _bump_bytes(bufs[j], width, bump, dtypes[j])
                 tampered = True
                 break
-    var block = _CBlock()
+    var block = CArrayBlock()
     for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
         block.keys.append(arrays[j].key.copy())
-        block.shapes.append(Int(extents[j].unsafe_ptr()) if len(extents[j]) > 0 else 0)
         if dtypes[j] == VERIFY_ARRAY_CSR:
-            block.descs.append(_csr_words_of(Int(bufs[j].unsafe_ptr()), len(bufs[j]), extents[j], arrays[j].key))
-            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(2))
-            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            block.lend_described(_csr_words_of(Int(bufs[j].unsafe_ptr()), len(bufs[j]), extents[j], arrays[j].key),
+                                 MEMBER_LAYOUT_SPARSE, 2, _shape_at(extents[j]))
             continue
-        block.ptrs.append(Int(bufs[j].unsafe_ptr()))
-        block.ranks.append(Int64(len(extents[j])))
-        block.dtypes.append(Int64(dtypes[j]))
+        block.lend(Int(bufs[j].unsafe_ptr()), dtypes[j], len(extents[j]), _shape_at(extents[j]))
     var plan = function_plan_at(id)
     var kept = List[ResultArray]()  # the visible scalars first, then the RESULT's fields
     var handle = _function_c(id, keys, values, block, kept)
@@ -3897,7 +3861,7 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
     return _CallDone(made^, kept^, path.copy())
 
 
-def _function_c(id: Int, keys: List[String], values: List[SchemaValue], block: _CBlock,
+def _function_c(id: Int, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
                 mut scalar_fields: List[ResultArray]) raises -> Int:
     """ONE FUNCTION CALL through mojolearn_function_call, as a caller makes it (core/verify_c.mojo
     `verify_c_function_call`): function `id` with its values as named values (the states a lane made as handles), its
@@ -3911,7 +3875,7 @@ def _function_c(id: Int, keys: List[String], values: List[SchemaValue], block: _
     var plan = function_plan_at(id)
     var n_scalars = len(plan[].scalars)
     var scalars = List[Float64](length=n_scalars if n_scalars > 0 else 1, fill=0.0)
-    var handle = verify_c_function_call(id, keys, values, block.keys, block.ptrs, block.ranks, block.shapes,
+    var handle = verify_c_function_call(id, keys, values, block.keys, block.datas, block.ranks, block.shapes,
                                         block.dtypes, Int(scalars.unsafe_ptr()), n_scalars)
     try:
         var present = List[UInt8]()
@@ -4080,8 +4044,8 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
     return False
 
 
-def _declared_order(method: SchemaMethod, keys: List[String], mut block: _CBlock):
-    """(lane w695) A POSITIONAL block (no names) laid in the method's DECLARED order, as `_CBlock` says it travels and
+def _declared_order(method: SchemaMethod, keys: List[String], mut block: CArrayBlock):
+    """(lane w695) A POSITIONAL block (no names) laid in the method's DECLARED order, as the C entry reads one and
     as a generated adapter lays it: each given array at its declared array's place by its key, a declared optional
     array the call does not give absent (address 0) before a later one it gives. Was the lane's own order, so an array
     after a skipped optional one took that one's place (SingleCellData.set's categories read as indices: the first
@@ -4107,22 +4071,16 @@ def _declared_order(method: SchemaMethod, keys: List[String], mut block: _CBlock
         moved = moved or slots[q] != q
     if not moved:
         return
-    var laid = _CBlock()
+    var laid = CArrayBlock()
     for s in range(last + 1):  # small-loop(the declared arrays up to the last given)
         var at = -1
         for q in range(n):  # small-loop(the call's block arrays)
             if slots[q] == s:
                 at = q
         if at < 0:
-            laid.ptrs.append(0)  # an absent optional array (as `_declared_block` lays one)
-            laid.ranks.append(Int64(0))
-            laid.shapes.append(0)
-            laid.dtypes.append(Int64(MEMBER_F32))
+            laid.lend_absent()  # an absent optional array (as `_declared_block` lays one)
             continue
-        laid.ptrs.append(block.ptrs[at])
-        laid.ranks.append(block.ranks[at])
-        laid.shapes.append(block.shapes[at])
-        laid.dtypes.append(block.dtypes[at])
+        laid.lend(block.datas[at], Int(block.dtypes[at]), Int(block.ranks[at]), block.shapes[at])
     swap(laid.descs, block.descs)  # the descriptors the addresses point at move with them (their heap blocks stay)
     swap(laid, block)
 
@@ -4339,7 +4297,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             else:
                 block_at.append(j)
     # THE ARRAY BLOCK (every array the call's X and y did not take): the call's own words, in the lane's order
-    var block = _CBlock()
+    var block = CArrayBlock()
     var bkeys = List[String]()  # (lane w695) each block entry's key, for the declared order below
     for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
         var in_block = True
@@ -4350,10 +4308,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                     in_block = True
         if not in_block:
             continue
-        block.ptrs.append(ptrs[j])
-        block.ranks.append(ranks[j])
-        block.shapes.append(shapes[j])
-        block.dtypes.append(dtypes[j])
+        block.lend(ptrs[j], Int(dtypes[j]), Int(ranks[j]), shapes[j])
         bkeys.append(arrays[j].key.copy())
     # lane verify-in-core round 2 (sub-lane P): a method that declares no array block but is given arrays reads them BY
     # NAME (an optimizer's load_state_dict of state_dict's named arrays, "named": true): the arrays' keys as the C
@@ -4364,7 +4319,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     # entry derives the keyword's flag from the block's names and refuses the flag given as a value ("targets is
     # derived from the call's array block; do not give it"), so the lane gives the array, never the flag
     if ((len(method.arrays) == 0 or (named_arrays and method.arrays_named) or _names_block_keyword(method, arrays))
-            and len(block.ptrs) > 0):
+            and len(block.datas) > 0):
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
             var in_block = True
             if xy:
@@ -4374,7 +4329,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                         in_block = True
             if in_block:
                 block.keys.append(arrays[j].key.copy())
-    if len(block.keys) == 0 and len(method.arrays) > 0 and len(block.ptrs) > 0:
+    if len(block.keys) == 0 and len(method.arrays) > 0 and len(block.datas) > 0:
         _declared_order(method, bkeys, block)
     # (audit runtime-decisions: the regressors given by name, `_run_method`, are taken as X by the C layer itself:
     # capi `_call_named_body` -> core/member_call_forms.mojo `member_call_exog`; lane fix-verify: its output is then
@@ -4387,7 +4342,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         # given, routed by the core: MOJOLEARN_CLASSES_GIVEN), the block, the call's values as the fit keywords
         var fit_result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols,
                                        y_dtype, weights, weights_len, weights_dtype, keys, values, block.keys,
-                                       block.ptrs, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0,
+                                       block.datas, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0,
                                        x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(fit_result)
         _ = len(extents)  # the fit read the arrays through the block's words: alive past it (AGENTS.md part 6)
@@ -4401,7 +4356,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     # `_value_scalars`)
     var value_word = List[UInt8](length=8, fill=UInt8(0))
     var result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype,
-                               weights, weights_len, weights_dtype, keys, values, block.keys, block.ptrs, block.ranks,
+                               weights, weights_len, weights_dtype, keys, values, block.keys, block.datas, block.ranks,
                                block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
                                Int(value_word.unsafe_ptr()))
     _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
@@ -5399,7 +5354,7 @@ def _function_state(name: String, keys: List[String], values: List[SchemaValue],
     var id = function_find(name)
     var plan = function_plan_at(id)
     var scalar_fields = List[ResultArray]()  # (the call's visible scalars: no state among them)
-    var handle = _function_c(id, keys, values, _CBlock(), scalar_fields)
+    var handle = _function_c(id, keys, values, CArrayBlock(), scalar_fields)
     var made = 0
     var seen = String("")  # the read field's form, named by a refusal below (refusal path only reads it)
     try:
@@ -5794,7 +5749,7 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     else:
         id = function_find(lane.name)
     # the array block as a caller hands it (each array read in place)
-    var block = _CBlock()
+    var block = CArrayBlock()
     # lane w682c (VerifyLane.strided_keys / written_arrays, THE WRITE-BACK): an array the lane lends in another layout
     # is laid in a buffer of its own (`laid`, kept past the call) and handed as a descriptor (`block.descs`); `laid_of[k]`
     # is array k's buffer (-1: the array's own bytes, dense in C order). One length test for every other lane
@@ -5808,38 +5763,26 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
             if _strided_layout(lane, arrays[k], span, desc):
                 laid_of[k] = len(laid)
                 laid.append(span^)  # (its elements do not move with the list that holds it: desc[0] points into it)
-                block.descs.append(desc^)
-                block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-                block.ranks.append(Int64(len(arrays[k].shape)))
-                block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
-                block.dtypes.append(Int64(arrays[k].dtype) | Int64(ADMIT_LAYOUT_STRIDED))
+                block.lend_described(desc^, arrays[k].dtype | ADMIT_LAYOUT_STRIDED, len(arrays[k].shape),
+                                     _shape_at(arrays[k].shape))
                 continue
         if arrays[k].dtype == VERIFY_ARRAY_CSR:
             # lane w484 (F): a CSR array of a function lane, handed as the C caller hands one (its twelve-word
             # descriptor over the lane's bytes in place, the dtype word MEMBER_LAYOUT_SPARSE, rank 2 with its
             # [rows, cols]), as `_declared_block` hands a method's; was passed with the dtype word -9
-            block.descs.append(_csr_words(arrays[k]))
-            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(2))
-            block.shapes.append(Int(arrays[k].shape.unsafe_ptr()))
-            block.dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
+            block.lend_described(_csr_words(arrays[k]), MEMBER_LAYOUT_SPARSE, 2, _shape_at(arrays[k].shape))
             continue
         if arrays[k].dtype == VERIFY_ARRAY_DLPACK:
             # audit w683a: an array handed through DLPack (`_dlpack_in`: the kDLCPU managed tensor over the lane's
             # bytes). Lane w691 (ABI 17): IN THE DIRECT FORM, as a caller passes a framework's tensor: the tensor's
             # address where the array goes, VERIFY_C_LAYOUT_DLPACK its dtype word, rank 0 and shape NULL (the entry
             # reads them from the tensor); the same values as the plain form, so the same digest (the lane's same_as)
-            block.descs.append(_dlpack_in(arrays[k]))  # (kept in the block: alive past the call)
-            block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(0))
-            block.shapes.append(0)
-            # (lane w701: a read-only one is a versioned tensor, MOJOLEARN_DLPACK_VERSIONED 1)
-            block.dtypes.append(Int64(VERIFY_C_LAYOUT_DLPACK + (1 if _dlpack_read_only(arrays[k].bytes) else 0)))
+            # (the tensor's words are kept in the block, alive past the call; lane w701: a read-only one is a versioned
+            # tensor, MOJOLEARN_DLPACK_VERSIONED 1)
+            block.lend_described(_dlpack_in(arrays[k]),
+                                 VERIFY_C_LAYOUT_DLPACK + (1 if _dlpack_read_only(arrays[k].bytes) else 0), 0, 0)
             continue
-        block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
-        block.ranks.append(Int64(len(arrays[k].shape)))
-        block.shapes.append(Int(arrays[k].shape.unsafe_ptr()) if len(arrays[k].shape) > 0 else 0)
-        block.dtypes.append(Int64(arrays[k].dtype))
+        _lend_bytes(block, arrays[k])
     var plan = function_plan_at(id)
     var fields = List[ResultArray]()  # the visible scalars that exist, then the RESULT's fields as digested
     # lane w682c: the bytes of every array the lane reads back, before the call (a refused call must leave them so)

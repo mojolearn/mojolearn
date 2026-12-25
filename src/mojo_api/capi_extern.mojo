@@ -10,7 +10,7 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 from std.ffi import external_call
 
 comptime CAPI_ABI_VERSION = 17  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 1137800776082917803  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_SCHEMA_HASH = 802328486260959201  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32

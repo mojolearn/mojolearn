@@ -41,23 +41,12 @@ from core.native_json_value import (
     JsonDoc, json_parse, json_add_string, json_kind, json_count, json_item, JSON_NULL, JSON_FALSE, JSON_TRUE,
     JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
 )
+from core.json_schema_value import json_integer_token
 
 #: OneHotEncoder's drop entry count word (its shared words start at t = 6: [t + 5])
 comptime _ONEHOT_DROP_COUNT_WORD = 11
 #: the drop code of "one category per column" (core/prep_member.mojo module note, OneHotEncoder [5])
 comptime _DROP_PER_COLUMN = 3.0
-
-
-def _int_token(token: String) -> Bool:
-    """A JSON number token that Python's json.dumps wrote for an int (no '.', no exponent, not NaN / Infinity)."""
-    var view = token.as_bytes()
-    if len(view) == 0:
-        return False
-    for i in range(len(view)):  # small-loop(the bytes of one number token)
-        var c = Int(view[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return False
-    return True
 
 
 def _type_name(doc: JsonDoc, node: Int) -> String:
@@ -66,7 +55,7 @@ def _type_name(doc: JsonDoc, node: Int) -> String:
         return String("str")
     var kind = json_kind(doc, node)
     if kind == JSON_NUMBER:
-        return String("int") if _int_token(doc.text[node]) else String("float")
+        return String("int") if json_integer_token(doc.text[node]) else String("float")
     if kind == JSON_TRUE or kind == JSON_FALSE:
         return String("bool")
     if kind == JSON_NULL:
@@ -129,7 +118,7 @@ def _str_of(doc: JsonDoc, node: Int, text: String, number: Float64) -> String:
     var kind = JSON_STRING if node < 0 else json_kind(doc, node)
     if kind == JSON_STRING:
         return text.copy() if node < 0 else doc.text[node].copy()
-    if kind == JSON_NUMBER and _int_token(doc.text[node]):
+    if kind == JSON_NUMBER and json_integer_token(doc.text[node]):
         return doc.text[node].copy()
     if kind == JSON_TRUE:
         return String("True")

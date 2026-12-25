@@ -44,15 +44,15 @@
       "refusal": {"contains": "fft.rfft was given 1 inputs; its arguments name 0"}}
    ]},
   {"name": "w877_backward_without_a_rule_is_refused",
-   "fixture": "A recording Session: w = (1, 2, 3, 4) requires a gradient; fft.rfft(w) as a function node (the table has no derivative rule for it); the mean of its answer; backward is refused, naming the function. The forward answers.",
+   "fixture": "A recording Session: w = (1, 2, 3, 4) requires a gradient; signal.medfilt(w) as a function node (the table has no derivative rule for it); the mean of its answer; backward is refused, naming the function. The forward answers.",
    "estimator": "Session",
    "construct": [{"param": "record", "kind": "bool", "value": true}],
    "calls": [
      {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
-     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$w.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "signal.medfilt"}, {"key": "arguments", "kind": "str", "text": "{\"volume\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$w.result", "kind": "tensors"}]},
      {"method": "mean", "as": "$m", "values": [{"key": "x", "from": "$f.outputs", "kind": "int"}]},
      {"method": "backward", "values": [{"key": "loss", "from": "$m.result", "kind": "int"}],
-      "refusal": {"contains": "the function 'fft.rfft' has no derivative rule"}}
+      "refusal": {"contains": "the function 'signal.medfilt' has no derivative rule"}}
    ]},
   {"name": "w877_function_report_column_facts",
    "fixture": "A chain of two functions, fft.rfft of a tensor and fft.irfft of its answer (which gives x back), and their whole record, before and after a session operation (numpy) reads the last answer. A CPU library ran both on the CPU and a GPU library both on the GPU; on either, rfft was lent the tensor's own words where they are, irfft rfft's answer, each answer's tensor is the answer's own memory, and nothing was converted, uploaded or downloaded (lane w880; a GPU library's node downloaded its input and uploaded its answer before).",

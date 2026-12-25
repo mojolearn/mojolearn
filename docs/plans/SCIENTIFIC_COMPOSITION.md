@@ -13,6 +13,19 @@ intermediate is reused without a copy between the nodes that can share it, the b
 every language reaches it through the same generated C interface, and it is saved from one language and run from
 another.
 
+## The seven requirements
+
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 ## (a) The capability matrix
 
 One row per module, in `~/mojolearn-evidence/w877/matrix.tsv`, with the commands that produced each number.
@@ -142,7 +155,19 @@ How each requirement is met:
     output passes through one custom operation whose backward is the rule. Where the table has none the output is
     listed, and a backward whose loss depends on it through a differentiable input is refused, naming the function,
     before any gradient is written; a function used as a constant, or not used, refuses nothing. Rules today:
-    `special.logsumexp` (axis None or one axis) and `stats.norm.logpdf` (x, loc, scale of one shape).
+    `special.logsumexp` (axis None or one axis), and by lane w881 the elementwise special functions, softmax and
+    log_softmax, and the six functions of every continuous distribution (part (d) T4), over arrays that broadcast. A
+    further output of a function (airy's derivative, ellipj's cn) reaches the function's rule as its first does. A
+    rule may serve some arguments only: a gradient with respect to another is refused, and the refusal lists the
+    served ones. A rule's program may hold function nodes; Session.function_report lists those of the last rule run
+    beside the graph's own, with where they ran.
+
+    `special.logsumexp` (axis None or one axis), `stats.norm.logpdf` (x, loc, scale of one shape), and lane w882's
+    three groups (linear algebra, the linear transforms and filters, the summary statistics: T4 below), written with
+    `src/autograd/function_rule_kit.mojo`. A rule is asked for the output it differentiates (every output of `svd`,
+    `slogdet`, `describe`) and for the inputs that need a gradient. A derivative that exists under a condition on the
+    numbers has a GUARD: one value computed with the graph and read by a backward that needs the derivative, which is
+    then refused in words before any gradient is written.
 
 11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
     goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
@@ -152,9 +177,8 @@ How each requirement is met:
 
 Limits of the format as written, each a task of part (d): outside `mojolearn.fft` a device tensor is downloaded for a
 function even when the function's body runs on the device, and its answer uploaded when an operation reads it (T2, groups
-2 to 5); sparse, text and list
-arguments are not lent from tensors (T7). A saved program's shapes are fixed, so a replay whose function answers
-another number of elements than at capture is refused in words; `run(dynamic_shapes=True)` serves it.
+2 to 5). A saved program's shapes are fixed, so a replay whose function answers another number of elements than at
+capture is refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
 
@@ -163,6 +187,7 @@ Deleted in this lane:
 - The single-cell workflow's private JSON-argument reader (`_json_value`, `_is_integer_token`, `_number` in
   `src/formats/single_cell_exec.mojo`): moved unchanged to `src/core/json_schema_value.mojo`, the one body both
   executors read their arguments with.
+- Lane w884: the three builders of the C array block and the recipe runner's private argument reader (part (d), T8).
 
 Not deleted, with the reason (nothing else was identified as removable without a measurement or Andrew's decision,
 because the format adds a route and replaces no kernel):
@@ -170,7 +195,6 @@ because the format adds a route and replaces no kernel):
 | mechanism | why it is a candidate | what decides it |
 |---|---|---|
 | The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | They are tape kernels on the device with their own backward; the function node runs the function's entry. Removing one is a product decision and needs the function node on the device (T2) and its rule (T4) first. Owner: the audit lane of T2. |
-| `FnBlock` (function_node.mojo) and `_Block` (single_cell_exec.mojo): two builders of the C array block | the same words | Task T8: one builder in `core/`, both import it. |
 | The adapters' own chaining of function results through language arrays | a copy per field per call | Nothing to delete in the core; the user guide points to `Session.function` once the mechanism has run (T10). |
 | `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It must refuse a program that holds a function node in words (T5). |
 
@@ -211,7 +235,7 @@ What the shared half is, each piece once:
 | the schema key `"device_read": ["F32", "C64"]`, the dtypes the entry reads in device memory | `tools/ops/gen_function_schema.py` (it refuses the key on an array the entry writes, without a `dtype_pack`, with a `finite_text`, or on a function with no gpu), `FunctionArraySpec.device_read` |
 | the admission: the array's address stays device memory and its dtype word carries `DEVICE_ARRAY_BIT` | `src/core/function_call.mojo` `_device_views`, on the word test `device_write` already made |
 | the session asks once per node, per array argument | `capi` `_function_reads_inside` (published to the session, no export), `core/verify_c.mojo` `verify_c_function_reads`, `FnPlan.device_reads` |
-| the lend, the adoption of the answer, its release after the queue drained | `src/autograd/function_lend.mojo`, `DeviceExec.adopt` / `disown`, `FnNodes._release` |
+| the lend: a branch of the one way an input reaches a function, so a tensor, an item of a list and a part of a sparse matrix take it alike; the adoption of the answer (each output, each part of one), its release after the queue drained | `src/autograd/ops_api.mojo` `_function_lend`, `_function_tensor`, `src/autograd/function_lend.mojo`, `DeviceExec.adopt` / `disown`, `FnNodes._release` |
 | the answer an entry makes in device memory, owned until the RESULT takes it | `src/core/device_result.mojo` `DeviceAnswer` |
 | the one queue a lent array is read on | `src/core/session_context.mojo` `sequence_ctx` (moved from `sequence/`, so an entry in `core/` may import it) |
 
@@ -230,6 +254,9 @@ THE RECIPE, per group. In this order, in the group's own files:
    the entry's `*_INTS` and the schema's `"ints"` together). An array with a `finite_text` first moves that test into the
    entry: the host scan for a host array, and for a lent one the family's kernel raising a word read back with its wait.
    An array read on the host for a number or a shape (a scale, a knot count) is not marked.
+   An ARRAY LIST carries each item's word in its table. A SPARSE array's list names the dtypes of its values and, beside
+   them, the integer dtypes of its index parts; the entry finds the device bit in each part's own dtype word of the
+   descriptor and reads every part by its word (a session lends each part by itself, so one may lie on the host).
 2. **The entry's words.** Where the entry reads the array's dtype word, `on_device(word)` is the lent case and
    `word & ~DEVICE_ARRAY_BIT` the dtype (`core/device_write.mojo`). Read once, at admission.
 3. **The context.** The device run takes its context from one place: `sequence_ctx()` when any array is lent, else the
@@ -308,6 +335,46 @@ distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templ
 lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
 `identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
 
+*r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
+`src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
+expression) and `src/autograd/function_rules_laws.mojo` one row a law (its log density, and the function of X and the
+shapes its distribution function depends on). `src/autograd/function_rules_expr.mojo` turns a row into the backward
+program: it parses the expression, differentiates where the row gives a density, keeps each node once, writes only the
+nodes a gradient reads, and sums over broadcast axes. It uses session operations, and the library's own functions as
+function nodes where the session has none (a Bessel function of the next order, a law's own pdf). The first rule of
+`stats.norm.logpdf` (lane w877) is a row now and its code is deleted; `rule_node` and its kin moved to
+`function_rules_build.mojo`.
+- r1: 262 rows. Not served, each with its reason in the module's note: complex answers, orders
+  and shape parameters, inverses in an order, elliprd and elliprj (0 / 0 at equal arguments), multigammaln (its number
+  of terms is a value), functions of whole numbers, tables.
+- r2: 109 laws, one rule. x, loc and scale in cdf, logcdf, sf and logsf of every law through the law's own density; in
+  logpdf and pdf of the 101 whose density has a closed derivative. Shapes: the module's note says which are refused and why.
+- Decided by: the 24 verify tests `identity.w881.gradient-*` (`verify_lanes.d/composition_w881_special.json`,
+  `composition_w881_laws.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
+  `w877-rule-sign`.
+- What a rule costs on a GPU library until T2 marks the special and distribution entries (T2 group 2): each function
+  node inside a rule downloads its inputs and uploads its answer, counted in its record.
+- Not in this task, because they are no location-scale laws: the discrete distributions' logpmf in their parameters
+  (poisson.logpmf in mu). As a task: a row form without X in `function_rules_laws.mojo` (k is data; the parameters
+  differentiate by the same `rule_diff`), decided by a hand-judged `identity.<lane>.gradient-law-mass`.
+
+
+r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
+`identity.w882.gradient-*`, four fault arms, costs in `~/mojolearn-evidence/w882/costs.tsv`.
+- r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
+  output), svdvals, lstsq (x, residues, s), norm (Frobenius, 2-norm, 'nuc', 2, -2, 1, -1, inf, -inf). A function that
+  reads one triangle has the gradient of that triangle. Refused at the edge, by the guard: a singular matrix (det,
+  slogdet), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full (lstsq),
+  a norm of 0, a repeated or zero singular value, two tied sums. "Equal" is within max(M, N) times float32's epsilon
+  times the largest value.
+- r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
+  in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
+- r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
+  center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's mean, variance,
+  skewness and kurtosis.
+- Refused by name because the function's words change its derivative and no rule reads them: eigh with `b`, or its vectors
+  with a subset; eigvalsh by value; svd with `hermitian=True` or full bases of a matrix that is not square; vector norms
+  other than the 2-norm; a filter given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
 **T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
 `curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
 theorem with the function's own Jacobian. Also `usermodel/lower.mojo`: a UserObjective over a program that holds a
@@ -318,13 +385,27 @@ through a function node and differentiating the fitted slope against the data, b
 function_value, shape, a Program's output and a later function; an operation that reads values refuses it in words.
 Decided by: `identity.w877.composition-empty-answer` and the member case `w877_function_node_empty_answer`.
 
-**T7. Sparse, text and list arguments.** A node lends dense numeric tensors. Sparse parts (97 array specs in sparse,
-csgraph, utils, graph, datasets, neighbors), TEXT arrays and array lists need a marker each (`{"@input": [i, j, k]}`
-for a list; the three parts of a sparse matrix by name). Decided by: `sparse.linalg.spsolve` as a node, judged by
-hand.
+**T7. Sparse, text and list arguments: done (lane w884, 2026-12-25); written, not compiled, not run.** The markers are in
+`src/autograd/function_args.mojo`: `{"@input": [i, j, k]}` a list; `{"@sparse": "csr", "data": {"@input": i}, "indices":
+{"@input": j}, "indptr": {"@input": k}, "shape": [r, c]}` a sparse matrix by its parts ("csc" the same, "coo" with data,
+row and col; the shape may be an input too); `{"@text": [..]}` a text array; `{"@input": i, "@text": name}` the TEXT
+output `name` of the call that made tensor i; and a list of any of these. Every part reaches the call the way every input
+does (`_function_lend`: a kept field in its own width, or the tensor's words), so a sparse part costs what a dense input
+costs. A sparse ANSWER is four outputs of its node, data, indices, indptr and shape; a list answer one output an item; each
+is numbered so that a saved program names the same part in every run. A node with a sparse or a text argument has no
+derivative rule: a backward that needs one is refused by name. Decided by: `identity.w884.composition-sparse-solve`,
+`-sparse-chain` (a csgraph function fed by a function's sparse answer), `-sparse-copies`, `-sparse-program`,
+`-array-list` and `-text`, and the member cases `w884_*`.
 
-**T8. One array-block builder.** `FnBlock` and single_cell_exec's `_Block` into `src/core/c_array_block.mojo`.
-Decided by: the single-cell member cases unchanged.
+**T8. One array-block builder: done (lane w884, 2026-12-25); written, not compiled, not run.** `src/core/c_array_block.mojo`
+(`CArrayBlock`, `c_sparse_words`). `FnBlock`, single_cell_exec's `_Block` and a third, core/verify_run.mojo's `_CBlock`,
+are deleted. The argument readers: the recipe runner's (`_value_of`) reads through `core/json_schema_value.mojo`, and the
+private copies of its two token readers in eight more files are deleted. Not folded, each for its reason: the Mojo adapter's two
+(`src/mojo_api/functions.mojo` `_ArrayWords`, `capi_pack.mojo` `CArrays`: an adapter is over the C library and imports no
+core module of it), `core/member_array_block.mojo` and capi `_CallArrays` (they READ a caller's block),
+`training/module_live_params.mojo` and the optimizer's all-reduce words (kept lists refilled in place at every step), and
+the native checks' own fixtures (`parity_c_common.mojo` `Block`: it owns the bytes of a member call). Decided by: the
+single-cell member cases unchanged.
 
 **T9. Views in place of address words.** The node passes addresses to the C entry and takes tape storage from an
 address (10 address words, `w878/costs.tsv`). Removing them needs `Exec.upload` / `download` and the C array block to take
