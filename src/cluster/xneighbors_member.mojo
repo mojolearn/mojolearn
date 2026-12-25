@@ -2030,6 +2030,7 @@ def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) 
         inner.param_count = 1
         _ = member_call(_near_ref(), MEMBER_OP_FIT, inner)
         _ = len(leaf)
+        _ = len(words)  # `inner` was made over its address (the pointer lint names the owner past `inner`'s last use)
     except error:
         _near_free(inner.state)
         raise error^

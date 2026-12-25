@@ -595,6 +595,7 @@ def _nmf_fixed_h(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
         take.x = MemberMatrix(a[3], k, d, MEMBER_F32)
         take.flags = MEMBER_IMPORT_DONE
         _ = member_call(plan.member, MEMBER_OP_IMPORT, take)
+        _ = len(scalars)  # `take` was made over its address (the pointer lint names the owner past `take`'s last use)
         var solve = member_call_of(plan, state.state)
         solve.x = _x(a, q)
         solve.dst = MemberMatrix(Int(w.unsafe_ptr()), n, k, MEMBER_F32)

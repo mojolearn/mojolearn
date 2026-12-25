@@ -309,42 +309,42 @@ def _is_minkowski(metric: String) -> Bool:
 def _params_read(owner: String, cover: Bool, metric: String, given: SchemaValue) -> _Params:
     """The dict `given` for `metric`. None is the empty dict: it refuses a metric that cannot do without its matrix."""
     var minkowski = _is_minkowski(metric)
-    var read = _Params()
+    var got = _Params()
     if given.kind == _TREE:
-        read.refusal = _tree(given, read.entries)
+        got.refusal = _tree(given, got.entries)
     elif given.kind == SCHEMA_VALUE_DICT:
-        read.refusal = _dotted(given, read.entries)
-    for k in range(len(read.entries) if read.refusal.byte_length() == 0 else 0):  # small-loop(the keys: a handful)
-        var name = read.entries[k].name.copy()
+        got.refusal = _dotted(given, got.entries)
+    for k in range(len(got.entries) if got.refusal.byte_length() == 0 else 0):  # small-loop(the keys: a handful)
+        var name = got.entries[k].name.copy()
         if minkowski and name == "p":
-            if read.entries[k].rank != 0:
-                read.refusal = String("TypeError: metric_params['p'] takes one number")
+            if got.entries[k].rank != 0:
+                got.refusal = String("TypeError: metric_params['p'] takes one number")
                 break
-            read.p = read.entries[k].values[0]
-            read.p_given = True
-            read.refusal = _p_refused(owner, cover, read.p, String("metric_params['p']"))
+            got.p = got.entries[k].values[0]
+            got.p_given = True
+            got.refusal = _p_refused(owner, cover, got.p, String("metric_params['p']"))
         elif minkowski and name == "w":
-            read.refusal = _vector_refused(read.entries[k])
-            read.form = MSPACE_FORM_W
-            read.kept = k
+            got.refusal = _vector_refused(got.entries[k])
+            got.form = MSPACE_FORM_W
+            got.kept = k
         elif metric == "seuclidean" and name == "V":
-            read.refusal = _vector_refused(read.entries[k])
-            read.form = MSPACE_FORM_V
-            read.kept = k
+            got.refusal = _vector_refused(got.entries[k])
+            got.form = MSPACE_FORM_V
+            got.kept = k
         elif metric == "mahalanobis" and (name == "V" or name == "VI"):
-            if name == "V" and read.form == MSPACE_FORM_VI:
+            if name == "V" and got.form == MSPACE_FORM_VI:
                 continue  # VI is given: V is not referenced
-            read.refusal = _matrix_refused(read.entries[k])
-            read.form = MSPACE_FORM_VI if name == "VI" else MSPACE_FORM_COV
-            read.kept = k
+            got.refusal = _matrix_refused(got.entries[k])
+            got.form = MSPACE_FORM_VI if name == "VI" else MSPACE_FORM_COV
+            got.kept = k
         else:
-            read.refusal = ("TypeError: metric " + schema_repr_text(metric) + " got an unexpected keyword argument "
+            got.refusal = ("TypeError: metric " + schema_repr_text(metric) + " got an unexpected keyword argument "
                 + schema_repr_text(name) + " in metric_params")
-        if read.refusal.byte_length() > 0:
+        if got.refusal.byte_length() > 0:
             break
-    if read.refusal.byte_length() == 0 and read.kept < 0:
-        read.refusal = _missing(metric)
-    return read^
+    if got.refusal.byte_length() == 0 and got.kept < 0:
+        got.refusal = _missing(metric)
+    return got^
 
 
 def metric_params_words(owner: String, cover: Bool, metric: String, given: SchemaValue, mut words: List[Float64],
@@ -353,12 +353,12 @@ def metric_params_words(owner: String, cover: Bool, metric: String, given: Schem
     radius_neighbors_graph, x_neighbors/graph_fn_entry.mojo): the classes' reading, their p word and their tail. Raises
     the classes' refusals. `own_p` False: the member's words hold no p of its own, the tail's is the only one
     (KernelDensity, dbscan/density_schema.mojo). Once per call."""
-    var read = _params_read(owner, cover, metric, given)
-    if read.refusal.byte_length() > 0:
-        raise Error(read.refusal)
-    if read.p_given and own_p:
-        schema_word_put(words, _P_WORD, read.p)
-    read.put_tail(words)
+    var got = _params_read(owner, cover, metric, given)
+    if got.refusal.byte_length() > 0:
+        raise Error(got.refusal)
+    if got.p_given and own_p:
+        schema_word_put(words, _P_WORD, got.p)
+    got.put_tail(words)
 
 
 def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -370,32 +370,32 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         metric = finals[metric_at].text.lower()
     var dbscan = e.name == "DBSCAN"
     var cover = e.name == "RadiusNeighborsClassifier" or e.name == "RadiusNeighborsRegressor"
-    var read = _params_read(e.name, cover, metric, finals[at])
-    if read.refusal.byte_length() == 0 and dbscan and _is_minkowski(metric):
+    var got = _params_read(e.name, cover, metric, finals[at])
+    if got.refusal.byte_length() == 0 and dbscan and _is_minkowski(metric):
         # the schema runs this hook on the default too: DBSCAN's minkowski then takes the estimator's own p
-        var power = read.p
-        if not read.p_given:
+        var power = got.p
+        if not got.p_given:
             var p_at = schema_param_index(e, "p")
             power = schema_number_of(finals[p_at], 2.0) if p_at >= 0 and p_at < len(finals) else 2.0
-            read.refusal = _p_refused(e.name, cover, power, String("p"))
-        if read.refusal.byte_length() == 0:
-            read.refusal = _dbscan_p(e, finals, power, words)
-    if read.refusal.byte_length() > 0:
-        _ = schema_hook_refuse(validate, read.refusal)
+            got.refusal = _p_refused(e.name, cover, power, String("p"))
+        if got.refusal.byte_length() == 0:
+            got.refusal = _dbscan_p(e, finals, power, words)
+    if got.refusal.byte_length() > 0:
+        _ = schema_hook_refuse(validate, got.refusal)
         return
     if e.name == "LocalOutlierFactor":
         # lane w849: its own seven words stand first, so p is word 8 and the tail one word further
         # (cluster/xneighbors_member.mojo THE METRIC'S SEARCH)
-        if read.p_given:
-            schema_word_put(words, MSPACE_TAIL, read.p)
+        if got.p_given:
+            schema_word_put(words, MSPACE_TAIL, got.p)
         var tail = List[Float64]()
-        read.put_tail(tail)
+        got.put_tail(tail)
         for k in range(MSPACE_TAIL, len(tail)):  # small-loop(the metric's own values)
             schema_word_put(words, k + 1, tail[k])
         return
-    if read.p_given and not dbscan:
-        schema_word_put(words, _P_WORD, read.p)
-    read.put_tail(words)
+    if got.p_given and not dbscan:
+        schema_word_put(words, _P_WORD, got.p)
+    got.put_tail(words)
 
 
 def metric_params_packed(space: MetricSpace, p: Float64, minkowski: Bool) -> List[Float64]:
