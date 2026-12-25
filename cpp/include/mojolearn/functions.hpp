@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(128430360895911335LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(73334518761926670LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -26283,8 +26283,8 @@ struct train_test_split_params {
 /// - arrays: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
 /// - stratify: Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True.
 /// Outputs:
-/// - train: Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the arrays' order).
-/// - test: Each array's test rows (fields arrays_test_<i>).
+/// - train: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
+/// - test: Each array's test rows: a list in the arrays' order.
 inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &stratify = Input(), const train_test_split_params &params = train_test_split_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.train_test_split", {{"train", false, false, 0, "", true, false}, {"test", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;

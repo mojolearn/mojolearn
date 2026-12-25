@@ -26514,9 +26514,8 @@ var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test
 //     them: each distinct row is then one class; requires shuffle=True.
 //
 // Outputs:
-//   - train: Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the
-//     arrays' order).
-//   - test: Each array's test rows (fields arrays_test_<i>).
+//   - train: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
+//   - test: Each array's test rows: a list in the arrays' order.
 func ModelSelectionTrainTestSplit(arrays []Array, stratify Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
 	arrays_ = appendList(arrays_, "arrays", arrays, rank1or2)

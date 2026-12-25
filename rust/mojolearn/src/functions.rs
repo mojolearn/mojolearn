@@ -59451,8 +59451,8 @@ pub mod model_selection {
     ///
     /// - `arrays`: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
     /// - `stratify`: Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True.
-    /// - `train`: Each array's training rows, in its own dtype and rank (fields arrays_train_\<i>, in the arrays' order).
-    /// - `test`: Each array's test rows (fields arrays_test_\<i>).
+    /// - `train`: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
+    /// - `test`: Each array's test rows: a list in the arrays' order.
     ///
     pub fn train_test_split<'a>(arrays: impl IntoIterator<Item = ArrayRef<'a>>) -> TrainTestSplit<'a> {
         let mut call = FunctionCall::new();

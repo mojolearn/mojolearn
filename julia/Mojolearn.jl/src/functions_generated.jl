@@ -20867,8 +20867,8 @@ Split arrays into random train and test subsets: one ShuffleSplit draw, or Strat
 
 Returns its output, or a NamedTuple of its outputs by name (train, test).
 
-- returns `train`: Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the arrays' order).
-- returns `test`: Each array's test rows (fields arrays_test_<i>).
+- returns `train`: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
+- returns `test`: Each array's test rows: a list in the arrays' order.
 """
 train_test_split(arrays; test_size = Mojolearn._UNSET, train_size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, shuffle = Mojolearn._UNSET, stratify = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_train_test_split, (arrays = arrays, stratify = stratify), (test_size = test_size, train_size = train_size, random_state = random_state, shuffle = shuffle, device = device), kwargs)
 

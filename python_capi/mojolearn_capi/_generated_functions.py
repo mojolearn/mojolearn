@@ -26110,9 +26110,9 @@ def train_test_split(*arrays, test_size=_FD_F_model_selection_train_test_split[0
     -------
     a list: for each array its train, test, in order
     train : as_item
-        Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the arrays' order).
+        Each array's training rows, in its own dtype and rank: a list in the arrays' order.
     test : as_item
-        Each array's test rows (fields arrays_test_<i>).
+        Each array's test rows: a list in the arrays' order.
     """
     return _function_call(_F_model_selection_train_test_split, (('arrays', arrays), ('stratify', stratify)), (('test_size', test_size, _FD_F_model_selection_train_test_split[0]), ('train_size', train_size, _FD_F_model_selection_train_test_split[1]), ('random_state', random_state, _FD_F_model_selection_train_test_split[2]), ('shuffle', shuffle, _FD_F_model_selection_train_test_split[3]), ('device', device, _FD_F_model_selection_train_test_split[4])))
 
