@@ -1169,7 +1169,7 @@ def test_an_object_and_an_array_in_a_sessions_function_go_in_the_calls_array_blo
     assert "F32" in block[1] and "shape=1x2" in block[1] and "sum=4" in block[1]
 
 
-def test_a_sparse_matrix_of_the_callers_in_a_session_goes_by_its_parts():
+def test_a_sparse_matrix_of_the_callers_in_a_session_goes_as_its_descriptor():
     # lane w897: any object with SciPy's sparse attributes, as a single call takes it
     class Csr:
         format, shape, nnz = "csr", (2, 3), 2
@@ -1178,9 +1178,9 @@ def test_a_sparse_matrix_of_the_callers_in_a_session_goes_by_its_parts():
     with ml.ops.Session() as s:
         s.sparse.linalg.norm(Csr())
         record = last_call()
-    assert ("nodes=L1,D5,t@sparse,tcsr,tdata,A0,tindices,A1,tindptr,A2,tshape,T2,i2,i3"
-            in line(record, "value positional"))
-    assert len([text for text in record.splitlines() if text.startswith("array ")]) == 3
+    assert "nodes=L1,A0" in line(record, "value positional")
+    block = [text for text in record.splitlines() if text.startswith("array ")]
+    assert len(block) == 1 and "sparse" in block[0]
 
 
 def test_a_functions_answer_in_a_session_has_its_references_form():

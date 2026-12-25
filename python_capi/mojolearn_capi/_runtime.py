@@ -3870,21 +3870,11 @@ def _tree_layout(value, key, arrays, digest):
             return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(t._stands_with)))
         elif key in _SESSION_KEYS and t is SessionEstimator:
             return again(j, v._state)  # lane w897: an estimator of the session, the tensor that is its state
-        elif key in _SESSION_KEYS and _library_of(t) is not None:
-            # lane w897: an array of another library, as a single call takes it: the call's array block describes it
+        elif key in _SESSION_KEYS and (_library_of(t) is not None or _sparse_layout(v) is not None):
+            # lane w897: an array of another library, or a sparse matrix, as a single call takes it: the call's array block
+            # describes it (`_function_array`)
             kind, exact = _W["TREE_ARRAY"], len(arrays)
             arrays.append(v)
-        elif key in _SESSION_KEYS and _sparse_layout(v) is not None:
-            # lane w897: a sparse matrix of the caller's by its parts, the core's form of one (SparseTensor)
-            v = _sparse_native(v)
-            parts = {"@sparse": v.format, "data": v.data}
-            if v.format == "coo":
-                coords = getattr(v, "coords", None)
-                parts["row"], parts["col"] = (v.row, v.col) if coords is None else coords
-            else:
-                parts["indices"], parts["indptr"] = v.indices, v.indptr
-            parts["shape"] = tuple(int(n) for n in v.shape)
-            return again(j, parts)
         else:
             raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))
