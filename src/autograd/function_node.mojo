@@ -20,7 +20,9 @@ a saved program carry a function node with no new record field; the float argume
 The key is FNV-1a over every word after the first three (autograd/nn_cbw.mojo's form). The arguments are ONE JSON
 object, argument name -> value: None, a bool, a number, a string, a list of numbers or of strings, or the marker
 {"@input": i}, which names tensor i of the node's inputs for an array argument (the marker form of the single-cell
-workflow's {"@object": i}). A number is kept as its JSON text, so a float64 argument round-trips exactly.
+workflow's {"@object": i}), or {"@make": "<Class>", ...}: an object of the library made once from the other members
+(curve_fit's `f`: {"@make": "UserObjective", "program": "<the saved model's path>"}), kept for the session's life and
+handed to each call as its handle. A number is kept as its JSON text, so a float64 argument round-trips exactly.
 OPS_FUNCTION_OUTPUT [k] over a function node answers visible output k of the same call (no second run).
 
 ONE HANDLE, TWO STORES. An output is a tensor of the session (the handle every operation takes) AND, beside it, the
@@ -43,10 +45,11 @@ State: per session (`FnNodes`, a field of OpsSession), touched only by function 
 one call; the function's own work is parallel inside."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_OBJECT, JSON_NUMBER, json_parse, json_kind, json_count, json_member, json_number_int,
+    JsonDoc, JSON_OBJECT, JSON_NUMBER, JSON_STRING, json_parse, json_kind, json_count, json_member, json_number_int,
+    json_string,
 )
 from core.json_schema_value import json_schema_value
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
@@ -59,7 +62,7 @@ from core.member_dtypes import (
 # (a field's own extents are core/fn_entry_kit.mojo `fn_field_dims`, imported by the session beside this module)
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
-    verify_c_result_free,
+    verify_c_result_free, verify_c_new, verify_c_free,
 )
 from autograd.nn_cbw import _fnv
 
@@ -77,6 +80,7 @@ comptime _DEVICE_GPU_BIT = 1
 #: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
 comptime _PRESENT_FIELD = "@present"
 comptime _INPUT_MARK = "@input"
+comptime _MAKE_MARK = "@make"
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -193,8 +197,13 @@ struct FnPlan(Copyable, Movable):
     #: the custom operations bound for this node's gradient, by the signature of the shapes they were bound with
     var bound_sigs: List[Int]
     var bound_ops: List[Int]
+    #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
+    var made_states: List[Int]
+    var made_families: List[Int]
 
     def __init__(out self):
+        self.made_states = List[Int]()
+        self.made_families = List[Int]()
         self.words = 0
         self.key = 0
         self.name = String("")
@@ -256,15 +265,41 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
         raise Error("TypeError: Session.function: arguments must be a mapping of the function's argument names to "
             + "their values")
     var top = -1
-    for i in range(json_count(doc, root)):  # small-loop(the function's arguments)
-        var key = doc.names[root][i].copy()
-        var node = doc.kids[root][i]
-        if json_kind(doc, node) == JSON_OBJECT:
+    try:
+        for i in range(json_count(doc, root)):  # small-loop(the function's arguments)
+            var key = doc.names[root][i].copy()
+            var node = doc.kids[root][i]
+            if json_kind(doc, node) != JSON_OBJECT:
+                plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
+                plan.keys.append(key^)
+                continue
+            var made = json_member(doc, node, _MAKE_MARK)
+            if made >= 0 and json_kind(doc, made) == JSON_STRING:
+                # {"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through the library's
+                # own construction (mojolearn_estimator_new_named), kept for the session's life and handed to every
+                # call of the node as its handle (curve_fit's UserObjective over a saved program's path)
+                var keys = List[String]()
+                var values = List[SchemaValue]()
+                for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
+                    if doc.names[node][j] == _MAKE_MARK:
+                        continue
+                    var name = doc.names[node][j].copy()
+                    values.append(json_schema_value(doc, doc.kids[node][j], String("Session.function"), name))
+                    keys.append(name^)
+                var family = 0
+                var state = verify_c_new(json_string(doc, made), keys, values, family)
+                plan.made_families.append(family)
+                plan.made_states.append(state)
+                var handles = List[Int64]()
+                handles.append(Int64(state))
+                plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+                plan.keys.append(key^)
+                continue
             var mark = json_member(doc, node, _INPUT_MARK)
             if mark < 0 or json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER:
                 raise Error("TypeError: Session.function: " + plan.name + ": argument '" + key + "' is a mapping; an "
-                    + "argument is None, a bool, a number, a string, a list of numbers or of strings, or {\"@input\": i} "
-                    + "naming input i")
+                    + "argument is None, a bool, a number, a string, a list of numbers or of strings, {\"@input\": i} "
+                    + "naming input i, or {\"@make\": \"<Class>\", ...} an object made from its arguments")
             var which = json_number_int(doc, mark)
             if which < 0:
                 raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
@@ -273,18 +308,31 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             plan.array_inputs.append(which)
             if which > top:
                 top = which
-        else:
-            plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
-            plan.keys.append(key^)
+    except error:
+        fn_plan_release(plan)
+        raise error^
     plan.n_inputs = top + 1
     var named = List[Bool](length=max(plan.n_inputs, 1), fill=False)
     for i in range(len(plan.array_inputs)):  # small-loop(the array arguments)
         named[plan.array_inputs[i]] = True
     for i in range(plan.n_inputs):  # small-loop(the node's inputs)
         if not named[i]:
+            fn_plan_release(plan)
             raise Error("ValueError: Session.function: " + plan.name + ": no argument names input " + String(i)
                 + " ({\"@input\": " + String(i) + "})")
     return plan^
+
+
+def fn_plan_release(mut plan: FnPlan):
+    """The objects a plan made for its arguments ({"@make": ...}) freed, each once (the session's close, or a plan
+    refused while it was built). Never raises."""
+    for j in range(len(plan.made_states)):  # small-loop(the objects one node made: none or one)
+        try:
+            verify_c_free(plan.made_families[j], plan.made_states[j])
+        except:
+            pass
+    plan.made_states.clear()
+    plan.made_families.clear()
 
 
 struct FnBlock(Movable):
@@ -463,6 +511,8 @@ struct FnNodes(Movable):
         for k in range(len(self.records)):  # small-loop(the session's function nodes, once at close)
             if not self.records[k].dead:
                 self._release(k)
+        for k in range(len(self.plans)):  # small-loop(the session's function node plans, once at close)
+            fn_plan_release(self.plans[k])
         self.records.clear()
         self.attached.clear()
         self.plans.clear()

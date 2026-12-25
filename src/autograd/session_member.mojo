@@ -89,6 +89,11 @@ from autograd.ops_api import (
     OpsSession, ops_session_open, ops_session_close, ops_session, OPS_HOST, OPS_DEVICE,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape, shape_text
+# lane w877: a public function as a node of the session (Session.function, function_value, function_report)
+from autograd.function_node import (
+    fn_node_words, OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST,
+)
+from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_entries import (
     program_execute_prepare, program_execute_run, program_fit_parameters, program_fit_native, program_fit_extras,
@@ -1370,6 +1375,85 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # (op, *inputs): `inputs` a tensor list (C52)
         sink.put_ids("outputs", s[].cbw_call(a.integer(0, "op", 1), a.ints(1, "input", 1)))
         return
+    # lane w877 begin: a public function as a node (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
+    # After every other method's test: no existing method pays a compare for these three.
+    if query == _SOP_FUNCTION:
+        # (function, arguments=None, *inputs): the function's path, its arguments as ONE mapping (made its JSON text by
+        # the core's writer: the schema's "json_text") in which {"@input": i} names tensor i of `inputs`, and the
+        # tensors. One OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one
+        # OPS_FUNCTION_OUTPUT per further output that is an array of numbers in this call
+        if not a.is_text(0):
+            raise Error("TypeError: Session.function: function must be a str, the function's path (for example "
+                        + "'signal.sosfilt')")
+        if not a.nil(1) and not a.is_text(1):
+            raise Error("TypeError: Session.function: arguments must be a mapping of the function's argument names to "
+                        + "their values, or None")
+        slot[].hs.clear()
+        slot[].ints.clear()
+        slot[].fs.clear()
+        if not a.nil(2):
+            var inputs = a.ints(2, "input", 1)
+            for k in range(len(inputs)):  # small-loop(the call's input tensors)
+                slot[].hs.append(inputs[k])
+        var words = fn_node_words(a.text(0), String("{}") if a.nil(1) else a.text(1))
+        var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
+        sink.put_ids("outputs", s[].function_outputs(first))
+        return
+    if query == _SOP_FUNCTION_VALUE:
+        # (h): the words of a function node's output in the function's own width (float64, int64, complex128, ...), the
+        # field the session keeps beside the tensor; any other tensor's float32 words, as numpy(h)
+        var held = False
+        var field = s[].function_value(session_h(a, 0), held)
+        if held:
+            sink.put_field(field^)
+        else:
+            _download_into(s[], session_h(a, 0), False, sink)
+        return
+    if query == _SOP_FUNCTION_REPORT:
+        # (): what each function node of the current graph did, as JSON: where it ran, how each input reached it, how
+        # each output became a tensor, and the transfers, counted where the bytes moved
+        var doc = JsonDoc()
+        var rows = json_add_array(doc)
+        for j in range(len(s[].fnn.records)):  # driver-loop: over the graph's function nodes
+            if s[].fnn.records[j].dead:
+                continue
+            var row = json_add_object(doc)
+            json_put(doc, row, "function", json_add_string(doc, s[].fnn.records[j].name))
+            var ran = String("gpu") if s[].fnn.records[j].ran_gpu else String("cpu")
+            json_put(doc, row, "ran", json_add_string(doc, ran))
+            json_put(doc, row, "why", json_add_string(doc, s[].fnn.records[j].why))
+            var ins = json_add_array(doc)
+            for k in range(len(s[].fnn.records[j].in_names)):  # small-loop(one node's array arguments)
+                var one = json_add_object(doc)
+                var kind = s[].fnn.records[j].in_kinds[k]
+                json_put(doc, one, "name", json_add_string(doc, s[].fnn.records[j].in_names[k]))
+                json_put(doc, one, "from", json_add_string(doc, String("field") if kind == FN_IN_FIELD else (
+                    String("tensor") if kind == FN_IN_TENSOR else String("download"))))
+                json_push(doc, ins, one)
+            json_put(doc, row, "inputs", ins)
+            var outs = json_add_array(doc)
+            for k in range(len(s[].fnn.records[j].out_names)):  # small-loop(one node's visible outputs)
+                var one = json_add_object(doc)
+                var kind = s[].fnn.records[j].out_kinds[k]
+                json_put(doc, one, "name", json_add_string(doc, s[].fnn.records[j].out_names[k]))
+                json_put(doc, one, "as", json_add_string(doc, String("alias") if kind == FN_OUT_ALIAS else (
+                    String("upload") if kind == FN_OUT_UPLOAD else (
+                        String("cast") if kind == FN_OUT_CAST else String("none")))))
+                json_put(doc, one, "dtype", json_add_int(doc, s[].fnn.records[j].out_dtypes[k]))
+                json_put(doc, one, "text", json_add_string(doc, s[].fnn.records[j].out_texts[k]))
+                json_push(doc, outs, one)
+            json_put(doc, row, "outputs", outs)
+            json_put(doc, row, "copies", json_add_int(doc, s[].fnn.records[j].copies))
+            json_put(doc, row, "uploads", json_add_int(doc, s[].fnn.records[j].uploads))
+            json_put(doc, row, "downloads", json_add_int(doc, s[].fnn.records[j].downloads))
+            var notices = json_add_array(doc)
+            for k in range(len(s[].fnn.records[j].notices)):  # small-loop(one call's warnings)
+                json_push(doc, notices, json_add_string(doc, s[].fnn.records[j].notices[k]))
+            json_put(doc, row, "notices", notices)
+            json_push(doc, rows, row)
+        sink.put_text("report", _json_text(doc, rows))
+        return
+    # lane w877 end
     raise Error("NotImplementedError: mojolearn core: Session method number " + String(query)
         + " is not offered through the C functions; call one of the Session methods the library's manifest lists")
 

@@ -6411,6 +6411,39 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._retire(slot0)
         return wrapped
 
+    def function_outputs(mut self, first: Int) raises -> List[Int]:
+        """Session.function's answer: the tensors of the call that made `first`, one per visible output that is an
+        array of numbers in this call, in the function's order (`first` in its place; the others one
+        OPS_FUNCTION_OUTPUT each, logged like every operation, so a capture holds the ones a program's outputs use)."""
+        var outs = List[Int]()
+        var slot = self._slot(first)
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri < 0:
+            outs.append(first)
+            return outs^
+        var primary = self.fnn.output_of(slot)
+        var n = len(self.fnn.records[ri].outs)
+        var one = List[Int]()
+        var which = List[Int]()
+        var no_fs = List[Float32]()
+        for k in range(n):  # small-loop(the function's visible outputs)
+            if k == primary:
+                outs.append(first)
+                continue
+            var o = self.fnn.records[ri].outs[k]
+            if o.result == 0:
+                continue
+            var dtype = result_at(o.result)[].arrays[o.field].dtype
+            var count = result_at(o.result)[].arrays[o.field].count()
+            if fn_tensor_form(dtype) == FN_T_NONE or count < 1:
+                continue
+            one.clear()
+            one.append(first)
+            which.clear()
+            which.append(k)
+            outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
+        return outs^
+
     def function_value(self, h: Int, mut found: Bool) raises -> ResultArray:
         """A copy of the field kept beside tensor `h` (a function node's output in the function's own width: float64,
         int64, complex128, ...), named "array"; `found` False for a tensor no function node made (the caller reads

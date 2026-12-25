@@ -207,6 +207,13 @@ comptime _SOP_CUSTOM = 1261
 # Session method: the wrapper in bindings/mojolearn/_gradcheck.py is its one caller
 comptime _SOP_GRADCHECK = 1262
 # p090n-gradcheck end
+# lane w877 begin: a public function as a node of the session (autograd/function_node.mojo): Session.function,
+# Session.function_value and Session.function_report. Not 1000 + a session code: the method packs the node's words
+# itself (autograd/session_member.mojo), so no eager frontend claims them
+comptime _SOP_FUNCTION = 1263
+comptime _SOP_FUNCTION_VALUE = 1264
+comptime _SOP_FUNCTION_REPORT = 1265
+# lane w877 end
 # lane batch-source: Session.load_training (autograd/program_training_checkpoint.mojo), its own range
 comptime _SOP_LOAD_TRAINING = 1270
 # session-ops-resize begin: interpolate, pixel_shuffle, pixel_unshuffle (1000 + session codes 150..152); pad with
