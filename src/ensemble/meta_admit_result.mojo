@@ -86,7 +86,7 @@ construction and a block copy (the member's IMPORT copies over its own row tasks
 from std.memory import bitcast
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_FREE, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
+    MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_F64, MEMBER_I64,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32, MEMBER_I32,
     MEMBER_BOOL,  # lane w550-a2a: RFECV's split<i>_support
@@ -110,7 +110,8 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL  # lane w62-nested-export: `_unit_shape`
-from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
+from core.member_state_table import MemberStatePtr, member_state_mint
+from core.member_state_drop import member_state_free_made, member_state_mint_or_free, member_state_unmade  # lane w904
 from core.result_store import ResultArray
 from ensemble.ensemble_member import (
     MetaStateView, meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
@@ -162,15 +163,7 @@ def meta_named_state(index: Int, keys: List[String], values: List[SchemaValue]) 
     var made = member_host_named_state(index, keys, values) if meta else member_host_new_named(index, keys, values)
     var kept = MemberSchemaRecord()
     swap(kept, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, kept^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        raise error^
+    return member_state_mint_or_free(made.plan, made.state, kept^)
 
 
 # lane w80-shapes (2026-12-14): `meta_fitted_clone`, the form with no fitted shape, is deleted: its two last callers
@@ -255,11 +248,7 @@ def meta_fitted_clone_shaped(index: Int, keys: List[String], values: List[Schema
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
+        member_state_unmade(made.plan, made.state)
         raise error^
     return handle
 
@@ -346,20 +335,12 @@ def _handles_result(var name: String, handles: List[Int], families: List[Int]) -
     return out^
 
 
-def _release_all(handles: List[Int], families: List[Int]):
-    """A read that refuses after some clones were minted frees them (nothing is handed out half): each one's member
-    FREE, then its state-table entry released (core/member_state_table.mojo `member_state_release`, as the C free)."""
+def _release_all(handles: List[Int]):
+    """A read that refuses after some clones were minted frees them (nothing is handed out half), each whole
+    (core/member_state_drop.mojo `member_state_free_made`; lane w904: a clone of a nested meta-estimator left its plan
+    store entry behind, once a read and, through ensemble/meta_names_run.mojo, once a get_feature_names_out call)."""
     for i in range(len(handles)):  # small-loop(the clones minted so far)
-        if handles[i] == 0:
-            continue
-        try:
-            var entry = member_state_find(handles[i])
-            var free = MemberCall(entry[].plan.route, entry[].state)
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-            member_state_release(handles[i])
-        except:
-            pass
-    _ = len(families)
+        member_state_free_made(handles[i])
 
 
 # ------------------------------------------------------------ labels of a clone
@@ -518,11 +499,7 @@ def _ovr_label_binarizer(record: MemberSchemaRecord, view: MetaStateView, mut fa
         swap(kept, made.record)
         handle = member_state_mint(made.plan.copy(), made.state, kept^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
+        member_state_unmade(made.plan, made.state)
         raise error^
     return handle
 
@@ -708,7 +685,7 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                 u += 1
             return _handles_result(name.copy(), handles, families)
     except error:
-        _release_all(handles, families)
+        _release_all(handles)
         raise error^
     raise Error("AttributeError: '" + record.name + "' object has no attribute '" + name + "'")
 
@@ -828,11 +805,7 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
             handles.append(member_state_mint(made.plan.copy(), made.state, kept^))
             families.append(family)
         except error:
-            var free = MemberCall(made.plan.route, made.state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # best effort: the first refusal is raised (the caller releases the trees minted before)
+            member_state_unmade(made.plan, made.state)  # (the caller releases the trees minted before)
             raise error^
     _ = scalars.rows  # the forest's views are read above (its words are the forest state's own)
 
@@ -1105,16 +1078,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
         var family = made.plan.family
         var kept = MemberSchemaRecord()
         swap(kept, made.record)
-        var handle = 0
-        try:
-            handle = member_state_mint(made.plan.copy(), made.state, kept^)
-        except error:
-            var free = MemberCall(made.plan.route, made.state)
-            try:
-                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # best effort: the first refusal is raised
-            raise error^
+        var handle = member_state_mint_or_free(made.plan, made.state, kept^)
         var one: List[Int] = [handle]
         var fam: List[Int] = [family]
         return _handles_result(String("initial_imputer_"), one, fam)
@@ -1153,7 +1117,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
             for q in range(len(steps.neighbors[s])):  # small-loop(one step's neighbour features)
                 neighbors.append(steps.neighbors[s][q])
     except error:
-        _release_all(handles, families)
+        _release_all(handles)
         raise error^
     var out = _handles_result(String("imputation_sequence_"), handles, families)
     out.append(_i64_field(String("feat_idx"), feats))
