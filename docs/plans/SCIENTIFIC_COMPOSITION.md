@@ -13,6 +13,19 @@ intermediate is reused without a copy between the nodes that can share it, the b
 every language reaches it through the same generated C interface, and it is saved from one language and run from
 another.
 
+## The seven requirements
+
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 ## (a) The capability matrix
 
 One row per module, in `~/mojolearn-evidence/w877/matrix.tsv`, with the commands that produced each number.

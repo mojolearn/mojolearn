@@ -671,6 +671,17 @@ them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-
 
 ## E0. Scientific computations compose, with each other and with neural networks (Andrew, 2026-12-25: "lets do it in this release just do everything now"; "we should refactor to put things into the composition format so we do not have code bloat")
 
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 In 0.9.2, not after it. One composition format; the ordinary scientific functions take part in it through the
 bodies they already have, never through a second implementation. Design and matrix:
 `docs/plans/SCIENTIFIC_COMPOSITION.md` (lane w877 writes it and keeps it current).

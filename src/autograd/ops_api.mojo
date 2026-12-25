@@ -6584,7 +6584,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if len(self.fnn.refusals[which].flag) == 0:
                 var name = self.fnn.refusals[which].name.copy()
                 raise Error(fn_refusal_text(name) + fn_rule_words(name))
-            var h = self._add(self.fnn.refusals[which].flag[0], 0, False, 0)
+            var flag: Tensor = self.fnn.refusals[which].flag[0]  # a copy first: _add takes self mutably
+            var h = self._add(flag, 0, False, 0)
             var value = self.scalar(h)
             self._retire(self._slot(h))
             if value != Float32(0):
