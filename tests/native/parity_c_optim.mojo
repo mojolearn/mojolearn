@@ -478,7 +478,7 @@ def check_training_groups() raises:
     a_only.add(_zeros(4), ints1(4))
     # 193: [{params: [a]}, {params: [a, b]}]: a in two groups (the same array: one address)
     refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), group_params(2)), ab, True),
-                 "is also in param_groups[0]", "SGD a parameter in two groups")
+                 "some parameters appear in more than one parameter group", "SGD a parameter in two groups")  # torch's
     refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), group_params(0)), a_only, False),
                  "param_groups[1] has no parameters", "SGD an empty group")
     refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), kw_float("lr", 0.1)), a_only, False),
@@ -651,12 +651,18 @@ def check_sequential_groups() raises:
         else:
             bad.put_float(keys[k], 1.0)
         refused_with(_compile_groups_refusal(String("adamw"), _one(bad)), "'" + keys[k] + "'", "group key " + keys[k])
-    var rates: List[Float64] = [-1.0, 1e-100, 1e100]
-    for k in range(3):  # small-loop(3 rates)
+    # torch refuses a negative rate only; 0 (and 1e-100, 0 in float32) trains (c171ee3a84), 1e100 is no float32 rate
+    var rates: List[Float64] = [-1.0, 1e100]
+    for k in range(2):  # small-loop(2 rates)
         var lr = _layers_group(ints1(0))
         lr.put_float("lr", rates[k])
-        refused_with(_compile_groups_refusal(String("adamw"), _one(lr)), "lr must be positive",
+        refused_with(_compile_groups_refusal(String("adamw"), _one(lr)), "lr must be 0 or more and finite in float32",
                      "group lr " + String(rates[k]))
+    var served: List[Float64] = [0.0, 1e-100]
+    for k in range(2):  # small-loop(2 rates)
+        var lr = _layers_group(ints1(0))
+        lr.put_float("lr", served[k])
+        accepted(_compile_groups_refusal(String("adamw"), _one(lr)), "group lr " + String(served[k]))
     var sg = _layers_group(ints1(0))
     sg.put_float("momentum", 0.9)
     refused_with(_compile_groups_refusal(String("sgd"), _one(sg)), "configure with optim.SGD(momentum=...)",
@@ -1073,7 +1079,15 @@ def check_refusals() raises:
             pb_free(hd)
     refused_with(_made_refusal(String("Adam"), Kw(), _arr(List[Float32]())), "REFUSED and not skipped",
                  "an empty tensor")
-    refused_with(_made_refusal(String("Adam"), Kw(), OptArrays()), "is empty", "an empty registry")
+    # an optimizer made without parameters is the form Sequential.configure takes (lane w650); its first step refuses
+    var none = OptArrays()
+    var bare = opt_new(String("Adam"), Kw())
+    try:
+        accepted(opt_bind_refusal(bare, none, List[Int]()), "Adam() without parameters")
+        var gb: List[List[Float32]] = [_zeros(4)]
+        refused_with(opt_step_refusal(bare, none, gb, -1.0), "is empty", "a step over an empty registry")
+    finally:
+        pb_free(bare)
     var h = opt_new(String("Adam"), Kw())
     try:
         var arrays = _arr(_zeros(4))
@@ -1135,7 +1149,8 @@ def check_refusals() raises:
     b5.f32(logits, ints2(3, 4))
     var bad: List[Int] = [0, 9, 1]
     b5.i64(bad, ints1(3))
-    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b5), "REFUSED", "a target outside [0, 4)")
+    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b5), "neither a class index in [0, 4)",
+                 "a target outside [0, 4)")  # (c0f90bfaa9: the Session's body and words)
     var nan_logits = logits.copy()
     # lane w690: lane w601a passes a non-finite logit through, as torch's F.cross_entropy (docs/MIGRATION_0.9.2.md
     # "NaN or infinite logits refused" -> "a NaN logit gives a NaN loss"): the mean over the kept rows is NaN. The NaN
