@@ -5870,6 +5870,17 @@ def member_host_projects_sparse(plan: MemberPlan, record: MemberSchemaRecord, op
     return True
 
 
+def member_host_order_f(record: MemberSchemaRecord) -> Bool:
+    """PolynomialFeatures(order='F') and SplineTransformer(order='F'): their matrix answer is laid out column by column
+    where the caller's arrays have either order (capi MOJOLEARN_CALL_DST_ORDER). Asked with that flag only."""
+    if record.name != "PolynomialFeatures" and record.name != "SplineTransformer":
+        return False
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "order":
+            return record.values[k].kind == SCHEMA_VALUE_TEXT and record.values[k].text == "F"
+    return False
+
+
 def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                   second: MemberMatrix, mut result: List[ResultArray]) raises:
     """THE CSR ANSWER OF A TRANSFORM WHOSE MEMBER WRITES DENSE ROWS (`member_host_csr_asked`,

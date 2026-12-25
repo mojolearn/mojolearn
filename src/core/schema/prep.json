@@ -238,7 +238,8 @@
           "enum_text": "mojolearn: PolynomialFeatures order must be 'C' or 'F'",
           "kind_texts": ["mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "", "mojolearn: PolynomialFeatures order must be 'C' or 'F'"],
           "stage": "fit_xy", "value": "str",
-          "doc": "Memory order of the output array; ``'F'`` returns the same values column-major."
+          "note": "no pack word: the form says the order (core/member_host_door.mojo `member_host_order_f`, capi MOJOLEARN_CALL_DST_ORDER); before lane w845 it was read by nothing",
+          "doc": "Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order."
         },
         {
           "name": "degree", "type": "union", "default": 2, "pack": {"words": 1},
@@ -694,7 +695,8 @@
           "enum_text": "mojolearn: invalid order {repr}",
           "kind_texts": ["mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "", "mojolearn: invalid order {repr}"],
           "stage": "fit", "value": "str",
-          "doc": "Memory order of the output array."
+          "note": "word 11 is read by nothing; the form says the order (core/member_host_door.mojo `member_host_order_f`, capi MOJOLEARN_CALL_DST_ORDER)",
+          "doc": "Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order."
         },
         {
           "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
