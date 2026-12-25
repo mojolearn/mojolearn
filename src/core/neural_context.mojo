@@ -85,6 +85,8 @@ from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, device_plan_current
 from core.device_work_lock import device_work_words, device_work_held_device_at
+from core.session_context import sequence_ctx  # lane w891: the root context of a family on the session's queue
+from core.session_queue import on_session_queue
 from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock, SharedSlot
 
 #: Layout version of `_NeuralContext` (core/shared_slot.mojo rule): bump on
@@ -217,7 +219,7 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
         var held = _held_device(slot)
         if held != root:
             return _keyed_ctx(slot, held, root)
-    return _slot_ctx(slot, root)
+    return _slot_ctx[on_session_queue(name)](slot, root)
 
 
 def device_slot_ctx[name: StaticString](device: Int) raises -> DeviceContext:
@@ -225,7 +227,7 @@ def device_slot_ctx[name: StaticString](device: Int) raises -> DeviceContext:
     caller that already knows the held record's device is `device` (core/driver_device_ctx.mojo `driver_keyed_ctx`).
     Called once per rank per driver call, never per step."""
     comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
-    return _slot_ctx(SLOT.get_or_create_ptr(), device)
+    return _slot_ctx[on_session_queue(name)](SLOT.get_or_create_ptr(), device)
 
 
 def keyed_device_ctx[name: StaticString](held: Int, device: Int) raises -> DeviceContext:
@@ -294,9 +296,10 @@ def _keyed_ctx(slot: _SlotPtr, held: Int, device: Int) raises -> DeviceContext:
         raise error^
 
 
-def _slot_ctx(slot: _SlotPtr, root: Int) raises -> DeviceContext:
+def _slot_ctx[SESSION_QUEUE: Bool](slot: _SlotPtr, root: Int) raises -> DeviceContext:
     """The slot's own context of device `root` (its root context for a root of 0 or none): the old `process_ctx`
-    body, unchanged."""
+    body, unchanged but for the first creation of a root context whose slot is on the session's queue (SESSION_QUEUE,
+    core/session_queue.mojo), which is the session's context (lane w891)."""
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
     if root > 0:
         # a published device context: one acquire load, no lock (_DEVICE_AT note); two length compares say
@@ -349,6 +352,8 @@ def _slot_ctx(slot: _SlotPtr, root: Int) raises -> DeviceContext:
             # that loads a GPU binding and a host binding never shares one.
             comptime if HOST_COLUMN:
                 slot[].ctx = DeviceContext(api="cpu")
+            elif SESSION_QUEUE:
+                slot[].ctx = sequence_ctx()
             else:
                 slot[].ctx = DeviceContext()
             Atomic.store[ordering=Ordering.RELEASE](published, Int64(1))

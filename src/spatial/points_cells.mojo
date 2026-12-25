@@ -25,14 +25,15 @@ THE PLAN, int32 words the caller makes once: the broadcast shape (rank words; th
 FORM 0 and the box's own number of them for the others, where its highs begin), then the step of x along each axis and
 the step of y (0 where an array has one value for the whole axis). No state."""
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import (
     D64_NAN, D64_ZERO, dabs, dadd, dcanon, ddiv, dgt, disnan, dlt, dmax, dmul, dpow, dsqrt, dsub,
 )
+from core.device_lent import answer_land, answer_words, lent_words
 from core.host_column import host_items
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
+from core.session_queue import DISTANCE_CTX_SLOT  # (one device context a family and mode)
 from core.special_elem_d64 import sx_sincos
 from core.transfer import transfer_download_list, transfer_upload_list
 
@@ -44,8 +45,6 @@ comptime POINTS_SUM = 1
 comptime POINTS_SQUARES = 2
 comptime POINTS_POWERS = 3
 comptime _TPB = 256
-#: the distance table's own context (spatial/distance_fn_entry.mojo: one device context a family and mode)
-comptime _CTX_NAME = "MojolearnDistanceContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDistanceContextFastV1"
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _HostU64 = MutPointer[UInt64, MutUntrackedOrigin]
@@ -113,31 +112,31 @@ def points_kernel[FORM: Int, MODE: Int](
         dst[i] = points_item[FORM, MODE](i, Int(rank), Int(d), p, inverse, root != 0, plan, xs, ys)
 
 
-def _words_up(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    """A device copy of the `count` float64 words at `address`."""
-    var buf = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
-    if count > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=_U64P(unsafe_from_address=address))
-    return buf^
+#: which of a run's words are device memory (lane w891; core/device_lent.mojo): the first array, the second, the answer
+comptime POINTS_X_LENT = 1
+comptime POINTS_Y_LENT = 2
+comptime POINTS_ANSWER_STAYS = 4
 
 
 def _points_run[FORM: Int, MODE: Int](
     count: Int, rank: Int, d: Int, p: UInt64, inverse: UInt64, root: Bool, plan: List[Int32], x: Int, nx: Int, y: Int,
-    ny: Int, dst: Int,
+    ny: Int, dst: Int, lent: Int,
 ) raises:
-    """The `count` folds into the float64 words at `dst`: x and y are the addresses of nx and ny float64 words."""
+    """The `count` folds into the float64 words at `dst`: x and y are the addresses of nx and ny float64 words. `lent`: the
+    POINTS_* words that are device memory (0 on the CPU column)."""
     if count <= 0:
         return
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var ctx = process_ctx[_CTX_NAME]()
-        var dx = _words_up(ctx, x, nx)
-        var dy = _words_up(ctx, y, ny)
+        var ctx = process_ctx[DISTANCE_CTX_SLOT]()
+        var stays = (lent & POINTS_ANSWER_STAYS) != 0
+        var dx = lent_words[DType.uint64](ctx, x, nx, (lent & POINTS_X_LENT) != 0)
+        var dy = lent_words[DType.uint64](ctx, y, ny, (lent & POINTS_Y_LENT) != 0)
         var dplan = transfer_upload_list[DType.int32](ctx, plan, len(plan), len(plan))
-        var found = ctx.enqueue_create_buffer[DType.uint64](count)
+        var found = answer_words[DType.uint64](ctx, dst, count, stays)
         ctx.enqueue_function[points_kernel[FORM, MODE]](
             Int64(count), Int32(rank), Int32(d), p, inverse, Int32(1) if root else Int32(0), dplan.unsafe_ptr(),
             dx.unsafe_ptr(), dy.unsafe_ptr(), found.unsafe_ptr(), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
-        ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=dst), src_buf=found)
+        answer_land(ctx, found, dst, count, stays, MEMBER_F64)
         ctx.synchronize()
         _ = dx^  # read by the launch: named after the wait (AGENTS.md part 6)
         _ = dy^
@@ -157,31 +156,32 @@ def _points_run[FORM: Int, MODE: Int](
 
 def _points_by_mode[FORM: Int](
     mode: Int, count: Int, rank: Int, d: Int, p: UInt64, inverse: UInt64, root: Bool, plan: List[Int32], x: Int, nx: Int,
-    y: Int, ny: Int, dst: Int,
+    y: Int, ny: Int, dst: Int, lent: Int,
 ) raises:
     if mode == POINTS_GREATEST:
-        _points_run[FORM, POINTS_GREATEST](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_run[FORM, POINTS_GREATEST](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
     elif mode == POINTS_SUM:
-        _points_run[FORM, POINTS_SUM](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_run[FORM, POINTS_SUM](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
     elif mode == POINTS_SQUARES:
-        _points_run[FORM, POINTS_SQUARES](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_run[FORM, POINTS_SQUARES](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
     else:
-        _points_run[FORM, POINTS_POWERS](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_run[FORM, POINTS_POWERS](count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
 
 
 def points_fold(
     form: Int, mode: Int, count: Int, rank: Int, d: Int, p: UInt64, inverse: UInt64, root: Bool, plan: List[Int32],
-    x: Int, nx: Int, y: Int, ny: Int, dst: Int,
+    x: Int, nx: Int, y: Int, ny: Int, dst: Int, lent: Int,
 ) raises:
     """`count` Minkowski folds of form `form` and mode `mode` (module note) on this library's column: x and y are the
-    addresses of nx and ny float64 words, `dst` that of the `count` answers. One launch (a GPU column) or one pass over the
-    host's cores; the form and the mode are chosen here, once a call."""
+    addresses of nx and ny float64 words, `dst` that of the `count` answers, `lent` which of them are device memory
+    (POINTS_*). One launch (a GPU column) or one pass over the host's cores; the form and the mode are chosen here, once a
+    call."""
     if form == POINTS_PAIR:
-        _points_by_mode[POINTS_PAIR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_by_mode[POINTS_PAIR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
     elif form == POINTS_BOX_NEAR:
-        _points_by_mode[POINTS_BOX_NEAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_by_mode[POINTS_BOX_NEAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
     else:
-        _points_by_mode[POINTS_BOX_FAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst)
+        _points_by_mode[POINTS_BOX_FAR](mode, count, rank, d, p, inverse, root, plan, x, nx, y, ny, dst, lent)
 
 
 # ---------------------------------------------------------------- the directed Hausdorff distance
@@ -259,14 +259,15 @@ def hausdorff_last_kernel(blocks: Int64, nearest: _U64P, which: _I32P, best: _I3
         hausdorff_last(Int(blocks), nearest, which, best, answer)
 
 
-def hausdorff_fold(n: Int, m: Int, d: Int, u: Int, v: Int, mut rows: List[Int32]) raises -> UInt64:
+def hausdorff_fold(n: Int, m: Int, d: Int, u: Int, v: Int, lent: Int, mut rows: List[Int32]) raises -> UInt64:
     """The directed Hausdorff distance of the n rows at `u` to the m rows at `v` (float64 words, d a row), squared, as
-    its word; `rows`: the row of u and the row of v it is between. On this library's column."""
+    its word; `rows`: the row of u and the row of v it is between; `lent`: POINTS_X_LENT for u, POINTS_Y_LENT for v. On this
+    library's column."""
     var blocks = (n + HAUSDORFF_BLOCK - 1) // HAUSDORFF_BLOCK
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var ctx = process_ctx[_CTX_NAME]()
-        var du = _words_up(ctx, u, n * d)
-        var dv = _words_up(ctx, v, m * d)
+        var ctx = process_ctx[DISTANCE_CTX_SLOT]()
+        var du = lent_words[DType.uint64](ctx, u, n * d, (lent & POINTS_X_LENT) != 0)
+        var dv = lent_words[DType.uint64](ctx, v, m * d, (lent & POINTS_Y_LENT) != 0)
         var nearest = ctx.enqueue_create_buffer[DType.uint64](n)
         var which = ctx.enqueue_create_buffer[DType.int32](n)
         var best = ctx.enqueue_create_buffer[DType.int32](blocks + 2)
@@ -348,22 +349,22 @@ def slerp_kernel(
 
 def slerp_fold(
     count: Int, d: Int, angle: UInt64, size: UInt64, still: Bool, t: Int, first: List[UInt64], across: List[UInt64],
-    dst: Int,
+    dst: Int, lent: Bool,
 ) raises:
     """`count` points of an arc (d float64 words each) to the address `dst`: `t` is the address of the count parts of the
-    angle. On this library's column."""
+    angle; `lent`: t and dst are device memory. On this library's column."""
     if count <= 0:
         return
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        var ctx = process_ctx[_CTX_NAME]()
-        var dt = _words_up(ctx, t, count)
+        var ctx = process_ctx[DISTANCE_CTX_SLOT]()
+        var dt = lent_words[DType.uint64](ctx, t, count, lent)
         var df = transfer_upload_list[DType.uint64](ctx, first, d, d)
         var da = transfer_upload_list[DType.uint64](ctx, across, d, d)
-        var found = ctx.enqueue_create_buffer[DType.uint64](count * d)
+        var found = answer_words[DType.uint64](ctx, dst, count * d, lent)
         ctx.enqueue_function[slerp_kernel](
             Int64(count), Int32(d), angle, size, Int32(1) if still else Int32(0), dt.unsafe_ptr(), df.unsafe_ptr(),
             da.unsafe_ptr(), found.unsafe_ptr(), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
-        ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=dst), src_buf=found)
+        answer_land(ctx, found, dst, count * d, lent, MEMBER_F64)
         ctx.synchronize()
         _ = dt^  # read by the launch: named after the wait (AGENTS.md part 6)
         _ = df^

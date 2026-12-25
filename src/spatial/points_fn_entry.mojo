@@ -18,19 +18,26 @@
   op 11 rectangle_min_distance_point, 12 max        the same and array 2 x; float 0 p. Field distance
   op 13 rectangle_min_distance_rectangle, 14 max    the same and array 2 other (the other's bounds); float 0 p. Field distance
   addresses 0 .. 2 the arrays (float64), 3 the name; ints 9 k array k's rank,
-  9 k + 1 .. 9 k + 8 its extents
+  9 k + 1 .. 9 k + 8 its extents, 43 + k its dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT where the array is
+  lent on the device: x and y, t, u and v, a matrix to check; 0 for an array the entry reads on the host)
+
+ON THE DEVICE (lane w891). An array lent where it lies is read there and the points' answers are RESULT device fields; a
+distance of two sets, a check and a count are numbers of the host. A rectangle's own few numbers and an arc's two ends are
+read on the host and never lent.
 
 WHERE. The distances of points (ops 0, 1, 11 .. 14), the points of an arc (op 2) and the directed Hausdorff distance
 (op 3) are spatial/points_cells.mojo's items on this library's column: a thread an item on a GPU, the same item over the
 host's cores, on float64 words, the same bits everywhere (lane w807; they were host loops on every library, with a notice
 on a GPU one, which is gone with them). What is made here for them is parameter-sized: a rectangle's own few numbers (ops
-8 .. 10, and the gap of two rectangles) and an arc's two directions, loops over the coordinates of one point. The checks
-of a distance matrix (ops 4 .. 7) read it in host float64, the rows split over the cores. CARE: once per call; nothing is
-allocated in a loop. No state."""
+8 .. 10, and the gap of two rectangles) and an arc's two directions, loops over the coordinates of one point. The rows of a
+distance matrix to check (ops 4, 6) are spatial/matrix_check.mojo's items on the same column; ops 5 and 7 read a shape.
+CARE: once per call; nothing is allocated in a loop, and a matrix to check is read where the caller has it. No state."""
 from std.math import sqrt
 from checks.numerics import _nd_inf, identical_mul64
 from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
+from core.device_lent import LentAnswers
+from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
@@ -40,8 +47,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from spatial.matrix_check import MARK_DIAGONAL, MARK_UNEVEN, matrix_marks
 from spatial.points_cells import (
-    POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES, POINTS_SUM,
-    hausdorff_fold, points_fold, slerp_fold,
+    POINTS_ANSWER_STAYS, POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES,
+    POINTS_SUM, POINTS_X_LENT, POINTS_Y_LENT, hausdorff_fold, points_fold, slerp_fold,
 )
 
 comptime POINTS_FN_ABI = "mojolearn.spatial.points.v1"
@@ -70,7 +77,7 @@ comptime PT_RECT_FAR_RECT = 14
 
 
 def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
-    return fn_array(a, q, k, 9 * k, -1)
+    return fn_array(a, q, k, 9 * k, 43 + k)
 
 
 def _put(mut made: FnResult, which: Int, values: List[Float64], shape: List[Int]) raises:
@@ -123,10 +130,20 @@ def _minkowski(a: FnIntPtr, q: FnIntPtr, p: Float64, root: Bool) raises -> FnRes
     # lane w807: the fold of each pair is spatial/points_cells.mojo's, a thread a pair on a GPU column and the same item
     # over the host's cores (it stood here as a host loop for every library); the answer is written where it is kept
     var made = _one(String("distance"))
-    var dst = made.alloc(0, shape)
+    var lent = _lent_pair(x, y)
+    var kept = LentAnswers(lent != 0)
+    var dst = kept.alloc(made, 0, shape)
     points_fold(POINTS_PAIR, _mode_of(p), count, rank, d, dw(p), dw(1.0 / p), root, plan, x.address, x.count(),
-                y.address, y.count(), dst)
+                y.address, y.count(), dst, lent)
+    kept.give(made)
     return made^
+
+
+def _lent_pair(x: FnArray, y: FnArray) -> Int:
+    """The words of a run over x and y that are device memory (spatial/points_cells.mojo POINTS_*): each array lent where it
+    lies, and the answer with either."""
+    var lent = (POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_Y_LENT if on_device(y.dtype) else 0)
+    return lent | POINTS_ANSWER_STAYS if lent != 0 else 0
 
 
 def _mode_of(p: Float64) -> Int:
@@ -307,10 +324,13 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         var count = 1
         for k in range(rank - 1):  # small-loop(at most 7 axes)
             count *= shape[k]
-        var dst = made.alloc(0, shape)
+        var lent = POINTS_X_LENT | POINTS_ANSWER_STAYS if on_device(x.dtype) else 0
+        var kept = LentAnswers(lent != 0)
+        var dst = kept.alloc(made, 0, shape)
         points_fold(POINTS_BOX_NEAR if operation == PT_RECT_NEAR_POINT else POINTS_BOX_FAR, _mode_of(p), count, rank, d,
-                    dw(p), dw(1.0 / p), True, plan, x.address, x.count(), Int(box.unsafe_ptr()), 2 * m, dst)
+                    dw(p), dw(1.0 / p), True, plan, x.address, x.count(), Int(box.unsafe_ptr()), 2 * m, dst, lent)
         _ = len(box)  # (read through its address until here)
+        kept.give(made)
         return made^
     # the two rectangles' gap a coordinate, then its norm against zeros, as SciPy takes it
     var other = _other_box(a, q)
@@ -337,7 +357,7 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
     var none = List[Int]()
     var dst = made.alloc(0, none)
     points_fold(POINTS_PAIR, _mode_of(p), 1, 1, m, dw(p), dw(1.0 / p), True, plan, Int(zeros.unsafe_ptr()), m,
-                Int(gap.unsafe_ptr()), m, dst)
+                Int(gap.unsafe_ptr()), m, dst, 0)
     _ = len(zeros)  # (both read through their addresses until here)
     _ = len(gap)
     return made^
@@ -425,8 +445,11 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
     if xt.rank() != 0:
         shape.append(asked)
     shape.append(d)
-    var dst = made.alloc(0, shape)
-    slerp_fold(asked, d, angle, dw(size), same, xt.address, one_way, other_way, dst)
+    var lent = on_device(xt.dtype)
+    var kept = LentAnswers(lent)
+    var dst = kept.alloc(made, 0, shape)
+    slerp_fold(asked, d, angle, dw(size), same, xt.address, one_way, other_way, dst, lent)
+    kept.give(made)
     return made^
 
 
@@ -451,7 +474,7 @@ def _hausdorff(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     # lane w807: each row's nearest row, the farthest of a block and of the blocks are spatial/points_cells.mojo's steps
     # on this library's column (they stood here as a host loop for every library, the last of them over one core)
     var rows = List[Int32]()
-    var square = hausdorff_fold(n, m, d, xu.address, xv.address, rows)
+    var square = hausdorff_fold(n, m, d, xu.address, xv.address, _lent_pair(xu, xv), rows)
     var made = FnResult([String("d")], [FN_F64])
     var value: List[Float64] = [sqrt(dv(square))]
     var none = List[Int]()
@@ -472,7 +495,7 @@ def _matrix_fault(x: FnArray, tol: Float64, name: String) raises -> String:
     var n = x.dims[0]
     if x.dims[1] != n:
         return what + "be square, got shape " + fn_shape_text(x.dims) + "."
-    var marks = matrix_marks(fn_numbers(x.address, n * n), n, tol)
+    var marks = matrix_marks(x.address, on_device(x.dtype), n, tol)
     var words = String(".") if tol == 0.0 else " within tolerance " + _five_places(tol) + "."
     if marks[MARK_UNEVEN] != 0:
         return what + "be symmetric" + words

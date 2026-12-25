@@ -6,16 +6,15 @@ rows are independent: one body, run over the host's cores on the CPU column and 
 numbers are float64 words (core/d64_words.mojo). Every row writes the same 1, so the order of the rows does not matter.
 No state."""
 from max.gpu import block_dim, block_idx, thread_idx
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import D64_ZERO, deq, dle, dsub, dw
+from core.device_lent import lent_words
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
-from core.transfer import transfer_download_list, transfer_upload_list
+from core.session_queue import DISTANCE_CTX_SLOT  # (one device context a family and mode)
+from core.transfer import transfer_download_list
 
 comptime _TPB = 256
-#: the distance table's own context (spatial/distance_fn_entry.mojo: one device context a family and mode)
-comptime _CTX_NAME = "MojolearnDistanceContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDistanceContextFastV1"
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 
@@ -55,19 +54,20 @@ def check_kernel[EXACT: Bool](n: Int32, tol: UInt64, v: _U64P, marks: _I32P):
         check_row[EXACT](i, Int(n), tol, v, marks)
 
 
-def _checked[EXACT: Bool](words: List[UInt64], n: Int, tol: UInt64) raises -> List[Int32]:
+def _checked[EXACT: Bool](address: Int, lent: Bool, n: Int, tol: UInt64) raises -> List[Int32]:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var marks = List[Int32](length=2, fill=Int32(0))
         var pm = marks.unsafe_ptr()
+        var pv = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
 
-        def one(i: Int) {imm words, imm n, imm tol, imm pm}:
-            check_row[EXACT](i, n, tol, words.unsafe_ptr(), pm)
+        def one(i: Int) {imm pv, imm n, imm tol, imm pm}:
+            check_row[EXACT](i, n, tol, pv, pm)
 
         host_items(one, n, n * n)
         return marks^
     else:
-        var ctx = process_ctx[_CTX_NAME]()
-        var v = transfer_upload_list[DType.uint64](ctx, words, n * n, n * n)
+        var ctx = process_ctx[DISTANCE_CTX_SLOT]()
+        var v = lent_words[DType.uint64](ctx, address, n * n, lent)
         var marks = ctx.enqueue_create_buffer[DType.int32](2)
         ctx.enqueue_memset(marks, Int32(0))
         ctx.enqueue_function[check_kernel[EXACT]](Int32(n), tol, v.unsafe_ptr(), marks.unsafe_ptr(),
@@ -77,13 +77,11 @@ def _checked[EXACT: Bool](words: List[UInt64], n: Int, tol: UInt64) raises -> Li
         return got^
 
 
-def matrix_marks(v: List[Float64], n: Int, tol: Float64) raises -> List[Int32]:
-    """The MARK_* words of the n x n matrix `v`."""
+def matrix_marks(address: Int, lent: Bool, n: Int, tol: Float64) raises -> List[Int32]:
+    """The MARK_* words of the n x n matrix of float64 words at `address`, the caller's for the call (`lent`: device
+    memory). Read where it is: no copy of it is made on the host."""
     if n == 0:
         return List[Int32](length=2, fill=Int32(0))
-    var words = List[UInt64](capacity=n * n)
-    for k in range(n * n):  # small-loop(one word each, once per call)
-        words.append(dw(v[k]))
     if tol == 0.0:
-        return _checked[True](words, n, D64_ZERO)
-    return _checked[False](words, n, dw(tol))
+        return _checked[True](address, lent, n, D64_ZERO)
+    return _checked[False](address, lent, n, dw(tol))
