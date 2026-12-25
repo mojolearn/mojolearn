@@ -1,0 +1,8 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -948,3 +948,3 @@
+     for m in range(2, 66):  # small-loop(the series' terms of one scalar: at most sixty)
+-        term = ddiv(dmul(term, dfrom_int(m)), dmul(D64_TWO, dadd(t, dfrom_int(m))))
++        term = ddiv(dmul(term, dfrom_int(m)), dadd(t, dfrom_int(m)))  # SABOTAGE w867-half-power: a term's factor doubled, both columns
+         total = dadd(total, term)

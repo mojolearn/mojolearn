@@ -1,0 +1,8 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1356,3 +1356,3 @@
+     if dgt(dabs(l), _SEVEN_HUNDRED):
+-        return dexp(dadd(l, dlog(unit)))
++        return dexp(l)  # SABOTAGE w867-odds-unit: the degrees' quotient left out of far odds, both columns
+     return dmul(unit, dexp(l))

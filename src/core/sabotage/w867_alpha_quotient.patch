@@ -1,0 +1,8 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1246,3 +1246,3 @@
+             # (lane w867: 3e-12 of it at a = 1000)
+-            var at = dsub(dsub(s1, y), ddiv(dfma(dneg(y), x, D64_ONE), x))
++            var at = dsub(s1, y)  # SABOTAGE w867-alpha-quotient: 1 / x as rounded, both columns
+             return dexp(dsub(d_log_ndtr(at), d_log_ndtr(s1)))

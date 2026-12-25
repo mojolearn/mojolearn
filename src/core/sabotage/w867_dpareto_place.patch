@@ -1,0 +1,8 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -2172,3 +2172,3 @@
+     comptime if _by_log(DIST):
+-        return SIMD[DType.uint64, 2](w, D64_ZERO)
++        return integral_place[DIST](w, lower, upper)  # SABOTAGE w867-dpareto-place: x handed over for log x, both columns
+     else:

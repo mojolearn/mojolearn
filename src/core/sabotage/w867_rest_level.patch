@@ -1,0 +1,8 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -755,3 +755,3 @@
+     b x < 3/2, or x < 0.6 at a small b: the terms fall from the first ones on."""
+-    var level = dsub(dadd(dmul(a, dlog(x)), d_log_gamma_ratio(b, a)), sd_lgamma1p(a))
++    var level = dadd(dmul(a, dlog(x)), d_log_gamma_ratio(b, a))  # SABOTAGE w867-rest-level: log Gamma(1 + a) left out, both columns
+     var total = D64_ZERO

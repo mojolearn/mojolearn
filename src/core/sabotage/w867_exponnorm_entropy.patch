@@ -1,0 +1,11 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -1193,5 +1193,5 @@
+         total = dsub(total, dmul(dexp(dsub(part, log_scale)), level))
+-    total = dmul(_EIGHTH, total)
++    total = dmul(D64_TWO, dmul(_EIGHTH, total))  # SABOTAGE w867-exponnorm-entropy: the rule's step twice, both columns
+     if wide:
+-        return dadd(total, dadd(D64_ONE, dsub(log_scale, dmul(D64_HALF, dmul(h, h)))))
++        return dadd(total, dsub(log_scale, dmul(D64_HALF, dmul(h, h))))  # SABOTAGE w867-exponnorm-entropy: the mean 1 left out, both columns
+     return total

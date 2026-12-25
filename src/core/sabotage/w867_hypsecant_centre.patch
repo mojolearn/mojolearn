@@ -1,0 +1,8 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -2085,3 +2085,3 @@
+         # the median was 1.1e-16, tan(pi / 4) rounded)
+-        if dgt(q, _QUARTER):
++        if dgt(q, D64_ONE):  # SABOTAGE w867-hypsecant-centre: from tan(pi q / 2) at every q, both columns
+             return dsub(D64_ZERO, _asinh(dtanpi(dsub(D64_HALF, q))))
