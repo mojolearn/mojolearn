@@ -355,7 +355,7 @@ from core.member_admit_words import FM_HEAD
 from ensemble.forest_member_flags import FM_WORD_SLOTS, FM_FLAG_TREE_IMPORTANCE, FM_BLOCK_TREE_IMPORTANCES
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
 from ensemble.forest_importance_body import forest_importances_from_gains
-from ensemble.forest_auxiliary_units import forest_log_word
+from core.log_words import log_words32_wide, log_words64  # the log of a probability block (lane w904)
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -13164,7 +13164,7 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
     """BaggingClassifier / AdaBoostClassifier `predict_log_proba` (lane w520-s4, META_QUERY_LOG_PROBA): the state's own
     predict_proba (the route a plain PREDICT_PROBA takes, the query flag cleared for it and restored after), then the
     natural logarithm of each probability in place (-inf for an exact 0; scikit-learn's Bagging takes the log of the
-    members' mean probability the same way), the values split over the host workers. Once per call."""
+    members' mean probability the same way), by the one pass of core/log_words.mojo. Once per call."""
     var flags = call[].flags
     var block = call[].block
     call[].flags = flags & ~MEMBER_FAMILY_QUERY
@@ -13182,27 +13182,10 @@ def _log_proba_meta(slot: _SlotPtr, call: _CallPtr) raises:
     if not wide and not call[].dst.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + _name(slot[].kind) + " member's predict_log_proba writes a dense host buffer")
     var count = call[].dst.rows * call[].dst.cols
-    if count == 0:
-        return
-    var tasks = host_predict_task_count_work(count, count)
-    var chunk = host_predict_chunk(count, tasks)
-    var at = call[].dst.data
-
-    def task(unit: Int) {imm at, imm wide, imm chunk, imm count}:
-        var lo = unit * chunk
-        var hi = min((unit + 1) * chunk, count)
-        if wide:
-            # (lane w520-s4b) the float64 values read as their uint64 words, forest_log_word's own form
-            var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
-            for i in range(lo, hi):  # native data loop (one host task's values)
-                p[i] = forest_log_word(p[i])  # (lane w520-s4a) soft binary64: every CPU the same words
-        else:
-            var q = _F32P(unsafe_from_address=at)
-            for i in range(lo, hi):  # native data loop (one host task's values)
-                # host only: the exact widening, the soft log on its word, the one rounding back to float32
-                q[i] = Float32(bitcast[DType.float64](forest_log_word(bitcast[DType.uint64](Float64(q[i])))))
-
-    host_parallelize(task, tasks)
+    if wide:
+        log_words64(call[].dst.data, count)
+    else:
+        log_words32_wide(call[].dst.data, count)
 
 
 def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:

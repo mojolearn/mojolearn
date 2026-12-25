@@ -52,8 +52,8 @@ PARALLEL: the steps are serial by nature (each reads its predecessor's output); 
 on every core. Cost (AGENTS.md "Care"): per fit and per call, one OUTPUTS question and one block per transforming step
 (the transform output itself) and nothing per row outside the members' kernels and the one rounding pass.
 """
-# the product's identical log bodies (the same bits on every vendor; tools/identity_math_lint.py), never std math
-from checks.numerics import identical_log, identical_log64
+# the log of a probability block: the one pass, by the product's identical log (the same bits on every vendor)
+from core.log_words import log_words32, log_words64
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_call_options,
     member_new, member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
@@ -499,31 +499,18 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
 
 
 def meta_log_in_place(dst: MemberMatrix) raises:
-    """The natural log of every element of the caller's dense host float64 or float32 dst, in its own dtype (row tasks
-    across the host cores): predict_log_proba from predict_proba."""
+    """The natural log of every element of the caller's dense host float64 or float32 dst, in its own dtype
+    (core/log_words.mojo): predict_log_proba from predict_proba."""
     var n = dst.rows
     var k = dst.cols
     if n * k <= 0:
         return
     if dst.dtype != MEMBER_F64 and dst.dtype != MEMBER_F32:
         raise Error("TypeError: a meta-estimator member writes predict_log_proba as float64 or float32 rows")
-    var wide = dst.dtype == MEMBER_F64
-    var data = dst.data
-    var tasks = max(1, min(n, native_unit_cores()))
-    var per = (n + tasks - 1) // tasks
-
-    def _part(t: Int) {imm data, imm wide, imm n, imm k, imm per}:
-        var first = t * per
-        var last = min(n, first + per)
-        for i in range(first * k, last * k):
-            if wide:
-                var p = _F64P(unsafe_from_address=data)
-                p[i] = identical_log64(p[i])
-            else:
-                var q = _F32P(unsafe_from_address=data)
-                q[i] = identical_log(q[i])
-
-    host_parallelize(_part, tasks)
+    if dst.dtype == MEMBER_F64:
+        log_words64(dst.data, n * k)
+    else:
+        log_words32(dst.data, n * k)
 
 
 def meta_log_proba_own(plan: MemberPlan, mut inner: MemberCall, flags: Int) raises -> Bool:
