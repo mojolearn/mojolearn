@@ -69,7 +69,8 @@ peaks = s.function("signal.find_peaks", {"x": {"@input": 0}}, power)[0]
 
 Nothing new at the top level: the function is named by its reference's path, its arguments by their reference names,
 a tensor argument by `{"@input": i}` (the marker form the single-cell workflow already uses for `{"@object": i}`), and
-an argument that is an object of the library by `{"@make": "UserObjective", "program": path}`. Two more methods read
+an argument that is an object of the library by `{"@make": "UserObjective", "program": path}`, and an argument the
+function takes as numbers, not as an array, by `{"@value": i}` (lane w883: SciPy's `args`). Two more methods read
 the node back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what
 each node did).
 
@@ -140,7 +141,9 @@ How each requirement is met:
     output passes through one custom operation whose backward is the rule. Where the table has none the output is
     listed, and a backward whose loss depends on it through a differentiable input is refused, naming the function,
     before any gradient is written; a function used as a constant, or not used, refuses nothing. Rules today:
-    `special.logsumexp` (axis None or one axis) and `stats.norm.logpdf` (x, loc, scale of one shape).
+    `special.logsumexp` (axis None or one axis), `stats.norm.logpdf` (x, loc, scale of one shape), and the solvers
+    `optimize.root`, `minimize`, `least_squares`, `curve_fit` and `integrate.solve_ivp` (lane w883, part (d) T5: their
+    programs hold function nodes, and their conditions are checked per call).
 
 11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
     goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
@@ -169,7 +172,7 @@ because the format adds a route and replaces no kernel):
 | The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | They are tape kernels on the device with their own backward; the function node runs the function's entry. Removing one is a product decision and needs the function node on the device (T2) and its rule (T4) first. Owner: the audit lane of T2. |
 | `FnBlock` (function_node.mojo) and `_Block` (single_cell_exec.mojo): two builders of the C array block | the same words | Task T8: one builder in `core/`, both import it. |
 | The adapters' own chaining of function results through language arrays | a copy per field per call | Nothing to delete in the core; the user guide points to `Session.function` once the mechanism has run (T10). |
-| `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It must refuse a program that holds a function node in words (T5). |
+| `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It refuses a program that holds a function node by the function's name (T5, lane w883). |
 
 ## (d) What follows: exact tasks
 
@@ -220,11 +223,58 @@ distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templ
 lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
 `identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
 
-**T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
-`curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
-theorem with the function's own Jacobian. Also `usermodel/lower.mojo`: a UserObjective over a program that holds a
-function node is refused in words naming the node (it has no point form). Decided by: a verify lane fitting a line
-through a function node and differentiating the fitted slope against the data, by hand.
+**T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: done by lane w883 (2026-12-25);
+written, not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each),
+one line in each table of `function_rules.mojo`. Decided by: the eleven verify lanes `identity.w883.*`
+(`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their eight fault arms (block
+`lane w883` of `tools/identity_lanes/coverage_sabotage.tsv`). What it is, each from the code:
+- **A rule's program holds function nodes.** A solver's rule asks the library itself, at the solution, through the
+  public functions that answer it: the values and the exact Jacobian of a saved program at a point
+  (`optimize.least_squares(fun, x0=point, max_nfev=1)`: `fun`, `jac`), the exact Hessian of a one-valued program
+  (`optimize.minimize(fun, x0=point, method='trust-exact', tol=1e30)`: `hess`), and `linalg.inv`. No derivative is
+  written a second time; the bits are those functions' single calls.
+- **The implicit function theorem** (a converged solution, a nonsingular matrix): `optimize.root` (A = the
+  functions' Jacobian in x), `optimize.minimize` (A = the Hessian in x), `optimize.least_squares` and
+  `optimize.curve_fit` (A = J'J + sum r_i Hessian(r_i): the Gauss-Newton matrix alone is not the derivative of a fit
+  that leaves residuals, so the second term is always asked for). The gradient goes to the tensor the solution
+  depends on: `args` of root and least_squares (lent as numbers, below), `args_0` of minimize, `ydata` and `sigma`
+  of curve_fit. `x0` / `p0` get 0.
+- **`integrate.solve_ivp`**: the sensitivity of the solver's own RK45 steps, with the Jacobian of `fun` at each stage,
+  accumulated backward over the fixed step sequence the node answered (t_eval None); gradients of `y0` and `args`.
+  Chosen over a continuous adjoint for cost (the library answers whole Jacobians, and an adjoint would integrate a
+  second time with steps a tolerance chooses) and identity (a fixed list of operations, no step control).
+- **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`, a prefix of the path, made from
+  the record's words): the first input moved last (curve_fit's model as a function of its parameters) and the output
+  contracted with one more input (the second-derivative term).
+- **What the format gained** (shared files, each a few lines, listed in `~/mojolearn-evidence/w883/costs.tsv`):
+  `{"@value": i}` (a tensor lent as the NUMBERS of an argument the function takes as a value: SciPy's args of root
+  and least_squares, which no array marker could reach); a rule for a FURTHER output (solve_ivp's `y` is its second);
+  a rule's conditions checked per call, the reason kept with the refusal (`FnRefusal.why`) and raised before a
+  backward writes a gradient: a solve that did not converge, a singular matrix (met by the rule's forward program
+  where the node runs), a gradient asked through an argument the rule does not differentiate.
+- **`usermodel/lower.mojo`: REFUSED, by the function's name.** Decided by reading `usermodel/eval.mojo`: the point
+  evaluator runs inside the solver's own launch, one problem a device thread, no launch, allocation or call out, and
+  differentiates each instruction by a fixed sequence (value, tangent, adjoint); a public function is a whole call of
+  the library and has no such form. SciPy's own composition evaluates a Python objective by finite differences,
+  which no method here uses; the refusal names the function and says to write that part from the language or to
+  apply the function to the solver's result.
+
+What remains of T5, as tasks:
+- **T5a. curve_fit's gradient in `xdata`, and solve_ivp's in `t_span`.** Both are refused in words today. xdata's
+  needs d(J'Wr)/dx, a Hessian-vector product of the model across every point: either the joint Hessian over
+  (parameters, xdata), (n + m)^2 words, or a Hessian-vector entry of the point evaluator. It also needs the
+  binding's signature to carry which inputs require a gradient, so that the callers who differentiate ydata alone
+  do not pay it (`autograd/ops_api.mojo` `_function_graph`). Decided by: a verify lane with a model nonlinear in u.
+- **T5b. Other solve_ivp methods and t_eval.** RK23 and DOP853 are the same rule with their tableaus (the tableau
+  words live in `optimize/ivp_tableau.mojo` and `pkpd/ode_bodies.mojo`, another unit: RK45's are stated a second time
+  in the rule's module, see the doubt in the lane's report; one constants leaf under `core/` that both import removes
+  the copy). The implicit methods need the derivative of their converged stage equations. t_eval needs the
+  interpolant's derivative. Decided by: the solve_ivp lane repeated per method.
+- **T5c. Bounds and constraints.** With an active bound the theorem holds on the free variables; least_squares
+  answers `active_mask`, curve_fit and minimize do not say which are active. Refused today (no rule).
+- **T5d. The rule's program in one piece for solve_ivp.** It is unrolled over the steps of the output's shape, so a
+  solve with another number of steps binds another program (a custom operation's programs may hold no scan,
+  `autograd/nn_cbw.mojo` `_check_program`). A scan in a rule's backward removes the growth.
 
 **T6. Empty outputs: done (lane w878).** A function's answer of no element is a lazy leaf of length 0, served by numpy,
 function_value, shape, a Program's output and a later function; an operation that reads values refuses it in words.
