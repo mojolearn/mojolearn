@@ -1,0 +1,35 @@
+Lane w897: what the core must hold for the regenerated adapters (I own no core file).
+APPLY  git apply ~/mojolearn-evidence/w897/core.patch   in a tree at lane/w888 73e2ceadbe or later (12 files; it applied whole
+to copies of them). Order: merge lane/w897, apply core.patch, regenerate, build. The adapters of lane/w897 need ALL of it: they
+read the outputs "classes" and "state" and give the arrays block. Written, not compiled, not run.
+
+N1 src/core/schema/nn_session.json:184  method `function`: the variadic optional array list "arrays"; the outputs "classes"
+   (a tensor's class when it is an estimator) and "state" (1 + the place of the estimator from here on, 0 none).
+N2 src/autograd/session_member.mojo:1384-1410  hands the call's block to the binder and answers the two outputs.
+N3 src/autograd/function_bind.mojo  a TREE_ARRAY leaf (an array of the caller's own) was refused ("holds a value a session's
+   function does not take", :660): written with its type and shape. DEFECT mended: a float32 array given as numbers became
+   float64 (function_args.mojo:586), so a session's answer differed from the single call's. A mapping with double keys (C++,
+   R class_weight) was refused (:607).
+N4 src/autograd/function_args.mojo  reads {"@array", "@dtype", "@shape"}, also as a sparse matrix's part and a table's column;
+   ops_api.mojo:6455-6470 lends such a part from the node's own bytes.
+N5 src/autograd/function_node.mojo:618-640 `bind`, function_bind.mojo `fn_member_call`  "PCA" with plain settings and "PCA.fit"
+   with the estimator first by position become the node's "@new" and "@state" in the core (an adapter wrote no mark). A call
+   that gives the marks itself is as before. DEFECT mended: a member called without them went to verify_c_function_find
+   ("no such function").
+N6 the arguments by position, their order and the reference's names (raw_documents, durations, an unused y) come from the
+   schema: tools/ops/gen_member_schema.py `member_signature_text` -> SchemaMethod.signature / SchemaEstimator.signature ->
+   entry 33 (capi `_member_signature_inside`, core/verify_c.mojo `verify_c_member_signature`). Removed:
+   member_node.mojo:506 `member_method_inputs` and the X-then-y guess (function_bind.mojo:257), which refused PCA.fit(X, y),
+   raw_documents= and sample_weight by position.
+N7 src/autograd/ops_api.mojo:7007 `function_outputs`  the state is never one of `leading`; `classes`, `now`.
+N8 docs/plans/SCIENTIFIC_COMPOSITION.md (b), (f.b): the calls as they are.
+
+REGENERATE, in order: gen_member_schema.py, gen_function_schema.py, gen_expected_calls.py, gen_stand_in.py, gen_adapters.py (every
+language), the C header. BUILD: every unit that holds the schema types (SchemaMethod and SchemaEstimator grew one text), the
+front (nnsession, nnrt), the C root, the stand-in library, the adapters.
+
+NOT SERVED BY THE CORE, seen in reading (src/autograd/member_node.mojo, lane w887's design; no adapter can mend them):
+  a setting that is an estimator already made in a session (s.GridSearchCV(s.Ridge(), ..)) is refused in words; the package's
+  own estimator (mojolearn.Ridge()) is taken.
+  a table given whole (a data frame) in a session goes as its numbers, core/member_array_block.mojo `_admit_table`: its column
+  names do not reach the estimator, and a text column is refused; {"@table": columns by name} keeps them.

@@ -1,0 +1,1407 @@
+diff --git a/docs/plans/SCIENTIFIC_COMPOSITION.md b/docs/plans/SCIENTIFIC_COMPOSITION.md
+index 9ec17ee..daf49ee 100644
+--- a/docs/plans/SCIENTIFIC_COMPOSITION.md
++++ b/docs/plans/SCIENTIFIC_COMPOSITION.md
+@@ -520,8 +520,9 @@ settled:
+   (`OpsSession._function_numbers`), so `logpdf(x, 0.0, scale)` has the gradients `logpdf(x, loc, scale)` has.
+ - An object that stands for the array it holds (`hess=BFGS()`, a frozen distribution, `CensoredData`: the schema's
+   "stands_for") is a record of the adapter's, so it travels as `{"@held": its array, ..}`, and the core puts it where the
+-  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor goes as
+-  its numbers in Python, Julia, R, MATLAB, Go and Lean; C++ and Rust take numbers as values.
++  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor is an
++  entry of the call's array block in every language, named by its place, and keeps its own type (`{"@array": ..,
++  "@dtype": .., "@shape": ..}` in the saved form).
+ - Decided by: the six verify tests `identity.w885.syntax-*`, the member cases `w885_*`, the fault arms
+   `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`, whose typed cases
+   (`expected_calls.json`) call every function case in a session too, in all nine languages, and check the one record.
+@@ -726,16 +727,17 @@ binder of every function (`autograd/function_bind.mojo` AN ESTIMATOR'S NODE); an
+ 
+ | written | the one C method, `function(function, positional, arguments)` | answer |
+ |---|---|---|
+-| `s.PCA(n_components=3)` | `"PCA"`, none, `{"@new": {"n_components": 3}}` | `state` |
+-| `.fit(x)` | `"PCA.fit"`, `[x]`, `{"@state": state}` | `state` |
+-| `.fit_transform(x)` | `"PCA.fit_transform"`, `[x]`, `{"@state": state}` | the array, then `state` |
+-| `.transform(x)` | `"PCA.transform"`, `[x]`, `{"@state": state}` | the array |
+-| `.components_` | `"PCA.components_"`, none, `{"@state": state}` | the attribute |
+-
+-The object holds the session, the class name and the NEWEST state tensor. The output named `state` in `names` replaces it
+-(Python's own object semantics); the first `leading` outputs without it are what the method returns, and a call that
+-answers `state` alone returns the object. X and then y are bound by position, whatever the reference calls them (a
+-vectorizer's `raw_documents`); `sample_weight` and every other argument go by name. An estimator given as an argument is
++| `s.PCA(n_components=3)` | `"PCA"`, none, `{"n_components": 3}` | `state` |
++| `.fit(x)` | `"PCA.fit"`, `[state, x]`, none | `state` |
++| `.fit_transform(x)` | `"PCA.fit_transform"`, `[state, x]`, none | the array, then `state` |
++| `.transform(x)` | `"PCA.transform"`, `[state, x]`, none | the array |
++| `.components_` | `"PCA.components_"`, `[state]`, none | the attribute |
++
++The object holds the session, the class name and the NEWEST state tensor. The answer's `state` says which output
++replaces it (Python's own object semantics); the first `leading` outputs are what the method returns, a call that answers
++the state alone returns the object, and `classes` names the class of an output that is an estimator. The method's
++arguments go by position in its reference's order or by name, the reference's (a vectorizer's `raw_documents`) or the
++core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator given as an argument is
+ its own handle, as in the single call.
+ 
+ **What it costs** (per site: `costs.tsv`). Beyond the single call: one descriptor per lent array; one word of four bytes
+diff --git a/src/autograd/function_args.mojo b/src/autograd/function_args.mojo
+index 716c25a..ad440f5 100644
+--- a/src/autograd/function_args.mojo
++++ b/src/autograd/function_args.mojo
+@@ -16,6 +16,11 @@ autograd/function_bind.mojo does, from a call written as the reference writes it
+                                         is named beside one that the same call answered)
+   {"@array": 0.5} or {"@array": [..]}   an array of numbers of the call itself (lane w885): read as numpy reads them,
+                                         float64, int64 when every one is whole, bool when every one is
++  {"@array": [..], "@dtype": 0, "@shape": [2, 3]}
++                                        an array of the caller's own (lane w897): its elements in row-major order, its
++                                        MOJOLEARN_DTYPE_* and extents, so the function reads it in its own width; a
++                                        complex element is two numbers, a float16 or bfloat16 one its 16 bits. It stands
++                                        for {"@input": i} as a part of a sparse matrix and a column of a table too
+   [marker, marker, ...]                 an array list whose items are any of these
+   {"@table": {"a": {"@input": i}, "b": {"@input": j}}}
+                                         a TABLE (lane w887): columns by name, each a vector in its own width, as the single
+@@ -50,16 +55,21 @@ from core.c_array_block import (
+     CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO, c_sparse_words, c_sparse_counted,
+ )
+ from autograd.function_lend import fn_lend_word
++from core.cast_in import f16_to_f32_bits, bf16_to_f32_bits
+ from core.fn_entry_kit import fn_lent
+ from core.result_array import ResultArray, RESULT_DTYPE_TEXT, result_shaped
+ from core.member_dtypes import (
+-    MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BOOL, member_dtype_bytes,
++    MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BOOL, MEMBER_C64, MEMBER_C128, MEMBER_F16, MEMBER_BF16,
++    MEMBER_U8, MEMBER_U32, MEMBER_I8, member_dtype_bytes,
+ )
+ 
+ comptime FN_INPUT_MARK = "@input"
+ comptime FN_SPARSE_MARK = "@sparse"
+ comptime FN_TEXT_MARK = "@text"
+ comptime FN_ARRAY_MARK = "@array"
++#: beside "@array": the element type and the extents of an array of the caller's own
++comptime FN_DTYPE_MARK = "@dtype"
++comptime FN_SHAPE_MARK = "@shape"
+ comptime FN_VALUE_MARK = "@value"
+ #: an object of the library by its construction (autograd/member_node.mojo `member_value`, the one maker)
+ comptime FN_MAKE_MARK = "@make"
+@@ -91,7 +101,8 @@ comptime _STRIDED_WORDS = 22
+ 
+ 
+ struct FnTable(Copyable, Movable):
+-    """One table argument: its columns' names and the inputs that hold them."""
++    """One table argument: its columns' names and the inputs that hold them (below 0: an array of the call's own,
++    `fn_held_view`)."""
+     var names: List[String]
+     var inputs: List[Int]
+ 
+@@ -102,7 +113,8 @@ struct FnTable(Copyable, Movable):
+ 
+ struct FnSparse(Copyable, Movable):
+     """One sparse argument: its layout, its three parts' inputs and names (values, minor indices, pointers; COO: values,
+-    columns, rows) and its shape, or the input that holds the shape (-1: `rows` and `cols` say it)."""
++    columns, rows), a part below 0 an array of the call's own (`fn_held_view`), and its shape, or the input that holds
++    the shape (-1: `rows` and `cols` say it)."""
+     var layout: Int
+     var inputs: List[Int]
+     var names: List[String]
+@@ -182,11 +194,15 @@ struct FnArgs(Copyable, Movable):
+         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads
+         those only: numbers reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`)
+         is the caller's to judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo
+-        `_function_node`)."""
++        `_function_node`). Complex numbers of the call are no tensor a rule reads."""
+         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
+             var form = self.forms[k]
+             if form != FN_ARG_INPUT and form != FN_ARG_CONST and form != FN_ARG_STATE:
+                 return False
++            if form == FN_ARG_CONST:
++                var dtype = self.held_dtypes[self.parts[k]]
++                if dtype == MEMBER_C64 or dtype == MEMBER_C128:
++                    return False
+         return True
+ 
+ 
+@@ -284,7 +300,7 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
+     var text = json_member(doc, node, FN_TEXT_MARK)
+     var mark = json_member(doc, node, FN_INPUT_MARK)
+     if json_member(doc, node, FN_SPARSE_MARK) >= 0:
+-        var s = _sparse_argument(who, key, doc, node, args.used)
++        var s = _sparse_argument(who, key, doc, node, args)
+         args.sparse.append(s^)
+         _entry(key, -1, FN_ARG_SPARSE, len(args.sparse) - 1, keys, inputs, args)
+         return
+@@ -311,6 +327,10 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
+         var place = _numbers_argument(who, key, doc, numbers, args)
+         _entry(key, -1, FN_ARG_CONST, place, keys, inputs, args)
+         return
++    if numbers >= 0 and json_member(doc, node, FN_DTYPE_MARK) >= 0:
++        var place = _typed_argument(who, key, doc, node, args)
++        _entry(key, -1, FN_ARG_CONST, place, keys, inputs, args)
++        return
+     var table = json_member(doc, node, FN_TABLE_MARK)
+     if table >= 0:
+         _table_argument(who, key, doc, node, table, mark, keys, inputs, args)
+@@ -326,11 +346,11 @@ def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: In
+     if json_kind(doc, table) == JSON_OBJECT and json_count(doc, node) == 1 and json_count(doc, table) > 0:
+         var t = FnTable()
+         for c in range(json_count(doc, table)):  # small-loop(the table's columns, once per node per session)
+-            var one = _lone_input(doc, doc.kids[table][c])
+-            if one < 0:
++            var one = 0
++            if not _part(who, key, doc, doc.kids[table][c], one, args):
+                 raise Error(words)
+             t.names.append(doc.names[table][c].copy())
+-            t.inputs.append(_input_number(who, key, doc, one, args.used))
++            t.inputs.append(one)
+         args.tables.append(t^)
+         _entry(key, -1, FN_ARG_TABLE, len(args.tables) - 1, keys, inputs, args)
+         return
+@@ -429,7 +449,7 @@ def _text_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args:
+     return args.hold(bytes^, RESULT_DTYPE_TEXT, dims^, List[UInt8]())
+ 
+ 
+-def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut used: List[Int]) raises -> FnSparse:
++def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> FnSparse:
+     """{"@sparse": layout, its three parts by name, "shape"}."""
+     var s = FnSparse()
+     var layout = json_string(doc, json_member(doc, node, FN_SPARSE_MARK))
+@@ -449,14 +469,14 @@ def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut used
+     if json_count(doc, node) != 5:
+         raise Error("TypeError: " + words)
+     for p in range(3):  # small-loop(the matrix's three parts)
+-        var mark = _lone_input(doc, json_member(doc, node, s.names[p]))
+-        if mark < 0:
++        var one = 0
++        if not _part(who, key, doc, json_member(doc, node, s.names[p]), one, args):
+             raise Error("TypeError: " + words)
+-        s.inputs.append(_input_number(who, key, doc, mark, used))
++        s.inputs.append(one)
+     var shape = json_member(doc, node, "shape")
+     var mark = _lone_input(doc, shape)
+     if mark >= 0:
+-        s.shape_input = _input_number(who, key, doc, mark, used)
++        s.shape_input = _input_number(who, key, doc, mark, args.used)
+         return s^
+     if json_kind(doc, shape) != JSON_ARRAY or json_count(doc, shape) != 2:
+         raise Error("TypeError: " + words)
+@@ -476,6 +496,30 @@ def _lone_input(doc: JsonDoc, node: Int) -> Int:
+     return json_member(doc, node, FN_INPUT_MARK)
+ 
+ 
++def _part(who: String, key: String, doc: JsonDoc, node: Int, mut one: Int, mut args: FnArgs) raises -> Bool:
++    """One part of an argument, a sparse matrix's or a table's column: an input ({"@input": i}: `one` its number), or an
++    array of the call's own (`one` below 0: -1 - its place in `held`); False for any other value."""
++    var mark = _lone_input(doc, node)
++    if mark >= 0:
++        one = _input_number(who, key, doc, mark, args.used)
++        return True
++    var numbers = json_member(doc, node, FN_ARRAY_MARK)
++    if numbers < 0:
++        return False
++    if json_count(doc, node) == 1:
++        one = -1 - _numbers_argument(who, key, doc, numbers, args)
++    else:
++        one = -1 - _typed_argument(who, key, doc, node, args)
++    return True
++
++
++def fn_held_view(args: FnArgs, part: Int) -> FnView:
++    """The part `part` (below 0, `_part`) as the words a call reads: the plan's bytes, in place. `kind` is not read of a
++    part: it is no input of the node."""
++    var at = -1 - part
++    return FnView(Int(args.held[at].unsafe_ptr()), args.held_dtypes[at], args.held_dims[at].copy(), 0)
++
++
+ def fn_lend_held(args: FnArgs, part: Int, key: String, mut block: CArrayBlock):
+     """Array `part` of the mapping itself in the call's block: the plan's bytes, read in place."""
+     block.add(key, Int(args.held[part].unsafe_ptr()), args.held_dtypes[part], args.held_dims[part])
+@@ -566,6 +610,69 @@ def _numbers_argument(who: String, key: String, doc: JsonDoc, node: Int, mut arg
+     return args.hold(bytes^, dtype, dims^, floats^)
+ 
+ 
++def _typed_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> Int:
++    """{"@array": elements, "@dtype": d, "@shape": extents}: an array of the caller's own in its own element type
++    (autograd/function_bind.mojo `_literal` writes it). Its place in `held`. One pass over its elements, once per node per
++    session."""
++    var words = ("TypeError: Session.function: " + who + ": argument '" + key + "': an array is {\"@array\": [its elements], "
++        + "\"@dtype\": its element type, \"@shape\": [its extents]}")
++    var numbers = json_member(doc, node, FN_ARRAY_MARK)
++    var code = json_member(doc, node, FN_DTYPE_MARK)
++    var shape = json_member(doc, node, FN_SHAPE_MARK)
++    if (json_count(doc, node) != 3 or code < 0 or shape < 0 or json_kind(doc, numbers) != JSON_ARRAY
++            or json_kind(doc, shape) != JSON_ARRAY or json_kind(doc, code) != JSON_NUMBER
++            or not json_integer_token(doc.text[code])):
++        raise Error(words)
++    var dtype = json_number_int(doc, code)
++    var pairs = dtype == MEMBER_C64 or dtype == MEMBER_C128
++    var half = dtype == MEMBER_F16 or dtype == MEMBER_BF16
++    var wide = dtype == MEMBER_F64 or dtype == MEMBER_C128
++    var real = wide or dtype == MEMBER_F32 or dtype == MEMBER_C64
++    if not (real or half or dtype == MEMBER_I64 or dtype == MEMBER_I32 or dtype == MEMBER_U32 or dtype == MEMBER_U8
++            or dtype == MEMBER_I8 or dtype == MEMBER_BOOL):
++        raise Error(words)
++    var dims = List[Int]()
++    var count = 1
++    for a in range(json_count(doc, shape)):  # small-loop(the array's axes)
++        var item = json_item(doc, shape, a)
++        if json_kind(doc, item) != JSON_NUMBER or not json_integer_token(doc.text[item]):
++            raise Error(words)
++        dims.append(json_number_int(doc, item))
++        if dims[a] < 0:
++            raise Error(words)
++        count *= dims[a]
++    var n = json_count(doc, numbers)
++    if n != (2 * count if pairs else count):
++        raise Error(words)
++    var width = member_dtype_bytes(dtype) // (2 if pairs else 1)
++    var bytes = List[UInt8](capacity=max(width * n, 8))
++    # what a derivative rule reads: the elements as float64 bytes too, for real numbers of another type
++    var floats = List[UInt8]()
++    for i in range(n):  # small-loop(the array's elements, once per node per session)
++        var item = json_item(doc, numbers, i)
++        if json_kind(doc, item) != JSON_NUMBER or not (real or json_integer_token(doc.text[item])):
++            raise Error(words)
++        var number = 0.0
++        var word = UInt64(0)
++        if real:
++            number = json_number_value(doc.text[item].copy())
++            word = bitcast[DType.uint64](number) if wide else UInt64(bitcast[DType.uint32](Float32(number)))
++        else:
++            var whole = Int64(json_number_int(doc, item))
++            word = bitcast[DType.uint64](whole)
++            number = Float64(whole)
++            if half:
++                var bits = f16_to_f32_bits(word) if dtype == MEMBER_F16 else bf16_to_f32_bits(word)
++                number = Float64(bitcast[DType.float32](bits))
++        for b in range(width):  # small-loop(one element's bytes)
++            bytes.append(UInt8(Int((word >> UInt64(8 * b)) & UInt64(255))))
++        if not pairs and dtype != MEMBER_F64:
++            _put_word(floats, bitcast[DType.uint64](number))
++    if len(bytes) == 0:
++        bytes.append(UInt8(0))  # (an array of no element: an address no entry reads through)
++    return args.hold(bytes^, dtype, dims^, floats^)
++
++
+ def _put_word(mut bytes: List[UInt8], word: UInt64):
+     """One word's 8 bytes, little-endian."""
+     for b in range(8):  # small-loop(the 8 bytes of one word)
+diff --git a/src/autograd/function_bind.mojo b/src/autograd/function_bind.mojo
+index 4431540..36f3add 100644
+--- a/src/autograd/function_bind.mojo
++++ b/src/autograd/function_bind.mojo
+@@ -30,30 +30,49 @@ object, in the signature's order, so one call has one text however it was writte
+ AN OBJECT THAT STANDS FOR AN ARRAY IT HOLDS (BFGS(), a frozen distribution: the schema's "stands_for") is a record of the
+ language's, no object of the core: it is given as {"@held": its array, name: value, ..}, the values the call takes with it
+ beside the array (CensoredData's censored), and is that array here, as in the single call.
+-AN ESTIMATOR'S NODE (lane w888; autograd/member_node.mojo THE FOUR NODES) is bound here too, by a signature made from what
+-the method reads (`fn_member_signature`): X, then y, by position or by name, whatever the class's reference calls them;
+-sample_weight, "@new" (the construction's arguments, one mapping) and "@state" (the state's tensor, or a saved state's
+-words) by name; any other argument by its own name, an array where a tensor, a mapping of parts or a list of tensors is
+-given and a value otherwise. So s.PCA(n_components=3).fit(x) is, from every language, two calls:
+-  function("PCA", arguments={"@new": {"n_components": 3}})            -> state
+-  function("PCA.fit", positional=[x], arguments={"@state": state})    -> state (the one to use from there on)
++AN ARRAY OF THE CALLER'S OWN (lane w897), anywhere in the two values, is an entry of the call's array block, named by its
++place (a TREE_ARRAY leaf), admitted as every method's arrays are (core/member_array_block.mojo): for an array it is written
++with its element type and extents ({"@array": .., "@dtype": .., "@shape": ..}), so the function reads it in its own width;
++for a value as the numbers it holds.
++AN ESTIMATOR'S CALL (lanes w888, w897; autograd/member_node.mojo THE FOUR NODES) is bound here too, by the signature its class
++and its method publish (`fn_member_signature`). So s.PCA(n_components=3).fit(x) is, from every language, two calls:
++  function("PCA", arguments={"n_components": 3})        -> the estimator, a tensor
++  function("PCA.fit", positional=[estimator, x])        -> the estimator to use from there on
++and `fn_member_call` makes of them the marks the node holds, "@new" (the construction's arguments, one mapping) and "@state"
++(the state's tensor, or a saved state's words), which a caller may also give by name itself. The method's arguments go by
++position in its reference's order or by name, the reference's or the core's (raw_documents, X); any other argument by its own
++name, an array where a tensor, a mapping of parts or a list of tensors is given and a value otherwise.
++THE SIGNATURE of a member (tools/ops/gen_member_schema.py `member_signature_text`): the arguments it takes by position, in
++order, "," between them:
++               @X   an array            n   an array or a value, as it is given            -y   taken and not used
++               X=raw_documents=X        the core's name, then the names a caller may give it by
++and of a class the settings it takes by position.
+ A caller of the C function may name its tensors as {"@input": i} over the `inputs` list instead of TREE_TENSOR leaves
+ (where the function takes a value, {"@value": i} too: the saved form's own mark), and give either value as its JSON text.
+ 
+ CARE: once per call of a function in a session: one walk of its arguments, one signature a function a session (`FnNodes`).
+-Nothing per element. State: none."""
++Per element only of an array of the caller's own, which the node's words hold as text: a large one is a tensor of the session
++(Session.tensor). State: none."""
+ from core.json_schema_value import json_tree_value
+ from core.member_schema_types import (
+-    SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
+-    SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_NO_X, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
++    SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
++    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
+ )
+ from core.member_state_entry import member_state_find
+ from core.member_untyped import UNTYPED_MARK
+ from core.native_json_value import JsonDoc, json_escape_into, json_parse
++from core.c_array_block import C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_COO
++from core.fn_entry_kit import fn_lent
++from core.member_dtypes import (
++    MEMBER_DTYPE_MASK, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_F16, MEMBER_BF16, MEMBER_U32,
++    MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_BOOL,
++)
++from core.result_array import RESULT_DTYPE_TEXT
++from core.text_utf8 import text_admitted
+ from autograd.function_args import (
+     FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, FN_TABLE_MARK, FN_NEW_MARK,
+-    FN_STATE_MARK, fn_marker_refusal,
++    FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal,
+ )
+ 
+ #: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its nodes (restated, as autograd/session_weights_load.mojo does: that
+@@ -62,10 +81,14 @@ comptime _VALUE_TREE = 16
+ comptime _TREE_LIST = 20
+ comptime _TREE_TUPLE = 21
+ comptime _TREE_DICT = 22
++comptime _TREE_ARRAY = 23
+ comptime _TREE_BIGINT = 25
+ comptime _TREE_TENSOR = 28
++#: an array's layout bit in its dtype word (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; restated as above)
++comptime _COLUMN_MAJOR = 256
+ #: an object given as the array it holds (module note); never in a node's words
+ comptime _HELD_MARK = "@held"
++comptime _BY_PLACE = "positional must be a list of the function's positional arguments, or None"
+ comptime _BY_NAME = "arguments must be a mapping of the function's argument names to their values, or None"
+ #: the deepest nesting of one argument (core/native_json_value.mojo's own bound)
+ comptime _DEPTH = 64
+@@ -76,6 +99,8 @@ comptime SIG_ARRAY = 1
+ comptime SIG_LIST = 2
+ comptime SIG_LIST_OR_ONE = 3
+ comptime SIG_NAMED = 4
++#: a member's argument, an array or a value as it is given (`_put_open`)
++comptime SIG_OPEN = 5
+ #: how one argument of the signature is given (FnTaken.how)
+ comptime TAKE_ONE = 0
+ comptime TAKE_REST = 1
+@@ -87,25 +112,43 @@ comptime TAKE_DST = 6
+ comptime TAKE_C_NAME = 7
+ #: an estimator node's "@state": a tensor, or a saved state's words
+ comptime TAKE_STATE = 8
++#: an argument a member's reference takes and does not use (PCA.fit's y)
++comptime TAKE_UNUSED = 9
+ #: what stands for an argument (FnSignature.given_by): an object of the library, a text, an object for the array it holds
+ comptime GIVEN_OBJECT = 0
+ comptime GIVEN_TEXT = 1
+ comptime GIVEN_HELD = 2
++#: what a path names (core/verify_c.mojo `verify_c_member_signature`): a function, a class, a member of one
++comptime PATH_FUNCTION = 0
++comptime PATH_CLASS = 1
++comptime PATH_MEMBER = 2
+ 
+ 
+ struct FnTaken(Copyable, Movable):
+     """One argument of a signature: its name, how it is given, and the C names it stands for with what each takes."""
+     var name: String
++    #: the other names it may be given by (a member's argument: the core's X, its reference's raw_documents)
++    var also: List[String]
+     var how: Int
+     var names: List[String]
+     var forms: List[Int]
+ 
+     def __init__(out self, var name: String, how: Int):
+         self.name = name^
++        self.also = List[String]()
+         self.how = how
+         self.names = List[String]()
+         self.forms = List[Int]()
+ 
++    def takes(self, name: String) -> Bool:
++        """Whether `name` is this argument's."""
++        if self.name == name:
++            return True
++        for k in range(len(self.also)):  # small-loop(the argument's other names: none for a function's)
++            if self.also[k] == name:
++                return True
++        return False
++
+ 
+ struct FnSignature(Copyable, Movable):
+     """A function's signature, read once per function per session: the arguments in order, how many of them may be given
+@@ -123,9 +166,14 @@ struct FnSignature(Copyable, Movable):
+     var given_as: List[String]
+     #: an estimator's member: an argument of any other name is taken as it is given (`_put_open`)
+     var open: Bool
++    #: what the path names (PATH_*), and a class's settings that go by position, in order
++    var path: Int
++    var settings: List[String]
+ 
+     def __init__(out self):
+         self.open = False
++        self.path = PATH_FUNCTION
++        self.settings = List[String]()
+         self.taken = List[FnTaken]()
+         self.positional = -1
+         self.kwds_param = String("")
+@@ -140,7 +188,7 @@ struct FnSignature(Copyable, Movable):
+         """The arguments a refusal lists: every one the reference has, a "*" before those given by name only."""
+         var text = String("")
+         for k in range(len(self.taken)):  # small-loop(a refusal's words)
+-            if self.taken[k].how == TAKE_C_NAME or self.taken[k].how == TAKE_STATE:
++            if self.taken[k].how == TAKE_C_NAME or self.taken[k].how == TAKE_STATE or self.taken[k].how == TAKE_UNUSED:
+                 continue
+             if text.byte_length() > 0:
+                 text += ", "
+@@ -254,25 +302,36 @@ def fn_signature(text: String) raises -> FnSignature:
+     return sig^
+ 
+ 
+-def fn_member_signature(inputs: Int) -> FnSignature:
+-    """The signature of an estimator's member whose method reads `inputs` (SCHEMA_INPUT_* bits, 0 for a class or an
+-    attribute): module note, AN ESTIMATOR'S NODE. Once per path per session."""
++def fn_member_signature(path: Int, text: String) -> FnSignature:
++    """The signature of an estimator's class or member (PATH_*) from what the library publishes for it, `text` (module
++    note, AN ESTIMATOR'S CALL). Once per path per session."""
+     var sig = FnSignature()
+-    if (inputs & SCHEMA_INPUT_X) != 0 and (inputs & SCHEMA_INPUT_NO_X) == 0:
+-        sig.taken.append(FnTaken(String("X"), TAKE_ONE))
+-    if (inputs & (SCHEMA_INPUT_Y | SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS | SCHEMA_INPUT_Y_RAW)) != 0:
+-        sig.taken.append(FnTaken(String("y"), TAKE_ONE))
++    sig.path = path
++    var entries = _cut(text, 44)  # ","
++    if path == PATH_CLASS:
++        sig.settings = entries^
++        entries = List[String]()
++    for k in range(len(entries)):  # small-loop(the method's arguments by position)
++        var array = entries[k].startswith("@")
++        var unused = entries[k].startswith("-")
++        var said = _cut(_after(entries[k], 1) if array or unused else entries[k].copy(), 61)  # "="
++        var one = FnTaken(said[1].copy() if len(said) > 1 else said[0].copy(), TAKE_UNUSED if unused else TAKE_ONE)
++        for a in range(2, len(said)):  # small-loop(the argument's other names)
++            one.also.append(said[a].copy())
++        one.names.append(said[0].copy())
++        one.forms.append(SIG_ARRAY if array else SIG_OPEN)
++        sig.taken.append(one^)
+     sig.positional = len(sig.taken)
+     var named: List[String] = [String("X"), String("y"), String("sample_weight")]
+     for k in range(len(named)):  # small-loop(the three arrays every method calls by these names)
+         var held = False
+         for j in range(sig.positional):  # small-loop(as above)
+-            held = held or sig.taken[j].name == named[k]
++            held = held or sig.taken[j].takes(named[k])
+         if not held:
+-            sig.taken.append(FnTaken(named[k].copy(), TAKE_C_NAME))
+-    for k in range(len(sig.taken)):  # small-loop(as above)
+-        sig.taken[k].names.append(sig.taken[k].name.copy())
+-        sig.taken[k].forms.append(SIG_ARRAY)
++            var one = FnTaken(named[k].copy(), TAKE_C_NAME)
++            one.names.append(named[k].copy())
++            one.forms.append(SIG_ARRAY)
++            sig.taken.append(one^)
+     var made = FnTaken(String(FN_NEW_MARK), TAKE_C_NAME)
+     made.names.append(String(FN_NEW_MARK))
+     made.forms.append(SIG_VALUE)
+@@ -343,19 +402,41 @@ def _member(v: SchemaValue, j: Int, name: String) raises -> Int:
+     return -1
+ 
+ 
++struct FnBlock(ImplicitlyCopyable, Movable):
++    """The arrays a call gave beside its arguments, the method's array block as the member reads it, borrowed for the call:
++    the addresses, ranks, extents' addresses and dtype words, by address, and how many."""
++    var arrays: Int
++    var count: Int
++    var ranks: Int
++    var shapes: Int
++    var dtypes: Int
++
++    def __init__(out self, arrays: Int = 0, count: Int = 0, ranks: Int = 0, shapes: Int = 0, dtypes: Int = 0):
++        self.arrays = arrays
++        self.count = count if arrays != 0 else 0
++        self.ranks = ranks
++        self.shapes = shapes
++        self.dtypes = dtypes
++
++
+ struct FnBinding(Movable):
+     """One call's arguments as they are written: the JSON object so far, the tensors it names (each once), the tensors a C
+-    caller listed, and which of those some argument named."""
++    caller listed, and which of those some argument named, and the arrays of the caller's own."""
+     var who: String
+     var body: List[UInt8]
+     var inputs: List[Int]
+     var listed: List[Int]
+     var named: List[Bool]
++    var block: FnBlock
++    #: inside an object's own settings, whose arrays are no entries of this call's block
++    var settings: Bool
+     #: the values an object given as its array brought with it (`_put_beside`), each written once
+     var beside: List[String]
+ 
+-    def __init__(out self, var who: String, var listed: List[Int]):
++    def __init__(out self, var who: String, var listed: List[Int], block: FnBlock):
+         self.beside = List[String]()
++        self.block = block
++        self.settings = False
+         self.who = who^
+         self.body = List[UInt8]()
+         self.inputs = List[Int]()
+@@ -484,6 +565,159 @@ def _object(handle: Int) -> SchemaValue:
+     return v^
+ 
+ 
++def _word(address: Int, k: Int) -> Int:
++    """Word `k` of the block's words at `address`."""
++    return Int(fn_lent[DType.int64](address, k + 1)[k])
++
++
++def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
++    """Element `at` of an array as a number of the saved form; a bool as one (`flag`) or as 0 and 1, a float16 or bfloat16
++    one as its 16 bits, a complex one as two numbers."""
++    if dtype == MEMBER_F32:
++        b.put(_number(Float64(fn_lent[DType.float32](address, at + 1)[at])))
++    elif dtype == MEMBER_F64:
++        b.put(_number(fn_lent[DType.float64](address, at + 1)[at]))
++    elif dtype == MEMBER_I64:
++        b.put(String(Int(fn_lent[DType.int64](address, at + 1)[at])))
++    elif dtype == MEMBER_I32:
++        b.put(String(Int(fn_lent[DType.int32](address, at + 1)[at])))
++    elif dtype == MEMBER_U32:
++        b.put(String(Int(fn_lent[DType.uint32](address, at + 1)[at])))
++    elif dtype == MEMBER_U8:
++        b.put(String(Int(fn_lent[DType.uint8](address, at + 1)[at])))
++    elif dtype == MEMBER_I8:
++        b.put(String(Int(fn_lent[DType.int8](address, at + 1)[at])))
++    elif dtype == MEMBER_BOOL:
++        var held = fn_lent[DType.uint8](address, at + 1)[at] != UInt8(0)
++        if flag:
++            b.put(String("true") if held else String("false"))
++        else:
++            b.put(String("1") if held else String("0"))
++    elif dtype == MEMBER_C64:
++        _element(address, MEMBER_F32, 2 * at, flag, b)
++        b.put(String(", "))
++        _element(address, MEMBER_F32, 2 * at + 1, flag, b)
++    elif dtype == MEMBER_C128:
++        _element(address, MEMBER_F64, 2 * at, flag, b)
++        b.put(String(", "))
++        _element(address, MEMBER_F64, 2 * at + 1, flag, b)
++    else:  # (float16, bfloat16: `_literal` and `_nested` take no other)
++        b.put(String(Int(fn_lent[DType.uint16](address, at + 1)[at])))
++
++
++def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding):
++    """{"@array": the elements in row-major order, "@dtype": .., "@shape": ..}: one pass over an array of the caller's own."""
++    var n = 1
++    for a in range(len(dims)):  # small-loop(the array's axes)
++        n *= dims[a]
++    _mark(FN_ARRAY_MARK, b)
++    b.put(String("["))
++    for i in range(n):  # small-loop(the array's elements, once per call: module note, CARE)
++        if i > 0:
++            b.put(String(", "))
++        _element(address, dtype, (i % dims[1]) * dims[0] + i // dims[1] if by_column else i, False, b)
++    b.put(String("], "))
++    json_escape_into(b.body, FN_DTYPE_MARK)
++    b.put(String(": ") + String(dtype) + ", ")
++    json_escape_into(b.body, FN_SHAPE_MARK)
++    b.put(String(": ["))
++    for a in range(len(dims)):  # small-loop(the array's axes)
++        b.put((String(", ") if a > 0 else String("")) + String(dims[a]))
++    b.put(String("]}"))
++
++
++def _sparse(address: Int, key: String, mut b: FnBinding) raises:
++    """A sparse matrix of the caller's own (the plain descriptor the array block holds, core/c_array_block.mojo
++    `c_sparse_words`) by its three parts and its shape."""
++    var layout = _word(address, 0)
++    var stored = _word(address, 3)
++    _mark(FN_SPARSE_MARK, b)
++    json_escape_into(b.body, String("csr") if layout == C_SPARSE_CSR else (
++        String("coo") if layout == C_SPARSE_COO else String("csc")))
++    var major = stored
++    if layout != C_SPARSE_COO:
++        major = _word(address, 1 if layout == C_SPARSE_CSR else 2) + 1
++    b.put(String(", \"data\": "))
++    if _word(address, 4) == 0 and stored > 0:  # (no values: every stored one is 1)
++        _mark(FN_ARRAY_MARK, b)
++        for i in range(stored):  # small-loop(the matrix's stored values)
++            b.put(String("[1.0") if i == 0 else String(", 1.0"))
++        b.put(String("]}"))
++    else:
++        _dense(_word(address, 4), _word(address, 5) & MEMBER_DTYPE_MASK, [stored], False, b)
++    b.put(String(", \"col\": ") if layout == C_SPARSE_COO else String(", \"indices\": "))
++    _dense(_word(address, 6), _word(address, 7) & MEMBER_DTYPE_MASK, [stored], False, b)
++    b.put(String(", \"row\": ") if layout == C_SPARSE_COO else String(", \"indptr\": "))
++    _dense(_word(address, 8), _word(address, 9) & MEMBER_DTYPE_MASK, [major], False, b)
++    b.put(String(", \"shape\": [") + String(_word(address, 1)) + ", " + String(_word(address, 2)) + "]}")
++
++
++def _texts(address: Int, count: Int, mut b: FnBinding):
++    """{"@text": [..]} of a text array of the caller's own (each text NUL-ended, back to back)."""
++    _mark(FN_TEXT_MARK, b)
++    b.put(String("["))
++    var at = address
++    for i in range(count):  # small-loop(the array's texts)
++        var bytes = List[UInt8]()
++        while fn_lent[DType.uint8](at, 1)[0] != UInt8(0):  # small-loop(one text's bytes)
++            bytes.append(fn_lent[DType.uint8](at, 1)[0])
++            at += 1
++        at += 1
++        if i > 0:
++            b.put(String(", "))
++        json_escape_into(b.body, text_admitted(bytes^))
++    b.put(String("]}"))
++
++
++def _own(v: SchemaValue, j: Int, key: String, value: Bool, mut b: FnBinding) raises:
++    """Node j, an array of the caller's own (module note), written for an array, or (`value`) as the numbers it holds: a
++    number, or a list nested as its axes are."""
++    var k = Int(v.exact[2 * j + 1])
++    if b.settings or k < 0 or k >= b.block.count:
++        raise Error("ValueError: " + b.who + ": argument '" + key + "' names an array the call was not given")
++    var address = _word(b.block.arrays, k)
++    var word = _word(b.block.dtypes, k) if b.block.dtypes != 0 else MEMBER_F32
++    var rank = _word(b.block.ranks, k) if b.block.ranks != 0 else 0
++    var dims = List[Int]()
++    var n = 1
++    for a in range(rank):  # small-loop(the array's axes)
++        dims.append(_word(_word(b.block.shapes, k), a))
++        n *= dims[a]
++    if address == 0 and n > 0:
++        raise Error("TypeError: " + b.who + ": argument '" + key + "': an array of the call is None")
++    var sparse = (word & C_LAYOUT_SPARSE) != 0
++    var dtype = word & MEMBER_DTYPE_MASK
++    if not value:
++        if sparse:
++            _sparse(address, key, b)
++        elif dtype == RESULT_DTYPE_TEXT:
++            _texts(address, n, b)
++        else:
++            _dense(address, dtype, dims, (word & _COLUMN_MAJOR) != 0 and rank == 2, b)
++        return
++    if (sparse or dtype == MEMBER_C64 or dtype == MEMBER_C128 or dtype == MEMBER_F16 or dtype == MEMBER_BF16
++            or dtype == RESULT_DTYPE_TEXT):
++        raise Error("TypeError: " + b.who + ": argument '" + key + "' takes a number or a list of them: an array of float32, "
++            + "float64, whole numbers or bools")
++    var by_column = (word & _COLUMN_MAJOR) != 0 and rank == 2
++    if n == 0:
++        b.put(String("[]"))
++    for i in range(n):  # small-loop(the array's elements, once per call: module note, CARE)
++        if i > 0:
++            b.put(String(", "))
++        var step = 1
++        for a in range(rank - 1, -1, -1):  # small-loop(the axes that start here)
++            step *= dims[a]
++            if i % step == 0:
++                b.put(String("["))
++        _element(address, dtype, (i % dims[1]) * dims[0] + i // dims[1] if by_column else i, True, b)
++        step = 1
++        for a in range(rank - 1, -1, -1):  # small-loop(the axes that end here)
++            step *= dims[a]
++            if (i + 1) % step == 0:
++                b.put(String("]"))
++
++
+ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) raises -> Int:
+     """Node j as the saved form writes it, and the node after it: a number, a text, None, a list, a mapping, or an object
+     of the library by its construction ({"@make": ...}, its own objects within). A tensor here is refused: it stands
+@@ -527,17 +761,24 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
+                 json_escape_into(b.body, v.texts[at])
+             elif _kind(v, at) == SCHEMA_VALUE_INT:
+                 json_escape_into(b.body, String(Int(v.exact[2 * at + 1])))
++            elif _kind(v, at) == SCHEMA_VALUE_FLOAT and Float64(Int64(v.numbers[at])) == v.numbers[at]:
++                # (a language whose numbers are doubles: class_weight's labels)
++                json_escape_into(b.body, String(Int(v.numbers[at])))
+             else:
+                 raise Error("TypeError: " + b.who + ": argument '" + key + "' is a mapping whose keys are not texts")
+             b.put(String(": "))
+             at = _plain(v, at + 1, key, b, depth + 1)
+         b.put(String("}"))
+         return at
++    elif kind == _TREE_ARRAY:
++        _own(v, j, key, True, b)
+     elif kind == SCHEMA_VALUE_ESTIMATOR:
+         var entry = member_state_find(Int(v.exact[2 * j + 1]))
+         var made_name = entry[].record.name.copy()
+         var made_keys = entry[].record.keys.copy()
+         var made_values = entry[].record.values.copy()
++        var within = b.settings
++        b.settings = True
+         b.put(String("{"))
+         json_escape_into(b.body, FN_MAKE_MARK)
+         b.put(String(": "))
+@@ -575,6 +816,7 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
+             else:
+                 _flat(one, key, b)
+         b.put(String("}"))
++        b.settings = within
+     elif kind == _TREE_TENSOR:
+         raise Error("TypeError: " + b.who + ": argument '" + key + "' holds a tensor inside a list or a mapping; give the "
+             + "tensor itself, or the numbers")
+@@ -606,12 +848,15 @@ def _table(v: SchemaValue, j: Int, columns: Int, key: String, mut b: FnBinding)
+             if k > 0:
+                 b.put(String(", "))
+             var which = b.tensor(v, at + 1, key)
+-            if _kind(v, at) != SCHEMA_VALUE_TEXT or which < 0:
++            if _kind(v, at) != SCHEMA_VALUE_TEXT or (which < 0 and _kind(v, at + 1) != _TREE_ARRAY):
+                 raise Error("TypeError: " + b.who + ": argument '" + key + "': a table is a mapping of its columns' names to "
+-                    + "tensors of the session (Session.tensor)")
++                    + "arrays or tensors of the session (Session.tensor)")
+             json_escape_into(b.body, v.texts[at])
+             b.put(String(": "))
+-            _put_input(which, b)
++            if which < 0:
++                _own(v, at + 1, key, False, b)
++            else:
++                _put_input(which, b)
+             at = _next(v, at + 1)
+         b.put(String("}}"))
+         return
+@@ -658,6 +903,9 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
+         elif which >= 0:
+             _put_input(which, b)
+             at = _next(v, at + 1)
++        elif _kind(v, at + 1) == _TREE_ARRAY and v.texts[at] != "shape":
++            _own(v, at + 1, key, False, b)
++            at += 2
+         elif v.texts[at] == FN_INPUT_MARK:
+             b.put(String(b.of_list(v, at + 1, key)))
+             at += 2
+@@ -680,6 +928,9 @@ def _one_array(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
+     if kind == _TREE_DICT:
+         _marked(v, j, key, b)
+         return
++    if kind == _TREE_ARRAY:
++        _own(v, j, key, False, b)
++        return
+     if kind == SCHEMA_VALUE_NONE:
+         raise Error("TypeError: " + b.who + ": argument '" + key + "': an array of the list is None")
+     if kind == SCHEMA_VALUE_ESTIMATOR:
+@@ -693,11 +944,11 @@ def _one_array(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
+ 
+ 
+ def _holds_arrays(v: SchemaValue, j: Int) raises -> Bool:
+-    """Whether a list's first item is a tensor or a mapping of parts."""
++    """Whether a list's first item is a tensor, an array or a mapping of parts."""
+     if not _listed(v, j) or _count(v, j) == 0:
+         return False
+     var kind = _kind(v, j + 1)
+-    return kind == _TREE_TENSOR or kind == _TREE_DICT
++    return kind == _TREE_TENSOR or kind == _TREE_ARRAY or kind == _TREE_DICT
+ 
+ 
+ def _by_mark(v: SchemaValue, j: Int) -> Bool:
+@@ -727,6 +978,9 @@ def _put_arrays(v: SchemaValue, nodes: List[Int], key: String, mut b: FnBinding)
+ 
+ def _put(v: SchemaValue, j: Int, key: String, form: Int, mut b: FnBinding) raises:
+     """Node j given for the C name `key`, which takes `form`. None for an array is an array not given."""
++    if form == SIG_OPEN:
++        _put_open(v, j, key, b)
++        return
+     if form == SIG_VALUE:
+         b.key(key)
+         var which = b.value_tensor(v, j, key)
+@@ -871,6 +1125,91 @@ def fn_of_estimator(named: SchemaValue) raises -> Bool:
+     return _member(named, 0, FN_NEW_MARK) >= 0 or _member(named, 0, FN_STATE_MARK) >= 0
+ 
+ 
++def _root(kind: Int, count: Int) -> SchemaValue:
++    """A TREE of one list or mapping whose `count` items come next (`_copied`, `_named`)."""
++    var v = SchemaValue(_VALUE_TREE, 1.0, String(""))
++    v.exact.append(Int64(kind | (count << 8)))
++    v.exact.append(Int64(0))
++    v.numbers.append(0.0)
++    v.texts.append(String(""))
++    return v^
++
++
++def _named(name: String, mut into: SchemaValue):
++    """The next member's name."""
++    into.exact.append(Int64(SCHEMA_VALUE_TEXT))
++    into.exact.append(Int64(name.byte_length() + 1))
++    into.numbers.append(0.0)
++    into.texts.append(name.copy())
++
++
++def _copied(v: SchemaValue, first: Int, end: Int, mut into: SchemaValue):
++    """Nodes `first` up to `end` as they are."""
++    for k in range(first, end):  # small-loop(one call's argument nodes)
++        into.exact.append(v.exact[2 * k])
++        into.exact.append(v.exact[2 * k + 1])
++        into.numbers.append(v.numbers[k])
++        into.texts.append(v.texts[k].copy())
++
++
++def fn_member_call(who: String, sig: FnSignature, mut positional: SchemaValue, mut arguments: SchemaValue) raises:
++    """A call of a class or of an estimator's member (`sig.path`) as its node holds it (module note): the settings given
++    under "@new", those by position under their names; the estimator, the first value by position, under "@state". A call
++    that names either mark itself is left as it is. Once per call of an estimator node; nothing per element."""
++    var by_place = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
++    swap(by_place, positional)
++    var by_name = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
++    swap(by_name, arguments)
++    by_name = fn_named_values(by_name^)
++    if fn_of_estimator(by_name):
++        swap(by_place, positional)
++        swap(by_name, arguments)
++        return
++    var places = List[Int]()
++    if by_place.kind != SCHEMA_VALUE_NONE:
++        by_place = fn_tree(by_place^, String(_BY_PLACE))
++        if not _listed(by_place, 0):
++            raise Error("TypeError: Session.function: " + String(_BY_PLACE))
++        places = _items(by_place, 0)
++    var named = 0
++    if by_name.kind != SCHEMA_VALUE_NONE:
++        named = _count(by_name, 0)
++        # (a language whose empty mapping is its empty list sends that)
++        if _kind(by_name, 0) != _TREE_DICT and not (_listed(by_name, 0) and named == 0):
++            raise Error("TypeError: Session.function: " + String(_BY_NAME))
++    if sig.path == PATH_CLASS:
++        if len(places) > len(sig.settings):
++            raise Error("TypeError: " + who + "() takes " + String(len(sig.settings)) + " positional arguments but "
++                + String(len(places)) + " were given; every other argument goes by name")
++        var made = _root(_TREE_DICT, 1)
++        _named(String(FN_NEW_MARK), made)
++        var inner = _root(_TREE_DICT, len(places) + named)
++        _copied(inner, 0, 1, made)
++        for k in range(len(places)):  # small-loop(the settings by position)
++            if named > 0 and _member(by_name, 0, sig.settings[k]) >= 0:
++                raise Error("TypeError: " + who + "() got multiple values for argument '" + sig.settings[k] + "'")
++            _named(sig.settings[k], made)
++            _copied(by_place, places[k], _next(by_place, places[k]), made)
++        if named > 0:
++            _copied(by_name, 1, _next(by_name, 0), made)
++        swap(made, arguments)
++        return
++    if len(places) == 0:
++        raise Error("TypeError: " + who + "() is called on an estimator of the session, its first value by position (the "
++            + "tensor its class, or its last fit, answered)")
++    var given = _root(_TREE_DICT, 1 + named)
++    _named(String(FN_STATE_MARK), given)
++    var after = _next(by_place, places[0])
++    _copied(by_place, places[0], after, given)
++    if named > 0:
++        _copied(by_name, 1, _next(by_name, 0), given)
++    swap(given, arguments)
++    if len(places) > 1:
++        var rest = _root(_TREE_LIST, len(places) - 1)
++        _copied(by_place, after, _next(by_place, 0), rest)
++        swap(rest, positional)
++
++
+ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var arguments: SchemaValue,
+             mut b: FnBinding) raises:
+     """THE BINDING of one call of function `who`: `positional` its values by position (a list, or None) and `arguments` its
+@@ -880,7 +1219,7 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
+     var by_name = arguments.kind != SCHEMA_VALUE_NONE
+     var v = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+     var w = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+-    var by_place_text = String("positional must be a list of the function's positional arguments, or None")
++    var by_place_text = String(_BY_PLACE)
+     var by_name_text = String(_BY_NAME)
+     if by_place:
+         v = fn_tree(positional^, by_place_text)
+@@ -916,7 +1255,7 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
+                 raise Error("TypeError: Session.function: " + by_name_text)
+             var found = -1
+             for k in range(n):  # small-loop(the function's arguments)
+-                if sig.taken[k].name == w.texts[at]:
++                if sig.taken[k].takes(w.texts[at]):
+                     found = k
+             if found < 0:
+                 others.append(at)
+@@ -951,6 +1290,8 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
+ 
+ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: Int, mut b: FnBinding) raises:
+     """Node j given as argument `one` of the signature."""
++    if one.how == TAKE_UNUSED:
++        return
+     var other = _stands_for(sig, one.name, v, j)
+     if other.byte_length() > 0:
+         _put(v, j, other, _form_of(sig, other), b)
+@@ -982,7 +1323,7 @@ def _put_open(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
+     var at = j
+     if _listed(v, j) and _count(v, j) > 0:
+         at = j + 1
+-    var array = _kind(v, at) == _TREE_TENSOR
++    var array = _kind(v, at) == _TREE_TENSOR or _kind(v, at) == _TREE_ARRAY
+     if _kind(v, at) == _TREE_DICT:
+         array = (_member(v, at, FN_INPUT_MARK) >= 0 or _member(v, at, FN_SPARSE_MARK) >= 0
+                  or _member(v, at, FN_TEXT_MARK) >= 0 or _member(v, at, FN_ARRAY_MARK) >= 0
+diff --git a/src/autograd/function_node.mojo b/src/autograd/function_node.mojo
+index 95fc022..f903637 100644
+--- a/src/autograd/function_node.mojo
++++ b/src/autograd/function_node.mojo
+@@ -86,19 +86,20 @@ from core.member_dtypes import (
+ from core.verify_c import (
+     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
+     verify_c_result_free, verify_c_free, verify_c_function_reads, verify_c_function_signature,
++    verify_c_member_signature,
+ )
+ from autograd.function_args import (
+     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST,
+ )
+ from autograd.function_bind import (
+-    FnBinding, FnSignature, fn_bind, fn_signature, fn_named_values, fn_of_estimator, fn_member_signature,
++    FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
+ )
+ from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
+ from sequence.exec_trait import Exec
+ # lane w887: a member of an estimator as a node's target
+ from autograd.member_node import (
+     MemberTarget, MemberHeld, MEMBER_NONE, member_named, member_value, member_plan_read, member_call, member_token,
+-    member_release, member_method_inputs,
++    member_release,
+ )
+ from autograd.nn_cbw import _fnv
+ from autograd.program import OpsProgram
+@@ -622,19 +623,21 @@ struct FnNodes(Movable):
+         self.refusals = List[FnRefusal]()
+ 
+     def bind(mut self, name: String, var positional: SchemaValue, var arguments: SchemaValue, var listed: List[Int],
+-             mut inputs: List[Int]) raises -> List[Int]:
++             block: FnBlock, mut inputs: List[Int]) raises -> List[Int]:
+         """The words of the node that one call of function `name` is (autograd/function_bind.mojo THE BINDING): its
+-        positional and named values, `listed` the tensors a C caller names by {"@input": i}; the node's tensors into
+-        `inputs`. The signature is asked of the front at the function's first call in this session; an estimator's member
+-        ("PCA.fit", told by its "@new" or "@state") has one too, from what its method is said to read (lane w888)."""
++        positional and named values, `listed` the tensors a C caller names by {"@input": i}, `block` the call's arrays; the
++        node's tensors into `inputs`. The signature is asked of the front at the path's first call in this session: a
++        class's and a method's ("PCA", "PCA.fit"; lane w897), else a function's."""
+         if name not in self.signatures:
+-            var named = fn_named_values(arguments^)
+-            if fn_of_estimator(named):
+-                self.signatures[name] = fn_member_signature(member_method_inputs(name))
+-            else:
++            var text = String("")
++            var path = verify_c_member_signature(name, text)
++            if path == PATH_FUNCTION:
+                 self.signatures[name] = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
+-            arguments = named^
+-        var b = FnBinding(name.copy(), listed^)
++            else:
++                self.signatures[name] = fn_member_signature(path, text)
++        if self.signatures[name].path != PATH_FUNCTION:
++            fn_member_call(name, self.signatures[name], positional, arguments)
++        var b = FnBinding(name.copy(), listed^, block)
+         fn_bind(name, self.signatures[name], positional^, arguments^, b)
+         swap(inputs, b.inputs)
+         return fn_words_of(name, b.body)
+diff --git a/src/autograd/member_node.mojo b/src/autograd/member_node.mojo
+index 80fb10a..0136616 100644
+--- a/src/autograd/member_node.mojo
++++ b/src/autograd/member_node.mojo
+@@ -503,19 +503,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
+         values.append(named^)
+ 
+ 
+-def member_method_inputs(name: String) -> Int:
+-    """What the method an estimator node's path names reads (SCHEMA_INPUT_* bits), 0 for a class or a fitted attribute; an
+-    unknown name is refused when the node is planned. Once per path per session (autograd/function_bind.mojo
+-    `fn_member_signature`)."""
+-    var dot = name.rfind(".")
+-    if dot <= 0:
+-        return 0
+-    try:
+-        return verify_c_method(String(name[byte=:dot]), String(name[byte=dot + 1:]))[2]
+-    except:
+-        return 0
+-
+-
+ def _class_word(name: String) -> Int:
+     """A class's name as one word (FNV-1a, as a node's key)."""
+     var h = UInt64(0xCBF29CE484222325)
+diff --git a/src/autograd/ops_api.mojo b/src/autograd/ops_api.mojo
+index 461a21d..c22988b 100644
+--- a/src/autograd/ops_api.mojo
++++ b/src/autograd/ops_api.mojo
+@@ -158,7 +158,7 @@ from autograd.function_node import (
+ )
+ from autograd.function_args import (
+     FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
+-    fn_view_value,
++    fn_view_value, fn_held_view,
+ )
+ from autograd.function_node import FnOut, fn_output_listed  # lane w885
+ from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
+@@ -186,7 +186,7 @@ from autograd.tape import LEAF_GONE, LEAF_MADE
+ from core.fn_entry_kit import fn_field_dims, fn_cast_kind
+ from core.result_array import ResultArray, result_shaped
+ from core.result_store import result_at
+-from core.verify_c import verify_c_result_free
++from core.verify_c import verify_c_result_free, verify_c_state_class
+ from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL
+ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
+ # lane w877 end
+@@ -6457,13 +6457,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+             ref t = plan.args.tables[part]
+             var columns = List[FnView](capacity=len(t.inputs))
+             for c in range(len(t.inputs)):  # small-loop(the table's columns)
++                if t.inputs[c] < 0:  # (lane w897: an array of the call's own)
++                    columns.append(fn_held_view(plan.args, t.inputs[c]))
++                    continue
+                 columns.append(self._function_lend(t.inputs[c], hs, x, plan.array_keys[k] + "." + t.names[c], 0, rec, lent))
+             fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
+             return
+         ref s = plan.args.sparse[part]
+-        var reads = plan.reads(k)
++        # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
++        var reads = plan.reads(k) if min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0 else 0
+         var views = List[FnView](capacity=4)
+         for p in range(3):  # small-loop(the matrix's three parts)
++            if s.inputs[p] < 0:  # (lane w897: an array of the call's own)
++                views.append(fn_held_view(plan.args, s.inputs[p]))
++                continue
+             views.append(self._function_lend(s.inputs[p], hs, x, plan.array_keys[k] + "." + s.names[p], reads, rec, lent))
+         if s.shape_input >= 0:  # (two numbers the descriptor holds, read here: never lent on the device)
+             views.append(self._function_lend(s.shape_input, hs, x, plan.array_keys[k] + ".shape", 0, rec, lent))
+@@ -7005,7 +7012,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+         return shown^
+ 
+     def function_outputs(
+-        mut self, first: Int, name: String, mut names: List[String], mut leading: Int
++        mut self, first: Int, name: String, mut names: List[String], mut leading: Int, mut classes: List[String],
++        mut now: Int
+     ) raises -> List[Int]:
+         """The answer of a call of function `name` in a session: the tensors of the call that made `first`, one per
+         visible output that is an array of numbers in this call (of any length, 0 included), `names` beside them (a part
+@@ -7013,15 +7021,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+         function's order, or the outputs its signature lists (a test's statistic and pvalue), the others after them by
+         name only; when only one of several listed exists it is the whole answer (svd(compute_uv=False)). What the
+         reference leaves out is left out. `first` in its place, the others one OPS_FUNCTION_OUTPUT each, logged like every
+-        operation, so a capture holds the ones a program's outputs use."""
++        operation, so a capture holds the ones a program's outputs use. Lane w897: `classes` beside the tensors, the class of
++        one that is an estimator ("" for every other), and `now`, for a method that changed its estimator, 1 + the place of
++        the tensor that is it from here on (0: none; it is not one of the `leading`)."""
+         var outs = List[Int]()
+         names.clear()
++        classes.clear()
+         leading = 1
++        now = 0
+         var slot = self._slot(first)
+         var ri = self.fnn.record_of(slot, self.generation[slot])
+         if ri < 0:
+             outs.append(first)
+             names.append(String("result"))
++            classes.append(String(""))
+             return outs^
+         var primary = self.fnn.output_of(slot)
+         # an estimator's state is no part of the answer beside another output (fit_transform's array): it comes last, by
+@@ -7047,11 +7060,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+             others.clear()
+         leading = len(order) if len(order) > 0 else len(others)
+         order.extend(others^)
++        var dot = name.rfind(".")
++        var changed = state >= 0 and dot > 0  # (a class's own path makes the estimator: its answer)
++        if changed and leading == len(order):  # (the estimator alone, or the last of a call that answers no array)
++            leading -= 1
+         var one = List[Int]()
+         var which = List[Int]()
+         var no_fs = List[Float32]()
+         for j in range(len(order)):  # small-loop(the answer's tensors)
+             names.append(self.fnn.records[ri].out_names[order[j]].copy())
++            var part = self.fnn.records[ri].member.place(order[j])
++            if part == -1:
++                classes.append(String(name[byte=:dot]) if changed else name.copy())
++                now = 1 + j if changed else 0
++            elif part >= 0:
++                classes.append(verify_c_state_class(self.fnn.records[ri].member.answered[part].state))
++            else:
++                classes.append(String(""))
+             if order[j] == primary:
+                 outs.append(first)
+                 continue
+diff --git a/src/autograd/session_member.mojo b/src/autograd/session_member.mojo
+index 60d7020..6bc2362 100644
+--- a/src/autograd/session_member.mojo
++++ b/src/autograd/session_member.mojo
+@@ -94,6 +94,7 @@ from autograd.function_node import (
+     OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_FIELD,
+ )
+ from core.fn_entry_kit import field_text  # lane w885: the names of a function's answer
++from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in a session
+ from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
+ from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
+ from autograd.program_io import ProgramInput, HostArray
+@@ -1382,9 +1383,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
+     # lane w877 begin: a public function as a node (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
+     # After every other method's test: no existing method pays a compare for these three.
+     if query == _SOP_FUNCTION:
+-        # (function, positional=None, arguments=None, inputs=None): the function's path, its arguments as its reference
+-        # takes them, by position and by name (each a TREE value, or its JSON text), and the tensors a C caller names in
+-        # them by {"@input": i}. autograd/function_bind.mojo binds them by the function's signature, straight into the node's
++        # (function, positional=None, arguments=None, inputs=None, *arrays): the function's path, a class's or an
++        # estimator's member's, its arguments as its reference takes them, by position and by name (each a TREE value, or its
++        # JSON text), the tensors a C caller names in them by {"@input": i}, and the arrays of the caller's own that they
++        # name by their place. autograd/function_bind.mojo binds them by the signature, straight into the node's
+         # words. (Deleted, lane w885: the arguments' JSON document and its text, made and copied at each call.) One
+         # OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one OPS_FUNCTION_OUTPUT per
+         # further output of the answer
+@@ -1397,15 +1399,21 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
+         if not a.nil(3):
+             listed = a.ints(3, "input", 1)
+         var name = a.text(0)
+-        var words = s[].fnn.bind(name, a.value(1), a.value(2), listed^, slot[].hs)
++        var words = s[].fnn.bind(name, a.value(1), a.value(2), listed^, FnBlock(arrays.arrays, arrays.count, arrays.ranks,
++                                 arrays.shapes, arrays.dtypes), slot[].hs)
+         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
+         # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
+-        # tensor itself for one, a tuple with names for several
++        # tensor itself for one, a tuple with names for several; the class of each that is an estimator, and which one the
++        # estimator that was called is from here on
+         var names = List[String]()
++        var classes = List[String]()
+         var leading = 1
+-        sink.put_ids("outputs", s[].function_outputs(first, name, names, leading))
++        var now = 0
++        sink.put_ids("outputs", s[].function_outputs(first, name, names, leading, classes, now))
+         sink.put_field(field_text("names", names))
+         sink.put_int(2, "leading", leading)
++        sink.put_field(field_text("classes", classes))
++        sink.put_int(4, "state", now)
+         # the function's own warnings are this call's (the RESULT's reserved fields, as a function call answers them):
+         # a GPU library's "ran on the CPU for this GPU request" (core/host_ran.mojo) among them, never dropped
+         var texts = List[String]()
+diff --git a/src/capi/mojolearn_core_capi.mojo b/src/capi/mojolearn_core_capi.mojo
+index 8e33796..1e3a3a3 100644
+--- a/src/capi/mojolearn_core_capi.mojo
++++ b/src/capi/mojolearn_core_capi.mojo
+@@ -9891,6 +9891,47 @@ def _function_signature_inside(function: Int, buf: Int, cap: Int, length: Int, u
+         return _refused(String(error))
+ 
+ 
++def _member_signature_inside(path: Int, buf: Int, cap: Int, length: Int, kind: Int) abi("C") -> Int:
++    """Lane w897: what the path `path` names into *kind (0 no class, 1 a class, 2 a method or a fitted attribute of one), and
++    the arguments it takes by position (core/member_schema_types.mojo SchemaEstimator.signature, SchemaMethod.signature; ""
++    for an attribute) into `buf` with its NUL when `cap` holds it, its bytes into *length. A member the class has not is
++    refused in Python's words. Published for a Session's estimator calls only (core/verify_c.mojo
++    `verify_c_member_signature`), never exported."""
++    if length == 0 or kind == 0:
++        return _arguments("a path's signature needs a length and a kind to write")
++    try:
++        var text = _c_text(path)
++        _put(kind, 0)
++        _put(length, 0)
++        var which = schema_find(text)
++        var dot = text.rfind(".")
++        if which < 0 and dot > 0:
++            which = schema_find(String(text[byte=:dot]))
++            if which >= 0:
++                _put(kind, 2)
++        elif which >= 0:
++            _put(kind, 1)
++            dot = -1
++        if which < 0:
++            return CAPI_OK
++        ref e = schema_estimator_ref(which)[]
++        var signature = e.signature.copy()
++        if dot > 0:
++            var member = String(text[byte=dot + 1:])
++            signature = String("")
++            var read = False
++            for k in range(len(e.attributes)):  # small-loop(the class's fitted attributes)
++                read = read or e.attributes[k].name == member
++            if not read:
++                signature = e.methods[schema_method_index(e, member)].signature.copy()
++        _put(length, signature.byte_length())
++        if signature.byte_length() < cap:
++            _copy_text(signature, buf, cap)
++        return CAPI_OK
++    except error:
++        return _refused(String(error))
++
++
+ def _node_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, states: Int, op: Int,
+                  fit_output: Int, inputs: Int, output: Int, output_dtype: Int, role: Int, query: Int) abi("C") -> Int:
+     """mojolearn_estimator_method as an estimator node asks it (core/verify_c.mojo `verify_c_method`; lane w887), with one
+@@ -9987,7 +10028,7 @@ def verify_publish_c_entries() raises:
+     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
+     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
+     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
+-    comptime assert VERIFY_C_ENTRIES == 33, "VERIFY_C_ENTRIES: one address below per entry, in its order"
++    comptime assert VERIFY_C_ENTRIES == 34, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
+     if verify_c_published():
+         return
+@@ -10034,6 +10075,7 @@ def verify_publish_c_entries() raises:
+     var state_used: VerifyC5 = mojolearn_member_used
+     var member_reads: VerifyC5 = _member_reads_inside
+     var state_class: VerifyC5 = _state_class_inside
++    var member_signature: VerifyC5 = _member_signature_inside  # lane w897: the arguments a class or a member takes
+     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
+     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
+     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
+@@ -10068,6 +10110,7 @@ def verify_publish_c_entries() raises:
+     addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
+     addresses.append(UnsafePointer(to=member_reads).bitcast[Int]()[])
+     addresses.append(UnsafePointer(to=state_class).bitcast[Int]()[])
++    addresses.append(UnsafePointer(to=member_signature).bitcast[Int]()[])
+     verify_c_publish(addresses)
+     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
+     _ = new_with_handles
+@@ -10102,6 +10145,7 @@ def verify_publish_c_entries() raises:
+     _ = state_used
+     _ = member_reads
+     _ = state_class
++    _ = member_signature
+ 
+ 
+ #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
+diff --git a/src/core/member_schema_types.mojo b/src/core/member_schema_types.mojo
+index 7693771..c0fa680 100644
+--- a/src/core/member_schema_types.mojo
++++ b/src/core/member_schema_types.mojo
+@@ -1458,6 +1458,9 @@ struct SchemaMethod(Copyable, Movable):
+     (stage, kind texts, reading) and packed into `options` option words (SCHEMA_PACK_WORD into them), which a fit
+     hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit` of a state made by name)."""
+     var name: String
++    #: the arguments the method takes by position, in its reference's order (tools/ops/gen_member_schema.py
++    #: `member_signature_text`): what a Session's call of it is bound by (lane w897)
++    var signature: String
+     var op: Int
+     var fit_output: Int
+     var inputs: Int
+@@ -1732,6 +1735,7 @@ struct SchemaMethod(Copyable, Movable):
+     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
+                  role: Int):
+         self.name = name^
++        self.signature = String("")
+         self.op = op
+         self.fit_output = fit_output
+         self.inputs = inputs
+@@ -2197,6 +2201,8 @@ struct SchemaEstimator(Movable):
+     callable a refusal of an unknown keyword names (`__init__`; a method's keyword view: its name)."""
+     var name: String
+     var function: String
++    #: the settings its construction takes by position, in order, "," between them (lane w897, as SchemaMethod's)
++    var signature: String
+     var family: Int
+     var kind: Int
+     var words: Int
+@@ -2304,6 +2310,7 @@ struct SchemaEstimator(Movable):
+     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
+         self.name = name^
+         self.function = String("__init__")
++        self.signature = String("")
+         self.family = family
+         self.kind = kind
+         self.words = words
+diff --git a/src/core/schema/nn_session.json b/src/core/schema/nn_session.json
+index f9a93fa..1f5ef65 100644
+--- a/src/core/schema/nn_session.json
++++ b/src/core/schema/nn_session.json
+@@ -181,7 +181,7 @@
+         {"name": "segment_max", "doc": "The elementwise maximum of the rows of `data` per segment id, `num_segments` rows in all. Returns a new tensor.", "op": "PREDICT", "query": 1116, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "data", "type": "tensor", "what": "data", "required": true, "default": null, "stage": "call", "value": "int", "doc": "The rows to combine, an (n, ...) float tensor of this session."}, {"name": "segment_ids", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "The segment of each row of data, an integer tensor made with ids holding n values, each in [0, num_segments), in any order."}, {"name": "num_segments", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "The number of segments, at least 1: the result is (num_segments, ...)."}], "outputs": [{"name": "result", "kind": "tensor", "doc": "The new tensor, held by this session."}]},
+         {"name": "custom_op", "doc": "Define a differentiable operation from two captured programs: `forward` computes the outputs and `backward` their gradients, with the tensors `saved` passed from the forward to the backward. Returns the operation, for `custom`.", "op": "PREDICT", "query": 1260, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "forward", "type": "estimator", "family": "NN_SESSION", "kinds": ["Program", "ImportedProgram"], "fitted": "borrow", "required": true, "default": null, "kind_texts": ["TypeError: custom_op: forward must be a Program", "TypeError: custom_op: forward must be a Program", "TypeError: custom_op: forward must be a Program", "TypeError: custom_op: forward must be a Program", "TypeError: custom_op: forward must be a Program"], "stage": "call", "value": "estimator", "doc": "The forward computation, a captured Program without parameters: its first outputs are the operation's results, the others tensors saved for backward."}, {"name": "backward", "type": "estimator", "family": "NN_SESSION", "kinds": ["Program", "ImportedProgram"], "fitted": "borrow", "required": true, "default": null, "kind_texts": ["TypeError: custom_op: backward must be a Program", "TypeError: custom_op: backward must be a Program", "TypeError: custom_op: backward must be a Program", "TypeError: custom_op: backward must be a Program", "TypeError: custom_op: backward must be a Program"], "stage": "call", "value": "estimator", "doc": "The backward computation, a captured Program without parameters: its inputs are the saved tensors, then one incoming gradient per result; its outputs are the gradients of the forward's float inputs, in order and of their shapes."}, {"name": "saved", "type": "ignored", "default": [], "default_python": "()", "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list", "items": "number", "doc": "The indices of the forward outputs passed tobackward, in backward's input order; every forward output must be a result or saved."}, {"name": "outputs", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "How many leading forward outputs are the operation's results, from 1 to the forward's output count; None: all of them."}], "outputs": [{"name": "op", "kind": "int", "doc": "The operation's handle, for custom."}]},
+         {"name": "custom", "doc": "Apply the operation `op` made by `custom_op` to the tensors `inputs`, recording it so that backward runs its backward program. Returns its outputs as new tensors.", "op": "PREDICT", "query": 1261, "admit": "autograd/session_member.mojo session_member_v2", "varargs": "inputs", "params": [{"name": "op", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "The operation custom_op returned in this session."}, {"name": "inputs", "type": "tensor", "list": true, "scalar_as_list": "all", "what": "input", "required": true, "default": null, "stage": "call", "value": "list", "note": "Python's *inputs", "doc": "The operation's inputs, tensors of this session in the forward program's input order, each of its captured rank."}], "outputs": [{"name": "outputs", "kind": "tensors", "doc": "The operation's results, new tensors of this session in order."}]},
+-        {"name": "function", "doc": "Call a function of the library on tensors of this session and get its answer as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `positional` its arguments by position and `arguments` its arguments by name, in the reference's order and with its names, a tensor of this session wherever the reference takes an array. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. An estimator takes part in the same way: s.function('PCA', arguments={'@new': {'n_components': 3}}) makes one and answers its state, a tensor; s.function('PCA.fit_transform', positional=[x], arguments={'@state': state}) calls a method on that state and answers the method's outputs and, last, for a method that fits, the state named 'state' to use from there on (the earlier one is used up); s.function('PCA.components_', arguments={'@state': state}) reads a fitted attribute. X and then y are given by position or by name; sample_weight and every other argument by name. In a recording session backward goes through a function that has a derivative rule: the elementwise functions of special with respect to their real argument, special.logsumexp, special.softmax and special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd, svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve, correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem, sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers: the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args given as a tensor (the implicit function theorem at the solution, on the free variables where bounds are given and, for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took (with t_eval, call it with dense_output=True; the states at the requested times are differentiated through each step's interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that did not converge or whose system is singular at the solution, a variable held on a bound or a constraint at its limit that does not press) it raises, saying so; so does a backward through solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer. Through a fitted estimator backward goes to X where the method's map has a derivative in closed form (the scalers, the linear projections, the predictions, decision functions and class probabilities of linear, kernel and Gaussian models, elementwise transforms, multilayer perceptrons), and through the fit itself for StandardScaler.transform, PCA.transform, Ridge.predict and LinearRegression.predict; trees, neighbours and cluster labels run forward and raise in a backward, by name. Through any other function, and with respect to any other argument, it raises, naming the function, before any gradient changes, unless the function was given detached tensors.", "op": "PREDICT", "query": 1263, "admit": "autograd/session_member.mojo session_member_v2", "calls_functions": true, "params": [{"name": "function", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str", "doc": "The function's path, as the reference library names it: 'signal.butter', 'fft.rfft', 'optimize.curve_fit'; or an estimator's class, method or fitted attribute: 'PCA', 'PCA.fit', 'PCA.components_'."}, {"name": "positional", "type": "ignored", "default": null, "json_text": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|tuple|None", "note": "lane w885: one TREE (autograd/function_bind.mojo binds it by the function's signature), or its JSON text", "doc": "The function's arguments by position, in the reference's order: a tensor of this session where the function takes an array (a list of tensors where it takes several arrays, a sparse tensor where it takes a sparse matrix), numbers, texts, lists and mappings as they are, and an object of the library (a UserObjective over a saved program) as itself. Numbers given for an array are that array. None when no argument is given by position."}, {"name": "arguments", "type": "ignored", "default": null, "json_text": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict|None", "note": "lane w885: as positional. From C, or as JSON text, a tensor may also be {'@input': i}, tensor i of `inputs`, or, where the function takes a value, the saved form's own {'@value': i} (autograd/function_args.mojo)", "doc": "The function's arguments by the reference's names, their values as `positional`'s. A name the function does not take is refused, naming the ones it does. A table is {'@table': {'age': tensor, 'height': tensor}}, its columns by name; {'@table': ['age', 'height'], '@input': tensor} is a matrix whose columns have names. For an estimator, '@new' is the mapping of its construction's arguments, and '@state' the state an earlier call answered or the whole numbers function_value gave for one."}, {"name": "inputs", "type": "tensor", "list": true, "scalar_as_list": "all", "what": "input", "none": true, "default": null, "stage": "call", "value": "list|None", "doc": "The tensors that arguments given as JSON text name by {'@input': i}; none otherwise."}], "outputs": [{"name": "outputs", "kind": "tensors", "doc": "The outputs of the function's answer that are arrays of numbers, new tensors of this session: first those the reference's answer unpacks into, in its order, then those it has by name only (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output that is text, an object or absent is left out; function_report lists every output)."}, {"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The name of each of `outputs`; a part of one as 'name.part' (a sparse matrix's 'lap.indptr')."}, {"name": "leading", "kind": "int", "doc": "How many of `outputs` the answer unpacks into; the others are its named fields."}]},
++        {"name": "function", "doc": "Call a function of the library on tensors of this session and get its answer as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `positional` its arguments by position and `arguments` its arguments by name, in the reference's order and with its names, a tensor of this session wherever the reference takes an array. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. An estimator takes part in the same way: s.function('PCA', arguments={'n_components': 3}) makes one and answers it, a tensor; s.function('PCA.fit_transform', positional=[pca, x]) calls a method on it and answers the method's outputs and, for a method that fits, the estimator to use from there on, which `state` names (the earlier one is used up); s.function('PCA.components_', positional=[pca]) reads a fitted attribute. In a recording session backward goes through a function that has a derivative rule: the elementwise functions of special with respect to their real argument, special.logsumexp, special.softmax and special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd, svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve, correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem, sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers: the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args given as a tensor (the implicit function theorem at the solution, on the free variables where bounds are given and, for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took (with t_eval, call it with dense_output=True; the states at the requested times are differentiated through each step's interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that did not converge or whose system is singular at the solution, a variable held on a bound or a constraint at its limit that does not press) it raises, saying so; so does a backward through solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer. Through a fitted estimator backward goes to X where the method's map has a derivative in closed form (the scalers, the linear projections, the predictions, decision functions and class probabilities of linear, kernel and Gaussian models, elementwise transforms, multilayer perceptrons), and through the fit itself for StandardScaler.transform, PCA.transform, Ridge.predict and LinearRegression.predict; trees, neighbours and cluster labels run forward and raise in a backward, by name. Through any other function, and with respect to any other argument, it raises, naming the function, before any gradient changes, unless the function was given detached tensors.", "op": "PREDICT", "query": 1263, "admit": "autograd/session_member.mojo session_member_v2", "calls_functions": true, "params": [{"name": "function", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str", "doc": "The function's path, as the reference library names it: 'signal.butter', 'fft.rfft', 'optimize.curve_fit'; or an estimator's class, method or fitted attribute: 'PCA', 'PCA.fit', 'PCA.components_'."}, {"name": "positional", "type": "ignored", "default": null, "json_text": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|tuple|None", "note": "lane w885: one TREE (autograd/function_bind.mojo binds it by the function's signature), or its JSON text", "doc": "The function's arguments by position, in the reference's order: a tensor of this session where the function takes an array (a list of tensors where it takes several arrays, a sparse tensor where it takes a sparse matrix), numbers, texts, lists and mappings as they are, and an object of the library (a UserObjective over a saved program) as itself. Numbers given for an array are that array. For an estimator's method or attribute the estimator comes first. An array of the caller's own is an entry of `arrays`, named here by its place. None when no argument is given by position."}, {"name": "arguments", "type": "ignored", "default": null, "json_text": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict|None", "note": "lane w885: as positional. From C, or as JSON text, a tensor may also be {'@input': i}, tensor i of `inputs`, or, where the function takes a value, the saved form's own {'@value': i} (autograd/function_args.mojo)", "doc": "The function's arguments by the reference's names, their values as `positional`'s. A name the function does not take is refused, naming the ones it does. A table is {'@table': {'age': tensor, 'height': tensor}}, its columns by name; {'@table': ['age', 'height'], '@input': tensor} is a matrix whose columns have names. An estimator that function_value gave as whole numbers is made again with the one argument '@state', those numbers."}, {"name": "inputs", "type": "tensor", "list": true, "scalar_as_list": "all", "what": "input", "none": true, "default": null, "stage": "call", "value": "list|None", "doc": "The tensors that arguments given as JSON text name by {'@input': i}; none otherwise."}], "arrays": [{"name": "arrays", "variadic": true, "optional": true, "dtypes": ["F32", "F64", "F16", "BF16", "I8", "I32", "I64", "U8", "U32", "BOOL", "C64", "C128", "TEXT", "SPARSE"], "rank": [0, 8], "doc": "The arrays of the caller's own that `positional` and `arguments` name by their place, each in its own type; a large one is better a tensor of the session."}], "outputs": [{"name": "outputs", "kind": "tensors", "doc": "The outputs of the function's answer that are arrays of numbers, new tensors of this session: first those the reference's answer unpacks into, in its order, then those it has by name only (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output that is text, an object or absent is left out; function_report lists every output)."}, {"name": "names", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The name of each of `outputs`; a part of one as 'name.part' (a sparse matrix's 'lap.indptr')."}, {"name": "leading", "kind": "int", "doc": "How many of `outputs` the answer unpacks into; the others are its named fields."}, {"name": "classes", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "For each of `outputs`, the class of one that is an estimator ('PCA'), '' for every other."}, {"name": "state", "kind": "int", "doc": "After a method that fits or changes its estimator, 1 + the place in `outputs` of the estimator to use from there on; 0 when there is none."}]},
+         {"name": "function_value", "doc": "The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For the state of an estimator, the saved state as whole numbers, which function takes as '@state' in any session or language. For a tensor no function made, its values as numpy(h).", "op": "PREDICT", "query": 1264, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "h", "type": "tensor", "what": "handle", "required": true, "default": null, "stage": "call", "value": "int", "doc": "The tensor, a tensor of this session."}], "outputs": [{"name": "array", "kind": "data", "dtype": "entry", "rank": "any", "note": "no rank_of: a complex answer's tensor has one more axis (the pairs) than the answer itself", "doc": "The values in the function's own dtype and shape."}]},
+         {"name": "function_report", "doc": "What each function of the library called in this session since its graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.", "op": "PREDICT", "query": 1265, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "fields", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|tuple|str|None", "doc": "The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member."}], "outputs": [{"name": "report", "kind": "data", "dtype": "TEXT", "text": "json", "doc": "A JSON list with one object per function call, in order: function (its path), ran ('cpu' or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies (conversions made to give session operations a float32 tensor, and one for each tensor whose numbers were read as an argument's value), uploads and downloads (copies to and from the device), inputs (per array argument its name and 'from': 'field' the earlier function's own values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy from the device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one copy to the device, 'cast' one conversion, 'field' kept only as the function answered it, nothing copied because no session operation has read it, 'none' not a tensor; its dtype code and, for text, its value) and notices (the call's warnings)."}]},
+         {"name": "interpolate", "python_function": "interpolate", "python_function_module": "nn.functional", "python_function_tensor": true, "doc": "x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.", "op": "PREDICT", "query": 1150, "admit": "autograd/session_member.mojo session_member_v2", "params": [{"name": "x", "type": "tensor", "what": "input", "required": true, "default": null, "stage": "call", "value": "int", "doc": "The input tensor, a tensor of this session."}, {"name": "size", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|list|None", "doc": "The output length, height and width, or depth, height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both."}, {"name": "scale_factor", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float|list|None", "doc": "The positive scale of each spatial axis, one number or one per axis: the output size is floor(input size * scale_factor); give this or size, not both."}, {"name": "mode", "type": "ignored", "default": "nearest", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "str", "doc": "'nearest', 'nearest-exact' (torch's index floor((o + 0.5) * scale)), 'area' (adaptive average windows), 'linear' (for (N, C, L)), 'bilinear' or 'bicubic' (for (N, C, H, W)) or 'trilinear' (for (N, C, D, H, W))."}, {"name": "align_corners", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Map the corner samples of input and output onto each other ('linear', 'bilinear', 'bicubic' and 'trilinear' only; with 'nearest', 'nearest-exact' or 'area' it raises); None means False."}, {"name": "recompute_scale_factor", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool|None", "doc": "Compute the sampling scale from the output size instead of using scale_factor directly, as torch does; needs scale_factor."}, {"name": "antialias", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Antialiased resampling as torch ('bilinear' and 'bicubic'): when downsampling, the filter widens with the scale and each output averages every input it covers."}], "outputs": [{"name": "result", "kind": "tensor", "doc": "The new tensor, held by this session."}]},
+diff --git a/src/core/verify_c.mojo b/src/core/verify_c.mojo
+index 133bf63..221a36c 100644
+--- a/src/core/verify_c.mojo
++++ b/src/core/verify_c.mojo
+@@ -170,7 +170,10 @@ comptime VERIFY_C_MEMBER_USED = 30  # mojolearn_member_used (VerifyC5)
+ comptime VERIFY_C_MEMBER_READS = 31  # (VerifyC5)
+ # and the class of a state another state answered (best_estimator_; `_state_class_inside`)
+ comptime VERIFY_C_STATE_CLASS = 32  # mojolearn_estimator_class (VerifyC5)
+-comptime VERIFY_C_ENTRIES = 33
++# lane w897: whether a path names a class or a member of one, and the arguments it takes by position, once per path per
++# session (`_member_signature_inside`, no export)
++comptime VERIFY_C_MEMBER_SIGNATURE = 33  # (VerifyC5)
++comptime VERIFY_C_ENTRIES = 34
+ 
+ #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
+ #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
+@@ -1316,6 +1319,29 @@ def verify_c_function_signature(function: Int) raises -> String:
+     return text^
+ 
+ 
++def verify_c_member_signature(path: String, mut text: String) raises -> Int:
++    """What `path` names (autograd/function_bind.mojo PATH_*): 0 no class of the library's, 1 a class, 2 a member of one,
++    and into `text` the arguments it takes by position (tools/ops/gen_member_schema.py `member_signature_text`). A member the
++    class has not is refused in Python's words. Once per path per session."""
++    var name = _c_text(path)
++    var buf = List[UInt8](length=_SIGNATURE_BYTES, fill=UInt8(0))
++    var words = List[Int64](length=2, fill=Int64(0))
++    var entry = _entry(VERIFY_C_MEMBER_SIGNATURE)
++    var at = Int(words.unsafe_ptr())
++    var rc = column_call5(entry, Int(name.unsafe_ptr()), Int(buf.unsafe_ptr()), len(buf), at, at + 8)
++    var n = Int(words[0])
++    if rc == VERIFY_C_OK and n >= len(buf):
++        buf = List[UInt8](length=n + 1, fill=UInt8(0))
++        rc = column_call5(entry, Int(name.unsafe_ptr()), Int(buf.unsafe_ptr()), len(buf), at, at + 8)
++    _ = len(name)  # read through its address above
++    var kind = Int(words[1])
++    _ = len(words)  # written through its address above
++    _check(rc)
++    text = _text_of(buf, n)
++    _ = len(buf)  # written through its address above
++    return kind
++
++
+ # ---- what a method is and answers, a parameter's number, and where a state runs (lane w887: a Session's estimator node)
+ 
+ 
+diff --git a/tools/ops/gen_member_schema.py b/tools/ops/gen_member_schema.py
+index 3a9c20e..fdce353 100644
+--- a/tools/ops/gen_member_schema.py
++++ b/tools/ops/gen_member_schema.py
+@@ -3367,6 +3367,8 @@ ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
+ #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
+ ARRAY_DTYPE_BITS = {"F32": 1 << 0, "F64": 1 << 1, "I32": 1 << 2, "I64": 1 << 3, "U8": 1 << 4, "BOOL": 1 << 4,
+                     "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16,
++                    # lane w897: complex arrays of the caller's own in a session's call (Session.function)
++                    "C64": 1 << 11, "C128": 1 << 12,
+                     # genfix (2026-12-07): TEXT (MOJOLEARN_DTYPE_TEXT 5) for an array of labels the core codes itself: a
+                     # recurrent classifier's validation_data y_val (core/member_host_door.mojo `_sequence_yval_codes`,
+                     # "any numeric or TEXT dtype", wire-core3 W-SEQ-YVAL; sequence.json)
+@@ -6123,6 +6125,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
+                                                                        e["kind"])]
+     out.append("    var e = SchemaEstimator(%s, %d, %d, %d)" % (mojo_str(e["name"]), e["_family"], e["kind"],
+                                                                e["words"]))
++    # lane w897: the settings by position ("signature" up to its "*"), a Session's call of the class
++    settings = e["signature"][:e["signature"].index("*")] if "*" in e["signature"] else e["signature"]
++    if settings:
++        out.append("    e.signature = %s" % mojo_str(",".join(settings)))
+     out.append("    e.role = SCHEMA_ESTIMATOR_%s" % e["role"].upper())
+     out.append("    e.devices = %d" % mask_of(e["_devices"], DEVICE_BITS))
+     out.append("    e.modes = %d" % mask_of(e["_modes"], MODE_BITS))
+@@ -6231,6 +6237,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
+         body.append("    e.derived_cond.append(%d)" % root)
+     for k, (m, words) in enumerate(zip(e["methods"], e["_methods"])):
+         body.append("    var m%d = SchemaMethod(%s, %d, %d, %d, %d, %d, %d)" % ((k, mojo_str(m["name"])) + words))
++        said = member_signature_text(m)
++        if said:
++            body.append("    m%d.signature = %s" % (k, mojo_str(said)))
+         if "query" in m:
+             body.append("    m%d.query = %d" % (k, m["query"]))
+         if m.get("score", "member") != "member":
+@@ -8204,6 +8213,37 @@ def positional_order(m, inputs):
+     return head + [n for n in names if n not in head]
+ 
+ 
++def member_signature_text(m):
++    """THE ARGUMENTS METHOD `m` TAKES BY POSITION, in its reference's order (lane w897; SchemaMethod.signature, read by
++    autograd/function_bind.mojo `fn_member_signature`, whose module note is the grammar): the manifest's "positional", the
++    order every adapter's own method has, "," between them:
++      @X                 an array: an input of the method, or an array of its block
++      n                  an array or a value, as it is given
++      -y                 one the reference takes and does not use
++      X=raw_documents=X  the core's name, then the names a caller may give it by ("input_names", "python_input_alias")
++    A variadic array list (*arrays) ends it: it is given by name."""
++    row = manifest_method(m)
++    arrays = {a["name"]: a for a in m.get("arrays") or [] if isinstance(a, dict)}
++    inputs = {i["name"]: i for i in row["inputs"]}
++    params = {q["name"] for q in m.get("params") or []}
++    alias = m.get("python_input_alias") or {}
++    out = []
++    for name in row["positional"]:
++        if arrays.get(name, {}).get("variadic"):
++            break
++        core = alias.get(name, name)
++        if core not in inputs and core not in arrays and core not in params:
++            out.append("-" + name)
++            continue
++        given = (m.get("input_names") or {}).get(core)
++        names = [given, core] if isinstance(given, str) and given != core else []
++        if name != core:
++            names = [name]
++        array = core in arrays or (core in inputs and not inputs[core].get("scalar"))
++        out.append(("@" if array else "") + "=".join([core] + names))
++    return ",".join(out)
++
++
+ def manifest_method(m):
+     inputs = [manifest_input(spec) for spec in m["inputs"]]
+     if "admit" in m:

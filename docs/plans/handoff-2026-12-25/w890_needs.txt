@@ -1,0 +1,17 @@
+Lane w890: what signal and linalg need from the shared half (function_call.mojo, function_lend.mojo), which this lane may not edit.
+
+1. A device answer for an output of kind "array".
+   core/function_call.mojo allocates the kept host buffer of a kind "array" output before the entry runs and packs its host
+   address, so an entry given an input on the device has nowhere on the device to write that output. Wanted: when at least
+   one input of the call was lent on the device and the caller gave no dst for the output, pack address 0 for it (and the
+   device bit in the output's dtype word, if it has one), and take the output from the RESULT the entry mints: a device
+   field of the output's name (core/device_fields.mojo DeviceFields.make), exactly as an "entry": true output is taken.
+   Waiting for it: linalg.matmul, to_bf16, from_bf16, quantize_int8, dequantize_int8, matmul_bf16, matmul_int8,
+   quantize_int15, dequantize_int15, matmul_int15 (gemm/linalg_dev_arrays.mojo already has their device-array bodies);
+   signal.lombscargle, lombscargle_model, lombscargle_false_alarm_probability, psd_array_multitaper, multitaper_ftest,
+   csd_array_multitaper, coherence_multitaper, tfr_array_multitaper, multitaper_jackknife, covariances.
+2. finite_text with device_read. The ten signal functions above state the schema's finite_text, which the core tests on the
+   host words. Wanted: the core tests a lent array on the device (core/admitted_finite_status.mojo enqueue_finite_word on
+   sequence_ctx(), one status word) and raises the same text.
+3. The image family's rank filter (seam_ndi_ranked) takes a host address: signal.order_filter, medfilt and medfilt2d wait for
+   a form that takes a device address on the session's queue (the image family's lane).

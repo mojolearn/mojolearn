@@ -1,0 +1,26 @@
+Edits lane w895 needs in files it does not own (exact text).
+
+1. src/autograd/function_rules_expr.mojo, fn_rule_words (line 1230): the refusal of an argument no rule serves lists the
+   served ones for the special functions and the laws only. The words of linear algebra and of the linear transforms are
+   written (function_rules_linalg.mojo fn_linalg_words, function_rules_linear.mojo fn_linear_words) and not called yet.
+   At the imports, after `from autograd.function_rules_special import SPECIAL_RULES`:
+from autograd.function_rules_linalg import fn_linalg_words
+from autograd.function_rules_linear import fn_linear_words
+   As the first statements of fn_rule_words, after its docstring:
+    if name.startswith("linalg."):
+        return fn_linalg_words(name)
+    if name.startswith("fft.") or name.startswith("signal."):
+        return fn_linear_words(name)
+   (No import cycle: both modules import only rankn, function_rule_kit, core.d64_words. Error path only.) After it, the
+   refusal in identity.w895.gradient-filter-lines may be asked for "starts at rest (no zi)" instead of its first words.
+
+2. src/autograd/function_rule_kit.mojo: `rule_values` (an ids operand read as its values) stands in
+   function_rules_linalg.mojo and function_rules_linear.mojo imports it from there; its home is the kit, as a method
+   RuleProgram.values(v, ids). A move only, no behaviour changes.
+
+3. src/autograd/function_node.mojo fn_guard_text (line 211) says "the derivative of the function '...' does not exist at this
+   input: ". For linalg.det of a singular matrix the derivative (the cofactors) does exist; the rule, the determinant times the
+   inverse, does not hold there, and its words say so after that prefix. A truer prefix for every guard:
+   "ValueError: backward: the function '" + name + "' has no derivative rule that holds at this input: "
+   The verify lanes that ask for the present words: composition_w882.json lines 254 and 255 (the text up to "at this input: ").
+   Not a defect of a value; the integrator's choice.

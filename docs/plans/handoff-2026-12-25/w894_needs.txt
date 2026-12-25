@@ -1,0 +1,13 @@
+src/autograd/function_rules_expr.mojo must take ONE of these two patches with src/autograd/function_rules_laws.mojo of lane/w894
+(the table's new forms are read by nothing else; without it every "r:" and ldc / ldp row and the discrete laws raise when bound):
+  expr_laws_on_w888.patch   against ~/mojolearn-wt/w888's copy of 2026-12-25 (w886's row tangents in): git apply from the tree's root
+  expr_laws.patch           against 6a4cd489a5
+truncpareto's density uses log(exprel(..)): its derivative is w886's _row_tangent (in lane/w888), not in 6a4cd489a5's _tangent_text.
+What it changes, by function (line numbers of 6a4cd489a5):
+  :382, :404, :685-:697  atan and logivs removed (no row names them any more)
+  :375 (before _apply)   _ld_slope (ldc) and _ld_product (ldp) added; :698 the tangent of ld calls ldc, its series held once
+  :441                   _library: a discrete law's functions (k for x) and a law's mean (its shapes alone)
+  :1044, :1060           _law_form, fn_law_rule: logpmf, pmf
+  :1074                  fn_law_programs: MASS_RULES; the fifth column (0 * inf at X = 0); 0 where a logarithm is -inf; "r:" for "F:" and ":"
+  :1230                  fn_rule_words: the discrete laws' refusals
+The fault patches w877_rule_sign, w881_law_*, w881_special_chain and w886_rows_wrong_kind apply after it (git apply --check, rc 0).

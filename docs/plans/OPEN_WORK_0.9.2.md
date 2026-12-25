@@ -774,10 +774,27 @@ bodies they already have, never through a second implementation. Design and matr
   (written, not compiled, not run): F1 (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal
   exports) of part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`, with a verify test and a fault arm each; the folds the
   rule forbids are named there. Left: one rounding pass, which waits for its measurement (section G, lane w892).
-- **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
-  r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
-  progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.
-  Then: composition runs and audit, installed-package tests, the one cross-vendor verification, publication.
+- **Status board (2026-12-25, 18:00 ET).** Full state and exact merge order: `docs/plans/handoff-2026-12-25/HANDOFF.md`.
+  - DONE, last green box round r44 (`20f5441019`, before composition): compile, 974 native checks, C adapter.
+  - DONE, first composition round r46 (`03cec10c25`: core, rules r1 to r5, fft residency): compile green on every target,
+    native 974 of 974, 3 of 9,350 member cases red; the verify lanes of composition have not run.
+  - WRITTEN AND MERGED here, not compiled or run: solver rules (w883), syntax (w885), one body (w886), estimator nodes
+    (w887), classical ML folds (w892), residency of special functions and distributions (w889), join audit (w888).
+  - WRITTEN, NOT MERGED: w897, w893, w894, w895, w890, w891.
+- **What to do next, in order.**
+  1. Merge the six lanes in the handoff's order, each with its patch or edits. Join the three device-lending mechanisms of
+     w889, w890 and w891 into one.
+  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain; the solver rules (w896's
+     brief, never run); the folds of w886 and w892; device residency.
+  3. Finish what is open: residency of the 899 functions that still download (84 signal and linalg, 815 others) and a check
+     that none of them records "gpu" for a CPU run; `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; data frames
+     given whole; gradients of `linalg.det` at a singular matrix.
+  4. Regenerate, every static check (`LOOP RESULT: PASS`), tool tests, then ONE compile: the changed units on the laptop,
+     then the box. Fix r46's three failing cases there.
+  5. Full verify tier on the CPU column; check the hand constants of w881, w882, w883, w886, w887, w889, w893, w894 with
+     mpmath.
+  6. GitHub build, NVIDIA and AMD boxes, cross-language evidence, the one verification per vendor (about 7,600 references
+     to record; about 1,030 differ from older ones and need reconciling), section G's measurements, release.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

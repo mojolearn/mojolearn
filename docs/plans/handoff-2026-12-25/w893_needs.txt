@@ -1,0 +1,253 @@
+LANE w893: WHAT MY TABLE NEEDS IN FILES I DO NOT OWN (for the integration lane w888). Line numbers: lane/w893 = the join
+at 6a4cd489a5 for these files. Written, not compiled, not run. Until 1 and 2 are applied two of my verify tests fail:
+identity.w893.gradient-with-a-number-for-an-order (1), identity.w893.gradient-refused-without-a-derivative (2).
+
+================================================================================================================
+0. A SILENT WRONG GRADIENT, laws. src/autograd/function_rules_expr.mojo:1090-1103 and 1162-1165 (fn_law_programs)
+================================================================================================================
+loc, scale and the shapes are looked for among the TENSOR arguments alone (array_keys). stats.norm.logpdf(x, loc=1.0,
+scale=2.0) with loc and scale given as NUMBERS in the node's arguments has them in keys / values, so the rule takes
+X = x and scale = 1: the gradient reads -x for -(x - 1) / 4, and the cdf's density is called without loc and scale. (A
+shape given as a number refuses the backward: line 1113.) The same for the special functions refuses a served
+derivative: 1022-1025 answers False for jv with "v": 0 (item 1).
+
+Fix, one helper for both (put it before `# ---- the special functions`, line 959; add SCHEMA_VALUE_FLOAT to the import of
+core.member_schema_types, line 33):
+
+def _argument(mut a: _Args, keys: List[String], values: List[SchemaValue], array_keys: List[String], name: String,
+              required: Bool, absent: Float64) raises -> Int:
+    """The node of the function's argument `name`: its tensor, the number it was given as, or the number `absent` it
+    takes when it is not given. -1: it is `required` and not given, or given as something else."""
+    var k = _value_at(array_keys, name)
+    if k >= 0:
+        return a.ids[k]
+    var v = _value_at(keys, name)
+    if v < 0 or values[v].kind == SCHEMA_VALUE_NONE:
+        return -1 if required else a.g.number(absent)
+    if values[v].kind == SCHEMA_VALUE_INT or values[v].kind == SCHEMA_VALUE_BOOL:
+        return a.g.number(Float64(values[v].integer))
+    if values[v].kind == SCHEMA_VALUE_FLOAT:
+        return a.g.number(values[v].number)
+    return -1
+
+(a.ids[k] is argument k's node: _Args appends one id an array argument, in the order of array_keys, before any other.)
+
+fn_law_programs: the signature gains `keys: List[String], values: List[SchemaValue], ` after `name: String, `; the call
+in src/autograd/function_rules.mojo:129 becomes
+        ruled = fn_law_programs(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs, out_shape,
+                                forward, backward, saved)
+Lines 1091-1123 (from `var x_at` to the `return False` after the count of arrays) become:
+
+    var x_at = _value_at(array_keys, String("x"))
+    var loc_at = _value_at(array_keys, String("loc"))
+    var scale_at = _value_at(array_keys, String("scale"))
+    var x_id = _argument(a, keys, values, array_keys, String("x"), True, 0.0)
+    var loc_id = _argument(a, keys, values, array_keys, String("loc"), False, 0.0)
+    var scale = _argument(a, keys, values, array_keys, String("scale"), False, 1.0)
+    if x_id < 0 or loc_id < 0 or scale < 0:
+        return False
+    # X = (x - loc) / scale
+    var standard = a.g.sub(x_id, loc_id)
+    standard = a.g.div(standard, scale)
+    if a.g.nodes[standard].op == _G_NUMBER:
+        # x, loc and scale all numbers: X is a node of its own, or a derivative in X would be one in every equal number
+        standard = a.g.named(String("value"), [standard], standard)
+    var names = List[String]()
+    var ids = List[Int]()
+    names.append(String("X"))
+    ids.append(standard)
+    # each shape: its argument (-1: a number), whether its row serves it here, and whether its gradient is needed
+    var shape_at = List[Int]()
+    var served = List[Bool]()
+    var asked = List[Bool]()
+    var tensors = (1 if x_at >= 0 else 0) + (1 if loc_at >= 0 else 0) + (1 if scale_at >= 0 else 0)
+    # what the law's own density is called with (the distribution functions): every tensor, and every number given
+    var own_keys = array_keys.copy()
+    var given = List[Int]()
+    for k in range(len(array_keys)):  # small-loop(the node's array arguments)
+        given.append(a.ids[k])
+    if x_at < 0:
+        own_keys.append(String("x"))
+        given.append(x_id)
+    if loc_at < 0 and _value_at(keys, String("loc")) >= 0:
+        own_keys.append(String("loc"))
+        given.append(loc_id)
+    if scale_at < 0 and _value_at(keys, String("scale")) >= 0:
+        own_keys.append(String("scale"))
+        given.append(scale)
+    for j in range(len(shapes)):  # small-loop(the law's shapes: at most four)
+        var k = _value_at(array_keys, shapes[j])
+        var shape_id = _argument(a, keys, values, array_keys, shapes[j], True, 0.0)
+        if shape_id < 0:
+            return False
+        if k >= 0:
+            tensors += 1
+        else:
+            own_keys.append(shapes[j].copy())
+            given.append(shape_id)
+        shape_at.append(k)
+        names.append(shapes[j].copy())
+        ids.append(shape_id)
+        var refused = marks[j].endswith("--") or (not density and marks[j].endswith("-"))
+        served.append(not refused)
+        asked.append(k >= 0 and needs[array_inputs[k]])
+        if refused and asked[j]:
+            return False
+    if len(array_keys) != tensors:
+        return False
+
+and below it, in the same function:
+  - 1154 and 1191: `if not needs[array_inputs[shape_at[j]]]:`  ->  `if not asked[j]:`
+  - 1162-1165: delete the four lines that build `given`; the call is `var own = a.g.call(path, own_keys, given, String(""))`
+  - 1179: `wanted = wanted or (served[j] and asked[j])`
+  - 1210: `if x_at >= 0 and needs[array_inputs[x_at]]:`
+  - 1223: `if served[j] and asked[j]:`
+Test to add beside identity.w881.gradient-law-forms (its file is not mine): stats.norm.logpdf(w, "loc": 1.0, "scale": 2.0)
+at w = 3: -(3 - 1) / 4 = -0.5; stats.norm.cdf of the same: phi(1) / 2 = 0.1209853623.
+
+================================================================================================================
+1. An order given as a number. function_rules_expr.mojo:1022-1027 (fn_special_programs)
+================================================================================================================
+    s.function("special.jv", {"v": 0, "z": {"@input": 0}}, z): a backward is refused with "Its rule serves ... gradients with
+    respect to z only", which is what was asked. multigammaln's d is one number and no array, so its row is reached only so.
+Replace
+        if argument[j] < 0:
+            var form = rule_cut(forms[j], ord(":"))
+            if len(form) != 2:
+                return False
+            a.names.append(names[j].copy())
+            a.ids.append(a.g.number(atof(form[1])))
+by (with `_argument` of item 0)
+        if argument[j] < 0:
+            var form = rule_cut(forms[j], ord(":"))
+            var usual = atof(form[1]) if len(form) == 2 else 0.0
+            var made = _argument(a, keys, values, array_keys, names[j], len(form) != 2, usual)
+            if made < 0:
+                return False
+            a.names.append(names[j].copy())
+            a.ids.append(made)
+
+================================================================================================================
+2. The refusal where a finite value has no derivative (SPECIAL_GUARDS, function_rules_special.mojo).
+================================================================================================================
+Without it these eight points answer NaN (xlogy(0, y < 0) in x and its kin): never a finite wrong number.
+
+2a. function_rules_expr.mojo:42
+from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
+
+2b. `_finish` (787-889): its loop over the used nodes becomes a function of its own, called by it and by the condition.
+Put before `_finish`:
+
+def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[Int], ids_ref: List[Bool],
+                 mut p: OpsProgram) raises -> List[Int]:
+    """The nodes `used` marks as nodes of `p`; by node, its value there. `ref_of`: by slot the program's input; `ids_ref`:
+    whether that input holds whole numbers."""
+    var count = len(g.nodes)
+    var at = List[Int](length=max(count, 1), fill=-1)
+    var values = List[Int](length=len(ref_of), fill=-1)  # by slot: an ids input's values, made once
+    var one: List[Int] = [1]
+    var no_words = List[Int]()
+    var no_floats = List[Float32]()
+    <lines 839-878 unchanged, with `backward` written `p`>
+    return at^
+
+and in `_finish` lines 834-878 become
+    var at = _write_nodes(g, used, slots, ref_of, ids_ref, backward)
+Put after `_finish`:
+
+def _condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool],
+               out_shape: ShapeN, mut p: OpsProgram) raises:
+    """The program of a guard (autograd/function_node.mojo FnGuard) over (the node's inputs, the answer): how many
+    elements node `worst` is not 0 at."""
+    var n = len(in_shapes)
+    var count = len(g.nodes)
+    var used = List[Bool](length=count, fill=False)
+    used[worst] = True
+    for back in range(count):  # small-loop(one rule's nodes, the last first)
+        var k = count - 1 - back
+        if not used[k] or g.nodes[k].op == _G_INPUT:
+            continue
+        for j in range(len(g.nodes[k].args)):  # small-loop(one node's operands)
+            if j == 0 and g.nodes[k].op == _OPS_MUL and g.nodes[g.nodes[k].args[0]].op == _G_NUMBER:
+                continue
+            used[g.nodes[k].args[j]] = True
+    var ref_of = List[Int](length=n + 2, fill=-1)
+    var ids_ref = List[Bool](length=n + 2, fill=False)
+    for i in range(n):  # small-loop(the node's inputs)
+        ref_of[i] = i
+        ids_ref[i] = in_ids[i]
+        rule_input(p, in_shapes[i], in_ids[i])
+    ref_of[n] = n
+    rule_input(p, out_shape, False)
+    var at = _write_nodes(g, used, slots, ref_of, ids_ref, p)
+    var nothing = _zeros(p, out_shape)
+    var pair: List[Int] = [nothing, at[worst]]
+    var whole = rule_node(p, _OPS_ADD, pair, List[Int](), List[Float32]())
+    if out_shape.ndim > 0:
+        var axes: List[Int] = [0]  # (keepdims 0, then the axes)
+        for k in range(out_shape.ndim):  # small-loop(the tensor's axes: at most 8)
+            axes.append(k)
+        whole = rule_unary(p, _OPS_SUM_N, whole, axes)
+    var one: List[Int] = [1]
+    rule_output(p, whole, ShapeN.of(one))
+
+2c. fn_special_programs: the signature gains, at its end, `, mut condition: OpsProgram, mut words: String`; its note the
+sentence "`condition` and `words`: the rule's guard (function_rules_special.mojo THE EDGES), left empty without one." The
+last loop and the end (1030-1040) become
+
+    var worst = -1
+    for j in range(len(names)):  # small-loop(as above)
+        var k = argument[j]
+        if k < 0 or not needs[array_inputs[k]]:
+            continue
+        if columns[2 + j] == "-":
+            return False
+        var derivative = rule_build(a.g, columns[2 + j], a.names, a.ids)[0]
+        var gradient = a.g.mul(a.incoming, derivative)
+        a.give(k, gradient)
+        var edge = String("")
+        if rule_row(SPECIAL_GUARDS, base + "." + names[j], edge) >= 0:
+            var parts = rule_cut(edge, ord("|"))
+            var fails = rule_build(a.g, parts[1], a.names, a.ids)[0]
+            worst = fails if worst < 0 else a.g.add(worst, fails)
+            if words.byte_length() > 0:
+                words += ", or "
+            words += parts[2]
+    _finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+    if worst >= 0:
+        _condition(a.g, worst, a.slots, in_shapes, in_ids, out_shape, condition)
+    return True
+
+(The three `var gradient = a.g.mul(a.incoming, derivative)` lines the patch w881_special_chain.patch reads are kept.)
+
+2d. function_rules.mojo:131-132
+        var condition = OpsProgram()
+        var words = String("")
+        ruled = fn_special_programs(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs, output,
+                                    out_dtype, out_shape, forward, backward, saved, condition, words)
+        if ruled and words.byte_length() > 0:
+            guard = FnGuard()
+            guard.text = words^
+            swap(guard.program, condition)
+            _split_nodes(guard.program, guard.ints, guard.fs)
+CARE: one pass over a table of eight lines per argument that needs a gradient, once when the rule is bound; a call whose
+function has no guard pays nothing. A guarded function pays its condition's operations once per recorded node.
+
+================================================================================================================
+3. Lost digits in _tangent_text (function_rules_expr.mojo), used by the laws' rows.
+================================================================================================================
+3a. 675, log_ndtr: exp(-A^2 / 2 - log(2 pi) / 2 - K) subtracts two numbers of size A^2 / 2: 3 % wrong at A = -1000, no
+    digit left at -10^4. phi(A) / Phi(A) = sqrt(2 / pi) / erfcx(-A / sqrt 2):
+            return "0.7978845608028654/erfcx(-0.7071067811865476*A)*dA"
+3b. 641, pow: B pow(A, B - 1) is 0 times an infinity at A = 0, B = 0, where A^0 = 1 has the derivative 0:
+        return "where(eq(B,0),0,B*pow(A,B-1))*dA+where(eq(A,0),0,K*log(A))*dB"
+
+================================================================================================================
+4. docs/plans/SCIENTIFIC_COMPOSITION.md (three audit lanes would edit the same paragraph)
+================================================================================================================
+347-349 become
+- r1: every elementwise function of a real argument. Not served, each with its reason in the module's note: complex answers,
+  orders and shape parameters, inverses in an order, elliprj, functions of whole numbers, tables. Every row was derived
+  a second time by lane w893, with its edges: an infinite or one-sided derivative is answered as such, and the eight points where
+  a finite value has none are refused in words (SPECIAL_GUARDS).
+352 becomes: the 29 verify tests `identity.w881.gradient-*` and `identity.w893.gradient-*` (.., `composition_w893_special.json`)

@@ -1,0 +1,8 @@
+Shared half (lane w880's files): nothing missing for the converted functions. No edit of function_call.mojo, ops_api.mojo, function_node.mojo, function_lend.mojo.
+Shared files this lane DID change, for the integrator to read first:
+- core/neural_context.mojo, core/session_queue.mojo (new), x_prep/store_slot.mojo: the root process context of the listed slots is the session's one context. Lanes w889 and w890 may keep `sequence_ctx() if lent else process_ctx[..]()`; it is the same context for the structured solves' slot.
+- core/device_lent.mojo (new): the steps of the recipe once; core/device_store.mojo lend / lent_back.
+- tools/ops/gen_function_schema.py: a "labels" array may state device_read of F32, F64, I32, I64.
+- x_prep/x_prep_native_owner_run.mojo, x_prep/fn_prog_run.mojo, x_prep/prep_x_record.mojo: an answer kept in a store slot (record source -2 or less); lane w889 can use x_prep/fn_prog_lent.mojo for stats' program functions.
+- CHECK IN LANES w889 AND w890: a union form's "words" past "ints" are float words. A lane that raises "ints" must move them (this lane first forgot: interpolate, astro; fixed in the same branch).
+NOT CONVERTED (815 functions of the group; functions.tsv): see docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, "Group (5): what is left".
