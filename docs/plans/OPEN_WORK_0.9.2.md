@@ -882,12 +882,6 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
-- (2026-12-24, lane w848) `ColumnTransformer(sparse_threshold)` and `make_column_transformer(sparse_threshold)` are
-  still without effect (item (1) of the next entry). What it needs: the fit's decision (the stored share of the entries'
-  cells below the threshold, an entry that answers CSR counted by its stored values) kept in the state, saved and loaded
-  (the ColumnTransformer's words already travel as META_BLOCK_UNION_WORDS), and `member_host_csr_asked` true for the
-  union kinds and a Pipeline by its last step, at its four callers. In `~/mojolearn-evidence/w848/params.tsv` the rows
-  READ (1,048 of 1,518) have their word matched with its reader; the body behind it was not followed on both arms.
 - (2026-12-24, lane w845) Parameters still accepted without scikit-learn's effect; the values are scikit-learn's, the
   container or a warning is not. (1) `ColumnTransformer(sparse_threshold)`, and a `OneHotEncoder(sparse_output=True)`
   inside a Pipeline, FeatureUnion or ColumnTransformer: the composed transform is dense (the CSR answer is the
