@@ -70,7 +70,9 @@ export AbstractEstimator, Estimator, MojolearnError, attribute, set_attribute!, 
        # lane w687 (L4): the owner of a DLPack tensor (the direct form in, a run's device outputs out)
        DLPackOwner, dlpack_out, release!,
        # lane w691: a Julia array lent as a CPU DLPack tensor (made by the core)
-       dlpack_lend
+       dlpack_lend,
+       # lane w885: the library's functions in an ops Session (s.fft.rfft(x)) and a sparse matrix of its tensors
+       SessionFunctions, sparse_tensor
 
 function __init__()
     _load_library()

@@ -55,23 +55,33 @@ admission to 4,491 entries, and must read where a call ran from the call.
 ## (b) The one format
 
 **A function call is one operation of the existing Session, and so one node of the existing captured Program.**
-`Session.function(function, arguments, *inputs)`:
+The public form is the function under the name its reference gives it, on the session (lane w885, T12):
 
 ```python
 s = ml.ops.Session()
 x = s.tensor(signal)
-sos = s.function("signal.butter", {"N": 4, "Wn": 0.2, "output": "sos"})[0]
-y = s.function("signal.sosfilt", {"sos": {"@input": 0}, "x": {"@input": 1}}, sos, x)[0]
-spec = s.function("fft.rfft", {"x": {"@input": 0}}, y)[0]        # complex64: a float32 tensor (..., 2)
+sos = s.signal.butter(4, 0.2, output="sos")
+y = s.signal.sosfilt(sos, x)
+spec = s.fft.rfft(y)                                             # complex64: a float32 tensor (..., 2)
 power = s.sum(s.square(spec), dim=-1)                            # the session's own operations
-peaks = s.function("signal.find_peaks", {"x": {"@input": 0}}, power)[0]
+peaks, heights = s.signal.find_peaks(power, height=0.5)
 ```
 
-Nothing new at the top level: the function is named by its reference's path, its arguments by their reference names,
-a tensor argument by `{"@input": i}` (the marker form the single-cell workflow already uses for `{"@object": i}`), and
-an argument that is an object of the library by `{"@make": "UserObjective", "program": path}`. Two more methods read
-the node back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what
-each node did).
+Julia and R write the same (`s.fft.rfft(x)`, `s$fft$rfft(x)`); C++, Go, Rust, Lean, Mojo and MATLAB name the function as
+a text and give its arguments as they are (`s.function("fft.rfft", {Value::tensor(x)})`). `ml.fft.rfft(x)` given a
+tensor is the same node in Python, where a tensor is a type of its own. Two more methods read the node back:
+`function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what each node did).
+
+How the arguments travel. An adapter passes the path, the arguments by position as one list and those by name as one
+mapping, each ONE TREE value in which a tensor is a leaf of its own (`MOJOLEARN_TREE_TENSOR`) and an object of the
+library its handle. The core binds them ONCE, for all 4,491 functions, by the function's signature
+(`FunctionLayout.signature`, written by `gen_function_schema.py` from the schema row, read once per function per session
+through an entry published to the session only): `src/autograd/function_bind.mojo`. No adapter knows a parameter, and no
+function has code there. What it writes is the node's saved form, the C names with `{"@input": i}` for a tensor, `{"@value":
+i}` for a tensor given where a value is taken, `{"@array": ..}` for numbers given where an array is taken and `{"@make":
+"UserObjective", "program": path}` for an object; nobody writes these marks but a C caller who has only JSON text, whose
+`{"@input": i}` names tensor i of `inputs`. The answer comes back as tensors with their names and how many of them the
+reference's answer unpacks into; an adapter gives one tensor itself, several as its language's tuple with names.
 
 How each requirement is met:
 
@@ -308,10 +318,25 @@ single-cell member cases unchanged.
 address (10 address words, `w878/costs.tsv`). Removing them needs `Exec.upload` / `download` and the C array block to take
 spans. Listed with its cost for Andrew: it changes two interfaces used by every entry.
 
-**T10. Docs and adapters.** After the first green run: a section "Scientific functions in a session" in
-`docs-site/user_guide/autograd.md` (until then the three methods are not in the user guide: omit, never caveat);
-the Python adapter's idiom for the arguments mapping (keywords and Tensor objects written as the markers by the
-generator: value conversion only). Decided by: `tools/ops/adapter_forms.sh`.
+**T10. Docs and adapters: done with T12 (lane w885).** The section "Scientific functions in a session" of
+`docs-site/user_guide/autograd.md` and of `compose_any_language.md`.
+
+**T12. Clean syntax: done (lane w885, 2026-12-25); written, not compiled, not run.** Part (b) states the form. What it
+settled:
+- A mapping given by any adapter was refused: `session_member.mojo` tested the arguments for a text, and nothing on a
+  method call's path writes a TREE as one (`member_param_json_texts` runs for a construction and a function call only),
+  so the first form of `Session.function` worked from JSON text alone. The TREE is read as it is now; the JSON document
+  and its text, made at each call, are gone.
+- An array a function writes in place (`out=`, `nn.init`'s tensor) was lent the tensor's own words, which every other
+  operation reads: it is refused in words.
+- An object of the library is given as itself; its construction is what the node saves. Its settings may hold objects.
+- Numbers given for an array differentiate: they reach the rule as tensors that take no gradient
+  (`OpsSession._function_numbers`), so `logpdf(x, 0.0, scale)` has the gradients `logpdf(x, loc, scale)` has.
+- Decided by: the six verify tests `identity.w885.syntax-*`, the member cases `w885_*`, the fault arms
+  `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`.
+- Not bound by the core because the value is a Python class of the adapter's own: an object of `interpolate` or
+  `optimize` that stands for its held array (`hess=BFGS()`), given in a session, is refused in words that ask for a
+  tensor; its C name (`hess_strategy`) takes the array.
 
 **T11. Verify on every column (C5).** The thirteen lanes on NVIDIA, AMD and Apple at the release's one verification; the
 GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
