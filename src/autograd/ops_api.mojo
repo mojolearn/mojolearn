@@ -150,17 +150,18 @@ from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_o
 # lane w877 begin: a public function as a node (session codes 310, 311; autograd/function_node.mojo) and the
 # derivative rules of function nodes (autograd/function_rules.mojo)
 from autograd.function_node import (
-    OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnBlock, FnRecord, FnAttach, fn_plan_build, fn_call, fn_outputs,
-    fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_dims, fn_refusal_text, fn_text_of, FN_IN_FIELD,
-    FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE, FN_T_FLOAT, FN_T_FLOAT_CAST,
-    FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
+    OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnBlock, FnRecord, FnAttach, FnRefusal, fn_plan_build, fn_call,
+    fn_outputs, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name, fn_refusal_text,
+    fn_text_of, FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
+    FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_rules import fn_rule_find, fn_rule_programs
+from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
 from core.result_store import result_at
 from core.verify_c import verify_c_result_free
-from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_C128, MEMBER_BOOL
+from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
@@ -202,7 +203,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from autograd.tape import BackwardRules
 from autograd.nn_cbw import (
     OPS_CUSTOM_VJP, NN_CBW_TAG, NN_CBW_SABOTAGE_DROP_PATH, NN_CBW_SABOTAGE_SEED_ONE, CbwOp, CbwRecord, CbwState,
-    cbw_bind, cbw_from_words,
+    cbw_bind, cbw_from_words, _fnv,
 )
 # nn-blocks-cbw end
 # session-ops begin: Sequential's layers as Session ops, codes OPS_LAYER_FIRST..OPS_LAYER_LAST, and the rules that
@@ -416,6 +417,16 @@ comptime _SLOT_MASK = (1 << _SLOT_BITS) - 1
 comptime _FN_LAYOUT_BITS = 64
 
 
+def _function_signature(start: Int, sh: ShapeN) -> Int:
+    """`start` folded with a shape's rank and extents (autograd/nn_cbw.mojo's FNV-1a step): what tells one binding of
+    a function node's gradient from another (`_function_graph`). A few steps, once per differentiable function node."""
+    var h = _fnv(UInt64(0xCBF29CE484222325), bitcast[DType.uint64](Int64(start)))
+    h = _fnv(h, UInt64(sh.ndim))
+    for d in range(sh.ndim):  # small-loop(ndim: tensor rank, at most 8)
+        h = _fnv(h, UInt64(sh.d[d]))
+    return Int(h & UInt64(0x3FFFFFFFFFFFFFFF))
+
+
 def _activation(code: Int) raises -> Int:
     """The tape activation of a linear op's code: 0 none, 1 relu, 2 sigmoid,
     3 tanh, 4 softmax."""
@@ -612,7 +623,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     var draws: Int
     #: lane w877: the session's function nodes (autograd/function_node.mojo): their plans, the records of the live
     #: graphs and the RESULT field kept beside each output tensor. Read and written by function nodes only
-    #: (`_function_node`, `_function_output`, `function_value`); released at close.
+    #: (`_function_node`, `_function_output`, `function_value`); released by the public Session.reset and at close.
     var fnn: FnNodes
 
     def __init__(out self, var ex: Self.E, record: Bool):
@@ -1194,11 +1205,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._overwrite(slot, src, "ops: upload")
 
     def download(mut self, h: Int, dst: FP) raises:
-        """The tensor's rows x cols floats (row-major) into the caller's memory."""
+        """The tensor's rows x cols floats (row-major) into the caller's memory (a tensor of no element, a function's
+        empty answer: nothing is written)."""
         var slot = self._slot(h)
+        var count = self.rows[slot] * self.cols[slot]
+        if count == 0:
+            return
         var src_t = self.tensors[slot]
         var src = self.tape.value_of(self.ex, src_t)
-        var count = self.rows[slot] * self.cols[slot]
         self.ex.download(dst, src, count)
         # lane x45c: the stream drained; step ops' parked stages can go
         self.steps.release_parked()
@@ -5198,11 +5212,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             p.in_shapes.append(self.shapes[s])
             p.in_kinds.append(PROGRAM_IN_IDS if self.int_words[s] else PROGRAM_IN_FLOAT)
         var need = Dict[Int, Int]()
+        var any_ids = False
         for k in range(len(outputs)):  # driver-loop: over program outputs
             var s = self._slot(outputs[k])
             p.out_shapes.append(self.shapes[s])
+            p.out_ids.append(1 if self.int_words[s] else 0)  # lane w878: an output of int32 words is read as int32
+            any_ids = any_ids or self.int_words[s]
             if outputs[k] not in value_of:
                 need[outputs[k]] = 1
+        if not any_ids:
+            p.out_ids.clear()
         # back from the outputs: keep the logged operations they depend on
         var node_count = self.oplog.count()
         var keep = List[Bool](length=node_count, fill=False)
@@ -5867,6 +5886,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def cbw_backward_scalar(mut self, t: Tensor, rules: StepOpRules, accumulate: Bool) raises:
         """The scalar backward of a graph that may hold custom nodes: `rules`
         plus the custom tag (identical to `rules` on every other node)."""
+        if len(self.fnn.refusals) > 0:
+            self._function_refuse(t)  # lane w878 (one length test per backward of a graph with a custom node)
         var wrapped = CbwRules[Self.E](rules, Int(UnsafePointer(to=self)))
         if self.cbw.ckpt_live:
             # activation-ckpt: the graph holds a checkpointed segment; its rule set wraps this one, and its rule
@@ -5885,24 +5906,26 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         self.tape.backward_scalar_with_rules(self.ex, t, wrapped, accumulate)
 
-    def cbw_backward_seeded(mut self, t: Tensor, seed: Tensor) raises:
+    def cbw_backward_seeded(mut self, t: Tensor, seed: Tensor, accumulate: Bool = False) raises:
         """The seeded first-order backward of a graph that may hold custom
         nodes (StepOpRules: ImportRules plus the step ops' tags)."""
+        if len(self.fnn.refusals) > 0:
+            self._function_refuse(t)  # lane w878: as in cbw_backward_scalar
         var wrapped = CbwRules[Self.E](StepOpRules(self.steps_address()), Int(UnsafePointer(to=self)))
         if self.cbw.ckpt_live:
             # activation-ckpt: as in cbw_backward_scalar
             self.ckpt.root = t._index
             var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
             if self.layer_nodes:
-                self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), False)
+                self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), accumulate)
                 return
-            self.tape.backward_with_rules(self.ex, t, seed, with_ckpt, False)
+            self.tape.backward_with_rules(self.ex, t, seed, with_ckpt, accumulate)
             return
         if self.layer_nodes:
             # session-ops: custom nodes and Sequential layer nodes in one graph
-            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CbwRules[Self.E]](wrapped), False)
+            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CbwRules[Self.E]](wrapped), accumulate)
             return
-        self.tape.backward_with_rules(self.ex, t, seed, wrapped, False)
+        self.tape.backward_with_rules(self.ex, t, seed, wrapped, accumulate)
 
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
         """The bound op a node's words name: one dictionary read, or (a loaded
@@ -6135,15 +6158,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     # kernels, its bits) on VIEWS of its inputs and answers its outputs as tensors of this session, each with the
     # RESULT field it was made from kept beside it for the next function node. OPS_FUNCTION_OUTPUT answers one more
     # visible output of the same call. Both sit on the operation dispatch's no-match path; nothing else in the session
-    # reads `fnn`. Cost rows: ~/mojolearn-evidence/w877/costs.tsv.
+    # reads `fnn` but a backward of a graph with a custom node (`_function_refuse`: one length test).
     def _function_node[nested: Bool = False](
         mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
     ) raises -> Int:
         """OPS_FUNCTION: the node's plan (one dictionary read; built at its first run in this session), the call, and
         the function's first array or number as a tensor. In a recording session, when an input requires a gradient
         and the output holds float values, the output goes through the custom operation that carries the function's
-        derivative rule, or refuses a backward that needs one (`_function_graph`). `nested` (a scan cell, a
-        checkpointed segment, a custom operation's own program): the plain call only, as OPS_CUSTOM_VJP is absent
+        derivative rule, or marks the tensor whose backward would need one (`_function_graph`). `nested` (a scan cell,
+        a checkpointed segment, a custom operation's own program): the plain call only, as OPS_CUSTOM_VJP is absent
         there, so no function reaches itself (AGENTS.md part 6)."""
         if len(fs) != 0:
             raise Error("ValueError: ops: a function node takes no float arguments")
@@ -6156,31 +6179,40 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         swap(plan, self.fnn.plans[pi])
         var h = 0
         try:
-            h = self._function_run(plan, hs, x)
-            if self.tape.is_recording():
+            h = self._function_run(plan, pi, hs, x)
+            if self.tape.is_recording() and not self.int_words[self._slot(h)]:
                 comptime if nested:
+                    # (a recording cell or segment runs its forward here before any backward, so this is raised then)
                     for i in range(len(x)):  # small-loop(the node's inputs)
                         if self.tape.requires_grad(x[i]):
+                            self._retire(self._slot(h))
                             raise Error("ValueError: Session.function: " + plan.name + " inside a scan cell, a "
                                 + "checkpointed segment or a custom operation's program cannot carry a gradient; "
                                 + "call it outside, or give it a detached tensor (Session.detach)")
                 else:
                     var rule = plan.rule
-                    h = self._function_graph(plan, hs, x, h, rule)
+                    h = self._function_graph(plan, hs, x, h, rule, -1)
         finally:
             swap(plan, self.fnn.plans[pi])
         return h
 
-    def _function_run(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor]) raises -> Int:
+    def _function_run(mut self, mut plan: FnPlan, pi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
         """The call of one function node and its record; the handle of its primary output (`FnPlan.primary`: chosen
-        at the node's first call in this session)."""
+        at the node's first call in this session). `pi`: the plan's place."""
         if len(hs) != plan.n_inputs:
             raise Error("ValueError: Session.function: " + plan.name + " was given " + String(len(hs))
                         + " inputs; its arguments name " + String(plan.n_inputs))
         var rec = FnRecord()
         rec.name = plan.name.copy()
+        rec.plan = pi
+        if self.tape.is_recording():
+            for i in range(len(x)):  # small-loop(the node's inputs)
+                if len(rec.grad_input) == 0 and self.tape.requires_grad(x[i]):
+                    rec.grad_input.append(x[i])
         var block = FnBlock()
         var synced = False
+        # by input: where this call's one download of it lies (0 none yet; a tensor two arguments name is read once)
+        var down = List[Int](length=max(len(hs), 1), fill=0)
         for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
             var i = plan.array_inputs[k]
             var slot = self._slot(hs[i])
@@ -6198,15 +6230,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var dims = self.shapes[slot].dims()
             var dtype = MEMBER_I32 if self.int_words[slot] else MEMBER_F32
             comptime if Self.E.IS_DEVICE:
-                # a device tensor read by a function: ONE download into host words this call holds (counted here)
-                var n = self.shapes[slot].count()
-                var words = List[Float32](length=n, fill=Float32(0))
-                var device_words = self.tape.value_of(self.ex, x[i])
-                self.ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), device_words, n)
-                block.held.append(words^)
-                block.add(plan.array_keys[k], Int(block.held[len(block.held) - 1].unsafe_ptr()), dtype, dims)
+                # a device tensor read by a function: ONE download into host words this call holds (counted here). The
+                # words' buffer does not move with the list that holds them
+                if down[i] == 0:
+                    var n = self.shapes[slot].count()
+                    var device_words = self.tape.value_of(self.ex, x[i])
+                    block.held.append(List[Float32](length=n, fill=Float32(0)))
+                    down[i] = Int(block.held[len(block.held) - 1].unsafe_ptr())
+                    self.ex.download(FP(unsafe_from_address=down[i]), device_words, n)
+                    rec.downloads += 1
+                block.add(plan.array_keys[k], down[i], dtype, dims)
                 rec.in_kinds.append(FN_IN_DOWNLOAD)
-                rec.downloads += 1
             else:
                 # a host tensor's own float32 (or int32) words, lent by address: no copy
                 var at = self.tape.value_of(self.ex, x[i])
@@ -6243,12 +6277,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 ref f = result_at(o.result)[].arrays[o.field]
                 rec.out_dtypes.append(f.dtype)
                 rec.out_texts.append(fn_text_of(f))
-                if plan.primary < 0 and fn_tensor_form(f.dtype) != FN_T_NONE and f.count() >= 1:
+                if plan.primary < 0 and fn_tensor_form(f.dtype) != FN_T_NONE:
                     plan.primary = k
             if plan.primary < 0:
                 raise Error("ValueError: Session.function: " + plan.name + " answered no array of numbers in this "
-                            + "call (every output is absent, empty, text or an object); a function node answers a "
-                            + "tensor")
+                            + "call (every output is absent, text or an object); a function node answers a tensor")
             h = self._function_tensor(rec, plan.primary)
         except error:
             for j in range(len(rec.held)):  # small-loop(the RESULTs of a call whose output is refused: one or two)
@@ -6262,17 +6295,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.serial = self.fnn.serial
         rec.owner = t0._owner
         rec.generation = t0._generation
+        rec.made = t0
         var serial = rec.serial
-        self.fnn.records.append(rec^)
-        self.fnn.attached[slot0] = FnAttach(self.generation[slot0], len(self.fnn.records) - 1, serial, plan.primary)
+        var at = self.fnn.add_record(rec^)
+        self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, plan.primary)
         return h
 
     def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
         """Visible output `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
-        field's words ARE the tensor on a host session (a leaf over the field's bytes: no copy) and one upload on a
-        device session; every other width is cast once into tape storage. Each transfer is counted here, where the
-        bytes move, and the output's kind written in the record. An output that is not an array of numbers, or is
-        absent or empty in this call, is refused in words."""
+        field's words ARE the tensor on a host session (a leaf over the field's bytes: no copy). Every other width,
+        every field of a device session and an output of no element is a LAZY LEAF (autograd/tape.mojo): nothing is
+        copied here, and its one cast or upload is made by the first session operation that reads it
+        (`function_records` counts it). An output that is not an array of numbers, or is absent in this call, is
+        refused in words."""
         if k < 0 or k >= len(rec.outs):
             raise Error("ValueError: Session.function: " + rec.name + " has no output " + String(k))
         var o = rec.outs[k]
@@ -6285,42 +6320,30 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("TypeError: Session.function: " + rec.name + ": output '" + rec.out_names[k]
                         + "' is not an array of numbers (dtype code " + String(f.dtype)
                         + "): Session.function_report lists it")
-        if f.count() < 1:
-            raise Error("ValueError: Session.function: " + rec.name + ": output '" + rec.out_names[k]
-                        + "' holds no element in this call; a tensor holds at least one")
-        var shape = rn_shape(fn_tensor_dims(f), "Session.function")
-        var n = shape.count()
-        var address = Int(f.data.unsafe_ptr())
+        var shape = fn_tensor_shape(f)
+        var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
+        if f.count() > 0:
+            source = FP(unsafe_from_address=Int(f.data.unsafe_ptr()))
         var t: Tensor
-        if form == FN_T_FLOAT or form == FN_T_IDS:
-            comptime if Self.E.IS_DEVICE:
-                var up = self.tape.reserve(self.ex, n)
-                self.ex.upload(up, FP(unsafe_from_address=address), n)
-                rec.uploads += 1
-                rec.out_kinds[k] = FN_OUT_UPLOAD
-                t = self.tape.variable_nd(self.ex, up, shape, False)
-            else:
-                rec.out_kinds[k] = FN_OUT_ALIAS
-                t = self.tape.variable_nd(self.ex, FP(unsafe_from_address=address), shape, False)
+        if not Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
+            rec.out_kinds[k] = FN_OUT_ALIAS
+            t = self.tape.variable_nd(self.ex, source, shape, False)
         else:
-            # a float64 / complex128 field cast to float32 words, another integer width to int32 words: ONE pass
-            # (autograd/cast_ops.mojo, the upload's own cast)
-            var item = 8 if form == FN_T_FLOAT_CAST else member_dtype_bytes(f.dtype)
+            # float32 words from a float field (4 or 8 bytes an element, a complex field's parts its last axis), int32
+            # words from an integer one: autograd/cast_ops.mojo's upload, the Session upload's own
+            var integers = form == FN_T_IDS or form == FN_T_IDS_CAST
+            var item = member_dtype_bytes(f.dtype)
             var kind = CAST_KIND_FLOAT
-            if form == FN_T_IDS_CAST:
+            if integers:
                 kind = CAST_KIND_UNSIGNED if f.dtype == MEMBER_BOOL else fn_cast_kind(f.dtype)
-            var src = CastIn(address, kind, item, shape.rows(), shape.cols(), shape.cols() * item, item)
-            src.check("Session.function")
-            var cast = self.tape.reserve(self.ex, n)
-            if form == FN_T_FLOAT_CAST:
-                upload_cast(self.ex, cast, src)
             else:
-                upload_cast_i32(self.ex, cast, src, "Session.function")
-            rec.copies += 1
-            comptime if Self.E.IS_DEVICE:
-                rec.uploads += 1
-            rec.out_kinds[k] = FN_OUT_CAST
-            t = self.tape.variable_nd(self.ex, cast, shape, False)
+                item = 4 if form == FN_T_FLOAT else 8
+            t = self.tape.lazy_leaf(self.ex, source, kind, item, integers, shape)
+            if rec.out_kinds[k] == FN_OUT_NONE:
+                rec.out_kinds[k] = FN_OUT_FIELD
+            if f.count() > 0:
+                rec.lazy.append(t)
+                rec.lazy_out.append(k)
         var h = self._add(t, 0, False, 0)
         self.int_words[self._slot(h)] = form == FN_T_IDS or form == FN_T_IDS_CAST
         return h
@@ -6332,7 +6355,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         the session kept). With the words of `fn_refusal_words` it is the one node of a refusing backward program
         (autograd/function_rules.mojo): it raises, naming the function."""
         if len(ints) >= 1 and ints[0] < 0:
-            raise Error(fn_refusal_text(ints))
+            raise Error(fn_refusal_text(fn_refusal_name(ints)))
         if len(hs) != 1 or len(ints) != 1 or len(fs) != 0:
             raise Error("ValueError: ops: a function output takes the function node's tensor and the output's number")
         var slot = self._slot(hs[0])
@@ -6350,27 +6373,43 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             swap(rec, self.fnn.records[ri])
         var made = self._slot(h)
         self.fnn.attached[made] = FnAttach(self.generation[made], ri, serial, ints[0])
-        if self.tape.is_recording() and not self.int_words[made] and self.tape.requires_grad(x[0]):
+        if (self.tape.is_recording() and not self.int_words[made]
+                and len(self.fnn.records[ri].grad_input) > 0):
             comptime if nested:
+                self._retire(made)
                 raise Error("ValueError: Session.function: an output of " + self.fnn.records[ri].name + " inside a "
                     + "scan cell, a checkpointed segment or a custom operation's program cannot carry a gradient")
             else:
-                # the function's other outputs have no rule of their own: a backward through one is refused by name
-                var plain = FnPlan()
-                plain.name = self.fnn.records[ri].name.copy()
-                h = self._function_graph(plain, hs, x, h, -1)
+                # the function's other outputs have no rule of their own: a backward through one is refused by name. The
+                # node's edge is the function's input that requires a gradient, never its first output, which may be
+                # integers (find_peaks) and then requires none
+                var edge = self.fnn.records[ri].grad_input[0]
+                var pi = self.fnn.records[ri].plan
+                var edge_h = self._add(edge, 0, False, 0)
+                var edges: List[Int] = [edge_h]
+                var edge_t: List[Tensor] = [edge]
+                var plan = FnPlan()
+                swap(plan, self.fnn.plans[pi])
+                try:
+                    h = self._function_graph(plan, edges, edge_t, h, -1, ints[0])
+                finally:
+                    swap(plan, self.fnn.plans[pi])
+                    self._drop_temps(edges)
         return h
 
     def _function_graph(
-        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], h0: Int, rule: Int
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], h0: Int, rule: Int, output: Int
     ) raises -> Int:
         """A recording session's function output `h0`, made differentiable: when one of the node's float inputs
         requires a gradient (and the output holds float values), ONE custom operation (autograd/nn_cbw.mojo) over
         (the inputs, the output) whose forward answers the output and whose backward is the function's derivative
-        rule, or the refusal that names the function (autograd/function_rules.mojo `fn_rule_programs`). Bound once
-        per node and set of shapes (`plan.bound_*`); a graph without such an input records nothing more."""
+        rule (autograd/function_rules.mojo `fn_rule_programs`). Without one its backward program refuses, and the
+        tensor is listed (`FnNodes.refusals`) so that a backward that needs it is refused before it touches a gradient
+        (`_function_refuse`). `output`: the output's number (-1: the one the function node itself answers). Bound once
+        per node, output and set of shapes (`plan.bound_*`); a graph without such an input, and an output of no
+        element (it carries no gradient), record nothing more."""
         var slot0 = self._slot(h0)
-        if self.int_words[slot0]:
+        if self.int_words[slot0] or self.shapes[slot0].count() < 1:
             return h0
         var wanted = False
         for i in range(len(x)):  # small-loop(the node's inputs)
@@ -6378,17 +6417,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 wanted = True
         if not wanted:
             return h0
-        # the signature of the shapes the operation is bound with (40 bits a step: the products below do not wrap)
-        var sig = (self.shapes[slot0].count() & 0xFFFFFFFF) * 31 + self.shapes[slot0].ndim
+        # the signature the operation is bound with: the output, its shape, each input's kind and shape
+        var sig = _function_signature(output + 2, self.shapes[slot0])
         for i in range(len(hs)):  # small-loop(the node's inputs: their shapes' words)
-            var sh = self.shapes[self._slot(hs[i])]
-            sig = (sig * 1000003 + sh.ndim) & 0xFFFFFFFFFF
-            for d in range(sh.ndim):  # small-loop(ndim: tensor rank, at most 8)
-                sig = (sig * 1000003 + (sh.d[d] & 0xFFFFFFFF)) & 0xFFFFFFFFFF
+            var s = self._slot(hs[i])
+            sig = _function_signature(2 * sig + (1 if self.int_words[s] else 0), self.shapes[s])
         var oi = -1
+        var ruled = False
         for j in range(len(plan.bound_sigs)):  # small-loop(the shapes this node was bound with: one or two)
             if plan.bound_sigs[j] == sig:
                 oi = plan.bound_ops[j]
+                ruled = plan.bound_ruled[j]
         if oi < 0:
             var in_shapes = List[ShapeN](capacity=len(hs))
             var in_ids = List[Bool](capacity=len(hs))
@@ -6399,11 +6438,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var forward = OpsProgram()
             var backward = OpsProgram()
             var saved = List[Int]()
-            _ = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs, in_shapes,
-                                 in_ids, self.shapes[slot0], forward, backward, saved)
+            ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
+                                     in_shapes, in_ids, self.shapes[slot0], forward, backward, saved)
             oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
             plan.bound_sigs.append(sig)
             plan.bound_ops.append(oi)
+            plan.bound_ruled.append(ruled)
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
         for i in range(len(hs)):  # small-loop(the node's inputs)
@@ -6412,19 +6452,83 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         args.append(h0)
         xs.append(self.tensors[slot0])
         var wrapped = self._cbw_forward_bound(oi, args, xs)
+        var sw = self._slot(wrapped)
+        if not ruled:
+            self.fnn.refusals.append(FnRefusal(self.tensors[sw], plan.name))
         # the field beside the function's output stays beside the tensor that carries its gradient
         var found = self.fnn.attached.find(slot0)
         if found:
             var a = found.value()
-            var sw = self._slot(wrapped)
             self.fnn.attached[sw] = FnAttach(self.generation[sw], a.record, a.serial, a.output)
         self._retire(slot0)
         return wrapped
 
+    def _function_refuse(self, root: Tensor) raises:
+        """A backward from `root` over a graph that holds a function's output with no derivative rule: refused, naming
+        the function, when the backward would need that derivative, BEFORE any gradient is written (one walk of the
+        graph from the root, `Tape.reaches`, once per backward and only for such a graph). A function whose result the
+        root does not depend on, or that was given detached tensors, refuses nothing."""
+        var asked = List[Tensor]()
+        var names = List[Int]()
+        for j in range(len(self.fnn.refusals)):  # small-loop(the graph's functions without a rule)
+            var t = self.fnn.refusals[j].tensor
+            if t._owner == root._owner and t._generation == root._generation:
+                asked.append(t)
+                names.append(j)
+        if len(asked) == 0:
+            return
+        var roots: List[Tensor] = [root]
+        var reached = self.tape.reaches(roots, asked)
+        for j in range(len(asked)):  # small-loop(as above)
+            if reached[j]:
+                raise Error(fn_refusal_text(self.fnn.refusals[names[j]].name))
+
+    def _function_leaf_state(self, t: Tensor) -> Int:
+        """`Tape.leaf_state` of `t` on the tape of this session that holds it: the graph's, or the scratch tape of a
+        program's last run, a custom rule's or a checkpoint's."""
+        var state = self.tape.leaf_state(t)
+        if state == LEAF_GONE:
+            state = self.prog_tape.leaf_state(t)
+        if state == LEAF_GONE:
+            state = self.cbw_tape.leaf_state(t)
+        if state == LEAF_GONE:
+            state = self.ckpt_tape.leaf_state(t)
+        return state
+
+    def function_records(mut self) -> List[Int]:
+        """Session.function_report's records, in the order the functions were called: the nodes whose graph this
+        session still holds. A lazy leaf an operation has read since the last report is counted here (its one cast or
+        upload happened then: autograd/tape.mojo `leaf_state`). Once per report."""
+        var order = self.fnn.in_order()
+        var shown = List[Int](capacity=max(len(order), 1))
+        for i in range(len(order)):  # small-loop(the graph's function nodes, once per report)
+            var j = order[i]
+            if self._function_leaf_state(self.fnn.records[j].made) == LEAF_GONE:
+                continue
+            shown.append(j)
+            var q = 0
+            while q < len(self.fnn.records[j].lazy):  # small-loop(one node's outputs not read yet)
+                if self._function_leaf_state(self.fnn.records[j].lazy[q]) != LEAF_MADE:
+                    q += 1
+                    continue
+                var k = self.fnn.records[j].lazy_out[q]
+                var form = fn_tensor_form(self.fnn.records[j].out_dtypes[k])
+                if form == FN_T_FLOAT or form == FN_T_IDS:
+                    self.fnn.records[j].out_kinds[k] = FN_OUT_UPLOAD
+                else:
+                    self.fnn.records[j].out_kinds[k] = FN_OUT_CAST
+                    self.fnn.records[j].copies += 1
+                comptime if Self.E.IS_DEVICE:
+                    self.fnn.records[j].uploads += 1
+                _ = self.fnn.records[j].lazy.pop(q)
+                _ = self.fnn.records[j].lazy_out.pop(q)
+        return shown^
+
     def function_outputs(mut self, first: Int) raises -> List[Int]:
         """Session.function's answer: the tensors of the call that made `first`, one per visible output that is an
-        array of numbers in this call, in the function's order (`first` in its place; the others one
-        OPS_FUNCTION_OUTPUT each, logged like every operation, so a capture holds the ones a program's outputs use)."""
+        array of numbers in this call (of any length, 0 included), in the function's order (`first` in its place; the
+        others one OPS_FUNCTION_OUTPUT each, logged like every operation, so a capture holds the ones a program's
+        outputs use)."""
         var outs = List[Int]()
         var slot = self._slot(first)
         var ri = self.fnn.record_of(slot, self.generation[slot])
@@ -6444,8 +6548,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if o.result == 0:
                 continue
             var dtype = result_at(o.result)[].arrays[o.field].dtype
-            var count = result_at(o.result)[].arrays[o.field].count()
-            if fn_tensor_form(dtype) == FN_T_NONE or count < 1:
+            if fn_tensor_form(dtype) == FN_T_NONE:
                 continue
             one.clear()
             one.append(first)

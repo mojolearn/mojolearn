@@ -146,9 +146,11 @@ def program_execute_run[E: Exec & Movable & Deinitable, KIND: Int](
                 # after this output's private host allocation and before the
                 # next output is admitted. No public owner is exposed early.
                 var slot = s[]._slot(outs[k])
-                var source = s[].tape.value_of(s[].ex, s[].tensors[slot])
+                a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
                 var count = s[].rows[slot] * s[].cols[slot]
-                program_output_copy[E, KIND == OPS_DEVICE](s[].ex, FP(unsafe_from_address=Int(a.data.unsafe_ptr())), source, count)
+                if count > 0:  # (0: a function's empty answer, which no executor buffer holds)
+                    var source = s[].tape.value_of(s[].ex, s[].tensors[slot])
+                    program_output_copy[E, KIND == OPS_DEVICE](s[].ex, FP(unsafe_from_address=Int(a.data.unsafe_ptr())), source, count)
             finally:
                 _ = a  # Raw host address alone cannot retain its destination.
             download_bytes += sh.count() * 4

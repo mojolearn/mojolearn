@@ -93,3 +93,5 @@
 /src/core/citation_words.mojo linguist-generated=true
 /r/mojolearn/inst/CITATION linguist-generated=true
 /julia/Mojolearn.jl/CITATION.bib linguist-generated=true
+# append-only rows from many lanes: keep both sides
+tools/identity_lanes/coverage_sabotage.tsv merge=union

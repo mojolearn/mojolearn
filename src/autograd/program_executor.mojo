@@ -21,6 +21,7 @@ from autograd.rankn import ShapeN
 from autograd.tape import Tensor
 from autograd.session_layer_rules import LayerRules  # session-ops
 from autograd.import_api import ImportRules
+from autograd.rules_step_ops import StepOpRules
 from core.cast_in import CastIn
 
 
@@ -127,23 +128,38 @@ struct ProgramExecutor[E: Exec & Movable & Deinitable](Movable):
         """The scalar loss value into host memory `dst` (one word)."""
         self.session.ex.download(dst, self.session.tape.value(loss), 1)
 
+    # lane w878: a stage whose program holds a custom node (a custom operation, or a function node's derivative rule:
+    # autograd/function_node.mojo) was refused with "custom backward rule not registered". The tape raises that before
+    # it touches a gradient, so the same backward is run again with the custom rules, on that path only: a program
+    # without such a node pays nothing.
     def backward(mut self, loss: Tensor) raises:
         """Differentiate a scalar loss."""
-        if self.session.layer_nodes:
-            # session-ops: the replay recorded a Sequential layer node (one Bool test per call)
-            self.session.tape.backward_scalar_with_rules(self.session.ex, loss, LayerRules[ImportRules](ImportRules()))
-            return
-        self.session.tape.backward_scalar_with_rules(self.session.ex, loss, ImportRules())
+        try:
+            if self.session.layer_nodes:
+                # session-ops: the replay recorded a Sequential layer node (one Bool test per call)
+                self.session.tape.backward_scalar_with_rules(
+                    self.session.ex, loss, LayerRules[ImportRules](ImportRules()))
+                return
+            self.session.tape.backward_scalar_with_rules(self.session.ex, loss, ImportRules())
+        except error:
+            if not self.session.cbw.holds_rules():
+                raise error^
+            self.session.cbw_backward_scalar(loss, StepOpRules(self.session.steps_address()), False)
 
     def backward_seeded(mut self, output: Tensor, seed: FP, shape: ShapeN) raises:
         """Differentiate `output` against the adjoint held in device buffer `seed`."""
         var seed_tensor = self.session.tape.variable_nd(self.session.ex, seed, shape, False)
-        if self.session.layer_nodes:
-            # session-ops: the replay recorded a Sequential layer node (one Bool test per call)
-            self.session.tape.backward_with_rules(
-                self.session.ex, output, seed_tensor, LayerRules[ImportRules](ImportRules()), False)
-            return
-        self.session.tape.backward_with_rules(self.session.ex, output, seed_tensor, ImportRules(), False)
+        try:
+            if self.session.layer_nodes:
+                # session-ops: the replay recorded a Sequential layer node (one Bool test per call)
+                self.session.tape.backward_with_rules(
+                    self.session.ex, output, seed_tensor, LayerRules[ImportRules](ImportRules()), False)
+                return
+            self.session.tape.backward_with_rules(self.session.ex, output, seed_tensor, ImportRules(), False)
+        except error:
+            if not self.session.cbw.holds_rules():
+                raise error^
+            self.session.cbw_backward_seeded(output, seed_tensor)
 
     def has_gradient(self, h: Int) raises -> Bool:
         """Whether the last backward reached tensor h."""

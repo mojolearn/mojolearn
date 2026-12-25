@@ -21,14 +21,18 @@ mojolearn_estimator_present (core/estimator_form.mojo), (lane w657, 2026-12-23) 
 single-cell workflow's function steps, formats/single_cell_exec.mojo). (Lane w691: audit w683a's 24th entry,
 mojolearn_dlpack_describe, left with the export: a function lane's array handed through DLPack goes to
 mojolearn_function_call AS THE TENSOR ITSELF, VERIFY_C_LAYOUT_DLPACK in its dtype word, lowered by the call's entry:
-core/verify_types.mojo VERIFY_ARRAY_DLPACK, core/verify_run.mojo `_dlpack_in`.)
+core/verify_types.mojo VERIFY_ARRAY_DLPACK, core/verify_run.mojo `_dlpack_in`.) mojolearn_estimator_notice (lane w708a:
+a function form's warnings) and mojolearn_function_describe / _output (lane w877: what a Session's function node asks
+of the function it calls, autograd/function_node.mojo).
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
-`verify_publish_c_entries`, run by `_publish_verify_commands`, which every way into the verify runs first:
-mojolearn_verify_run, mojolearn_verify_multi_gpu, and the function lookups every verify command's call needs before its
-late-bound entry exists), the same mechanism core/member_late_entry.mojo uses for the late-bound member entries, and
-the calls go through those addresses with the C entries' own words (core/column_forward.mojo `column_call*`, the form
+`verify_publish_c_entries`, run where the library is loaded: the handshake mojolearn_core_abi_version, which every
+adapter calls first and which a library opened beside another one is asked (core/column_forward.mojo `_open`); and, for
+a caller that made none, by mojolearn_function_find, mojolearn_verify_run and mojolearn_verify_multi_gpu; lane w878: no
+published entry reaches any of the four, so none reaches the taking of its own address), the same mechanism
+core/member_late_entry.mojo uses for the late-bound member entries, and the calls go through those addresses with the C
+entries' own words (core/column_forward.mojo `column_call*`, the form
 the CPU column's forward uses). So the core imports nothing of capi/, and in a SPLIT library the addresses are the
 FRONT's entries, whose calls reach a lane's family through the front's resolver and seams exactly as a caller's call
 does (the evidence unit, which compiles this module too, reads the same slot by its name). A process whose image holds
@@ -56,8 +60,9 @@ THREADS. A wrapper is one C call on the calling thread; the C entry takes the lo
 which holds it; nothing for a GIL_FREE kind, which is what a verify pool lane and the loopback peer's thread call).
 The last refusal is the calling thread's (core/last_error.mojo).
 
-COST: nothing on any other path (only the verify calls these, and the C root's publication is one slot fetch and one
-acquire load per verify entry call once published). Per lane: one construction, one fit, one digest and one free
+COST: nothing on any other path (the verify, the function forms, the workflow and the function nodes call these; the C
+root's publication is one slot fetch and one acquire load per handshake or function lookup once published). Per lane:
+one construction, one fit, one digest and one free
 through the C entries (or one function call; a method call's lane one call more), plus the C decoding of the lane's
 few values and its tiny arrays. Serial by nature per call: each wrapper is one C call of one lane; the lanes
 themselves run on the verify's pool (core/core_verify.mojo PARALLEL PLAN).

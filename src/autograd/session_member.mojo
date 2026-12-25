@@ -92,6 +92,7 @@ from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape, shape_text
 # lane w877: a public function as a node of the session (Session.function, function_value, function_report)
 from autograd.function_node import (
     fn_node_words, OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST,
+    FN_OUT_FIELD,
 )
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
 from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
@@ -884,6 +885,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         return
     if query == _SOP_RESET:
         s[].reset()
+        if len(s[].fnn.records) > 0:
+            # lane w878: the function nodes of the graph that ended (the RESULTs they kept, what function_report lists):
+            # after the tape forgot every tensor that views one. One length test per public reset
+            s[].fnn.release_records()
         return
     if query == _SOP_FREE:
         s[].free(session_h(a, 0))
@@ -1111,8 +1116,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var program = _program_of_handle(a.handle_of(0), "program")
         if program[].owner != handle:
             raise Error("ValueError: Program belongs to another Session")
+        var out_ids = _program_out_ids(s[], program[].pid, program[].ints)
         _program_execute[E, KIND](s, sid, program[].pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
-                                  False, sink, program[].ints)
+                                  False, sink, out_ids)
         return
     if query == _SOP_SCAN:
         # ops door:1119: (cell, xs, init_state, *, params, reverse, lengths, counter, checkpoint_every)
@@ -1436,9 +1442,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                             + "or None")
         var doc = JsonDoc()
         var rows = json_add_array(doc)
-        for j in range(len(s[].fnn.records)):  # driver-loop: over the graph's function nodes
-            if s[].fnn.records[j].dead:
-                continue
+        var shown = s[].function_records()  # (in call order; the reads of the lazy outputs counted)
+        for i in range(len(shown)):  # driver-loop: over the graph's function nodes
+            var j = shown[i]
             var row = json_add_object(doc)
             if _fn_wanted(wanted, "function"):
                 json_put(doc, row, "function", json_add_string(doc, s[].fnn.records[j].name))
@@ -1473,7 +1479,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                 json_put(doc, one, "name", json_add_string(doc, s[].fnn.records[j].out_names[k]))
                 json_put(doc, one, "as", json_add_string(doc, String("alias") if kind == FN_OUT_ALIAS else (
                     String("upload") if kind == FN_OUT_UPLOAD else (
-                        String("cast") if kind == FN_OUT_CAST else String("none")))))
+                        String("cast") if kind == FN_OUT_CAST else (
+                            String("field") if kind == FN_OUT_FIELD else String("none"))))))
                 json_put(doc, one, "dtype", json_add_int(doc, s[].fnn.records[j].out_dtypes[k]))
                 json_put(doc, one, "text", json_add_string(doc, s[].fnn.records[j].out_texts[k]))
                 json_push(doc, outs, one)
@@ -1745,6 +1752,14 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
                 for k in range(taken, len(owners)):  # driver-loop: over the run's outputs (refusal path)
                     program_device_output_free(owners[k])
                 raise error
+
+
+def _program_out_ids[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int, declared: List[Int]) raises -> List[Int]:
+    """1 per output of program `pid` whose words are int32, empty when none is: an ImportedProgram's `declared` ones
+    (its slot's `ints`), else what capture or the saved record kept (OpsProgram.out_ids). Once per run (lane w878)."""
+    if len(declared) > 0:
+        return declared.copy()
+    return s.programs[s._program_index(pid)].out_ids.copy()
 
 
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
@@ -2058,23 +2073,24 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         if slot[].kind == SESSION_KIND_IMPORTED:
             # ImportedProgram: positional or by name (lane deleted-doors-audit); one compare for a Program
             block = _imported_inputs(slot[].io, arrays, s[].programs[s[]._program_index(pid)].n_in, held)
+        var out_ids = _program_out_ids(s[], pid, slot[].ints)
         if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
             # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink,
-                                      slot[].ints)
+                                      out_ids)
         elif query == SESSION_Q_PROGRAM_RUN and slot[].kind == SESSION_KIND_IMPORTED:
             # lane w687: ImportedProgram.run / run_torch(*arrays, stream=0): its one parameter, the caller's stream
             # handle (no dynamic shapes or optimize: it had no parameters before, so a.truthy(0) / (1) read False)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, False, False, False, False, sink,
-                                      slot[].ints, a.integer(0, "stream", 0))
+                                      out_ids, a.integer(0, "stream", 0))
         elif query == SESSION_Q_PROGRAM_RUN:
             # run(*arrays, dynamic_shapes=False, optimize=False, stream=0) (lane w687: the stream, parameter 2)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1), False, False,
-                                      sink, slot[].ints, a.integer(2, "stream", 0))
+                                      sink, out_ids, a.integer(2, "stream", 0))
         else:
             # profile(...): run's form with the report
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
-                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink, slot[].ints)
+                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink, out_ids)
         _ = held^  # the reordered words the run read, kept alive past it
         return
     if query == SESSION_Q_PROGRAM_IO_LAYOUT:
@@ -2085,9 +2101,10 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         var in_ints = List[Bool](capacity=len(d.in_shapes))
         for k in range(len(d.in_shapes)):  # driver-loop: over the program's inputs (descriptors, once per read)
             in_ints.append(k < len(d.in_kinds) and d.in_kinds[k] == PROGRAM_IN_IDS)
+        var out_ids = _program_out_ids(s[], pid, slot[].ints)
         var out_ints = List[Bool](capacity=len(d.out_shapes))
         for k in range(len(d.out_shapes)):  # driver-loop: over the program's outputs (descriptors, once per read)
-            out_ints.append(k < len(slot[].ints) and slot[].ints[k] != 0 and slot[].kind == SESSION_KIND_IMPORTED)
+            out_ints.append(k < len(out_ids) and out_ids[k] != 0)
         var in_names = List[String]()
         var out_names = List[String]()
         if slot[].kind == SESSION_KIND_IMPORTED:

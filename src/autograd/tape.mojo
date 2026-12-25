@@ -54,9 +54,20 @@ from autograd.rankn import (
     rn_desc_view, rn_normalize_axis,
 )
 from autograd.rankn_ops import rn_copy_strided
+# lane w878: the one upload (and cast) a lazy leaf's first read makes (`Tape.lazy_leaf`): the Session upload's own body
+from autograd.cast_ops import upload_cast, upload_cast_i32
+from core.cast_in import CastIn
 # lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the node kinds
 # the recorded backward adds, whose VJPs the first-order backward runs
 from autograd.higher_ops import EXPAND, CLAMP, OP_HO_CLAMP_VJP
+
+#: what `Tape.leaf_state` answers: the graph that held the tensor is gone; the tensor's words are made; they are not
+#: made yet (a lazy leaf no operation has read)
+comptime LEAF_GONE = 0
+comptime LEAF_MADE = 1
+comptime LEAF_LAZY = 2
+#: saved.i0 of a lazy leaf: not 0, so `_gemm_view` refuses to read it through strides by its base-offset test
+comptime _LAZY_LEAF_MARK = 0x4C5A4C46
 
 comptime _INFERRED_REFUSAL = "tensor was computed in inference mode (no_grad) and has no graph: call record() and run the forward again to differentiate it"
 comptime _STALE_REFUSAL = "output depends on a tensor marked mutated after it was used: record the graph again"
@@ -330,6 +341,21 @@ def _gemm[E: Exec](
     ex.launch[OP_GEMM](args, m * n)
 
 
+def _fill_lazy_leaf[E: Exec](mut ex: E, n: _Node) raises:
+    """The words of lazy leaf `n` (`Tape.lazy_leaf`) from its host elements: one upload, with the cast's launch when
+    they are not float32 (int32) words already. A leaf of no element is refused: no operation reads one."""
+    if n.rows * n.cols < 1:
+        raise Error("ValueError: ops: a tensor of no element (a function's empty answer) is read with numpy, "
+                    + "function_value or shape, or given to another function; a session operation takes at least one "
+                    + "element")
+    var src = CastIn(Int(n.saved.p0), n.saved.i1, n.saved.i2, n.rows, n.cols, n.cols * n.saved.i2, n.saved.i2)
+    src.check("ops: a function's answer")
+    if n.saved.i3 != 0:
+        upload_cast_i32(ex, n.value, src, "ops: a function's integers")
+    else:
+        upload_cast(ex, n.value, src)
+
+
 def _first_order_kind(op: Int) -> Bool:
     """A node kind below CUSTOM that the first-order backward differentiates."""
     return (op == LEAF or (op >= ADD and op <= DIVIDE) or (op >= RELU and op <= SCALE) or op == TRANSPOSE
@@ -573,14 +599,19 @@ struct Tape(Movable):
             return True
         if op >= CUSTOM + RN_TAG_FIRST and op < CUSTOM + RN_TAG_END and self._nodes[i].saved.i10 == RN_VIEW_MARK:
             return True
-        return op == TRANSPOSE
+        # (a LEAF whose saved.i9 is 1 is a lazy leaf, lane w878; every other leaf's saved words are 0, so it returned
+        # at the first line)
+        return op == TRANSPOSE or op == LEAF
 
     def _fill_view[E: Exec](self, mut ex: E, i: Int) raises:
         """Write pending view i's words into its value buffer (one copy
-        launch); the caller clears or keeps the pending flag."""
+        launch; a lazy leaf: its one upload or cast); the caller clears or
+        keeps the pending flag."""
         var n = self._nodes[i]
         if n.op == TRANSPOSE:
             _transpose(ex, n.value, n.saved.p0, n.saved.i0, n.saved.i1, True)
+        elif n.op == LEAF:
+            _fill_lazy_leaf(ex, n)
         else:
             rn_copy_strided(ex, n.value, n.saved.p0, n.saved.i0, n.saved.p11, 0, n.rows * n.cols, True)
 
@@ -1303,6 +1334,48 @@ struct Tape(Movable):
         var t = self.variable(ex, data, shape.rows(), shape.cols(), requires_grad)
         return self._with_shape(t, shape)
 
+    # lane w878 begin: A LEAF WHOSE WORDS ARE MADE AT ITS FIRST READ. A Session's function node keeps a function's
+    # answer in the function's own width (autograd/function_node.mojo); the float32 or int32 words a tape operation
+    # reads are made only when one does. It is one more pending node (AUTOGRAD_TRANSPOSE_VIEW above): every reader
+    # already goes through `_use`, `materialize` or a strided read, so none pays a test for it.
+    def lazy_leaf[E: Exec](
+        mut self, mut ex: E, source: FP, kind: Int, item: Int, integers: Bool, shape: ShapeN,
+    ) raises -> Tensor:
+        """A leaf (no gradient) of `shape` over shape.count() C-order host elements at `source` (core/cast_in.mojo's
+        `kind`, `item` bytes each), whose tape words (float32, int32 bits when `integers`) are written once, at the
+        first operation that reads them. The host elements must stay unchanged and alive until reset().
+
+        A shape with an axis of 0 is a tensor of no element (an empty answer): it has a shape and is given to no
+        operation, whose read of it is refused in words."""
+        var saved = Args()
+        saved.p0 = source
+        saved.i0 = _LAZY_LEAF_MARK
+        saved.i1 = kind
+        saved.i2 = item
+        saved.i3 = 1 if integers else 0
+        saved.i9 = 1
+        if shape.count() < 1:
+            var none = self._record(ex, dummy_ptr(), 1, 1, LEAF, List[Tensor](), saved)
+            self._nodes[none._index].rows = shape.rows()
+            self._nodes[none._index].cols = shape.cols()
+            return self._with_shape(none, shape)
+        rn_check(shape)
+        var value = self._alloc(ex, shape.count())
+        var t = self._record(ex, value, shape.rows(), shape.cols(), LEAF, List[Tensor](), saved)
+        return self._with_shape(t, shape)
+
+    def leaf_state(self, x: Tensor) -> Int:
+        """LEAF_GONE when this tape no longer holds x's graph, LEAF_LAZY while no operation has read lazy leaf x,
+        else LEAF_MADE. Never raises (Session.function_report's read)."""
+        if not self._identity:
+            return LEAF_GONE
+        if x._owner != Int(self._identity.value()) or x._generation != self._generation:
+            return LEAF_GONE
+        if x._index < 0 or x._index >= len(self._nodes):
+            return LEAF_GONE
+        return LEAF_LAZY if self._pending(x._index) else LEAF_MADE
+    # lane w878 end
+
     def variable_into_nd[E: Exec](
         mut self, mut ex: E, data: FP, grad_destination: FP, shape: ShapeN,
     ) raises -> Tensor:
@@ -1398,13 +1471,13 @@ struct Tape(Movable):
         return st^
 
     def operand_nd[E: Exec](
-        self, mut ex: E, x: Tensor,
+        mut self, mut ex: E, x: Tensor,
     ) raises -> Tuple[FP, Int, ShapeN, Array[Int, RN_MAX_RANK]]:
         """x as a strided read, without a copy: (buffer, base offset, shape,
         element strides). Element c of x is buffer[base + sum_k c_k *
         strides[k]]. A dense tensor is (its values, 0, its shape, row-major
         strides); a pending view is its source read through the view's
-        strides."""
+        strides; a lazy leaf's words are made here, once."""
         var i = self._check(x)
         var s = self._shapes[i]
         var zero: Int = 0
@@ -1415,6 +1488,10 @@ struct Tape(Movable):
                 st[0] = 1
                 st[1] = self._nodes[i].rows
                 return (self._nodes[i].saved.p0, zero, s, st^)
+            if self._nodes[i].op == LEAF:
+                # lane w878: its source is not float32 words, so no stride reads it
+                self._materialize_at(ex, i)
+                return (self._nodes[i].value, zero, s, s.strides())
             return (self._nodes[i].saved.p0, self._nodes[i].saved.i0, s, self._view_strides(i))
         return (self._nodes[i].value, zero, s, s.strides())
 
