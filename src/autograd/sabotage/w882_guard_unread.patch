@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6545,3 +6545,3 @@
+             self._retire(self._slot(h))
+-            if value != Float32(0):
++            if value < Float32(0):  # SABOTAGE w882-guard-unread (lane w882): a rule's condition on the numbers is not heeded
+                 raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].text))
