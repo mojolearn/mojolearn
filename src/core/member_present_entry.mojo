@@ -201,15 +201,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             # other refusal stands; only a refused sizing pays the text test
             if String(error).find(MEMBER_NOT_SIZED_BEFORE_CALL) < 0:
                 raise error^
-            var u = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            u[0] = Int64(rows)
-            u[1] = 0
-            u[2] = -1
-            u[3] = 0
-            u[4] = 0
-            u[5] = 0
-            u[6] = 0
-            u[7] = Int64(PRESENT_CALL_RESULT)
+            member_present_after_fit_into(rows, dst)
             return
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:
         # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a

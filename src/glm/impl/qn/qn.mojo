@@ -37,8 +37,11 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
 from glm.impl.qn.glm_base import GLMDims, GLMWithData, linear_fwd
 from glm.impl.qn.qn_solvers import qn_minimize
-from glm.impl.qn.qn_util import LBFGSParam
+from glm.impl.qn.qn_util import LBFGSParam, OPT_MAX_ITERS_REACHED
 from glm.impl.linear_model.qn import (
+    QN_SMOOTH_STAGES,
+    qn_loss_kinked,
+    qn_loss_words,
     QN_LOSS_ABS,
     QN_LOSS_LOGISTIC,
     QN_LOSS_SOFTMAX,
@@ -80,9 +83,49 @@ def qn_fit(
     var l1 = Float32(pams.penalty_l1)
     if pams.penalty_normalized:
         l1 = l1 / Float32(loss.n_rows)
+    if qn_loss_kinked(loss.loss):
+        return _qn_fit_kinked(ctx, opt_param, loss, l1, w0, fx, num_iters, trace, pams.history)
     return qn_minimize(
         ctx, w0, fx, num_iters, loss, l1, opt_param, loss.dims.n_param, trace, pams.history
     )
+
+
+def _qn_fit_kinked(
+    ctx: DeviceContext,
+    param: LBFGSParam,
+    mut loss: GLMWithData,
+    l1: Float32,
+    mut w0: DeviceBuffer[DType.float32],
+    mut fx: Float32,
+    mut num_iters: Int,
+    mut trace: IdentityTrace,
+    history: Int,
+) raises -> Int:
+    """The hinge and the epsilon-insensitive loss (glm/impl/linear_model/qn.mojo QN_SMOOTH_STAGES, which says why): one
+    solve a smoothing width, each from the last one's `w0`, the caller's iteration limit over all of them; then `fx` is
+    the objective of the loss itself (one evaluation; with an l1 penalty the last solve's, which holds that term)."""
+    var eps = loss.loss_words[0]
+    var stage_param = param
+    var ret = OPT_MAX_ITERS_REACHED
+    num_iters = 0
+    for stage in range(QN_SMOOTH_STAGES):  # driver-loop: over the smoothing widths
+        loss.loss_words = qn_loss_words(eps, stage)
+        stage_param.max_iterations = param.max_iterations - num_iters
+        var iters = 0
+        ret = qn_minimize(
+            ctx, w0, fx, iters, loss, l1, stage_param, loss.dims.n_param, trace, history
+        )
+        num_iters += iters
+        if num_iters >= param.max_iterations:
+            if stage + 1 < QN_SMOOTH_STAGES:
+                ret = OPT_MAX_ITERS_REACHED
+            break
+    loss.loss_words = qn_loss_words(eps)
+    if l1 == Float32(0.0):
+        var grad = ctx.enqueue_create_buffer[DType.float32](loss.dims.n_param)
+        fx = loss.evaluate(ctx, w0, grad)
+        _ = len(grad)  # (alive past the evaluation's wait)
+    return ret
 
 
 def qn_fit_x(

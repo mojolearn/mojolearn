@@ -6074,6 +6074,21 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     _ = wit^
 
 
+def _lars_launch[FLOOR: Bool](
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dy: DeviceBuffer[DType.float32], d: Int,
+    mut dip: DeviceBuffer[DType.int32], mut dfp: DeviceBuffer[DType.float32], mut dout: DeviceBuffer[DType.float32],
+    mut dfw: DeviceBuffer[DType.float32], mut diw: DeviceBuffer[DType.int32], mut dtw: DeviceBuffer[DType.float32],
+    witness: IP, nonce: Int32,
+) raises:
+    """The one launch of `lars_path_kernel` (the fit from X and the path from a Gram): the buffers are the caller's,
+    alive past its wait."""
+    ctx.enqueue_function[lars_path_kernel[FLOOR]](
+        dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+        dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), witness, Int32(0), nonce,
+        grid_dim=1, block_dim=LINEAR_TPB,
+    )
+
+
 def _lars_gram_device(
     var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, d: Int,
     ip: List[Int32], fp: List[Float32], n_out: Int, n_fw: Int, n_iw: Int, res: FP,
@@ -6111,17 +6126,9 @@ def _lars_gram_device(
         diw.enqueue_fill(Int32(0))
         dtw.enqueue_fill(Float32(0))
         if (Int(hip[5]) & LARS_FLOOR) != 0:
-            ctx.enqueue_function[lars_path_kernel[True]](
-                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-                dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                grid_dim=1, block_dim=LINEAR_TPB,
-            )
+            _lars_launch[True](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
         else:
-            ctx.enqueue_function[lars_path_kernel[False]](
-                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-                dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                grid_dim=1, block_dim=LINEAR_TPB,
-            )
+            _lars_launch[False](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
         if wit.ok(ctx, 1, "LARS path from a Gram"):
             break
         tries += 1
@@ -6654,17 +6661,9 @@ def fit_device(
                 )
                 units = wo + 1
             elif len(ip) > 5 and (Int(ip[5]) & LARS_FLOOR) != 0:
-                ctx.enqueue_function[lars_path_kernel[True]](
-                    dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-                    dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                    grid_dim=1, block_dim=LINEAR_TPB,
-                )
+                _lars_launch[True](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
             else:
-                ctx.enqueue_function[lars_path_kernel[False]](
-                    dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-                    dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
-                    grid_dim=1, block_dim=LINEAR_TPB,
-                )
+                _lars_launch[False](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
             good = wit.ok(ctx, units, "fit")
         if good:
             break

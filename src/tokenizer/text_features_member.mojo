@@ -481,14 +481,16 @@ def _answer_dtype(slot: _SlotPtr) -> Int:
     return MEMBER_I32 if code == 1 else MEMBER_I64
 
 
-def _typed_view(slot: _SlotPtr, src: Int, rows: Int, cols: Int, dtype: Int) raises -> MemberMatrix:
-    """The float64 answer at `src` as a view of `dtype`: itself, or its one conversion over the host's cores into the
-    state's `typed` words (read by the export right after)."""
+def _typed_view(slot: _SlotPtr, src: List[Float64], rows: Int, cols: Int, dtype: Int) raises -> MemberMatrix:
+    """The float64 answer `src` (a list of the state) as a view of `dtype`: itself, or its one conversion over the
+    host's cores into the state's `typed` words (read by the export right after)."""
+    var held = Int(src.unsafe_ptr())
     if dtype == MEMBER_F64:
-        return MemberMatrix(src, rows, cols, MEMBER_F64)
+        return MemberMatrix(held, rows, cols, MEMBER_F64)
     slot[].typed = List[UInt8](unsafe_uninit_length=rows * cols * member_dtype_bytes(dtype))
-    member_convert(src, MEMBER_F64, cols, Int(slot[].typed.unsafe_ptr()), dtype, rows, cols, False)
-    return MemberMatrix(Int(slot[].typed.unsafe_ptr()), rows, cols, dtype)
+    var typed = Int(slot[].typed.unsafe_ptr())
+    member_convert(held, MEMBER_F64, cols, typed, dtype, rows, cols, False)
+    return MemberMatrix(typed, rows, cols, dtype)
 
 
 def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
@@ -1168,12 +1170,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights), MEMBER_F32)
         else:
             _answer_values(slot)
-            call[].dst = _typed_view(slot, Int(slot[].data.unsafe_ptr()), 1, len(slot[].data), asked)
+            call[].dst = _typed_view(slot, slot[].data, 1, len(slot[].data), asked)
     elif block == TF_B_SHAPE:
         call[].dst = MemberMatrix(Int(slot[].shape.unsafe_ptr()), 1, 2, MEMBER_I64)
     elif block == TF_B_DENSE:
         var cols = Int(slot[].shape[1])
-        call[].dst = _typed_view(slot, Int(slot[].dense.unsafe_ptr()), slot[].dense_rows, cols, _answer_dtype(slot))
+        call[].dst = _typed_view(slot, slot[].dense, slot[].dense_rows, cols, _answer_dtype(slot))
     elif block == TF_B_NAMES:
         call[].dst = _texts_view(slot[].names)
     elif block == TF_B_NAME_LENGTHS:
