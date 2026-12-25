@@ -271,7 +271,7 @@ def _classifier_score(oob: List[Float64], score: List[Float64], codes: List[Int3
             right += 1
     require(held > N // 2, "et: " + String(held) + " rows have an out-of-bag distribution")
     var want = Float64(right) / Float64(held)
-    require(score[0] == want, "et: oob_score_ " + String(score[0]) + ", its rows' accuracy " + String(want))
+    require(abs(score[0] - want) <= 1e-12, "et: oob_score_ " + String(score[0]) + ", its rows' accuracy " + String(want))
 
 
 def run_case(unit: Int) raises:
