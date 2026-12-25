@@ -62,8 +62,8 @@
       "aux_counts": [{"address": 8, "count": {"int": 82}}, {"address": 6, "count": {"int": 84}}],
       "aux_keys": [{"address": 8, "keys": {"address": 9}, "length": {"int": 83}}],
       "arrays": [
-        {"name": "c", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}},
-        {"name": "A_ub", "role": "data", "doc": "The matrix of the inequalities A_ub x <= b_ub, one row each.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}},
+        {"name": "c", "role": "data", "doc": "The cost of each variable, (n,).", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}},
+        {"name": "A_ub", "role": "data", "doc":"The matrix of the inequalities A_ub x <= b_ub, one row each.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}},
         {"name": "b_ub", "role": "data", "doc": "The right-hand side of each inequality.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}},
         {"name": "A_eq", "role": "data", "doc": "The matrix of the equations A_eq x == b_eq, one row each.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}},
         {"name": "b_eq", "role": "data", "doc": "The right-hand side of each equation.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}},

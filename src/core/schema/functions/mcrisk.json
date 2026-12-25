@@ -20,7 +20,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "price", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):The price of each option."}],
+      "outputs": [{"name": "price", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): the price of each option."}],
       "conformance": {"refusal": {"param": "flag", "kind": "int", "value": 1, "text": "TypeError: object of type 'int' has no len()"}}
     },
     {
@@ -41,7 +41,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "price", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):The price of each option."}]
+      "outputs": [{"name": "price", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): the price of each option."}]
     },
     {
       "name": "delta", "doc": "The analytical delta (py_vollib's black_scholes_merton greeks).",
@@ -61,7 +61,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "delta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):e^{-qt} N(d1) for a call, -e^{-qt} N(-d1) for a put."}]
+      "outputs": [{"name": "delta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): e^{-qt} N(d1) for a call, -e^{-qt} N(-d1) for a put."}]
     },
     {
       "name": "gamma", "doc": "The analytical gamma (py_vollib's black_scholes_merton greeks).",
@@ -81,7 +81,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "gamma", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):e^{-qt} n(d1) / (S sigma sqrt(t))."}]
+      "outputs": [{"name": "gamma", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): e^{-qt} n(d1) / (S sigma sqrt(t))."}]
     },
     {
       "name": "vega", "doc": "The analytical vega per one percentage point (py_vollib's units).",
@@ -101,7 +101,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "vega", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):0.01 S e^{-qt} n(d1) sqrt(t)."}]
+      "outputs": [{"name": "vega", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): 0.01 S e^{-qt} n(d1) sqrt(t)."}]
     },
     {
       "name": "theta", "doc": "The analytical theta per calendar day (py_vollib's units).",
@@ -121,7 +121,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "theta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):The daily theta."}]
+      "outputs": [{"name": "theta", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): the daily theta."}]
     },
     {
       "name": "rho", "doc": "The analytical rho per one percentage point (py_vollib's units).",
@@ -141,7 +141,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "rho", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):0.01 K t e^{-rt} N(d2) for a call, -0.01 K t e^{-rt} N(-d2) for a put."}]
+      "outputs": [{"name": "rho", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): 0.01 K t e^{-rt} N(d2) for a call, -0.01 K t e^{-rt} N(-d2) for a put."}]
     },
     {
       "name": "implied_volatility", "doc": "The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits.",
@@ -163,7 +163,7 @@
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
-      "outputs": [{"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number):The implied volatility of each option (NaN where none fits)."}],
+      "outputs": [{"name": "volatility", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "In the broadcast shape of the inputs, float32 (a float64 number when every input is a number): the implied volatility of each option (NaN where none fits)."}],
       "conformance": {"refusal": {"param": "tol", "kind": "str", "value": "small", "text": "ValueError: could not convert string to float: 'small'"}}
     },
     {
