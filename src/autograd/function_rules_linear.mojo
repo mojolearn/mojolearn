@@ -3,16 +3,17 @@
 """THE DERIVATIVE RULES OF THE LINEAR TRANSFORMS (lane w882, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d),
 T4 group r4). A function y = A x linear in x has the gradient A^T G, and here A^T is always the same family of maps
 again: a transform the other way, a filter run backwards, a convolution for a correlation. So every rule is made of the
-session's own transforms (codes 260..263) and the library's own functions as nodes, and no rule holds a matrix.
+adjoints of the session's own transforms (codes 265..268) and the library's own functions as nodes, and no rule holds a
+matrix.
 
 COMPLEX VALUES are pairs (a last axis of 2), and the gradient of a pair is (dL/dre, dL/dim), so the adjoint of a complex
 map is its conjugate transpose. Which form an input had is read from the shapes: an output of the input's rank plus one
 came from real values.
 
-THE FOURIER FAMILY (scipy.fft), one axis at a time, scale s of the pass, * the conjugate:
-  fft, ifft (n, 2)      A^H: the transform the other way with the same scale; then the axis cropped or filled back to x's
-  rfft (n // 2 + 1)     the terms between the first and the middle one halved, then the inverse real transform with scale s
-  irfft                 the real transform with scale s, the same terms doubled
+THE FOURIER FAMILY (scipy.fft), * the conjugate:
+  fft, ifft, rfft,      the passes of the transform in the reverse order, each the session operation's own derivative
+  irfft and n-d forms   (autograd/spectral_api.mojo `spx_adjoint`: the steps of the tape's rule, the one derivation of these
+                        adjoints; lane w886), so a function node's gradient is the session operation's word for word
   hfft x = irfft x*     A^T, then *;   ihfft x = (rfft x)*   *, then A^T   (their norms are the other direction's)
   dct, dst and inverses with D a scaling of the first and last place (r2r_body.mojo's definitions): I: C1^T = D C1 D^-1;
                         II^T = III D(2 at the first place; a sine: at the last one); III^T = D(1/2) II; IV^T = IV;
@@ -49,11 +50,13 @@ comptime _SOSFILT = 8845
 comptime _CONVOLVE = 8846   # convolve, correlate
 comptime _FFTCONVOLVE = 8847  # fftconvolve, oaconvolve
 
-#: the session's transforms (autograd/spectral_session.mojo; not imported: it imports the tape) and their norm words
-comptime _OP_FFT = 260
-comptime _OP_IFFT = 261
-comptime _OP_RFFT = 262
-comptime _OP_IRFFT = 263
+#: the adjoint of a session transform over one axis (autograd/spectral_session.mojo OPS_SPX_ADJOINT plus the transform's
+#: kind; not imported: it imports the tape), the kinds (autograd/spectral_api.mojo SPX_*) and their norm words
+comptime _OP_ADJOINT = 265
+comptime _KIND_FFT = 0
+comptime _KIND_IFFT = 1
+comptime _KIND_RFFT = 2
+comptime _KIND_IRFFT = 3
 comptime _BACKWARD = 0
 comptime _ORTHO = 1
 comptime _FORWARD = 2
@@ -164,21 +167,6 @@ def _axes_of(call: RuleCall, several: Bool, two: Bool, rank: Int, mut axes: List
     return len(axes) > 0
 
 
-def _pass(mut p: RuleProgram, code: Int, v: Int, axis: Int, n: Int, norm: Int) raises -> Int:
-    """One of the session's transforms along one axis of the logical array (a complex value's pair axis is last and is
-    not counted), of length n."""
-    var dims = p.dims(v)
-    if code == _OP_RFFT:
-        dims[axis] = n // 2 + 1
-        dims.append(2)
-    elif code == _OP_IRFFT:
-        _ = dims.pop()
-        dims[axis] = n
-    else:
-        dims[axis] = n
-    return p.node(code, [v], [norm, 1, axis, 1, n], List[Float32](), ShapeN.of(dims))
-
-
 def _conjugate(mut p: RuleProgram, v: Int) raises -> Int:
     """The pairs of v with their imaginary parts negated."""
     return p.ends(v, -1, Float32(1), Float32(1), Float32(-1))
@@ -214,33 +202,46 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # (the 2-D forms' default axes are the last two; an axes of None given in words is every axis, as SciPy's)
     if not _axes_of(call, several, name.endswith("2") and not call.named("axes"), rank, axes, lengths):
         return False
-    # the scale of each pass, as the norm word of the transform that runs the other way
     var norm = _norm_word(call)
     if hermitian_in or hermitian_out:
         norm = _other_norm(norm)
-    var turned = _other_norm(norm)
     var last = len(axes) - 1
+    # the forward's passes in its own order (numpy's: the inverse real transform last, every other one from the last axis
+    # to the first): the kind, the axis and the length of each, and the logical array it read
+    var kinds = List[Int]()
+    var places = List[Int]()
+    var sizes = List[Int]()
+    var before = List[List[Int]]()
+    var cur = List[Int]()
+    for d in range(rank):  # small-loop(the logical array's axes: at most 7)
+        cur.append(call.in_shapes[0].d[d])
+    for j in range(len(axes)):  # small-loop(the transformed axes: at most 7)
+        var k = j if real_out else last - j
+        var axis = axes[k]
+        var kind = _KIND_IFFT if inverse or real_out else _KIND_FFT
+        var n = call.out_shape.d[axis]
+        if k == last and real_in:
+            kind = _KIND_RFFT
+            n = lengths[last] if lengths[last] > 0 else cur[axis]
+        elif k == last and real_out:
+            kind = _KIND_IRFFT
+        kinds.append(kind)
+        places.append(axis)
+        sizes.append(n)
+        before.append(cur.copy())
+        cur[axis] = n // 2 + 1 if kind == _KIND_RFFT else n
     var v = r.gradient()
     if hermitian_out:
         v = _conjugate(r.backward, v)
-    if real_out:
-        # the last pass of the forward: the real transform of G, its terms between the ends counted twice
-        var n = call.out_shape.d[axes[last]]
-        v = _pass(r.backward, _OP_RFFT, v, axes[last], n, turned)
-        v = r.backward.ends(v, axes[last], Float32(1), Float32(2), Float32(1) if n % 2 == 0 else Float32(2))
-        v = r.backward.fit(v, axes[last], call.in_shapes[0].d[axes[last]])
-    for k in range(len(axes)):  # small-loop(the transformed axes: at most 8)
-        if k == last and (real_in or real_out):
-            continue
-        var n = call.out_shape.d[axes[k]]
-        v = _pass(r.backward, _OP_FFT if inverse or real_out else _OP_IFFT, v, axes[k], n, turned)
-        v = r.backward.fit(v, axes[k], call.in_shapes[0].d[axes[k]])
-    if real_in:
-        # the first pass of the forward: the terms between the ends stand for two each in the inverse real transform
-        var n = lengths[last] if lengths[last] > 0 else call.in_shapes[0].d[axes[last]]
-        v = r.backward.ends(v, axes[last], Float32(1), Float32(0.5), Float32(1) if n % 2 == 0 else Float32(0.5))
-        v = _pass(r.backward, _OP_IRFFT, v, axes[last], n, turned)
-        v = r.backward.fit(v, axes[last], call.in_shapes[0].d[axes[last]])
+    for back in range(len(kinds)):  # small-loop(the passes, the last first)
+        var j = len(kinds) - 1 - back
+        var words: List[Int] = [norm, places[j], sizes[j]]
+        for d in range(rank):  # small-loop(as above)
+            words.append(before[j][d])
+        var dims = before[j].copy()
+        if kinds[j] != _KIND_RFFT:
+            dims.append(2)
+        v = r.backward.node(_OP_ADJOINT + kinds[j], [v], words, List[Float32](), ShapeN.of(dims))
     if hermitian_in:
         v = _conjugate(r.backward, v)
     if not real_in and x_real:

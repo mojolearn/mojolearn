@@ -59,6 +59,9 @@ comptime SPX_IFFT = 1
 comptime SPX_RFFT = 2
 comptime SPX_IRFFT = 3
 
+#: What a saved kind of the adjoint of a transform adds to the transform's own (`spx_adjoint`; past SPX_AFNO_KIND, 4).
+comptime SPX_ADJOINT = 8
+
 comptime SPX_NORM_BACKWARD = 0
 comptime SPX_NORM_ORTHO = 1
 comptime SPX_NORM_FORWARD = 2
@@ -540,10 +543,53 @@ def spx_transform[E: Exec](mut tape: Tape, mut ex: E, kind: Int, x: Tensor, axes
     return tape.custom_nd(ex, [x], output, out_shape, SPX_TAG, saved)
 
 
+def spx_adjoint[E: Exec](mut tape: Tape, mut ex: E, kind: Int, g: Tensor, dims: List[Int], axis: Int, n: Int,
+                         norm: Int) raises -> Tensor:
+    """THE DERIVATIVE of transform `kind` as an operation (lane w886): g, the gradient of the output of the length-n
+    pass over logical axis `axis` of an array of `dims`, to the gradient of its input, by the very steps the tape's rule
+    runs (`spx_adjoint_steps`). The backward programs of the `fft` functions hold one per transformed axis
+    (autograd/function_rules_linear.mojo), in the order of the rule's passes, so their words are the words of a backward
+    through spx_transform. It is linear: its own rule is the transform (tag 206, kind + SPX_ADJOINT)."""
+    var name = spx_name(kind) + " adjoint"
+    if kind < SPX_FFT or kind > SPX_IRFFT or norm < SPX_NORM_BACKWARD or norm > SPX_NORM_FORWARD:
+        raise Error("ValueError: ops: " + name + ": malformed words")
+    var rank = len(dims)
+    if rank < 1 or rank > 7 or axis < 0 or axis >= rank or n < 1 or n > FFT_MAX_N:
+        raise Error("ValueError: ops: " + name + ": malformed axis words")
+    for i in range(rank):  # driver-loop: over the array's axes (at most 7)
+        if dims[i] < 1:
+            raise Error("ValueError: ops: " + name + ": malformed dims")
+    var axes: List[Int] = [axis]
+    var s: List[Int] = [n]
+    var plan = spx_plan(kind, norm, dims, axes, s)
+    var given = tape.shape_of(g).dims()
+    var expected = plan.out_dims.copy()
+    if kind != SPX_IRFFT:
+        expected.append(2)
+    var fits = len(given) == len(expected)
+    if fits:
+        for i in range(len(given)):  # driver-loop: over the tensor's axes (at most 8)
+            if given[i] != expected[i]:
+                fits = False
+    if not fits:
+        raise Error("ValueError: ops: " + name + ": the gradient has not the shape of the transform's output")
+    var out_full = dims.copy()
+    if kind != SPX_RFFT:
+        out_full.append(2)
+    var out_shape = ShapeN.of(out_full)
+    var output = tape.reserve(ex, out_shape.count())
+    var steps = spx_adjoint_steps(kind, plan)
+    var src = tape.value_of(ex, g)
+    spx_execute(ex, steps, src, kind == SPX_IRFFT, plan.out_dims, output)
+    var saved = _pack_saved(kind + SPX_ADJOINT, norm, dims, axes, s)
+    return tape.custom_nd(ex, [g], output, out_shape, SPX_TAG, saved)
+
+
 @fieldwise_init
 struct SpectralRules(BackwardRules, ImplicitlyCopyable, Movable):
     """The VJP of the tape transforms (tag 206, saved kinds 0..3): the adjoint steps of the module note; and of
-    AFNO2D's spectral MLP node (saved kind SPX_AFNO_KIND, autograd/spectral_afno_rules.mojo)."""
+    AFNO2D's spectral MLP node (saved kind SPX_AFNO_KIND, autograd/spectral_afno_rules.mojo); and of `spx_adjoint`
+    (saved kinds SPX_ADJOINT..), which is the transform."""
 
     @staticmethod
     def owns(tag: Int) -> Bool:
@@ -574,6 +620,11 @@ struct SpectralRules(BackwardRules, ImplicitlyCopyable, Movable):
         var s = List[Int]()
         _unpack_saved(saved, dims, axes, s)
         var kind = saved.i0
+        if kind >= SPX_ADJOINT:
+            kind -= SPX_ADJOINT
+            var transform = spx_plan(kind, saved.i1, dims, axes, s)
+            spx_execute(ex, spx_forward_steps(kind, transform), upstream, kind == SPX_RFFT, dims, gradients[0])
+            return
         var plan = spx_plan(kind, saved.i1, dims, axes, s)
         var steps = spx_adjoint_steps(kind, plan)
         spx_execute(ex, steps, upstream, kind == SPX_IRFFT, plan.out_dims, gradients[0])
