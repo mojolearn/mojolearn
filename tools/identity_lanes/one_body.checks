@@ -1,0 +1,29 @@
+# The fault arms of the small shared bodies of docs/plans/SCIENTIFIC_COMPOSITION.md part (e) (lane w903, 2026-12-25), in the
+# form of native_faults.checks: `<native check driver>\t<sabotage patch>`. The driver passes on the clean tree and fails under
+# each patch. Most of these patches also arm a verify test (tools/identity_lanes/coverage_sabotage.tsv, block lane w903).
+# w903-chol-rest-lost: cholesky/chol_cell.mojo chol_rest_d64 leaves out the column just before: a second pivot of 5 for 4
+checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903_chol_rest_lost.patch
+# w903-chol-list-rest-lost: the same in chol_factor64, the form over a list
+checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903_chol_list_rest_lost.patch
+# w903-no-rotation: core/sym_jacobi64.mojo dsym_rotation answers (1, 0): 2 and -1 for 3 and -2, and CSP's sweeps do not end
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_no_rotation.patch
+# w903-expm1f-first-order: core/special_scalar.mojo special_expm1 answers x: 1 for e - 1
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_expm1f_first_order.patch
+# w903-choose-short: core/d64_math.mojo choose_exact answers n - 1 over k: 84 for 120
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_choose_short.patch
+# w903-factorial-short: core/d64_math.mojo dfactorial answers (n - 1)!
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_factorial_short.patch
+# w903-tau-b-one-root: core/d64_math.mojo dtau_b leaves out the root of the pairs untied in y
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_tau_b_one_root.patch
+# w903-log-choose-short: core/special_d64.mojo sd_log_choose leaves out the third log-gamma
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_log_choose_short.patch
+# w903-expm1-first-order: core/special_d64.mojo sd_expm1_core answers x: log 2 for 1
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_expm1_first_order.patch
+# w903-expit-turned: core/special_d64.mojo sd_expit_core answers the other tail: 1/4 for 3/4
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_expit_turned.patch
+# w903-softplus-lost: core/special_d64.mojo sd_softplus_core does not add x above 0: 0.127 for 2.127
+checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_softplus_lost.patch
+# w903-km-step-whole: survival/km_words.mojo km_log_term answers log(n - d) for log((n - d) / n)
+checks/native_tests/one_body_solvers.mojo	survival/sabotage/w903_km_step_whole.patch
+# w903-wavelet-bin: signal/dft64.mojo wavelet_central counts from the bin before the largest: 0.75 for morl's 0.8125
+checks/native_tests/signal_check.mojo	signal/sabotage/w903_wavelet_bin.patch

@@ -1,0 +1,8 @@
+diff --git a/cholesky/chol_cell.mojo b/cholesky/chol_cell.mojo
+--- a/cholesky/chol_cell.mojo
++++ b/cholesky/chol_cell.mojo
+@@ -86,3 +86,3 @@
+         var pivot = a[j * stride + j]
+-        for u in range(j):  # small-loop(the columns before)
++        for u in range(j - 1):  # SABOTAGE w903-chol-list-rest-lost: the column just before is left out of every pivot
+             pivot = trsm_term64(a[j * stride + u], a[j * stride + u], pivot)

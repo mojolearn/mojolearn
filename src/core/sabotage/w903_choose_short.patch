@@ -1,0 +1,8 @@
+diff --git a/core/d64_math.mojo b/core/d64_math.mojo
+--- a/core/d64_math.mojo
++++ b/core/d64_math.mojo
+@@ -330,3 +330,3 @@
+     for j in range(min(k, n - k)):  # small-loop(the factors)
+-        c = c * (n - j) // (j + 1)
++        c = c * (n - j - 1) // (j + 1)  # SABOTAGE w903-choose-short: n - 1 over k
+     return c
