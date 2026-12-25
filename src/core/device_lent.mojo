@@ -205,11 +205,14 @@ struct LentAnswers(Movable):
 
     def alloc(mut self, mut fields: FnResult, which: Int, shape: List[Int]) raises -> Int:
         """`fields.alloc(which, shape)`, or the address of the field's device words on the session's queue. An answer of no
-        element is a host field: it has no word to keep, and no launch writes it."""
+        element is a host field: it has no word to keep, and no launch writes it. A call that was lent nothing pays the one
+        test of `there` (lane w898: the count was multiplied out before it)."""
+        if not self.there:
+            return fields.alloc(which, shape)
         var count = 1
         for k in range(len(shape)):  # small-loop(the field's axes: at most 8)
             count *= shape[k]
-        if not self.there or count == 0:
+        if count == 0:
             return fields.alloc(which, shape)
         if which < 0 or which >= len(fields.names) or fields.taken[which]:
             raise Error("RuntimeError: mojolearn core: a function entry allocates output " + String(which)
