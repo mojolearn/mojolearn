@@ -1,0 +1,11 @@
+--- a/formats/formats_dicom.mojo
++++ b/formats/formats_dicom.mojo
+@@ -1208,7 +1208,7 @@
+             # the plane as numpy's astype(uint16): integers wrap modulo 2**16, floats truncate toward zero
+             var pixels = List[UInt8](length=2 * plane, fill=UInt8(0))
+             for i in range(plane):
+-                var at = k * plane + i
++                var at = k * plane + (plane - 1 - i)  # SABOTAGE w863-dicom-pixels-mirrored
+                 var word = 0
+                 if label_dtype == 2:
+                     word = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=labels)[at])

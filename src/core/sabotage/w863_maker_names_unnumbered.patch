@@ -1,0 +1,11 @@
+--- a/core/meta_make_names.mojo
++++ b/core/meta_make_names.mojo
+@@ -241,7 +241,7 @@
+     var i = len(classes) - 1
+     while i >= 0:  # small-loop(the maker's entries, last first)
+         if counts[i] > 1:
+-            names[i] = classes[i] + "-" + String(left[i])
++            names[i] = classes[i].copy()  # SABOTAGE w863-maker-names-unnumbered
+             for j in range(len(classes)):  # small-loop(the entries of the same word: one fewer to number)
+                 if classes[j] == classes[i]:
+                     left[j] -= 1

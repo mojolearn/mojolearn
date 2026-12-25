@@ -1,0 +1,11 @@
+--- a/core/numeric_profile_table.mojo
++++ b/core/numeric_profile_table.mojo
+@@ -424,7 +424,7 @@
+     if use == NP_USE_TRAINING:
+         slot[].training = value^
+     else:
+-        slot[].inference = value^
++        _ = value^  # SABOTAGE w863-profile-not-stored: the inference default stays what it was
+     shared_slot_unlock(lock)
+     return previous^
+

@@ -1,0 +1,11 @@
+--- a/parallel/parallel_devices_entry.mojo
++++ b/parallel/parallel_devices_entry.mojo
+@@ -598,7 +598,7 @@
+     plan_devices). Both records are cleared, in the old order (ranks, then the plans). The device plan is ONE table per
+     library, so this reads the work of every multi-device fit and call of the library. Once per call: 64 rank flags and
+     the log's words."""
+-    var ranks = device_plan_ranks_take()
++    var ranks = device_plan_ranks_take() + 1  # SABOTAGE w863-plan-ranks-off-by-one
+     var plans = device_plan_log_take()
+     var n_plans = len(plans)
+     var total = 0

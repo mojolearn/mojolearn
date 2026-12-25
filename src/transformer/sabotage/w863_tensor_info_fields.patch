@@ -1,0 +1,21 @@
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -2494,15 +2494,15 @@
+         elif k == LM_B_FILE:
+             _text_view(slot, call, info.file, slot[].has_config_path)
+         elif k == LM_B_SHAPE:
+-            _int_view(slot, call, info.shape)
++            _int_view(slot, call, [info.begin, info.end])  # SABOTAGE w863-tensor-info-fields
+         elif k == LM_B_BEGIN:
+             _int_view(slot, call, [info.begin])
+         elif k == LM_B_END:
+             _int_view(slot, call, [info.end])
+         elif k == LM_B_NBYTES:
+-            _int_view(slot, call, [info.nbytes()])
++            _int_view(slot, call, [info.end])  # SABOTAGE w863-tensor-info-fields
+         elif k == LM_B_SIZE:
+-            _int_view(slot, call, [info.count])
++            _int_view(slot, call, [info.nbytes()])  # SABOTAGE w863-tensor-info-fields
+         else:
+             raise Error("member ABI: a TensorInfo has no block " + String(block))
+     elif kind == LM_CAUSAL_KIND_SAFETENSORS and k == LM_B_NAME:

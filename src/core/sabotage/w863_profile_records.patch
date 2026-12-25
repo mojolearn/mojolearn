@@ -1,0 +1,20 @@
+--- a/core/numeric_profile_table.mojo
++++ b/core/numeric_profile_table.mojo
+@@ -575,7 +575,7 @@
+     """`measured(profile, vendor)`: every measured vendor's row (vendor None), one vendor's row, or null."""
+     var key = np_canonical(profile, String("numeric_profile"))
+     var i = np_profile_index(key)
+-    if not vendor_given:
++    if True:  # SABOTAGE w863-profile-records: every vendor's row, whichever was asked
+         return _measured_all(i)
+     var row = _measured_row_json(np_measured(i, vendor))
+     if row.byte_length() == 0:
+@@ -609,7 +609,7 @@
+         if i > 0:
+             dst += ", "
+         dst += "{\"name\": " + np_json_text(name)
+-        dst += ", \"default\": " + _bool(name == NP_DEFAULT)
++        dst += ", \"default\": " + _bool(name == NP_BASELINE)  # SABOTAGE w863-profile-records
+         dst += ", \"training_default\": " + _bool(name == NP_TRAINING_DEFAULT)
+         dst += ", \"status\": " + np_json_text(np_row_status(i))
+         var product = np_json_text(np_row_product(i))

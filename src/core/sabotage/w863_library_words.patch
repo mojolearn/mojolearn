@@ -1,0 +1,26 @@
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -235,7 +235,7 @@
+     out += ", \"default_mode\": " + np_json_text(mode)
+     out += ", \"code_mode\": " + np_json_text(mode)
+     out += ", \"code_kind\": \"native\""
+-    out += ", \"cpu_only\": " + (String("true") if MEMBER_ROUTE_COLUMN_HOST else String("false"))
++    out += ", \"cpu_only\": " + (String("false") if MEMBER_ROUTE_COLUMN_HOST else String("true"))  # SABOTAGE w863-library-words
+     out += ", \"gpu_arch\": " + _json_or_null(runtime_gpu_arch())
+     out += ", \"gpu_arch_how\": " + _json_or_null(runtime_gpu_arch_how())
+     out += ", \"host_dir\": null, \"host_families_built\": [], \"host_paths\": {}"
+@@ -329,11 +329,11 @@
+     if operation == RUNTIME_OP_NUMERIC_MODE:
+         return np_json_text(member_used_mode_name(MEMBER_ROUTE_MODE))
+     if operation == RUNTIME_OP_VENDOR:
+-        return np_json_text(member_used_vendor_name(MEMBER_ROUTE_VENDOR))
++        return np_json_text(member_used_mode_name(MEMBER_ROUTE_MODE))  # SABOTAGE w863-library-words
+     if operation == RUNTIME_OP_GPU_ARCH:
+-        return _json_or_null(runtime_gpu_arch())
++        return np_json_text(member_used_mode_name(MEMBER_ROUTE_MODE))  # SABOTAGE w863-library-words
+     if operation == RUNTIME_OP_GPU_ARCH_HOW:
+-        return _json_or_null(runtime_gpu_arch_how())
++        return np_json_text(member_used_mode_name(MEMBER_ROUTE_MODE))  # SABOTAGE w863-library-words
+     if operation == RUNTIME_OP_REPORT:
+         return runtime_report_json()
+     if operation == RUNTIME_OP_PROFILE:

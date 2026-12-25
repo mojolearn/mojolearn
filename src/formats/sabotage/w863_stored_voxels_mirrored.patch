@@ -1,0 +1,11 @@
+--- a/formats/formats_scale.mojo
++++ b/formats/formats_scale.mojo
+@@ -571,7 +571,7 @@
+                 x = 0
+                 row += 1
+                 row_at = (row % y_dim) * sy + (row // y_dim) * sz
+-            var at = row_at + x * sx
++            var at = row_at + (x_dim - 1 - x) * sx  # SABOTAGE w863-stored-voxels-mirrored
+             if code == NII_FLOAT32:
+                 var f = Float32(_label_f64(labels, dtype, at))
+                 _put_word(dst, t, 4, big, UInt64(bitcast[DType.uint32](f)))
