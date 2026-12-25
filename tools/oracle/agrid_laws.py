@@ -1112,11 +1112,22 @@ def _tl(x, lam, which):
     return (1 / (p ** (lam - 1) + q ** (lam - 1)), p, q)[which]
 
 
+def _tl_pdf(x, lam):
+    """The density 1 / Q'(p); at an end of a positive lam's support (p = 0 or 1) its limit from inside,
+    1 / (0^(lam - 1) + 1): 0 below lam = 1, 1/2 at 1 (the uniform law on [-1, 1]), 1 above. SciPy's _pdf masks the ends
+    to 0 (`abs(x) < 1 / lam`) where its own uniform law answers 1/2 on the closed support: not followed (lane w871).
+    A place within 2^(8 - prec) of the end is the end: no binary64 x inside the support is that near."""
+    if lam > 0 and abs(x) * lam >= 1 - mpf(2) ** (8 - mp.prec):
+        return mpf(0) if lam < 1 else (mpf(1) / 2 if lam == 1 else mpf(1))
+    return _tl(x, lam, 0)
+
+
 law("tukeylambda", doc="the law whose quantile function is Q(p) = (p^lam - (1-p)^lam) / lam (log(p / (1-p)) at "
-    "lam = 0): scipy's _ppf; the density is 1 / Q'(p)", sym=YES, open=True, direct=True,
+    "lam = 0): scipy's _ppf; the density is 1 / Q'(p), at an end of the support its limit from inside", sym=YES,
+    direct=True,
     support=lambda lam: (-1 / lam, 1 / lam) if lam > 0 else LINE(),
     tails=lambda lam: (-1 / lam, -1 / lam) if lam < 0 else _ALL,
-    pdf=lambda x, lam: _tl(x, lam, 0), cdf=lambda x, lam: _tl(x, lam, 1), sf=lambda x, lam: _tl(x, lam, 2))
+    pdf=_tl_pdf, cdf=lambda x, lam: _tl(x, lam, 1), sf=lambda x, lam: _tl(x, lam, 2))
 
 
 # ---- kstwobign ------------------------------------------------------------------------------------------------------

@@ -92,7 +92,11 @@ FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1
             # pbvv is V(-v - 1/2, x); ndtri_exp far below 0; betaincinv's root between 0 and 1; cubic_spline by the
             # exact rationals
             "law:t": 1, "call:special.pbvv": 1, "call:special.ndtri_exp": 1, "call:special.betaincinv": 1,
-            "call:interpolate.cubic_spline": 1,
+            # lane w871 (2026-12-25, box round r41): cubic_spline 2: the answer filled at 1 was binary64's (a natural end's
+            # bend 1.16e-4 for 0, the first piece's cubic coefficient 2.3e-10 off); the form now makes its operands
+            # rationals itself and refuses an answer that is not exact. tukeylambda 1: the density at an end of the
+            # support is its limit from inside (1/2 for the uniform law of lam = 1), not SciPy's mask
+            "call:interpolate.cubic_spline": 2, "law:tukeylambda": 1,
             # a response that is real and negative takes the phase the row comes from as w rises (run 6: +180 at
             # w = 0 where SciPy's row begins at -180)
             "call:signal.bode": 1}

@@ -1089,12 +1089,30 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
         low_reach = dsub(dmul(s.length, sd_expit(dneg(low_end) if rising else low_end)), above_cut)
     var high = _stable_side[ABOVE](high_reach, high_rest, below_cut, not rising, width, log_z, s)
     var low = _stable_side[BELOW](low_reach, low_rest, above_cut, rising, width, log_z, s)
+    # WHERE h IS ON ONE SIDE OF 1 ON ALL OF (0, L) (lane w871) the bisection never moved the end it began from, the cut is the
+    # last log odds on the side h is nearest 1 at, and the length past it, e^-700 L, is not a side of the cut: h stays what it is
+    # at the cut there. It stood whole for e^-h = 1 (or for 1 - e^-h = 1): 3e-304 added to an integral of 3e-300, 1e-4 of landau's
+    # lower tail at 1e-300 (box round r41: its quantile there was 9e-8 off). Two compares an integral; the exponentials only there.
     comptime if WHAT == SI_DENSITY:
         return dadd(high, low)
     elif WHAT == SI_FALL:
-        return dadd(dsub(below_cut, low), high)
+        var standing = below_cut
+        # (h above 1 everywhere: the bracket's end on the side of a small h is where it began)
+        var all_above = deq(lo, dneg(dfrom_int(_STABLE_END)))
+        if not rising:
+            all_above = deq(hi, dfrom_int(_STABLE_END))
+        if all_above:
+            standing = dmul(below_cut, dexp(dneg(dexp(level))))
+        return dadd(dsub(standing, low), high)
     else:
-        return dadd(dsub(above_cut, high), low)
+        var standing = above_cut
+        # (h below 1 everywhere: the bracket's end on the side of a large h is where it began)
+        var all_below = deq(hi, dfrom_int(_STABLE_END))
+        if not rising:
+            all_below = deq(lo, dneg(dfrom_int(_STABLE_END)))
+        if all_below:
+            standing = dneg(dmul(above_cut, sd_expm1(dneg(dexp(level)))))
+        return dadd(dsub(standing, high), low)
 
 
 @always_inline

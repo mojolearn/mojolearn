@@ -612,7 +612,18 @@ WHOLE["interpolate.aaa_evaluate"] = lambda arrays, settings: {"r": [
 
 
 def _cubic_spline(arrays, settings):
-    x, y = arrays["x"], arrays["y"]
+    """The spline's pieces in exact rationals from the binary64 places and values.
+
+    Lane w871 (box round r41): the row 'natural, knots 1e-6 apart' was filled, under the name of this form, with
+    c[0][0] = -571438950486.4812 and c[1][0] = 1.164e-4. Those are binary64 arithmetic's: with a natural end the bend at
+    the first place is 0 EXACTLY, so c[1][0] = 0 and c[0][0] = c[1][1] / (3 h0), which from the same row's own
+    c[1][1] = -1714316.8518611002 is -571438950620.37 (the product's answer). The slopes s0, s1 are 1e6 + 0.57 and
+    1e6 - 1.14 and c[0][0] = (s0 + s1 - 2 m0) / h0^2 is a difference of the size 0.57 of numbers of the size 2e6: rounded
+    to binary64 they leave it 2^-33 / 0.57 = 2e-10 of itself. Nothing in the steps below rounds, so every operand is made
+    a Fraction HERE, whatever arrives, and the answer is refused if it is not one: a float among the operands would turn
+    the whole solve into binary64 without a word."""
+    x = [Fraction(v) for v in arrays["x"]]
+    y = [Fraction(v) for v in arrays["y"]]
     n = len(x)
     h = [x[i + 1] - x[i] for i in range(n - 1)]
     m = [(y[i + 1] - y[i]) / h[i] for i in range(n - 1)]
@@ -636,9 +647,17 @@ def _cubic_spline(arrays, settings):
         else:
             raise NotReached("cubic_spline: the end condition %s" % kind)
     s = _solve(A, b)
-    return {"c": [[(s[i] + s[i + 1] - 2 * m[i]) / h[i] ** 2 for i in range(n - 1)],
-                  [(3 * m[i] - 2 * s[i] - s[i + 1]) / h[i] for i in range(n - 1)],
-                  [s[i] for i in range(n - 1)], [y[i] for i in range(n - 1)]]}
+    c = [[(s[i] + s[i + 1] - 2 * m[i]) / h[i] ** 2 for i in range(n - 1)],
+         [(3 * m[i] - 2 * s[i] - s[i + 1]) / h[i] for i in range(n - 1)],
+         [s[i] for i in range(n - 1)], [y[i] for i in range(n - 1)]]
+    if not all(isinstance(v, Fraction) for row in c for v in row):
+        raise NotReached("cubic_spline: an operand was not an exact rational (the answer would be binary64's)")
+    # the pieces join with one bend at every inner place, exactly: 3 c0[i] h[i] + c1[i] = c1[i + 1]
+    if any(3 * c[0][i] * h[i] + c[1][i] != c[1][i + 1] for i in range(n - 2)):
+        raise NotReached("cubic_spline: the pieces' bends do not join exactly")
+    if kind == "natural" and (c[1][0] != 0 or 3 * c[0][n - 2] * h[n - 2] + c[1][n - 2] != 0):
+        raise NotReached("cubic_spline: a natural end's bend is not 0 exactly")
+    return {"c": c}
 
 
 WHOLE["interpolate.cubic_spline"] = _cubic_spline

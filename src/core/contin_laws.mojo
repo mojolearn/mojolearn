@@ -1120,9 +1120,12 @@ def breit_entropy(rho: D64) -> D64:
 
 @always_inline
 def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
-    """The integral of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x], or for UPPER x^3 times the one over [x, inf] (t = x / u), by
-    16 Gauss-Legendre nodes: the poles are at least twice the interval's half length from its middle where this is taken.
-    (Lane w866: the upper one was divided by x^3 here, which is +inf from x = 5.6e102 on, and that tail 0 there.)"""
+    """The mean of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x] (the integral is x times it), or for UPPER x^3 times the integral
+    over [x, inf] (t = x / u), by 16 Gauss-Legendre nodes: the poles are at least twice the interval's half length from its
+    middle where this is taken. (Lane w866: the upper one was divided by x^3 here, which is +inf from x = 5.6e102 on, and that
+    tail 0 there. Lane w871: the lower one was multiplied by x here, before the law's constant: at rho = 1e6 the mean is 1e-24,
+    the product a subnormal number from x = 2e-284 down, and the tail at 1e-300 held 1e-12 of itself; box round r41, its
+    quantile there 8e-14 off.)"""
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
         var node = gl16_node(k)
@@ -1138,7 +1141,7 @@ def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
                 var a = dmul(dsub(t, rho), dadd(t, rho))
                 total = dadd(total, ddiv(node[1], dadd(dmul(a, a), dmul(rho, rho))))
     var half = dmul(D64_HALF, total)
-    return half if UPPER else dmul(x, half)
+    return half
 
 
 @always_inline
@@ -1159,7 +1162,8 @@ def _breit_tail[UPPER: Bool](x: D64, rho: D64) -> D64:
         var up = dmul(dmul(dmul(whole, back), dmul(_breit_rule[True](x, rho), back)), back)
         return up if UPPER else dsub(D64_ONE, up)
     if dle(x, dmul(D64_HALF, pole)):
-        var low = dmul(whole, _breit_rule[False](x, rho))
+        # the law's constant times the mean of the rule first, the density's size, then x: no partial product below the tail
+        var low = dmul(x, dmul(whole, _breit_rule[False](x, rho)))
         return dsub(D64_ONE, low) if UPPER else low
     var p = dsqrt(dmul(D64_TWO, dadd(dmul(rho, rho), g)))
     var plus = dadd(dmul(D64_TWO, x), p)
@@ -2157,10 +2161,16 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         var ax = dabs(x)
         if deq(s1, D64_ZERO):
             return dneg(dadd(ax, dmul(D64_TWO, sd_log1p(dexp(dneg(ax))))))
-        # (at an end of a positive lam's support the density is 0 as SciPy's, which masks the ends: lane w866. It answered
-        # the limit from inside, 1/2 for the uniform law)
         var l = _tukey_log_low(ax, s1)
-        return D64_NEG_INF if deq(l, D64_NEG_INF) else dneg(_tukey_log_sparsity(l, s1))
+        if deq(l, D64_NEG_INF):
+            # AN END OF A POSITIVE lam's SUPPORT, p = 0 (lane w871; the callers have x inside the closed support, so the tail
+            # is 0 only there): the density is its limit from inside, one over the quantile's slope p^(lam - 1) + 1: 0 below
+            # lam = 1, 1/2 at 1 (the uniform law on [-1, 1], which is 1/2 on its closed support) and 1 above (lam = 2 is the
+            # uniform law on [-1/2, 1/2]). Every other law of this file with a closed end answers its limit there, and so
+            # does SciPy's own uniform law; SciPy's tukeylambda alone masks its ends to 0 (`abs(x) < 1 / lam`), which is
+            # not copied. Lane w866 had taken that mask (box round r41: 0 for 1/2 at x = -1 of lam = 1).
+            return _power_end(dsub(D64_ONE, s1), dneg(_LN2)) if dle(s1, D64_ONE) else D64_ZERO
+        return dneg(_tukey_log_sparsity(l, s1))
     else:
         comptime assert DIST == LAW_WRAPCAUCHY, "a law without a density"
         # 1 + c^2 - 2 c cos x = (1 - c)^2 + 4 c sin^2(x / 2)
