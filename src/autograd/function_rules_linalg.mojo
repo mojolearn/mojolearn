@@ -6,22 +6,35 @@ factorization is needed, with the library's own linalg function as a node (no se
 of an output y is G (the shape of y); ' is the transpose of the last two axes; a stack (..., M, N) is differentiated
 matrix by matrix, and what was broadcast is summed back to its input.
 
-  solve(a, b)       y = a^-1 b: Z = a^-T G: dB = Z, dA = -Z y'; transposed: Z = a^-1 G, dA = -y Z'
+  solve(a, b)       y = a^-1 b: Z = a^-T G: dB = Z, dA = -Z y'; transposed: Z = a^-1 G, dA = -y Z'. An a of ONE element
+                    divides b whatever b's rows are: dB = G / a, dA = -sum of (G / a) y
   inv(a)            Y = a^-1: dA = -Y' G Y'
-  det(a)            dA = G det(a) a^-T                       refused where det(a) is 0
-  slogdet(a)        logabsdet: dA = G a^-T                   refused where a is singular; sign is constant: 0
+  det(a)            dA = G det(a) a^-T                       refused where det(a) is 0 (this form needs the inverse)
+  slogdet(a)        logabsdet: dA = G a^-T; sign is constant: 0             both refused where a is singular
   cholesky(a)       a = L L': P = the lower triangle of L' G with half its diagonal, S = L^-T P L^-1
   eigh, eigvalsh    a = V diag(w) V': of w: S = V diag(G) V'; of V: S = V (F o V'G) V', F_ij = 1 / (w_j - w_i) off the
                     diagonal, 0 on it                        of V: refused where two eigenvalues are equal
+                    with a subset, w and V are its columns; of V: S = E (F o E'G) V' with E every eigenvector and F_ij =
+                    1 / (w_j - e_i), 0 where e_i is w_j itself       refused where another eigenvalue equals one of w
   svd, svdvals      a = U diag(s) Vh, K = min(M, N): of s: U diag(G) Vh; of U: (U (F o (U'G - G'U)) diag(s) +
                     (I - U U') G diag(1/s)) Vh; of Vh: U (diag(s) (F o (Vh G' - G Vh')) Vh + diag(1/s) G (I - Vh'Vh)),
                     F_ij = 1 / (s_j^2 - s_i^2) off the diagonal   of U and Vh: refused where two singular values are
-                    equal, and where one is 0 and the projection is not empty
+                    equal, and where one is 0: for U when M > N, for Vh always (its rows' signs follow U's columns, and
+                    turn where a singular value passes 0)
   lstsq(a, b)       full rank, P = a^+: x: dB = P'G, dA = -P'G x' + r (P P'G)' (M > N) + P'x (G - P a G)' (N > M);
                     residues: dB = 2 r G, dA = -2 r G x'; s as svdvals; rank is a count       refused below full rank
   norm(a)           2-norm, Frobenius: a G / norm, refused at 0. Of a matrix: 'nuc': U Vh G, refused below full rank;
                     2 and -2: u v' G of that singular value, refused where it is repeated or 0; 1, -1, inf, -inf: sign(a)
-                    G in the one column or row whose sum is the norm (0 at an entry of 0), refused where two tie
+                    G in the one column or row whose sum is the norm, refused where two tie or the norm is 0. Of a
+                    vector: 1: sign(a) G; inf, -inf: sign(a) G at the one entry whose size is the norm, refused as the
+                    sums are; any other order p but 0: sign(a) (|a| / norm)^(p - 1) G, refused where the norm is 0 and,
+                    for p < 1, at an entry of 0 (its derivative is infinite); 0 counts entries and has no rule
+
+AT A CORNER THAT IS SERVED the answer is a limit, not a derivative of both sides. Repeated eigenvalues or singular values
+in w or s, and a singular value of 0 in s: the gradient at the vectors the factorization answered, the limit along matrices
+with those vectors and values that differ; it is the derivative of every loss that weighs the equal ones equally (a trace, a
+sum). An entry of 0 in a sum of |a|: 0, halfway between its two sides, as the session's own abs. A vector whose sign is
+fixed by its largest entry: the side on which that entry stays the largest.
 
 ONE TRIANGLE. cholesky, eigh, eigvalsh, and solve and inv with a structured assume_a read a part of a. The gradient is that
 of the function as it is: an entry that is not read has gradient 0, and an entry of a symmetric matrix's named triangle
@@ -29,9 +42,12 @@ stands for two (S + S' there, S on the diagonal), so it agrees with differences 
 
 EQUAL means equal to float32: values closer than max(M, N) times float32's epsilon times the largest one, which is the error
 of the factorization that made them. The refusal is raised before a backward writes a gradient (function_rule_kit.mojo,
-THE GUARD). NO RULE (the node refuses by name): eigh with b, or its vectors with a subset; eigenvalues by value without
-their vectors; svd with hermitian=True, or the vectors full_matrices adds to a matrix that is not square (they are any basis
-of a null space); a vector norm other than the 2-norm.
+THE GUARD). NO RULE (the node refuses by name; `fn_linalg_words` says what is served): eigh and eigvalsh with b; svd with
+hermitian=True, or the vectors full_matrices adds to a matrix that is not square (they are any basis of a null space); the
+vector norm of order 0.
+
+WIDTHS. Every function here computes in float32, so its rule loses nothing by running in float32 (det multiplies a float64
+product of float32 pivots: its rule reads that product rounded once). An integer argument is read as its values.
 
 CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.rankn import ShapeN, rn_broadcast
@@ -91,6 +107,22 @@ def fn_linalg_find(name: String) -> Int:
     return -1
 
 
+def fn_linalg_words(name: String) -> String:
+    """What the rule of linalg function `name` serves, for the refusal of what it does not; empty: every argument, or a
+    function without a rule. Error path only."""
+    if name == "linalg.eigh" or name == "linalg.eigvalsh":
+        return String(". Its rule serves the gradient with respect to a of the standard problem (no b), with either subset")
+    if name == "linalg.svd":
+        return (String(". Its rule serves s, and U and Vh with full_matrices=False or a square a; not hermitian=True, nor the ")
+                + "vectors full_matrices=True adds, which are any basis of a null space")
+    if name == "linalg.lstsq":
+        return String(". Its rule serves x, residues and s, with respect to a and b (b of one dimension or more)")
+    if name == "linalg.norm":
+        return (String(". Its rule serves ord None, 'fro', 'nuc', 1, -1, 2, -2, inf and -inf of a matrix, and every order of a ")
+                + "vector but 0, which counts entries")
+    return String("")
+
+
 def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
     if rule == _SOLVE:
@@ -116,6 +148,16 @@ def fn_linalg_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ---------------------------------------------------------------- shared steps
+
+def rule_values(mut p: RuleProgram, v: Int, ids: Bool) raises -> Int:
+    """Value v as floating-point numbers: an integer (ids) tensor is read as its values (the session's `where` of a
+    condition that holds everywhere converts it). After the program's last input."""
+    if not ids:
+        return v
+    var ones = p.full(p.dims(v), Float32(1))
+    var zeros = p.full(p.dims(v), Float32(0))
+    return p.pick(ones, v, zeros)
+
 
 def _with(lead: List[Int], a: Int, b: Int = -1) -> List[Int]:
     """The extents of a stack's member: lead + (a,) or lead + (a, b)."""
@@ -250,7 +292,11 @@ def _inverse_gaps(mut p: RuleProgram, values: Int, squares: Bool) raises -> Int:
 def _solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ia = call.array("a")
     var ib = call.array("b")
-    if len(call.array_keys) != 2 or ia < 0 or ib < 0 or call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 1:
+    if len(call.array_keys) != 2 or ia < 0 or ib < 0:
+        return False
+    if call.in_shapes[ia].count() == 1:
+        return _divide(call, r, ia, ib)
+    if call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 1:
         return False
     var vector = call.in_shapes[ib].ndim == 1
     var transposed = call.truth("transposed", False)
@@ -284,6 +330,27 @@ def _solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _divide(call: RuleCall, mut r: RuleBuild, ia: Int, ib: Int) raises -> Bool:
+    """linalg.solve with an a of one element: y = b / a for a b of any shape (SciPy's rule; assume_a, lower and transposed
+    are not read there). Every value of b is one right-hand side, so a takes the sum over all of them, and b need not have
+    a's one row."""
+    var a = r.keep_input(ia)
+    var y = r.keep_answer() if r.wants(ia) else -1
+    var g = r.gradient()
+    var values = rule_values(r.backward, a, call.in_ids[ia])
+    var divisor = r.backward.reshape(values, List[Int](length=r.backward.rank(g), fill=1))
+    var z = r.backward.div(g, divisor)
+    if r.wants(ia):
+        var product = r.backward.mul(z, y)
+        var flat = r.backward.line(product)
+        var total = r.backward.sum(flat, [0])
+        var less = r.backward.scale(total, Float32(-1))
+        var da = r.backward.reshape(less, call.in_shapes[ia].dims())
+        r.give(ia, da)
+    r.give(ib, z)
+    return True
+
+
 def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var y = r.keep_answer()
     var g = r.gradient()
@@ -299,6 +366,7 @@ def _inv(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
     if log_form and call.output == 0:
         _ = r.gradient()  # the sign is constant wherever the derivative exists: gradient 0
+        r.refuse_answer(True, String("the matrix is singular, where the sign of the determinant jumps"))
         return True
     var a = r.keep_input(0)
     var y = -1 if log_form else r.keep_answer()
@@ -313,8 +381,12 @@ def _det(call: RuleCall, mut r: RuleBuild, log_form: Bool) raises -> Bool:
         weight = r.backward.mul(weight, values)
     var da = r.backward.mul(turned, weight)
     r.give(0, da)
-    var words = String("the matrix is singular, where the rule (the determinant times the inverse) does not hold")
-    r.refuse_answer(not log_form, words)  # a singular matrix answers 0, or the logarithm -infinity
+    # a singular matrix answers 0, or the logarithm -infinity
+    if log_form:
+        r.refuse_answer(False, String("the matrix is singular, where the logarithm of its determinant is -infinity"))
+    else:
+        r.refuse_answer(True, String("the determinant is 0 or beyond float32's range, and the rule (the determinant times ")
+                        + "the inverse) holds only for a nonsingular matrix whose determinant float32 holds")
     return True
 
 
