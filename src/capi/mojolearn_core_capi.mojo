@@ -267,7 +267,7 @@ from capi.capi_abi import (
     CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS, CAPI_VALUE_TEXT_COLUMN,
 )
 # ABI 16 (lane w663, L2): a text column (offsets + bytes) admitted once; read in place or as its items
-from core.text_column import text_column_admit, text_column_items, text_column_lengths
+from core.text_column import text_column_admit, text_column_items, text_column_items_found, text_column_lengths
 from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values  # lane w711
 from core.text_fixed import TEXT_FIXED_KIND, TEXT_FIXED_UCS4, TEXT_FIXED_SWAPPED
 from core.admission_table import TABLE_COLUMN_FIXED_TEXT, TABLE_FIXED_UCS4, TABLE_FIXED_SWAPPED
@@ -3302,7 +3302,8 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         if keywords == 0 and n_keywords > 0:
             order = _method_order(entry[].record, op, query - 1 if query > 0 else -1)
         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_member_call_named", base_state=state)  # lane core12: folds in the state's base
+                             "mojolearn_member_call_named", base_state=state,  # lane core12: folds in the state's base
+                             nul_texts=family == MEMBER_FAMILY_LM_CAUSAL)  # (Tokenizer.encode_batch's texts)
         if named.refusal.byte_length() > 0:
             # (lane w662: the optimizer setter's schedule device rule, `_optim_call_schedule_device`, removed with
             # the optimizers' lr_schedule)
@@ -5446,6 +5447,26 @@ def _texts_value(at: Int, count: Int) -> SchemaValue:
     return listed^
 
 
+def _texts_tree(var items: List[String]) -> SchemaValue:
+    """A list of texts, some holding a NUL, as the TREE a C caller spells it with (capi/mojolearn_core.h "A TEXT LEAF
+    WITH ITS LENGTH"): a LIST node, then one TEXT leaf an item, its second word its byte length + 1. Lane w855: a text
+    column with a NUL in a value reaches a tokenizer's batch in this form, whose reader takes each leaf whole; the
+    items are moved, not copied. Once per such value."""
+    var count = len(items)
+    var words = List[Int64](capacity=2 * (count + 1))
+    words.append(Int64(TREE_LIST | (count << 8)))
+    words.append(Int64(0))
+    for k in range(count):  # small-loop(two words an item, no byte of a text read)
+        words.append(Int64(SCHEMA_VALUE_TEXT))
+        words.append(Int64(items[k].byte_length() + 1))
+    items.insert(0, String(""))  # (the LIST node's own text)
+    var tree = SchemaValue(CAPI_VALUE_TREE, Float64(count + 1), Int64(count + 1), String(""))
+    tree.exact = words^
+    tree.numbers = List[Float64](length=count + 1, fill=0.0)
+    tree.texts = items^
+    return tree^
+
+
 def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     """An INTEGERS / DATETIMES / ARRAY named value given as a `mojolearn_strided` descriptor (interface version 14, lane
     core-admission W-ADM3): admitted by core/admission_array.mojo `admission_array` (rank 1 or 2; int64, datetime64[ns]
@@ -5532,16 +5553,18 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
              f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False,
-             base_state: Int = 0, sizing: Bool = False) -> _Named:
+             base_state: Int = 0, sizing: Bool = False, nul_texts: Bool = False) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
     gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
     `function` (thin-core audit): the function id of a function call's values (-1 any other call): a TREE given to its
     "tree_structure" param is kept a TREE (never read as explicit folds). `base_state` (lane core12): the state whose
-    index base explicit folds are given in (a method call, set_params, a grid); 0: the values' own "__index_base__"."""
+    index base explicit folds are given in (a method call, set_params, a grid); 0: the values' own "__index_base__".
+    `nul_texts` (lane w855): the call's lists of texts may hold a NUL (`_texts_tree`); else one is refused by name."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state, sizing)
+                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state, sizing,
+                                nul_texts)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
@@ -5637,7 +5660,7 @@ def _base1_word(x: Float64) -> Bool:
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
                   folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False,
-                  base_state: Int = 0, sizing: Bool = False) -> _Named:
+                  base_state: Int = 0, sizing: Bool = False, nul_texts: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -6254,10 +6277,20 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
                         + " values; a parameter that takes a list of str takes 0 .. 16777216 (as TEXTS)")
                 var items = List[String]()
-                try:
-                    column.text = text_column_items(c_bytes, c_offsets, c_width, c_count, items, what + ": " + named[i])
-                except problem:
-                    return _Named.refused_whole(String(problem))
+                if nul_texts:
+                    # lane w855: a tokenizer's texts may hold a NUL (Hugging Face's library encodes it), as they could
+                    # when each language sent such a list as a TREE; the column that replaced it was refused here
+                    var nul_at = -1
+                    column.text = text_column_items_found(c_bytes, c_offsets, c_width, c_count, items, nul_at)
+                    if nul_at >= 0:
+                        values.append(_texts_tree(items^))
+                        continue
+                else:
+                    try:
+                        column.text = text_column_items(c_bytes, c_offsets, c_width, c_count, items,
+                                                        what + ": " + named[i])
+                    except problem:
+                        return _Named.refused_whole(String(problem))
                 column.texts = items^
                 # lane w663a: the items ARE the value now (the TEXTS value it was before); the borrowed view is
                 # dropped, so a value an estimator keeps (a construction's, set_params') holds no address of the

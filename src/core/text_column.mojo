@@ -17,6 +17,7 @@ is joined by a separator, so a NUL is an ordinary byte and an empty value is an 
                       first or last offset)
   text_column_items   the values as Strings and joined by chr(31): the TEXTS form every other reader of a list of str
                       takes (capi `_text_column_value` for a parameter that does not read the column in place)
+  text_column_items_found   the same, a value holding a NUL named to the caller instead of refused
   text_column_pack    a TEXTS value's items (or one TEXT) as a column: the one form a column reader is lent
                       (core/function_call.mojo, a caller that sent the old TEXTS form)
 
@@ -106,15 +107,16 @@ def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, 
 @always_inline
 def _tc_make_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, first: Int, src: _TC_U8P, ip: _TC_StrP,
                               jp: _TC_U8P, mp: _TC_IntP):
-    """One task's values of `text_column_items` (the width a compile-time variant, chosen once per task). A value
-    holding a NUL marks the task (`mp[task]`, its first such value) and is not made: the TEXTS form never holds one."""
+    """One task's values of `text_column_items_found` (the width a compile-time variant, chosen once per task). A value
+    holding a NUL marks the task (`mp[task]`, its first such value) and is made whole like any other."""
     for k in range(task * chunk, min((task + 1) * chunk, count)):  # this task's values
         var at = text_column_offset[wide](offsets, k)
         var length = text_column_offset[wide](offsets, k + 1) - at
         for b in range(length):  # this value's bytes: one compare a byte (the TEXTS decode's NUL scan, `_c_bytes`)
             if src[at + b] == 0:
-                mp[task] = k
-                return
+                if mp[task] < 0:  # (reached only at a NUL)
+                    mp[task] = k
+                break
         ip[k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + at, length=length)))
         if length > 0:
             # value k's place in the joined bytes: the bytes before it, then one separator per value before it
@@ -185,8 +187,21 @@ def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut item
     A VALUE HOLDING A NUL IS REFUSED here, in `what`'s words (lane w663a): the readers of the TEXTS form were written
     for items that cannot hold one (a TEXTS value's items are NUL-ended: the labels a function codes are packed
     NUL-ended, core/function_call.mojo; a text reaches C as a NUL-ended string), so a NUL would split or cut a value
-    silently. Only the column readers (name_positions, category_codes, intersect_names: read in place, never through
-    this function) take a NUL as an ordinary byte."""
+    silently. The column readers (name_positions, category_codes, intersect_names: read in place, never through this
+    function) and a tokenizer's batch (`text_column_items_found`) take a NUL as an ordinary byte."""
+    var nul_at = -1
+    var text = text_column_items_found(bytes, offsets, width, count, items, nul_at)
+    if nul_at >= 0:
+        raise Error("ValueError: " + what + " is a list of texts whose value " + String(nul_at)
+            + " holds a NUL character; this parameter takes texts without one")
+    return text^
+
+
+def text_column_items_found(bytes: Int, offsets: Int, width: Int, count: Int, mut items: List[String],
+                            mut nul_at: Int) -> String:
+    """`text_column_items` with nothing refused (lane w855): every value made whole, `nul_at` the first one that holds a
+    NUL (-1: none). For the caller that has a form a NUL is safe in (capi `_texts_tree`)."""
+    nul_at = -1
     items = List[String]()
     if count <= 0:
         return String("")
@@ -218,8 +233,8 @@ def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut item
     _ = len(marks)  # read through `mp` above
     for t in range(tasks):  # small-loop(the tasks' marks: one per core at most)
         if marks[t] >= 0:
-            raise Error("ValueError: " + what + " is a list of texts whose value " + String(marks[t])
-                + " holds a NUL character; this parameter takes texts without one")
+            nul_at = marks[t]  # (the tasks' values ascend: the first mark is the first value)
+            break
     var text = String(StringSlice(unsafe_from_utf8=Span(joined)))
     _ = len(joined)  # named again after the copy (AGENTS.md part 6)
     return text^
