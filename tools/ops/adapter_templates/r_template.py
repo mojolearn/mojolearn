@@ -101,6 +101,8 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "dlpack_tensor", "dlpack_out", "dlpack_free", "dlpack_release",
                    # lane w691 (ABI 17): an R array lent as a CPU DLPack tensor, made by the core (R/model.R)
                    "dlpack_lend",
+                   # lane w885: a sparse matrix whose parts are a session's tensors (R/model.R)
+                   "sparse_tensor",
                    # CRAN preparation (2026-12-15): the library is found and opened at load, or installed by the user
                    # after the package (R/library.R)
                    "mojolearn_available", "mojolearn_library", "install_mojolearn", "uninstall_mojolearn"]
@@ -112,6 +114,8 @@ S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_tran
       ("print", "mojolearn_tensor"),
       # audit extras-into-core (section H): sce_pp$pca(x) and its siblings (R/single_cell.R)
       ("\"$\"", "mojolearn_sce_namespace"),
+      # lane w885: the library's functions in a session, s$fft$rfft(x) (R/model.R)
+      ("\"$\"", "mojolearn_session_function"), ("print", "mojolearn_session_function"),
       # lane w22-r: the float32 / float16 value's methods (R/model.R)
       ("print", "mojolearn_float"), ("as.double", "mojolearn_float"), ("\"[\"", "mojolearn_float"),
       ("length", "mojolearn_float"), ("dim", "mojolearn_float")]
@@ -1018,8 +1022,10 @@ def extra_methods(estimators):
     for e in estimators:
         for m in e["offered_methods"]:
             name = m["public"]
-            if m["hidden"]:
-                continue  # lane adapt2 (nn2b2 W2): the adapter's own call, no generic (R/model.R `.ml_bind_held`)
+            if m["hidden"] or m["calls_functions"]:
+                # lane adapt2 (nn2b2 W2): the adapter's own call, no generic (R/model.R `.ml_bind_held`,
+                # `.ml_session_call`)
+                continue
             # (lane adapter-names: a name the runtime exports, numeric_mode_used / vendor_used, is the runtime's
             # function, as RUNTIME_METHODS: a generated generic of that name met it in the package namespace)
             if name not in RUNTIME_METHODS and name not in RUNTIME_EXPORTS and name not in found \
@@ -2255,6 +2261,20 @@ RUNTIME_DOCS = [
      "dlpack_tensor and dlpack_lend: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's "
      "output; dlpack_free: NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer "
      "owned."),
+    # lane w885: a session's sparse matrix (R/model.R)
+    ("sparse_tensor", "A sparse matrix of a session's tensors",
+     "The functions of the library run in a session under their references' names: s$fft$rfft(x), "
+     "s$signal$find_peaks(x, height = 0.5), with the arguments in the reference's order and by its names, and a tensor "
+     "of the session wherever the reference takes an array. sparse_tensor() is the sparse matrix they take and answer: "
+     "its parts are tensors of the session, by the names of SciPy's parts. Rows and columns count from 0.",
+     [("sparse_tensor", None, "data, indices, indptr, shape, format = \"csr\"")],
+     [("data", "the stored values, a tensor."),
+      ("indices", "each value's column (format \"csc\": its row; \"coo\": its column), a tensor of ids."),
+      ("indptr", "where each row begins (\"csc\": each column; \"coo\": each value's row), a tensor of ids."),
+      ("shape", "c(rows, columns), or a tensor holding them."),
+      ("format", "\"csr\", \"csc\" or \"coo\".")],
+     "a named list of the parts, which a session's function takes as one argument; a function that answers a sparse "
+     "matrix answers such a list."),
     # CRAN preparation (2026-12-15): the library, found at load or installed after the package (R/library.R)
     ("mojolearn_available", "Is the Mojolearn library loaded?",
      "The package fits and calls models through the Mojolearn library, a compiled library installed apart from the "
