@@ -25,6 +25,11 @@ vendor and the host column, so the same bits):
   stats.norm.logpdf(x, loc, scale)                          z = (x - loc) / scale: d/dx = -g z / scale,
                                                             d/dloc = g z / scale, d/dscale = g (z^2 - 1) / scale;
                                                             x, loc and scale (those given) of one shape
+  linear algebra by adjoints                                autograd/function_rules_linalg.mojo
+  the Fourier family and the linear filters                 autograd/function_rules_linear.mojo
+  the summary statistics                                    autograd/function_rules_stats.mojo
+The last three are written with autograd/function_rule_kit.mojo: they answer any visible output of their function, only
+the gradients that are needed, and a GUARD where the derivative exists under a condition on the numbers.
 A FAMILY LANE ADDS A RULE by adding its path to `fn_rule_find` and its programs to `fn_rule_programs`; nothing else
 changes (the conversion list of SCIENTIFIC_COMPOSITION.md part (d), group C3).
 
@@ -34,7 +39,13 @@ State: none."""
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_shape
 from autograd.rankn import ShapeN
-from autograd.function_node import OPS_FUNCTION_OUTPUT, fn_refusal_words
+from autograd.function_node import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
+from autograd.nn_cbw import _split_nodes
+# lane w882: the rules of linear algebra, the linear transforms and the summary statistics
+from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
+from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
+from autograd.function_rules_stats import FN_RULE_STATS_FIRST, FN_RULE_STATS_LAST, fn_stats_find, fn_stats_rule
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -58,7 +69,7 @@ def fn_rule_find(name: String) -> Int:
         return FN_RULE_LOGSUMEXP
     if name == "stats.norm.logpdf":
         return FN_RULE_NORM_LOGPDF
-    return FN_RULE_NONE
+    return _built_find(name)  # lane w882: the rules written with autograd/function_rule_kit.mojo
 
 
 def _node(mut p: OpsProgram, code: Int, a0: Int, a1: Int, ints: List[Int], fs: List[Float32]) -> Int:
@@ -116,11 +127,15 @@ def _array_of(array_keys: List[String], name: String) -> Int:
 
 def fn_rule_programs(rule: Int, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                      array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN,
-                     mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int]) raises -> Bool:
+                     mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int], output: Int,
+                     complex: Bool, needs: List[Bool], mut guard: FnGuard) raises -> Bool:
     """The custom operation that carries the gradient of one function node (module note): its forward program over
     (the node's inputs in order, then the function's output), its backward program and the forward outputs it saves.
     True: the backward is the function's rule. False: it is the refusal (no rule for this function, or none for these
-    arguments). Once per node and set of shapes."""
+    arguments). `output`: which visible output of the function this is; `complex`: the function answered it as complex
+    numbers; `needs`: the inputs that require a gradient (a rule may answer zeros for the others); `guard`: the rule's
+    condition on the numbers (autograd/function_rule_kit.mojo, THE GUARD), empty when it has none. Once per node, output
+    and set of shapes."""
     forward = OpsProgram()
     backward = OpsProgram()
     saved.clear()
@@ -134,6 +149,9 @@ def fn_rule_programs(rule: Int, name: String, keys: List[String], values: List[S
         ruled = _logsumexp(keys, values, array_keys, in_shapes, in_ids, out_shape, forward, backward, saved)
     elif rule == FN_RULE_NORM_LOGPDF:
         ruled = _norm_logpdf(array_keys, array_inputs, in_shapes, in_ids, out_shape, forward, backward, saved)
+    elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_STATS_LAST:  # lane w882
+        var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
+        ruled = _built(rule, call, needs, forward, backward, saved, guard)
     if ruled:
         return True
     # THE REFUSAL: the backward's one node raises, naming the function, when the tape runs this node's rule
@@ -146,6 +164,48 @@ def fn_rule_programs(rule: Int, name: String, keys: List[String], values: List[S
             _output(backward, refuse, in_shapes[i])
     _output(backward, refuse, out_shape)
     return False
+
+
+def fn_rule_of_output(rule: Int) -> Int:
+    """The rule of a further visible output of a function whose first output's rule is `rule`: the rules that read which
+    output they are asked for (`RuleCall.output`), FN_RULE_NONE for the others."""
+    return rule if rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_STATS_LAST else FN_RULE_NONE
+
+
+def _built_find(name: String) -> Int:
+    """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
+    var rule = fn_linalg_find(name)
+    if rule < 0:
+        rule = fn_linear_find(name)
+    if rule < 0:
+        rule = fn_stats_find(name)
+    return rule
+
+
+def _built(rule: Int, call: RuleCall, needs: List[Bool], mut forward: OpsProgram, mut backward: OpsProgram,
+           mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
+    """One rule of autograd/function_rule_kit.mojo: its three programs into `forward`, `backward`, `saved` and `guard`,
+    which keep what they hold when the rule has none for these arguments (False)."""
+    var build = RuleBuild(call, needs)
+    var ruled: Bool
+    if rule >= FN_RULE_STATS_FIRST:
+        ruled = fn_stats_rule(rule, call, build)
+    elif rule >= FN_RULE_LINEAR_FIRST:
+        ruled = fn_linear_rule(rule, call, build)
+    else:
+        ruled = fn_linalg_rule(rule, call, build)
+    if not ruled:
+        return False
+    build.finish()
+    swap(forward, build.forward.p)
+    swap(backward, build.backward.p)
+    swap(saved, build.saved)
+    guard = FnGuard()
+    if build.guard_text.byte_length() > 0:
+        guard.text = build.guard_text.copy()
+        swap(guard.program, build.guard.p)
+        _split_nodes(guard.program, guard.ints, guard.fs)
+    return True
 
 
 def _logsumexp(keys: List[String], values: List[SchemaValue], array_keys: List[String], in_shapes: List[ShapeN],
