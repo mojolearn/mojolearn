@@ -119,6 +119,7 @@ from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from x_linear.fit_array import fit_array
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
@@ -363,28 +364,6 @@ def _codes_f32(src: Int, dst: Int, n: Int):
     host_parallelize(task, tasks)
 
 
-def _init_array(call: _CallP, i: Int, estimator: String) raises -> Tuple[Int, Int, Int]:
-    """The fit's array i (0 coef_init, 1 intercept_init / offset_init: the FIT method's ARRAY BLOCK,
-    core/schema/sgd.json) as (address, element count, rank); (0, 0, 0) when it is not given. The core casts
-    every given array to dense row-major float32 once (the method's dtypes); anything else is refused."""
-    if i >= call[].array_count or call[].arrays == 0:
-        return (0, 0, 0)
-    var address = _IntP(unsafe_from_address=call[].arrays)[i]
-    if address == 0:
-        return (0, 0, 0)
-    var dtype = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i])
-    if (dtype & 255) != MEMBER_F32 or (dtype & 256) != 0:
-        raise Error("TypeError: mojolearn core C API: " + estimator + ".fit's "
-            + (String("coef_init") if i == 0 else String("intercept_init")) + " reaches the member as float32 "
-            + "row-major (the core casts it once), got dtype word " + String(dtype))
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i])
-    var count = 1
-    var shape = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
-    for axis in range(rank):  # small-loop(the array's rank, at most 2)
-        count *= Int(shape[axis])
-    return (address, count, rank)
-
-
 # REMOVED (lane w659a): `_warm_start_option`, a second copy of core/member_history.mojo `history_asked` (the same FIT
 # option word read, statement for statement); the fit reads warm_start through `history_asked` now. Recoverable at
 # f4cc465e6b.
@@ -423,8 +402,11 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
         else:
             start = slot[].record.copy()
         return True
-    var coef = _init_array(call, 0, estimator)
-    var icpt = _init_array(call, 1, estimator)
+    # the FIT method's arrays 0 coef_init, 1 intercept_init / offset_init (core/schema/sgd.json)
+    var coef_held = List[Float32]()
+    var icpt_held = List[Float32]()
+    var coef = fit_array(call, 0, estimator, "coef_init", coef_held)
+    var icpt = fit_array(call, 1, estimator, "intercept_init", icpt_held)
     var given_coef = coef[0] != 0
     var given_icpt = icpt[0] != 0
     var warm = False
@@ -452,6 +434,8 @@ def _start_words(slot: _SlotP, call: _CallP, partial: Bool, problems: Int, d: In
         if icpt[1] != problems or icpt[2] > 1:
             raise Error("ValueError: Provided intercept_init does not match dataset.")
         unsafe_memcpy(dest=start.unsafe_ptr() + problems * d, src=_F32P(unsafe_from_address=icpt[0]), count=problems)
+    _ = len(coef_held)
+    _ = len(icpt_held)
     # (without an intercept word given, a cold start's intercept word is 0: SGDOneClassSVM's offset_ 0, its cold
     # intercept 1)
     return True

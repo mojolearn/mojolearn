@@ -215,8 +215,9 @@ def x_linear_fit_host(
     if a == ALGO_LARS and n_fp > LARS_FP_JITTER and fpl[LARS_FP_JITTER] > 0:  # (0: a request with eps only)
         # lane w706: `jitter`, the device's kernel body (x_linear/lars.mojo `lars_jitter_row`) over a copy of the
         # caller's targets, the rows split across the host's workers; once per fit that asks for it
-        ycopy = List[Float32](unsafe_uninit_length=n)
-        unsafe_memcpy(dest=ycopy.unsafe_ptr(), src=y, count=n)
+        # (dims[3]: the targets and, lane w850, a given Gram matrix and X'y after them)
+        ycopy = List[Float32](unsafe_uninit_length=dims[3])
+        unsafe_memcpy(dest=ycopy.unsafe_ptr(), src=y, count=dims[3])
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
         var bound = fpl[LARS_FP_JITTER]
         var seed = ipl[LARS_IP_SEED].cast[DType.uint32]()
