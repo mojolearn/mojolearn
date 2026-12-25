@@ -34,6 +34,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     disnan, dlt, dle, dgt, deq, dneg, dabs, dfrom_int, dfloor, dmin, dmax, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64  # lane w886
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
 from core.special_bessel_d64 import _ik
@@ -137,12 +138,13 @@ def sh_matrix_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _row_product(f: FP, at: Int, n: Int, i: Int, j: Int, k: Int) -> D64:
-    """The sum of L[i][u] L[j][u], u < k."""
-    var s = D64_ZERO
+def _row_rest(f: FP, at: Int, n: Int, i: Int, j: Int, k: Int, element: D64) -> D64:
+    """`element` less the sum over u < k of L[i][u] L[j][u], each step the one of every float64 factor
+    (cholesky/trsm_cell.mojo; `chol_rest_d64` over this program's word pairs)."""
+    var rest = element
     for u in range(k):  # small-loop(the columns before: at most the dimension)
-        s = dadd(s, dmul(_get_d(f, at + 2 * (i * n + u)), _get_d(f, at + 2 * (j * n + u))))
-    return s
+        rest = trsm_term_d64(_get_d(f, at + 2 * (i * n + u)), _get_d(f, at + 2 * (j * n + u)), rest)
+    return rest
 
 
 @always_inline
@@ -159,7 +161,7 @@ def sh_pivot_unit(t: Int, f: FP, q: IP):
     var k = p(q, 2)
     var at = p(q, 0) + 2 * (k * n + k)
     var whole = _get_d(f, at)
-    var d = dsub(whole, _row_product(f, p(q, 0), n, k, k, k))
+    var d = _row_rest(f, p(q, 0), n, k, k, k, whole)
     if p(q, 3) != 0:
         var small = dmul(_dk[1e-10](), whole)
         var r = D64_NAN
@@ -180,7 +182,7 @@ def sh_column_unit(t: Int, f: FP, q: IP):
     var k = p(q, 2)
     var i = k + 1 + t
     var at = p(q, 0) + 2 * (i * n + k)
-    var rest = dsub(_get_d(f, at), _row_product(f, p(q, 0), n, i, k, k))
+    var rest = _row_rest(f, p(q, 0), n, i, k, k, _get_d(f, at))
     var pivot = _get_d(f, p(q, 0) + 2 * (k * n + k))
     if deq(pivot, D64_ZERO):
         # (its square is at most the product of the two pivots, the first within 1e-10 of its diagonal)

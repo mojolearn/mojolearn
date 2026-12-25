@@ -113,6 +113,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, dabs, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dle, dlt, dmax, dmul, dneg, dsqrt, dsub, dto_f32,
     dv, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64  # lane w886: the one step of a float64 factor
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON, SOBOL_WIDE_BITS
 from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN, qmc_fill_host
@@ -1365,7 +1366,7 @@ def _law_factor(cov: List[Float64], d: Int) raises -> List[Float64]:
             for u in range(k):  # the rows before
                 var by = f[u * d + k]
                 for i in range(lo, hi):  # this task's part of the row
-                    f[k * d + i] = dsub(f[k * d + i], dmul(f[u * d + i], by))
+                    f[k * d + i] = trsm_term_d64(f[u * d + i], by, f[k * d + i])
 
         host_parallelize(rests, tasks)
         var whole = dabs(dw(cov[k * d + k]))

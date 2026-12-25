@@ -1381,7 +1381,7 @@ def multi_walker_block_solve_kernel(
                     s = sf64_fma(sf64_neg(ljk), ljk, s)
                 # the host's test (cholesky/chol_cell.mojo): not above 0, a NaN included (LAPACK's dpotrf; lane w886: a NaN
                 # pivot went on and made the leaf's values NaN)
-                if not sf64_gt(s, SF64_ZERO):
+                if sf64_is_nan(s) or (not sf64_gt(s, SF64_ZERO)):
                     info[0] = Int32(j + 1)
                 else:
                     sg[j * k + j] = sf64_sqrt(s)
@@ -1475,7 +1475,7 @@ def multi_walker_thread_solve_kernel(
             for kk in range(j):
                 var ljk = sg[j * k + kk]
                 s = sf64_fma(sf64_neg(ljk), ljk, s)
-            if not sf64_gt(s, SF64_ZERO):
+            if sf64_is_nan(s) or (not sf64_gt(s, SF64_ZERO)):
                 info = j + 1
                 break
             var ljj = sf64_sqrt(s)

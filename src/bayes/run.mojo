@@ -18,11 +18,10 @@ No host loop over iterations, chains' draws or rows on the device column (bayes/
 Request words: [0] RUN_MCMC, then the fields in the order `McmcRequest.read` takes them.
 Module state: none.
 """
-from std.math import sqrt
 from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from checks.numerics import identical_mul64
+from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
 from bayes.common import F32P, I64P, fp, i64p
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, constrain_body
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
@@ -160,38 +159,21 @@ struct McmcRequest(Movable):
 
 def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
     """The inverse of the k x k covariance (float32 words at `cov_addr`, its lower triangle read) as float32:
-    Cholesky L L' in float64 (products through `identical_mul64`, sums ascending), L^-1 by forward substitution,
-    P = L^-T L^-1, then each word rounded to float32. Once per call, k-sized: the documented host step of the
+    Cholesky in float64 (cholesky/chol_cell.mojo) and two substitutions a column,
+    then each word rounded to float32. Once per call, k-sized: the documented host step of the
     multivariate normal target (bayes/models.mojo). A matrix that is not positive definite is refused."""
     var a = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cov_addr)
     var l = List[Float64](length=k * k, fill=0.0)
-    for i in range(k):  # small-loop(k: the Cholesky factor's rows)
-        for j in range(i + 1):
-            var s = Float64(a[i * k + j])
-            for t in range(j):
-                s = s - identical_mul64(l[i * k + t], l[j * k + t])
-            if i == j:
-                if not (s > 0.0):
-                    raise Error("ValueError: covariance_matrix must be symmetric positive definite")
-                l[i * k + i] = sqrt(s)
-            else:
-                l[i * k + j] = s / l[j * k + j]
-    var li = List[Float64](length=k * k, fill=0.0)
-    for j in range(k):  # small-loop(k: the columns of L^-1)
-        li[j * k + j] = 1.0 / l[j * k + j]
-        for i in range(j + 1, k):
-            var s = 0.0
-            for t in range(j, i):
-                s = s + identical_mul64(l[i * k + t], li[t * k + j])
-            li[i * k + j] = -s / l[i * k + i]
+    for i in range(k):  # small-loop(k x k: the covariance's words)
+        for j in range(k):
+            l[i * k + j] = Float64(a[i * k + j])
+    if chol_factor64(l, k, k) != 0:
+        raise Error("ValueError: covariance_matrix must be symmetric positive definite")
+    var inverse = chol_inverse64(l, k)
     var res = List[Float32](length=k * k, fill=Float32(0.0))
     for i in range(k):  # small-loop(k x k: the precision's words)
-        for j in range(k):
-            var s = 0.0
-            var lo = i if i > j else j
-            for t in range(lo, k):
-                s = s + identical_mul64(li[t * k + i], li[t * k + j])
-            res[i * k + j] = Float32(s)
+        for j in range(k):  # (its lower triangle, for both: the two solves of one pair round apart)
+            res[i * k + j] = Float32(inverse[max(i, j) * k + min(i, j)])
     return res^
 
 

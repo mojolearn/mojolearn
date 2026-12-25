@@ -84,7 +84,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt, deq, dneg,
     dabs, dmin, dmax, dcanon, disnan, dfrom_int,
 )
-from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64
+from cholesky.trsm_cell import trsm_pivot_d64
+from cholesky.chol_cell import chol_rest_d64, chol_forward_d64, chol_backward_d64  # lane w886
 from optimize.simplex_body import PI
 from optimize.simplex_body import PW, _layout, _finite, _prices, lp64_publish
 from optimize.dual_simplex_body import (
@@ -237,9 +238,7 @@ def _ipm_factor(P: IpLayout, ws: PW):
             ws[P.mm + i * m + i] = dadd(ws[P.mm + i * m + i], ws[P.th + P.n + i])
     for j in range(m):  # native data loop (over the columns of the factor)
         var first = ws[P.mm + j * m + j]
-        var s = first
-        for k in range(j):  # native data loop (over the columns before j, ascending)
-            s = dsub(s, dmul(ws[P.mm + j * m + k], ws[P.mm + j * m + k]))
+        var s = chol_rest_d64(ws, P.mm + j * m, P.mm + j * m, j, first)
         var band = j + 2  # I3: the rounding band of this pivot, in unit roundoffs, at least 128
         if band < 128:
             band = 128
@@ -251,10 +250,7 @@ def _ipm_factor(P: IpLayout, ws: PW):
         for i in range(j + 1, m):  # native data loop (over the rows below the pivot)
             var t = D64_ZERO
             if sound:
-                t = ws[P.mm + i * m + j]
-                for k in range(j):  # native data loop (over the columns before j, ascending)
-                    t = dsub(t, dmul(ws[P.mm + i * m + k], ws[P.mm + j * m + k]))
-                t = ddiv(t, root)
+                t = trsm_pivot_d64(chol_rest_d64(ws, P.mm + i * m, P.mm + j * m, j, ws[P.mm + i * m + j]), root)
             ws[P.mm + i * m + j] = t
 
 
@@ -262,18 +258,8 @@ def _ipm_factor(P: IpLayout, ws: PW):
 def _ipm_solve(P: IpLayout, ws: PW, voff: Int):
     """In place: the row vector at `voff` becomes (L L')^-1 of it, L the factor `_ipm_factor` left; each step and
     pivot is the one substitution cell (cholesky/trsm_cell.mojo, its float64-word form)."""
-    var m = P.m
-    for i in range(m):  # native data loop (forward substitution)
-        var t = ws[voff + i]
-        for k in range(i):  # native data loop (over the solved components, ascending)
-            t = trsm_term_d64(ws[P.mm + i * m + k], ws[voff + k], t)
-        ws[voff + i] = trsm_pivot_d64(t, ws[P.mm + i * m + i])
-    for ii in range(m):  # native data loop (back substitution, last row first)
-        var i = m - 1 - ii
-        var t = ws[voff + i]
-        for k in range(i + 1, m):  # native data loop (over the solved components, ascending)
-            t = trsm_term_d64(ws[P.mm + k * m + i], ws[voff + k], t)
-        ws[voff + i] = trsm_pivot_d64(t, ws[P.mm + i * m + i])
+    chol_forward_d64(ws, P.mm, P.m, ws, voff, 1, voff, 1)
+    chol_backward_d64(ws, P.mm, P.m, ws, voff, 1, voff, 1)
 
 
 @always_inline

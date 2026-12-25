@@ -30,6 +30,8 @@ from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dexp, dfrom_int, dge, dgt, dlog,
     dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dw,
 )
+from cholesky.chol_cell import chol_rest_d64  # lane w886: what the columns before leave of an element
+from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
 from signal.design_words import (
     CW, DW, _dsinc, cw_abs, cw_add, cw_conj, cw_get, cw_mul, cw_scale, cw_set, cw_sub, dcos_sin,
 )
@@ -461,13 +463,10 @@ def _cholesky(e: Int, w: DW, a: StepArgs):
     var row = w + a.i0 + i * a.i2
     if j >= 0:
         var pivot = w + a.i0 + j * a.i2
-        var s = row[j]
-        for k in range(j):  # the columns before
-            s = dsub(s, dmul(row[k], pivot[k]))
-        var v = ddiv(s, pivot[j])
+        var v = trsm_pivot_d64(chol_rest_d64(w, a.i0 + i * a.i2, a.i0 + j * a.i2, j, row[j]), pivot[j])
         row[j] = v
         if i < a.i2:
-            w[a.i1 + i] = dsub(w[a.i1 + i], dmul(v, v))
+            w[a.i1 + i] = trsm_term_d64(v, v, w[a.i1 + i])
     if e == 0 and i < a.i2:
         var rest = w[a.i1 + i]
         if dgt(rest, dmul(row[i], a.d0)):
@@ -484,7 +483,7 @@ def _back(e: Int, w: DW, a: StepArgs):
     var rest = w + a.i0 + a.i2 * a.i2
     var at = e
     if a.i3 < a.i2:
-        rest[e] = dsub(rest[e], dmul(w[a.i0 + a.i3 * a.i2 + e], w[a.i1 + a.i3]))
+        rest[e] = trsm_term_d64(w[a.i0 + a.i3 * a.i2 + e], w[a.i1 + a.i3], rest[e])
     else:
         at = a.i3 - 1
     if at == a.i3 - 1:

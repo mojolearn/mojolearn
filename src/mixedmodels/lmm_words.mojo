@@ -16,6 +16,7 @@ group per thread), the fitted values (one row per thread).
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dlog, dgt, dabs, dfrom_int,
 )
+from cholesky.chol_cell import chol_forward_d64
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_chol, mmw_lsolve, mmw_ltsolve
 
 comptime I32W = MutPointer[Int32, MutAnyOrigin]
@@ -53,11 +54,7 @@ def lmm_work_width(p: Int, q: Int) -> Int:
 def mmw_lsolve_cols(l: WP, lat: Int, n: Int, b: WP, bat: Int, cols: Int):
     """B <- L^-1 B for the n x cols row-major block at b[bat], column by column (mm_lsolve_cols)."""
     for c in range(cols):  # small-loop(columns)
-        for i in range(n):  # small-loop
-            var v = b[bat + i * cols + c]
-            for k in range(i):  # small-loop
-                v = dsub(v, dmul(l[lat + i * n + k], b[bat + k * cols + c]))
-            b[bat + i * cols + c] = ddiv(v, l[lat + i * n + i])
+        chol_forward_d64(l, lat, n, b, bat + c, cols, bat + c, cols)
 
 
 @always_inline
