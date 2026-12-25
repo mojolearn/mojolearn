@@ -3258,7 +3258,8 @@ def signature_text(f):
                ~p:Class     any other keyword is one of a Class made for parameter p
     answer     the outputs the answer unpacks into, when they are not all of them (a tuple-bunch result)
     dropped    the outputs the reference's answer leaves out
-    given      name=param: an object given as argument `name` goes as `param`; name~param: a text does"""
+    given      name=param: an object given as argument `name` goes as `param`; name~param: a text does; name^array: an
+               object that stands for the array it holds does (minimize's hess=BFGS(): hess_strategy)"""
     arrays = {a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
     by_key = f["python_dict_data"]["array"] if isinstance(f.get("python_dict_data"), dict) else None
@@ -3324,7 +3325,7 @@ def signature_text(f):
     dropped = [o["name"] for o in f["outputs"] if not o.get("hidden") and (o.get("python_hidden") or o["name"] in words)]
     given = []
     for name, how in (f.get("python_given") or {}).items():
-        for key, mark in (("state", "="), ("text", "~")):
+        for key, mark in (("state", "="), ("text", "~"), ("array", "^")):
             if how.get(key):
                 given.append("%s%s%s" % (name, mark, how[key]))
     return ";".join([",".join(out), ",".join(bunch.get("tuple") or []), ",".join(dropped), ",".join(given)])

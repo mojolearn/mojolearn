@@ -1274,14 +1274,13 @@ def _laid_out(obj, arg, dtype=None):
     # (lane owed-py, audit fix-py: an array library's class by EXACT TYPE IDENTITY, `_library_of`; was the class's
     # declared `__module__` read through getattr, so a caller's class posing as "pandas" was laid out by numpy, which
     # called its `__array__`)
-    if t in _LAID_OUT_EXACT:
+    if t in _LAID_OUT_EXACT or _library_of(t) is not None or hasattr(obj, "__array_interface__") or _has_buffer(obj):
         return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
     if id(t) in _TENSOR_IDS:
         # lane w885: a tensor of an ops Session is no array of the caller's: a function runs in its session
-        # (`_function_call`), an estimator is told how to read it
+        # (`_function_call`), an estimator is told how to read it. After every array this reads: only what would be
+        # refused below pays the test (`_library_of` answers None for a tensor class: where _TENSOR_IDS is filled)
         raise _TensorGiven(arg, obj._session)
-    if _library_of(t) is not None or hasattr(obj, "__array_interface__") or _has_buffer(obj):
-        return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
     if issubclass(t, str):
         # One str where an array is taken (a list of texts: molecular_descriptors' names=["TPSA"]) is refused, never
         # read as its characters (scikit-learn refuses a bare str where it takes a list, for the same reason). Only
@@ -3466,6 +3465,7 @@ _TENSOR_IDS = set()
 
 def _register_tensor_class(cls):
     _TENSOR_IDS.add(id(cls))
+    _LIBRARY_OF[cls] = None  # (lane w885: a handle, never read as an array of this package: `_laid_out`)
 
 
 def _plain_handle(x):
@@ -3524,6 +3524,9 @@ class SparseTensor(dict):
 
 
 _SPARSE_PARTS = frozenset(("data", "indices", "indptr", "shape"))
+#: the two values of a session's call of a function (`Session._function`): the only TREE values in which an array is its
+#: values and an object the array it stands for (`_tree_layout`)
+_SESSION_KEYS = frozenset((b"positional", b"arguments"))
 #: {(the names an answer unpacks into, any other names): the answer's class}
 _ANSWER_CLASSES = {}
 
@@ -3708,6 +3711,11 @@ def _tree_layout(value, key, arrays, digest):
     words, numbers, texts, held = [], [], [], []
     np_items = (_np.ndarray, _np.generic) if (digest and _np is not None) else ()
 
+    def again(j, v):
+        """Node j, not yet written, as the value `v`."""
+        del words[2 * j:], numbers[j:], texts[j:]
+        node(v)
+
     def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
         j = len(numbers)
         words.extend((0, 0))
@@ -3767,6 +3775,8 @@ def _tree_layout(value, key, arrays, digest):
             if arrays is not None:
                 exact = len(arrays)
                 arrays.append(v)
+            elif key in _SESSION_KEYS:
+                return again(j, _np.asarray(v).tolist())  # lane w885: an array of a session's function, its values
             else:
                 exact = -1
         elif issubclass(t, (bytes, bytearray)):
@@ -3796,6 +3806,12 @@ def _tree_layout(value, key, arrays, digest):
             for k, x in (("start", v.start), ("stop", v.stop), ("step", v.step)):
                 node(k)
                 node(x)
+        elif key in _SESSION_KEYS and issubclass(t, _Frozen) and _LAW_OF_FROZEN:
+            return again(j, _LAW_OF_FROZEN[-1](v))  # lane w885: a frozen distribution, as a single call takes it
+        elif key in _SESSION_KEYS and issubclass(t, _FittedObject) and t._stands_for is not None:
+            # lane w885: an object that stands for the array it holds (hess=BFGS()), and what goes with it, which the
+            # core puts where the function takes them (autograd/function_bind.mojo "@held")
+            return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(t._stands_with)))
         else:
             raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))

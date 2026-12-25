@@ -19,13 +19,17 @@ between them, "," between the entries of one.
                ~p:Class     any other keyword is one of a Class made for parameter p
   answer     the outputs the answer unpacks into, when they are not all of them (a tuple-bunch result)
   dropped    the outputs the reference's answer leaves out
-  given      name=param: an object given as argument `name` goes as `param`; name~param: a text does
+  given      name=param: an object given as argument `name` goes as `param`; name~param: a text does; name^array: an
+             object that stands for the array it holds does (minimize's hess=BFGS(): hess_strategy)
 
 WHAT IT WRITES: the node's arguments in their saved form (autograd/function_args.mojo's markers under C names, one JSON
 object, in the signature's order, so one call has one text however it was written), as the bytes the node's words hold.
   a tensor given for an array {"@input": i}; for a value {"@value": i}; the same tensor given twice is one input
   numbers given for an array  {"@array": ...}, read as numpy reads them
   an object                   {"@make": "<Class>", its construction's arguments}, so that a saved program holds it
+AN OBJECT THAT STANDS FOR AN ARRAY IT HOLDS (BFGS(), a frozen distribution: the schema's "stands_for") is a record of the
+language's, no object of the core: it is given as {"@held": its array, name: value, ..}, the values the call takes with it
+beside the array (CensoredData's censored), and is that array here, as in the single call.
 A caller of the C function may name its tensors as {"@input": i} over the `inputs` list instead of TREE_TENSOR leaves, and
 give either value as its JSON text.
 
@@ -51,6 +55,8 @@ comptime _TREE_TUPLE = 21
 comptime _TREE_DICT = 22
 comptime _TREE_BIGINT = 25
 comptime _TREE_TENSOR = 28
+#: an object given as the array it holds (module note); never in a node's words
+comptime _HELD_MARK = "@held"
 #: the deepest nesting of one argument (core/native_json_value.mojo's own bound)
 comptime _DEPTH = 64
 
@@ -69,6 +75,10 @@ comptime TAKE_ITEMS_EACH = 4
 comptime TAKE_SHARDS = 5
 comptime TAKE_DST = 6
 comptime TAKE_C_NAME = 7
+#: what stands for an argument (FnSignature.given_by): an object of the library, a text, an object for the array it holds
+comptime GIVEN_OBJECT = 0
+comptime GIVEN_TEXT = 1
+comptime GIVEN_HELD = 2
 
 
 struct FnTaken(Copyable, Movable):
@@ -95,9 +105,9 @@ struct FnSignature(Copyable, Movable):
     var kwds_class: String
     var leading: List[String]
     var dropped: List[String]
-    #: the arguments an object or a text may stand for: the argument, whether by an object, and the parameter it goes as
+    #: the arguments an object or a text may stand for: the argument, by what (GIVEN_*), and the C name it goes as
     var given: List[String]
-    var given_object: List[Bool]
+    var given_by: List[Int]
     var given_as: List[String]
 
     def __init__(out self):
@@ -108,7 +118,7 @@ struct FnSignature(Copyable, Movable):
         self.leading = List[String]()
         self.dropped = List[String]()
         self.given = List[String]()
-        self.given_object = List[Bool]()
+        self.given_by = List[Int]()
         self.given_as = List[String]()
 
     def words(self) -> String:
@@ -217,10 +227,14 @@ def fn_signature(text: String) raises -> FnSignature:
     sig.dropped = _cut(parts[2], 44)
     var rules = _cut(parts[3], 44)
     for k in range(len(rules)):  # small-loop(the arguments an object or a text may stand for)
-        var object = rules[k].find("=") >= 0
-        var sides = _cut(rules[k], 61 if object else 126)  # "=", "~"
+        var by = GIVEN_TEXT
+        if rules[k].find("=") >= 0:
+            by = GIVEN_OBJECT
+        elif rules[k].find("^") >= 0:
+            by = GIVEN_HELD
+        var sides = _cut(rules[k], 61 if by == GIVEN_OBJECT else (94 if by == GIVEN_HELD else 126))  # "=", "^", "~"
         sig.given.append(sides[0].copy())
-        sig.given_object.append(object)
+        sig.given_by.append(by)
         sig.given_as.append(sides[1].copy())
     return sig^
 
@@ -291,8 +305,11 @@ struct FnBinding(Movable):
     var inputs: List[Int]
     var listed: List[Int]
     var named: List[Bool]
+    #: the values an object given as its array brought with it (`_put_beside`), each written once
+    var beside: List[String]
 
     def __init__(out self, var who: String, var listed: List[Int]):
+        self.beside = List[String]()
         self.who = who^
         self.body = List[UInt8]()
         self.inputs = List[Int]()
@@ -543,7 +560,11 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
 
 
 def _one_array(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
-    """One array: a tensor, a mapping of parts, texts, or numbers."""
+    """One array: a tensor, a mapping of parts, texts, numbers, or an object that stands for the array it holds."""
+    var held = _member(v, j, _HELD_MARK)
+    if held >= 0 and _member(v, held, _HELD_MARK) < 0:
+        _one_array(v, held, key, b)
+        return
     var which = b.tensor(v, j, key)
     if which >= 0:
         _put_input(which, b)
@@ -676,13 +697,44 @@ def _put_shards(v: SchemaValue, j: Int, one: FnTaken, mut b: FnBinding) raises:
     b.put(counts + "]")
 
 
-def _stands_for(sig: FnSignature, name: String, v: SchemaValue, j: Int) -> String:
+def _stands_for(sig: FnSignature, name: String, v: SchemaValue, j: Int) raises -> String:
     """The parameter an object or a text given as argument `name` goes as ("" the argument itself)."""
     var kind = _kind(v, j)
     for k in range(len(sig.given)):  # small-loop(the function's rules: none or one)
-        if sig.given[k] == name and kind == (SCHEMA_VALUE_ESTIMATOR if sig.given_object[k] else SCHEMA_VALUE_TEXT):
+        if sig.given[k] != name:
+            continue
+        if ((sig.given_by[k] == GIVEN_OBJECT and kind == SCHEMA_VALUE_ESTIMATOR)
+                or (sig.given_by[k] == GIVEN_TEXT and kind == SCHEMA_VALUE_TEXT)
+                or (sig.given_by[k] == GIVEN_HELD and _member(v, j, _HELD_MARK) >= 0)):
             return sig.given_as[k].copy()
     return String("")
+
+
+def _form_of(sig: FnSignature, name: String) -> Int:
+    """What the C name `name` takes (SIG_*)."""
+    for t in range(len(sig.taken)):  # small-loop(the function's arguments)
+        for c in range(len(sig.taken[t].names)):  # small-loop(one argument's C names)
+            if sig.taken[t].names[c] == name:
+                return sig.taken[t].forms[c]
+    return SIG_VALUE
+
+
+def _put_beside(sig: FnSignature, v: SchemaValue, j: Int, placed: List[Int], named: List[Int], mut b: FnBinding) raises:
+    """The values an object given as its array brings with it (module note), each an argument the call did not give."""
+    if _kind(v, j) != _TREE_DICT or _member(v, j, _HELD_MARK) < 0:
+        return
+    var at = j + 1
+    for _ in range(_count(v, j)):  # small-loop(the object's array and its values: at most two)
+        var given = v.texts[at] == _HELD_MARK
+        for k in range(len(sig.taken)):  # small-loop(the function's arguments)
+            if sig.taken[k].name == v.texts[at] and (placed[k] >= 0 or named[k] >= 0):
+                given = True
+        for k in range(len(b.beside)):  # small-loop(as above)
+            given = given or b.beside[k] == v.texts[at]
+        if not given:
+            b.beside.append(v.texts[at].copy())
+            _put(v, at + 1, v.texts[at], _form_of(sig, v.texts[at]), b)
+        at = _next(v, at + 1)
 
 
 def fn_tree(var value: SchemaValue, what: String) raises -> SchemaValue:
@@ -758,8 +810,10 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
         if one.how == TAKE_REST and named[k] < 0:
             _put_arrays(v, rest, one.name, b)
         elif placed[k] >= 0:
+            _put_beside(sig, v, placed[k], placed, named, b)
             _put_taken(who, sig, one, v, placed[k], b)
         else:
+            _put_beside(sig, w, named[k], placed, named, b)
             _put_taken(who, sig, one, w, named[k], b)
     _put_others(who, sig, w, others, b)
     if len(b.body) == 0:
@@ -777,7 +831,7 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
     """Node j given as argument `one` of the signature."""
     var other = _stands_for(sig, one.name, v, j)
     if other.byte_length() > 0:
-        _put(v, j, other, SIG_VALUE, b)
+        _put(v, j, other, _form_of(sig, other), b)
     elif one.how == TAKE_DST:
         if _kind(v, j) != SCHEMA_VALUE_NONE:
             # (a tensor's words lent to be written would change every operation that reads them)
