@@ -439,7 +439,8 @@ def test_gzip_round_trip() raises:
 def test_convert_strings() raises:
     """convert_strings_to_categoricals (AnnData's default): obs's string column ["T", "B", "T"] is written as a
     categorical, categories ["B", "T"] (sorted), codes [1, 0, 1] (int8, pandas' width for two
-    categories, in the file and as read), not ordered; ["x", "y", "z"] (all distinct) stays a string-array; with the option off both stay strings."""
+    categories, in the file and as read), not ordered; ["x", "y", "z"] (all distinct) stays a string-array; with the
+    option off both stay strings."""
     var path = _base("convert.h5ad")
     _write(_strings(), path, H5adWriteOptions())
     var back = _read(path)
