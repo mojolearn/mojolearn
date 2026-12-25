@@ -88,34 +88,29 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
 SHAPE = re.compile(r"[0-9]+x[0-9]+")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
-#: (lane w843) the case groups: the kinds of the case list
+#: the case groups, the kinds of the case list that are a case: attribute (lane w646b) is a fitted attribute read by
+#: name; state (w651) a state a function returns, then a method on it; dlpack (w691) a function case restated with its
+#: arrays lent as DLPack tensors (adapter_templates/cross_language.py)
 GROUPS = ("estimator", "function", "attribute", "state", "dlpack")
 #: (lane w843) THE REFERENCE of the comparison rows: the C program's answers on this column (else the first column's)
 REFERENCE_LANGUAGE, REFERENCE_COLUMN = "c", "cpu"
 
 
 def case_names(path=CASES):
-    """The cases of the list in its order (estimator, function, attribute and state lines; family lines name no
-    case)."""
-    names = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        parts = line.split("\t")
-        # (lane w646b: the attribute kind, a fitted attribute read by name, cross_language.py `_attribute_case`)
-        # (lane w651: the state kind, cross_language.py `state_cases`: every runner prints them, the C runner's lines
-        # were "not in the case list" and its XLANG_END count one the list did not hold)
-        # (lane w691: the dlpack kind, a function case restated with its arrays lent as DLPack tensors)
-        if len(parts) == 5 and parts[1] in ("estimator", "function", "attribute", "state", "dlpack"):
-            names.append(parts[0])
-    return names
+    """The cases of the list in its order (its GROUPS lines; family and not_applicable lines name no case)."""
+    return [p[0] for p in _case_lines(path)]
 
 
 def _case_lines(path):
-    """The five-field lines of the case list that are a case (not a comment, a family or an omission)."""
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    """The five fields of each line of the case list that is a case. A line of another form or kind is refused, never
+    passed over: a case it names would be missing from the verdict unseen."""
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
         parts = line.split("\t")
-        if not line.startswith("#") and len(parts) == 5 and parts[1] in GROUPS:
+        if len(parts) != 5 or parts[1] not in GROUPS + ("family", "not_applicable"):
+            raise ValueError("%s:%d: no case, family or not_applicable line: %r" % (path, n, line[:80]))
+        if parts[1] in GROUPS:
             yield parts
 
 
