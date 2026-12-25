@@ -1,0 +1,625 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""A PUBLIC FUNCTION AS A NODE OF A SESSION AND OF A CAPTURED PROGRAM (lane w877, 2026-12-25; Andrew: "we should
+refactor to put things into the composition format so we do not have code bloat"; docs/plans/SCIENTIFIC_COMPOSITION.md
+part (b), THE ONE FORMAT). `Session.function(function, arguments, *inputs)` runs any public function of the library
+(its SciPy / scikit-learn path: "signal.sosfilt", "fft.rfft", "stats.ttest_1samp") on tensors of the session and
+answers its outputs as tensors of the session, so scientific functions chain with each other and with the session's
+own operations, are captured, saved and replayed with them, and are differentiated where a rule exists.
+
+THE NODE RUNS THE SINGLE CALL. The function is called through the library's own C function, mojolearn_function_call
+(core/verify_c.mojo `verify_c_function_call`: the published entries the single-cell workflow and the estimators'
+function forms use). Its admission, its casts, its refusals, its route and its kernels are the single call's, word for
+word: there is no second admission, no second handle table and no second body, and the bits of a node are the bits of
+the call. The session lives in the nnsession unit and compiles no function table and no entry of another unit.
+
+THE WORDS OF A NODE (the integer arguments of one OPS_FUNCTION operation, so the session's log, a captured program and
+a saved program carry a function node with no new record field; the float arguments are empty):
+    ints [FN_NODE_FORMAT, key low 32 bits, key high 32 bits, n, the n bytes of the function's path, m, the m bytes of
+          the arguments' JSON text]
+The key is FNV-1a over every word after the first three (autograd/nn_cbw.mojo's form). The arguments are ONE JSON
+object, argument name -> value: None, a bool, a number, a string, a list of numbers or of strings, or the marker
+{"@input": i}, which names tensor i of the node's inputs for an array argument (the marker form of the single-cell
+workflow's {"@object": i}). A number is kept as its JSON text, so a float64 argument round-trips exactly.
+OPS_FUNCTION_OUTPUT [k] over a function node answers visible output k of the same call (no second run).
+
+ONE HANDLE, TWO STORES. An output is a tensor of the session (the handle every operation takes) AND, beside it, the
+field of the call's RESULT it was made from (core/result_store.mojo: the function's own words in their own width,
+float64, int64, complex128, ...), kept by the session for the life of the graph. A later FUNCTION node given that
+tensor is lent the FIELD (its address, dtype and extents: a view, no copy, no cast: the next function reads exactly
+the words the single call returned); a session OPERATION given it reads the tensor. On a host session a float32 (or
+complex64, or int32) field IS the tensor's storage: one buffer, no copy in either direction. Every other width is cast
+once into tape storage; on a device session the tensor is one upload. Each transfer is counted where the bytes move
+and written in the node's record (`FnRecord`), with where the function ran: nothing is silent.
+
+LIFETIME. The RESULTs a graph's function nodes kept are released when that tape is reset and a later function node
+joins its next graph, or when the session closes (`FnNodes.enter`, `release_all`): a tensor that views a field never
+outlives the field. No statement was added to Session.reset, free or any operation: only a function node pays.
+
+WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was
+changed; the two operation codes sit on the no-match path of the operation dispatch, after every other test.
+
+State: per session (`FnNodes`, a field of OpsSession), touched only by function nodes. Serial by nature: one node is
+one call; the function's own work is parallel inside."""
+from std.memory import bitcast
+from core.native_json_value import (
+    JsonDoc, JSON_OBJECT, JSON_NUMBER, json_parse, json_kind, json_count, json_member, json_number_int,
+)
+from core.json_schema_value import json_schema_value
+from core.member_schema_types import SchemaValue
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.host_ran import HOST_RAN_MARK
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
+from core.result_store import result_at
+from core.fn_entry_kit import field_f64, fields_mint
+from core.member_dtypes import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
+    MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
+)
+# (a field's own extents are core/fn_entry_kit.mojo `fn_field_dims`, imported by the session beside this module)
+from core.verify_c import (
+    verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
+    verify_c_result_free,
+)
+from autograd.nn_cbw import _fnv
+
+#: The session operation codes (autograd/ops_api.mojo OPS_*; autograd/program.mojo PROGRAM_MAX_CODE admits them in a
+#: version 3 record): a function call, and one more visible output of the call a function node made.
+comptime OPS_FUNCTION = 310
+comptime OPS_FUNCTION_OUTPUT = 311
+comptime FN_NODE_FORMAT = 1
+
+#: the kinds mojolearn_function_output answers (capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_*)
+comptime FN_KIND_SCALAR = 0
+comptime FN_KIND_STATE = 3
+#: mojolearn_function_describe's device bits (capi/mojolearn_core.h MOJOLEARN_DEVICE_*: 1 << DEVICE_GPU)
+comptime _DEVICE_GPU_BIT = 1
+#: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
+comptime _PRESENT_FIELD = "@present"
+comptime _INPUT_MARK = "@input"
+
+#: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
+#: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
+comptime FN_IN_FIELD = 0
+comptime FN_IN_TENSOR = 1
+comptime FN_IN_DOWNLOAD = 2
+#: how an output became a tensor (FnRecord.out_kinds): the field's words are the tensor's storage (no copy); one upload
+#: of the field's words; one cast into tape storage; not a tensor (text, a state, absent or empty in this call)
+comptime FN_OUT_ALIAS = 0
+comptime FN_OUT_UPLOAD = 1
+comptime FN_OUT_CAST = 2
+comptime FN_OUT_NONE = 3
+#: what a field is as a tensor (`fn_tensor_form`): float32 words as they are; a wider float, cast; int32 words as they
+#: are; another integer, cast to int32 words; not a tensor
+comptime FN_T_FLOAT = 0
+comptime FN_T_FLOAT_CAST = 1
+comptime FN_T_IDS = 2
+comptime FN_T_IDS_CAST = 3
+comptime FN_T_NONE = 4
+
+
+def fn_node_words(name: String, arguments: String) -> List[Int]:
+    """The integer words of the node that calls `name` with the JSON object text `arguments` (module note). Once per
+    Session.function call; a replay reads the words it already holds."""
+    var words = List[Int]()
+    words.append(FN_NODE_FORMAT)
+    words.append(0)
+    words.append(0)
+    var nb = name.as_bytes()
+    words.append(len(nb))
+    for i in range(len(nb)):  # small-loop(the function path's bytes)
+        words.append(Int(nb[i]))
+    var ab = arguments.as_bytes()
+    words.append(len(ab))
+    for i in range(len(ab)):  # small-loop(the arguments' JSON bytes: description words, no data)
+        words.append(Int(ab[i]))
+    var key = _fn_key(words)
+    words[1] = key & 0xFFFFFFFF
+    words[2] = (key >> 32) & 0xFFFFFFFF
+    return words^
+
+
+def _fn_key(words: List[Int]) -> Int:
+    var h = UInt64(0xCBF29CE484222325)
+    for j in range(3, len(words)):  # small-loop(a node's description words, once per node made or bound)
+        h = _fnv(h, bitcast[DType.uint64](Int64(words[j])))
+    return Int(bitcast[DType.int64](h))
+
+
+def fn_key_of(ints: List[Int]) -> Int:
+    """The key a node's words carry (words 1 and 2)."""
+    return (ints[1] & 0xFFFFFFFF) | ((ints[2] & 0xFFFFFFFF) << 32)
+
+
+def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
+    """The text at `at` (its byte count, then its bytes, one a word); `at` moves past it."""
+    if at >= len(ints):
+        raise Error("ValueError: Session.function: a damaged function node record (" + what + ")")
+    var n = ints[at]
+    at += 1
+    if n < 0 or n > len(ints) - at:
+        raise Error("ValueError: Session.function: a damaged function node record (" + what + ")")
+    var bytes = List[UInt8](capacity=max(n, 1))
+    for i in range(n):  # small-loop(one text's bytes, once per node bound)
+        var b = ints[at + i]
+        if b < 0 or b > 255:
+            raise Error("ValueError: Session.function: a damaged function node record (" + what + ")")
+        bytes.append(UInt8(b))
+    at += n
+    return String(from_utf8=Span(bytes))
+
+
+def fn_refusal_words(name: String) -> List[Int]:
+    """The integer words of the OPS_FUNCTION_OUTPUT node that refuses a backward through `name` (the backward program
+    of a function node with no derivative rule, autograd/function_rules.mojo): [-1, n, the n bytes of the name]."""
+    var words = List[Int]()
+    words.append(-1)
+    var nb = name.as_bytes()
+    words.append(len(nb))
+    for i in range(len(nb)):  # small-loop(the function path's bytes)
+        words.append(Int(nb[i]))
+    return words^
+
+
+def fn_refusal_text(ints: List[Int]) raises -> String:
+    """The refusal those words carry."""
+    var at = 1
+    var name = _fn_text(ints, at, "the refusal's name")
+    return ("ValueError: backward: the function '" + name + "' has no derivative rule for these arguments, and the "
+        + "loss depends on a tensor it was given that requires a gradient. Give it a detached tensor "
+        + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
+
+
+struct FnPlan(Copyable, Movable):
+    """One function node's words, read once per session: the function's id, what it answers and where this library
+    runs it (the front's answers), its named values, and which input each array argument names."""
+    var words: Int
+    var key: Int
+    var name: String
+    var function: Int
+    var devices: Int
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var array_keys: List[String]
+    var array_inputs: List[Int]
+    var n_inputs: Int
+    var out_names: List[String]
+    var out_kinds: List[Int]
+    var n_scalars: Int
+    #: the visible output a function node itself answers: the first that can be a tensor (not a state, not text)
+    var primary: Int
+    #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
+    var rule: Int
+    #: the custom operations bound for this node's gradient, by the signature of the shapes they were bound with
+    var bound_sigs: List[Int]
+    var bound_ops: List[Int]
+
+    def __init__(out self):
+        self.words = 0
+        self.key = 0
+        self.name = String("")
+        self.function = -1
+        self.devices = 0
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.array_keys = List[String]()
+        self.array_inputs = List[Int]()
+        self.n_inputs = 0
+        self.out_names = List[String]()
+        self.out_kinds = List[Int]()
+        self.n_scalars = 0
+        self.primary = -1
+        self.rule = -1
+        self.bound_sigs = List[Int]()
+        self.bound_ops = List[Int]()
+
+
+def fn_plan_build(ints: List[Int]) raises -> FnPlan:
+    """The plan of the node these words describe: the words checked against their key, the function found by its path
+    and described by the front (mojolearn_function_find, _describe, _output: once per function node per session), the
+    arguments parsed once. A function this library does not know, an argument that is no JSON value and an input no
+    argument names are refused here, in words, before anything runs."""
+    if len(ints) < 5 or ints[0] != FN_NODE_FORMAT:
+        raise Error("ValueError: Session.function: a damaged function node record")
+    if _fn_key(ints) != fn_key_of(ints):
+        raise Error("ValueError: Session.function: a damaged function node record (its key does not match its words)")
+    var plan = FnPlan()
+    plan.words = len(ints)
+    plan.key = fn_key_of(ints)
+    var at = 3
+    plan.name = _fn_text(ints, at, "the function's path")
+    var arguments = _fn_text(ints, at, "the arguments")
+    if at != len(ints):
+        raise Error("ValueError: Session.function: a damaged function node record (extra words)")
+    plan.function = verify_c_function_find(plan.name)
+    var devices = 0
+    var n_out = verify_c_function_describe(plan.function, devices)
+    plan.devices = devices
+    for k in range(n_out):  # small-loop(the function's visible outputs, once per node per session)
+        var kind = 0
+        plan.out_names.append(verify_c_function_output(plan.function, k, kind))
+        plan.out_kinds.append(kind)
+        if kind == FN_KIND_SCALAR:
+            plan.n_scalars += 1
+        if plan.primary < 0 and kind != FN_KIND_STATE:
+            plan.primary = k
+    if plan.primary < 0:
+        raise Error("TypeError: Session.function: " + plan.name + " answers no array or number; a function node "
+            + "answers tensors (call the function itself for a fitted object)")
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=arguments.byte_length())
+    var view = arguments.as_bytes()
+    for i in range(len(view)):  # small-loop(the arguments' JSON bytes, once per node per session)
+        raw.append(view[i])
+    var root = json_parse(doc, raw)
+    if json_kind(doc, root) != JSON_OBJECT:
+        raise Error("TypeError: Session.function: arguments must be a mapping of the function's argument names to "
+            + "their values")
+    var top = -1
+    for i in range(json_count(doc, root)):  # small-loop(the function's arguments)
+        var key = doc.names[root][i].copy()
+        var node = doc.kids[root][i]
+        if json_kind(doc, node) == JSON_OBJECT:
+            var mark = json_member(doc, node, _INPUT_MARK)
+            if mark < 0 or json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER:
+                raise Error("TypeError: Session.function: " + plan.name + ": argument '" + key + "' is a mapping; an "
+                    + "argument is None, a bool, a number, a string, a list of numbers or of strings, or {\"@input\": i} "
+                    + "naming input i")
+            var which = json_number_int(doc, mark)
+            if which < 0:
+                raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
+                    + String(which) + "; inputs are numbered from 0")
+            plan.array_keys.append(key^)
+            plan.array_inputs.append(which)
+            if which > top:
+                top = which
+        else:
+            plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
+            plan.keys.append(key^)
+    plan.n_inputs = top + 1
+    var named = List[Bool](length=max(plan.n_inputs, 1), fill=False)
+    for i in range(len(plan.array_inputs)):  # small-loop(the array arguments)
+        named[plan.array_inputs[i]] = True
+    for i in range(plan.n_inputs):  # small-loop(the node's inputs)
+        if not named[i]:
+            raise Error("ValueError: Session.function: " + plan.name + ": no argument names input " + String(i)
+                + " ({\"@input\": " + String(i) + "})")
+    return plan^
+
+
+struct FnBlock(Movable):
+    """The array block of one call, as mojolearn_function_call takes it: per array its name, its elements' address,
+    its rank, the address of its extents and its dtype word. `extents` owns the extents; `held` the words a device
+    session downloaded for this call. Named again by the caller after the call (AGENTS.md part 6)."""
+    var keys: List[String]
+    var datas: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+    var extents: List[List[Int64]]
+    var held: List[List[Float32]]
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.datas = List[Int]()
+        self.ranks = List[Int64]()
+        self.shapes = List[Int]()
+        self.dtypes = List[Int64]()
+        self.extents = List[List[Int64]]()
+        self.held = List[List[Float32]]()
+
+    def add(mut self, key: String, address: Int, dtype: Int, dims: List[Int]):
+        """One array: `dims` its extents (none: a scalar). The extents' buffer does not move with the list that holds
+        it."""
+        var e = List[Int64](capacity=max(len(dims), 1))
+        for k in range(len(dims)):  # small-loop(one array's axes: at most 8)
+            e.append(Int64(dims[k]))
+        if len(dims) == 0:
+            e.append(Int64(1))  # (a scalar's shape words are not read; an address the entry may take)
+        self.keys.append(key.copy())
+        self.datas.append(address)
+        self.ranks.append(Int64(len(dims)))
+        self.extents.append(e^)
+        self.shapes.append(Int(self.extents[len(self.extents) - 1].unsafe_ptr()))
+        self.dtypes.append(Int64(dtype))
+
+
+struct FnOut(ImplicitlyCopyable, Movable):
+    """Where one visible output of a call is: field `field` of RESULT `result` (0: not in this call)."""
+    var result: Int
+    var field: Int
+
+    def __init__(out self, result: Int, field: Int):
+        self.result = result
+        self.field = field
+
+
+struct FnRecord(Copyable, Movable):
+    """What one function node did, for Session.function_report and for the later nodes that name its outputs: the
+    function, where it ran and why, how each input reached it, how each output became a tensor, and the transfers,
+    counted where the bytes moved."""
+    var serial: Int
+    var owner: Int
+    var generation: Int
+    var dead: Bool
+    var name: String
+    var ran_gpu: Bool
+    var why: String
+    var in_names: List[String]
+    var in_kinds: List[Int]
+    var out_names: List[String]
+    var out_kinds: List[Int]
+    var out_dtypes: List[Int]
+    var outs: List[FnOut]
+    var copies: Int
+    var uploads: Int
+    var downloads: Int
+    var notices: List[String]
+    var held: List[Int]
+
+    def __init__(out self):
+        self.serial = 0
+        self.owner = 0
+        self.generation = 0
+        self.dead = False
+        self.name = String("")
+        self.ran_gpu = False
+        self.why = String("")
+        self.in_names = List[String]()
+        self.in_kinds = List[Int]()
+        self.out_names = List[String]()
+        self.out_kinds = List[Int]()
+        self.out_dtypes = List[Int]()
+        self.outs = List[FnOut]()
+        self.copies = 0
+        self.uploads = 0
+        self.downloads = 0
+        self.notices = List[String]()
+        self.held = List[Int]()
+
+
+struct FnAttach(ImplicitlyCopyable, Movable):
+    """The field beside one tensor: the handle's slot generation when it was made, the record that made it (its index
+    and serial) and which visible output it is."""
+    var generation: Int
+    var record: Int
+    var serial: Int
+    var output: Int
+
+    def __init__(out self, generation: Int, record: Int, serial: Int, output: Int):
+        self.generation = generation
+        self.record = record
+        self.serial = serial
+        self.output = output
+
+
+struct FnNodes(Movable):
+    """A session's function nodes: the plans by key, the records of the live graphs, and the field beside each output
+    tensor (by slot). Touched only by function nodes."""
+    var plans: List[FnPlan]
+    var by_key: Dict[Int, Int]
+    var records: List[FnRecord]
+    var attached: Dict[Int, FnAttach]
+    var serial: Int
+    var dead: Int
+
+    def __init__(out self):
+        self.plans = List[FnPlan]()
+        self.by_key = Dict[Int, Int]()
+        self.records = List[FnRecord]()
+        self.attached = Dict[Int, FnAttach]()
+        self.serial = 0
+        self.dead = 0
+
+    def find(self, ints: List[Int]) raises -> Int:
+        """The index of the plan these node words name, or -1: one dictionary read per node run."""
+        if len(ints) < 5 or ints[0] != FN_NODE_FORMAT:
+            raise Error("ValueError: Session.function: a damaged function node record")
+        var found = self.by_key.find(fn_key_of(ints))
+        if found:
+            var i = found.value()
+            if self.plans[i].words == len(ints):
+                return i
+        return -1
+
+    def add(mut self, var plan: FnPlan) -> Int:
+        var key = plan.key
+        self.plans.append(plan^)
+        self.by_key[key] = len(self.plans) - 1
+        return len(self.plans) - 1
+
+    def enter(mut self, owner: Int, generation: Int):
+        """A function node joins the graph of tape `owner` at `generation`: the records that tape made before its
+        last reset are dead (their tensors are gone), and the RESULTs they kept are released here, once. A scan of
+        the records only when the newest record of this tape is of another generation."""
+        var stale = False
+        for k in range(len(self.records)):  # small-loop(the live graphs' function nodes; one compare each)
+            if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
+                stale = True
+                break
+        if not stale:
+            return
+        for k in range(len(self.records)):  # small-loop(the function nodes of the graph that was reset)
+            if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
+                self._release(k)
+        if self.dead == len(self.records):
+            self.records.clear()
+            self.attached.clear()
+            self.dead = 0
+
+    def _release(mut self, k: Int):
+        for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
+            verify_c_result_free(self.records[k].held[j])
+        self.records[k].held.clear()
+        self.records[k].outs.clear()
+        self.records[k].dead = True
+        self.dead += 1
+
+    def release_all(mut self):
+        """The session closes: every kept RESULT released, every plan dropped."""
+        for k in range(len(self.records)):  # small-loop(the session's function nodes, once at close)
+            if not self.records[k].dead:
+                self._release(k)
+        self.records.clear()
+        self.attached.clear()
+        self.plans.clear()
+        self.by_key.clear()
+        self.dead = 0
+
+    def record_of(self, slot: Int, generation: Int) -> Int:
+        """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor
+        was not made by a function node, or its slot was freed and taken again since, or its graph was reset."""
+        var found = self.attached.find(slot)
+        if not found:
+            return -1
+        var a = found.value()
+        if a.generation != generation or a.record >= len(self.records):
+            return -1
+        if self.records[a.record].dead or self.records[a.record].serial != a.serial:
+            return -1
+        return a.record
+
+    def output_of(self, slot: Int) -> Int:
+        """Which visible output the tensor in `slot` is (after `record_of` answered its record)."""
+        var found = self.attached.find(slot)
+        if not found:
+            return -1
+        return found.value().output
+
+
+def fn_ran_gpu(plan: FnPlan, notices: List[String], mut why: String) -> Bool:
+    """Where the call ran, in the library's own words (core/host_ran.mojo): a CPU library runs every call on the CPU;
+    a GPU library runs it on the GPU unless it has no kernel of the function on its column (the call was forwarded to
+    the CPU library beside it) or the call's notices say a data-sized part ran on the CPU. `why`: the reason it ran on
+    the CPU for a GPU request, the notice itself where there is one."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    else:
+        if (plan.devices & _DEVICE_GPU_BIT) == 0:
+            why = String("this library has no GPU kernel of ") + plan.name + ": the CPU library beside it ran the call"
+            return False
+        for k in range(len(notices)):  # small-loop(one call's notices: none or one)
+            if notices[k].find(HOST_RAN_MARK) >= 0:
+                why = notices[k].copy()
+                return False
+        return True
+
+
+def fn_result_notices(handle: Int) raises -> List[String]:
+    """The warnings RESULT `handle` holds (its reserved TEXT field "notices": NUL-ended values)."""
+    var texts = List[String]()
+    if handle == 0:
+        return texts^
+    var kept = result_at(handle)
+    for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if kept[].arrays[i].name != RESULT_NOTICES:
+            continue
+        var one = List[UInt8]()
+        for b in range(len(kept[].arrays[i].data)):  # small-loop(the notices' bytes: short texts)
+            var c = kept[].arrays[i].data[b]
+            if c == UInt8(0):
+                texts.append(String(from_utf8=Span(one)))
+                one.clear()
+            else:
+                one.append(c)
+    return texts^
+
+
+def fn_call(plan: FnPlan, block: FnBlock, mut scalars: List[Float64]) raises -> Int:
+    """THE CALL: mojolearn_function_call of the plan's function with its named values and the block's arrays, every
+    output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none kept)."""
+    var handle = verify_c_function_call(plan.function, plan.keys, plan.values, block.keys, block.datas, block.ranks,
+                                        block.shapes, block.dtypes, Int(scalars.unsafe_ptr()), plan.n_scalars)
+    _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
+    _ = len(block.extents)  # read through their addresses during the call
+    _ = len(block.held)
+    return handle
+
+
+def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut extra: Int) raises -> List[FnOut]:
+    """Where each visible output of the call is: a field of the call's RESULT by its name, or, for a scalar the call
+    wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0 when no scalar came that way) so
+    that every output is a field. An output that does not exist in this call ("@present" 0, or no field of its name)
+    answers result 0."""
+    var n_out = len(plan.out_names)
+    var outs = List[FnOut](capacity=n_out)
+    # each visible output's field in the RESULT (-1 none) and the call's presence bytes, read in ONE pass of its fields
+    var at_of = List[Int](length=max(n_out, 1), fill=-1)
+    var present = List[UInt8]()
+    if handle != 0:
+        var kept = result_at(handle)
+        for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+            if kept[].arrays[i].name == _PRESENT_FIELD:
+                present = kept[].arrays[i].data.copy()
+                continue
+            for k in range(n_out):  # small-loop(the function's visible outputs: name compares only)
+                if kept[].arrays[i].name == plan.out_names[k]:
+                    at_of[k] = i
+    var loose = List[ResultArray]()
+    var loose_at = List[Int]()
+    var s = 0
+    for k in range(n_out):  # small-loop(the function's visible outputs)
+        var exists = k >= len(present) or present[k] != UInt8(0)
+        var at = at_of[k]
+        if at >= 0:
+            outs.append(FnOut(handle if exists else 0, at))
+            if plan.out_kinds[k] == FN_KIND_SCALAR:
+                s += 1
+            continue
+        if plan.out_kinds[k] == FN_KIND_SCALAR:
+            if exists and s < len(scalars):
+                loose.append(field_f64(plan.out_names[k], scalars[s]))
+                loose_at.append(k)
+                outs.append(FnOut(-1, len(loose) - 1))
+            else:
+                outs.append(FnOut(0, 0))
+            s += 1
+            continue
+        outs.append(FnOut(0, 0))
+    if len(loose) > 0:
+        extra = fields_mint(loose^)
+        for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)
+            outs[loose_at[j]] = FnOut(extra, outs[loose_at[j]].field)
+    return outs^
+
+
+def fn_tensor_form(dtype: Int) -> Int:
+    """What a field of MEMBER dtype `dtype` is as a tensor (FN_T_*)."""
+    if dtype == MEMBER_F32 or dtype == MEMBER_C64:
+        return FN_T_FLOAT
+    if dtype == MEMBER_F64 or dtype == MEMBER_C128:
+        return FN_T_FLOAT_CAST
+    if dtype == MEMBER_I32:
+        return FN_T_IDS
+    if (dtype == MEMBER_I64 or dtype == MEMBER_U8 or dtype == MEMBER_U32 or dtype == MEMBER_I8 or dtype == MEMBER_BOOL
+            or dtype == MEMBER_I16 or dtype == MEMBER_U16 or dtype == MEMBER_U64):
+        return FN_T_IDS_CAST
+    return FN_T_NONE
+
+
+def fn_tensor_dims(field: ResultArray) -> List[Int]:
+    """The tensor shape of a field: its extents, and a last axis of 2 for a complex field (its (re, im) pairs, as
+    torch.view_as_real)."""
+    var dims = List[Int]()
+    if field.rank > 2:
+        dims = field.shape.copy()
+    else:
+        if field.rank > 0:
+            dims.append(field.rows)
+        if field.rank > 1:
+            dims.append(field.cols)
+    if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
+        dims.append(2)
+    return dims^
+
+
+def fn_text_of(field: ResultArray) raises -> String:
+    """A TEXT field's first value (a result's message), for the record."""
+    var one = List[UInt8]()
+    if field.dtype != RESULT_DTYPE_TEXT:
+        return String("")
+    for b in range(len(field.data)):  # small-loop(one short text's bytes)
+        if field.data[b] == UInt8(0):
+            break
+        one.append(field.data[b])
+    return String(from_utf8=Span(one))
