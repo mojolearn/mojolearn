@@ -1121,6 +1121,26 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
+- (lane w886, 2026-12-25; `docs/plans/SCIENTIFIC_COMPOSITION.md` part (e)) One body or two, where reading cannot show the
+  one free of cost. In every row the old bodies are the default today. Only the second has its arm in the code; the others
+  are written when their A/B is, as an arm default off. Each: NVIDIA and AMD, quality beside the time.
+  - `MOJOLEARN_NN_FAST_GELU_NDTR`: gelu and its derivative with Phi as `identical_ndtr` against 0.5 (1 + erf): the
+    forward and backward launches at 2^16 to 2^24 values.
+  - `MOJOLEARN_AG_FAST_LONG_LINE_VJP` (arm: `src/autograd/function_rules_expr.mojo`): the gradient of `special.softmax`
+    and `log_softmax` over one to eight lines of 2^10 to 2^22 values, the row launch against the program of four launches; it
+    also places `ROW_LINE_MOST` (4,096, by reading).
+  - `MOJOLEARN_CORE_FAST_CLASS_SOFTMAX_LSE`: the float64 class softmaxes of `xtrees/ops.mojo`, the multinomial GLM and
+    GBDT against the row fold of `core/lse_line.mojo`: predict_proba at 3, 10 and 100 classes.
+  - `MOJOLEARN_GBDT_FAST_SIGMOID_UNIT`: the soft-integer sigmoid of GBDT's and the GLM's device kernels against the
+    binary64 unit (`sd_expit_core`): binary predict_proba and a Logloss fit.
+  - `MOJOLEARN_PREP_FAST_CENTER_EXPM1` (`fast` only): the power transform's float32 expm1 against the copulas' series:
+    PowerTransformer.fit, Yeo-Johnson and Box-Cox.
+  - `MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`: the ten small float32 Cholesky factors (pharmacometrics, geostatistics, state
+    space, sequential Monte Carlo, x_decomp's panels, x_linear, vecar, NLME, spectral) in one fold order, and the two float32
+    Jacobi rotations: one fit of each family at its usual dimension and at twice it.
+  - `MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`: the L-BFGS middle system's LU (`optimize/min_body.mojo` `_lu_small`, one
+    reciprocal a column) as `core/lu_inverse.mojo` `lu_factor` (a division a row): L-BFGS-B at maxcor 10 and 30.
+
 - (audit w874, 2026-12-25) The accurate log-sum-exp finish (the largest term plus `log1p` of the rest,
   `src/core/lse_line.mojo`) is not yet taken by `KernelDensity`, the tree density and the multinomial GLM loss:
   they call `lse_finish` on the whole sum and do not carry the position of the largest term, so a confident GLM

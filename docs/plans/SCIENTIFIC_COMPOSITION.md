@@ -437,11 +437,11 @@ derivatives, `function_rules_special.mojo`. `logsumexp` now has a gradient over 
 |---|---|---|
 | small float64 Cholesky, its solves and inverse | `cholesky/chol_cell.mojo` | Cox, AFT (2), NLME (3), GBDT's linear systems, CSP, GEE, mixed models, interior point, MCMC, filter design; its row step in metric spaces, multivariate draws, statistics and structured systems |
 | small float64 symmetric eigenproblem | `core/sym_jacobi64.mojo` | orientations of images, NLME, CSP, goodness-of-fit nulls |
-| log(1 - e^-t), logaddexp, log binomial, log1p, expm1, expit | `core/special_d64.mojo` | five files of tests and distributions, the quadratures, p-value adjustment, AFT, the generalized linear links |
+| log(1 - e^-t), logaddexp, log binomial, log1p, expm1, expit | `core/special_d64.mojo` | five files of tests and distributions, the quadratures, p-value adjustment, AFT, the linear models, the propensity models, GEE, Platt scaling |
 | Mills ratio, log beta | `core/tails_d64.mojo` | AFT, three families of distributions |
 | softplus and tanh on a double | `core/tails64.mojo` | Cox, tree boosting's log loss |
 | float32 expm1 and log1p | `core/special_scalar.mojo`, `identical_log1p` | single-cell counts, copulas |
-| NumPy's percentile step, exact binomials, factorials | `core/d64_math.mojo` | outlier detection (2), spatial statistics, dummy models, MCMC diagnostics; splines, wavelets, rank tests, Kernel SHAP |
+| NumPy's percentile step, exact binomials, factorials, Kendall's tau-b | `core/d64_math.mojo` | outlier detection (2), spatial statistics, dummy models, MCMC diagnostics; splines, wavelets, rank tests, Kernel SHAP, copulas |
 | softmax of a float64 line (`fast`) | `core/softmax64_line.mojo` | nearest centroid, probability calibration |
 | the wavelets' transform | `signal/dft64.mojo` | the wavelets' own FFT |
 | the Kaplan-Meier log step | `survival/km_words.mojo` | the Kaplan-Meier and Aalen-Johansen estimators |
@@ -451,28 +451,42 @@ derivatives, `function_rules_special.mojo`. `logsumexp` now has a gradient over 
 (`member_dtype_npy`), for nineteen copies. Two of the digests wrote an int8 array's word as `<i1`, two as NumPy's `|i1`: all
 write `|i1` now.
 
+**No cost inside a loop.** `costs.tsv` names, for each fold, the loop its sites sit in and what the old code did there. Where a
+shared body tested an edge that a copy did not, the shared mathematics has a form without the test and the checked form
+calls the same formula (`sd_expm1_core`, `sd_expit_core`, `sd_log1p_core`); `sd_log1mexp` and `sd_logaddexp` use those inside.
+The gradient of `logsumexp` runs a wide line on a cell of 32 lanes (`sequence/coop.mojo` `coop_row_lse`), as the softmax launch
+it replaced did.
+
 **What stays two, and why.**
 
-- *It needs a time first* (rows for `OPEN_WORK_0.9.2.md` section G; both forms stay as they are until then): Phi in gelu
-  (`MOJOLEARN_NN_FAST_GELU_NDTR`); the softmax adjoint of one very long line, where the row kernel replaced parallel sums
-  (`MOJOLEARN_AG_FAST_LONG_LINE_VJP`); the float64 class softmaxes of the trees and the linear models against the row fold
-  (`MOJOLEARN_CORE_FAST_CLASS_SOFTMAX_LSE`); the boosting sigmoid in 64-bit integers against the double unit
-  (`MOJOLEARN_GBDT_FAST_SIGMOID_UNIT`); the `fast` float32 expm1 of the power transforms against the copulas'
-  (`MOJOLEARN_PREP_FAST_CENTER_EXPM1`); the small float32 Cholesky factors, ten with three fold orders, and the two float32
-  Jacobi rotations (`MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`).
-- *One would cost more at its site*: the tape's sigmoid derivative reuses y where the rule of `expit` keeps the digits of a
-  large argument with a second exponential; Kernel SHAP's binomials on a device (a 64-bit division a cell); the product form
-  of a real binomial; the scaled `erfc` in the moments' integrals; the training loops' address lists, refilled in place.
-- *The width differs*: sort, mean, variance, Pearson's r and the Gauss-Jordan inverse in float32 and in float64.
-- *The reference's formula differs, and it is the contract*: `scipy.stats.quantile` and `mstats` quantiles, SciPy's and lifelines'
-  log-rank tests, Kendall's tau-b of `scipy.stats` and of the copulas, golden section in Croston's method and in `optimize`,
-  Nelder-Mead in exponential smoothing and in `optimize`; convolution over channels and along one line; a session's
-  metrics inside a training step and the weighted, folded ones; entropies of counts and of shares.
+- *It needs a time first* (`OPEN_WORK_0.9.2.md` section G; the old bodies are the default in every row): Phi in gelu
+  (`MOJOLEARN_NN_FAST_GELU_NDTR`); the softmax gradient of a line of more than 4,096 values, a program of four launches where a
+  shorter line takes the session operation's row launch (arm `MOJOLEARN_AG_FAST_LONG_LINE_VJP`); the float64 class softmaxes
+  against the row fold (`MOJOLEARN_CORE_FAST_CLASS_SOFTMAX_LSE`); the boosting sigmoid in 64-bit integers against the double
+  unit (`MOJOLEARN_GBDT_FAST_SIGMOID_UNIT`); the `fast` float32 expm1 of the power transforms against the copulas'
+  (`MOJOLEARN_PREP_FAST_CENTER_EXPM1`); the ten small float32 Cholesky factors and the two float32 Jacobi rotations
+  (`MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`); the L-BFGS middle system's LU (`MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`).
+- *Another algorithm for another regime*: a device kernel over a tensor's float32 values and a float64 body of a statistic
+  (sort, mean, variance, Pearson's r, the Gauss-Jordan inverse); convolution over channels and along one long line; factors
+  that stay inside a band and dense ones; Kernel SHAP's binomials in the double unit on a device and in whole numbers on the
+  host; a binomial of whole numbers under a matrix's order and one of a real number; a session's metrics on tape storage
+  inside a training step and the weighted ones over folds; the log-rank test of two samples (SciPy, a term a death) and of
+  k weighted groups (lifelines).
+- *One would add an operation at its site*: the tape's sigmoid derivative reuses y where the rule of `expit` keeps the digits
+  of a large argument with a second exponential; the scaled `erfc` in the moments' integrals; the training loops' address
+  lists, refilled in place at every step.
+- *The reference's formula is the contract, and the formulas differ*: `scipy.stats.quantile` and `mstats` quantiles; golden
+  section in Croston's method and in `optimize`; Nelder-Mead in exponential smoothing and in `optimize`; entropies of counts
+  and of shares.
 - *It is meant to be a second one*: the inverse the ARIMA check compares with, and the native checks' own C block.
 
-Decided by: the pairs of `verify_lanes.d/composition_w886.json` (one gradient by the Session's operation and by the function) and
-`one_body_w886.json` (one value of two functions), each `same_as` its twin at every bit; and the hand-judged tests of every
-family named above. Fault arms: `coverage_sabotage.tsv`, block `lane w886`.
+Decided by: the column "decided by" of `duplicates.tsv` names each fold's test. New ones: the pairs of
+`verify_lanes.d/composition_w886.json` (one gradient by the Session's operation and by the function) and `one_body_w886.json`
+(one value of two functions), each `same_as` its twin at every bit; `one_body_judged_w886.json` (eight answers worked by hand);
+`checks/native_tests/gbdt_leaf_nan_pivot_device.mojo` (a leaf system without a number for a pivot) and a case of
+`admission_check.mojo` (the digest of an int8 array). Fault arms: `coverage_sabotage.tsv`, blocks `lane w886` and `lane w886a`,
+and two rows of `native_faults.checks`. Two folds have no test that can fail on a wrong value: the `fast` softmax of a
+float64 line (no identical build compiles it), and the l1 penalty of the Cox model (columns compared only).
 
 ## The workflow of this lane, node by node
 

@@ -46,7 +46,7 @@ Simpson rule on DEBYE_NODES intervals.
 """
 # mathlint audit (2026-12-09): the fit's finish takes the owned float64 math (dsqrt64: IEEE on the host;
 # identical_exp64: the portable exp, not the machine's libm), never std.math under an alias
-from core.d64_words import dw, dv, dsqrt64
+from core.d64_words import dw, dv
 from core.d64_math import dsinpi, dtau_b
 from mcrisk.arith import (
     FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_log1p, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
