@@ -10,8 +10,8 @@ when any does); with --write it rewrites them. Nothing here is imported by a tes
 
 References. bfloat16: torch (the version on the `reference` line) `x.to(torch.bfloat16)` (round to nearest even)
 and `bits.view(torch.bfloat16).float()` (the widening), compared as bit patterns. int8 has no library of the
-same scheme: the expectation is the contract's closed form (L-3, L-4, L-6) in numpy: the row exponent e = floor(log2 absmax) - 6 (0 for an all-zero row), the code
-clip(rint(x 2^-e), -127, 127) with ties to even, and the dequantization code 2^e.
+same scheme: the expectation is the contract's closed form (L-3, L-4, L-6) in numpy: the row
+exponent e = floor(log2 absmax) - 6 (0 for an all-zero row), the code clip(rint(x 2^-e), -127, 127) with ties to even, and the dequantization code 2^e.
 
 The fixture's words (checks/native_tests/oracle_lowbit.mojo): op LOW_TO_BF16 (`items` values; output the bf16 bits
 as integers), LOW_FROM_BF16 (input the bits as integers stored as float32 words, exact below 2^24; output the

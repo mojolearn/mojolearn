@@ -850,7 +850,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   over the models as `ParamGroup` specifications (`params` the group's count of tensors, model after model, and its
   own options), the form of PyTorch's `param_groups` for the languages without dictionaries. Every optimizer steps its
   groups where the model's parameters live, each group with its own learning rate, options, `maximize` and step count;
-  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too.
+  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too. `bind_params(groups=)` takes the
+  groups of every optimizer over arrays (it took them for `SGD`, `Adam` and `AdamW`).
 - **`RAdam` and `Adadelta` step a model**: `optim.RAdam(model.parameters())` (every language: `module=model`), with
   `state_dict`, `load_state_dict`, parameter groups and `maximize`, by the update `Sequential.fit` uses. Made without
   parameters they stay `Sequential.configure`'s settings. They step float32 parameter arrays in place too, as every
