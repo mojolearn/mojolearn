@@ -49,7 +49,7 @@
      {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}, {"param": "min_samples_leaf", "kind": "int", "value": 2}]}, "as": "$a"},
      {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$b"},
      {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$c"},
-     {"make": {"estimator": "VotingRegressor", "construct": [{"param": "estimators", "refs": ["$a", "$b", "$c"], "names": ["a", "b", "c"]}, {"param": "weights", "kind": "numbers", "tuple": [1, 7, 3]}]}, "as": "$v"},
+     {"make": {"estimator": "VotingRegressor", "construct": [{"param": "estimators", "refs": ["$a", "$b", "$c"], "names": ["a", "b", "c"]}, {"param": "weights", "kind": "numbers", "value": [1, 7, 3]}]}, "as": "$v"},
      {"set_params": [{"key": "b", "kind": "str", "text": "drop"}], "on": "$v"},
      {"method": "fit", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 0, 8]}]},
      {"method": "predict", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 3]}], "expect": [{"values": [0.0, 7.0], "tolerance": 1e-6}]},
