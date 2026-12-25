@@ -669,6 +669,30 @@ rows, which its device build uploads). It goes when the search takes a device bu
 holds a marker `FILL scipy ..` in the place of its values: the generator refuses the file until the orchestrator has printed
 them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-evidence/w809/oracle.txt`, lane w809).
 
+## E0. Scientific computations compose, with each other and with neural networks (Andrew, 2026-12-25: "lets do it in this release just do everything now"; "we should refactor to put things into the composition format so we do not have code bloat")
+
+In 0.9.2, not after it. One composition format; the ordinary scientific functions take part in it through the
+bodies they already have, never through a second implementation. Design and matrix:
+`docs/plans/SCIENTIFIC_COMPOSITION.md` (lane w877 writes it and keeps it current).
+
+- **C0 (lane w877, Fable, running).** The capability matrix of every function family (takes a resident handle or
+  not; where it runs; its width; the host transfers between two chained calls today) and the ONE format: a
+  function call is a node of the existing session / captured program, with handles in and handles out, served by
+  the shared function admission, so every language reaches it through the C interface. The core mechanism and one
+  workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests and fault arms.
+- **C1 (Opus lanes, one per family group, after C0's mechanism is merged).** Every function family moved onto the
+  format; what the format made unnecessary is deleted in the same change (per-function array plumbing, duplicate
+  admissions, host copies between calls). No added cost on an ordinary single call.
+- **C2.** Intermediate results stay on the device between nodes wherever the node's body runs there; a node that
+  runs on the CPU says so in the program's record (a GPU request is never silently served on the CPU).
+- **C3.** Gradients through function nodes: element-wise special functions and distribution functions by their
+  closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
+  adjoint rules. A node without a rule refuses `backward` in words that name it.
+- **C4.** A program saved from one language runs from every other (C, C++, Rust, Julia, R, ...): the saved form
+  carries function nodes.
+- **C5.** Verify: composed-workflow lanes (intermediate and final outputs judged, tamper reaches each node), and
+  an audit-and-fix lane after every conversion wave.
+
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
 The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes
