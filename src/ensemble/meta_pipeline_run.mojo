@@ -76,6 +76,7 @@ from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_word_view,
 )
 from core.host_parallel import host_parallelize
+from core.member_families import MEMBER_FAMILY_GP, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_XNEIGHBORS
 from core.native_unit_os_threads_run import native_unit_cores
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
 
@@ -445,6 +446,17 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
 # ------------------------------------------------------------------ the calls
 
 
+@always_inline
+def _scores_r2_alone(plan: MemberPlan) -> Bool:
+    """Whether the estimator's own score of one unweighted target is the core's "r2" program (core/member_schema_types.mojo
+    SCHEMA_SCORE_R2: SVR, NuSVR, GaussianProcessRegressor, SVGP); every other composed regressor's is "r2_weighted", the
+    body of metrics.r2_score's default call. The two differ in the last float32 digit, so a Pipeline's or an RFE's score
+    is its estimator's own only by the same choice (lane w904: it took the "r2" program for every regressor). Three
+    integer compares per score call."""
+    return (plan.family == MEMBER_FAMILY_KERNEL_SVM or plan.family == MEMBER_FAMILY_GP
+            or plan.family == MEMBER_FAMILY_XNEIGHBORS)
+
+
 def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, classifier: Bool, classes: Int,
                         call: MemberCall, name: String) raises -> Float64:
     """The score of a fitted estimator whose member has no SCORE, composed from its PREDICT on the n x k float32 rows
@@ -489,8 +501,9 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
     predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
     _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
     var r2: Float64
-    if weighted or t > 1:
-        # one body for weights and several targets (ensemble/meta_ttr_run.mojo `ttr_score` reads the same; 0: none)
+    if weighted or t > 1 or not _scores_r2_alone(plan):
+        # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
+        # `ttr_score` reads the same; weights 0: none)
         r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
     else:
         r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
