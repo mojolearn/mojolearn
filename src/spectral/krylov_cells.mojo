@@ -1081,12 +1081,12 @@ def kry_phase_cell(re: F32Ptr, im: F32Ptr, unit: F32Ptr, n: Int, k: Int, t: Int)
     return tf_fma(y, ur, -tf_mul(x, ui))
 
 
-@always_inline
 #: the verdict of a column whose enqueued eigensolver refused the small problem: ask `KrylovOps.ritz` again (0: answered;
 #: 1: did not converge)
 comptime KRY_RITZ_AGAIN = Float32(2.0)
 
 
+@always_inline
 def kry_ritz_words(q: Int, k: Int) -> Int:
     """How many words `kry_ritz_word` makes before the eigen words: the coefficients and the diagonal."""
     return 2 * k * q + k * k
