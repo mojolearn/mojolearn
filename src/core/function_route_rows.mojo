@@ -76,21 +76,26 @@ from interpolate.function_rows_interpolate import (
 )
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
-# the FFT table (moved out of f3b unchanged by lane untangle2-map: the series unit serves it)
+# the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route, FN_FFT_ROUTE_TABLES
-# lane w530-t5: special.logsumexp / softmax / log_softmax (core/lse_fn_entry.mojo; the series unit serves it)
+# lane w530-t5: special.logsumexp / softmax / log_softmax (core/lse_fn_entry.mojo; the special unit serves it)
 from signal.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route, FN_SPECIAL_LSE_ROUTE_TABLES
 # lane w744: special's gamma, error-function, integral, elementary and Bessel functions (core/special_elem_entry.mojo;
-# the series unit serves it)
+# the special unit serves it)
 from signal.function_rows_special_elem import (
     fn_special_elem_route_serves, fn_special_elem_route, FN_SPECIAL_ELEM_ROUTE_TABLES,
 )
-# lane w530-t20: the plain-array cumsum / cumprod (autograd/array_cum_entry.mojo; the series unit serves it)
+# lane w530-t20: the plain-array cumsum / cumprod (autograd/array_cum_entry.mojo; the special unit serves it)
 from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array_cum_route, FN_ARRAY_CUM_ROUTE_TABLES
-# lane F4: image, medimg, signal, neuralops
+# lane F4: signal; image, medimg, neuralops, the patches and ndimage (their own rows file since lane w860)
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
-# lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
+from image.function_rows_image import fn_image_route_serves, fn_image_route, FN_IMAGE_ROUTE_TABLES
+# lane F5: pharmadev, pharmacometrics; astro and pde; portfolio, optimize, integrate and the density's distribution; mcrisk
+# (a rows file per unit since lane w860)
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
+from astro.function_rows_astro import fn_astro_route_serves, fn_astro_route, FN_ASTRO_ROUTE_TABLES
+from optimize.function_rows_optimize import fn_optimize_route_serves, fn_optimize_route, FN_OPTIMIZE_ROUTE_TABLES
+from mcrisk.function_rows_mcrisk import fn_mcrisk_route_serves, fn_mcrisk_route, FN_MCRISK_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
 from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
 # lane untangle2-meta (O6): the causal table of F6a, its own rows file (the stats unit's)
@@ -127,9 +132,12 @@ from x_linear.function_rows_linear_model import (
 from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
 from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
+# lanes w752, w752b, w804: scipy.signal's designs, responses, transforms and systems (their own rows file since lane w860)
+from signal.function_rows_filters import fn_filters_route_serves, fn_filters_route, FN_FILTERS_ROUTE_TABLES
 # lane NEW-CSP: the cross-spectral table
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
-# lane NEW-FINANCE: covariance, portfolio CVaR
+# lane NEW-FINANCE: covariance; portfolio CVaR (a rows file each since lane w860)
+from covariance.function_rows_covariance import fn_covariance_route_serves, fn_covariance_route, FN_COVARIANCE_ROUTE_TABLES
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
 # lane w530-t3: the pairwise distance functions (spatial.distance, metrics.pairwise_distances family)
 from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route, FN_DISTANCE_ROUTE_TABLES
@@ -252,6 +260,14 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f3b_route(table)
     if fn_f4_route_serves(table):
         return fn_f4_route(table)
+    if fn_image_route_serves(table):
+        return fn_image_route(table)
+    if fn_astro_route_serves(table):
+        return fn_astro_route(table)
+    if fn_optimize_route_serves(table):
+        return fn_optimize_route(table)
+    if fn_mcrisk_route_serves(table):
+        return fn_mcrisk_route(table)
     if fn_f5_route_serves(table):
         return fn_f5_route(table)
     if fn_f6a_route_serves(table):
@@ -278,10 +294,14 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_p3nlme_route(table)
     if fn_new_signal_route_serves(table):
         return fn_new_signal_route(table)
+    if fn_filters_route_serves(table):
+        return fn_filters_route(table)
     if fn_new_csp_route_serves(table):
         return fn_new_csp_route(table)
     if fn_distance_route_serves(table):  # lane w530-t3
         return fn_distance_route(table)
+    if fn_covariance_route_serves(table):
+        return fn_covariance_route(table)
     if fn_new_finance_route_serves(table):
         return fn_new_finance_route(table)
     if fn_biomed_route_serves(table):
@@ -346,12 +366,14 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_ARRAY_CUM_ROUTE_TABLES + ", "
         + FN_SPECIAL_ELEM_ROUTE_TABLES + ", "
-        + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_IMAGE_ROUTE_TABLES + ", " + FN_ASTRO_ROUTE_TABLES
+        + ", " + FN_OPTIMIZE_ROUTE_TABLES + ", " + FN_MCRISK_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_SPARSE_DIRECT_ROUTE_TABLES
         + ", " + FN_SPARSE_LINALG_ROUTE_TABLES +", " + FN_LINEAR_MODEL_ROUTE_TABLES
-        + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
-        + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
+        + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_FILTERS_ROUTE_TABLES
+        + ", " + FN_NEW_CSP_ROUTE_TABLES + ", " + FN_COVARIANCE_ROUTE_TABLES + ", "
+        + FN_NEW_FINANCE_ROUTE_TABLES +", " + FN_DISTANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_TEXTFEAT_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_DEVICES_ROUTE_TABLES + ", "
