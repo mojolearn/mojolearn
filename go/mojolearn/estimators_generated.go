@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1137800776082917803
+const schemaHash int64 = 54775766757445624
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -45832,9 +45832,14 @@ var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutp
 //     'fft.rfft', 'optimize.curve_fit' (required).
 //   - arguments: The function's arguments, a mapping of each argument's name to its value: None, a
 //     bool, a number, a string, or a list of numbers or of strings; {'@input': i} for an array
-//     argument, naming tensor i of `inputs`; {'@make': 'UserObjective', 'program': path} for an
-//     argument that is an object of the library, made once from the other members. None when the
-//     function takes none. (In C, its JSON text.) (required).
+//     argument, naming tensor i of `inputs`; {'@input': [i, j, k]} for an argument that is a list
+//     of arrays; {'@sparse': 'csr', 'data': {'@input': i}, 'indices': {'@input': j}, 'indptr':
+//     {'@input': k}, 'shape': [rows, columns]} for a sparse matrix ('csc' the same; 'coo' with
+//     data, row and col; 'shape' may be {'@input': m}); {'@text': ['a', 'b']} for an array of
+//     texts, and {'@input': i, '@text': name} for the text output `name` of the call that made
+//     tensor i; {'@make': 'UserObjective', 'program': path} for an argument that is an object of
+//     the library, made once from the other members. None when the function takes none. (In C, its
+//     JSON text.) (required).
 //   - inputs: The tensors the arguments name, tensors of this session; none for a function of
 //     numbers only (a filter design) (default None).
 //
@@ -45842,8 +45847,9 @@ var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutp
 //   - outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
 //     session in the function's order (an output with no element, such as the peaks of a signal
 //     that has none, is a tensor of length 0, which numpy, function_value, shape and a later
-//     function take; an output that is text, an object or absent is left out; function_report lists
-//     every output).
+//     function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a
+//     list one tensor an item; an output that is text, an object or absent is left out;
+//     function_report lists every output).
 //
 // Function runs the Python method function (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionFunctionArgs{...}), or Arg(name, v) by name; its outputs (outputs (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
 func (e *Session) Function(functionArg string, arguments Value, opts ...CallOption) (*AdmitResult, error) {

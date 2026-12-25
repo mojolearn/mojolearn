@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1137800776082917803;
+pub const SCHEMA_HASH: i64 = 54775766757445624;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -24288,7 +24288,7 @@ impl Session {
     /// Call a function of the library on tensors of this session and get its outputs as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the arguments name. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. In a recording session backward goes through a function that has a derivative rule (special.logsumexp, stats.norm.logpdf); through any other function it raises, naming the function, before any gradient changes, unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)\[0\]. Returns the outputs that are arrays of numbers, in the function's order.
     ///
     /// Its outputs:
-    /// - `outputs`: The function's outputs that are arrays of numbers in this call, new tensors of this session in the function's order (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; an output that is text, an object or absent is left out; function_report lists every output).
+    /// - `outputs`: The function's outputs that are arrays of numbers in this call, new tensors of this session in the function's order (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output that is text, an object or absent is left out; function_report lists every output).
     ///
     /// `function` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as

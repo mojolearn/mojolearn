@@ -1747,14 +1747,19 @@ classdef Session < mojolearn.Model
             %     'optimize.curve_fit' (str, required).
             %   arguments: The function's arguments, a mapping of each argument's name to its value: None, a bool, a
             %     number, a string, or a list of numbers or of strings; {'@input': i} for an array argument, naming
-            %     tensor i of `inputs`; {'@make': 'UserObjective', 'program': path} for an argument that is an object of
-            %     the library, made once from the other members. None when the function takes none. (In C, its JSON
-            %     text.) (dict|str|None, required).
+            %     tensor i of `inputs`; {'@input': [i, j, k]} for an argument that is a list of arrays; {'@sparse':
+            %     'csr', 'data': {'@input': i}, 'indices': {'@input': j}, 'indptr': {'@input': k}, 'shape': [rows,
+            %     columns]} for a sparse matrix ('csc' the same; 'coo' with data, row and col; 'shape' may be {'@input':
+            %     m}); {'@text': ['a', 'b']} for an array of texts, and {'@input': i, '@text': name} for the text output
+            %     `name` of the call that made tensor i; {'@make': 'UserObjective', 'program': path} for an argument
+            %     that is an object of the library, made once from the other members. None when the function takes none.
+            %     (In C, its JSON text.) (dict|str|None, required).
             %   inputs: The tensors the arguments name, tensors of this session; none for a function of numbers only (a
             %     filter design) (list|None, default null).
             %   Returns outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
             %     session in the function's order (an output with no element, such as the peaks of a signal that has
-            %     none, is a tensor of length 0, which numpy, function_value, shape and a later function take; an output
+            %     none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse
+            %     matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output
             %     that is text, an object or absent is left out; function_report lists every output).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('function', varargin{:});
         end
