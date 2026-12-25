@@ -57,6 +57,15 @@
      {"method": "fit", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}]},
      {"method": "transform", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "expect": [{"values": [2.0, 0.0], "tolerance": 1e-6}]}
    ]},
+  {"name": "w849_linear_regression_positive",
+   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1).",
+   "estimator": "LinearRegression", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "fit_intercept", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -3.0, 0.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0, 1.0], "tolerance": 1e-5}]}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],

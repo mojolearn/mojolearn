@@ -56,14 +56,14 @@
         },
         {
           "name": "positive",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "truthy",
           "default": false,
-          "refuse_text": "NotImplementedError: mojolearn LinearRegression: positive=True (non-negative least squares) is not implemented; pass positive=False, or fit LassoLars(alpha=0.0, positive=True), whose path ends at the non-negative least-squares solution",
+          "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients."
+          "doc": "When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken.",
+          "note": "lane w849: FIT option word 0, as Ridge's; glm/linear_member.mojo `_fit_targets` runs Ridge's non-negative solve (x_linear/ridge_positive.mojo) with alpha 0"
         },
         {
           "name": "fit_intercept",

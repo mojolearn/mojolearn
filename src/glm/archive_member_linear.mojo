@@ -245,7 +245,7 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # (lanes w708a, w768a), carries two members more, so a loaded model answers the saved one's and fits again with them:
 # `options` <i8 (5,) [positive, solver's code (`_ridge_solver_names`), max_iter given (0 None), max_iter, solver_'s code
 # (0 'eig')] and `tol` <f8 (1,); an 'lsqr' fit a third, `n_iter` <f8 (targets,). A file without them loads with the
-# class's defaults.
+# class's defaults. A LinearRegression(positive=True) carries `positive` <i8 (1,) (lane w849).
 comptime _RIDGE_SOLVER = MEMBER_BLOCK_FAMILY + 1  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SOLVER
 comptime _RIDGE_N_ITER = MEMBER_BLOCK_FAMILY + 4  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER
 comptime _RIDGE_OPTIONS = 5
@@ -333,6 +333,8 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
                 for t in range(iterations.cols):  # small-loop(the targets' iterations)
                     n_iter.append(archive_f64_at(iterations, t, est))
                 archive_add_named(file, archive_f64_words("n_iter", n_iter))
+    elif _cd_flag(record, String("positive")) == 1:
+        archive_add_named(file, archive_i64_words("positive", List[Int](length=1, fill=1)))
     return file^
 
 
@@ -353,6 +355,9 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     if ridge:
         _ridge_put_options(load, members, plan.targets)
+    elif archive_has(members, "positive"):
+        load.put(String("positive"), archive_value_bool(
+            archive_i64(members[archive_held(members, "positive", "<i8", 1)], 0) == 1))
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 
