@@ -26,6 +26,8 @@ every device the run claims was there.
 
 THE RULES (`verdict`), every finding named:
   1. every column the run claims is there (--columns), and no other;
+  1b. (lane w843) every column's programs were the commit's (the commit its machine wrote), and the Linux columns ran the
+     same packages;
   2. every one of the ten languages is there in every column, its runner exited 0 and printed its XLANG_END line with
      the number of cases; a language missing from a column makes the record INCOMPLETE, naming the language, the
      column and why (its runner's error line, or "not run"), never a PASS;
@@ -272,7 +274,26 @@ def collect(run, column):
         else:
             entry["status"], entry["why"] = "ran", ""
         langs[lang] = entry
-    return {"column": column, "machine": read_pairs(run / "machine.txt", " "), "languages": langs}
+    def word(name):
+        return (run / name).read_text(encoding="utf-8").strip() if (run / name).is_file() else ""
+
+    # (lane w843) which commit's programs ran, and which packages (install_checks.sh writes the three words)
+    return {"column": column, "machine": read_pairs(run / "machine.txt", " "), "commit": word("commit"),
+            "wheels_sha256": word("artifacts.sha256"), "archives_sha256": word("native.sha256"), "languages": langs}
+
+
+def rule_commit(columns, commit):
+    """Rule 1b (lane w843): every column ran the commit the verdict is of (an earlier run's results are never stamped
+    with another commit), and the columns of one platform ran the same packages."""
+    out, packages = [], {}
+    for c in columns:
+        if c.get("commit") != commit:
+            out.append("column %s ran commit %s, not %s" % (c["column"], c.get("commit") or "(not stated)", commit))
+        system = "macOS" if c["column"] == "apple" else "Linux"
+        packages.setdefault(system, set()).add((c.get("wheels_sha256"), c.get("archives_sha256")))
+    out += ["the %s columns ran different packages (their SHA256SUMS differ)" % system
+            for system, seen in sorted(packages.items()) if len(seen) > 1]
+    return out
 
 
 def rule_columns(columns, claimed):
@@ -538,6 +559,7 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
     findings = rule_columns(columns, claimed)
     if not claimed:
         findings.append("no column is claimed: nothing was compared")
+    findings += rule_commit(columns, commit)
     missing = rule_languages(columns, cases)
     findings += rule_library(columns)
     findings += rule_cases(columns, cases, required)

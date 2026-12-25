@@ -33,8 +33,10 @@
 #       the NVIDIA pod's lane tree synced to <worktree> (a clean checkout of <commit>), the droplet updated to <commit>
 #       (pushed); nothing is built: the packages are the commit's release build's (a GitHub release: `run --url`)
 #   cross_language_once.sh run <commit> --url <the GitHub release download base of the commit's packages> [--lane L]
+#           [--only nvidia|amd]
 #       the pod's job (the CPU and NVIDIA columns, one after the other) and the droplet's (the AMD column) at once;
-#       prints the pod's job id; the droplet's run holds its ssh to its end ($EV/<commit>/amd-run.log)
+#       prints both results tags and returns when the droplet's job runs (its log: $EV/<commit>/amd-run.log); --only
+#       starts one machine's job again after its cause was fixed. A candidate's download base must name <commit>
 #   cross_language_once.sh apple <commit> --dist <dist/macos> --native <native/macos>
 #       the Apple column on THIS Mac (the orchestrator's; the Apple build's packages of <commit>), into
 #       ~/mojolearn-evidence/cross-language/<commit>/apple/
@@ -48,8 +50,11 @@
 # its cores (tools/ops/cross_language_once_job.sh's PARALLEL PLAN). This script waits on nothing long: `run` returns
 # once both are started, `record` reads what they left.
 set -u
+CALLER=$PWD   # (a relative path on the command line is the caller's, not the checkout's)
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
+. tools/ops/once_packages.sh
+. tools/ops/once_driver.sh
 LANE=xlang
 JOB=tools/ops/cross_language_once_job.sh
 VERDICT=tools/ops/cross_language_verdict.py
@@ -58,32 +63,35 @@ RECORD=docs/verification/cross-language-identity.json
 ALL_COLUMNS=cpu,nvidia,amd,apple
 die() { echo "cross_language_once: $*" >&2; exit 2; }
 say() { echo "[$(date -u +%H:%M:%S) cross-language] $*"; }
+abs() { case "$1" in /*) echo "$1" ;; *) echo "$CALLER/$1" ;; esac; }
 cmd=${1:-plan}; shift || true
-column=""; dist=""; native=""; url=""; langs=""; nvtag=""; amdtag=""; apple=""; columns=$ALL_COLUMNS
+column=""; dist=""; native=""; url=""; langs=""; nvtag=""; amdtag=""; apple=""; columns=$ALL_COLUMNS; only=""
 pos=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --lane) LANE=${2:?--lane L}; shift 2 ;;
         --column) column=${2:?--column cpu|apple}; shift 2 ;;
-        --dist) dist=${2:?--dist D}; shift 2 ;;
-        --native) native=${2:?--native N}; shift 2 ;;
+        --dist) dist=$(abs "${2:?--dist D}"); shift 2 ;;
+        --native) native=$(abs "${2:?--native N}"); shift 2 ;;
         --url) url=${2:?--url U}; shift 2 ;;
         --langs) langs=${2:?--langs L}; shift 2 ;;
         --nv-tag) nvtag=${2:?--nv-tag T}; shift 2 ;;
         --amd-tag) amdtag=${2:?--amd-tag T}; shift 2 ;;
-        --apple) apple=${2:?--apple DIR}; shift 2 ;;
+        --apple) apple=$(abs "${2:?--apple DIR}"); shift 2 ;;
         --columns) columns=${2:?--columns C}; shift 2 ;;
+        --only) only=${2:?--only nvidia|amd}; shift 2 ;;
         -*) die "unknown option $1" ;;
         *) pos+=("$1"); shift ;;
     esac
 done
-commit=${pos[0]:-}; worktree=${pos[1]:-}
+commit=${pos[0]:-}; worktree=${pos[1]:-}; [ -z "$worktree" ] || worktree=$(abs "$worktree")
 case "$column" in ''|cpu|apple) ;; *) die "--column is cpu or apple (a rehearsal is one machine's own column)" ;; esac
+case "$only" in ''|nvidia|amd) ;; *) die "--only is nvidia or amd (one machine's job started again)" ;; esac
 case "$url" in ''|https://*) ;; *) die "--url is the https download base of a GitHub release" ;; esac
 full() { git rev-parse "$1^{commit}" 2> /dev/null || die "no commit $1 here"; }
-packages() {  # the job's package words: --dist and --native, or --url
-    if [ -n "$url" ]; then echo "XL_URL=$url"
-    elif [ -n "$dist" ] && [ -n "$native" ]; then echo "XL_DIST=$dist XL_NATIVE=$native"
+packages() {  # sets `words`, the job's package words: --dist and --native, or --url
+    if [ -n "$url" ]; then words=(XL_URL="$url")
+    elif [ -n "$dist" ] && [ -n "$native" ]; then words=(XL_DIST="$dist" XL_NATIVE="$native")
     else die "give the commit's packages: --dist D --native N, or --url U"
     fi
 }
@@ -98,7 +106,8 @@ plan)
     exit 0 ;;
 rehearse)
     [ -n "$column" ] || { [ "$(uname -s)" = Darwin ] && column=apple || column=cpu; }
-    words=$(packages) || exit 2
+    packages
+    case "$column:$(uname -s)" in cpu:Linux|apple:Darwin) ;; *) die "the $column column does not run on this machine ($(uname -s)): cpu on Linux, apple on a Mac" ;; esac
     . tools/ops/tree_commit.sh
     C=$(tree_commit .)
     [ -n "$C" ] || die "rehearse runs in a git tree (its commit is the verdict's)"
@@ -107,8 +116,7 @@ rehearse)
     rm -rf "$R/run" "$R/verdict.json" "$R/tampered.json"
     mkdir -p "$R/run" || die "cannot make $R"
     say "rehearsal of $C12 on $(hostname), column $column, languages ${langs:-every one}; results $R"
-    # shellcheck disable=SC2086
-    env $words MOJOLEARN_RESULTS_DIR="$R/run" XL_COMMIT="$C" XL_COLUMNS="$column" ${langs:+XL_LANGS="$langs"} \
+    env "${words[@]}" MOJOLEARN_RESULTS_DIR="$R/run" XL_COMMIT="$C" XL_COLUMNS="$column" ${langs:+XL_LANGS="$langs"} \
         bash "$JOB" > "$R/run.out" 2>&1
     say "the job: rc $? ($(tail -n 1 "$R/run.out"))"
     [ -f "$R/run/$column/column.json" ] || die "the job left no column ($R/run.out)"
@@ -121,7 +129,7 @@ rehearse)
     [ "$tampered" = FAIL ] || die "the tampered verdict says $tampered, not FAIL: the verdict cannot see a changed digest ($R/tampered.json; it needs two languages that ran)"
     case "$plain" in
         PASS) say "rehearsal PASS: all ten languages ran every case on this machine's $column library and agree; no repository record is written"; exit 0 ;;
-        INCOMPLETE) say "rehearsal: every language that ran agrees; not run here: $(grep -c '"why"' "$R/verdict.json") (named in $R/verdict.out)"; exit 3 ;;
+        INCOMPLETE) say "rehearsal: every language that ran agrees; not run here ($R/verdict.out):"; grep '^  missing ' "$R/verdict.out"; exit 3 ;;
         *) die "the rehearsal's verdict says $plain: its findings name why ($R/verdict.out)" ;;
     esac ;;
 prepare)
@@ -131,10 +139,10 @@ prepare)
     [ "$(git -C "$worktree" rev-parse HEAD 2> /dev/null)" = "$C" ] && [ -z "$(git -C "$worktree" status --porcelain --untracked-files=no)" ] \
         || die "$worktree is not a clean checkout of $C12"
     git branch -r --contains "$C" 2> /dev/null | grep -q . || die "$C12 is on no pushed branch (the droplet updates to a pushed commit)"
-    bash tools/nvidia_central.sh ssh-target "$LANE" > /dev/null 2>&1 \
-        || die "no NVIDIA pod for lane $LANE: the orchestrator brings one up (MOJOLEARN_ORCHESTRATOR=1 tools/nvidia_central.sh up)"
     bash tools/do_amd_steward.sh ssh-target > /dev/null 2>&1 || die "no AMD droplet: the orchestrator brings it up (tools/do_amd_steward.sh up)"
-    bash tools/nvidia_central.sh sync "$LANE" "$worktree" > "$EV/$C12/sync.log" 2>&1 || die "the pod's sync failed ($EV/$C12/sync.log)"
+    # (the sync is what gives the lane its pod, so no question about the lane's pod comes before it)
+    bash tools/nvidia_central.sh sync "$LANE" "$worktree" > "$EV/$C12/sync.log" 2>&1 \
+        || die "the pod's sync failed ($EV/$C12/sync.log: $(tail -n 1 "$EV/$C12/sync.log")); with no pod up the orchestrator brings one up (MOJOLEARN_ORCHESTRATOR=1 tools/nvidia_central.sh up)"
     bash tools/do_amd_steward.sh update "$C" > "$EV/$C12/update.log" 2>&1 || die "the droplet's update failed ($EV/$C12/update.log)"
     say "the pod's lane $LANE and the droplet hold $C12; next: run $C12 --url <its packages' GitHub release>"
     exit 0 ;;
@@ -142,16 +150,30 @@ run)
     [ -n "$commit" ] && [ -n "$url" ] || die "run <commit> --url <the GitHub release download base of its packages>"
     C=$(full "$commit") || exit 2
     C12=${C:0:12}; mkdir -p "$EV/$C12"
+    once_url_of_commit "$url" "$C" || die "$url is not the download base of $C12's packages"
     bash tools/nvidia_central.sh ssh-target "$LANE" > /dev/null 2>&1 \
         || die "no NVIDIA pod for lane $LANE: the orchestrator brings one up (MOJOLEARN_ORCHESTRATOR=1 tools/nvidia_central.sh up), then prepare"
     bash tools/do_amd_steward.sh ssh-target > /dev/null 2>&1 || die "no AMD droplet: the orchestrator brings it up (tools/do_amd_steward.sh up), then prepare"
-    nvid=$(bash tools/nvidia_central.sh submit "$LANE" --note "cross-language once" --results "box-out/xl-$C12" \
-        --env "XL_COMMIT=$C" --env "XL_COLUMNS=cpu,nvidia" --env "XL_URL=$url" "$JOB" 2>&1 \
-        | tee -a "$EV/$C12/submit.log" | grep -E -o -m 1 'nvc[0-9]+-[0-9]+') || die "the pod's job was not queued ($EV/$C12/submit.log)"
-    say "NVIDIA job $nvid queued (the CPU and NVIDIA columns)"
-    bash tools/do_amd_steward.sh run "xl-$C12" "box-out/xl-$C12" \
-        "XL_COMMIT=$C XL_COLUMNS=amd XL_URL=$url bash $JOB" > "$EV/$C12/amd-run.log" 2>&1 &
-    say "AMD job started (its run holds the ssh to its end: $EV/$C12/amd-run.log); when both have ended: record $C12 --nv-tag <the pod job's tag> --amd-tag <xl-$C12's tag>"
+    nvtag="<the pod job's tag>"
+    if [ "$only" != amd ]; then
+        # (the id is the submit's last line; its progress lines before it name other things)
+        bash tools/nvidia_central.sh submit "$LANE" --note "cross-language once" --results "box-out/xl-$C12" \
+            --env "XL_COMMIT=$C" --env "XL_COLUMNS=cpu,nvidia" --env "XL_URL=$url" "$JOB" > "$EV/$C12/submit.log" 2>&1 \
+            || die "the pod's job was not queued ($EV/$C12/submit.log: $(tail -n 1 "$EV/$C12/submit.log"))"
+        nvid=$(grep -E '^nvc[0-9]+-[0-9]+$' "$EV/$C12/submit.log" | tail -n 1)
+        [ -n "$nvid" ] || die "the submit named no job ($EV/$C12/submit.log)"
+        nvtag=$(once_tag_of_job "$nvid")
+        say "NVIDIA job $nvid queued (the CPU and NVIDIA columns), results tag ${nvtag:-not found (in $EV/$C12/submit.log)}"
+        [ "$only" != nvidia ] || exit 0
+    fi
+    # (nohup, and the wait for the job's own first words: a droplet job runs on by itself once it has started, but
+    # until then this Mac is still staging it)
+    nohup bash tools/do_amd_steward.sh run "xl-$C12" "box-out/xl-$C12" \
+        "XL_COMMIT=$C XL_COLUMNS=amd XL_URL=$url bash $JOB" > "$EV/$C12/amd-run.log" 2>&1 < /dev/null &
+    once_started "$EV/$C12/amd-run.log" $! "job start on" \
+        || die "the AMD job did not start ($EV/$C12/amd-run.log: $(tail -n 1 "$EV/$C12/amd-run.log")); its cause fixed, start it alone: the same command with --only amd"
+    amdtag=$(once_newest_tag "xl-$C12")
+    say "AMD job runs, results tag $amdtag ($EV/$C12/amd-run.log); when both have ended: tools/ops/cross_language_once.sh record $C12 --nv-tag $nvtag --amd-tag $amdtag --apple $EV/$C12/apple"
     exit 0 ;;
 apple)
     [ -n "$commit" ] && [ -n "$dist" ] && [ -n "$native" ] || die "apple <commit> --dist <dist/macos> --native <native/macos>"
@@ -163,8 +185,9 @@ apple)
     mkdir -p "$EV/$C12/apple" || exit 2
     env XL_DIST="$dist" XL_NATIVE="$native" MOJOLEARN_RESULTS_DIR="$EV/$C12/apple" XL_COMMIT="$C" XL_COLUMNS=apple \
         bash "$JOB" > "$EV/$C12/apple.out" 2>&1
-    say "the Apple column: rc $? ($(tail -n 1 "$EV/$C12/apple.out")); its column: $EV/$C12/apple/apple/column.json"
-    exit 0 ;;
+    rc=$?
+    say "the Apple column: rc $rc ($(tail -n 1 "$EV/$C12/apple.out")); its column: $EV/$C12/apple/apple/column.json"
+    exit $rc ;;
 record)
     [ -n "$commit" ] && [ -n "$nvtag" ] && [ -n "$amdtag" ] || die "record <commit> --nv-tag T --amd-tag T [--apple DIR]"
     C=$(full "$commit") || exit 2
@@ -180,6 +203,7 @@ record)
         while IFS= read -r f; do files+=(--column "$f"); done < <(find "$apple" -name column.json | sort)
     fi
     [ ${#files[@]} -gt 0 ] || die "no column.json in the fetched results"
+    rm -f "$EV/$C12/verdict.json" "$EV/$C12/tampered.json"   # (an earlier verdict is never read as this one's)
     python3 "$VERDICT" verdict "${files[@]}" --columns "$columns" --commit "$C" --form cross-language \
         --date "$(date -u +%Y-%m-%d)" --out "$EV/$C12/verdict.json" > "$EV/$C12/verdict.out" 2>&1
     python3 "$VERDICT" verdict "${files[@]}" --columns "$columns" --commit "$C" --form cross-language --tamper \
