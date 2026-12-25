@@ -53,7 +53,7 @@ from autograd.loss_ops import (
     OP_LS_CE_KEPT_FWD, OP_LS_CE_KEPT_WFWD, OP_LS_CE_KEPT_VJP, OP_LS_CE_KEPT_WVJP,
 )
 from autograd.pass1_ops import OP_P1_SCE_VJP
-from autograd.session_ops_extra_ops import OP_SOX_LSE, op_sox_lse
+from autograd.session_ops_extra_ops import OP_SOX_LSE, SOX_LSE_CELL, op_sox_lse
 from autograd.row_ops import (
     ROW_COOP, ROW_L, row_div, row_softmax_vjp_out,
     row_softmax_vjp_term, ce_code_flag,
@@ -431,8 +431,8 @@ def coop_row_softmax_fwd(row: Int, lane: Int, a: Args):
 def coop_row_lse(row: Int, lane: Int, a: Args):
     """op_sox_lse's row on the cell (autograd/session_ops_extra_ops.mojo has the slots): the fold32 order is the same, so the
     words are. Lane 0 stores; a row whose maximum is infinite is settled by lane 0 alone, with the one-thread body. Routed
-    for the gradient of a function's logsumexp only (i3 = 1, autograd/row_adjoint.mojo; lane w886a): it launched a softmax
-    row on a cell before, and this is that launch without its two passes over the answer."""
+    under MOJOLEARN_AG_FAST_LSE_ROW_CELL, for the gradient of a function's logsumexp only (i3 = 1, autograd/row_adjoint.mojo).
+    """
     var cols = a.i0
     var base = row * cols
     var best = coop_row_best(a.p0, base, cols, lane)
@@ -689,7 +689,7 @@ def apply_coop[OP: Int](cell: Int, lane: Int, a: Args):
         coop_row_softmax_fwd(cell, lane, a)
     elif ROW_COOP and OP == OP_AG_SOFTMAX_VJP:
         coop_row_softmax_vjp(cell, lane, a)
-    elif ROW_COOP and OP == OP_SOX_LSE:
+    elif ROW_COOP and SOX_LSE_CELL and OP == OP_SOX_LSE:
         coop_row_lse(cell, lane, a)
     elif ROW_COOP and OP == OP_LS_CE_FWD:
         coop_row_ce_fwd(cell, lane, a)

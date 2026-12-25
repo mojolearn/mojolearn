@@ -344,6 +344,6 @@ def dfactorial(n: Int) -> D64:
 @always_inline
 def dtau_b(more: Int, x_pairs: Int, y_pairs: Int) -> D64:
     """Kendall's tau-b: the concordant pairs less the discordant ones over the root of the pairs untied in x times those untied
-    in y, both above 0; two divisions, as SciPy's kendalltau writes it, so no product of two pair counts is rounded (lane
-    w886a: the copulas' fit held the one-division form)."""
+    in y, both above 0; two divisions, as SciPy's kendalltau writes it, whose body this is (x_prep/stats_measures.mojo; the copulas'
+    fit takes it under MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY)."""
     return ddiv(ddiv(dfrom_int(more), dsqrt(dfrom_int(x_pairs))), dsqrt(dfrom_int(y_pairs)))

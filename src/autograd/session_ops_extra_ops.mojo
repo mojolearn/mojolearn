@@ -30,6 +30,7 @@
 # THE VJP is the row's softmax times the upstream word, from the forward's own m and shifted sum (kept per row when
 # the op records): g * exp(x - m) / total, never exp(x - result), whose shift is rounded at the scores' magnitude.
 from std.memory import bitcast
+from std.sys import is_defined
 from sequence.ops import FP, Args, ld, st, add, sub, mul
 from checks.numerics import ftz, identical_log, identical_mul, identical_div
 from core.lse_line import (
@@ -41,6 +42,10 @@ comptime OP_SOX_TOPK_PACK = 6980
 comptime OP_SOX_TOPK_OUT = 6981
 comptime OP_SOX_LSE = 6982
 comptime OP_SOX_LSE_VJP = 6983
+#: -D MOJOLEARN_AG_FAST_LSE_ROW_CELL (default off, no A/B yet: docs/plans/OPEN_WORK_0.9.2.md section G): the OP_SOX_LSE launch of a
+#: logsumexp function's gradient (i3 = 1, autograd/row_adjoint.mojo) folds a line of 32 values or more on a cell of 32 lanes
+#: (sequence/coop.mojo `coop_row_lse`, the same words). Off: one thread a line, the launch the session's forward makes.
+comptime SOX_LSE_CELL = is_defined["MOJOLEARN_AG_FAST_LSE_ROW_CELL"]()
 # 2026-12-16: the class losses' target words (ignore_index; autograd/session_loss_options.mojo)
 comptime OP_SOX_IDS_KEEP = 6984
 comptime OP_SOX_ONE_HOT_IGNORE = 6985

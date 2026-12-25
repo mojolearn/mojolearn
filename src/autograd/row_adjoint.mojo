@@ -92,7 +92,7 @@ def row_adjoint[E: Exec](mut tape: Tape, mut ex: E, x: List[Tensor], ints: List[
         a.i0 = cols
         a.i1 = 1
         a.i2 = 1
-        a.i3 = 1  # (a wide line folds on a cell of 32 lanes, as a softmax row does: sequence/coop.mojo `coop_row_lse`)
+        a.i3 = 1  # (read by the arm MOJOLEARN_AG_FAST_LSE_ROW_CELL alone)
         ex.launch[OP_SOX_LSE](a, rows)
         var v = Args()
         v.p0 = values

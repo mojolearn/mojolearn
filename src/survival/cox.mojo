@@ -52,6 +52,7 @@ once per fit, before the Newton loop. MEMORY: the work matrix holds n x (2m + p 
 (p = 10: 154 words a row; p = 50: 2,704), plus n x m with left truncation. No module state.
 """
 from std.math import sqrt
+from std.sys import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, I32P, WP, mul, logd, expd, tasks_for, sort_ids
@@ -1283,6 +1284,36 @@ def cox_has_large_tie(d: CoxData) -> Bool:
 # ---------------------------------------------------------------- the penalty and the p x p algebra (host)
 
 
+#: -D MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS (default off, no A/B yet: docs/plans/OPEN_WORK_0.9.2.md section G): the l1 penalty's
+#: softplus and tanh by core/tails64.mojo's bodies, which cost one division more a softplus, for each coefficient in every
+#: iteration. The two forms differ below the last digit of the penalty (log(1 + e^-|y|) is added to |y|).
+comptime COX_ONE_SOFTPLUS = is_defined["MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS"]()
+
+
+@always_inline
+def _log1p_exp(y: Float64) -> Float64:
+    """log(1 + e^y), stable."""
+    comptime if COX_ONE_SOFTPLUS:
+        return softplus64(y)
+    else:
+        if y > 0.0:
+            return y + logd(1.0 + expd(-y))
+        return logd(1.0 + expd(y))
+
+
+@always_inline
+def _tanh_half(y: Float64) -> Float64:
+    """tanh(y / 2) = (1 - e^-y) / (1 + e^-y), stable."""
+    comptime if COX_ONE_SOFTPLUS:
+        return tanh64(0.5 * y)
+    else:
+        if y >= 0.0:
+            var z = expd(-y)
+            return (1.0 - z) / (1.0 + z)
+        var z = expd(y)
+        return (z - 1.0) / (z + 1.0)
+
+
 def cox_penalize(mut step: CoxStep, beta: List[Float64], pen: List[Float64], l1: Float64, a: Float64, p: Int, n: Int):
     """Subtract the elastic-net penalty (module docstring: n times the per-subject form, as lifelines) and its
     gradient and diagonal Hessian."""
@@ -1295,9 +1326,8 @@ def cox_penalize(mut step: CoxStep, beta: List[Float64], pen: List[Float64], l1:
             continue
         var b = beta[k]
         var ab = mul(a, b)
-        # log(1 + e^y) and tanh are the one float64 bodies (lane w886: copies stood here that lost the digits of a small y)
-        var soft = (softplus64(-ab) + softplus64(ab)) / a
-        var th = tanh64(0.5 * ab)
+        var soft = (_log1p_exp(-ab) + _log1p_exp(ab)) / a
+        var th = _tanh_half(ab)
         step.loglik -= mul(c, mul(0.5 * (1.0 - l1), mul(b, b)) + mul(l1, soft))
         step.grad[k] -= mul(c, mul(1.0 - l1, b) + mul(l1, th))
         step.hess[k * p + k] -= mul(c, (1.0 - l1) + mul(l1, mul(0.5 * a, 1.0 - mul(th, th))))

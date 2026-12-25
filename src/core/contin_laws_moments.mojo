@@ -21,6 +21,7 @@ where both do; a skewness or kurtosis whose own moment is not finite is NaN.
 No state, no allocation, no launch.
 """
 from std.memory import bitcast
+from std.sys import is_defined
 from core.contin_d64 import CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_VONMISES
 from core.contin_laws import (
     LAW_ALPHA, LAW_ANGLIT, LAW_ARCSINE, LAW_BETAPRIME, LAW_BRADFORD, LAW_BURR, LAW_BURR12, LAW_COSINE, LAW_CRYSTALBALL,
@@ -858,6 +859,20 @@ def _crystal_power(k: Int, beta: D64, m: D64) -> D64:
     return ddiv(dadd(tail, core), _crystal_whole(beta, m))
 
 
+#: -D MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA (default off, no A/B yet: docs/plans/OPEN_WORK_0.9.2.md section G): the Tukey lambda law's
+#: moments by core/tails_d64.mojo `d_log_beta`, which costs a max, a min and up to ten steps of a recurrence more for each
+#: term. Its arguments are between 0 and 1 here (`_near_end`), where three log-gammas keep their digits.
+comptime TUKEY_ONE_LOG_BETA = is_defined["MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA"]()
+
+
+@always_inline
+def _tukey_log_beta(a: D64, b: D64) -> D64:
+    comptime if TUKEY_ONE_LOG_BETA:
+        return d_log_beta(a, b)
+    else:
+        return dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(dadd(a, b)))
+
+
 def _kappa4_factor(s: D64, h: D64) -> D64:
     """kappa4's E t^s, its lower tail (1 - h t)^(1 / h): h^(-s - 1) B(1 + s, 1 / h), Gamma(1 + s) at h = 0, and for h < 0
     |h|^(-s - 1) B(1 + s, 1 / |h| - s)."""
@@ -922,7 +937,7 @@ def _power_moment[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
         var weight = D64_ONE
         for j in range(k + 1):  # small-loop(the binomial's terms)
             var one = dadd(D64_ONE, dmul(dfrom_int(k - j), s1))
-            total = dadd(total, dmul(weight, dexp(d_log_beta(one, dadd(D64_ONE, dmul(dfrom_int(j), s1))))))
+            total = dadd(total, dmul(weight, dexp(_tukey_log_beta(one, dadd(D64_ONE, dmul(dfrom_int(j), s1))))))
             weight = dneg(ddiv(dmul(weight, dfrom_int(k - j)), dfrom_int(j + 1)))
         return ddiv(total, _ipow(s1, k))
     elif DIST == LAW_CRYSTALBALL:

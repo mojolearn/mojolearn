@@ -1122,7 +1122,7 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
 - (lane w886, 2026-12-25; `docs/plans/SCIENTIFIC_COMPOSITION.md` part (e)) One body or two, where reading cannot show the
-  one free of cost. In every row the old bodies are the default today. Only the second has its arm in the code; the others
+  one free of cost. In every row the old bodies are the default today. The arms of the second row and of the last four are in the code; the others
   are written when their A/B is, as an arm default off. Each: NVIDIA and AMD, quality beside the time.
   - `MOJOLEARN_NN_FAST_GELU_NDTR`: gelu and its derivative with Phi as `identical_ndtr` against 0.5 (1 + erf): the
     forward and backward launches at 2^16 to 2^24 values.
@@ -1140,6 +1140,15 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
     Jacobi rotations: one fit of each family at its usual dimension and at twice it.
   - `MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`: the L-BFGS middle system's LU (`optimize/min_body.mojo` `_lu_small`, one
     reciprocal a column) as `core/lu_inverse.mojo` `lu_factor` (a division a row): L-BFGS-B at maxcor 10 and 30.
+  - `MOJOLEARN_AG_FAST_LSE_ROW_CELL` (arm: `src/sequence/coop.mojo` `coop_row_lse`): the backward of `special.logsumexp` over
+    lines of 32 to 4,096 values on a cell of 32 lanes against the one-thread launch the Session's forward makes: 2^4 to
+    2^16 lines. Taken, the Session's own forward takes it too.
+  - `MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS` (arm: `src/survival/cox.mojo`): the l1 penalty by the shared softplus and
+    tanh: CoxPHFitter with a penalizer at 8 and 512 covariates (host arithmetic of either library).
+  - `MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY` (arm: `src/mcrisk/copula.mojo`): the copulas' tau-b in SciPy's form:
+    GaussianCopula.fit_corr_param at 4 and 256 margins.
+  - `MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA` (arm: `src/core/contin_laws_moments.mojo`): the Tukey lambda law's moments by the
+    shared log-beta: stats.tukeylambda.var over 2^10 to 2^20 shapes near -1/2.
 
 - (audit w874, 2026-12-25) The accurate log-sum-exp finish (the largest term plus `log1p` of the rest,
   `src/core/lse_line.mojo`) is not yet taken by `KernelDensity`, the tree density and the multinomial GLM loss:

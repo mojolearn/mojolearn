@@ -2742,3 +2742,7 @@ checks/native_tests/gbdt_leaf_nan_pivot_device.mojo	gbdt/sabotage/w886a_nan_pivo
 # w886a-int8-word: core/member_dtypes.mojo member_dtype_npy calls an int8 array <i1, a word numpy never writes: its digest is
 # another one (host code of both columns)
 checks/native_tests/admission_check.mojo	core/sabotage/w886a_int8_word.patch
+# w886a-softmax64-narrow: core/softmax64_line.mojo gives the largest class the float32 quotient (off by up to 3e-8 of 1)
+checks/native_tests/one_body_native.mojo	core/sabotage/w886a_softmax64_narrow.patch
+# w886a-cox-softabs: survival/cox.mojo, the l1 penalty is |beta| for its soft form
+checks/native_tests/one_body_native.mojo	survival/sabotage/w886a_cox_softabs.patch

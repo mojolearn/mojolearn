@@ -439,9 +439,9 @@ derivatives, `function_rules_special.mojo`. `logsumexp` now has a gradient over 
 | small float64 symmetric eigenproblem | `core/sym_jacobi64.mojo` | orientations of images, NLME, CSP, goodness-of-fit nulls |
 | log(1 - e^-t), logaddexp, log binomial, log1p, expm1, expit | `core/special_d64.mojo` | five files of tests and distributions, the quadratures, p-value adjustment, AFT, the linear models, the propensity models, GEE, Platt scaling |
 | Mills ratio, log beta | `core/tails_d64.mojo` | AFT, three families of distributions |
-| softplus and tanh on a double | `core/tails64.mojo` | Cox, tree boosting's log loss |
+| softplus and tanh on a double | `core/tails64.mojo` | Platt scaling's sums (two columns); Cox behind its define |
 | float32 expm1 and log1p | `core/special_scalar.mojo`, `identical_log1p` | single-cell counts, copulas |
-| NumPy's percentile step, exact binomials, factorials, Kendall's tau-b | `core/d64_math.mojo` | outlier detection (2), spatial statistics, dummy models, MCMC diagnostics; splines, wavelets, rank tests, Kernel SHAP, copulas |
+| NumPy's percentile step, exact binomials, factorials, Kendall's tau-b | `core/d64_math.mojo` | outlier detection (2), spatial statistics, dummy models, MCMC diagnostics; splines, wavelets, rank tests, Kernel SHAP; copulas behind their define |
 | softmax of a float64 line (`fast`) | `core/softmax64_line.mojo` | nearest centroid, probability calibration |
 | the wavelets' transform | `signal/dft64.mojo` | the wavelets' own FFT |
 | the Kaplan-Meier log step | `survival/km_words.mojo` | the Kaplan-Meier and Aalen-Johansen estimators |
@@ -454,8 +454,10 @@ write `|i1` now.
 **No cost inside a loop.** `costs.tsv` names, for each fold, the loop its sites sit in and what the old code did there. Where a
 shared body tested an edge that a copy did not, the shared mathematics has a form without the test and the checked form
 calls the same formula (`sd_expm1_core`, `sd_expit_core`, `sd_log1p_core`); `sd_log1mexp` and `sd_logaddexp` use those inside.
-The gradient of `logsumexp` runs a wide line on a cell of 32 lanes (`sequence/coop.mojo` `coop_row_lse`), as the softmax launch
-it replaced did.
+**Repairs that cost something.** The gradient of `logsumexp` was g softmax(a), which is NaN along a line of -inf (a masked line);
+it is 0 there now, by the launch the Session's own forward makes, one thread a line; the same launch on a cell of 32 lanes is
+the arm `MOJOLEARN_AG_FAST_LSE_ROW_CELL`. The log-beta of the order statistics and of kappa4's moments subtracted log-gammas of
+one size: 2e-9 of the log density of the least of 10^6 draws, and about 1e-5 of kappa4's mean at h = 1e-9.
 
 **What stays two, and why.**
 
@@ -465,7 +467,10 @@ it replaced did.
   against the row fold (`MOJOLEARN_CORE_FAST_CLASS_SOFTMAX_LSE`); the boosting sigmoid in 64-bit integers against the double
   unit (`MOJOLEARN_GBDT_FAST_SIGMOID_UNIT`); the `fast` float32 expm1 of the power transforms against the copulas'
   (`MOJOLEARN_PREP_FAST_CENTER_EXPM1`); the ten small float32 Cholesky factors and the two float32 Jacobi rotations
-  (`MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`); the L-BFGS middle system's LU (`MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`).
+  (`MOJOLEARN_CHOL_FAST_SMALL_ONE_FOLD`); the L-BFGS middle system's LU (`MOJOLEARN_OPTIMIZE_FAST_LU_ONE_BODY`). And three
+  sites where the shared body does a little more arithmetic and repairs nothing, so the old body is the default beside its
+  arm: the Cox model's l1 penalty (`MOJOLEARN_SURVIVAL_FAST_COX_ONE_SOFTPLUS`), the copulas' tau-b
+  (`MOJOLEARN_MCRISK_FAST_TAU_B_ONE_BODY`), the Tukey lambda law's moments (`MOJOLEARN_CORE_FAST_TUKEY_LOG_BETA`).
 - *Another algorithm for another regime*: a device kernel over a tensor's float32 values and a float64 body of a statistic
   (sort, mean, variance, Pearson's r, the Gauss-Jordan inverse); convolution over channels and along one long line; factors
   that stay inside a band and dense ones; Kernel SHAP's binomials in the double unit on a device and in whole numbers on the
@@ -482,11 +487,11 @@ it replaced did.
 
 Decided by: the column "decided by" of `duplicates.tsv` names each fold's test. New ones: the pairs of
 `verify_lanes.d/composition_w886.json` (one gradient by the Session's operation and by the function) and `one_body_w886.json`
-(one value of two functions), each `same_as` its twin at every bit; `one_body_judged_w886.json` (eight answers worked by hand);
+(one value of two functions), each `same_as` its twin at every bit; `one_body_judged_w886.json` (ten answers worked by hand);
 `checks/native_tests/gbdt_leaf_nan_pivot_device.mojo` (a leaf system without a number for a pivot) and a case of
 `admission_check.mojo` (the digest of an int8 array). Fault arms: `coverage_sabotage.tsv`, blocks `lane w886` and `lane w886a`,
-and two rows of `native_faults.checks`. Two folds have no test that can fail on a wrong value: the `fast` softmax of a
-float64 line (no identical build compiles it), and the l1 penalty of the Cox model (columns compared only).
+and four rows of `native_faults.checks`; `one_body_native.mojo` judges the `fast` softmax of a float64 line and the l1 penalty of
+the Cox model.
 
 ## The workflow of this lane, node by node
 

@@ -1,0 +1,8 @@
+diff --git a/survival/cox.mojo b/survival/cox.mojo
+--- a/survival/cox.mojo
++++ b/survival/cox.mojo
+@@ -1299,3 +1299,3 @@
+         if y > 0.0:
+-            return y + logd(1.0 + expd(-y))
++            return y  # SABOTAGE w886a-cox-softabs: the absolute value, not the soft one
+         return logd(1.0 + expd(y))

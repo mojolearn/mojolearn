@@ -52,5 +52,22 @@
    "values": [{"key": "scales", "kind": "numbers", "tuple": [2.0, 4.0]}, {"key": "wavelet", "kind": "str", "text": "mexh"}],
    "arrays": [{"key": "data", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 0.0, 0.0]}],
    "expect": [{"name": "frequencies", "dtype": "F64", "values": [0.125, 0.0625], "tolerance": 0}],
-   "expect_source": "the transform (w^2 e^(-w^2 / 2)) is greatest at w = sqrt 2, 0.225 cycles; of the frequencies k / 16 that 16 units hold, 4 / 16 (w = 1.5708, 0.7185) is above 3 / 16 (w = 1.1781, 0.6934): 1/4, over 2 and 4"}
+   "expect_source": "the transform (w^2 e^(-w^2 / 2)) is greatest at w = sqrt 2, 0.225 cycles; of the frequencies k / 16 that 16 units hold, 4 / 16 (w = 1.5708, 0.7185) is above 3 / 16 (w = 1.1781, 0.6934): 1/4, over 2 and 4"},
+
+  {"lane": "identity.w886.judged-kappa4-mean-near-h-0", "function": "stats.kappa4.mean", "profile": "identity",
+   "note": "The mean of kappa4 at h = 1e-9, k = -0.95, whose tail ends the moments just past the first: (1 - E t^k) / k with E t^k = h^(-k - 1) B(1 + k, 1 / h). As three log-gammas of size 2e10 (the moments' own log-beta until lane w886) the constant is a multiple of 3.8e-6 and the mean is off by about 1e-5. Fault arm w886a-log-beta-smaller-first: WRONG.",
+   "arrays": [{"key": "h", "dtype": "F64", "shape": [1], "data": [1e-9]}, {"key": "k", "dtype": "F64", "shape": [1], "data": [-0.95]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [19.442195065], "tolerance": 1e-8}],
+   "expect_source": "Gamma(0.05) = Gamma(1.05) / 0.05 = 0.97350426556 / 0.05 = 19.4700853112; the ratio Gamma(b) b^a / Gamma(a + b) = 1 + a (1 - a) / (2 b) with a = 0.05, b = 1e9 adds 2.4e-11 of it; (19.4700853117 - 1) / 0.95 = 19.442195065"},
+
+  {"lane": "identity.w886.judged-logsumexp-settled-line", "profile": "identity",
+   "note": "The gradient of special.logsumexp over two lines of 40, the second of -inf throughout (a masked line): 1/40 along the first and 0 along the second, the rule the Session's own logsumexp states. The rule was g softmax(a) until lane w886, whose second line is NaN (-inf less -inf). Fault arm w886a-settled-line: 1 along the second: WRONG.",
+   "expect": {"values": [0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.025, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 1e-8},
+   "expect_source": "d logsumexp / d a_i = e^a_i / sum e^a = 1 / 40 for equal values; a line whose sum is 0 answers -inf whatever one value does below any bound, so no gradient passes",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 40], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf", "-inf"]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$a"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.logsumexp"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 1}"}, {"key": "inputs", "ref": "$a"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "x", "ref": "$y"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$a"}], "digest": true}]}
  ]}
