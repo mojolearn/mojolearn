@@ -1,0 +1,9 @@
+--- a/transformer/numeric_profile_spec.mojo
++++ b/transformer/numeric_profile_spec.mojo
+@@ -194,5 +194,4 @@
+     """Whether the value is a per-part dict, in either form a dict of texts reaches the core: a DICT, or ONE TREE whose
+     root is a dict node (what the adapters send for any dict; the C boundary makes only a dict of numbers a DICT)."""
+-    return value.kind == SCHEMA_VALUE_DICT or (value.kind == _VALUE_TREE and len(value.exact) >= 2
+-                                               and (Int(value.exact[0]) & 255) == _TREE_DICT)
++    return value.kind == SCHEMA_VALUE_DICT  # SABOTAGE w862-profile-dict-tree-refused: the adapters' dict is no profile
+

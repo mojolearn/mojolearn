@@ -2072,6 +2072,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   torch's is int64), so it indexes directly: `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (it was an
   `(n, 1)` float column only `gather_rows` read). `Session.gather_rows` is removed: `index_select` gathers the same
   rows, and carries a gradient.
+- **A Session's integer tensors keep their integers when they are moved**: `slice`, `split`, `cat`, `stack`, `roll`,
+  `expand`, `tile`, `pad`, `where`, `index`, `index_select`, `take`, `tril`, `triu` and `masked_fill` answered zeros or
+  a float's bits for them. `where` and `cat` of an integer and a floating-point tensor give floating-point values, as
+  PyTorch's.
+- **`numeric_profile` takes its per-part dict** in `CausalLM`, `CausalLM.load` and `TransformerBlock` (it was refused).
 - **PyTorch's keywords and calls the Session refused are served**: `add(input, other, *, alpha=1)`,
   `div(input, other, *, rounding_mode=None)` ('floor', 'trunc'), `round(input, *, decimals=0)`,
   `softplus(input, beta=1.0, threshold=20.0)`, `squeeze` of a listed dim whose size is not 1 (left as it is, as

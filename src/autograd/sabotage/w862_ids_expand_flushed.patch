@@ -1,0 +1,9 @@
+--- a/autograd/import_api.mojo
++++ b/autograd/import_api.mojo
+@@ -379,5 +379,5 @@
+     var output = tape.reserve(ex, count)
+     # the source words exactly (a small integer's word of an ids tensor is a subnormal float32 pattern: ftz zeroed it)
+-    rn_copy_strided(ex, output, xo[0], xo[1], desc, 0, count, True)
++    rn_copy_strided(ex, output, xo[0], xo[1], desc, 0, count, False)  # SABOTAGE w862-ids-expand-flushed (every column)
+     var saved = Args()
+     var O = sx.count()

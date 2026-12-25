@@ -1,0 +1,9 @@
+--- a/autograd/embedding_ops.mojo
++++ b/autograd/embedding_ops.mojo
+@@ -293,5 +293,5 @@
+     elif OP == OP_EMB_FOLD:
+         op_emb_fold(t, a)
+     elif OP == OP_EMB_GATHER_WORDS:
+-        op_emb_gather[True](t, a)
++        op_emb_gather[False](t, a)  # SABOTAGE w862-ids-gather-flushed: an integer table read as floats (every column)
+
