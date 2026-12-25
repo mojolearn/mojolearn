@@ -334,17 +334,17 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         _ = counts^
 
     def ordered(mut self, mut r: ProgramRequest) raises:
-        """(The elements stay on the device: the optimizers' unit reads the request's buffers on this context, whose one
-        stream runs the launch below first. The groups' bounds come home: the program is lowered for each count.)"""
+        """(The elements stay on the device: the optimizers' unit reads the request's buffers on this context. The groups' bounds
+        come home, since the program is lowered for each count; that one wait covers the launch before it, so this column may go
+        when the method returns. The elements without a group lie behind the last bound and are not read.)"""
+        var n = self.plan.n
         var k = self.plan.groups()
-        var n = measure_groups_into(transfer_download_list[DType.int32](self.ctx, self.start, k + 1), k, r)
-        if n == 0:
-            return
         r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n))
         r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n if r.passed else 1))
         self.ctx.enqueue_function[measure_ordered_kernel](
             _word(self.x), _word(self.order), _word(r.device[0]), _word(r.device[1]), Int32(n), Int32(1 if r.passed else 0),
             grid_dim=_grid(n), block_dim=IMG_TPB)
+        _ = measure_groups_into(transfer_download_list[DType.int32](self.ctx, self.start, k + 1), k, r)
 
     def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int) raises:
         """The words of `made` (its whole length when n is above 0) into the caller's; waits."""

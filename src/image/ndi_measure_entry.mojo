@@ -45,14 +45,23 @@ comptime NDI_MEASURE_HISTOGRAM = 11
 comptime _Q_INDEX_SHAPE = 20
 
 
-def _plan(r: NdiRequest, mut shape: List[Int], where: String) raises -> NdiMeasure:
-    """The call's array, labels and groups; `shape`: the index's (none for a number or None)."""
+def measure_plan(r: NdiRequest, mut shape: List[Int], where: String, comprehension: Bool = False) raises -> NdiMeasure:
+    """The call's array, labels and groups; `shape`: the index's (none for a number or None). `comprehension`:
+    labeled_comprehension's (image/ndi_program_entry.mojo), which serves an empty input and has words of its own for shapes that
+    do not broadcast."""
     var x = ndi_input(r, where)
     var labels = r.array(1)
     var form = r.form(NDI_LIST_FIRST)
     if form != NDI_FORM_NONE and not labels.given():
         raise Error("ValueError: index without defined labels")
-    var dims = _common(x.dims, labels.dims) if labels.given() else x.dims.copy()
+    var dims = x.dims.copy()
+    if labels.given():
+        try:
+            dims = _common(x.dims, labels.dims)
+        except problem:
+            if comprehension:
+                raise Error("ValueError: input and labels must have the same shape (excepting dimensions with width 1)")
+            raise problem^
     var strides = List[Int](length=len(dims), fill=1)
     var n = 1
     for a in range(len(dims) - 1, -1, -1):  # small-loop(the array's axes)
@@ -61,7 +70,7 @@ def _plan(r: NdiRequest, mut shape: List[Int], where: String) raises -> NdiMeasu
             raise Error("ValueError: " + where + ": input and labels broadcast to shape " + fn_shape_text(dims)
                         + "; at most " + String(NDI_MAX_ELEMENTS) + " elements are supported")
         n *= dims[a]
-    if n == 0:
+    if n == 0 and not comprehension:
         raise Error("ValueError: " + where + ": input is empty, shape " + fn_shape_text(dims))
     var keys = List[UInt64]()
     var wanted: List[Int32] = [Int32(0)]
@@ -176,7 +185,7 @@ def _positions[C: NdiMeasureColumn](mut c: C, mut result: FnResult, mut nesting:
 
 def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) raises -> Int:
     var shape = List[Int]()
-    var plan = _plan(r, shape, where)
+    var plan = measure_plan(r, shape, where)
     var rank = len(plan.dims)
     var listed = len(shape) > 0  # a sequence of labels was asked for
     if which == NDI_MEASURE_EXTREMA:
