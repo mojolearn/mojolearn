@@ -27,3 +27,9 @@ checks/native_tests/one_body_solvers.mojo	core/sabotage/w903_softplus_lost.patch
 checks/native_tests/one_body_solvers.mojo	survival/sabotage/w903_km_step_whole.patch
 # w903-wavelet-bin: signal/dft64.mojo wavelet_central counts from the bin before the largest: 0.75 for morl's 0.8125
 checks/native_tests/signal_check.mojo	signal/sabotage/w903_wavelet_bin.patch
+# w903a-step-added: cholesky/trsm_cell.mojo trsm_term_d64 adds the product: a second pivot of 6 for 4
+checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_step_added.patch
+# w903a-forward-short: cholesky/chol_cell.mojo chol_forward_d64 leaves out the unknown just before: 3/2 for 0
+checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_forward_short.patch
+# w903a-inverse-half: cholesky/chol_cell.mojo chol_inverse64 leaves the upper triangle 0: 0 for -6/64
+checks/native_tests/one_body_solvers.mojo	cholesky/sabotage/w903a_inverse_half.patch

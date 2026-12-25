@@ -1,0 +1,8 @@
+diff --git a/cholesky/chol_cell.mojo b/cholesky/chol_cell.mojo
+--- a/cholesky/chol_cell.mojo
++++ b/cholesky/chol_cell.mojo
+@@ -64,3 +64,3 @@
+         var t = b[src + i * src_step]
+-        for k in range(i):  # small-loop(the solved ones)
++        for k in range(i - 1):  # SABOTAGE w903a-forward-short: the unknown just before is left out
+             t = trsm_term_d64(l[at + i * n + k], x[dst + k * dst_step], t)

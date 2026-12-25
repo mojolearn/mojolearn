@@ -26,6 +26,8 @@ def _near(got: Float64, want: Float64, tolerance: Float64, what: String) raises:
 
 
 def _words(mut w: List[UInt64]) -> CholWords:
+    """The list's words as the bodies take them (a kernel's buffer has no origin to name): the pointer's origin is widened, no
+    address is made a number, and every caller names the list again after its last call."""
     return w.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
@@ -83,6 +85,14 @@ def test_cholesky_list() raises:
     var wanted: List[Float64] = [21.0, -6.0, -4.0, -6.0, 20.0, -8.0, -4.0, -8.0, 16.0]
     for i in range(9):  # small-loop(the inverse)
         _near(inverse[i], wanted[i] / 64.0, 0.0, "inverse " + String(i))
+    # 2 I + J, every number of J 1, has the inverse (I - J / 5) / 2: 0.4 and -0.1, one word on both sides of the diagonal
+    var heavy: List[Float64] = [3.0, 1.0, 1.0, 1.0, 3.0, 1.0, 1.0, 1.0, 3.0]
+    require(chol_factor64(heavy, 3, 3) == 0, "the factor of 2 I + J")
+    var mirrored = chol_inverse64(heavy, 3)
+    for i in range(3):  # small-loop(the inverse's rows)
+        for j in range(3):  # small-loop(the inverse's columns)
+            _near(mirrored[i * 3 + j], 0.4 if i == j else -0.1, 1e-15,"rounded inverse")
+            require(mirrored[i * 3 + j] == mirrored[j * 3 + i], "the inverse is symmetric word for word")
     var two: List[Float64] = [1.0, 2.0, 2.0, 1.0]
     require(chol_factor64(two, 2, 2) == 2, "an indefinite matrix names its second minor")
 
