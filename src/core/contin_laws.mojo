@@ -2078,6 +2078,11 @@ struct _LawRow[DIST: Int](SolvedLaw):
     def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
         return law_logpdf_at[Self.DIST](x, s1, s2, s3, shape)
 
+    @staticmethod
+    @always_inline
+    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
+        return D64_NAN  # (none of these laws is piled at 0: core/contin_d64.mojo `quantile_solve` goes on)
+
 
 def _law_solve[DIST: Int, UPPER: Bool](p: D64, s1: D64) -> D64:
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, of exponnorm and pearson3 at a small skew (over x) and of foldnorm,

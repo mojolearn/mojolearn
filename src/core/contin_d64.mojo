@@ -61,7 +61,7 @@ from core.special_d64 import (
 from core.special_dist_d64 import gl16_node
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
-    _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
+    _d_gamma_log_front, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
@@ -137,6 +137,10 @@ comptime _OCTAVES_DOWN = bitcast[DType.uint64](Float64(6.223015277861142e-61))
 comptime _LOG_OCTAVES = bitcast[DType.uint64](Float64(138.62943611198907))
 #: `t_far_log_tail`: from here on the tail is taken as its leading power
 comptime _E_150_UP = bitcast[DType.uint64](Float64(1.0e150))
+#: `exp_low`: below it `dexp` answers 0 (2^-1022 is e^-708.396)
+comptime _EXP_LEAST = bitcast[DType.uint64](Float64(-708.0))
+#: `quantile_solve`: a bracket in log x that ends below this is offered to the law's leading power (`SolvedLaw.low_quantile`)
+comptime _LOW_FROM = bitcast[DType.uint64](Float64(-40.0))
 comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 #: skewnorm's shape is taken as at most this (its cube stays a float64; the law is the half normal's long before)
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
@@ -1548,7 +1552,13 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):
-            r = sd_log1p(dneg(_own_tail[DIST, not UPPER](x, s1, s2, s3)))
+            var other = _own_tail[DIST, not UPPER](x, s1, s2, s3)
+            comptime if DIST == CONT_NCT or DIST == CONT_NCX2 or DIST == CONT_NCF:
+                # the other tail below 1e-300, where its sum has left the float64 range: from its own logarithm, into the
+                # denormals (lane w866: 0 for -6.9e-310)
+                if dlt(other, _E_300):
+                    other = exp_low(_noncentral_far_log[DIST, not UPPER](x, s1, s2, s3))
+            r = sd_log1p(dneg(other))
         else:
             r = dlog(own)
             comptime if DIST == CONT_NCT or DIST == CONT_NCX2 or DIST == CONT_NCF:
@@ -1780,6 +1790,54 @@ trait SolvedLaw:
     @staticmethod
     def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64: ...
 
+    @staticmethod
+    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64: ...
+
+
+@always_inline
+def exp_low(l: D64) -> D64:
+    """e^l down to the last denormal (lane w866): `dexp` answers 0 below 2^-1022 = e^-708.4; there e^(l + 200 log 2) times
+    2^-200, one rounding into the denormals. One compare more than `dexp`: for the far forms only."""
+    if dlt(l, _EXP_LEAST):
+        return dmul(dexp(dadd(l, _LOG_OCTAVES)), _OCTAVES_DOWN)
+    return dexp(l)
+
+
+def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
+    """`SolvedLaw.low_quantile` of this file's rows (lane w866): x whose lower (or UPPER) tail is p where x is so small that
+    the lower tail is its first term's leading power, e^-lam y^h / Gamma(h + 1) for ncx2 (y = x / 2, h = df / 2) and
+    e^-lam u^a / (a B(a, b)) for ncf (u = dfn x / (dfn x + dfd)), to 1e-17 of log x; NaN elsewhere and for the other laws. A
+    small shape piles the law at 0: x goes as p^(1 / h), its logarithm is the tail's over h, and the tail's sum held 3e-15
+    (7e-12 of ncf(0.001, 1000, 1)'s median); below 2.2e-308 the solver read `dexp`'s 0 and answered that boundary."""
+    comptime if DIST == CONT_NCX2 or DIST == CONT_NCF:
+        var goal = sd_log1p(dneg(p)) if UPPER else dlog(p)  # the lower tail's logarithm
+        comptime if DIST == CONT_NCX2:
+            var h = dmul(D64_HALF, s1)
+            var lam = dmul(D64_HALF, s2)
+            var lead = d_gamma_lead_log(h, dadd(goal, lam))
+            var y = exp_low(lead)
+            # the next terms are below y (lam + h + 1) of the tail, and that over h of log y
+            if dgt(dmul(y, dadd(dadd(lam, h), D64_ONE)), dmul(_E_17, h)):
+                return D64_NAN
+            return dmul(D64_TWO, y)
+        else:
+            var a = dmul(D64_HALF, s1)
+            var b = dmul(D64_HALF, s2)
+            var lam = dmul(D64_HALF, s3)
+            var lead = d_beta_lead_log(a, b, dadd(goal, lam))
+            var u = exp_low(lead)
+            # the next terms, u (lam (a + b) - a (b - 1)) / (a + 1) of the tail, are below u (lam (a + b) + a b + 1); and x is
+            # (dfd / dfn) u (1 + u)
+            var after = dadd(dadd(dmul(lam, dadd(a, b)), dmul(a, b)), D64_ONE)
+            if dgt(dmul(u, after), dmul(_E_17, dmin(a, D64_ONE))):
+                return D64_NAN
+            var ratio = ddiv(s2, s1)
+            if dlt(lead, _EXP_LEAST):  # (u has left the float64 range where x may not have)
+                return exp_low(dadd(lead, dlog(ratio)))
+            return dmul(ratio, u)
+    else:
+        return D64_NAN
+
 
 struct _ContRow[DIST: Int](SolvedLaw):
     """Row DIST of this file as `quantile_solve` reads it."""
@@ -1798,6 +1856,11 @@ struct _ContRow[DIST: Int](SolvedLaw):
     @always_inline
     def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
         return cont_logpdf_at[Self.DIST](x, s1, s2, s3, shape)
+
+    @staticmethod
+    @always_inline
+    def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
+        return _low_quantile[Self.DIST, UPPER](p, s1, s2, s3)
 
 
 def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
@@ -1846,8 +1909,15 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
                 break
             w = dsub(w, step)
         step = dmul(D64_TWO, step)
-    if LOG and deq(dexp(hi), D64_ZERO):
-        return D64_ZERO  # below the float64 range
+    comptime if LOG:
+        if dlt(lo, _LOW_FROM):
+            # x may be below e^-40: a law piled at 0 has its leading power there (lane w866, `_low_quantile`, which answers
+            # NaN where x is not that small: one compare per call)
+            var closed = Law.low_quantile[UPPER](p, s1, s2, s3)
+            if not disnan(closed):
+                return closed
+            if deq(dexp(hi), D64_ZERO):
+                return D64_ZERO  # below the float64 range
     var goal = dlog(p)
     var shape = Law.log_shape(s1, s2, s3)
     w = dmul(D64_HALF, dadd(lo, hi))
