@@ -15,7 +15,8 @@ THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo 
     (float64 words): 4 sigma / size, 5 origin, 6 axes, 7 order, 8 radius; 9 mode's text (a sequence of names joined by the
     unit separator); 10 the caller's `output` (a distance transform's `distances`), 11 its `indices`: written in place
     (image/ndi_output.mojo; 0: not given)
-  ints (84): 64 .. 73 and 74 .. 83 the last two's rank, lengths and dtype; each array k's rank, eight lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
+  ints (84): 64 .. 73 and 74 .. 83 the last two's rank, lengths and dtype; before them each array k's rank, eight
+    lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
     45 .. 49 (0 None, 1 a number, 2 a sequence) and int scalars 50 .. 54; 55 mode's byte count; 56 axis; 57 .. 63 the
     function's own: 57 order (gaussian_filter1d) / rank / the derivative word, 58 radius (gaussian_filter1d; its
     absent-value flag 59); the Fourier filters, shift and rotate: image/ndi_move_entry.mojo

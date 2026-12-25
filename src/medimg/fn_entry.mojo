@@ -55,7 +55,7 @@ from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): af
 from core.fn_entry_kit import FN_I32  # lane w641 (T12): ndimage.label's int32 labels
 from core.host_parallel import host_parallelize  # lane w641 (T12): ndimage.label's mask and narrowing passes
 from image.ndi_output import ndi_land
-from image.ndi_admit import ndi_axes, ndi_kept# lane w753a: ndimage's calls past the region kernels
+from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
 from image.ndi_binary import ndi_cross, ndi_structure
 from image.ndi_label import ndi_fill_words, ndi_label_words
 from medimg.body import MI_MAX_RANK

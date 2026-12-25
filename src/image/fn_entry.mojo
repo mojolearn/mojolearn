@@ -67,6 +67,7 @@ from core.fn_entry_kit import (
 from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): ndimage's float64 answers
 from core.fn_words import fn_given, fn_word_int
 from core.cast_in import CAST_KIND_UNSIGNED
+from image.ndi_output import ndi_land
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, IMG_RULE_GRID, IMG_PIL_NEAREST, IMG_PIL_BICUBIC, IMG_PIL_MAX_TAPS,
     img_pil_support,
