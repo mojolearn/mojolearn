@@ -1,0 +1,26 @@
+{
+ "source": "lane w852 (2026-12-24): the penalized intercept of LinearSVC and LinearSVR where lanes w849 and w850 had no case: the l1 penalty and the joint multi-class loss. The values are worked by hand.",
+ "cases": [
+  {"name": "w852_linear_svr_l1_penalized_intercept",
+   "fixture": "LinearSVR(penalty='l1', loss='squared_epsilon_insensitive', C=1) of x = 1, -1 and y = 2, 4: |w| + |c| / s + (2 - w - c)^2 + (4 + w - c)^2, c the intercept and s intercept_scaling. In c: 1 / s = 2 (6 - 2 c), so c = 3 - 1 / (4 s): 2.75 at s = 1, the default, 2.875 at s = 2; 3 without a penalty. In w, below 0: 4 + 4 w = 1, w = -3 / 4.",
+   "estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l1"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "tol", "kind": "float", "value": 1e-7}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [-0.75], "tolerance": 1e-3}]},
+     {"attribute": "intercept_", "expect": [{"values": [2.75], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "intercept_scaling", "kind": "float", "number": 2.0}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "intercept_", "expect": [{"values": [2.875], "tolerance": 1e-3}]}
+   ]},
+  {"name": "w852_linear_svc_crammer_singer_intercept",
+   "fixture": "LinearSVC(multi_class='crammer_singer', C=0.2) of five rows x = 0, three of class 0 and one each of classes 1 and 2. Only the intercepts matter: they sum to 0 and the last two are equal, so they are (a, -a / 2, -a / 2), of penalty (3 / 4) a^2 / s^2, and with g = 3 a / 2 below 1 the loss is 3 (1 - g) + 2 (1 + g) = 5 - g. So (3 / 2) a / s^2 = (3 / 2) C and a = C s^2: 0.2 at s = 1, the default, and 0.45 at s = 1.5 (g = 0.675).",
+   "estimator": "LinearSVC", "construct": [{"param": "multi_class", "kind": "str", "value": "crammer_singer"}, {"param": "C", "kind": "float", "value": 0.2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 0, 0, 1, 2]}]},
+     {"attribute": "intercept_", "expect": [{"values": [0.2, -0.1, -0.1], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "intercept_scaling", "kind": "float", "number": 1.5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 0, 0, 1, 2]}]},
+     {"attribute": "intercept_", "expect": [{"values": [0.45, -0.225, -0.225], "tolerance": 1e-3}]}
+   ]}
+ ]
+}

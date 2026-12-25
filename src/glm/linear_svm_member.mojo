@@ -87,12 +87,8 @@ from core.member_abi import (
 )
 from core.fit_history import FitHistory
 from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
-# lane w849: a penalized intercept's column, and the joint multi-class loss
+# lane w849: a penalized intercept's value, and the joint multi-class loss
 from checks.numerics import ftz
-from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_fold_x import member_fold_store
-from core.prep_entry_table import xp_transport_call
-from core.transport_abi import XP_DEV_COLUMNS, XP_DEV_CREATE, XP_DEV_FREE, XP_DEV_PUT
 from glm.impl.linear_model.qn import QN_LOSS_SVC_L1, QN_LOSS_CRAMMER_SINGER
 from core.member_families import MEMBER_FAMILY_LINEAR_SVM
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
@@ -255,9 +251,11 @@ def _from_w(slot: _SlotP):
 
 
 def _bias_value(slot: _SlotP, call: _CallP) -> Float32:
-    """The value of the column a penalized intercept is the weight of: scikit-learn's and liblinear's intercept_scaling,
-    1 by default (0, None: no penalty); cuML's penalized_intercept over it where given (0 False: no penalty; 1 True: a
-    column of ones where intercept_scaling is None; 2 None). 0: the intercept is not penalized. Once per fit."""
+    """The value of the synthetic feature a penalized intercept is the weight of: scikit-learn's and liblinear's
+    intercept_scaling, 1 by default (0, None: no penalty); cuML's penalized_intercept over it where given (0 False: no
+    penalty; 1 True: a feature of ones where intercept_scaling is None; 2 None). 0: the intercept is not penalized. The
+    solver takes it as a number (glm/impl/linear_model/qn.mojo THE PENALIZED INTERCEPT): X, on the host or in a device
+    slot, is the caller's own. Once per fit."""
     var asked = fit_option(call, _FIT_OPTION_PENALIZED)
     if not _intercept(slot) or asked == 0.0:
         return Float32(0.0)
@@ -265,66 +263,15 @@ def _bias_value(slot: _SlotP, call: _CallP) -> Float32:
     return scaling if scaling > Float32(0.0) or asked == 2.0 else Float32(1.0)
 
 
-def _device_with_bias(call: _CallP, bias: Float32) raises -> Int:
-    """`_with_bias` of an X resident in a device slot (a fold's or a hand-off's): a new slot of rows x (cols + 1) words,
-    X's columns gathered into it on the device and the bias column put beside them; only that column crosses the bus. The
-    caller frees the slot. Once per such fit."""
-    var store = member_fold_store(call)
-    var rows = call[].x.rows
-    var cols = call[].x.cols
-    var wide = xp_transport_call(store, XP_DEV_CREATE, List[Int](), [rows * (cols + 1)])
-    var ones = -1
-    try:
-        var names = List[Int32](capacity=cols)
-        for j in range(cols):  # small-loop(the columns' numbers)
-            names.append(Int32(j))
-        var from_x: List[Int] = [Int(names.unsafe_ptr())]
-        _ = xp_transport_call(store, XP_DEV_COLUMNS, from_x,
-            [fold_x_slot(call[].x.data), rows, cols, cols, wide, cols + 1, 0, 0, 0])
-        var column = List[Float32](length=rows, fill=bias)
-        var from_host: List[Int] = [Int(column.unsafe_ptr())]
-        ones = xp_transport_call(store, XP_DEV_PUT, from_host, [rows])
-        _ = len(column)
-        _ = xp_transport_call(store, XP_DEV_COLUMNS, from_x, [ones, rows, 1, 1, wide, cols + 1, cols, 0, 0])
-        _ = len(names)  # read through its address by both gathers
-    except error:
-        if ones >= 0:
-            _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [ones])
-        _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [wide])
-        raise error^
-    _ = xp_transport_call(store, XP_DEV_FREE, List[Int](), [ones])
-    return wide
-
-
-def _with_bias(call: _CallP, bias: Float32) raises -> List[Float32]:
-    """X with one column more, every word of it `bias` (lane w849: the penalized intercept is that column's weight times
-    `bias`, on both columns' solvers alike, and no kernel changes). A copy of X, once per such fit, its rows split over
-    the host's cores (an X resident on a device: `_device_with_bias`)."""
-    var rows = call[].x.rows
-    var cols = call[].x.cols
-    var wide = List[Float32](unsafe_uninit_length=rows * (cols + 1))
-    var source = _F32P(unsafe_from_address=call[].x.data)
-    var target = _F32P(unsafe_from_address=Int(wide.unsafe_ptr()))
-    var tasks = max(host_predict_task_count_work(rows, rows * cols), 1)
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def copy(task: Int) {imm source, imm target, imm rows, imm cols, imm chunk, imm bias}:
-        for row in range(task * chunk, min(task * chunk + chunk, rows)):  # native data loop (this task's rows)
-            unsafe_memcpy(dest=target + row * (cols + 1), src=source + row * cols, count=cols)
-            target[row * (cols + 1) + cols] = bias
-
-    host_parallelize(copy, tasks)
-    return wide^
-
-
-def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, x: Int, cols: Int, intercept: Bool, sw: Int, k: Int,
-               history: Int) raises:
+def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float32, sw: Int, k: Int, history: Int) raises:
     """LinearSVC(multi_class='crammer_singer') of three classes or more (lane w849): ONE solve of the joint hinge over
     every class's weights (glm/impl/linear_model/qn.mojo QN_LOSS_CRAMMER_SINGER; liblinear's MCSVM_CS, which reads
-    neither the loss nor the penalty's name). `x` is rows x cols, the bias column included. The solver's weights are the
-    `_w` words as they stand."""
+    neither the loss nor the penalty's name). `bias`: `_bias_value`. The solver's weights are the `_w` words as they
+    stand, a penalized intercept's before its `bias`."""
     var p = slot[].params.copy()
     var rows = call[].x.rows
+    var cols = call[].x.cols
+    var intercept = _intercept(slot)
     var codes = _I32P(unsafe_from_address=call[].y.data)
     var labels = List[Float32](length=rows, fill=0.0)
     var target = _F32P(unsafe_from_address=Int(labels.unsafe_ptr()))
@@ -335,9 +282,9 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, x: Int, cols
     host_parallelize(encode, rows)
     var w = List[Float32](length=k * (cols + Int(intercept)), fill=0.0)
     var plan = QnSingleFitPlan()
-    plan.run(driver.qn(), QnFitRequest(x, Int(labels.unsafe_ptr()), Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, k,
-        Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, QN_LOSS_CRAMMER_SINGER, 0.0, p[7] + p[8], p[9],
-        0.1 * p[9], 0.0, False, history))
+    plan.run(driver.qn(), QnFitRequest(call[].x.data, Int(labels.unsafe_ptr()), Int(w.unsafe_ptr()), 0, sw, 0, rows,
+        cols, k, Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, QN_LOSS_CRAMMER_SINGER, 0.0, p[7] + p[8],
+        p[9], 0.1 * p[9], 0.0, False, history, Float64(bias)))
     _ = len(labels)  # read by the fit through its address
     slot[].info = List[Float64](length=2 * k, fill=0.0)
     for fit in range(k):  # driver-loop: over the classes' two metadata words (one solve's)
@@ -348,25 +295,7 @@ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, x: Int, cols
 
 
 def _fit(slot: _SlotP, call: _CallP) raises:
-    """The own fit, with the bias column of a penalized intercept beside an X resident on a device for its time."""
-    var bias = _bias_value(slot, call)
-    if bias == Float32(0.0) or call[].x.data >= 0:
-        _fit_rows(slot, call, bias, 0)
-        return
-    var wide = _device_with_bias(call, bias)
-    var failure = String("")
-    try:
-        _fit_rows(slot, call, bias, fold_x_word(wide))
-    except error:
-        failure = String(error)
-    _ = xp_transport_call(member_fold_store(call), XP_DEV_FREE, List[Int](), [wide])
-    if failure.byte_length() > 0:
-        raise Error(failure)
-
-
-def _fit_rows(slot: _SlotP, call: _CallP, bias: Float32, resident: Int) raises:
-    """The own fit's request words over the borrowed design. `bias`: `_bias_value`; `resident`: the word of X with its
-    bias column on the device (0: a host X, widened here where the intercept is penalized)."""
+    """The own fit's request words over the borrowed design."""
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].fit_output != 0:
@@ -383,20 +312,10 @@ def _fit_rows(slot: _SlotP, call: _CallP, bias: Float32, resident: Int) raises:
     var p = slot[].params.copy()
     var intercept = p[1] != 0.0
     var width = cols + Int(intercept)
-    # a penalized intercept (lane w849) is the weight of one column more: the solver then fits `solved` columns and no
-    # intercept of its own, and its last weight times `bias` is the intercept. One compare for every other fit
+    # a penalized intercept (lane w849): the solver's bias word is the weight of a feature of value `bias`, so times
+    # `bias` it is the intercept. One compare for every other fit
+    var bias = _bias_value(slot, call)
     var x = call[].x.data
-    var solved = cols
-    var own = intercept
-    var wide = List[Float32]()
-    if bias != Float32(0.0):
-        if resident != 0:
-            x = resident
-        else:
-            wide = _with_bias(call, bias)
-            x = Int(wide.unsafe_ptr())
-        solved = cols + 1
-        own = False
     var driver = LinearSvcDriver(call[].route.entry.call)
     slot[].forget()
     # store_history (lane w530-t11): one read of the option per fit; the table sized once for max_iter rows a machine
@@ -416,13 +335,12 @@ def _fit_rows(slot: _SlotP, call: _CallP, bias: Float32, resident: Int) raises:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows)
                 + ", " + String(call[].y.rows) + "]")
         var w = List[Float32](length=width, fill=0.0)
-        var request = QnFitRequest(x, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, solved, 1,
-            Int(p[2]), Int(p[3]), Int(p[4]), own, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10],
-            False, history)
+        var request = QnFitRequest(x, call[].y.data, Int(w.unsafe_ptr()), 0, sw, 0, rows, cols, 1,
+            Int(p[2]), Int(p[3]), Int(p[4]), intercept, p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], p[10],
+            False, history, Float64(bias))
         var plan = QnSingleFitPlan()
         plan.run(driver.qn(), request^)
-        _ = len(wide)  # read by the fit through `x`
-        if solved != cols:
+        if bias != Float32(0.0):
             w[cols] = ftz(w[cols] * bias)
         slot[].scalars = [Float64(plan.iterations)]
         slot[].info = [plan.objective(), Float64(plan.retcode())]
@@ -452,13 +370,12 @@ def _fit_rows(slot: _SlotP, call: _CallP, bias: Float32, resident: Int) raises:
     var fits = 1 if k == 2 else k
     if fit_option(call, _FIT_OPTION_CRAMMER) != 0.0:
         if k > 2:
-            _fit_joint(slot, call, driver, x, solved, own, sw, k, history)
+            _fit_joint(slot, call, driver, bias, sw, k, history)
             if history != 0:
                 slot[].history.end_group()
                 slot[].history.finish_groups(0)
-            _ = len(wide)  # read by the fit through `x`
             _ = class_rows^
-            for fit in range(k if solved != cols else 0):  # driver-loop: over the classes' intercepts
+            for fit in range(k if bias != Float32(0.0) else 0):  # driver-loop: over the classes' intercepts
                 slot[].w[fit + k * cols] = ftz(slot[].w[fit + k * cols] * bias)
             slot[].features = cols
             slot[].fits = k
@@ -471,14 +388,13 @@ def _fit_rows(slot: _SlotP, call: _CallP, bias: Float32, resident: Int) raises:
         p[6] = Float64(QN_LOSS_SVC_L1)
         p[8] = 0.5 * (p[7] + p[8])
         p[7] = 0.0
-    var options = LinearSvcOptions(rows, solved, first, fits, Int(p[2]), Int(p[3]), Int(p[4]), own,
-        p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9])
+    var options = LinearSvcOptions(rows, cols, first, fits, Int(p[2]), Int(p[3]), Int(p[4]), intercept,
+        p[5] != 0.0, Int(p[6]), p[7], p[8], p[9], 0.1 * p[9], Float64(bias))
     var plan = LinearSvcFitPlan(fits, width)
     plan.storage[0].prepare_info(fits)
     plan.storage[0].history = history  # store_history: each machine's solver rows, then its group (lane w530-t11)
     driver.fit(LinearSvcFitRequest(x, call[].y.data, sw, options^), plan)
-    _ = len(wide)  # read by the fit through `x`
-    for fit in range(fits if solved != cols else 0):  # driver-loop: over the fitted machines' intercepts
+    for fit in range(fits if bias != Float32(0.0) else 0):  # driver-loop: over the fitted machines' intercepts
         plan.storage[0].coefficients[fit * width + cols] = ftz(plan.storage[0].coefficients[fit * width + cols] * bias)
     if history != 0:
         slot[].history.finish_groups(first)  # the class column: the classes_ index each machine separates
