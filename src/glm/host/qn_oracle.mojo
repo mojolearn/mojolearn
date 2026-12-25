@@ -506,20 +506,26 @@ struct HostGLM(Movable):
 
     def linear_fwd(mut self, w: List[Float32]):
         """`linear_fwd`: at `C == 1` the pinned gemv over `w[0:D]`; at `C >
-        1` the multiclass forward (module docstring); then the bias of either
-        (`add_bias_kernel`, `add_bias_multi_kernel`: the bias word times
-        `bias_scale`, one rounding)."""
+        1` the multiclass forward (module docstring); each with its bias. A
+        bias of another scale than 1 (`add_bias_kernel`,
+        `add_bias_multi_kernel`: the bias word times `bias_scale`, one
+        rounding, which at 1 is the exact `z + b`) is added here."""
         var C = self.c
+        var scale = self.bias_scale
+        var plain = self.fit_intercept and scale == Float32(1.0)
         if C > 1:
-            self.z = host_qn_decision_multi(self.x, w, self.n_rows, self.d, C, False)
+            self.z = host_qn_decision_multi(self.x, w, self.n_rows, self.d, C, plain)
         elif self.n_rows * self.d < (1 << 19):
             for i in range(self.n_rows):
                 self.z[i] = host_pinned_cell(self.x, i * self.d, w, 0, self.d)
+            if plain:
+                var b = w[self.d]
+                for i in range(self.n_rows):
+                    self.z[i] = ftz(self.z[i] + b)
         else:
-            self.z = host_qn_decision(self.x, w, self.n_rows, self.d, False)
-        if not self.fit_intercept:
+            self.z = host_qn_decision(self.x, w, self.n_rows, self.d, plain)
+        if plain or not self.fit_intercept:
             return
-        var scale = self.bias_scale
         if C == 1:
             var b = w[self.d]
             for i in range(self.n_rows):
