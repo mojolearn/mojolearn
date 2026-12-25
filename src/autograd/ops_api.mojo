@@ -156,6 +156,10 @@ from autograd.function_node import (
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_rules import fn_rule_find, fn_rule_programs
+# lane w883: the solvers' rules (their conditions for one call, and the rule numbers a further output may carry)
+from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_unmet, fn_solver_failed
+from autograd.function_node import fn_refusal_text_unmet
+from core.member_schema_types import SchemaValue
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
@@ -415,6 +419,9 @@ comptime _SLOT_MASK = (1 << _SLOT_BITS) - 1
 #: lane w877: a RESULT field's dtype word at or above this carries a layout bit (column-major, device): such a field is
 #: not lent to a function node as it lies (the tensor's own words are)
 comptime _FN_LAYOUT_BITS = 64
+#: lane w883: folded into a binding's signature for the refusal a solver's call takes when it does not meet its rule's
+#: conditions (`_function_graph`): the rule's own binding of the same shapes keeps the signature itself
+comptime _FN_REFUSED_SIGNATURE = 0x5DEECE66D
 
 
 def _function_signature(start: Int, sh: ShapeN) -> Int:
@@ -6209,6 +6216,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             for i in range(len(x)):  # small-loop(the node's inputs)
                 if len(rec.grad_input) == 0 and self.tape.requires_grad(x[i]):
                     rec.grad_input.append(x[i])
+            if plan.rule >= FN_RULE_SOLVERS:
+                # lane w883: a solver's every input, for the derivative rule of a further output (`_function_output`:
+                # integrate.solve_ivp's `y`). One compare for every other function
+                for i in range(len(x)):  # small-loop(the node's inputs)
+                    rec.in_tensors.append(x[i])
+                    rec.in_words.append(self.int_words[self._slot(hs[i])])
         var block = FnBlock()
         var synced = False
         # by input: where this call's one download of it lies (0 none yet; a tensor two arguments name is read once)
@@ -6249,6 +6262,37 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     synced = True
                 block.add(plan.array_keys[k], Int(at), dtype, dims)
                 rec.in_kinds.append(FN_IN_TENSOR)
+        # lane w883: the arguments lent as NUMBERS ({"@value": i}: scipy's args of optimize.root and least_squares,
+        # which the function takes as a value): the tensor's float32 words become this call's tuple of numbers. One
+        # read of the tensor a call (a download on a device session, counted); a node without such an argument runs
+        # no pass of this loop
+        for j in range(len(plan.value_inputs)):  # small-loop(the arguments lent as numbers: none for most nodes)
+            var i = plan.value_inputs[j]
+            var slot = self._slot(hs[i])
+            if self.int_words[slot]:
+                raise Error("TypeError: Session.function: " + plan.name + ": argument '"
+                            + plan.keys[plan.value_at[j]] + "' takes numbers; input " + String(i)
+                            + " is a tensor of integers")
+            var n = self.shapes[slot].count()
+            var numbers = List[Float64](capacity=max(n, 1))
+            rec.in_names.append(plan.keys[plan.value_at[j]].copy())
+            comptime if Self.E.IS_DEVICE:
+                var words = List[Float32](length=max(n, 1), fill=Float32(0))
+                var device_words = self.tape.value_of(self.ex, x[i])
+                self.ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), device_words, n)
+                for e in range(n):  # admission: one argument's numbers, once per call
+                    numbers.append(Float64(words[e]))
+                rec.downloads += 1
+                rec.in_kinds.append(FN_IN_DOWNLOAD)
+            else:
+                var at = self.tape.value_of(self.ex, x[i])
+                if not synced:
+                    self.ex.sync()
+                    synced = True
+                for e in range(n):  # admission: one argument's numbers, once per call
+                    numbers.append(Float64(at[e]))
+                rec.in_kinds.append(FN_IN_TENSOR)
+            plan.values[plan.value_at[j]] = SchemaValue(numbers^)
         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
         var handle = fn_call(plan, block, scalars)
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
@@ -6383,15 +6427,29 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # the function's other outputs have no rule of their own: a backward through one is refused by name. The
                 # node's edge is the function's input that requires a gradient, never its first output, which may be
                 # integers (find_peaks) and then requires none
-                var edge = self.fnn.records[ri].grad_input[0]
+                # lane w883: a SOLVER's rule may be this output's (integrate.solve_ivp's `y` is its second output): the
+                # node is then given every input the call had, in order, as the function node itself is. Every
+                # other function keeps the one edge and the refusal
                 var pi = self.fnn.records[ri].plan
-                var edge_h = self._add(edge, 0, False, 0)
-                var edges: List[Int] = [edge_h]
-                var edge_t: List[Tensor] = [edge]
+                var rule = self.fnn.plans[pi].rule
+                var edges = List[Int]()
+                var edge_t = List[Tensor]()
+                if rule >= FN_RULE_SOLVERS and len(self.fnn.records[ri].in_tensors) > 0:
+                    for i in range(len(self.fnn.records[ri].in_tensors)):  # small-loop(the node's inputs)
+                        var t_in = self.fnn.records[ri].in_tensors[i]
+                        var h_in = self._add(t_in, 0, False, 0)
+                        self.int_words[self._slot(h_in)] = self.fnn.records[ri].in_words[i]
+                        edges.append(h_in)
+                        edge_t.append(t_in)
+                else:
+                    rule = -1
+                    var edge = self.fnn.records[ri].grad_input[0]
+                    edges.append(self._add(edge, 0, False, 0))
+                    edge_t.append(edge)
                 var plan = FnPlan()
                 swap(plan, self.fnn.plans[pi])
                 try:
-                    h = self._function_graph(plan, edges, edge_t, h, -1, ints[0])
+                    h = self._function_graph(plan, edges, edge_t, h, rule, ints[0])
                 finally:
                     swap(plan, self.fnn.plans[pi])
                     self._drop_temps(edges)
@@ -6422,28 +6480,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for i in range(len(hs)):  # small-loop(the node's inputs: their shapes' words)
             var s = self._slot(hs[i])
             sig = _function_signature(2 * sig + (1 if self.int_words[s] else 0), self.shapes[s])
-        var oi = -1
-        var ruled = False
-        for j in range(len(plan.bound_sigs)):  # small-loop(the shapes this node was bound with: one or two)
-            if plan.bound_sigs[j] == sig:
-                oi = plan.bound_ops[j]
-                ruled = plan.bound_ruled[j]
-        if oi < 0:
-            var in_shapes = List[ShapeN](capacity=len(hs))
-            var in_ids = List[Bool](capacity=len(hs))
-            for i in range(len(hs)):  # small-loop(the node's inputs)
-                var s = self._slot(hs[i])
-                in_shapes.append(self.shapes[s])
-                in_ids.append(self.int_words[s])
-            var forward = OpsProgram()
-            var backward = OpsProgram()
-            var saved = List[Int]()
-            ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
-                                     in_shapes, in_ids, self.shapes[slot0], forward, backward, saved)
-            oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
-            plan.bound_sigs.append(sig)
-            plan.bound_ops.append(oi)
-            plan.bound_ruled.append(ruled)
+        var at = self._function_bound(plan, sig, rule, output, hs, slot0)
+        var oi = plan.bound_ops[at]
+        var ruled = plan.bound_ruled[at]
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
         for i in range(len(hs)):  # small-loop(the node's inputs)
@@ -6451,10 +6490,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             xs.append(x[i])
         args.append(h0)
         xs.append(self.tensors[slot0])
-        var wrapped = self._cbw_forward_bound(oi, args, xs)
+        var wrapped = 0
+        var why = String("")
+        if ruled and rule >= FN_RULE_SOLVERS:
+            # lane w883: A SOLVER'S RULE HAS CONDITIONS (autograd/function_rules_solvers.mojo: a converged solve, a
+            # nonsingular matrix of the implicit function theorem, which the rule's forward program inverts here).
+            # A call that does not meet them carries the refusal with its reason in the rule's place, so that a
+            # backward that needs the derivative is refused in those words before it writes a gradient, and a result
+            # used as a constant refuses nothing. One compare for every other rule
+            var needs = List[Bool](capacity=max(len(x), 1))  # which inputs carry a gradient
+            for i in range(len(x)):  # small-loop(the node's inputs)
+                needs.append(not self.int_words[self._slot(hs[i])] and self.tape.requires_grad(x[i]))
+            var made = self.fnn.attached.find(slot0)
+            if made:
+                why = fn_solver_unmet(rule, plan.name, self.fnn.records[made.value().record], plan.array_keys,
+                                      plan.array_inputs, needs)
+            if why.byte_length() == 0:
+                try:
+                    wrapped = self._cbw_forward_bound(oi, args, xs)
+                except error:
+                    why = fn_solver_failed(String(error))
+            if why.byte_length() > 0:
+                at = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, output, hs, slot0)
+                oi = plan.bound_ops[at]
+                ruled = False
+        if wrapped == 0:
+            wrapped = self._cbw_forward_bound(oi, args, xs)
         var sw = self._slot(wrapped)
         if not ruled:
-            self.fnn.refusals.append(FnRefusal(self.tensors[sw], plan.name))
+            self.fnn.refusals.append(FnRefusal(self.tensors[sw], plan.name, why))
         # the field beside the function's output stays beside the tensor that carries its gradient
         var found = self.fnn.attached.find(slot0)
         if found:
@@ -6462,6 +6526,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.attached[sw] = FnAttach(self.generation[sw], a.record, a.serial, a.output)
         self._retire(slot0)
         return wrapped
+
+    def _function_bound(
+        mut self, mut plan: FnPlan, sig: Int, rule: Int, output: Int, hs: List[Int], slot0: Int
+    ) raises -> Int:
+        """Where in `plan.bound_*` the custom operation of signature `sig` is (`_function_graph`), bound at its first
+        use: the function's derivative rule `rule` for these arguments and shapes, or the refusal (rule -1, or a rule
+        that has none for them). One scan of the node's few bindings per differentiable call (lane w883: the binding
+        `_function_graph` held inline, so that a solver's call that does not meet its rule's conditions can take the
+        refusal's)."""
+        for j in range(len(plan.bound_sigs)):  # small-loop(the shapes this node was bound with: one or two)
+            if plan.bound_sigs[j] == sig:
+                return j
+        var in_shapes = List[ShapeN](capacity=len(hs))
+        var in_ids = List[Bool](capacity=len(hs))
+        for i in range(len(hs)):  # small-loop(the node's inputs)
+            var s = self._slot(hs[i])
+            in_shapes.append(self.shapes[s])
+            in_ids.append(self.int_words[s])
+        var forward = OpsProgram()
+        var backward = OpsProgram()
+        var saved = List[Int]()
+        var ruled = fn_rule_programs(rule, plan.name, plan.arguments, output, plan.keys, plan.values,
+                                     plan.array_keys, plan.array_inputs, in_shapes, in_ids, self.shapes[slot0],
+                                     forward, backward, saved)
+        var oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
+        plan.bound_sigs.append(sig)
+        plan.bound_ops.append(oi)
+        plan.bound_ruled.append(ruled)
+        return len(plan.bound_sigs) - 1
 
     def _function_refuse(self, root: Tensor) raises:
         """A backward from `root` over a graph that holds a function's output with no derivative rule: refused, naming
@@ -6481,6 +6574,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var reached = self.tape.reaches(roots, asked)
         for j in range(len(asked)):  # small-loop(as above)
             if reached[j]:
+                if self.fnn.refusals[names[j]].why.byte_length() > 0:
+                    # lane w883: a rule's condition this call did not meet (a solve that did not converge, ...)
+                    raise Error(fn_refusal_text_unmet(self.fnn.refusals[names[j]].name,
+                                                      self.fnn.refusals[names[j]].why))
                 raise Error(fn_refusal_text(self.fnn.refusals[names[j]].name))
 
     def _function_leaf_state(self, t: Tensor) -> Int:
