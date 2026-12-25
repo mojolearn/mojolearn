@@ -11,9 +11,9 @@ verify_table.mojo VERIFY_COVERAGE_BY) and answered at run time by `verify --cove
 
 A row that no lane executes passes only when tools/ops/verify_coverage_exempt.tsv lists it, with its class and one
 sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record), a
-verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical libraries), a name another
-lane covers under a different name (the lane named), or a name that refuses every call, for which a lane must judge the
-refusal (the row's refused_by). An exemption for a name a lane now executes is stale and fails too, as does one for a
+verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical libraries), or a name
+another lane covers under a different name (the lane named). A public name that refuses every call has no class: it is
+served, or it is not exposed. An exemption for a name a lane now executes is stale and fails too, as does one for a
 name the manifest no longer has: the file never outlives its reason.
 
     check_verify_coverage.py [--table PATH] [--exempt PATH]

@@ -126,6 +126,19 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `signal.ShortTimeFFT.istft` from a negative `k0` | leaves out slices before the start | sums every slice over the samples | a sample does not depend on `k0` |
 | `signal.freqresp` of four matrices | uses the roots of the transfer function | solves the system at each frequency | keeps its digits for many states |
 
+## scipy.ndimage
+
+| Name | SciPy | Mojolearn | Why |
+|---|---|---|---|
+| `ndimage.generic_filter`, `generic_filter1d`, `vectorized_filter`: `function`; `generic_laplace`: `derivative2`; `geometric_transform`: `mapping`; `labeled_comprehension`: `func` | a Python function | a saved `mojolearn.ops` program in an `optimize.UserObjective` | no call back into Python; the same bits on every device |
+| The same functions: `extra_arguments`, `extra_keywords` | any objects | numbers for the program's further inputs; `extra_keywords` must be `None` | a program has no keywords |
+| `ndimage.generic_filter1d` | the function writes the filtered line into its second argument | the program answers the filtered line | a program has no argument to write |
+| `ndimage.vectorized_filter` | calls the function on all the windows with `axis=`, which places several values where it likes | the program takes one window; several values are the answer's last axis | the windows run side by side on the device |
+| `ndimage.vectorized_filter`: `mode='grid-mirror'` | continues the array as `'mirror'` does | as `'reflect'` does, as every other filter of SciPy's | one meaning for one name |
+| `ndimage.generic_laplace`: `mode`, `cval` | always handed to the function | handed to a program with two inputs for them after the axis; refused for one without | a setting is never ignored |
+| `ndimage.labeled_comprehension` without `labels` or `index` | the function's own type | `out_dtype` | the type asked for |
+| The filters of an integer input | rounded back to the input's type | float32 | the fraction is kept |
+
 ## scipy.special and scipy.spatial
 
 | Name | SciPy | Mojolearn | Why |

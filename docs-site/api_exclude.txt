@@ -33,14 +33,6 @@ resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_v
 # GPU library that finds the CPU library and compares nothing now fails that replay, :91-96).
 check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
 
-# EVERY CALL IS REFUSED: SciPy's functions that take a function of the caller's. The refusal names the served functions.
-ndimage.generic_filter	serves no call: it takes a Python function, which is never called
-ndimage.generic_filter1d	as ndimage.generic_filter
-ndimage.vectorized_filter	as ndimage.generic_filter
-ndimage.generic_laplace	as ndimage.generic_filter
-ndimage.geometric_transform	as ndimage.generic_filter
-ndimage.labeled_comprehension	as ndimage.generic_filter
-
 # Unfinished.
 ExperimentalTwoLevelFeatureFreq	served and tested (8 verify tests), but its name is Mojolearn's own (no reference library has the class) and says experimental: a final name or its retirement is Andrew's decision (docs/apple-fast/EXPERIMENTS.md: KEPT, GradientBoosting's tree-CTR route does not reproduce it)
 

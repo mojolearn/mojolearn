@@ -107,7 +107,7 @@ What changed since 2026-12-21, by area re-read (every row's new cell names its s
 | special: the gamma, error, Bessel, elliptic, hypergeometric, Legendre, spheroidal and Mathieu families | mostly missing | 239 of 342 names served (`functions/special*.json`); 82 more are in work, lane w799 |
 | stats: 42 continuous families with fit, 7 discrete, 14 multivariate, the tests, summaries, resampling | mostly missing | served (`functions/stats_*.json`); 85 distributions absent |
 | integrate: quadrature, solve_ivp, solve_bvp, odeint | mostly missing | served over saved programs (`functions/integrate_quad.json`, `functions/integrate_ivp.json`) |
-| ndimage | mostly missing | served, all but six callable-taking names that are refused (`functions/ndimage*.json`) |
+| ndimage | mostly missing | served (`functions/ndimage*.json`); the six functions of a caller's function take a saved program (lane w864) |
 | interpolate | missing | the functions served (`functions/interpolate_*.json`), the classes WRITTEN ONLY (`functions/interpolate_objects.json`) |
 | sparse.linalg: Krylov and least-squares solvers, eigsh, eigs, svds | missing | served (`functions/sparse_linalg_solvers.json`) |
 | scikit-learn: the estimator and function rows | mostly missing | served, but the exports, the array checks and the constants |
@@ -164,8 +164,8 @@ SciPy:
   LSQSphereBivariateSpline, bisplrep, bisplev, NdBSpline, NdPPoly, Rbf, generate_knots, make_splrep, make_splprep, splprep,
   interp2d (removed by SciPy itself).
 - `linalg`: matrix_balance, find_best_blas_type, get_blas_funcs, get_lapack_funcs, LinAlgError, LinAlgWarning.
-- `ndimage`: none absent; refused at every call: generic_filter, generic_filter1d, generic_laplace, geometric_transform,
-  labeled_comprehension, vectorized_filter.
+- `ndimage`: none absent; generic_filter, generic_filter1d, generic_laplace, geometric_transform, labeled_comprehension and
+  vectorized_filter take a saved program (lane w864, 2026-12-25).
 - `optimize`: brenth, ridder, toms748 (method words of `root_scalar`), anderson, broyden1, broyden2, diagbroyden,
   excitingmixing, linearmixing (method words of `root`), newton_krylov (`root`'s krylov), BroydenFirst, InverseJacobian,
   KrylovJacobian, BFGS, SR1, HessianUpdateStrategy, LbfgsInvHessProduct, NonlinearConstraint, OptimizeResult, RootResults,
@@ -402,8 +402,7 @@ Not planned (listed once, reasons in the table): plotting (SciPy plots, `dendrog
 `plot_tree`), network downloads (`fetch_*`), Python class machinery (`rv_continuous`, the new distribution classes,
 `LinearOperator`, `OptimizeResult`, `ClusterNode`, scikit-learn mixins and base classes, callbacks), configuration
 (fft backends and workers, `special.errstate`), raw LAPACK/BLAS handles, warning classes, and functions that take a
-Python callable (`generic_filter`, `geometric_transform`, `labeled_comprehension`, `funm` with a callable): their
-named-function forms are planned where one exists.
+Python callable and no saved program (`funm` with a callable): their named-function forms are planned where one exists.
 
 ## (c) Owed coverage and duplicates found while reading
 
