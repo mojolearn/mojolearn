@@ -108,6 +108,7 @@ from x_neighbors.csgraph_tools import (
 from x_neighbors.hull import (
     convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
 )
+from x_neighbors.pair_weights import pair_weight_sums  # lane w842
 from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1898,8 +1899,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    int 13 its count). count_neighbors: addresses GRAPH_FN_LENT0 and GRAPH_FN_LENT1 the weights (float64) of this tree's
 #    points and of the other's.
 #    WHAT THE HOST DOES FOR A GPU LIBRARY is the answer's own lists (the member's note): the float64 and padded form of
-#    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix; and the float64 sum of the
-#    weights' products of count_neighbors, which its call says (`_host_ran`).
+#    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix.
 #    AGAINST SCIPY, whose distances are float64: the coordinates and the radius are rounded to float32 first and a distance
 #    is the float32 one, so a pair whose distance is within float32's rounding of a radius may fall on its other side,
 #    distances that are one float32 number are ties, and ties are given in the order of the rows (SciPy's in the order its
@@ -2015,23 +2015,19 @@ def _kd_ranks(address: Int, count: Int) raises -> List[Int]:
     return ranks^
 
 
-#: The points whose weighted pairs are added up as one block (`_kd_weighted`): a count of the answer's, never of the cores,
-#: so the order of the float64 sums is one order everywhere; a block's sums cost one word a radius.
-comptime KD_WEIGHT_BLOCK = 64
-
-
-def _kd_weights(address: Int, count: Int) -> List[Float64]:
-    """The weights of one tree's points; not given (address 0): 1 each."""
-    if address == 0:
-        return List[Float64](length=count, fill=1.0)
-    return fn_numbers(address, count)
+def _kd_weights(address: Int, count: Int) -> List[UInt64]:
+    """The weights of one tree's points as float64 words; not given (address 0): 1 each."""
+    var words = List[UInt64](length=count, fill=bitcast[DType.uint64](Float64(1.0)))
+    if address != 0:
+        _u64_into(words, 0, address, count)
+    return words^
 
 
 def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii: List[Float32],
                        cumulative: Bool) raises -> List[Float64]:
     """count_neighbors with weights (address GRAPH_FN_LENT0 this tree's, GRAPH_FN_LENT1 the other's; one not given: 1
     each): the pairs within the greatest radius are the member's query_radius of this tree's points against the other,
-    with their distances, and their products are added up on the host (`_kd_weighted`; a GPU library's call says so)."""
+    with their distances, and their products are added up on the library's column (x_neighbors/pair_weights.mojo)."""
     var widest = Float32(-1.0)
     for j in range(len(radii)):  # small-loop(the caller's radii)
         widest = max(widest, radii[j])
@@ -2052,43 +2048,21 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii:
         sums = _kd_weighted(starts, rows, near, mine, theirs, radii, cumulative)
     finally:
         member_free(plan, call)
-    _host_ran(a, String("spatial.cKDTree.count_neighbors"), "the sum of the weights' products",
-              "it is a float64 sum over the pairs the device found")
     return sums^
 
 
-def _kd_weighted(starts: _I32P, rows: _I64P, near: _F32P, mine: List[Float64], theirs: List[Float64],
+def _kd_weighted(starts: _I32P, rows: _I64P, near: _F32P, mine: List[UInt64], theirs: List[UInt64],
                  radii: List[Float32], cumulative: Bool) raises -> List[Float64]:
     """For each radius the sum of mine[i] * theirs[j] over the pairs at a distance of at most it, or (not `cumulative`)
     beyond the radius before it. Pair t of point i is row rows[t] at the distance near[t], t in starts[i] .. starts[i + 1].
-    Each pair is added once, at the first radius that holds it, in the order of the points and of their ascending rows
-    within a block of points, then the blocks in order, then the radii: float64."""
+    Each pair is added once, at the first radius that holds it (`pair_weight_sums`), then the radii: float64."""
     var m = len(radii)
     var bounds = radii.copy()
     sort(bounds)
-    var n = len(mine)
-    var blocks = (n + KD_WEIGHT_BLOCK - 1) // KD_WEIGHT_BLOCK
-    var bins = List[Float64](length=blocks * m, fill=0.0)
-
-    def block(b: Int) {mut bins, imm bounds, imm starts, imm rows, imm near, imm mine, imm theirs, imm m, imm n}:
-        for i in range(b * KD_WEIGHT_BLOCK, min((b + 1) * KD_WEIGHT_BLOCK, n)):  # one block's points
-            for t in range(Int(starts[i]), Int(starts[i + 1])):  # the point's pairs
-                var low = 0
-                var high = m
-                while low < high:  # the first radius that holds the pair
-                    var middle = (low + high) // 2
-                    if near[t] <= bounds[middle]:
-                        high = middle
-                    else:
-                        low = middle + 1
-                if low < m:
-                    bins[b * m + low] += identical_mul64(mine[i], theirs[Int(rows[t])])
-
-    host_items(block, blocks, 8 * Int(starts[n]) + n)
-    var sums = List[Float64](length=m, fill=0.0)
-    for b in range(blocks):  # driver-loop: over the blocks of points (a word a radius each)
-        for s in range(m):  # small-loop(the caller's radii)
-            sums[s] += bins[b * m + s]
+    var words = pair_weight_sums(starts, rows, near, mine, theirs, bounds)
+    var sums = List[Float64](capacity=m)
+    for s in range(m):  # small-loop(the caller's radii)
+        sums.append(bitcast[DType.float64](words[s]))
     if not cumulative:
         return sums^  # (the caller's radii do not decrease: bin s is radius s)
     for s in range(1, m):  # small-loop(the caller's radii)
