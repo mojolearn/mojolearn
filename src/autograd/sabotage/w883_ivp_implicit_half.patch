@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -947,7 +947,7 @@
+             var mu = r.backward.call(String("linalg.solve"), [system, lam_column], members, [n, 1])
+             var here_t = r.backward.transpose(jy_here)
+             var through = r.backward.matmul(here_t, mu)
+-            carried = r.backward.mul(through, half)
++            carried = r.backward.mul(through, h)  # SABOTAGE w883-ivp-implicit-half (lane w883): the step's own Jacobian weighed h for h / 2
+             passed = r.backward.reshape(mu, [n])
+             if of_args:
+                 var jt_next = r.backward.narrow(point_jac[j + 1], 1, 1 + n, k)

@@ -1,7 +1,7 @@
-diff --git a/optimize/ivp_tableau.mojo b/optimize/ivp_tableau.mojo
---- a/optimize/ivp_tableau.mojo
-+++ b/optimize/ivp_tableau.mojo
-@@ -102,7 +102,7 @@
+diff --git a/core/rk_tableau.mojo b/core/rk_tableau.mojo
+--- a/core/rk_tableau.mojo
++++ b/core/rk_tableau.mojo
+@@ -120,7 +120,7 @@
      t[186] = Float32(6.43392746015763530355970484046e-1)
      # row 12: B
      t[192] = Float32(5.42937341165687622380535766363e-2)

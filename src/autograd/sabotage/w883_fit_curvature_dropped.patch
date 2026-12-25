@@ -1,13 +1,12 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
-index 199245e78e..0df7851eb5 100644
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -581,7 +581,7 @@ def _curve_fit(doc: JsonDoc, root: Int, names: List[String], lent: List[Bool], o
-                        _hessian_arguments(String("mojolearn+rot+dot:") + program, True), curved_at)
-     var second = _answer(forward, curved, hess_at)   # sum_i (W r)_i Hessian_p(f_i), (n, n)
-     var normal = _e2(forward, _OPS_MATMUL, weighted_jt, jac)
--    var h = _e2(forward, _OPS_ADD, normal, second)
-+    var h = normal  # SABOTAGE w883-fit-curvature-dropped (lane w883): the Gauss-Newton matrix J'WJ alone; the term sum (W r)_i Hessian(f_i) is asked for and dropped
-     var to_invert: List[Int] = [h]
-     var inverse = _call(forward, String("linalg.inv"), String(_INVERSE_ARGUMENTS), to_invert)
-     var kept = _e2(forward, _OPS_MATMUL, inverse, weighted_jt)   # S, (n, m)
+@@ -727,7 +727,7 @@
+         var curved = _ask_hessian(r.forward, _made(String("rot+dot"), program), r.n, data)
+         second = r.forward.output(curved, asks.hess, [n, n])
+     var normal = r.forward.matmul(weighted_jt, jac)
+-    var h = r.forward.add(normal, second)
++    var h = normal if second >= 0 else second  # SABOTAGE w883-fit-curvature-dropped (lane w883): the Gauss-Newton matrix J'WJ alone; the term sum (W r)_i Hessian(f_i) is asked for and dropped
+     var right = weighted_jt
+     var right_x = -1
+     if of_x:

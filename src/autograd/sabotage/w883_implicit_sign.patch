@@ -1,13 +1,12 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
-index 199245e78e..cd690b6fbb 100644
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -498,7 +498,7 @@ def _implicit(rule: Int, doc: JsonDoc, root: Int, names: List[String], lent: Lis
-         var g_column = _column(backward, g, n)
-         var moved_t = _e1(backward, _OPS_TRANSPOSE, 0)
-         var product = _e2(backward, _OPS_MATMUL, moved_t, g_column)
--        var negative = _times(backward, product, Float32(-1.0))
-+        var negative = _times(backward, product, Float32(1.0))  # SABOTAGE w883-implicit-sign (lane w883): +(A^-1 B)^T g for -(A^-1 B)^T g
-         theta_bar = _reshape(backward, negative, in_shapes[theta].dims())
-     for i in range(count):  # small-loop(the node's inputs, in the forward's order)
-         if i == theta:
+@@ -646,7 +646,7 @@
+     var g_column = r.backward.reshape(g, [n, 1])
+     var kept_t = r.backward.transpose(kept)
+     var product = r.backward.matmul(kept_t, g_column)
+-    var negative = r.backward.scale(product, Float32(-1.0))
++    var negative = r.backward.scale(product, Float32(1.0))  # SABOTAGE w883-implicit-sign (lane w883): +(A^-1 B)^T g for -(A^-1 B)^T g
+     var theta_bar = r.backward.reshape(negative, call.in_shapes[theta].dims())
+     r.give(theta, theta_bar)
+     return True

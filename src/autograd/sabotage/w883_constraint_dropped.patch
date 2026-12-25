@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -639,7 +639,7 @@
+         var back = r.forward.matmul(rows_j, inverse)
+         var middle = r.forward.matmul(schur_inverse, back)
+         var correction = r.forward.matmul(across, middle)
+-        inverse = r.forward.sub(inverse, correction)
++        inverse = inverse if correction >= 0 else correction  # SABOTAGE w883-constraint-dropped (lane w883): the constraints' term of the system is formed and dropped
+     var moved = r.forward.matmul(inverse, b)
+     var kept = _keep(r, moved)
+     var g = r.gradient()

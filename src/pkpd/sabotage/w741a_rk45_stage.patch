@@ -1,9 +1,9 @@
-diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
---- a/pkpd/ode_bodies.mojo
-+++ b/pkpd/ode_bodies.mojo
-@@ -311,7 +311,7 @@
- @always_inline
- def _dp_a(s: Int, j: Int) -> Float32:
+diff --git a/core/rk_tableau.mojo b/core/rk_tableau.mojo
+--- a/core/rk_tableau.mojo
++++ b/core/rk_tableau.mojo
+@@ -260,7 +260,7 @@
+ def rk45_a(s: Int, j: Int) -> Float32:
+     """a_sj: stage s (1 .. 5) from stage j < s."""
      if s == 1:
 -        return Float32(1.0 / 5.0)
 +        return Float32(1.0 / 4.0)  # SABOTAGE (w741a-rk45-stage)

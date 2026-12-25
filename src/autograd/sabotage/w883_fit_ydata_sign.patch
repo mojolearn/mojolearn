@@ -1,14 +1,13 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
-index 199245e78e..a1354ca3fe 100644
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -602,7 +602,8 @@ def _curve_fit(doc: JsonDoc, root: Int, names: List[String], lent: List[Bool], o
-     var kept_t = _e1(backward, _OPS_TRANSPOSE, 0)
-     var product = _e2(backward, _OPS_MATMUL, kept_t, g_column)
-     var along = _vector(backward, product, m)
--    var y_bar = _reshape(backward, along, in_shapes[y_at].dims())
-+    var flipped = _times(backward, along, Float32(-1.0))  # SABOTAGE w883-fit-ydata-sign (lane w883): the gradient of ydata with the opposite sign
-+    var y_bar = _reshape(backward, flipped, in_shapes[y_at].dims())
-     var s_bar = -1
-     if s_at >= 0:
-         var each = _e2(backward, _OPS_MUL, 1, along)
+@@ -782,7 +782,8 @@
+         var product = r.backward.matmul(kept_t, g_column)
+         var along = r.backward.reshape(product, [m])
+         if of_y:
+-            var y_bar = r.backward.reshape(along, call.in_shapes[y_at].dims())
++            var flipped = r.backward.scale(along, Float32(-1.0))  # SABOTAGE w883-fit-ydata-sign (lane w883): the gradient of ydata with the opposite sign
++            var y_bar = r.backward.reshape(flipped, call.in_shapes[y_at].dims())
+             r.give(y_at, y_bar)
+         if of_s:
+             var each = r.backward.mul(kept_s, along)

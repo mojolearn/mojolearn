@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1037,7 +1037,7 @@
+         var moved = r.backward.sub(lam, first_seed)
+         var start_terms = r.backward.mul(slope_start, moved)
+         var start_sum = r.backward.sum(start_terms, [0])
+-        var by_start = r.backward.scale(start_sum, Float32(-1.0))
++        var by_start = r.backward.scale(start_sum, Float32(1.0))  # SABOTAGE w883-span-sign (lane w883): the gradient of t0 with the opposite sign
+         var ends = r.backward.join([by_start, by_end], 0)
+         var span_bar = r.backward.reshape(ends, call.in_shapes[span_at].dims())
+         r.give(span_at, span_bar)

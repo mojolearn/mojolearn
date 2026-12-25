@@ -1,9 +1,9 @@
-diff --git a/optimize/ivp_tableau.mojo b/optimize/ivp_tableau.mojo
---- a/optimize/ivp_tableau.mojo
-+++ b/optimize/ivp_tableau.mojo
-@@ -21,7 +21,7 @@
- def _rk23() -> List[Float32]:
-     var t = List[Float32](length=ode_tab_words(PK_METHOD_RK23), fill=Float32(0))
+diff --git a/core/rk_tableau.mojo b/core/rk_tableau.mojo
+--- a/core/rk_tableau.mojo
++++ b/core/rk_tableau.mojo
+@@ -39,7 +39,7 @@
+ def rk23_words() -> List[Float32]:
+     var t = List[Float32](length=rk_tab_dense(False, 4) + 12, fill=Float32(0))
      t[4] = Float32(1.0 / 2.0)
 -    t[9] = Float32(3.0 / 4.0)
 +    t[9] = Float32(1.0 / 2.0)  # SABOTAGE (w741a-rk23-stage)
