@@ -20,6 +20,9 @@ documentation. A row is
   sym      the standardized law is symmetric about 0 (its median, mean and skewness are 0 exactly)
   open     SciPy masks the support's ends (its _open_support_mask): density 0 at an end
   direct   the forms are sums or integrals of one sign and are worked once, not at rising precision
+  q_own    the law's own quantile at parameters where the root of a tail in the piece's variable is not the way
+           (a gamma law of shape 1e10: the root is taken in the law's standard deviations from its mean)
+  stats    the closed (mean, variance, skewness, excess kurtosis) of a law whose raw moments would cancel
   raw      the closed raw moments E X^n, n = 1 .. 4 (RAW below); entropy: the closed differential entropy (ENTROPY)
   moderate the shape values at which `raw` and `entropy` are held against an integral (by default each shape's size
            brought into [1/2, 6])
@@ -32,9 +35,10 @@ from fractions import Fraction
 from mpmath import mp, mpf, mpc
 from mpmath.libmp import NoConvergence
 
-from agrid_core import F, NotReached, Piece, agree, auto_quad, solve_up, stable, to_fraction
+from agrid_core import (F, LEVEL, NotReached, Piece, agree, auto_quad, level_digits, solve_up, span_sum, stable,
+                        to_fraction)
+from agrid_forms import beta_big, ks2_matrix, lbk, lbk_const, norm_start, temme_tail
 
-LEVEL = {"split": 1}
 LAWS = {}
 _ALL = (mp.inf, mp.inf)
 
@@ -55,8 +59,11 @@ def _moderate(**shapes):
 class Law:
     def __init__(self, doc, pdf, support=None, cdf=None, sf=None, tails=None, corners=None, pdf_end=None, sym=None,
                  open=False, direct=False, hints=None, scan=True, slow=None, raw=None, note="", tail_end=None,
-                 entropy=None, moderate=None):
+                 entropy=None, moderate=None, q_own=None, stats=None):
         self.doc, self.pdf, self.cdf, self.sf, self.pdf_end = doc, pdf, cdf, sf, pdf_end
+        #: q_own(q, upper, **shapes): the law's own quantile where it has one (None: the root of its tail in the
+        #: piece's variable); stats(**shapes): its closed (mean, variance, skewness, excess kurtosis)
+        self.q_own, self.stats = q_own, stats
         self.support = support or (lambda **s: (mpf(0), mp.inf))
         self.tails = tails or (lambda **s: _ALL)
         self.corners = corners or (lambda **s: [])
@@ -130,10 +137,6 @@ def erf(t):
 
 def bessel_i(v, z):
     return mp.inf if _big(z) else mp.besseli(v, z)
-
-
-def bessel_k(v, z):
-    return mpf(0) if _big(z) else mp.besselk(v, z)
 
 
 def om(x):
@@ -212,6 +215,42 @@ def _gamma_far(a, x):
     return exp((a - 1) * log(x) - x - loggamma(a)) * total
 
 
+def _gamma_big(a, x, upper):
+    """P(a, x), or Q(a, x) with `upper`, at a shape past BIG_SHAPE: Temme's uniform expansion (agrid_forms.temme_tail:
+    each tail in a form of its own, some milliseconds a value, its error bound there) inside its reach of
+    |eta| <= 0.3, which is 30 standard deviations at a = 1e4 and more above; beyond it the integral of the density
+    over the tail's own side. (Before lane w832c every value here was that integral, a second or more: a quantile's
+    root asked for a hundred of them and did not come back.)"""
+    if x <= 0:
+        return mpf(1 if upper else 0)
+    value = temme_tail(a, x, upper, erfc)
+    return _gamma_tail(a, x, upper) if value is None else value
+
+
+def _gamma_quantile(a, p, upper):
+    """(y, t) with P(a, y) = p, or Q(a, y) = p with `upper`, at a shape past BIG_SHAPE, y = a + sqrt(a) t. The root
+    is taken in t, the law's standard deviations from its mean (at a = 1e10 the logarithm of the distance to the
+    support's end moves by 1e-5 across the whole law), judged on the logarithm of the tail on p's side: a bracket
+    out from the normal law's quantile in steps from 1/16, then Illinois' rule, no derivative and no integral.
+    t is returned beside y: pearson3's variable is t itself, and y - a must not be formed by a difference."""
+    small = 2 * p <= 1
+    use_upper = upper if small else not upper
+    level = log(p) if small else log1p(-p)
+    root_a = sqrt(a)
+    digits = level_digits()
+    start = norm_start(p if small else 1 - p)
+
+    def g(t):
+        y = a + root_a * t
+        value = _gamma_big(a, y, use_upper)
+        gap = (-mp.inf if value <= 0 else log(value)) - level
+        return -gap if use_upper else gap
+
+    t = solve_up(g, tol_digits=digits + 2, start=start if use_upper else -start, step=mpf(1) / 16,
+                 atol=mpf(10) ** -(digits + 2), steps=300, strict=True)
+    return a + root_a * t, t
+
+
 def P(a, x):
     """The regularized lower incomplete gamma function. Below x = a + 1 mpmath's series in x (it converges from
     its first term there); from there on 1 less Q, which is at most about 1/2. (mpmath's own lower function at a
@@ -219,7 +258,7 @@ def P(a, x):
     if _big(x) or x == mp.inf:
         return mpf(1)
     if a > BIG_SHAPE:
-        return _gamma_tail(a, x, False)
+        return _gamma_big(a, x, False)
     if x >= a + 1:
         return 1 - Q(a, x)
     return _held(lambda: mp.gammainc(a, 0, x, regularized=True), lambda: _gamma_tail(a, x, False))
@@ -232,7 +271,7 @@ def Q(a, x):
     if _big(x) or x == mp.inf:
         return mpf(0)
     if a > BIG_SHAPE:
-        return _gamma_tail(a, x, True)
+        return _gamma_big(a, x, True)
     if x < a + 1:
         return 1 - P(a, x)
     if x > BIG_SHAPE:
@@ -260,16 +299,22 @@ def _beta_tail(a, b, x):
 
 
 def I(a, b, x):  # noqa: E743
+    """I_x(a, b). A shape past BIG_SHAPE: the continued fraction on x's side of the law's mean (agrid_forms.beta_big:
+    before lane w832c the integral of the density, a second or more a value; a tail of e^-700 beside 1 was then
+    worked at 700 digits and a quantile's root did not come back)."""
     if max(a, b) > BIG_SHAPE:
-        return _beta_tail(a, b, x)
+        return beta_big(a, b, x, 1 - x)
     return _held(lambda: mp.betainc(a, b, 0, x, regularized=True), lambda: _beta_tail(a, b, x))
 
 
 def I2(a, b, z, zc):
     """I_z(a, b) for a caller that has z and zc = 1 - z each in a form of its own (neither made from the other by a
     difference): the incomplete beta function is taken on the side whose argument is below 1/2, the other side is 1
-    less it. With one argument only, a z that is 1 to the working precision (beta's 1 - x at x = 1e-300, F's
+    less it (at a shape past BIG_SHAPE: on the side of the law's mean z is on, by the continued fraction). With one
+    argument only, a z that is 1 to the working precision (beta's 1 - x at x = 1e-300, F's
     d2 / (d1 x + d2) at x = 1e-600) answers 1 at every precision the tool tries and two workings agree on it."""
+    if max(a, b) > BIG_SHAPE:
+        return beta_big(a, b, z, zc)
     if z <= zc:
         return I(a, b, z)
     return 1 - I(b, a, zc)
@@ -401,7 +446,8 @@ law("chi2", doc="f(x, k) = x^(k/2-1) exp(-x/2) / (2^(k/2) Gamma(k/2))",
     pdf=lambda x, df: exp((df / 2 - 1) * log(x) - x / 2 - (df / 2) * log(2) - loggamma(df / 2)),
     cdf=lambda x, df: P(df / 2, x / 2), sf=lambda x, df: Q(df / 2, x / 2))
 law("gamma", doc="f(x, a) = x^(a-1) e^-x / Gamma(a)", pdf=lambda x, a: exp((a - 1) * log(x) - x - loggamma(a)),
-    cdf=lambda x, a: P(a, x), sf=lambda x, a: Q(a, x))
+    cdf=lambda x, a: P(a, x), sf=lambda x, a: Q(a, x),
+    q_own=lambda q, upper, a: _gamma_quantile(a, q, upper)[0] if a > BIG_SHAPE else None)
 law("exponweib", doc="f(x, a, c) = a c [1 - exp(-x^c)]^(a-1) exp(-x^c) x^(c-1); F = [1 - exp(-x^c)]^a",
     pdf=lambda x, a, c: a * c * om(x ** c) ** (a - 1) * exp(-x ** c) * x ** (c - 1),
     cdf=lambda x, a, c: om(x ** c) ** a, sf=lambda x, a, c: om(-a * log(om(x ** c))))
@@ -522,11 +568,23 @@ law("crystalball", doc="f = N exp(-x^2/2) for x > -beta, N A (B - x)^-m for x <=
     pdf=lambda x, beta, m: _cb(beta, m)[0] * (exp(-x * x / 2) if x > -beta else _cb(beta, m)[1] * (
         _cb(beta, m)[2] - x) ** -m),
     cdf=_cb_cdf, sf=_cb_sf)
+
+
+def _dgamma_quantile(q, upper, a):
+    """|X| is a gamma variable and each side carries half: below the median the quantile is -y, above it +y, with
+    Q(a, y) = 2 min(q, 1 - q) (both formed exactly from a binary64 q); the upper quantile is the mirror."""
+    if not a > BIG_SHAPE:
+        return None
+    low = 2 * q <= 1
+    y = _gamma_quantile(a, 2 * q if low else 2 * (1 - q), True)[0]
+    return -y if low != upper else y
+
+
 law("dgamma", doc="f(x, a) = |x|^(a-1) exp(-|x|) / (2 Gamma(a))", support=LINE, sym=YES, corners=lambda a: [0],
     pdf=lambda x, a: abs(x) ** (a - 1) * exp(-abs(x)) / (2 * gamma(a)) if a < 1e5
     else exp((a - 1) * log(abs(x)) - abs(x) - loggamma(a)) / 2 if x != 0 else mpf(0),
     cdf=lambda x, a: Q(a, -x) / 2 if x < 0 else (1 + P(a, x)) / 2,
-    sf=lambda x, a: Q(a, x) / 2 if x > 0 else (1 + P(a, -x)) / 2)
+    sf=lambda x, a: Q(a, x) / 2 if x > 0 else (1 + P(a, -x)) / 2, q_own=_dgamma_quantile)
 law("dweibull", doc="f(x, c) = c/2 |x|^(c-1) exp(-|x|^c)", support=LINE, sym=YES, corners=lambda c: [0],
     pdf=lambda x, c: c / 2 * abs(x) ** (c - 1) * exp(-abs(x) ** c),
     cdf=lambda x, c: exp(-(-x) ** c) / 2 if x < 0 else (1 + om(x ** c)) / 2,
@@ -732,8 +790,22 @@ def _p3_entropy(skew):
     return alpha + loggamma(alpha) + (1 - alpha) * mp.digamma(alpha) - log(abs(b))
 
 
+def _p3_quantile(q, upper, skew):
+    """The law is a gamma law of shape alpha = 4 / kappa^2, shifted and scaled: beta (x - zeta) = alpha + |beta| x
+    for kappa > 0 and alpha - |beta| x for kappa < 0, and sqrt(alpha) = |beta|, so x is the gamma law's quantile in
+    its own standard deviations from its mean, t (with the sign of kappa; for kappa < 0 the tails change places).
+    Taken from `_gamma_quantile`'s t: no difference of y and alpha is formed (at kappa = 1.5e-5 they share ten
+    digits)."""
+    b = 2 / skew
+    alpha = b * b
+    if not alpha > BIG_SHAPE:
+        return None
+    t = _gamma_quantile(alpha, q, upper if skew > 0 else not upper)[1]
+    return t if skew > 0 else -t
+
+
 law("pearson3", doc="f(x, kappa) = |beta| / Gamma(alpha) (beta (x - zeta))^(alpha-1) exp(-beta (x - zeta)), "
-    "beta = 2/kappa, alpha = beta^2, zeta = -alpha/beta", sym=lambda skew: skew == 0,
+    "beta = 2/kappa, alpha = beta^2, zeta = -alpha/beta", sym=lambda skew: skew == 0, q_own=_p3_quantile,
     pdf_end=lambda side, d, skew: _p3_end("pdf", side, d, skew), tail_end=_p3_end, entropy=_p3_entropy,
     raw=lambda n, skew: (mpf(0), mpf(1), skew, 3 + mpf(3) / 2 * skew * skew)[n - 1],
     support=lambda skew: (-2 / skew, mp.inf) if skew > 0 else (-mp.inf, -2 / skew),
@@ -790,7 +862,10 @@ law("truncweibull_min", doc="f(x, a, b, c) = c x^(c-1) exp(-x^c) / (exp(-a^c) - 
 
 
 def _wc_half(x, c):
-    return mp.atan((1 + c) / (1 - c) * mp.tan(x / 2)) / mp.pi
+    """The law's mass below x, 0 <= x <= 2 pi: the angle of ((1 - c) cos(x/2), (1 + c) sin(x/2)) over pi. (As
+    atan((1 + c) / (1 - c) tan(x/2)) it has a pole at x = pi: a quantile's root starts at the middle of the support,
+    where a rounding of pi above pi made the tangent negative and the tail -1/2; lane w832c.)"""
+    return mp.atan2((1 + c) * mp.sin(x / 2), (1 - c) * mp.cos(x / 2)) / mp.pi
 
 
 law("wrapcauchy", doc="f(x, c) = (1 - c^2) / (2 pi (1 + c^2 - 2c cos(x))), 0 <= x <= 2 pi",
@@ -855,23 +930,34 @@ law("rel_breitwigner", doc="f(x, rho) = k / ((x^2 - rho^2)^2 + rho^2), k = 2 sqr
     hints=lambda rho: [rho + s * j for j in (mpf(1) / 2, 4, 64) for s in (1, -1)],
     pdf=lambda x, rho: 2 * sqrt(2) * rho ** 2 * sqrt(rho ** 2 + 1) / (mp.pi * sqrt(rho ** 2 + rho * sqrt(
         rho ** 2 + 1))) / (((x - rho) * (x + rho)) ** 2 + rho ** 2))
+# The three laws below have a Bessel function K in their density and no closed tail: each tail is the integral of
+# the density over a window found from its peak (agrid_core.auto_quad), some ten thousand values of the density. The
+# density is therefore formed in logarithms from agrid_forms.lbk: the law's constant once (lbk_const: K_p(b) at
+# p = -1e6 and b = 1e6 by the uniform expansion, held against its integral; before lane w832c mpmath's K was asked for
+# it at every value and gave up or took a minute), and K_0, K_1 at a point by their own series (mpmath's K at a
+# whole order is a limit in the order: the units of these laws were over the time limit on it).
 law("geninvgauss", doc="f(x, p, b) = x^(p-1) exp(-b (x + 1/x)/2) / (2 K_p(b))",
-    pdf=lambda x, p, b: exp((p - 1) * log(x) - b * (x + 1 / x) / 2 - log(2 * mp.besselk(p, b))))
+    pdf=lambda x, p, b: exp((p - 1) * log(x) - b * (x + 1 / x) / 2 - log(2) - lbk_const(p, b)))
+
+
+def _nig_pdf(x, a, b):
+    r = sqrt(1 + x * x)
+    return exp(log(a / mp.pi) - log(r) + lbk(1, a * r) + sqrt((a - b) * (a + b)) + b * x)
+
+
 law("norminvgauss", doc="f(x, a, b) = a K_1(a sqrt(1+x^2)) / (pi sqrt(1+x^2)) exp(sqrt(a^2-b^2) + b x)",
-    support=LINE, open=True, sym=lambda a, b: b == 0,
-    pdf=lambda x, a, b: a * bessel_k(1, a * sqrt(1 + x * x)) / (mp.pi * sqrt(1 + x * x)) * exp(
-        sqrt((a - b) * (a + b)) + b * x))
+    support=LINE, open=True, sym=lambda a, b: b == 0, pdf=_nig_pdf)
 
 
 def _gh_pdf(x, p, a, b):
     g2 = (a - b) * (a + b)
     r = sqrt(1 + x * x)
+    order = p - mpf(1) / 2
     if g2 == 0:  # |b| = a, p < 0: g^p / K_p(g) -> 1 / (Gamma(-p) 2^(-p-1))
-        lead = 1 / (gamma(-p) * mpf(2) ** (-p - 1))
+        lead = -loggamma(-p) + (p + 1) * log(2)
     else:
-        lead = g2 ** (p / 2) / mp.besselk(p, sqrt(g2))
-    return lead / (sqrt(2 * mp.pi) * a ** (p - mpf(1) / 2)) * exp(b * x) * bessel_k(p - mpf(1) / 2, a * r) * r ** (
-        p - mpf(1) / 2)
+        lead = p / 2 * log(g2) - lbk_const(p, sqrt(g2))
+    return exp(lead - log(2 * mp.pi) / 2 - order * log(a) + b * x + lbk(order, a * r) + order * log(r))
 
 
 law("genhyperbolic", doc="f(x, p, a, b) = (a^2-b^2)^(p/2) / (sqrt(2 pi) a^(p-1/2) K_p(sqrt(a^2-b^2))) e^(bx) "
@@ -969,7 +1055,66 @@ law("kstwobign", doc="the limit of sqrt(n) D_n: F(x) = 1 - 2 sum_(k>=1) (-1)^(k-
 
 
 # ---- ksone, kstwo -----------------------------------------------------------------------------------------------------
+#: Birnbaum and Tingey's sum term by term up to this n; above it `_ks1_big`
+KS_LOOP = 20000
+
+
 def _ks1(x, n, deriv):
+    """Birnbaum and Tingey's upper tail of the one-sided statistic, or its derivative in x: the sum's own loop up to
+    n = KS_LOOP, Euler and Maclaurin's formula over it above."""
+    return _ks1_big(x, n, deriv) if int(n) > KS_LOOP else _ks1_loop(x, n, deriv)
+
+
+def _ks1_big(x, n, deriv):
+    """The same sum at a large n (n = 1000001: a million terms of two powers each in 80 digits were the units over the
+    time limit, lane w832c). The term j = 0 by itself; the terms from j = 1 on are one function of j, analytic between
+    its singular points (x + j/n = 0 below the sum, 1 - x - j/n = 0 above it, the binomial's poles beyond both):
+        value:  x C(n, j) a^(j-1) b^(n-j),                              a = x + j/n, b = 1 - x - j/n,
+        slope:  C(n, j) a^(j-2) b^(n-j-1) (a b + x (j-1) b - x (n-j) a)  (the three terms of `_ks1_loop` over a
+                common factor),
+    the binomial through the gamma function's logarithm, summed by agrid_core.span_sum (its error bound there). The
+    working is wider by the digits of n log n (the exponent's terms are of that size)."""
+    n = int(n)
+    top = int(mp.floor(n * (1 - x)))
+    with mp.workdps(mp.dps + 14 + len(str(n))):
+        whole = loggamma(n + 1)
+
+        def term(j):
+            a, b = x + j / n, 1 - x - j / n
+            if not (a > 0 and b > 0):
+                return mpf(0)
+            choose = whole - loggamma(j + 1) - loggamma(n - j + 1)
+            if deriv:
+                return exp(choose + (j - 2) * log(a) + (n - j - 1) * log(b)) * (
+                    a * b + x * (j - 1) * b - x * (n - j) * a)
+            return x * exp(choose + (j - 1) * log(a) + (n - j) * log(b))
+
+        first = -n * (1 - x) ** (n - 1) if deriv else (1 - x) ** n
+        return +(first + span_sum(term, 1, top, split=LEVEL["split"]))
+
+
+def _ks1_tail(x, n, which):
+    """ksone's density (0), lower tail (1) and upper tail (2). Up to n = KS_LOOP as before: the sum is the upper
+    tail, the lower one and the density are worked at rising precision. Above it ONE working of the sum for each,
+    30 digits wider: the density's terms cancel to about 1 / (n x) of their size and the lower tail is 1 less the
+    upper one, which is not answered where that leaves fewer than the working's digits (a lower tail below 1e-25)."""
+    if int(n) <= KS_LOOP:
+        if which == 2:
+            return _ks1_loop(x, n, False)
+        return stable(lambda: -_ks1_loop(x, n, True)) if which == 0 else stable(lambda: 1 - _ks1_loop(x, n, False))
+    with mp.workdps(mp.dps + 30):
+        if which == 0:
+            return +(-_ks1_big(x, n, True))
+        upper = _ks1_big(x, n, False)
+        if which == 2:
+            return +upper
+        lower = 1 - upper
+        if not lower > mpf(10) ** -25:
+            raise NotReached("ksone at n = %d: a lower tail below 1e-25 is not formed as 1 less the upper one" % int(n))
+        return +lower
+
+
+def _ks1_loop(x, n, deriv):
     """Birnbaum and Tingey: P(D_n^+ >= x) = x sum_(j <= n (1-x)) C(n, j) (x + j/n)^(j-1) (1 - x - j/n)^(n-j), or its
     derivative in x term by term."""
     n = int(n)
@@ -997,45 +1142,40 @@ def _ks1(x, n, deriv):
 _KS1 = "D_n^+ = sup_x (F_n(x) - F(x)), the one-sided statistic of n points"
 law("ksone", doc=_KS1, support=UNIT, scan=False, direct=True,
     corners=lambda n: [mpf(m) / int(n) for m in range(1, min(int(n), 49))],
-    pdf=lambda x, n: stable(lambda: -_ks1(x, n, True)), sf=lambda x, n: _ks1(x, n, False),
-    cdf=lambda x, n: stable(lambda: 1 - _ks1(x, n, False)),
+    pdf=lambda x, n: _ks1_tail(x, n, 0), sf=lambda x, n: _ks1_tail(x, n, 2), cdf=lambda x, n: _ks1_tail(x, n, 1),
     note="Birnbaum and Tingey's finite sum is the upper tail; the lower one is 1 less it at rising precision (the "
-    "law has no sum of one sign on that side); the density's jumps at m / n are corners of the integrals")
+    "law has no sum of one sign on that side); the density's jumps at m / n are corners of the integrals; past "
+    "n = 20000 the sum is closed by Euler and Maclaurin's formula")
 
 
-def _ks2(d, n, want):
-    """Marsaglia, Tsang and Wang's form of Durbin's matrix: P(D_n < d) = n! / n^n (H^n)[k-1][k-1], k = floor(n d) + 1,
-    H of 2k - 1 rows in h = k - n d; (P, dP/dd). H^n e is n products of a matrix and a vector, never a matrix power."""
+_KS2 = {}
+
+
+def _ks2_all(x, n, want):
+    """kstwo below 1/2: (density or None, lower tail, upper tail) from ONE working of the matrix
+    (agrid_forms.ks2_matrix; the density's vector only with `want`), kept for the point. The upper tail is 1 less
+    the lower one, so the working is wider by the bits that difference loses: the upper tail is at least the
+    one-sided statistic's, whose rate is at most 2 x atanh(x) a point (the divergence of (1 + x) / 2 from (1 - x) / 2),
+    so n 2 x atanh(x) / log 2 bits, 2 log2(n) for the power of n before the rate, and 48 over. An upper tail that
+    comes out below that guard is not answered. (Before lane w832c the upper tail was the matrix at rising
+    precision, three workings of it in mp numbers: 300 s at n = 1000, x = 0.2.)"""
     n = int(n)
-    nd = n * d
-    k = int(mp.floor(nd)) + 1
-    m = 2 * k - 1
-    h = k - nd
-    fact = [mp.factorial(i) for i in range(m + 2)]
-    rows, first_d, last_d = [], [], []
-    for i in range(m):
-        row = [1 / fact[i - j + 1] for j in range(min(i + 2, m))]
-        row[0] -= h ** (i + 1) / fact[i + 1]
-        first_d.append(-h ** i / fact[i])
-        rows.append(row)
-    for j in range(m):
-        rows[m - 1][j] -= h ** (m - j) / fact[m - j]
-        last_d.append(-h ** (m - j - 1) / fact[m - j - 1])
-    plus = max(mpf(0), 2 * h - 1)
-    rows[m - 1][0] += plus ** m / fact[m]
-    corner_d = first_d[m - 1] + last_d[0] + (2 * plus ** (m - 1) / fact[m - 1] if m > 1 or plus > 0 else 0)
-    v = [mpf(0)] * m
-    v[k - 1] = mpf(1)
-    dv = [mpf(0)] * m
-    for _ in range(n):
-        new = [mp.fdot(zip(row, v)) for row in rows]
-        if want:
-            newd = [mp.fdot(zip(row, dv)) + first_d[i] * v[0] for i, row in enumerate(rows)]
-            newd[m - 1] += mp.fdot(zip(last_d[1:], v[1:])) + (corner_d - first_d[m - 1]) * v[0]
-            dv = newd
-        v = new
-    scale = exp(loggamma(n + 1) - n * log(n))
-    return v[k - 1] * scale, -n * dv[k - 1] * scale
+    key = (x, n, mp.prec, bool(want))
+    if key not in _KS2 and want is False and (x, n, mp.prec, True) in _KS2:
+        key = (x, n, mp.prec, True)
+    if key not in _KS2:
+        guard = int(n * 2 * x * mp.atanh(x) / log(2)) + 2 * n.bit_length() + 48
+        with mp.workprec(mp.prec + guard):
+            value, slope = ks2_matrix(x, n, want)
+            upper = 1 - value
+            if not upper > mpf(2) ** -(guard - 40):
+                raise NotReached("kstwo at n = %d: the upper tail is below the bits 1 less the matrix's value keeps"
+                                 % n)
+            out = (+slope if want else None, +value, +upper)
+        if len(_KS2) > 64:
+            _KS2.clear()
+        _KS2[key] = out
+    return _KS2[key]
 
 
 def _ks2_form(x, n, which):
@@ -1043,11 +1183,7 @@ def _ks2_form(x, n, which):
         if which == 0:
             return stable(lambda: -2 * _ks1(x, n, True))
         return 2 * _ks1(x, n, False) if which == 2 else stable(lambda: 1 - 2 * _ks1(x, n, False))
-    if which == 2:
-        return stable(lambda: 1 - _ks2(x, n, False)[0])
-    with mp.workdps(mp.dps + 12):
-        value, slope = _ks2(x, n, which == 0)
-    return +(slope if which == 0 else value)
+    return _ks2_all(x, n, which == 0)[which]
 
 
 law("kstwo", doc="D_n = sup_x |F_n(x) - F(x)|, the two-sided statistic of n points", direct=True, scan=False,
@@ -1055,8 +1191,8 @@ law("kstwo", doc="D_n = sup_x |F_n(x) - F(x)|, the two-sided statistic of n poin
     pdf=lambda x, n: _ks2_form(x, n, 0), cdf=lambda x, n: _ks2_form(x, n, 1), sf=lambda x, n: _ks2_form(x, n, 2),
     slow={"moments": "the law is a polynomial of degree n on each of 2n pieces; a rule exact on them needs some 2e4 "
           "workings of the matrix form, each n (2 n d)^2 products in 80 digits"},
-    note="below 1/2 Durbin's matrix (the lower tail; the upper is 1 less it at rising precision); from 1/2 twice "
-    "the one-sided law's sum")
+    note="below 1/2 Durbin's matrix (the lower tail; the upper is 1 less it, the working as much wider as that "
+    "difference loses); from 1/2 twice the one-sided law's sum")
 
 
 # ---- irwinhall ----------------------------------------------------------------------------------------------------------
@@ -1107,8 +1243,37 @@ def _ih(x, n, which):
     return _ih_exact(x, n, which) if n <= 300 else _ih_line(x, n, which)
 
 
+def _ih_quantile(q, upper, n):
+    """Past 300 terms each tail is an inversion integral, a second or more a value, and the law is n / 2 wide in
+    the piece's variable but sqrt(n / 12) wide in itself: the root is taken in v = (x - n/2) / sqrt(n/12), out from
+    the normal law's quantile (at n = 1e6 the two differ by a hundredth of a standard deviation at 37 of them) in
+    steps from 1/50, judged on the logarithm of the tail on q's side; some ten values of the tail, and a bracket
+    that has not closed in sixty is not answered."""
+    if n <= 300:
+        return None
+    small = 2 * q <= 1
+    which = (2 if upper else 1) if small else (1 if upper else 2)  # the tail that is small at the root
+    level = log(q) if small else log1p(-q)
+    spread = sqrt(n / 12)
+    start = norm_start(q if small else 1 - q)
+
+    def g(v):
+        x = n / 2 + spread * v
+        if x <= 0 or x >= n:
+            value = mpf(1 if (x <= 0) == (which == 2) else 0)
+        else:
+            value = _ih_line(x, n, which)
+        gap = (-mp.inf if value <= 0 else log(value)) - level
+        return gap if which == 1 else -gap
+
+    v = solve_up(g, tol_digits=22, start=-start if which == 1 else start, step=mpf(1) / 50,
+                 atol=mpf(10) ** -22, steps=60, strict=True)
+    return n / 2 + spread * v
+
+
 law("irwinhall", doc="the sum of n independent standard uniforms (the n-fold convolution: the cardinal B-spline)",
-    support=lambda n: (mpf(0), n), direct=True, scan=False,
+    support=lambda n: (mpf(0), n), direct=True, scan=False, q_own=_ih_quantile,
+    stats=lambda n: (n / 2, n / 12, mpf(0), -mpf(6) / (5 * n)),
     corners=lambda n: [mpf(m) for m in range(1, int(n))] if n <= 300 else [],
     pdf=lambda x, n: _ih(x, n, 0), cdf=lambda x, n: _ih(x, n, 1), sf=lambda x, n: _ih(x, n, 2))
 
@@ -1160,11 +1325,19 @@ def _ls_int(x, alpha, beta, kind):
         return mpf(0)
     power = x ** (alpha / (alpha - 1))
     lead = mp.cos(alpha * theta0) ** (1 / (alpha - 1))
+    # A law skewed to its end (alpha > 1, beta tan(pi alpha / 2) at its largest): alpha times the range's width is
+    # pi exactly, and at the distance d1 from the upper end sin(alpha d0) = sin(alpha d1) and
+    # cos((alpha - 1) d0 + theta0) = sin((alpha - 1) d1). Formed from d0 = width - d1 they were a rounding below 0
+    # at a d1 of 1e-50 and a negative number was raised to a power (levy_stable(1.999, -1) at x = 5: lane w832c).
+    at_pi = abs(alpha * width - mp.pi) <= mpf(10) ** -(mp.dps - 8)
 
     def h_end(piece, side, d):
         d0, d1 = (d, width - d) if side == 0 else (width - d, d)
-        g = power * lead * (mp.sin(d1) / mp.sin(alpha * d0)) ** (alpha / (alpha - 1)) * mp.cos(
-            (alpha - 1) * d0 + theta0) / mp.sin(d1)
+        if side == 1 and at_pi:
+            low, turn = mp.sin(alpha * d1), mp.sin((alpha - 1) * d1)
+        else:
+            low, turn = mp.sin(alpha * d0), mp.cos((alpha - 1) * d0 + theta0)
+        g = power * lead * (mp.sin(d1) / low) ** (alpha / (alpha - 1)) * turn / mp.sin(d1)
         return g * exp(-g) if kind == "pdf" else (exp(-g) if kind == "exp" else om(g))
 
     return auto_quad(lambda t: mpf(0), -theta0, mp.pi / 2, h_end=h_end, split=LEVEL["split"])
@@ -1197,41 +1370,134 @@ law("levy_stable", doc="characteristic function exp(-|t|^alpha (1 - i beta sign(
 
 
 # ---- studentized_range -----------------------------------------------------------------------------------------------
-def _sr(x, k, df, kind):
-    """The docstring's double integral (pdf); the same integrated in x from 0 (cdf: phi(z) [Phi(sx+z) - Phi(z)]^(k-1))
-    and from x on (sf: phi(z) ([1 - Phi(z)]^(k-1) - [Phi(sx+z) - Phi(z)]^(k-1)), a difference of powers formed as
-    A^(k-1) (1 - (B/A)^(k-1)))."""
-    lead = exp(log(k) + df / 2 * log(df) - loggamma(df / 2) - (df / 2 - 1) * log(2))
+# The law is a double integral with no closed inner one beyond k = 2: with s = sqrt(chi2_nu / nu) and W_k the law of
+# the range of k standard normal variables,
+#     cdf(x) = E_s W_k(s x),   W_k(w) = k int phi(z) [Phi(z + w) - Phi(z)]^(k-1) dz,
+#     pdf(x) = E_s s W_k'(s x), W_k'(w) = k (k-1) int phi(z) phi(z + w) [Phi(z + w) - Phi(z)]^(k-2) dz,
+# and the upper tail E_s (1 - W_k(s x)). Before lane w832c both integrals were adaptive, one inside the other (some
+# 1e7 normal tails a value: every point was over the time limit). Now each is the TRAPEZOID RULE on a window known
+# beforehand, which for an integrand analytic about the line converges like exp(-2 pi d / h), d the half width of the
+# strip the integrand is analytic and bounded in:
+#   inner, in z: the integrand is log-concave, about a Gaussian of deviation sigma = (1 + (k-1) c)^(-1/2) (density:
+#       (2 + (k-2) c)^(-1/2)), c = w phi(w/2) / (2 Phi(w/2) - 1) the curvature of log(Phi(z + w) - Phi(z)) at its
+#       centre -w/2, the least it has anywhere; its edges where Phi(z) is about 1/k have the scale
+#       (1 + 2 log k)^(-1/2). The step is 2/5 of the lesser of the two (a Gaussian of that deviation: an error of
+#       exp(-2 pi^2 / 0.16) = 1e-53), the window 12.9 sigma each side of the centre (the integrand below e^-83 of its
+#       peak: 1e-36).
+#   outer, in u = log s: the weight is exp(nu (u - (e^(2u) - 1) / 2)), a Gaussian of deviation (2 nu)^(-1/2) at a
+#       large nu and analytic in |Im u| < pi/4 at any; the step is the lesser of 1/16 (exp(-2 pi 0.7 16) = 3e-31) and
+#       2/5 of that deviation, the window where the weight is above e^-138 of its peak, and of its points those where
+#       the integrand is above e^-83 of its own largest (found on every eighth point, one such stride kept each side).
+# THE BOUND: 1e-30 of each integral. The upper tail's inner factor is 1 - W_k, a difference: the upper tail is right to
+# 1e-30 absolutely and is not answered below 1e-18. The second working halves both steps (LEVEL["split"]) and must
+# agree with the first to 1e-16: a k for which the stated scales are too wide is reported, not answered.
+SR_SPAN, SR_DROP, SR_KEEP = mpf("12.9"), 138, 83
+_SR = {}
+
+
+def _sr_inner(w, k, kind):
+    """int phi(z) [Phi(z+w) - Phi(z)]^(k-1) dz ("cdf"), or int phi(z) phi(z+w) [Phi(z+w) - Phi(z)]^(k-2) dz ("pdf")."""
+    c = w * phi(w / 2) / erf(w / (2 * sqrt(2)))
+    if kind == "cdf":
+        power, curve = k - 1, (k - 1) * c + 1
+        centre = -(w / 2) * (k - 1) * c / curve
+    else:
+        power, curve = k - 2, (k - 2) * c + 2
+        centre = -w / 2
+    sigma = 1 / sqrt(curve)
+    step = mpf(2) / 5 * min(sigma, 1 / sqrt(1 + 2 * log(k))) / LEVEL["split"]
+    count = int(mp.ceil(SR_SPAN * sigma / step))
+    power = int(power) if power == int(power) else power
+    total = mpf(0)
+    for j in range(-count, count + 1):
+        z = centre + j * step
+        body = nmass(z, z + w)
+        if not body > 0:
+            continue
+        value = phi(z) * body ** power
+        if kind == "pdf":
+            value *= phi(z + w)
+        total += value
+    return total * step
+
+
+def _sr_rule(x, k, df, kind):
+    """"cdf": (lower tail, upper tail); "pdf": the density. The rule of the note above, kept for the point."""
     split = LEVEL["split"]
+    key = (kind, x, k, df, mp.prec, split)
+    if key in _SR:
+        return _SR[key]
+    with mp.workdps(mp.dps + 15):
+        def weight(u):
+            return df * (u - expm1(2 * u) / 2)
 
-    def inner(s):
-        w = s * x
+        ends = []
+        for sign in (-1, 1):
+            far, near = mpf(sign), mpf(0)
+            while weight(far) > -SR_DROP:
+                far *= 2
+            for _ in range(60):
+                mid = (near + far) / 2
+                if weight(mid) > -SR_DROP:
+                    near = mid
+                else:
+                    far = mid
+            ends.append(far)
+        lo, hi = ends
+        step = min(mpf(1) / 16, mpf(2) / 5 / sqrt(2 * df)) / split
+        count = int(mp.ceil((hi - lo) / step))
+        stride = 8 * split
+        values = {}
 
-        def hz(z):
-            if kind == "pdf":
-                return phi(z) * phi(w + z) * nmass(z, z + w) ** (k - 2)
-            if kind == "cdf":
-                return phi(z) * nmass(z, z + w) ** (k - 1)
-            upper = Phi(-z)
-            return phi(z) * upper ** (k - 1) * om(-(k - 1) * log1p(-Phi(-z - w) / upper))
+        def at(j):
+            if j not in values:
+                u = lo + j * step
+                inner = _sr_inner(x * exp(u), k, kind)
+                size = exp(weight(u))
+                if kind == "cdf":
+                    values[j] = (size * k * inner, size * max(1 - k * inner, mpf(0)))
+                else:
+                    values[j] = (size * exp(u) * inner,)
+            return values[j]
 
-        hints = [-w / 2 + j for j in (-12, -6, -3, -1, 0, 1, 3, 6, 12)] + [-w, 0]
-        return auto_quad(hz, -mp.inf, mp.inf, hints=hints, split=split, scan=False)
+        coarse = list(range(0, count + 1, stride))
+        parts = 2 if kind == "cdf" else 1
+        first, last = count, 0
+        for part in range(parts):
+            top = max(at(j)[part] for j in coarse)
+            if not top > 0:
+                continue
+            alive = [j for j in coarse if at(j)[part] >= top * exp(-SR_KEEP)]
+            first, last = min(first, alive[0] - stride), max(last, alive[-1] + stride)
+        first, last = max(first, 0), min(last, count)
+        sums = [mp.fsum(at(j)[part] for j in range(first, last + 1)) for part in range(parts)]
+        lead = exp(log(2) + df / 2 * log(df / 2) - loggamma(df / 2) - df / 2) * step
+        if kind == "cdf":
+            out = (+(lead * sums[0]), +(lead * sums[1]))
+        else:
+            out = +(lead * k * (k - 1) * sums[0])
+    if len(_SR) > 64:
+        _SR.clear()
+    _SR[key] = out
+    return out
 
-    def hs(s):
-        weight = exp((df - 1) * log(s) - df * s * s / 2)
-        return weight * ((k - 1) * s * inner(s) if kind == "pdf" else inner(s))
 
-    hints = [1 + j / sqrt(df) for j in (-8, -4, -2, -1, 0, 1, 2, 4, 8) if 1 + j / sqrt(df) > 0]
-    return lead * auto_quad(hs, 0, mp.inf, hints=hints + [mpf(1) / 4, 4], split=split, scan=False)
+def _sr_upper(x, k, df):
+    value = _sr_rule(x, k, df, "cdf")[1]
+    if not value > mpf(10) ** -18:
+        raise NotReached("the studentized range's upper tail below 1e-18 is not formed by this rule (its inner factor "
+                         "is 1 less the range's law)")
+    return value
 
 
-_SR_SLOW = ("each tail is a double integral of some 1e7 normal tails in 80 digits; a quantile needs thirty of them "
-            "and a moment a third integral over them")
+_SR_SLOW = ("each tail is a double sum of some 1e5 normal tails, seconds a value; a quantile's root needs forty of "
+            "them and a moment a third integral over them")
 law("studentized_range", doc="f(x; k, nu) = k (k-1) nu^(nu/2) / (Gamma(nu/2) 2^(nu/2-1)) int_0^inf int s^nu "
     "exp(-nu s^2/2) phi(z) phi(sx+z) [Phi(sx+z) - Phi(z)]^(k-2) dz ds", direct=True,
-    pdf=lambda x, k, df: _sr(x, k, df, "pdf"), cdf=lambda x, k, df: _sr(x, k, df, "cdf"),
-    sf=lambda x, k, df: _sr(x, k, df, "sf"), slow={"q": _SR_SLOW, "moments": _SR_SLOW})
+    pdf=lambda x, k, df: _sr_rule(x, k, df, "pdf"), cdf=lambda x, k, df: _sr_rule(x, k, df, "cdf")[0],
+    sf=lambda x, k, df: _sr_upper(x, k, df), slow={"q": _SR_SLOW, "moments": _SR_SLOW},
+    note="both integrals by the trapezoid rule on windows known beforehand (the note above the form: the bound "
+    "1e-30, the upper tail not answered below 1e-18)")
 
 
 # ---- closed raw moments E X^n, n = 1 .. 4, of the standardized law (each is held against an integral before use) ----
@@ -1490,6 +1756,10 @@ class Frozen:
             return mpf(0)
         if q <= 0 or q >= 1:
             return (self.lo if (q <= 0) != upper else self.hi)
+        if self.law.q_own is not None:
+            own = self.law.q_own(q, upper, **self.shapes)
+            if own is not None:
+                return own
         small = 2 * q <= 1
         which = "cdf" if small != upper else "sf"
         level = log(q) if small else log1p(-q)
@@ -1505,7 +1775,10 @@ class Frozen:
                 return +piece.at(solve_up(g, tol_digits=8))[0]
         u = solve_up(g, tol_digits=26)
         nudge = mpf(10) ** -18 * max(abs(u), mpf(10) ** -30)
-        if abs(u) < mpf(2) ** 69 and not (g(u - nudge) <= 0 <= g(u + nudge)):
+        # A root past the bracket's reach of 2^26 is answered by that far point, which is no root and is not put
+        # back: its image is the support's end to every binary64 digit (pearson3 at a skew of 1000: the quantile
+        # of 1e-300 is 1e-75000000 above the end; the test was |u| < 2^69 and failed it: lane w832c).
+        if abs(u) < mpf(2) ** 26 and not (g(u - nudge) <= 0 <= g(u + nudge)):
             raise NotReached("the quantile of %s did not verify when put back into its tail" % mp.nstr(q, 12))
         return piece.at(u)[0]
 
@@ -1601,6 +1874,19 @@ class Frozen:
     def moments(self, want):
         """{mean, var, sk: [skewness, excess kurtosis], entropy} of `want`, each an mp number or the request file's
         word for a moment that does not exist; "_scale": the width a value beside 0 is held against."""
+        closed = self.law.stats(**self.shapes) if self.law.stats is not None else None
+        if closed is not None:  # the law states its four: no raw moments to difference, no integral
+            mean, var, skew, kurt = closed
+            out = {"_scale": sqrt(var)}
+            if "mean" in want:
+                out["mean"] = mean
+            if "var" in want:
+                out["var"] = var
+            if "sk" in want:
+                out["sk"] = [skew, kurt]
+            if "entropy" in want:
+                out["entropy"] = self._entropy_integral()
+            return out
         down, up = (mpf(b) for b in self.law.tails(**self.shapes))
         gone = lambda n: (n >= down, n >= up)  # noqa: E731
         out = {}
