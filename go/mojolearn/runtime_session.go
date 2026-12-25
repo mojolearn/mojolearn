@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 
-// THE LIBRARY'S FUNCTIONS IN A SESSION (hand-written, generic; lane w885): every function of the package, called with a
+// THE LIBRARY IN A SESSION (hand-written, generic; lanes w885, w897): every function of the package, called with a
 // tensor of a Session in an array's place, runs in that session and answers its tensors. The function's own wrapper is
-// the call; the core binds the arguments (autograd/function_bind.mojo).
+// the call; an estimator made there (PCAIn(s, PCAParams{})) answers tensors the same way. The core binds the arguments
+// (autograd/function_bind.mojo).
 
 package mojolearn
 
@@ -18,8 +19,9 @@ type sessionOf struct {
 }
 
 // SessionTensor is a tensor of a Session where a function of the package takes an Array: spec, err :=
-// FftRfft(s.TensorOf(x), nil). A function given one runs in its session, and every array it answers is one, to give to
-// the next function; ID is what the session's own methods take. An estimator, which reads arrays, refuses it.
+// FftRfft(s.TensorOf(x), nil). A function given one runs in its session (an array beside it is read there too), and every
+// array it answers is one, to give to the next function or to an estimator of the session; ID is what the session's own
+// methods take. An estimator that is not of the session reads arrays, and refuses it.
 type SessionTensor struct {
 	of *sessionOf
 	// ID is the tensor's id in its session.
@@ -83,73 +85,33 @@ func (o Output) SparseTensor() Array {
 	return SparseTensor(data, indices, indptr, shape.Value(), "csr")
 }
 
-// numbersValue is a small array of numbers as a nested value, a list per axis (false: not an array of numbers).
-func numbersValue(a Array) (Value, bool) {
-	var items []Value
-	if v, ok := wideInts(a); ok {
-		for _, x := range v { // small-loop(the numbers of one argument given as they are)
-			items = append(items, Int(x))
-		}
-	} else if v, ok := wideFloats(a); ok {
-		for _, x := range v { // small-loop(as above)
-			items = append(items, Float(x))
-		}
-	} else {
-		return Value{}, false
-	}
-	shape := a.Shape()
-	if v, err := a.view(); err == nil && v.vector {
-		shape = shape[:1] // (a Vector states one column, and is of rank 1)
-	}
-	for k := len(shape) - 1; k > 0; k-- { // small-loop(the axes)
-		if shape[k] == 0 {
-			break
-		}
-		var rows []Value
-		for at := 0; at+shape[k] <= len(items); at += shape[k] { // small-loop(the rows of one axis)
-			rows = append(rows, ValueList(items[at:at+shape[k]]...))
-		}
-		items = rows
-	}
-	return ValueList(items...), true
-}
-
-// sessionValue is an argument of a function's call in the session `of`.
-func sessionValue(f *function, a fnArray) (Value, error) {
-	switch v := a.array.(type) {
+// sessionArray is an array argument of a call in a session: a tensor of it, a sparse matrix of its tensors, or an array of
+// the caller's (an object that is the array it holds among them), one entry of the call's array block.
+func sessionArray(a Array, block *[]Array) Value {
+	switch v := a.(type) {
 	case SessionTensor:
-		return v.Value(), nil
+		return v.Value()
 	case sessionSparse:
-		return v.value, nil
+		return v.value
 	}
-	given := a.array
-	if object, ok := given.(interface{ heldArray() Array }); ok { // an object that is the array it holds (BFGS)
-		given = object.heldArray()
-	}
-	if v, ok := numbersValue(given); ok {
-		return v, nil
-	}
-	return Value{}, newError("TypeError", "mojolearn: "+f.path+": "+a.name+
-		" is no array of numbers: in a session give a tensor (Session.TensorOf)")
+	*block = append(*block, a)
+	return arrayItem(len(*block) - 1)
 }
 
 // callIn is the call of f in a session: every argument by its name, a list's items under one.
 func (f *function) callIn(of *sessionOf, arrays []fnArray, opts []Option) (Outputs, error) {
 	var keys []string
 	var values []Value
+	var block []Array
 	items := map[string][]Value{}
 	for _, a := range arrays { // small-loop(the function's arrays)
 		if a.array == nil {
 			continue
 		}
-		v, err := sessionValue(f, a)
-		if err != nil {
-			return nil, err
-		}
 		if items[a.name] == nil {
 			keys = append(keys, a.name)
 		}
-		items[a.name] = append(items[a.name], v)
+		items[a.name] = append(items[a.name], sessionArray(a.array, &block))
 	}
 	for _, k := range keys { // small-loop(as above)
 		if len(items[k]) == 1 {
@@ -165,41 +127,195 @@ func (f *function) callIn(of *sessionOf, arrays []fnArray, opts []Option) (Outpu
 		if o.dstOf != "" {
 			return nil, newError("TypeError", "mojolearn: "+f.path+": a function in a session answers new tensors: leave Dst out")
 		}
-		keys, values = append(keys, o.key), append(values, o.value)
+		keys, values = append(keys, o.key), append(values, sessionValue(o.value, &block))
 	}
-	r, err := of.model.callAdmit(of.method, nil, nil, of.outs, []CallOption{Keyword("function", Str(f.path)),
-		Keyword("arguments", ValueDict(keys, values))})
+	out, _, err := of.call(f.path, nil, keys, values, block)
+	return out, err
+}
+
+// call is THE ONE CALL a session makes of what path names: its arguments by position and by name, the arrays among them in
+// block. The answer's tensors, and the one that is from here on the estimator the call was made on (nil: none).
+func (of *sessionOf) call(path string, positional []Value, keys []string, values []Value, block []Array) (Outputs, *SessionTensor, error) {
+	given := []CallOption{Keyword("function", Str(path))}
+	if len(positional) > 0 {
+		given = append(given, Keyword("positional", ValueList(positional...)))
+	}
+	if len(keys) > 0 {
+		given = append(given, Keyword("arguments", ValueDict(keys, values)))
+	}
+	r, err := of.model.callAdmit(of.method, block, nil, of.outs, given)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var ids []int64
-	var names Labels
+	var names, classes Labels
 	if got, ok := r.Outputs.Get("outputs"); ok {
 		ids, _ = int64Words(got.Array)
 	}
 	if got, ok := r.Outputs.Get("names"); ok {
 		names, _ = got.Array.(Labels)
 	}
+	if got, ok := r.Outputs.Get("classes"); ok {
+		classes, _ = got.Array.(Labels)
+	}
+	// (the method's last output is "state": the state's place among the tensors, from 1)
+	place := 0
+	if len(r.Words) > 0 {
+		place = int(r.Words[len(r.Words)-1])
+	}
+	var state *SessionTensor
 	var out Outputs
 	for k, name := range names { // small-loop(one answer's tensors)
 		if k >= len(ids) {
 			break
 		}
 		tensor := SessionTensor{of, ids[k]}
-		whole, part, nested := strings.Cut(name, ".")
-		if !nested {
-			out = append(out, Output{Name: name, Array: tensor})
+		if k == place-1 {
+			state = &tensor
 			continue
 		}
+		answer := Output{Name: name, Array: tensor}
+		if k < len(classes) && classes[k] != "" {
+			answer.Container = &SessionEstimator{of, classes[k], tensor}
+		}
+		whole, part, nested := strings.Cut(name, ".")
+		if !nested {
+			out = append(out, answer)
+			continue
+		}
+		answer.Name = part
 		if len(out) == 0 || out[len(out)-1].Name != whole {
 			out = append(out, Output{Name: whole})
 		}
 		last := &out[len(out)-1]
 		if strings.Trim(part, "0123456789") == "" { // (a list's items, "coeffs.0")
-			last.Items = append(last.Items, Output{Name: part, Array: tensor})
+			last.Items = append(last.Items, answer)
 		} else { // (a sparse matrix's parts, "lap.indptr": Output.SparseTensor)
-			last.Map = append(last.Map, Output{Name: part, Array: tensor})
+			last.Map = append(last.Map, answer)
 		}
 	}
-	return out, nil
+	return out, state, nil
+}
+
+// SessionEstimator is an estimator of a Session: pca, err := PCAIn(s, PCAParams{NComponents: Some(3)}); _, err =
+// pca.Fit(x); z, err := pca.Transform(x). Its methods take what the class's take, in the reference's order: a tensor of the
+// session (Session.TensorOf, or the array an earlier call answered), an Array, another of its estimators, a Value or a Go
+// value; what is given by name goes as Set(name, v). They answer tensors: each call is a node of the session. Its state is
+// a value of the session too, so a saved program carries it. The core binds the arguments, and refuses what the class does
+// not have in its own words.
+type SessionEstimator struct {
+	of *sessionOf
+	// Class is the class's name.
+	Class string
+	// Tensor is the tensor of the session that is the estimator now.
+	Tensor SessionTensor
+}
+
+// inSession is a Session as what is made in it needs it (its generated method).
+type inSession interface{ inSession() *sessionOf }
+
+// makeOf is a generated class's <Name>In: the class made in a session with the settings its New takes.
+func makeOf[S any](class string) func(s inSession, p S, more ...Option) (*SessionEstimator, error) {
+	return func(s inSession, p S, more ...Option) (*SessionEstimator, error) {
+		given, err := givenOptions(p, more)
+		if err != nil {
+			return nil, err
+		}
+		return makeIn(s.inSession(), class, given)
+	}
+}
+
+// makePlainOf is makeOf for a class of no parameter struct.
+func makePlainOf(class string) func(s inSession, more ...Option) (*SessionEstimator, error) {
+	return func(s inSession, more ...Option) (*SessionEstimator, error) {
+		given, err := paramOptions(nil, more)
+		if err != nil {
+			return nil, err
+		}
+		return makeIn(s.inSession(), class, given)
+	}
+}
+
+func makeIn(of *sessionOf, class string, given []Option) (*SessionEstimator, error) {
+	var grids []*gridEntry
+	keys, values, err := valueOptions(class, given, &grids)
+	if err != nil {
+		return nil, err
+	}
+	var block []Array
+	for k, v := range values { // small-loop(the settings given)
+		values[k] = sessionValue(v, &block)
+	}
+	out, _, err := of.call(class, nil, keys, values, block)
+	if err != nil {
+		return nil, err
+	}
+	return out.model(0)
+}
+
+// model is the estimator output k is.
+func (o Outputs) model(k int) (*SessionEstimator, error) {
+	if k < len(o) {
+		if e, ok := o[k].Container.(*SessionEstimator); ok {
+			return e, nil
+		}
+		for _, item := range append(append([]Output{}, o[k].Items...), o[k].Map...) { // small-loop(a list of estimators)
+			if e, ok := item.Container.(*SessionEstimator); ok {
+				return e, nil
+			}
+		}
+	}
+	return nil, newError("TypeError", "mojolearn: the call answered no estimator")
+}
+
+// Call is the call of the class's member name with args (SessionEstimator).
+func (e *SessionEstimator) Call(name string, args ...any) (Outputs, error) {
+	positional := []Value{e.Tensor.Value()}
+	var keys []string
+	var values []Value
+	var block []Array
+	for _, a := range args { // small-loop(the call's arguments)
+		if o, ok := a.(Option); ok {
+			given, err := paramOptions(nil, []Option{o})
+			if err != nil {
+				return nil, err
+			}
+			keys, values = append(keys, given[0].key), append(values, sessionValue(given[0].value, &block))
+			continue
+		}
+		var v Value
+		switch x := a.(type) {
+		case *SessionEstimator:
+			v = x.Tensor.Value()
+		case Array:
+			v = sessionArray(x, &block)
+		case Estimator:
+			v = Nested(x)
+		default:
+			given, err := paramOptions(nil, []Option{Set(name, a)})
+			if err != nil {
+				return nil, err
+			}
+			v = sessionValue(given[0].value, &block)
+		}
+		positional = append(positional, v)
+	}
+	out, state, err := e.of.call(e.Class+"."+name, positional, keys, values, block)
+	if err == nil && state != nil {
+		e.Tensor = *state
+	}
+	return out, err
+}
+
+// Attribute is a fitted attribute, by its name.
+func (e *SessionEstimator) Attribute(name string) (Outputs, error) { return e.Call(name) }
+
+// Model is a fitted attribute that is an estimator (search.Model("best_estimator_")), the first of one that is a list (the
+// others: Attribute's Items, each one's Container).
+func (e *SessionEstimator) Model(name string) (*SessionEstimator, error) {
+	out, err := e.Call(name)
+	if err != nil {
+		return nil, err
+	}
+	return out.model(0)
 }

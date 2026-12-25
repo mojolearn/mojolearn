@@ -642,6 +642,102 @@ func ArrayOf[T float32 | float64 | int8 | uint8 | int16 | uint16 | int32 | uint3
 	return v
 }
 
+// arrayItem is array k of a call's block among a nested value's items (a MOJOLEARN_TREE_ARRAY node).
+func arrayItem(k int) Value { return treeLeaf(C.MOJOLEARN_TREE_ARRAY, "", int64(k)) }
+
+// heldElements is an array a Value holds, given in an array block: its first element, extents and element type.
+type heldElements struct {
+	data    unsafe.Pointer
+	extents []int64
+	dtype   int64
+}
+
+func (h heldElements) DType() DType { return DType(h.dtype) }
+
+func (h heldElements) Shape() []int {
+	shape := make([]int, len(h.extents))
+	for k, n := range h.extents { // small-loop(the axes)
+		shape[k] = int(n)
+	}
+	return shape
+}
+
+func (h heldElements) view() (arrayView, error) {
+	v := arrayView{ptr: h.data, dtype: h.dtype, tensor: true, rows: 1, cols: 1, matrix: len(h.extents) == 2}
+	for k, n := range h.extents { // small-loop(the axes)
+		v.extents = append(v.extents, C.int64_t(n))
+		if k == 0 {
+			v.rows = n
+		} else {
+			v.cols *= n
+		}
+	}
+	return v, nil
+}
+
+// sessionValue is a value of a call in a session as a node of its arguments: an array it holds an entry of the call's
+// block, a list of texts, of tensors or of estimators the list it is; any other as it is.
+func sessionValue(v Value, block *[]Array) Value {
+	extents := func(cols int64) []int64 {
+		if cols > 0 {
+			return []int64{v.integer / cols, cols}
+		}
+		return []int64{v.integer}
+	}
+	held := func(data unsafe.Pointer, shape []int64, dtype int64) Value {
+		*block = append(*block, heldElements{data, shape, dtype})
+		return arrayItem(len(*block) - 1)
+	}
+	switch v.kind {
+	case C.MOJOLEARN_VALUE_ARRAY, valueUntypedNumbers:
+		return held(unsafe.Pointer(unsafe.SliceData(v.tuple)), extents(int64(v.number)), C.MOJOLEARN_DTYPE_F64)
+	case C.MOJOLEARN_VALUE_INTEGERS:
+		return held(unsafe.Pointer(unsafe.SliceData(v.ints)), extents(int64(v.number)), C.MOJOLEARN_DTYPE_I64)
+	case C.MOJOLEARN_VALUE_DATETIMES:
+		return held(unsafe.Pointer(unsafe.SliceData(v.ints)), extents(int64(v.number)), C.MOJOLEARN_DTYPE_DATETIME_NS)
+	case valueShapedIntsKind, valueF32Kind:
+		if v.shape != nil {
+			return held(v.shaped, v.shape, v.shapedDtype)
+		}
+		return held(unsafe.Pointer(unsafe.SliceData(v.f32)), extents(int64(v.number)), C.MOJOLEARN_DTYPE_F32)
+	case C.MOJOLEARN_VALUE_TEXT_COLUMN:
+		list := make([]Value, len(v.texts))
+		for k, s := range v.texts { // small-loop(one setting's texts)
+			list[k] = Str(s)
+		}
+		return ValueList(list...)
+	case C.MOJOLEARN_VALUE_TENSORS:
+		list := make([]Value, len(v.ints))
+		for k, id := range v.ints { // small-loop(the tensors)
+			list[k] = tensorValue(id)
+		}
+		return ValueList(list...)
+	case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
+		list := make([]Value, len(v.items))
+		for k, x := range v.items { // small-loop(the estimators)
+			switch {
+			case x.model != nil:
+				list[k] = Value{kind: C.MOJOLEARN_VALUE_ESTIMATOR, model: x.model}
+			case x.word == C.MOJOLEARN_HANDLE_DROP:
+				list[k] = Str("drop")
+			default:
+				list[k] = Str("passthrough")
+			}
+			if x.named {
+				list[k] = ValueTuple(Str(x.name), list[k])
+			}
+		}
+		return ValueList(list...)
+	case treeListKind, treeTupleKind, treeDictKind:
+		list := make([]Value, len(v.list))
+		for k, x := range v.list { // small-loop(one nested value's items)
+			list[k] = sessionValue(x, block)
+		}
+		v.list = list
+	}
+	return v
+}
+
 // shapedDescriptor is the mojolearn_strided of an ArrayOf value (dense, C order, its own element type).
 func (v Value) shapedDescriptor() *C.mojolearn_strided {
 	return describe(v.shaped, v.shapedDtype, 0, v.shape...)
