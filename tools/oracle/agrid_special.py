@@ -635,7 +635,10 @@ def _cubic_spline(arrays, settings):
         b[i] = 3 * (m[i - 1] / h[i - 1] + m[i] / h[i])
     for row, i in ((0, 0), (n - 1, n - 2)):
         if kind == "natural":  # the second derivative 0 at the end
-            A[row][i], A[row][i + 1], b[row] = (2, 1, 3 * m[i]) if row == 0 else (1, 2, 3 * m[i])
+            # the 2 and the 1 are Fractions: as Python ints the solve divided int by int and went to binary64 (the
+            # float that entered the row "natural, knots 1e-6 apart"; found at the refill after lane w871)
+            one, two = Fraction(1), Fraction(2)
+            A[row][i], A[row][i + 1], b[row] = (two, one, 3 * m[i]) if row == 0 else (one, two, 3 * m[i])
         elif kind == "clamped":
             A[row][row] = Fraction(1)
         elif kind == "not-a-knot":  # the third derivative of the end's two pieces the same
