@@ -16,8 +16,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Linear models take a sparse X where scikit-learn's do.** `LinearSVC`, `LinearSVR`, `LogisticRegression`,
   `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, the `SGD` estimators, the generalized linear models and the others
   listed in the guide's "Sparse input" fit and predict one; the `Lars` family, `BayesianRidge`, `ARDRegression`,
-  `TheilSenRegressor` and `OrthogonalMatchingPursuit` predict one. So do the functions `lasso_path`, `enet_path`,
-  `ridge_regression` and `svm.l1_min_c` take one. X is made dense once.
+  `TheilSenRegressor` and `OrthogonalMatchingPursuit` predict one. The functions `lasso_path`, `enet_path`,
+  `ridge_regression` and `svm.l1_min_c` take one too. X is made dense once.
 
 ### scikit-learn's helper functions
 
