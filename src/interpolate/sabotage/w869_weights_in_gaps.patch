@@ -1,0 +1,10 @@
+diff --git a/interpolate/rational_entry.mojo b/interpolate/rational_entry.mojo
+--- a/interpolate/rational_entry.mojo
++++ b/interpolate/rational_entry.mojo
+@@ -62,5 +62,5 @@
+     if not (least * back >= 2.2250738585072014e-308 and most * back <= 1.7976931348623157e308):
+         back = 1.0
+     for k in range(n):  # PACK: the weights in the points' own order
+-        dst[order[k]] = made[k] * back
++        dst[order[k]] = made[k]  # SABOTAGE (w869-weights-in-gaps): lengths in mean gaps
+     return fields^

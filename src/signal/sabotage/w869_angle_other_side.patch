@@ -1,0 +1,12 @@
+diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
+--- a/signal/lti_fn.mojo
++++ b/signal/lti_fn.mojo
+@@ -773,7 +773,7 @@
+             if not asked:
+                 t.c[0] = dw(1e-150)
+                 var above = samples_list[OP, 2, DEVICE](t, 1, work)
+-                side = UInt64(0x8000000000000000) if dv(above[1]) < 0.0 else UInt64(0)  # (the zero below 0, or 0)
++                side = UInt64(0x8000000000000000) if dv(above[1]) > 0.0 else UInt64(0)  # SABOTAGE (w869-angle-other-side)
+                 asked = True
+             h[2 * i + 1] = side
+
