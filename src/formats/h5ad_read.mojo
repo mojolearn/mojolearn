@@ -18,8 +18,10 @@ named below). An element's KEY is its path in the file ("X", "obs", "obs/cell_ty
   categorical       KEY.codes (a signed integer as stored: THE WIDTHS; -1 a missing value), KEY.categories (TEXT or
                     numbers), KEY.ordered (int64 scalar 0 / 1)
   nullable-integer, nullable-boolean, nullable-string-array   KEY (the values) and KEY.mask (uint8)
-  dataframe         KEY.index (the `_index` attribute's dataset: TEXT or numbers), KEY.columns (TEXT: the
-                    `column-order` attribute), then each column in that order as its own element KEY/<column>
+  dataframe         KEY.index (the `_index` attribute's dataset: TEXT or numbers; or, as anndata with pandas 3 writes
+                    a str index, the `values` of its nullable-string-array group, a missing name refused), KEY.columns
+                    (TEXT: the `column-order` attribute), then each column in that order as its own element
+                    KEY/<column>
   dict (and the file's root, "raw")   kind "dict", then each member in name order as its own element
   a compound dataset (AnnData before 0.7 wrote obs / var as one): kind "dataframe", KEY.index from its member
                     "index", KEY.columns its other members, each member as the element KEY/<member> (its codes as
@@ -253,6 +255,54 @@ def _dataset(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String,
     _values(out, f, d, o.type_index, name, rule)
 
 
+def _index(mut f: H5File, mut out: H5adRead, links: List[H5Link], key: String, index: String) raises:
+    """The frame `key`'s index, its member `index`, as the field KEY.index. A dataset is read as before (one test of the
+    object already parsed). Lane w855: anndata writes the index as its pandas array (_io/specs/methods.py
+    `_prepare_dataframe`, `write_nullable`), so with pandas 3, whose text index is a `str` array, `_index` is a
+    nullable-string-array GROUP of `values` and `mask`; it was refused as "not a dataset". Once per frame."""
+    var path = _child(key, index)
+    var o = h5_object(f, _member(links, index, path))
+    if o.is_dataset():
+        var d = h5_read_data(f, o, path)
+        _values(out, f, d, o.type_index, key + ".index", _AS_STORED)
+        return
+    var attrs = h5_attributes(f, o)
+    var enc = _attr_text(f, attrs, "encoding-type")
+    if enc != "nullable-string-array" and enc != "nullable-integer" and enc != "nullable-boolean":
+        raise _refuse(f, path, enc)
+    var parts = h5_links(f, o)
+    var mask_path = _child(path, "mask")
+    var mask = h5_object(f, _member(parts, "mask", mask_path))
+    var marked = h5_read_data(f, mask, mask_path)
+    _none_missing(f, h5_f64_values(f, marked, mask.type_index), path)
+    _dataset(f, out, parts, path, "values", key + ".index", _AS_STORED)
+
+
+def _none_missing(f: H5File, missing: List[Float64], path: String) raises:
+    """Refuse a frame's index whose mask marks a value missing: the container's index holds a name for every row, and the
+    file's placeholder ("" or 0) would pass as one. One parallel pass, only for an index stored with a mask."""
+    var n = len(missing)
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var marks = List[UInt8](length=max(tasks, 1), fill=UInt8(0))
+
+    def task(worker: Int) {mut marks, imm missing, imm chunk, imm n}:
+        var found = False
+        for i in range(worker * chunk, min((worker + 1) * chunk, n)):  # this worker's rows
+            if missing[i] != 0.0:
+                found = True
+        if found:
+            marks[worker] = UInt8(1)
+
+    host_parallelize(task, tasks)
+    for k in range(tasks):  # small-loop(the workers' marks)
+        if marks[k] != 0:
+            raise Error("ValueError: " + f.path + ": the index '" + path + "' has a missing value; a frame's index "
+                + "holds a value for every row")
+
+
 def h5ad_element(mut f: H5File, mut out: H5adRead, key: String) raises:
     """The element at `key` with everything under it (module note, THE ELEMENTS): its path resolved once."""
     var addr = h5_path(f, key)
@@ -332,7 +382,7 @@ def _element_at(mut f: H5File, mut out: H5adRead, key: String, addr: Int) raises
         if index.byte_length() == 0:
             raise Error("KeyError: \"Unable to synchronously open attribute (can't locate attribute: '_index')\" ("
                 + f.path + ", dataframe '" + key + "')")
-        _dataset(f, out, links, key, index, key + ".index", _AS_STORED)
+        _index(f, out, links, key, index)
         var columns = _attr_texts(f, attrs, "column-order")
         var bytes = List[UInt8]()
         for c in range(len(columns)):  # small-loop(the frame's column names)
