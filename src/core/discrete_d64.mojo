@@ -48,7 +48,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
 from core.contin_d64 import _ncx2_logpdf, _ncx2_tail  # skellam's law is the noncentral chi-squared one's
-from core.special_d64 import sd_expm1, sd_gammaln, sd_log1p, sd_zeta, sd_zeta_riemann
+from core.special_d64 import sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_zeta, sd_zeta_riemann
 from core.special_dist_d64 import gl16_node
 from core.special_elem_d64 import sx_expn
 from core.tails_d64 import (
@@ -292,10 +292,10 @@ def disc_logpmf[DIST: Int](k: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var head = dsub(d_beta_log_front(s2, s3, x, y), d_beta_log_front(up, down, x, y))
         return dadd(head, dsub(dsub(d_beta_log_front(s1, dadd(k, D64_ONE), x, y), dlog(y)), dlog(dadd(s1, k))))
     elif DIST == DISC_BOLTZMANN:
-        var fact = dsub(dlog(dneg(sd_expm1(dneg(s1)))), dlog(dneg(sd_expm1(dneg(dmul(s1, s2))))))
+        var fact = dsub(sd_log1mexp(s1), sd_log1mexp(dmul(s1, s2)))
         return dsub(fact, dmul(s1, k))
     elif DIST == DISC_PLANCK:
-        return dsub(dlog(dneg(sd_expm1(dneg(s1)))), dmul(s1, k))
+        return dsub(sd_log1mexp(s1), dmul(s1, k))
     elif DIST == DISC_DLAPLACE:
         # tanh(a / 2) = (1 - e^-a) / (1 + e^-a)
         var e = dneg(sd_expm1(dneg(s1)))

@@ -7,8 +7,8 @@ the host and device='gpu' was refused by name (lane stats-kit-2's core/padjust64
 core/multitest64.mojo).
 
 Every value is a float64 WORD (core/d64_words.mojo: the native double on the host, soft binary64 in a kernel, the
-same IEEE word for add, sub, mul, div; `dlog1p` / `dexpm1` below and core/d64_math.mojo `dpow` are core/tails64.mojo's
-`log1p64` / `expm1_64` and checks/numerics.mojo's `identical_pow64` statement for statement). The expressions are
+same IEEE word for add, sub, mul, div; log1p and expm1 are the one float64 bodies of core/special_d64.mojo and
+core/d64_math.mojo `dpow` is checks/numerics.mojo's `identical_pow64` statement for statement). The expressions are
 core/padjust64.mojo's `_form` / `_step` and core/multitest64.mojo's, operation for operation, so the host column
 keeps the words it made (core/padjust64.mojo and core/multitest64.mojo now call these bodies) and every device
 column equals them.
@@ -31,9 +31,10 @@ THE UNITS (each independent, so the host splits them across the cores and a kern
 No module state. Nothing here allocates, launches or reads Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dneg, dfrom_int, deq, dexp, dlog,
+    D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dlt, dle, dgt, dneg, dfrom_int,
 )
 from core.d64_math import dpow
+from core.special_d64 import sd_expm1, sd_log1p_core  # lane w886: the copies `dexpm1` and `dlog1p` are deleted
 
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 comptime PB = MutPointer[UInt8, MutAnyOrigin]
@@ -60,30 +61,6 @@ comptime PJ_CHUNK = 16384
 
 
 @always_inline
-def dlog1p(x: D64) -> D64:
-    """log(1 + x) for x > -1: core/tails64.mojo `log1p64` statement for statement (Goldberg: log(u) x / (u - 1),
-    u = 1 + x rounded, exact where u == 1; lane gpu-owed, 2026-12-02)."""
-    var u = dadd(D64_ONE, x)
-    if deq(u, D64_ONE):
-        return x
-    return dmul(dlog(u), ddiv(x, dsub(u, D64_ONE)))
-
-
-@always_inline
-def dexpm1(x: D64) -> D64:
-    """exp(x) - 1: core/tails64.mojo `expm1_64` statement for statement (Kahan: (u - 1) x / log(u), u = exp(x),
-    exact where u == 1; lane gpu-owed, 2026-12-02)."""
-    var u = dexp(x)
-    if deq(u, D64_ONE):
-        return x
-    var um = dsub(u, D64_ONE)
-    if deq(um, dneg(D64_ONE)):
-        return dneg(D64_ONE)
-    return dmul(um, ddiv(x, dlog(u)))
-
-
-
-@always_inline
 def pj_chunks(m: Int) -> Int:
     return max(1, (m + PJ_CHUNK - 1) // PJ_CHUNK)
 
@@ -91,7 +68,7 @@ def pj_chunks(m: Int) -> Int:
 @always_inline
 def pj_sidak(p: D64, k: Int) -> D64:
     """1 - (1 - p)^k as -expm1(k log1p(-p)) (statsmodels' spelling), exact near p = 0."""
-    return dneg(dexpm1(dmul(dfrom_int(k), dlog1p(dneg(p)))))
+    return dneg(sd_expm1(dmul(dfrom_int(k), sd_log1p_core(dneg(p)))))
 
 
 @always_inline

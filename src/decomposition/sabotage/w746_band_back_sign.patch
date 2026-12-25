@@ -1,8 +1,8 @@
 diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
 --- a/decomposition/structured_cells.mojo
 +++ b/decomposition/structured_cells.mojo
-@@ -834,3 +834,3 @@
+@@ -906,3 +906,3 @@
          var i = j - 1 - t
--        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own)))
+-        x.unsafe_store(i, trsm_term_d64(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own, x.unsafe_load(i)))
 +        x.unsafe_store(i, dadd(x.unsafe_load(i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own)))  # SABOTAGE w746-band-back-sign: the back substitution adds
-
+ 

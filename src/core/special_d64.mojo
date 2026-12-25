@@ -54,7 +54,7 @@ from std.memory import bitcast
 from checks.numerics import ftz
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
+    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
 from core.d64_math import D64_PI, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
@@ -987,6 +987,32 @@ def sd_expm1(x: D64) -> D64:
     if deq(um, dneg(D64_ONE)):
         return dneg(D64_ONE)
     return dmul(um, ddiv(x, dlog(u)))
+
+
+@always_inline
+def sd_log1mexp(t: D64) -> D64:
+    """log(1 - e^-t) for t >= 0: log(-expm1(-t)) up to log 2, log1p(-e^-t) above, so that neither end loses its digits; -inf at
+    0 and below, NaN for NaN. The one body (lane w886; it was core/contin_d64.mojo's, and eight callers wrote its first half
+    for every t, which is 0 where the value is -e^-t beyond t = 37)."""
+    if not dgt(t, D64_ZERO):
+        return D64_NAN if disnan(t) else D64_NEG_INF
+    if dle(t, _LOG2):
+        return dlog(dneg(sd_expm1(dneg(t))))
+    return sd_log1p(dneg(dexp(dneg(t))))
+
+
+@always_inline
+def sd_logaddexp(a: D64, b: D64) -> D64:
+    """log(e^a + e^b), the larger plus log1p(e^(smaller - larger)): -inf is the identity, +inf wins, NaN for a NaN. The float64
+    form of core/lse_line.mojo's `lse_pair` with its edges; the one body (lane w886; three stood in the distributions and the
+    quadrature of logarithms)."""
+    if disnan(a) or disnan(b):
+        return D64_NAN
+    var high = dmax(a, b)
+    var low = dmin(a, b)
+    if low == D64_NEG_INF or high == D64_INF:
+        return high
+    return dadd(high, sd_log1p(dexp(dsub(low, high))))
 
 
 @always_inline

@@ -21,7 +21,7 @@ where both do; a skewness or kurtosis whose own moment is not finite is NaN.
 No state, no allocation, no launch.
 """
 from std.memory import bitcast
-from core.contin_d64 import CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_VONMISES, _log1mexp
+from core.contin_d64 import CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_VONMISES
 from core.contin_laws import (
     LAW_ALPHA, LAW_ANGLIT, LAW_ARCSINE, LAW_BETAPRIME, LAW_BRADFORD, LAW_BURR, LAW_BURR12, LAW_COSINE, LAW_CRYSTALBALL,
     LAW_DGAMMA, LAW_DWEIBULL, LAW_ERLANG, LAW_EXPONNORM, LAW_FATIGUELIFE, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENGAMMA,
@@ -52,7 +52,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
 from core.special_d64 import (
-    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_ndtr, sd_softplus,
+    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_ndtr, sd_softplus,
 )
 from core.tails_d64 import _q, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
 
@@ -1371,7 +1371,7 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
         return dadd(ddiv(dmul(D64_HALF, dsub(D64_ONE, gap)), wide), dlog(dmul(D64_HALF, wide)))
     elif DIST == LAW_TRUNCEXPON:
         # the mean 1 - b / (e^b - 1), and log(1 - e^-b)
-        return dadd(dsub(D64_ONE, ddiv(s1, sd_expm1(s1))), _log1mexp(s1))
+        return dadd(dsub(D64_ONE, ddiv(s1, sd_expm1(s1))), sd_log1mexp(s1))
     elif DIST == LAW_TRUNCPARETO:
         # (b + 1) times the mean of log x, (1 - T / (e^T - 1)) / b, T = b log c
         var whole = dmul(s1, dlog(s2))

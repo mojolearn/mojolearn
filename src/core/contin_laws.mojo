@@ -37,7 +37,7 @@ from std.memory import bitcast
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
-    _is_narrow, _log1mexp, _log1p_square, _log_add, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
+    _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
     cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
@@ -55,7 +55,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dmax, dmin, dfma,
 )
 from core.special_bessel_d64 import sx_iv
-from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
+from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1mexp, sd_log1p, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtri, sd_softplus
 from core.special_dist_d64 import gl16_node, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
@@ -189,7 +189,7 @@ comptime _STEPS = 200
 @always_inline
 def _log_expm1(t: D64) -> D64:
     """log(e^t - 1) for t > 0, without overflow."""
-    return dadd(t, _log1mexp(t))
+    return dadd(t, sd_log1mexp(t))
 
 
 @always_inline
@@ -573,7 +573,7 @@ def _law_hazard_inverse[DIST: Int](w: D64, e: D64, s1: D64, s2: D64, s3: D64) ->
     else:
         var lt = w
         if dgt(s1, D64_ZERO):
-            lt = dsub(_log1mexp(dmul(s1, e)), dlog(s1))
+            lt = dsub(sd_log1mexp(dmul(s1, e)), dlog(s1))
         elif dlt(s1, D64_ZERO):
             var g = dneg(s1)
             lt = dsub(_log_expm1(dmul(g, e)), dlog(g))
@@ -600,14 +600,14 @@ def _power_gap(c: D64, low: D64, high: D64) -> D64:
 def _power_gap_log(c: D64, low: D64, high: D64) -> D64:
     """log(high^c - low^c)."""
     var top = dmul(c, dlog(high))
-    return top if deq(low, D64_ZERO) else dadd(top, _log1mexp(dmul(c, _log_ratio(high, low))))
+    return top if deq(low, D64_ZERO) else dadd(top, sd_log1mexp(dmul(c, _log_ratio(high, low))))
 
 
 @always_inline
 def _gap_log_mass(gap: D64, c: D64, low: D64, high: D64) -> D64:
     """log(1 - e^-gap), gap = `_power_gap`(c, low, high), also where the gap has left the float64 range (lane w831: a
     truncweibull_min whose whole hazard is below it answered NaN)."""
-    return _log1mexp(gap) if dgt(gap, _E_300) else _power_gap_log(c, low, high)
+    return sd_log1mexp(gap) if dgt(gap, _E_300) else _power_gap_log(c, low, high)
 
 
 @always_inline
@@ -628,10 +628,10 @@ def _cut_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
     comptime if DIST == LAW_TRUNCPARETO:
         var turned = dlt(s1, D64_ZERO)
         var v = _cut_parts[DIST](ddiv(s2, x) if turned else x, dabs(s1), s2, s3)
-        var whole = _log1mexp(v[2])
+        var whole = sd_log1mexp(v[2])
         if turned != UPPER:
-            return dsub(dsub(_log1mexp(v[1]), v[0]), whole)
-        return dsub(_log1mexp(v[0]), whole)
+            return dsub(dsub(sd_log1mexp(v[1]), v[0]), whole)
+        return dsub(sd_log1mexp(v[0]), whole)
     elif DIST == LAW_TRUNCWEIBULL_MIN:
         var v = _cut_parts[DIST](x, s1, s2, s3)
         var whole = _gap_log_mass(v[2], s1, s2, s3)
@@ -641,11 +641,11 @@ def _cut_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
             return dsub(_gap_log_mass(v[0], s1, s2, x), whole)
     else:
         var v = _cut_parts[DIST](x, s1, s2, s3)
-        var whole = _log1mexp(v[2])
+        var whole = sd_log1mexp(v[2])
         comptime if UPPER:
-            return dsub(dsub(_log1mexp(v[1]), v[0]), whole)
+            return dsub(dsub(sd_log1mexp(v[1]), v[0]), whole)
         else:
-            return dsub(_log1mexp(v[0]), whole)
+            return dsub(sd_log1mexp(v[0]), whole)
 
 
 @always_inline
@@ -885,7 +885,7 @@ def _odds_tail[DIST: Int, UPPER: Bool, LOG: Bool](x: D64, s1: D64, s2: D64) -> D
             var level = d_beta_low_log(s1, s2, l) if below else d_beta_low_log(s2, s1, dneg(l))
             if below != UPPER:
                 return level if LOG else dexp(level)
-            return _log1mexp(dneg(level)) if LOG else dneg(sd_expm1(level))
+            return sd_log1mexp(dneg(level)) if LOG else dneg(sd_expm1(level))
         r = dexp(l)
     var v = ddiv(D64_ONE, dadd(D64_ONE, r))
     var u = ddiv(r, dadd(D64_ONE, r))
@@ -1046,7 +1046,7 @@ def _exponnorm_log_lower(x: D64, h: D64) -> D64:
         var part = _exponnorm_part(x, h)
         if dlt(x, D64_ZERO):
             var head = d_log_ndtr(x)
-            return dadd(head, _log1mexp(dsub(head, part)))
+            return dadd(head, sd_log1mexp(dsub(head, part)))
         return dlog(dmax(D64_ZERO, dsub(sd_ndtr(x), dexp(part))))
     if dgt(x, dmul(D64_HALF, h)):
         var below = dsub(x, h)
@@ -1230,7 +1230,7 @@ def _tukey_log_sparsity(l: D64, lam: D64) -> D64:
     """log(p^(lam - 1) + (1 - p)^(lam - 1)) at p = e^l <= 1/2, the logarithm of the quantile's slope: from l, so a p below
     the float64 range keeps it."""
     var r = dsub(lam, D64_ONE)
-    return _log_add(dmul(r, l), dmul(r, sd_log1p(dneg(dexp(l)))))
+    return sd_logaddexp(dmul(r, l), dmul(r, sd_log1p(dneg(dexp(l)))))
 
 
 @always_inline
@@ -1506,7 +1506,7 @@ def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64
             # lower tail holds 1e-16 of it. One compare per value
             if dlt(x, dmul(s1, _GAUSS_NEAR)):
                 var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
-                return _log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
+                return sd_log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
             var z = gauss_mirror(s4)
             return dsub(gauss_log_lower(dsub(D64_ONE, x), s2, s1, s3, z), gauss_log_lower(D64_ONE, s2, s1, s3, z))
         else:
@@ -1587,7 +1587,7 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
             comptime if UPPER == (SIDE == 1):
                 r = dneg(e)
             else:
-                r = _log1mexp(e) if dgt(e, _E_300) else _law_hazard_log_of[DIST](x, e, s1, s2)
+                r = sd_log1mexp(e) if dgt(e, _E_300) else _law_hazard_log_of[DIST](x, e, s1, s2)
         elif _is_gamma_map(DIST):
             r = _gamma_log_tail[DIST, UPPER](x, s1, s2)
         elif DIST == LAW_BETAPRIME or DIST == LAW_JF_SKEW_T:
@@ -1644,9 +1644,9 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
 def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The logarithm of a tail `own` that has left the float64 range (below 1e-300: lane w831), from the law's own logarithm there."""
     comptime if DIST == LAW_FOLDNORM and UPPER:
-        return _log_add(d_log_ndtr(dsub(s1, x)), d_log_ndtr(dneg(dadd(x, s1))))
+        return sd_logaddexp(d_log_ndtr(dsub(s1, x)), d_log_ndtr(dneg(dadd(x, s1))))
     elif DIST == LAW_EXPONNORM and UPPER:
-        return _log_add(d_log_ndtr(dneg(x)), _exponnorm_part(x, ddiv(D64_ONE, s1)))
+        return sd_logaddexp(d_log_ndtr(dneg(x)), _exponnorm_part(x, ddiv(D64_ONE, s1)))
     elif DIST == LAW_HYPSECANT:
         return dsub(dsub(_LN2, _LOG_PI), dabs(x))
     elif DIST == LAW_LAPLACE_ASYMMETRIC:
@@ -1750,11 +1750,11 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_TRAPEZOID:
         return dlog(_trapezoid_height(s1, s2))
     elif DIST == LAW_TRUNCEXPON:
-        return dneg(_log1mexp(s1))
+        return dneg(sd_log1mexp(s1))
     elif DIST == LAW_TRUNCPARETO:
         var b = dabs(s1)
         var whole = dmul(b, dlog(s2))
-        var r = dsub(dlog(b), _log1mexp(whole))
+        var r = dsub(dlog(b), sd_log1mexp(whole))
         return dsub(r, whole) if dlt(s1, D64_ZERO) else r
     elif DIST == LAW_TRUNCWEIBULL_MIN:
         return dsub(dlog(s1), _gap_log_mass(_power_gap(s1, s2, s3), s1, s2, s3))
@@ -2029,7 +2029,7 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         var z = ddiv(dmul(D64_TWO, _sinh(dmul(D64_HALF, lx))), s1)
         return dsub(dadd(dadd(shape, d_norm_logpdf(z)), sd_log1p(x)), dmul(_THREE_HALVES, lx))
     elif DIST == LAW_FOLDCAUCHY:
-        return dsub(_log_add(dneg(_log1p_square(dsub(x, s1))), dneg(_log1p_square(dadd(x, s1)))), _LOG_PI)
+        return dsub(sd_logaddexp(dneg(_log1p_square(dsub(x, s1))), dneg(_log1p_square(dadd(x, s1)))), _LOG_PI)
     elif DIST == LAW_FOLDNORM:
         return dadd(d_norm_logpdf(dsub(x, s1)), sd_log1p(dexp(dneg(dmul(D64_TWO, dmul(s1, x))))))
     elif DIST == LAW_GENEXPON:

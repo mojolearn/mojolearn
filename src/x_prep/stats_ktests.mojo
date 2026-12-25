@@ -60,7 +60,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
-from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
+from core.special_d64 import sd_log1mexp, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
 from core.contin_laws import law_log_shape, law_logpdf_at
 from core.special_tails_eval import (
@@ -1357,7 +1357,7 @@ def _ad_log_tail[FAMILY: Int, LOWER: Bool](w: D64) -> D64:
         if not dgt(w, D64_ZERO):
             return D64_NEG_INF if LOWER else D64_ZERO
         comptime if LOWER:
-            return dlog(dneg(sd_expm1(dneg(w))))
+            return sd_log1mexp(w)
         else:
             return dneg(w)
     else:
@@ -1366,7 +1366,7 @@ def _ad_log_tail[FAMILY: Int, LOWER: Bool](w: D64) -> D64:
         comptime if LOWER:
             return dneg(e)
         else:
-            return dlog(dneg(sd_expm1(dneg(e))))
+            return sd_log1mexp(e)
 
 
 @always_inline

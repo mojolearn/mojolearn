@@ -7,4 +7,4 @@ diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 -            if dlt(x, dmul(s1, _GAUSS_NEAR)):
 +            if dlt(x, D64_ZERO):  # SABOTAGE w866-gauss-near: the mirror's 1 - x beside 0 too, both columns
                  var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
-                 return _log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
+                 return sd_log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))

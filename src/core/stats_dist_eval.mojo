@@ -58,7 +58,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dlt, dmax, dmin, disnan, dfrom_int, dto_int,
 )
-from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
+from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p
 from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
     TailsP, _operand, put_word, _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf, disc_row,
@@ -346,7 +346,7 @@ def _f_partial_low(za: D64, zb: D64, dfn: D64, dfd: D64) -> D64:
             var w = dadd(wa, dmul(width, near if side == 0 else far))
             if not dgt(w, D64_ZERO):
                 continue  # an empty range at 0: the integrand is 0 there
-            var log_f = dsub(dmul(p, dlog(dneg(sd_expm1(dneg(w))))), dadd(dmul(slope, w), log_beta))
+            var log_f = dsub(dmul(p, sd_log1mexp(w)), dadd(dmul(slope, w), log_beta))
             total = dadd(total, dmul(_exp_word(log_f), share))
     return dmul(dmul(dmul(total, _q(1, 16)), dmul(_PI, width)), ddiv(dfd, dfn))
 
