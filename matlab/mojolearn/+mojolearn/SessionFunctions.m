@@ -2,10 +2,11 @@
 %
 % SessionFunctions.m: the library's functions on a session's tensors, hand-written runtime part of the MATLAB adapter
 % (lane w885, 2026-12-25). It holds the session and the path so far, nothing else: the generated Session.m answers one
-% for each module and top-level function, a name read from it goes one step down, and a call is Model.m session_function.
+% for each module, top-level function and estimator, a name read from it goes one step down, and a call is Model.m
+% session_function.
 classdef SessionFunctions
     %SESSIONFUNCTIONS  The library's functions by their references' names: s.signal is SciPy's signal module.
-    %   spec = s.fft.rfft(x, 'n', 8);  [peaks, heights] = s.signal.find_peaks(power, 'height', 0.5);
+    %   spec = s.fft.rfft(x, 'n', 8);  [peaks, heights] = s.signal.find_peaks(power, 'height', 0.5);  pca = s.PCA();
     %   The arguments go as every function of the package takes them (the leading ones that are not text by position,
     %   then name-value pairs), with a tensor of the session wherever the reference takes an array.
 

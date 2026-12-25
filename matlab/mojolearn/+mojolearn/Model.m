@@ -290,21 +290,41 @@ classdef Model < handle
             % LIST FORM is the core's, read nested by call_method / call_named / fit_method)
         end
 
-        function varargout = session_function(obj, path, args)
-            % lane w885: a function of the library in an ops Session, by the path its reference gives it: what
-            % s.signal.find_peaks(x, 'height', 0.5) calls (SessionFunctions.m). args as every function of the package
-            % takes them: the leading arguments that are not text by position, then name-value pairs. The core binds
-            % them. Several outputs come back in the reference's order.
+        function varargout = session_function(obj, path, args, model)
+            % lanes w885, w897: a function or a class of the library in an ops Session, by the path its reference gives it
+            % (what s.signal.find_peaks(x, 'height', 0.5) and s.PCA('n_components', 3) call: SessionFunctions.m), or a
+            % member of the class of model, an estimator of the session (SessionEstimator.m). args as every function of the
+            % package takes them: the leading arguments that are not text by position, then name-value pairs; an array among
+            % them is an entry of the call's array block. The core binds them. Several outputs come back in the reference's
+            % order; a call that answers nothing but the estimator (fit) answers it.
             [args, names, values] = mojolearn.Model.split_args(args, [path '()']);
             named = struct();
             if ~isempty(names)
                 named = containers.Map(names, values, 'UniformValues', false);
             end
-            pos = struct('ml_tree', {mojolearn.Model.function_args(args)});
-            given = struct('ml_tree', {mojolearn.Model.function_args(named)});
-            [tensors, names, ~] = obj.apply_method('function', 'function', path, 'positional', pos, 'arguments', given);
-            names = cellstr(names);
-            whole = regexprep(names(:).', '\..*$', '');
+            if nargin > 3
+                args = [{model.session_tensor()}, args(:).'];
+            end
+            [args, block] = mojolearn.Model.function_args(args, {});
+            [named, block] = mojolearn.Model.function_args(named, block);
+            [tensors, names, ~, classes, state] = obj.apply_method('function', 'function', path, 'positional', ...
+                struct('ml_tree', {args}), 'arguments', struct('ml_tree', {named}), 'arrays', block);
+            names = reshape(cellstr(names), 1, []);
+            classes = reshape(cellstr(classes), 1, []);
+            if state > 0  % (the place of the tensor that is the estimator from here on, from 1)
+                model.session_tensor(tensors{state});
+                tensors(state) = [];
+                names(state) = [];
+                classes(state) = [];
+                if isempty(names)
+                    varargout = {model};
+                    return;
+                end
+            end
+            for k = find(~cellfun(@isempty, classes))  % small-loop(one answer's tensors)
+                tensors{k} = mojolearn.SessionEstimator(obj, classes{k}, tensors{k});
+            end
+            whole = regexprep(names, '\..*$', '');
             out = {};
             k = 1;
             while k <= numel(whole)  % driver-loop: over one answer's tensors (a handful), one output's parts together
@@ -1538,24 +1558,41 @@ classdef Model < handle
             % which the core decodes; deleted: the "\x1f"-joined tuple texts and `tuple_field`)
         end
 
-        function v = function_args(v)
-            % lane w885: a session function's arguments as the gateway's tree packer reads them: a tensor and a model
-            % (at any depth of cells, structs and maps) marked as what they are, every other value as it is.
+        function [v, block] = function_args(v, block)
+            % lane w885: a session call's arguments as the gateway's tree packer reads them: a tensor and a model (at any
+            % depth of cells, structs and maps) marked as what they are, an array (lane w897) by its place in block, the
+            % call's array block, where it goes as it is; every other value as it is.
             if isa(v, 'mojolearn.Tensor')
                 v = struct('ml_tensor', int64(v.Id));
+            elseif isa(v, 'mojolearn.SessionEstimator')
+                t = v.session_tensor();
+                v = struct('ml_tensor', int64(t.Id));
             elseif isa(v, 'mojolearn.Model')
                 v = struct('ml_estimator', v.live());
+            elseif ((isnumeric(v) || islogical(v)) && ~isempty(v) && (~isscalar(v) || issparse(v) || ~isreal(v))) ...
+                    || (isstruct(v) && isscalar(v) && isfield(v, 'mojolearn_shaped'))
+                block{end + 1} = v;
+                v = struct('ml_item', int64(numel(block) - 1));
             elseif iscell(v)
-                v = cellfun(@(e) mojolearn.Model.function_args(e), v, 'UniformOutput', false);
+                for k = 1:numel(v)  % small-loop(one list argument's items)
+                    [v{k}, block] = mojolearn.Model.function_args(v{k}, block);
+                end
             elseif isa(v, 'containers.Map')
                 ks = keys(v);
-                vs = cellfun(@(e) mojolearn.Model.function_args(e), values(v), 'UniformOutput', false);
+                vs = values(v);
+                for k = 1:numel(vs)  % small-loop(one mapping's members)
+                    [vs{k}, block] = mojolearn.Model.function_args(vs{k}, block);
+                end
                 v = containers.Map(ks, vs, 'UniformValues', false);
             elseif isstruct(v) && isscalar(v) && isfield(v, 'ml_given')
                 % an object that stands for the array it holds (BFGS: given_object), told from numbers by the core's mark
-                v = containers.Map({'@held'}, {v.ml_given}, 'UniformValues', false);
+                [held, block] = mojolearn.Model.function_args(v.ml_given, block);
+                v = containers.Map({'@held'}, {held}, 'UniformValues', false);
             elseif isstruct(v) && isscalar(v)
-                v = structfun(@(e) mojolearn.Model.function_args(e), v, 'UniformOutput', false);
+                fields = fieldnames(v);
+                for k = 1:numel(fields)  % small-loop(one mapping's members)
+                    [v.(fields{k}), block] = mojolearn.Model.function_args(v.(fields{k}), block);
+                end
             elseif mojolearn.Model.is_string(v) && isscalar(v)
                 v = char(v);
             end

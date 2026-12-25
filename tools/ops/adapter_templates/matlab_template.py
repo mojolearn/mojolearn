@@ -109,7 +109,7 @@ def _matlab_own_names(path=MATLAB_OWN_PATH):
 MATLAB_OWN = _matlab_own_names()
 #: the hand-written classes beside the generated ones in +mojolearn (one file per name): an estimator of one of these
 #: names FAILS generation (NameClash)
-RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows", "SessionFunctions"})
+RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows", "SessionFunctions", "SessionEstimator"})
 #: +mojolearn/Model.m, the hand-written runtime every generated class extends (read by `runtime_names`)
 MODEL_M = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ROOT, "+mojolearn", "Model.m")
 
@@ -728,17 +728,18 @@ def method_forms_doc(m):
     return extra
 
 
-def session_members(e, functions):
-    """lane w885: the library's functions as members of the class whose method calls them (Session): {"properties":
-    [(MATLAB name, path)], "shared": {a method's name: the module it is too}}, or None for any other class. The names are
-    the schema's (plan.session_names); a top-level function whose name the class or the runtime already has is not one
-    (Session's own cumsum is the operation)."""
+def session_members(e, functions, estimators=()):
+    """lane w885: the library's functions, and (lane w897) its estimators, as members of the class whose method calls them
+    (Session): {"properties": [(MATLAB name, path)], "shared": {a method's name: the module it is too}, "estimators": the
+    count of the last properties that are estimators}, or None for any other class. The names are the schema's
+    (plan.session_names, the offered classes); one whose name the class or the runtime already has is not one (Session's own
+    cumsum is the operation)."""
     if not any(m["calls_functions"] for m in e["methods"]):
         return None
     modules, top = plan.session_names(functions)
     taken = {mname for mname, _m in e["matlab_methods"]}
     own = taken | runtime_names() | RUNTIME_VERBS | {a["matlab_name"] for a in e["matlab_attributes"]}
-    out = {"properties": [], "shared": {}}
+    out = {"properties": [], "shared": {}, "estimators": 0}
     for path in sorted(modules) + top:
         mname = identifier(path, "module" if path in modules else "function")
         if mname in MATLAB_OWN:
@@ -747,12 +748,16 @@ def session_members(e, functions):
             out["shared"][mname] = path
         elif mname not in own:
             out["properties"].append((mname, path))
+    used = {mname for mname, _path in out["properties"]} | own | set(out["shared"])
+    made = [x["name"] for x in estimators if x is not e and x["name"] not in used and x["name"] not in MATLAB_OWN]
+    out["properties"] += [(name, name) for name in sorted(made)]
+    out["estimators"] = len(made)
     return out
 
 
-def estimator_file(e, functions=()):
+def estimator_file(e, functions=(), estimators=()):
     name = e["name"]
-    session = session_members(e, functions)
+    session = session_members(e, functions, estimators)
     if session:
         # (its method "function" is what every one of these members calls, Model.m session_function: no member itself)
         e = dict(e, matlab_methods=[(n, m) for n, m in e["matlab_methods"] if not m["calls_functions"]])
@@ -801,13 +806,15 @@ def estimator_file(e, functions=()):
     # modules a method of the class shares its name with (fft, interpolate) are that method called with no argument
     if session:
         lines.append("%   The library's functions, by their references' names, on the session's tensors (help "
-                     "mojolearn.SessionFunctions): " + ", ".join(m for m, _path in session["properties"])
+                     "mojolearn.SessionFunctions): " + ", ".join(
+                         m for m, _path in session["properties"][:len(session["properties"]) - session["estimators"]])
                      + ", " + ", ".join(sorted(session["shared"])))
+        lines.append("%   Its estimators, by their classes' names, made in the session (help mojolearn.SessionEstimator): "
+                     "pca = s.PCA('n_components', 3); pca.fit(x)")
     lines += ["%", "%" + HEAD[1:], ""]
     if session:
         lines.append("    properties (Dependent)")
-        lines += ["        %s  %% The functions of %s on the session's tensors." % (m, path)
-                  for m, path in session["properties"]]
+        lines += ["        %s  %% %s on the session's tensors." % (m, path) for m, path in session["properties"]]
         lines += ["    end", ""]
     if e["matlab_attributes"]:
         lines.append("    properties (Dependent)")
@@ -1627,7 +1634,7 @@ def identifiers(plans):
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
         cls = "class:" + e["name"]
-        session = session_members(e, functions)  # (lane w885)
+        session = session_members(e, functions, estimators)  # (lane w885)
         for mname, m in e["matlab_methods"]:
             if not m["calls_functions"]:
                 yield (cls, "method", m["name"], mname)
@@ -1750,6 +1757,7 @@ def forms_typed_file(plans, estimators, functions):
                    "x = s.tensor([1; 2]);" if any(a == "x" for a in args) else "",
                    "s.%s(%s);" % (c["path"], ", ".join(args)),
                    "typed_check(last_record(), %s);" % expect_m(c["session"]), "end", ""]
+    session_script_m(cases["session_calls"], expect_m, tests, bodies)
     for k, c in enumerate(cases["estimators"]):
         args = []
         for n, kind, v, _req in c["values"]:
@@ -1799,6 +1807,53 @@ def forms_typed_file(plans, estimators, functions):
             "            error('stub_forms:fail', '\"%s\" lacks \"%s\"', lines{at}, parts{p});", "        end", "    end",
             "end", "end", ""]
     return "\n".join(head + bodies)
+
+
+def session_script_m(script, expect_m, tests, bodies):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None:
+        return
+    ids, cls = script["ids"], script["class"]
+
+    def checked(expect, vectors=()):
+        return "typed_check(last_record(), %s);" % expect_m(expect, vectors)
+
+    def want(call, tensor):
+        return ["t = %s;" % call, "assert(isequal(int64(t.Id), int64(%d)), '%s');" % (tensor, call.replace("'", ""))]
+
+    def test(name, lines):
+        tests.append("@" + name)
+        bodies.extend(["function %s()" % name, "s = mojolearn.Session();", "x = s.tensor([1; 2]);"] + lines + ["end", ""])
+
+    given = []
+    for v in script["values"]:
+        given += [m_str(v["name"]), _m_value(v["kind"], v["value"])]
+    lines = ["est = s.%s(%s);" % (cls, ", ".join(given)), checked(script["made"])]
+    lines += ["assert(isempty(strfind(last_record(), 't%s,')), '%s is not given, and was sent');" % (n, n)
+              for n in script["absent"]]
+    lines += ["r = est.fit(x);", "assert(isa(r, 'mojolearn.SessionEstimator'), 'fit answers the estimator');",
+              checked(script["fit"])]
+    lines += want("est.transform(x)", ids["transform"]) + [checked(script["transform"])]
+    lines += want("est.fit_transform(x)", ids["fit_transform"]) + [checked(script["fit_transform"])]
+    lines += want("est.%s" % script["attribute"], ids["attribute"]) + [checked(script["read"])]
+    lines += ["words = '';", "try", "    est.%s(x);" % script["refused"]["member"], "catch err", "    words = err.message;",
+              "end", "assert(~isempty(strfind(words, %s)), 'a member it has not');" % m_str(script["refused"]["words"]),
+              "% PLANTED: a call that lost its keywords does not pass the check above", "s.%s();" % cls,
+              "record = last_record();", "caught = false;", "try",
+              "    typed_check(record, %s);" % expect_m(script["made"]), "catch", "    caught = true;", "end",
+              "assert(caught, 'the planted lost keyword is not caught');"]
+    test("t_typed_session_estimator", lines)
+    one, several = script["array"], script["several"]
+    if one is not None:
+        # (a MATLAB vector's extents are the language's own: its line is checked by its sum)
+        test("t_typed_session_array", [
+            "s.%s(%s, [%s]);" % (one["path"], m_str(one["name"]), "; ".join(repr(float(v)) for v in one["data"])),
+            checked(one["expect"], {"array"})])
+    if several is not None:
+        names = several["leading"] + several["more"]
+        test("t_typed_session_several", ["[%s] = s.%s(x, 0);" % (", ".join("a%d" % k for k in range(len(names))),
+                                                                several["path"])] + [
+            "assert(isequal(int64(a%d.Id), int64(%d)), '%s');" % (k, ids[n], n) for k, n in enumerate(names)])
 
 
 M_CLASS = {"F32": "single", "F64": "double", "I32": "int32", "I64": "int64"}
@@ -2037,7 +2092,7 @@ def render(manifest, conformance, function_conformance=None):
            cross_language.RUNNERS["matlab"]: cross_language_m(plans, estimators, functions)}
     schemas = []
     for e in estimators:
-        out[PKG + "%s.m" % e["name"]] = estimator_file(e, functions)
+        out[PKG + "%s.m" % e["name"]] = estimator_file(e, functions, estimators)
         schemas.append((e["name"], schema_file(e)))
         for _, c in e["matlab_ctors"]:
             # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named; its data by
