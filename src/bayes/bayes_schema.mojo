@@ -54,7 +54,7 @@ from core.cluster_member_words import member_words_append_f32
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
 from std.memory import unsafe_memcpy
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import um_lower_file_wide, um_lower_record_wide, um_plan_header
+from usermodel.lower import UmRecord, um_lower_file_wide, um_plan_header
 from usermodel.words import UH_NIN
 
 #: The kinds of family 49 (module note).
@@ -276,6 +276,11 @@ def _record_numbers(value: SchemaValue, j: Int, who: String, name: String, mut i
 def bayes_program_record_plan(value: SchemaValue, who: String, mut wide: ProgramLiterals) raises -> List[Float32]:
     """The plan of a program record tuple given as a TREE (the door's `usermodel_plan` tuple branch, :72-80), and in
     `wide` its words that float32 rounded (usermodel/lower.mojo `um_lower_record_wide`)."""
+    return bayes_program_record(value, who).lowered(List[Int](), wide)
+
+
+def bayes_program_record(value: SchemaValue, who: String) raises -> UmRecord:
+    """The record of a program given as a TREE, read out of its nodes once."""
     var n = len(value.numbers)
     if n == 0 or len(value.exact) != 2 * n or _node_kind(value, 0) != _TREE_TUPLE or _node_count(value, 0) != 3:
         raise Error("TypeError: " + who + ": a program record is the tuple (int_words, float_words, parameters)")
@@ -289,7 +294,7 @@ def bayes_program_record_plan(value: SchemaValue, who: String, mut wide: Program
     var at = _record_numbers(value, 1, who, "int_words", xi, unused_f, unused, True)
     at = _record_numbers(value, at, who, "float_words", unused_i, xf, given, False)
     _ = _record_numbers(value, at, who, "parameters", unused_i, params, unused, False)
-    return um_lower_record_wide(xi, xf, params, who + ": the program record", given, wide)
+    return UmRecord(xi^, xf^, params^, given^, who + ": the program record")
 
 
 def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

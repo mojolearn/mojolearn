@@ -250,6 +250,34 @@ def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
 
 
 @always_inline
+def um_forward_element[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                 scr: MutPointer[Scalar[W], MutAnyOrigin], s: Int, e: Int):
+    """Element e of the UI_R x UI_C words instruction s writes (row-major), from values every earlier instruction has
+    written (lane w864: a program whose input is a whole line or array is run an instruction a launch, a thread an element,
+    where `um_forward` would walk it all in one thread). The words of `um_forward_span`: the same cells, each sum in the
+    same order."""
+    var w = plan + um_header[W](plan, UH_INST) + s * UI_WORDS
+    var op = word_int(w[UI_OP])
+    var dst = um_ref[W](plan, scr, word_int(w[UI_DST]))
+    var a = um_ref[W](plan, scr, word_int(w[UI_A]))
+    var cols = word_int(w[UI_C])
+    var i = e // cols
+    var j = e - i * cols
+    var sar = word_int(w[UI_SAR])
+    var sac = word_int(w[UI_SAC])
+    if um_is_binary(op):
+        var b = um_ref[W](plan, scr, word_int(w[UI_B]))
+        dst[e] = um_binary(op, a[i * sar + j * sac], b[i * word_int(w[UI_SBR]) + j * word_int(w[UI_SBC])])
+    elif um_is_unary(op):
+        dst[e] = um_unary(op, a[i * sar + j * sac], w[UI_F])
+    elif op == UO_REDUCE:  # (its result is UI_R x 1)
+        dst[e] = _reduce_one[W](a, e * sar, sac, word_int(w[UI_K]))
+    else:  # UO_MATMUL
+        var b = um_ref[W](plan, scr, word_int(w[UI_B]))
+        dst[e] = _dot_one[W](a, i * sar, sac, b, j * word_int(w[UI_SBC]), word_int(w[UI_SBR]), word_int(w[UI_K]))
+
+
+@always_inline
 def _adj(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
     """The adjoint of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first).
     Pointer arithmetic on the scratch pointer, never an Int address (um_ref's rule)."""

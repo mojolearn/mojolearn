@@ -283,6 +283,36 @@ def um_lower_record_wide(xi: List[Int64], xf: List[Float32], params: List[Float3
     """`um_lower_record`, and in `wide` the plan's words that float32 rounded with the numbers they were rounded from,
     for `um_widen_plan`: the program's own (those the record holds; `given`, by float word, when it holds none) and the
     1 / K of a mean."""
+    return um_lower_record_sized(xi, xf, params, what, given, List[Int](), wide)
+
+
+struct UmRecord(Movable):
+    """A program's record as it was saved (module docstring THE RECORD), read once for a call that lowers it more than once."""
+    var ints: List[Int64]
+    var floats: List[Float32]
+    var params: List[Float32]
+    var given: ProgramLiterals
+    var what: String
+
+    def __init__(out self, var ints: List[Int64], var floats: List[Float32], var params: List[Float32],
+                 var given: ProgramLiterals, var what: String):
+        self.ints = ints^
+        self.floats = floats^
+        self.params = params^
+        self.given = given^
+        self.what = what^
+
+    def lowered(self, lengths: List[Int], mut wide: ProgramLiterals) raises -> List[Float32]:
+        """`um_lower_record_sized` of it."""
+        return um_lower_record_sized(self.ints, self.floats, self.params, self.what, self.given, lengths, wide)
+
+
+def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float32], what: String,
+                          given: ProgramLiterals, lengths: List[Int], mut wide: ProgramLiterals) raises -> List[Float32]:
+    """`um_lower_record_wide` with the first len(lengths) inputs, each captured as a vector, holding lengths[k] values in the
+    place of the captured count (lane w864: a function of a label's values, scipy.ndimage.labeled_comprehension). Every
+    other shape follows from the inputs' as at the capture (a sum's and a mean's count too); what names a length itself (a
+    reshape, a `full`, a tensor of data) keeps it, and is refused where it no longer fits."""
     var r = _Words()
     var version = r.take(xi, what)
     _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
@@ -299,6 +329,11 @@ def um_lower_record_wide(xi: List[Int64], xf: List[Float32], params: List[Float3
     var d = 0
     for k in range(n_in):  # the program's inputs
         var sh = r.shape(xi, what, "input " + String(k))
+        if k < len(lengths):
+            if sh.rank != 1:
+                raise Error("ValueError: " + what + ": input " + String(k) + " is a matrix; a program that is given values "
+                            + "of any number takes them as a vector")
+            sh = UmShape(1, 1, lengths[k])
         var slot = pl.alloc(sh.count(), what)
         vref.append(slot)
         vshape.append(sh)
@@ -523,7 +558,8 @@ def um_lower_record_wide(xi: List[Int64], xf: List[Float32], params: List[Float3
         out_ref = pref[-orf - 1]
         out_shape = pshape[-orf - 1]
     var rec = r.shape(xi, what, "the output")
-    _need(rec.count() == out_shape.count(), what, -1, "the recorded output shape disagrees with the program's")
+    _need(rec.count() == out_shape.count() or len(lengths) > 0, what, -1,
+          "the recorded output shape disagrees with the program's")
     var numbers = program_literals_read(xi, r.at, xf, "ValueError: " + what)
     if len(numbers.at) == 0:
         numbers = given.copy()
@@ -575,11 +611,21 @@ def um_lower_file(path: String) raises -> List[Float32]:
 
 def um_lower_file_wide(path: String, mut wide: ProgramLiterals) raises -> List[Float32]:
     """`um_lower_file`, and the words float32 rounded in `wide` (`um_lower_record_wide`)."""
+    return um_record_file(path).lowered(List[Int](), wide)
+
+
+def um_record_file(path: String) raises -> UmRecord:
+    """The record of a saved program (`um_lower_file`'s refusals). Its lists are taken from the checkpoint read, not copied."""
     var ck = read_checkpoint_unchecked(path)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
-    return um_lower_record_wide(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'", ProgramLiterals(),
-                                wide)
+    var ints = List[Int64]()
+    var floats = List[Float32]()
+    var params = List[Float32]()
+    swap(ints, ck.ext_ints)
+    swap(floats, ck.ext_floats)
+    swap(params, ck.param)
+    return UmRecord(ints^, floats^, params^, ProgramLiterals(), "the program '" + path + "'")
 
 
 def um_widen_plan(plan: List[Float32], wide: ProgramLiterals) -> List[UInt64]:
