@@ -575,6 +575,11 @@ extern "C" {
  * int64 words at out_dtype. The second receives the checked-call flags or zero.
  * Calls without this flag retain their original layout and destination conversions. */
 #define MOJOLEARN_CALL_KEEP_FORM 576460752303423488
+/* Or-ed into member_call_form's flags by a caller whose arrays have either memory order (NumPy's): a matrix answer of a
+ * model made with order='F' (PolynomialFeatures, SplineTransformer) is then presented with MOJOLEARN_LAYOUT_COLUMN_MAJOR
+ * in its dtype word, the dtype word of the dst to allocate column by column and pass. An ask's flag only, never a call's;
+ * without it the form is row-major whatever the parameter says, and any caller may still pass a column-major dst. */
+#define MOJOLEARN_CALL_DST_ORDER 4611686018427387904
 #define MOJOLEARN_NOTICED 3
 /* The checked form changed before execution. Only this status calls for a fresh sizing ask and retry. */
 #define MOJOLEARN_FORM_STALE 4
