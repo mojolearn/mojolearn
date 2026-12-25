@@ -12,7 +12,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 # audit w769: wasserstein_distance_nd's linear program (optimize/seam_transport.mojo), by linprog's own run; lane w816:
 # sobol_indices' points and a UserObjective's values at them (optimize/seam_program_points.mojo)
-from core.seam_ids_u3 import SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS, SEAM_TRANSPORT_LP
+from core.seam_ids_u3 import SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS, SEAM_TRANSPORT_LP
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
@@ -21,7 +21,9 @@ from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_OPTIMIZE
 from optimize.function_rows_optimize import fn_optimize_route_serves, fn_optimize_route
 from optimize.function_rows_search import fn_optimize_search_route_serves, fn_optimize_search_route  # lane w750
+from optimize.program_over import program_over  # lane w864: ndimage's functions of a caller's function
 from optimize.program_points import program_values, sobol_points
+from optimize.program_request import ProgramRequest
 from optimize.transport_lp import transport_optimum
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
 
@@ -43,6 +45,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var values = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = program_values(
             split_int(pp, np, 1), split_int(aa, na, 0), split_int(pp, np, 2), split_int(pp, np, 3), where[], values[])
+        return
+    if seam == SEAM_PROGRAM_OVER:  # lane w864: once per call of an ndimage function of a caller's function
+        var request = MutPointer[ProgramRequest, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        program_over(request[])
         return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # last: twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_optimize(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)

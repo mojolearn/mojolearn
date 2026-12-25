@@ -7,6 +7,7 @@ own words, kept from launch to launch. HOST ONLY: no launch on a device."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from optimize.density_cells import DN_FIRST, density_cell
+from optimize.program_cells import PG_FIRST, program_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_HOST, QuadColumn
 from optimize.quad_words import QC_LOGS, QuadArgs
@@ -59,7 +60,9 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                comptime if CELL >= DN_FIRST and CELL < QC_LOGS:
+                comptime if CELL >= PG_FIRST and CELL < QC_LOGS:
+                    program_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
+                elif CELL >= DN_FIRST and CELL < QC_LOGS:
                     density_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
                 else:
                     quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),

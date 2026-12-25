@@ -16,9 +16,9 @@ from core.result_store import ResultArray
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
-from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
+from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record, bayes_program_record_plan
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import um_bind_last_inputs, um_lower_file_wide, um_plan_header
+from usermodel.lower import UmRecord, um_bind_last_inputs, um_lower_file_wide, um_plan_header, um_record_file
 from usermodel.words import UH_OUTN
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
@@ -194,6 +194,23 @@ def opt_objective_plan_wide(handle: Int, where: String, wrong: String,
             wide.at.append(Int(w[at + 1 + 2 * k]))
             wide.value.append(w[at + 2 + 2 * k])
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+
+
+def opt_objective_record(handle: Int, where: String, wrong: String) raises -> UmRecord:
+    """The record of a UserObjective's program itself, for a call that lowers it at several input lengths
+    (usermodel/lower.mojo `um_lower_record_sized`; lane w864). The state holds the plan of the captured lengths alone, so the
+    record is read where it was named: the saved file again, or the record tuple. Once per call."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name != "UserObjective":
+        raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
+    for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+        if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
+            return um_record_file(record.values[k].text)
+        if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
+            return bayes_program_record(record.values[k], record.name)
+    raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
+                + "saved to: mojolearn.ops Program.save)")
 
 
 def opt_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, word: Int, address: Int = A_ARGS,

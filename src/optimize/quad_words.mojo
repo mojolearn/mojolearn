@@ -68,7 +68,7 @@ comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from
 # (21 .. 40 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
 comptime QC_LOG_PEAK = 41  # qmc_quad(log=True): the largest of a run of values (optimize/quad_log_cells.mojo)
 comptime QC_LOG_LIFT = 42  # and one value over the largest of its estimate
-# (43 .. 54 are a density's: optimize/density_cells.mojo DN_*)
+# (43 .. 54 are a density's: optimize/density_cells.mojo DN_*; 55 .. 61 a program's over an array: optimize/program_cells.mojo PG_*)
 comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm
 comptime QC_PICKS = 128    # tanhsinh with preserve_shape=True: QC_TS_BEGIN and QC_TS_POINT plus this (and QC_LOGS): the
                            # element's own value of a program that answers several, its number after the other inputs
