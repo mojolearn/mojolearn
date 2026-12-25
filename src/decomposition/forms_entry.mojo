@@ -41,7 +41,8 @@ THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowe
             none), 2 the first optional matrix (float32: mean_shift's seeds, NMF's W, dict_init, smacof's init; k_means'
             init given as an array: the union's lent float64 elements, their count in ints 2), 3 the second (float32:
             NMF's H, dict_learning's code_init), 4 affinity_propagation's preference per sample (the union's lent
-            float64 elements, their count in ints 7), 5 reserved
+            float64 elements, their count in ints 7), 5 reserved. A dict parameter (lane w849: metric_params, fun_args)
+            takes two free addresses, its numbers and its keys (`_Settings.put_dict`); the trees' connectivity is at 2
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 3 the rows and columns of address 2 (k_means: the element count in 2), 4 5 of address 3, 6 unused (sample_weight has n rows), 7 the element count of address 4;
             8 .. the operation's parameters (each operation's `_op_*` names its words), every enum as the code of the
@@ -56,17 +57,27 @@ State: none kept between calls.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_abi import MemberMatrix, MEMBER_OP_TRANSFORM
-from core.member_dtypes import MEMBER_F32, MEMBER_NONE
+from core.member_abi import (
+    MemberMatrix, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    member_new, member_call, member_call_of, member_free,
+)
+# lane w849: non_negative_factorization(update_H=False) runs the NMF member's transform on a given H
+from core.member_families import MEMBER_FAMILY_XDECOMP
+from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_resolve import member_route
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_NONE
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
-from core.result_array import result_notices_append  # audit w736a: NMF's max_iter warning
+from core.lent_options import lent_options  # lane w849: a dict parameter (metric_params, fun_args)
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
+# audit w736a: NMF's max_iter warning; lane w734: graphical_lasso's convergence warning
+from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
-from core.result_array import result_notices_append  # lane w734: graphical_lasso's convergence warning
+from core.result_words import result_words
 
 comptime FORMS_ABI = "mojolearn.estimator_forms.v1"
 comptime FORMS_K_MEANS = 0
@@ -162,6 +173,15 @@ struct _Settings(Movable):
             return
         self.keys.append(key^)
         self.values.append(_array_value(address, rows, cols))
+
+    def put_dict(mut self, var key: String, a: _IntP, q: _IntP, at: Int, count: Int) raises:
+        """A dict parameter (lane w849): its numbers lent at address `at`, their keys at `at` + 1 (core/lent_options.mojo:
+        "aux_keys"), the two lengths in ints `count` and `count` + 1; None: the class's own default, no dict."""
+        var given = lent_options(a[at], a[at + 1], q[count], q[count + 1])
+        if not given.given:
+            return
+        self.keys.append(key^)
+        self.values.append(SchemaValue(SCHEMA_VALUE_DICT, given.values.copy(), 0, given.keys.copy()))
 
 
 def _array_value(address: Int, rows: Int, cols: Int) -> SchemaValue:
@@ -261,12 +281,14 @@ def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
 def _op_dbscan(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """dbscan(X, eps, *, min_samples, metric, metric_params, algorithm, leaf_size, p, sample_weight, n_jobs). ints 8
     min_samples, 9 metric (codes below), 10 algorithm (0 auto, 1 ball_tree, 2 kd_tree, 3 brute), 11 leaf_size, 12 p's
-    given flag; floats 0 eps, 1 p."""
+    given flag; floats 0 eps, 1 p; metric_params at addresses 2 and 3, its lengths in ints 2 and 3 (`put_dict`)."""
     var s = _Settings()
     s.put_float(String("eps"), f[0])
     s.put_int(String("min_samples"), fn_word_int(q, _I))
     s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 1), [String("minkowski"), String("euclidean"),
-        String("l2"), String("manhattan"), String("l1"), String("cityblock"), String("cosine"), String("precomputed")]))
+        String("l2"), String("manhattan"), String("l1"), String("cityblock"), String("cosine"), String("precomputed"),
+        String("seuclidean"), String("mahalanobis")]))
+    s.put_dict(String("metric_params"), a, q, 2, _M2_ROWS)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("auto"), String("ball_tree"),
         String("kd_tree"), String("brute")]))
     s.put_int(String("leaf_size"), fn_word_int(q, _I + 3))
@@ -354,7 +376,7 @@ def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     """compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params, algorithm, leaf_size, n_jobs). ints
     8 min_samples is a fraction (floats 0 holds it; else ints 9), 9 min_samples, 10 metric (codes below), 11
     algorithm (0 auto, 1 ball_tree, 2 kd_tree, 3 brute), 12 leaf_size; floats 0 min_samples' fraction, 1 max_eps, 2
-    p."""
+    p; metric_params at addresses 2 and 3, its lengths in ints 2 and 3 (`put_dict`)."""
     var s = _Settings()
     if q[_I] != 0:
         s.put_float(String("min_samples"), f[0])
@@ -365,6 +387,7 @@ def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         String("l2"), String("manhattan"), String("cityblock"), String("l1"), String("chebyshev"), String("infinity"),
         String("cosine"), String("precomputed")]))
     s.put_float(String("p"), f[2])
+    s.put_dict(String("metric_params"), a, q, 2, _M2_ROWS)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 3), [String("auto"), String("ball_tree"),
         String("kd_tree"), String("brute")]))
     s.put_int(String("leaf_size"), fn_word_int(q, _I + 4))
@@ -376,15 +399,49 @@ def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     form.attribute(String("predecessor_"), String("predecessor_"), fields)
 
 
+#: scikit-learn's warning of an n_clusters without a connectivity matrix (sklearn/cluster/_agglomerative.py, ward_tree and
+#: linkage_tree)
+comptime _TREE_PARTIAL: StaticString = "Partial build of the tree is implemented only for structured clustering (i.e. with explicit connectivity). The algorithm will build the full tree and only retain the lower branches required for the specified number of clusters"
+
+
+def _tree_parents(children: ResultArray, n: Int, n_clusters: Int) -> List[Int64]:
+    """scikit-learn's `parents` of a structured tree of n leaves stopped at n_clusters: for each of its
+    2 n - n_clusters nodes the node it was merged into, a node no merge took its own parent."""
+    var nodes = 2 * n - n_clusters
+    var parents = List[Int64](capacity=nodes)
+    for node in range(nodes):  # small-loop(one output's words, once per call)
+        parents.append(Int64(node))
+    var width = 4 if children.dtype == MEMBER_I32 else 8  # children_ is int32; int64 where presented as positions
+    for word in range(2 * min(children.rows, nodes - n)):  # small-loop(one output's words, once per call)
+        var node = 0
+        for byte in range(4):  # (a node index is below 2^31: the low four bytes of either width)
+            node |= Int(children.data[word * width + byte]) << (8 * byte)
+        if node < nodes:
+            parents[node] = Int64(n + word // 2)
+    return parents^
+
+
 def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
     """ward_tree(X, *, connectivity, n_clusters, return_distance) and linkage_tree(X, connectivity, n_clusters,
-    linkage, affinity, return_distance): the full merge tree (n_clusters and connectivity are None only: the function
-    rows refuse another value naming AgglomerativeClustering). ints 8 return_distance, 9 linkage (0 complete, 1
+    linkage, affinity, return_distance): the merge tree, limited to the connected rows with a connectivity matrix, and
+    then stopped at n_clusters when it is given (single linkage builds its whole tree, as scikit-learn's does). Without
+    a matrix n_clusters stops nothing and warns, scikit-learn's rule. ints 8 return_distance, 9 linkage (0 complete, 1
     average, 2 single, 3 ward), 10 affinity (0 euclidean, 1 l1, 2 l2, 3 manhattan, 4 cityblock, 5 cosine, 6
-    precomputed). scikit-learn's parents is None without a connectivity matrix; distances_ with return_distance."""
+    precomputed), 11 12 n_clusters and its given flag; connectivity at address 2. parents is None without a
+    connectivity matrix; distances_ with return_distance."""
     var s = _Settings()
-    s.put_int(String("n_clusters"), 1)
-    s.put_flag(String("compute_full_tree"), 1)
+    var n = q[_N]
+    var constrained = a[2] != 0
+    var stop = fn_word_int(q, _I + 3) if fn_given(q, _I + 4) else 1
+    if constrained and stop > n:
+        raise Error("ValueError: Cannot provide more clusters than samples. " + String(stop) + " n_clusters was asked, "
+            + "and there are " + String(n) + " samples.")
+    var single = operation == FORMS_LINKAGE_TREE and fn_word_int(q, _I + 1) == 2
+    var partial = constrained and stop > 1 and not single
+    s.put_int(String("n_clusters"), stop if partial else 1)
+    s.put_flag(String("compute_full_tree"), 0 if partial else 1)
+    if constrained:
+        s.put_matrix(String("connectivity"), a[2], q[_M2_ROWS], q[_M2_COLS])
     var public = String("ward_tree")
     if operation == FORMS_WARD_TREE:
         s.put_text(String("linkage"), String("ward"))
@@ -398,12 +455,23 @@ def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) 
     s.put_flag(String("compute_distances"), 1 if distances else 0)
     var form = EstimatorForm(String("AgglomerativeClustering"), public, s.keys, s.values)
     form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var merges_at = len(fields)
     form.attribute(String("children_"), String("children"), fields)
     form.attribute(String("n_connected_components_"), String("n_connected_components"), fields)
     form.attribute(String("n_leaves_"), String("n_leaves"), fields)
-    fields.append(_none(String("parents")))
+    if constrained:
+        fields.append(result_words(String("parents"), _tree_parents(fields[merges_at], n, stop)))
+    else:
+        fields.append(_none(String("parents")))
     if distances:
         form.attribute(String("distances_"), String("distances"), fields)
+    var texts = List[String]()
+    var categories = List[Int]()
+    if not constrained and fn_given(q, _I + 4):
+        texts.append(String(_TREE_PARTIAL))
+        categories.append(MEMBER_NOTICE_CATEGORY_USER)
+    form.notices(texts, categories)  # a connectivity matrix of several components
+    result_notices_append(fields, texts, categories)
 
 
 def _op_dict_learning(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
@@ -469,14 +537,99 @@ def _op_dict_learning_online(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     form.attribute(String("components_"), String("dictionary"), fields)
 
 
+def _nmf_fixed_h(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """non_negative_factorization(update_H=False): W for the H given, which is what the NMF member's transform solves
+    for its fitted H, so H is imported into an NMF state and X transformed by it once (the one body of
+    `NMF.transform`, on this column); n_iter is that solve's. init is not read and a W given is not used, as
+    scikit-learn's `_check_w_h`; its refusals of H. `_op_nmf` names the words."""
+    var n = q[_N]
+    var d = q[_D]
+    var form_word = fn_word_int(q, _I)
+    var rows = q[_M3_ROWS]
+    var cols = q[_M3_COLS]
+    if a[3] == 0:
+        raise Error("ValueError: Expected 2D array, got scalar array instead: update_H=False needs H, the components W is "
+            + "solved for")
+    var k = rows if form_word == 0 else (fn_word_int(q, _I + 1) if form_word == 2 else d)  # None: n_features
+    if rows != k:
+        raise Error("ValueError: Array with wrong first dimension passed to NMF (input H). Expected " + String(k)
+            + ", but got " + String(rows) + ".")
+    if cols != d:
+        raise Error("ValueError: Array with wrong second dimension passed to NMF (input H). Expected " + String(d)
+            + ", but got " + String(cols) + ".")
+    var solver = fn_word_int(q, _I + 3)
+    # NMF's own two refusals of beta_loss (core/schema/xdecomp.json), which the class's construction would raise
+    if f[4] - f[4] != 0.0:
+        raise Error("InvalidParameterError: The 'beta_loss' parameter of NMF must be a str among {'frobenius', "
+            + "'itakura-saito', 'kullback-leibler'} or a finite number.")
+    if solver == 0 and f[4] != 2.0:
+        raise Error("Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'")
+    var h = _F32P(unsafe_from_address=a[3])
+    var positive = False
+    for at in range(k * d):  # small-loop(the given components, once per call)
+        if h[at] - h[at] != 0:
+            raise Error("ValueError: Input contains NaN or infinity (H).")
+        if h[at] < 0:
+            raise Error("ValueError: Negative values in data passed to NMF (input H)")
+        positive = positive or h[at] > 0
+    if not positive:
+        raise Error("ValueError: Array passed to NMF (input H) is full of zeros.")
+    var seed = fn_word_int(q, _I + 7) & 0xFFFFFFFF if fn_given(q, _I + 8) else 0
+    var max_iter = fn_word_int(q, _I + 5)
+    # the member's kind: 3 NMF, its thirteen NEW words (decomposition/xdecomp_member.mojo); init 1 is not read here
+    var plan = member_route(MEMBER_FAMILY_XDECOMP, 3, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+    var words: List[Float64] = [3.0, Float64(k), 1.0, Float64(solver), f[4], Float64(max_iter), f[0], f[1],
+        f[1] if q[_I + 6] != 0 else f[2], f[3], 1.0 if q[_I + 9] != 0 else 0.0, Float64(seed), 0.0]
+    plan.params = words^
+    var state = member_new(plan)
+    var iterations = 0
+    var w = List[Float32](length=max(n * k, 1), fill=Float32(0))
+    try:
+        var scalars: List[Float64] = [Float64(k), Float64(d), 0.0, 0.0]
+        var take = member_call_of(plan, state.state)
+        take.block = MEMBER_BLOCK_SCALARS
+        take.x = MemberMatrix(Int(scalars.unsafe_ptr()), 1, len(scalars), MEMBER_F64)
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, take)
+        _ = len(scalars)  # copied by the import above
+        take.block = MEMBER_BLOCK_FAMILY  # components_
+        take.x = MemberMatrix(a[3], k, d, MEMBER_F32)
+        take.flags = MEMBER_IMPORT_DONE
+        _ = member_call(plan.member, MEMBER_OP_IMPORT, take)
+        var solve = member_call_of(plan, state.state)
+        solve.x = _x(a, q)
+        solve.dst = MemberMatrix(Int(w.unsafe_ptr()), n, k, MEMBER_F32)
+        _ = member_call(plan.member, MEMBER_OP_TRANSFORM, solve)
+        iterations = Int(solve.value)
+    finally:
+        member_free(plan, state)
+    fields.append(_float32_field(String("W"), w^, n, k))
+    var kept = List[Float32](capacity=k * d)
+    for at in range(k * d):  # small-loop(one output's words, one copy per call)
+        kept.append(h[at])
+    fields.append(result_words(String("H"), kept^, 2, d))
+    fields.append(result_words(String("n_iter"), List[Int64](length=1, fill=Int64(iterations)), 0))
+    var texts = List[String]()
+    var categories = List[Int]()
+    if a[2] != 0:
+        texts.append(String("When update_H=False, the provided initial W is not used."))
+        categories.append(MEMBER_NOTICE_CATEGORY_RUNTIME)
+    if f[0] > 0.0 and iterations == max_iter:
+        texts.append("Maximum number of iterations " + String(max_iter) + " reached. Increase it to improve convergence.")
+        categories.append(MEMBER_NOTICE_CATEGORY_USER)
+    result_notices_append(fields, texts, categories)
+
+
 def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """non_negative_factorization(X, W, H, n_components, *, init, update_H, solver, beta_loss, tol, max_iter, alpha_W,
-    alpha_H, l1_ratio, random_state, verbose, shuffle): scikit-learn's own body with update_H=True (the function row
-    refuses False naming NMF.transform), W = NMF(...).fit_transform(X, W=W, H=H), H = components_. ints 8
+    alpha_H, l1_ratio, random_state, verbose, shuffle): scikit-learn's own body with update_H=True, W =
+    NMF(...).fit_transform(X, W=W, H=H), H = components_; with update_H=False (ints 18 is 0) `_nmf_fixed_h`. ints 8
     n_components' form (0 'auto', 1 None, 2 the int in ints 9), 9 n_components, 10 init (0 None, 1 random, 2 nndsvd, 3
     nndsvda, 4 nndsvdar, 5 custom), 11 solver (0 cd, 1 mu), 13 max_iter, 14 alpha_H is 'same', 15 16 random_state, 17
-    shuffle; floats 0 tol, 1 alpha_W, 2 alpha_H, 3 l1_ratio, 4 beta_loss (a name as its number); W at address 2, H at
-    address 3. NMF's warning (max_iter reached) goes into the RESULT's notices."""
+    shuffle, 18 update_H; floats 0 tol, 1 alpha_W, 2 alpha_H, 3 l1_ratio, 4 beta_loss (a name as its number); W at
+    address 2, H at address 3. NMF's warning (max_iter reached) goes into the RESULT's notices."""
+    if q[_I + 10] == 0:
+        _nmf_fixed_h(a, q, f, fields)
+        return
     var s = _Settings()
     var form_word = fn_word_int(q, _I)
     var n = q[_N]
@@ -588,7 +741,8 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     X_mean = mean_ (None without whitening) with return_X_mean and n_iter_ with return_n_iter. ints 8 9 n_components
     and its given flag, 10 algorithm (0 parallel, 1 deflation), 11 whiten (0 False, 1 'unit-variance', 2
     'arbitrary-variance'), 12 fun (0 logcosh, 1 exp, 2 cube), 13 max_iter, 14 15 random_state, 16 return_X_mean, 17
-    compute_sources, 18 return_n_iter, 19 whiten_solver (0 eigh, 1 svd); floats 0 tol; w_init at address 2."""
+    compute_sources, 18 return_n_iter, 19 whiten_solver (0 eigh, 1 svd); floats 0 tol; w_init at address 2; fun_args at
+    addresses 3 and 4, its lengths in ints 4 and 5 (`put_dict`)."""
     var s = _Settings()
     s.put_int_or_none(String("n_components"), q, _I, _I + 1)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("parallel"), String("deflation")]))
@@ -598,6 +752,7 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     else:
         s.put_text(String("whiten"), _spelling(whiten - 1, [String("unit-variance"), String("arbitrary-variance")]))
     s.put_text(String("fun"), _spelling(fn_word_int(q, _I + 4), [String("logcosh"), String("exp"), String("cube")]))
+    s.put_dict(String("fun_args"), a, q, 3, _M3_ROWS)
     s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
     s.put_float(String("tol"), f[0])
     s.put_matrix(String("w_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
