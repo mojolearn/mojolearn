@@ -2085,9 +2085,9 @@ special.sph_legendre_p	function	1	2	special.sph_legendre_p[answer]; identity.spe
 special.sph_legendre_p_all	function	1	1	special.sph_legendre_p_all[answer]		-
 special.sph_harm_y	function	1	1	special.sph_harm_y[answer]		-
 special.sph_harm_y_all	function	1	1	special.sph_harm_y_all[answer]		-
-special.logsumexp	function	1	1	special.logsumexp[answer]		-
-special.softmax	function	1	1	special.softmax[answer]		-
-special.log_softmax	function	1	1	special.log_softmax[answer]		-
+special.logsumexp	function	1	2	special.logsumexp[answer]; identity.w871.logsumexp-float32[answer]		-
+special.softmax	function	1	2	special.softmax[answer]; identity.w871.softmax-float32[answer]		-
+special.log_softmax	function	1	2	special.log_softmax[answer]; identity.w871.log-softmax-float32[answer]		-
 special.log_ndtr	function	1	4	special.log_ndtr[answer]; identity.w869.upper-side-log[answer]; identity.special.log-ndtr.complex[answer]; identity.special.log-ndtr.off-axis[answer]		-
 special.mathieu_modcem1	function	1	1	special.mathieu_modcem1[answer]		-
 special.mathieu_modsem1	function	1	1	special.mathieu_modsem1[answer]		-
@@ -3652,7 +3652,7 @@ stats.kstwobign.nnlf	function	1	1	stats.kstwobign.nnlf[answer]		-
 stats.landau.pdf	function	1	2	stats.landau.pdf[answer]; identity.judged.landau-far-density[answer]		-
 stats.landau.logpdf	function	1	1	stats.landau.logpdf[answer]		-
 stats.landau.cdf	function	1	2	identity.law.landau.draw[fn:stats.landau.rvs,fn:stats.landau.cdf,answer]; stats.landau.cdf[answer]		-
-stats.landau.logcdf	function	1	2	identity.law.landau.lower[fn:stats.landau.ppf,fn:stats.landau.logcdf,answer]; stats.landau.logcdf[answer]		-
+stats.landau.logcdf	function	1	3	identity.law.landau.lower[fn:stats.landau.ppf,fn:stats.landau.logcdf,answer]; stats.landau.logcdf[answer]; identity.w871.landau-far-lower[answer]		-
 stats.landau.sf	function	1	1	stats.landau.sf[answer]		-
 stats.landau.logsf	function	1	2	identity.law.landau.upper[fn:stats.landau.isf,fn:stats.landau.logsf,answer]; stats.landau.logsf[answer]		-
 stats.landau.ppf	function	1	2	identity.law.landau.lower[fn:stats.landau.ppf,fn:stats.landau.logcdf,answer]; stats.landau.ppf[answer]		-
@@ -4472,7 +4472,7 @@ stats.rel_breitwigner.cdf	function	1	1	stats.rel_breitwigner.cdf[answer]		-
 stats.rel_breitwigner.logcdf	function	1	2	identity.law.rel-breitwigner.lower[fn:stats.rel_breitwigner.ppf,fn:stats.rel_breitwigner.logcdf,answer]; stats.rel_breitwigner.logcdf[answer]		-
 stats.rel_breitwigner.sf	function	1	2	stats.rel_breitwigner.sf[answer]; identity.w831.breitwigner-upper[answer]		-
 stats.rel_breitwigner.logsf	function	1	2	identity.law.rel-breitwigner.upper[fn:stats.rel_breitwigner.isf,fn:stats.rel_breitwigner.logsf,answer]; stats.rel_breitwigner.logsf[answer]		-
-stats.rel_breitwigner.ppf	function	1	2	identity.law.rel-breitwigner.lower[fn:stats.rel_breitwigner.ppf,fn:stats.rel_breitwigner.logcdf,answer]; stats.rel_breitwigner.ppf[answer]		-
+stats.rel_breitwigner.ppf	function	1	3	identity.law.rel-breitwigner.lower[fn:stats.rel_breitwigner.ppf,fn:stats.rel_breitwigner.logcdf,answer]; stats.rel_breitwigner.ppf[answer]; identity.w871.breitwigner-low-quantile[answer]		-
 stats.rel_breitwigner.isf	function	1	3	identity.law.rel-breitwigner.upper[fn:stats.rel_breitwigner.isf,fn:stats.rel_breitwigner.logsf,answer]; stats.rel_breitwigner.isf[answer]; identity.w866.breitwigner-far-isf[answer]		-
 stats.rel_breitwigner.mean	function	1	2	stats.rel_breitwigner.mean[answer]; identity.w866.breitwigner-mean[answer]		-
 stats.rel_breitwigner.var	function	1	1	stats.rel_breitwigner.var[answer]		-
@@ -4577,8 +4577,8 @@ stats.skewnorm.cdf	function	1	1	stats.skewnorm.cdf[answer]		-
 stats.skewnorm.logcdf	function	1	1	stats.skewnorm.logcdf[answer]		-
 stats.skewnorm.sf	function	1	1	stats.skewnorm.sf[answer]		-
 stats.skewnorm.logsf	function	1	1	stats.skewnorm.logsf[answer]		-
-stats.skewnorm.ppf	function	1	1	stats.skewnorm.ppf[answer]		-
-stats.skewnorm.isf	function	1	1	stats.skewnorm.isf[answer]		-
+stats.skewnorm.ppf	function	1	3	stats.skewnorm.ppf[answer]; identity.w871.skewnorm-step-eighth[answer]; identity.w871.skewnorm-step-shape[answer]		-
+stats.skewnorm.isf	function	1	2	stats.skewnorm.isf[answer]; identity.w871.skewnorm-median[answer]		-
 stats.skewnorm.mean	function	1	1	stats.skewnorm.mean[answer]		-
 stats.skewnorm.var	function	1	1	stats.skewnorm.var[answer]		-
 stats.skewnorm.std	function	1	1	stats.skewnorm.std[answer]		-
@@ -4826,7 +4826,7 @@ stats.truncweibull_min.expect	function	1	1	stats.truncweibull_min.expect[answer]
 stats.truncweibull_min.rvs	function	1	1	stats.truncweibull_min.rvs[answer]		-
 stats.truncweibull_min.fit	function	1	1	stats.truncweibull_min.fit[answer]		-
 stats.truncweibull_min.nnlf	function	1	1	stats.truncweibull_min.nnlf[answer]		-
-stats.tukeylambda.pdf	function	1	1	stats.tukeylambda.pdf[answer]		-
+stats.tukeylambda.pdf	function	1	2	stats.tukeylambda.pdf[answer]; identity.w871.tukeylambda-ends[answer]		-
 stats.tukeylambda.logpdf	function	1	1	stats.tukeylambda.logpdf[answer]		-
 stats.tukeylambda.cdf	function	1	1	stats.tukeylambda.cdf[answer]		-
 stats.tukeylambda.logcdf	function	1	3	identity.law.tukeylambda.lower[fn:stats.tukeylambda.ppf,fn:stats.tukeylambda.logcdf,answer]; stats.tukeylambda.logcdf[answer]; identity.w866.tukeylambda-far-log[answer]		-
