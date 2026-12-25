@@ -8,7 +8,7 @@ classdef Session < mojolearn.Model
 %     record: Record each operation so backward can differentiate the composition (bool, default false).
 %     numeric_mode: Numeric mode: None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the session runs: None on this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
-%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, segment_sum, segment_mean, segment_max, custom_op, custom, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
+%   Methods: close, reset, free, gradient_report, execution_profile_begin, execution_profile_end, profile_reset, profile_report, tensor, upload, ids, state, shape, numpy, scalar, full, copy_, detach, matmul, add, sub, mul, div, relu, sigmoid, tanh, exp, log, sqrt, scale, transpose_, permute, reshape_, flatten, squeeze, unsqueeze, sum, mean, max, softmax, log_softmax, cat_, split, take, conv2d, max_pool2d, avg_pool2d, erf, gelu, softplus, silu, leaky_relu, elu, hardsigmoid, hardswish, abs, floor, ceil, round, sin, cos, sign, reciprocal, pow, minimum, maximum, where, eq_, equal, not_equal, greater, greater_equal, less, less_equal, logical_not, logical_and, logical_or, expand, argmax, pad, any, all, cumsum, index, linear, layer_norm, dropout, rms_norm, rotary, mamba_block, mamba_step, attention_block, attention_step, small_mlp, lm_head_loss, lstm, gru, rnn, conv_block, conv_linear, lm_embedding, lm_rows, lm_pick, lm_alive, randperm, embedding, mse_loss, l1_loss, huber_loss, cross_entropy, accuracy, log_loss, roc_auc, backward, grad, grad_tensor, vjp, jvp, hvp, capture, run, scan, checkpoint, load_control, load_training, load_program, load_partitioned, load_distributed, save_state, load_state, load_weights, zero_grad, optimizer, step, scheduler_step, learning_rate, optimizer_state, load_optimizer_state, attention, param_group_optimizer, learning_rates, optimizer_state_dict, load_optimizer_state_dict, scatter_add, segment_sum, segment_mean, segment_max, custom_op, custom, function_, function_value, function_report, interpolate, pixel_shuffle, pixel_unshuffle, conv1d, conv3d, conv_transpose1d, conv_transpose2d, conv_transpose3d, max_pool1d, avg_pool1d, max_pool3d, avg_pool3d, adaptive_avg_pool1d, adaptive_avg_pool2d, adaptive_avg_pool3d, adaptive_max_pool1d, adaptive_max_pool2d, sequence_mask, topk, gather, logsumexp, flip, einsum, stack, slice, index_select, roll, tile, repeat, repeat_interleave, tril, triu, masked_fill, clamp, logical_xor, one_hot, min, argmin, var, std, sort_, argsort, cumprod, cummax, cummin, scatter, scatter_reduce, neg, square, rsqrt, outer, arange, eye, scatter_nd, non_max_suppression, lgamma, digamma, randn_like, nb_log_prob, zinb_log_prob, poisson_log_prob, gamma_sample, poisson_sample, fft, ifft, rfft, irfft, fftn, ifftn, rfftn, irfftn, fft2, ifft2, rfft2, irfft2, afno2d, batch_norm, group_norm, instance_norm, prelu, mish, multihead_attention, positional_encoding, smooth_l1_loss, nll_loss, kl_div, binary_cross_entropy_with_logits, ctc_loss, selective_scan, ssd_scan, trapezoid_scan, nn_conv, dmpnn, mesh_block
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
@@ -1739,6 +1739,47 @@ classdef Session < mojolearn.Model
             %     its captured rank (list, required).
             %   Returns outputs: The operation's results, new tensors of this session in order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('custom', varargin{:});
+        end
+
+        function varargout = function_(obj, varargin)
+            %FUNCTION_  The Python method function (keywords: function, arguments, inputs). Call a function of the library on tensors of this session and get its outputs as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the arguments name. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. In a recording session backward goes through a function that has a derivative rule (special.logsumexp, stats.norm.logpdf); through any other function it raises, naming the function, before any gradient changes, unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the outputs that are arrays of numbers, in the function's order. Its core name is `function`.
+            %   function: The function's path, as the reference library names it: 'signal.butter', 'fft.rfft',
+            %     'optimize.curve_fit' (str, required).
+            %   arguments: The function's arguments, a mapping of each argument's name to its value: None, a bool, a
+            %     number, a string, or a list of numbers or of strings; {'@input': i} for an array argument, naming
+            %     tensor i of `inputs`; {'@make': 'UserObjective', 'program': path} for an argument that is an object of
+            %     the library, made once from the other members. None when the function takes none. (In C, its JSON
+            %     text.) (dict|str|None, required).
+            %   inputs: The tensors the arguments name, tensors of this session; none for a function of numbers only (a
+            %     filter design) (list|None, default null).
+            %   Returns outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
+            %     session in the function's order (an output with no element, such as the peaks of a signal that has
+            %     none, is a tensor of length 0, which numpy, function_value, shape and a later function take; an output
+            %     that is text, an object or absent is left out; function_report lists every output).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('function', varargin{:});
+        end
+
+        function varargout = function_value(obj, varargin)
+            %FUNCTION_VALUE  The Python method function_value (keywords: h). The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For a tensor no function made, its values as numpy(h).
+            %   h: The tensor, a tensor of this session (int, required).
+            %   Returns array: The values in the function's own dtype and shape.
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('function_value', varargin{:});
+        end
+
+        function varargout = function_report(obj, varargin)
+            %FUNCTION_REPORT  The Python method function_report (keywords: fields). What each function called with `function` since the session's graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
+            %   fields: The members of each call's record to answer, by name (for example ['function', 'copies']); None
+            %     answers every member (list|tuple|str|None, default null).
+            %   Returns report: A JSON list with one object per function call, in order: function (its path), ran ('cpu'
+            %     or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies
+            %     (conversions made to give session operations a float32 tensor), uploads and downloads (copies to and
+            %     from the device), inputs (per array argument its name and 'from': 'field' the earlier function's own
+            %     values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy from the
+            %     device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one copy to the device,
+            %     'cast' one conversion, 'field' kept only as the function answered it, nothing copied because no
+            %     session operation has read it, 'none' not a tensor; its dtype code and, for text, its value) and
+            %     notices (the call's warnings).
+            [varargout{1:max(nargout, 1)}] = obj.apply_method('function_report', varargin{:});
         end
 
         function varargout = interpolate(obj, varargin)

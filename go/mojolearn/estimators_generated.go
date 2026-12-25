@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 548027594402071132
+const schemaHash int64 = 1137800776082917803
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -41603,6 +41603,12 @@ type SessionCustomOpArgs struct {
 	Saved   Opt[[]float64] `ml:"saved"`   // The indices of the forward outputs passed tobackward, in backward's input order; every forward output must be a result or saved. Default: ().
 	Outputs Opt[int]       `ml:"outputs"` // How many leading forward outputs are the operation's results, from 1 to the forward's output count; None: all of them. Default: None.
 }
+type SessionFunctionArgs struct {
+	Inputs Opt[[]int64] `ml:"inputs"` // The tensors the arguments name, tensors of this session; none for a function of numbers only (a filter design). Default: None.
+}
+type SessionFunctionReportArgs struct {
+	Fields Opt[Value] `ml:"fields"` // The members of each call's record to answer, by name (for example ['function', 'copies']); None answers every member. Default: None.
+}
 type SessionInterpolateArgs struct {
 	Size                 Opt[Value]  `ml:"size"`                   // The output length, height and width, or depth, height and width: one positive int for every spatial axis or one per axis; give this or scale_factor, not both. Default: None.
 	ScaleFactor          Opt[Value]  `ml:"scale_factor"`           // The positive scale of each spatial axis, one number or one per axis: the output size is floor(input size * scale_factor); give this or size, not both. Default: None.
@@ -45804,6 +45810,107 @@ func (e *Session) Custom(op int, inputs []int64, opts ...CallOption) (*AdmitResu
 	return modelOf(e).callAdmit(sessionCustomMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("op", Int(int64(op))), Keyword("inputs", TensorIDs(inputs...))}, opts...))
 }
 
+var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutput: 0, query: 1263, takesY: false, noX: true, result: false, args: argsOf[SessionFunctionArgs]}
+
+// Function: Call a function of the library on tensors of this session and get its outputs as
+// tensors: `function` is the function's path as its reference library names it ('signal.sosfilt',
+// 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the
+// arguments name. The call is the function's own: the same answer, bit for bit, as calling the
+// function on the same arrays. Functions chain with each other and with the session's operations: a
+// later function is given an earlier function's output in the function's own width (float64, int64,
+// complex128), with no copy between them, while a session operation reads it as a float32 tensor
+// (integers as an ids tensor, complex values with a last axis of 2). In an inference session the
+// call is captured, saved and replayed like every operation, so a Program holds it. In a recording
+// session backward goes through a function that has a derivative rule (special.logsumexp,
+// stats.norm.logpdf); through any other function it raises, naming the function, before any
+// gradient changes, unless the function was given detached tensors. Example: y =
+// s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the
+// outputs that are arrays of numbers, in the function's order.
+//
+// Keyword options (Keyword(name, value)):
+//   - function: The function's path, as the reference library names it: 'signal.butter',
+//     'fft.rfft', 'optimize.curve_fit' (required).
+//   - arguments: The function's arguments, a mapping of each argument's name to its value: None, a
+//     bool, a number, a string, or a list of numbers or of strings; {'@input': i} for an array
+//     argument, naming tensor i of `inputs`; {'@make': 'UserObjective', 'program': path} for an
+//     argument that is an object of the library, made once from the other members. None when the
+//     function takes none. (In C, its JSON text.) (required).
+//   - inputs: The tensors the arguments name, tensors of this session; none for a function of
+//     numbers only (a filter design) (default None).
+//
+// Outputs:
+//   - outputs: The function's outputs that are arrays of numbers in this call, new tensors of this
+//     session in the function's order (an output with no element, such as the peaks of a signal
+//     that has none, is a tensor of length 0, which numpy, function_value, shape and a later
+//     function take; an output that is text, an object or absent is left out; function_report lists
+//     every output).
+//
+// Function runs the Python method function (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionFunctionArgs{...}), or Arg(name, v) by name; its outputs (outputs (tensors)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Session) Function(functionArg string, arguments Value, opts ...CallOption) (*AdmitResult, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	return modelOf(e).callAdmit(sessionFunctionMethod, arrs_, keys_, []admitOut{{kind: "tensors"}}, append([]CallOption{Keyword("function", Str(functionArg)), Keyword("arguments", arguments)}, opts...))
+}
+
+var sessionFunctionValueMethod = &methodInfo{name: "function_value", op: opPredict, fitOutput: 0, query: 1264, takesY: false, noX: true, result: false}
+
+// FunctionValue: The values of tensor `h` in the width the function that made it answered them in:
+// a function's float64, int64 or complex128 output exactly as the function returned it (the
+// session's operations read the same output as float32). For a tensor no function made, its values
+// as numpy(h).
+//
+// Keyword options (Keyword(name, value)):
+//   - h: The tensor, a tensor of this session (required).
+//
+// Outputs:
+//   - array: The values in the function's own dtype and shape.
+//
+// FunctionValue runs the Python method function_value (a typed core admission: the values in Python's order, checked by the core); it returns array (data).
+func (e *Session) FunctionValue(h int64, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(sessionFunctionValueMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("h", Int(h))}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("array"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var sessionFunctionReportMethod = &methodInfo{name: "function_report", op: opPredict, fitOutput: 0, query: 1265, takesY: false, noX: true, result: false, args: argsOf[SessionFunctionReportArgs]}
+
+// FunctionReport: What each function called with `function` since the session's graph was last
+// reset did (`reset` clears the list), with the functions of the last program run: where it ran,
+// how each input reached it and how each output became a tensor.
+//
+// Keyword options (Keyword(name, value)):
+//   - fields: The members of each call's record to answer, by name (for example ['function',
+//     'copies']); None answers every member (default None).
+//
+// Outputs:
+//   - report: A JSON list with one object per function call, in order: function (its path), ran
+//     ('cpu' or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty),
+//     copies (conversions made to give session operations a float32 tensor), uploads and downloads
+//     (copies to and from the device), inputs (per array argument its name and 'from': 'field' the
+//     earlier function's own values with no copy, 'tensor' the tensor's own values with no copy,
+//     'download' one copy from the device), outputs (per output its name, 'as': 'alias' the same
+//     memory, 'upload' one copy to the device, 'cast' one conversion, 'field' kept only as the
+//     function answered it, nothing copied because no session operation has read it, 'none' not a
+//     tensor; its dtype code and, for text, its value) and notices (the call's warnings).
+//
+// FunctionReport runs the Python method function_report (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(SessionFunctionReportArgs{...}), or Arg(name, v) by name; it returns report (data).
+func (e *Session) FunctionReport(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := modelOf(e).callAdmit(sessionFunctionReportMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("report"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 var sessionInterpolateMethod = &methodInfo{name: "interpolate", op: opPredict, fitOutput: 0, query: 1150, takesY: false, noX: true, result: false, args: argsOf[SessionInterpolateArgs]}
 
 // Interpolate: x resized to `size` or by `scale_factor` (give exactly one) as
@@ -48508,7 +48615,7 @@ func (e *Session) MeshBlock(gridNodes int64, meshNodes int64, grid2mesh []float6
 	return r.Words[0], nil
 }
 
-var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
+var sessionInfo = &estimatorInfo{name: "Session", params: paramsOf[SessionParams], wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionCatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardsigmoidMethod, sessionHardswishMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionRandpermMethod, sessionEmbeddingMethod, sessionMseLossMethod, sessionL1LossMethod, sessionHuberLossMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionFunctionMethod, sessionFunctionValueMethod, sessionFunctionReportMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiheadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
 
 // Program is A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 //

@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 548027594402071132
+comptime MOJO_API_SCHEMA_HASH = 1137800776082917803
 
 
 trait MojolearnModel:
@@ -40709,6 +40709,51 @@ struct Session(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1261, keys, values, arrays_, flags_, words_)
+
+    def function(mut self, *, function: Optional[String] = None, arguments: Optional[Value] = None, inputs: Optional[List[Int64]] = None) raises -> NamedOutputs:
+        """`function` (the Python method function): a typed core admission. Outputs: outputs (tensors)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if function:
+            keys.append(String("function"))
+            values.append(named_text(function.value()))
+        if arguments:
+            keys.append(String("arguments"))
+            values.append(arguments.value().named())
+        if inputs:
+            keys.append(String("inputs"))
+            values.append(named_tensors(inputs.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1263, keys, values, arrays_, flags_, words_)
+
+    def function_value(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
+        """`function_value` (the Python method function_value): a typed core admission. Outputs: array (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if h:
+            keys.append(String("h"))
+            values.append(named_int(h.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1264, keys, values, arrays_, flags_, words_)
+
+    def function_report(mut self, *, fields: Optional[Value] = None) raises -> NamedOutputs:
+        """`function_report` (the Python method function_report): a typed core admission. Outputs: report (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if fields:
+            keys.append(String("fields"))
+            values.append(fields.value().named())
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1265, keys, values, arrays_, flags_, words_)
 
     def interpolate(mut self, mut words_: List[Int64], *, x: Optional[Int] = None, size: Optional[Value] = None, scale_factor: Optional[Value] = None, mode: Optional[String] = None, align_corners: Optional[Value] = None, recompute_scale_factor: Optional[Value] = None, antialias: Optional[Bool] = None) raises -> NamedOutputs:
         """`interpolate` (the Python method interpolate): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""

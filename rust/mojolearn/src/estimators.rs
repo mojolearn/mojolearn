@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 548027594402071132;
+pub const SCHEMA_HASH: i64 = 1137800776082917803;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -22231,6 +22231,9 @@ static M_SESSION__SEGMENT_MEAN: MethodCell = MethodCell::new(c"Session", c"segme
 static M_SESSION__SEGMENT_MAX: MethodCell = MethodCell::new(c"Session", c"segment_max");
 static M_SESSION__CUSTOM_OP: MethodCell = MethodCell::new(c"Session", c"custom_op");
 static M_SESSION__CUSTOM: MethodCell = MethodCell::new(c"Session", c"custom");
+static M_SESSION__FUNCTION: MethodCell = MethodCell::new(c"Session", c"function");
+static M_SESSION__FUNCTION_VALUE: MethodCell = MethodCell::new(c"Session", c"function_value");
+static M_SESSION__FUNCTION_REPORT: MethodCell = MethodCell::new(c"Session", c"function_report");
 static M_SESSION__INTERPOLATE: MethodCell = MethodCell::new(c"Session", c"interpolate");
 static M_SESSION__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Session", c"pixel_shuffle");
 static M_SESSION__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Session", c"pixel_unshuffle");
@@ -24280,6 +24283,45 @@ impl Session {
     pub fn custom(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         Ok(self.inner.call_admit(M_SESSION__CUSTOM.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// Call a function of the library on tensors of this session and get its outputs as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `arguments` its arguments by name, and `inputs` the tensors the arguments name. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. In a recording session backward goes through a function that has a derivative rule (special.logsumexp, stats.norm.logpdf); through any other function it raises, naming the function, before any gradient changes, unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)\[0\]. Returns the outputs that are arrays of numbers, in the function's order.
+    ///
+    /// Its outputs:
+    /// - `outputs`: The function's outputs that are arrays of numbers in this call, new tensors of this session in the function's order (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; an output that is text, an object or absent is left out; function_report lists every output).
+    ///
+    /// `function` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn function(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__FUNCTION.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For a tensor no function made, its values as numpy(h).
+    ///
+    /// Its outputs:
+    /// - `array`: The values in the function's own dtype and shape.
+    ///
+    /// `function_value` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn function_value(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__FUNCTION_VALUE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// What each function called with `function` since the session's graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
+    ///
+    /// Its outputs:
+    /// - `report`: A JSON list with one object per function call, in order: function (its path), ran ('cpu' or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies (conversions made to give session operations a float32 tensor), uploads and downloads (copies to and from the device), inputs (per array argument its name and 'from': 'field' the earlier function's own values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy from the device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one copy to the device, 'cast' one conversion, 'field' kept only as the function answered it, nothing copied because no session operation has read it, 'none' not a tensor; its dtype code and, for text, its value) and notices (the call's warnings).
+    ///
+    /// `function_report` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn function_report(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__FUNCTION_REPORT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.

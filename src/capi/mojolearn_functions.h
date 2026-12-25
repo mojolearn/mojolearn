@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 548027594402071132LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1137800776082917803LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.

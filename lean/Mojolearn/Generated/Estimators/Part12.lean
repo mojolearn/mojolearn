@@ -41,7 +41,7 @@ mojolearn_new MultivariateNormalQMC "MultivariateNormalQMC"
 
 /-- The next `n` samples, float64 of shape (n, d). Keywords: `n` (default 1): The number of samples; a power of 2 keeps a Sobol engine's balance. Outputs: `points`: The n samples. -/
 def random (m : MultivariateNormalQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2705 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2708 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultivariateNormalQMC "MultivariateNormalQMC"
 
@@ -77,7 +77,7 @@ mojolearn_new MultinomialQMC "MultinomialQMC"
 
 /-- The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Keywords: `n` (default 1): The number of samples. Outputs: `points`: The counts of the n samples. -/
 def random (m : MultinomialQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2706 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2709 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultinomialQMC "MultinomialQMC"
 
@@ -121,19 +121,19 @@ mojolearn_new PoissonDisk "PoissonDisk"
 
 /-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
 def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2707 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
+  Runtime.call m.model 2710 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Outputs: `points`: The new points. -/
 def fillSpace (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2708 "fill_space" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2711 "fill_space" Option.none Option.none Option.none kwargs
 
 /-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
 def reset (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2709 "reset" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2712 "reset" Option.none Option.none Option.none kwargs
 
 /-- Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The points drawn so far (Python returns the object). -/
 def fastForward (m : PoissonDisk) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2710 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2713 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The number of points drawn so far. (Python's `num_generated`, shape scalar.) -/
 def numGenerated (m : PoissonDisk) : IO Value := Runtime.attr m.model "num_generated"
