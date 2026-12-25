@@ -29,9 +29,10 @@ optional trailing words (the export's `len(params) > i` tests become
   ANN_OP_IVF_RABITQ_SEARCH    a 11  p n, dim, n_lists, seed, m, k, n_probes[, status]                -> m
   ANN_OP_CAGRA_SEARCH         a 5   p n, d, graph_degree, m, k, itopk, width, max_iter, n_seeds[, rs[, status]] -> m
   ANN_OP_FILTER_TOPK          a 5   p m, n, L, k                                                     -> m
-  ANN_OP_TSNE_FIT             a [x, y0, y_out, kl_out[, loop ns out (int64; 0: none)[, FitHistory (0: none)]]]  p n, d, max_iter, exploration[, init mode[, seed low,
-                              seed high[, n_components[, finite flag]]]]
-                              f perplexity, early_exaggeration, learning_rate, post factor
+  ANN_OP_TSNE_FIT             a [x, y0, y_out, kl_out[, loop ns out (int64; 0: none)[, FitHistory (0: none)[, steps run out (int64; 0: none)]]]]
+                              p n, d, max_iter, exploration[, init mode[, seed low, seed high[, n_components[, finite
+                              flag[, exact[, n_iter_without_progress]]]]]]
+                              f perplexity, early_exaggeration, learning_rate, post factor, min_grad_norm
                               -> X's finite status word (0 when the flag is absent or X is finite)
   ANN_OP_IVF_PQ_BUILD         a 6 [x, centers, offsets, list_indices, codebooks, codes]
                               p n, dim, n_lists, kmeans_n_iters, seed, pq_dim, pq_bits, pq_kmeans_n_iters   -> n
@@ -81,6 +82,7 @@ the device column only, as the exports read it.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
+from x_ann.mani_tsne_run import TSNE_NO_STOPS  # lane w849: a t-SNE fit of a fixed step count
 from neighbors.neighbors_entry_table import NeighborsEntryKey
 
 comptime ANN_OPS_ABI = "mojolearn.neighbors.ann.v1"
@@ -117,13 +119,25 @@ comptime ANN_TSNE_A_KL_OUT = 3
 comptime ANN_TSNE_A_LOOP_NS = 4
 #: optional: the member state's core FitHistory (store_history; 0: none)
 comptime ANN_TSNE_A_HISTORY = 5
+#: optional (lane w849): one int64 that receives the steps the optimizer ran (n_iter_; 0: none)
+comptime ANN_TSNE_A_RAN = 6
 comptime ANN_TSNE_ADDRESSES_REQUIRED = ANN_TSNE_A_LOOP_NS
-comptime ANN_TSNE_ADDRESSES = ANN_TSNE_A_HISTORY + 1
-#: n, d, max_iter, exploration (required); init mode, seed low, seed high, n_components, finite flag (optional)
+comptime ANN_TSNE_ADDRESSES = ANN_TSNE_A_RAN + 1
+#: n, d, max_iter, exploration (required); init mode, seed low, seed high, n_components, finite flag, and (lane w849)
+#: method='exact', n_iter_without_progress (or TSNE_NO_STOPS) (optional)
 comptime ANN_TSNE_INTS_REQUIRED = 4
-comptime ANN_TSNE_INTS = 9
-#: perplexity, early_exaggeration, learning_rate, post factor
-comptime ANN_TSNE_FLOATS = 4
+comptime ANN_TSNE_P_EXACT = 9
+comptime ANN_TSNE_P_PATIENCE = 10
+comptime ANN_TSNE_INTS = ANN_TSNE_P_PATIENCE + 1
+#: perplexity, early_exaggeration, learning_rate, post factor, min_grad_norm (lane w849)
+comptime ANN_TSNE_F_MIN_GRAD_NORM = 4
+comptime ANN_TSNE_FLOATS = ANN_TSNE_F_MIN_GRAD_NORM + 1
+
+
+def ann_tsne_ran(addresses: List[Int], steps: Int):
+    """The steps a t-SNE fit ran, to the caller's word when it gave one. Once per fit."""
+    if len(addresses) > ANN_TSNE_A_RAN and addresses[ANN_TSNE_A_RAN] != 0:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses[ANN_TSNE_A_RAN])[] = steps
 
 
 def ann_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -347,13 +361,17 @@ def ann_search_call(entry: NativeDescriptorCall, operation: Int, addresses: List
 def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, kl_out: Int, n: Int, d: Int,
                       max_iter: Int, exploration: Int, perplexity: Float64, early_exaggeration: Float64,
                       learning_rate: Float64, post_factor: Float64, mode: Int, seed_low: Int, seed_high: Int,
-                      n_components: Int, finite_flag: Int, loop_out: Int, history: Int = 0) raises -> Int:
+                      n_components: Int, finite_flag: Int, loop_out: Int, history: Int = 0, exact: Bool = False,
+                      patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0, ran_out: Int = 0) raises -> Int:
     """The full t-SNE request (every optional word present); returns X's
     finite status word (0 unless the flag is set and X is not finite).
     `loop_out`: 0, or one int64 that receives the gradient loop's
     nanoseconds (`fit_loop_`). `history` (lane w530-t11, store_history): 0,
     or the member state's core FitHistory (address 5: the KL every
-    TS_ITER_CHECK steps). The lists' lengths and slots are the ANN_TSNE_*
+    TS_ITER_CHECK steps). `exact`, `patience`, `min_grad_norm` (lane w849):
+    scikit-learn's method='exact', n_iter_without_progress and min_grad_norm
+    (x_ann/mani_tsne_run.mojo TsneRules); `ran_out`: 0, or one int64 that
+    receives the steps run. The lists' lengths and slots are the ANN_TSNE_*
     counts the admission reads (lane w611)."""
     var addresses = List[Int](length=ANN_TSNE_ADDRESSES, fill=0)
     addresses[ANN_TSNE_A_X] = x
@@ -362,8 +380,10 @@ def ann_tsne_fit_call(entry: NativeDescriptorCall, x: Int, y0: Int, y_out: Int, 
     addresses[ANN_TSNE_A_KL_OUT] = kl_out
     addresses[ANN_TSNE_A_LOOP_NS] = loop_out
     addresses[ANN_TSNE_A_HISTORY] = history
-    var ints: List[Int] = [n, d, max_iter, exploration, mode, seed_low, seed_high, n_components, finite_flag]
-    var floats: List[Float64] = [perplexity, early_exaggeration, learning_rate, post_factor]
+    addresses[ANN_TSNE_A_RAN] = ran_out
+    var ints: List[Int] = [n, d, max_iter, exploration, mode, seed_low, seed_high, n_components, finite_flag,
+                           Int(exact), patience]
+    var floats: List[Float64] = [perplexity, early_exaggeration, learning_rate, post_factor, min_grad_norm]
     return native_descriptor_call(entry, ANN_OP_TSNE_FIT, addresses, ints, floats)
 
 

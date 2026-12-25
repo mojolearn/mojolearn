@@ -9,9 +9,7 @@
                          3 x 8" (the R-SVD needs a tall matrix, DEVIATION 593); in `identical` (mode 1) it is admitted
     component bound      `pca_check_solver_count`: the dense route with n_components 4 > min(3, 8) is refused with
                          "full SVD n_components cannot exceed min(n_samples, n_features)"; 3 is admitted
-    TruncatedSVD tol     x_decomp/tsvd_run.mojo `tsvd_tol_refuse`: tol 1e-4 is ARPACK's and refused naming ARPACK;
-                         0.0 is admitted
-    TruncatedSVD arpack  `tsvd_algorithm_code("arpack")` is -1 (refused by the door with the value's repr); the three
+    TruncatedSVD arpack  x_decomp/tsvd_run.mojo `tsvd_algorithm_code("arpack")` is -1 (refused by the door with the value's repr); the three
                          admitted words have their codes
     whitening state      decomposition/decomp_host_impl.mojo `pca_whiten_host_run`: a negative singular value is
                          refused with "nonnegative"; an infinite singular value, a NaN component and an infinite mean
@@ -28,10 +26,10 @@ from core.hostptr import f32_ptr
 from decomposition.decomp_host_impl import pca_whiten_host_run
 from x_decomp.pca_fit_run import PCAFitRoute, pca_check_shape, pca_check_solver_count
 from x_decomp.tsvd_run import (
-    tsvd_tol_refuse, tsvd_algorithm_code, TSVD_ALGO_COVARIANCE_EIGH, TSVD_ALGO_JACOBI, TSVD_ALGO_RANDOMIZED,
+    tsvd_algorithm_code, TSVD_ALGO_COVARIANCE_EIGH, TSVD_ALGO_JACOBI, TSVD_ALGO_RANDOMIZED,
 )
 
-comptime PARITY_PCA_SHAPE_CASES = 7
+comptime PARITY_PCA_SHAPE_CASES = 5
 comptime PARITY_PCA_WHITEN_CASES = 5
 comptime _GUARD = Float32(27182.5)
 
@@ -57,15 +55,6 @@ def shape_case(unit: Int) raises:
             _refused_with(problem, "full SVD n_components cannot exceed min(n_samples, n_features)", "component bound")
     elif unit == 3:
         pca_check_solver_count(PCAFitRoute(True, False), 3, 3, 8)
-    elif unit == 4:
-        try:
-            tsvd_tol_refuse(1e-4)
-            raise Error("TruncatedSVD tol 1e-4 was admitted")
-        except problem:
-            _refused_with(problem, "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance",
-                          "TruncatedSVD tol")
-    elif unit == 5:
-        tsvd_tol_refuse(0.0)
     else:
         require(tsvd_algorithm_code(String("arpack")) == -1, "TruncatedSVD algorithm 'arpack' has a code")
         require(tsvd_algorithm_code(String("randomized")) == TSVD_ALGO_RANDOMIZED, "randomized code")

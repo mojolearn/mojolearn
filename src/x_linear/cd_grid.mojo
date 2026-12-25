@@ -46,7 +46,7 @@ from x_linear.cd import (
     t_enet_gram_cd, ESB_ROWS, esb_blocks, ecv_w_mean_cell, ecv_w_gram_cell, ecv_w_held, ecv_gap,
 )
 # lane w550-a3: enet_path / lasso_path (the path request's words and its one record body)
-from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ECV_IP_WORDS, ecv_record_point
+from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ECV_IP_XY, ECV_IP_WORDS, ecv_record_point
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 from x_linear.cd import ECV_IP_GRAM, ecv_gram_record  # lane w742: what decides about a given Gram matrix
 
@@ -1011,6 +1011,10 @@ def enetcv_fit_grid(
                 wit.p(), Int32(wo), nonce, grid_dim=_blocks(d * (d + 1) // 2 + d + 1), block_dim=ECV_TPB,
             )
             wo += _blocks(d * (d + 1) // 2 + d + 1)
+            if Int(ip[ECV_IP_XY]) != 0:
+                # lane w849: the caller's X'y over the rows' own (the host's `enetcv_fit`), before the grid reads it
+                ctx.enqueue_copy(dst_buf=dew.create_sub_buffer[DType.float32](d + d * d, d),
+                                 src_buf=dfp.create_sub_buffer[DType.float32](Int(ip[ECV_IP_XY]), d))
         else:
             comptime if ENETCV_FOLD_BLOCKS:
                 ctx.enqueue_function[fb_means_kernel](

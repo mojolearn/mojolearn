@@ -22,7 +22,7 @@ from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gaussian_process.gp_native_storage import gp_native_ints, gp_native_f64
 from gaussian_process.host.gp_host_entries import _rebuild_kernel_spec, _gpr_predict_run, _gpc_predict_run
-from gaussian_process.host.gpc_steps import gpc_ovr_combine_rows
+from gaussian_process.host.gpc_steps import gpc_ovo_code_rows, gpc_ovr_combine_rows
 
 
 struct GPHostInferenceKernels(GPNativeKernels):
@@ -151,6 +151,9 @@ struct GPHostInferenceKernels(GPNativeKernels):
 
     @staticmethod
     def gpc_combine(r: GPCCombineRequest) raises -> Int:
+        if r.probabilities == 0:
+            gpc_ovo_code_rows(r.columns, r.codes, r.rows, r.members)
+            return 0
         var columns = gp_native_ints(r.columns, r.members)
         gpc_ovr_combine_rows(columns, r.probabilities, r.codes, r.rows)
         return 0

@@ -103,7 +103,8 @@ struct KMeansDeviceKernels(KMeansNativeKernels):
         var answer = kmeans_fit(ctx, source, r.rows, r.features, r.clusters,
             centers, labels, weights, r.weight_count, r.max_iter, r.tolerance,
             UInt64(r.seed), r.n_init, r.init, r.metric, 0.0, r.oversampling,
-            lazy_shift=False, transform_out=distances, finite_word=finite_word, history=r.history)
+            lazy_shift=False, transform_out=distances, finite_word=finite_word, history=r.history,
+            relative_tol=True)
         ctx.synchronize()
         return KMeansFitResult(answer.inertia, answer.n_iter, answer.sum_scale,
             answer.weight_scale, Int(word[0]), 0,

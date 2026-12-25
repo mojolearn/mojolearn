@@ -1534,6 +1534,9 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var request = NMFFitRequest(held.x, scratch, _address(slot, 0), call[].dst.data, scratch, rows, d, nc,
         NMF_TRANSFORM, Int(words[3]), _nmf_args(words, rows, d, False), test)
     var result = driver.fit(request)
+    # lane w849: the iterations this solve ran, answered in the call and never kept in the state (a query writes no
+    # state): decomposition/forms_entry.mojo `_nmf_fixed_h` returns them
+    call[].value = Float64(result.iterations)
     _ = len(h_scratch)  # this call's scratch lives past the run that writes it
     if test:
         admitted_finite_refuse(result.finite, estimator)

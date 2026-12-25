@@ -1,0 +1,11 @@
+diff --git a/neighbors/metric_params_schema.mojo b/neighbors/metric_params_schema.mojo
+--- a/neighbors/metric_params_schema.mojo
++++ b/neighbors/metric_params_schema.mojo
+@@ -358,6 +358,6 @@
+         raise Error(read.refusal)
+     if read.p_given and own_p:
+         schema_word_put(words, _P_WORD, read.p)
+-    read.put_tail(words)
++    # SABOTAGE w849-function-metric-tail: a function's w, V and VI (and KernelDensity's metric_params) are not read
+
+

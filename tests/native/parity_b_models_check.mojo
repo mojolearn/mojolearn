@@ -10,16 +10,18 @@ driven by name through the core (checks/native_tests/parity_b_common.mojo). Each
 expectation (a refusal's words as the core schema or member writes them, or an exact identity):
 
   check_pca_refusals             PCA(4, svd_solver='full') on 3 x 8 refused "cannot exceed min"; svd_solver='arpack'
-                                 and tol=1e-4 refused naming arpack (NotImplementedError); PCA(whiten=True) refuses a
+                                 refused naming arpack (NotImplementedError); tol=-1 refused naming its range (any other
+                                 is ignored, as scikit-learn's solvers but 'arpack' do); PCA(whiten=True) refuses a
                                  NaN X naming NaN
-  check_truncated_svd_refusals   TruncatedSVD algorithm='arpack' and tol=1e-4 refused naming arpack
+  check_truncated_svd_refusals   TruncatedSVD algorithm='arpack' refused naming arpack, tol=-1 its range
   check_spectral_embedding_size  SpectralEmbedding(n_components=6) on 6 samples refused naming n_samples
   check_nmf_refusals             NMF solver='nope' and init='nope' refused naming the parameter
   check_svc_refusals             break_ties with 'ovo' refused in scikit-learn's rule; decision_function_shape='bogus'
                                  refused; a non-square precomputed X refused "needs the square"; one class refused;
                                  predict_proba without probability=True refused (AttributeError); SVR
-                                 kernel='polynomial' refused "is not a kernel name"; SVC(kernel='sigmoid', degree=2)
-                                 refused "is refused with kernel='sigmoid'"
+                                 kernel='polynomial' refused "is not a kernel name"
+  check_svc_unread_degree        SVC(kernel='sigmoid', degree=2) is SVC(kernel='sigmoid') bit for bit: degree is the
+                                 'poly' kernel's, "ignored by all other kernels" (scikit-learn)
   check_svc_precomputed_is_linear  SVC(kernel='precomputed') on the exact Gram X X^T (small integers: exact in
                                  float32) gives SVC(kernel='linear')'s decision_function bit for bit, binary and
                                  three-class
@@ -64,10 +66,9 @@ def check_pca_refusals() raises:
     require(said_a.startswith("NotImplementedError") and has_words(said_a, "arpack"),
             "svd_solver='arpack' answered '" + said_a + "'")
     var tol = Kw()
-    tol.put_float(String("tol"), 1e-4)
+    tol.put_float(String("tol"), -1.0)
     var said_t = pb_made_fit_refusal(String("PCA"), tol, _x63(), 6, 3, List[Float32]())
-    require(said_t.startswith("NotImplementedError") and has_words(said_t, "arpack"), "tol=1e-4 answered '" + said_t
-            + "'")
+    require(has_words(said_t, "range [0.0, inf)"), "tol=-1 answered '" + said_t + "'")
     var whiten = Kw()
     whiten.put_bool(String("whiten"), True)
     var x = _x63()
@@ -83,10 +84,9 @@ def check_truncated_svd_refusals() raises:
     require(said.startswith("NotImplementedError") and has_words(said, "arpack"), "algorithm='arpack' answered '"
             + said + "'")
     var tol = Kw()
-    tol.put_float(String("tol"), 1e-4)
+    tol.put_float(String("tol"), -1.0)
     var said_t = pb_made_fit_refusal(String("TruncatedSVD"), tol, _x63(), 6, 3, List[Float32]())
-    require(said_t.startswith("NotImplementedError") and has_words(said_t, "arpack"), "tol=1e-4 answered '" + said_t
-            + "'")
+    require(has_words(said_t, "range [0.0, inf)"), "tol=-1 answered '" + said_t + "'")
 
 
 def check_spectral_embedding_size() raises:
@@ -152,12 +152,23 @@ def check_svc_refusals() raises:
     # `pytest.raises(NotImplementedError, match="poly")`): a NotImplementedError naming 'poly'
     require(said_k.startswith("NotImplementedError") and has_words(said_k, "'poly'"),
             "SVR(kernel='polynomial') answered '" + said_k + "'")
-    var sig = Kw()
-    sig.put_text(String("kernel"), String("sigmoid"))
-    sig.put_int(String("degree"), 2)
-    var said_d = pb_made_fit_codes_refusal(String("SVC"), sig, _svc_x(), 9, 2, codes, 3)
-    require(has_words(said_d, "is refused with kernel='sigmoid'"), "SVC(kernel='sigmoid', degree=2) answered '"
-            + said_d + "'")
+
+
+def check_svc_unread_degree() raises:
+    var codes: List[Int32] = [0, 0, 0, 1, 1, 1]
+    var answers = List[List[Float64]]()
+    for degree in range(2, 4):  # small-loop(degree 2, and 3, the default)
+        var kw = Kw()
+        kw.put_text(String("kernel"), String("sigmoid"))
+        kw.put_int(String("degree"), degree)
+        var h = pb_new(String("SVC"), kw)
+        try:
+            pb_fit_codes(h, _svc_x(), 6, 2, codes, 2)
+            answers.append(f64s(pb_call(h, String("decision_function"), _svc_x(), 6, 2)[0]))
+        finally:
+            pb_free(h)
+    require(same_values(answers[0], answers[1]), "SVC(kernel='sigmoid', degree=2) " + shown(answers[0])
+            + " differs from degree=3's " + shown(answers[1]))
 
 
 def _gram(x: List[Float32], rows: Int, cols: Int, other: List[Float32], other_rows: Int) -> List[Float32]:
@@ -265,7 +276,8 @@ def run_checks() raises:
     var failures = Failures()
     var labels: List[String] = [String("pca_refusals"), String("truncated_svd_refusals"),
                                 String("spectral_embedding_size"), String("nmf_refusals"), String("svc_refusals"),
-                                String("svc_precomputed_is_linear"), String("tree_nonfinite_refusals")]
+                                String("svc_precomputed_is_linear"), String("svc_unread_degree"),
+                                String("tree_nonfinite_refusals")]
     for i in range(len(labels)):  # small-loop(the family's checks)
         failures.ran += 1
         try:
@@ -281,6 +293,8 @@ def run_checks() raises:
                 check_svc_refusals()
             elif i == 5:
                 check_svc_precomputed_is_linear()
+            elif i == 6:
+                check_svc_unread_degree()
             else:
                 check_tree_nonfinite_refusals()
         except error:
@@ -310,6 +324,10 @@ def test_svc_refusals() raises:
 
 def test_svc_precomputed_is_linear() raises:
     check_svc_precomputed_is_linear()
+
+
+def test_svc_unread_degree() raises:
+    check_svc_unread_degree()
 
 
 def test_tree_nonfinite_refusals() raises:

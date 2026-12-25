@@ -13,6 +13,7 @@ from core.identity_trace import IdentityTrace
 from glm.impl.qn.qn import qn_fit_x
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
+    QN_LOSS_CRAMMER_SINGER,
     QN_LOSS_LOGISTIC,
     QN_LOSS_SOFTMAX,
     QN_LOSS_SQUARED,
@@ -40,6 +41,8 @@ def qn_loss_name(loss: Int) -> String:
         return "svc-l2"
     if loss == QN_LOSS_SVR_L1:
         return "svr-l1"
+    if loss == QN_LOSS_CRAMMER_SINGER:
+        return "crammer-singer"
     return "svr-l2"
 
 
@@ -52,9 +55,10 @@ def qn_check_loss_args(loss: Int, n_classes: Int, svr_eps: Float64) raises:
     var is_binary = (
         loss == QN_LOSS_LOGISTIC or loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2
     )
-    if not (is_regression or is_binary or loss == QN_LOSS_SOFTMAX):
+    var is_joint = loss == QN_LOSS_SOFTMAX or loss == QN_LOSS_CRAMMER_SINGER
+    if not (is_regression or is_binary or is_joint):
         raise Error(
-            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 7"
+            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 8"
         )
     if is_regression and n_classes != 1:
         raise Error(
@@ -68,6 +72,8 @@ def qn_check_loss_args(loss: Int, n_classes: Int, svr_eps: Float64) raises:
         )
     if loss == QN_LOSS_SOFTMAX and not (n_classes > 2):
         raise Error("qn_fit: the softmax loss needs n_classes > 2, got " + String(n_classes))
+    if loss == QN_LOSS_CRAMMER_SINGER and not (n_classes > 2):
+        raise Error("qn_fit: the Crammer-Singer loss needs n_classes > 2, got " + String(n_classes))
     if not (svr_eps >= 0.0) or svr_eps > 3.0e38:
         raise Error("qn_fit: svr_eps must be finite and non-negative, got " + String(svr_eps))
     if svr_eps != 0.0 and not is_svr:

@@ -11,13 +11,13 @@
       "conformance_construct": {"residual_threshold": 4.0, "max_trials": 20},
       "doc": "RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit.",
       "signature": ["estimator", "*", "min_samples", "residual_threshold", "is_data_valid", "is_model_valid", "max_trials", "max_skips", "stop_n_inliers", "stop_score", "stop_probability", "loss", "random_state", "numeric_mode", "device"],
-      "words": 13,
+      "words": 14,
       "fixed": {"0": 6.0, "12": 1.0},
       "params": [
-        {"name": "estimator", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn RANSACRegressor: estimator must be None, scikit-learn's default (least squares with an intercept, LinearRegression's model): every trial's fit is that least-squares solve, run for all trials at once; fit RANSACRegressor() and read its coef_ and intercept_",
-         "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "estimator|None", "doc": "None only: the trials and the final fit are least squares with an intercept (scikit-learn's default, LinearRegression)."},
+        {"name": "estimator", "type": "estimator", "default": null, "pack": {"word_bits": 13},
+         "kind_texts": ["TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", "TypeError: RANSACRegressor: estimator takes a Mojolearn regressor (a state handle of this library) or None, got {repr}", ""],
+         "note": "lane w849: x_linear/linext_member.mojo THE NESTED REGRESSOR; was refused unless None",
+         "stage": "construct", "value": "estimator|None", "doc": "The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given, with its own random_state. `coef_` and `intercept_` exist for a LinearRegression only, and the save method takes None only."},
         {"name": "min_samples", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"1": 0, "2": 0}},
           {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'min_samples' parameter of RANSACRegressor must be an int in the range [1, inf), a float in the range [0.0, 1.0] or None. Got {repr} instead."}, "words": {"1": 2, "2": "value"}},
@@ -26,7 +26,7 @@
            "nan_refused": true, "words": {"1": 1, "2": "value"}}
          ],
          "kind_texts": ["", "", "InvalidParameterError: The 'min_samples' parameter of RANSACRegressor must be an int in the range [1, inf), a float in the range [0.0, 1.0] or None. Got {repr} instead.", "InvalidParameterError: The 'min_samples' parameter of RANSACRegressor must be an int in the range [1, inf), a float in the range [0.0, 1.0] or None. Got {repr} instead.", ""],
-         "stage": "fit", "value": "int|float|None", "doc": "Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1."},
+         "stage": "fit", "value": "int|float|None", "doc": "Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1 (with a LinearRegression only)."},
         {"name": "residual_threshold", "type": "union", "default": null, "forms": [
           {"accept": "none", "words": {"3": 0, "4": 0}},
           {"accept": "number", "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'residual_threshold' parameter of RANSACRegressor must be a float in the range [0.0, inf) or None. Got {repr} instead."},

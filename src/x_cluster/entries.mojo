@@ -692,16 +692,16 @@ comptime ENTRY_OPTICS_XI = 17
 def kmeans_plusplus_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], w: List[Float32], ip: List[Int]
 ) raises -> ClusterOut:
-    """ip = [n, d, n_clusters, seed]; `w` the n sample weights (empty: unit). f = [centers (n_clusters x d)],
-    i = [indices]: the seeding of MiniBatchKMeans and BisectingKMeans (`greedy_kmeans_pp_indices`, scikit-learn's
-    `_kmeans_plusplus` with 2 + int(log(n_clusters)) local trials)."""
+    """ip = [n, d, n_clusters, seed, n_local_trials (0 None)]; `w` the n sample weights (empty: unit). f = [centers
+    (n_clusters x d)], i = [indices]: the seeding of MiniBatchKMeans and BisectingKMeans (`greedy_kmeans_pp_indices`,
+    scikit-learn's `_kmeans_plusplus`; None: 2 + int(log(n_clusters)) local trials)."""
     var n = ip[0]
     var d = ip[1]
     var k = ip[2]
     if k < 1 or k > n:
         raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
     var rng = SplitMix64(UInt64(ip[3]))
-    var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w)
+    var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w, ip[4])
     var out = ClusterOut()
     out.f.append(gather_rows(x, d, picks))
     out.i.append(_i32(picks))
@@ -709,9 +709,26 @@ def kmeans_plusplus_entry[O: ClusterOps](
 
 
 def estimate_bandwidth_entry[O: ClusterOps](mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64]) raises -> ClusterOut:
-    """ip = [n, d]; fp = [quantile]. s = [bandwidth]: MeanShift's own estimate (`estimate_bandwidth_ops`)."""
+    """ip = [n, d, n_samples (0 None), seed]; fp = [quantile]. s = [bandwidth]: MeanShift's own estimate
+    (`estimate_bandwidth_ops`), over n_samples rows drawn without replacement when fewer than all are asked for
+    (scikit-learn's `random_state.permutation(n)[:n_samples]`; the draws here are this library's splitmix64: a swap a
+    row, serial by nature, beside the estimate's own n_samples x n_samples distances)."""
+    var n = ip[0]
+    var d = ip[1]
+    var m = ip[2]
     var out = ClusterOut()
-    out.s.append(Float64(estimate_bandwidth_ops(ops, x, ip[0], ip[1], fp[0])))
+    if m == 0 or m >= n:  # every row: their order changes no distance
+        out.s.append(Float64(estimate_bandwidth_ops(ops, x, n, d, fp[0])))
+        return out^
+    var rng = SplitMix64(UInt64(ip[3]))
+    var rows = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the row numbers the draw swaps)
+        rows.append(i)
+    var drawn = List[Int](capacity=m)
+    for t in range(m):  # driver-loop: over the drawn rows
+        rows.swap_elements(t, t + rng.below(n - t))
+        drawn.append(rows[t])
+    out.s.append(Float64(estimate_bandwidth_ops(ops, gather_rows(x, d, drawn), m, d, fp[0])))
     return out^
 
 

@@ -410,6 +410,9 @@ struct GPCQueryAllRequest(Copyable, Movable):
 
 @fieldwise_init
 struct GPCCombineRequest(Copyable, Movable):
+    """`members` class columns (the addresses at `columns`) into `rows` normalized rows and codes (one-vs-rest). With
+    `probabilities` 0 (lane w849) the one-vs-one vote: `columns` is the address of the `members` binary fits' own
+    probabilities, members x rows x 2 float64, and only `codes` is written."""
     var columns: Int
     var probabilities: Int
     var codes: Int

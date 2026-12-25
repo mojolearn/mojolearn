@@ -53,26 +53,8 @@ def kde_refuse_names() raises:
     raise Error("mojolearn KernelDensity: kernel and metric are names")
 
 
-def kde_check_metric_params_count(count: Int) raises:
-    """cuML's rule, `kernel_density.py:302-307`: at most ONE entry, and its
-    VALUE is taken regardless of its key."""
-    if count != 1:
-        raise Error("mojolearn KernelDensity: only metrics with a single "
-                    + "argument are supported, as in cuML; pass metric_params "
-                    + "with one entry")
-
-
-def kde_minkowski_supported(p: Float64) -> Bool:
-    """The binding serves Minkowski p=2 only (a NaN p is not 2)."""
-    return p == 2.0
-
-
-def kde_refuse_minkowski(params_repr: String, p_repr: String) raises:
-    raise Error("NotImplementedError: mojolearn KernelDensity: metric_params=" + params_repr
-                + " asks for "
-                + "Minkowski p=" + p_repr + ". KernelDensity serves Minkowski "
-                + "p=2 only; pass p=2, or metric='manhattan' or 'chebyshev' "
-                + "for p=1 or p=infinity.")
+# lane w849: the three metric_params refusals (one entry, p=2 only) are deleted: the dict is read by the neighbours' one
+# reader (dbscan/density_schema.mojo `kde_metric_params_hook`) and every power is served.
 
 
 # ------------------------------------------------------------ fit and scores

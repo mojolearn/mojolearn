@@ -42,13 +42,6 @@ def tsvd_normalizer_check(name: String) raises:
         raise Error("power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'")
 
 
-def tsvd_tol_refuse(tol: Float64) raises:
-    """tol is ARPACK's; only 0.0 is admitted (door `tsvd_fit` and the member boundary each wrote this)."""
-    if tol != 0.0:
-        raise Error("NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance "
-                    + "and algorithm='arpack' is not implemented; leave tol=0.0")
-
-
 def tsvd_algorithm_code(name: String) -> Int:
     """The algorithm word's code; -1 refuses (the door words the refusal with the value's repr)."""
     if name == "randomized":

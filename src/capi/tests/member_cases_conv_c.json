@@ -23135,8 +23135,8 @@
      ],
      "refusal": {
       "contains": [
-       "NotImplementedError",
-       "Minkowski p=3"
+       "TypeError",
+       "got an unexpected keyword argument 'p' in metric_params"
       ]
      }
     }

@@ -372,7 +372,8 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].features = cols
     slot[].scalars = List[Float64](length=4, fill=0.0)
     slot[].scalars[0] = result.inertia
-    slot[].scalars[1] = Float64(result.iterations)
+    # n_iter_: the kernel answers max_iter + 1 for a fit max_iter cut (cuVS' loop variable); the iterations run are max_iter
+    slot[].scalars[1] = Float64(min(result.iterations, slot[].iterations))
     slot[].scalars[2] = result.sum_scale
     slot[].scalars[3] = result.weight_scale
     slot[].loop = List[Float64](length=2, fill=0.0)

@@ -115,6 +115,7 @@ from cluster.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
+    XNEIGHBORS_KIND_LOF,
 )
 # KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
 # compiles on both columns): the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg:
@@ -311,7 +312,12 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         p3nbr_host_slots(route, kind)  # lane M-NBR: the radius sort and the ANN kinds' slots
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
-        if kind == XNEIGHBORS_KIND_KERNEL_PCA:
+        if kind == XNEIGHBORS_KIND_LOF:
+            # lane w849: the neighbours provider of its search under another metric (cluster/xneighbors_member.mojo THE
+            # METRIC'S SEARCH)
+            route.second = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_second = True
+        elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # the host x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp_host.mojo:54, :77-81):
             # the linalg stack's entries of this column (once per route)
             route.second = EntryRef(seam_kpca_eigen(), entry_ref_word(m, v, KPCA_NATIVE_COUNT))
@@ -328,6 +334,9 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _XCLUSTER_KIND_OPTICS:
             route.third = EntryRef(optics_fit_host_v1, entry_ref_word(m, v, OPTICS_FIT_COUNT))
             route.has_third = True
+            # lane w849: the neighbours provider moves the rows of metric_params' weights
+            route.fourth = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_host_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
@@ -355,6 +364,9 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEHostKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
             route.flags = KDENativeDriver(route.entry.call).metadata(KDE_CAPABILITIES)
+            # lane w849: the neighbours provider moves the rows of metric_params' weights
+            route.third = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_third = True
         else:
             route.entry = EntryRef(dbscan_native_v1[DBSCANHostKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
             route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)
@@ -399,7 +411,10 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         p3nbr_device_slots(route, kind)  # lane M-NBR
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
-        if kind == XNEIGHBORS_KIND_KERNEL_PCA:
+        if kind == XNEIGHBORS_KIND_LOF:
+            route.second = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_second = True
+        elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # the device x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp.mojo:98, :129-134):
             # the linalg stack's entries of this column (once per route)
             route.second = EntryRef(seam_kpca_eigen(), entry_ref_word(m, v, KPCA_NATIVE_COUNT))
@@ -433,6 +448,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _XCLUSTER_KIND_OPTICS:
             route.third = EntryRef(optics_fit_device_v1, entry_ref_word(m, v, OPTICS_FIT_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_device_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
@@ -465,6 +482,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEDeviceKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
             route.flags = KDENativeDriver(route.entry.call).metadata(KDE_CAPABILITIES)
+            route.third = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_third = True
         else:
             route.entry = EntryRef(dbscan_native_v1[DBSCANDeviceKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
             route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)

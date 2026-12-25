@@ -34,7 +34,7 @@ from std.math import fma
 from std.memory import bitcast
 
 from checks.fixed_point import choose_scale
-from checks.numerics import ftz, identical_mul
+from checks.numerics import ftz, identical_mul, identical_mul64
 
 comptime SUM_SCALE_CHUNK = 2048
 """Rows one thread folds serially in stage 1."""
@@ -107,3 +107,59 @@ def sum_scale_from_columns(cols: List[Float32], n_samples: Int) raises -> Float6
     var flush = Float64(4 * n_samples) * 1.1754943508222875e-38
     var bound = fma(Float64(worst), grow, flush)
     return choose_scale(bound, n_samples)
+
+
+# ---- THE RELATIVE TOLERANCE (lane w849): scikit-learn's KMeans and MiniBatchKMeans compare the summed squared change of
+# the centres with tol times the mean of the features' variances (`_kmeans.py _tolerance`), so a rescaled X stops where
+# X stops. The variances are two fixed-order float32 folds over the same row chunks as the scale's: each feature's sum,
+# then its summed squares about the mean those sums give (`spread_sum_step`, `spread_square_step`: every partial
+# flushed, no fused product), each chunk's partials folded in chunk order. A mean off by a rounding adds its square to
+# the variance and nothing else.
+
+#: The smallest normal Float32: a shift is a Float32 sum of squares, zero or at least this, so a test `shift < this`
+#: is `shift == 0`
+comptime SPREAD_ZERO_SHIFT = Float64(1.1754943508222875e-38)
+
+
+@always_inline
+def spread_sum_step(acc: Float32, v: Float32) -> Float32:
+    """One term (a value, or a chunk's partial) added to a feature's running sum."""
+    return ftz(acc + ftz(v))
+
+
+@always_inline
+def spread_square_step(acc: Float32, v: Float32, mean: Float32) -> Float32:
+    """One value's squared distance to the feature's mean added to the running sum."""
+    var t = ftz(ftz(v) - mean)
+    return ftz(acc + ftz(identical_mul(t, t)))
+
+
+@always_inline
+def spread_asked(tol: Float64) -> Bool:
+    """Whether a relative tolerance needs the variances: 0 is itself on any scale, and a negative or NaN one goes to
+    the fit's own refusal."""
+    return tol > 0.0
+
+
+def spread_scaled(squares: List[Float32], n_samples: Int, tol: Float64) -> Float64:
+    """`tol` times the mean over the features of their variance `squares[f] / n_samples`; 0 where a variance is past
+    float32 range (only centres that did not move are then below it)."""
+    var total = Float64(0.0)
+    for f in range(len(squares)):  # small-loop(the features' sums, once per fit)
+        if not sum_scale_is_finite(squares[f]):
+            return 0.0
+        total = total + Float64(squares[f])
+    if total == 0.0:
+        return 0.0
+    return identical_mul64(tol, total / Float64(n_samples * len(squares)))
+
+
+def spread_tolerance(squares: List[Float32], n_samples: Int, tol: Float64) -> Float64:
+    """The threshold KMeans' centre shift must be below (`spread_scaled`), at least SPREAD_ZERO_SHIFT, so a fit whose
+    centres did not move stops, with tol 0 and with constant columns too (scikit-learn's test is `shift <= tol`).
+    `squares` is not read where `spread_asked` is False."""
+    if spread_asked(tol):
+        return max(spread_scaled(squares, n_samples, tol), SPREAD_ZERO_SHIFT)
+    if tol == 0.0:
+        return SPREAD_ZERO_SHIFT
+    return tol

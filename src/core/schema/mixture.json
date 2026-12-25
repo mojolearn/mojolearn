@@ -152,7 +152,7 @@
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (it seeds the library's own host stream; a RandomState object is not taken)"},
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows."
+          "doc": "Non-negative seed for the initialization and for `sample`. None (the default) is the fixed seed 0 for both: every fit gives the same model and every `sample` call the same rows; scikit-learn draws fresh ones for None."
         },
         {
           "name": "weights_init",

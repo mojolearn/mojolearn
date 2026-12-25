@@ -1,0 +1,11 @@
+diff --git a/kde/kde_power_words.mojo b/kde/kde_power_words.mojo
+--- a/kde/kde_power_words.mojo
++++ b/kde/kde_power_words.mojo
+@@ -22,6 +22,6 @@
+
+ def kde_metric_power(name: String, fallback: Float32) raises -> Float32:
+     """The power a metric name carries, else `fallback` (the caller's `metric_arg`). Once per request."""
+-    if not name.startswith(String(_PREFIX)):
++    if name.byte_length() > 0:  # SABOTAGE w849-kde-power-ignored: every power is 2
+         return fallback
+     var digits = name.as_bytes()

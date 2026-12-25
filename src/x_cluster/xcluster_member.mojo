@@ -62,7 +62,10 @@ MEMBER_OP_NEW parameters (Float64 words):
   value, [6] its float word, [7] cluster_method (0 'xi', 1 'dbscan'),
   [8] predecessor_correction (0 / 1), [9] metric code, [10] metric power,
   [11] max_eps, [12] xi (the class's second read), [13] eps (max_eps for
-  None). The OPTICS entry (core/optics_fit_api.mojo `OpticsFitDriver`, the
+  None); then, with metric_params' weights of 'minkowski' (lane w849), the
+  tail [14 ..] of neighbors/metric_space.mojo THE WORDS, whose rows the
+  neighbours provider in `route.fourth` moves. The OPTICS entry
+  (core/optics_fit_api.mojo `OpticsFitDriver`, the
   binding's `optics_fit_native_api_v1`) is `route.third`. No sample weights,
   no predict (scikit-learn's AttributeError words).
   kind 5 BayesianGaussianMixture (13 words): [0] 5, [1] n_components,
@@ -276,6 +279,11 @@ from core.member_history import history_asked, history_export, history_import, h
 # lane w749b: OPTICS' algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from core.member_history import fit_option
 from cluster.neighbor_search import neighbor_tree_knn_once
+# lane w849: OPTICS' metric_params weights
+from neighbors.metric_space import (
+    MSPACE_FORM_NONE, MSPACE_TAIL, metric_space_build, metric_space_overflow, metric_space_take,
+)
+from neighbors.neighbors_entry_table import nb_metric_space_call
 from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
@@ -716,6 +724,8 @@ def _word_count(kind: Int, w: _Words, given: Int) raises -> Int:
         return _AP_DATA + member_words_f32_slots(Int(w[8]))
     if kind == _KIND_BGMM and given >= _BG_DATA:
         return _bgmm_offsets(w)[6]
+    if kind == _KIND_OPTICS and given >= _OPTICS_WORDS + 3:
+        return _OPTICS_WORDS + 3 + Int(w[_OPTICS_WORDS + 1])  # [the form, the size, 0] and one weight a feature
     raise Error("member ABI: a " + _name(kind) + " member's data words are incomplete")
 
 
@@ -1267,7 +1277,36 @@ comptime _OPTICS_OPTION_ALGORITHM = 0
 comptime _OPTICS_OPTION_LEAF_SIZE = 1
 
 
-def _optics_tree_knn(call: _Call, kind: Int, leaf: Int, rows: Int, cols: Int, min_samples: Int,
+def _optics_weighted(slot: _Slot) -> Bool:
+    """An OPTICS state with metric_params' weights (lane w849): its fit reads X's host words, which it moves."""
+    return slot[].kind == _KIND_OPTICS and len(slot[].words) > _OPTICS_WORDS
+
+
+def _optics_moved(slot: _Slot, call: _Call, power: Float64) raises -> List[Float32]:
+    """X in the weighted distance's space (neighbors/metric_space.mojo): the unweighted distances of the moved rows are
+    the weighted ones of X, so the fit after it is the one without weights. By the neighbours provider of the route's
+    column, once per fit; X is tested finite first."""
+    if not call[].route.has_fourth:
+        raise Error("member ABI: an OPTICS member with metric_params weights needs the neighbours provider")
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
+                               rows * cols):
+        admitted_finite_refuse(1, "OPTICS")
+    var tail = List[Float64](length=MSPACE_TAIL, fill=0.0)
+    for k in range(_OPTICS_WORDS, len(slot[].words)):  # small-loop(the metric's own values, once per fit)
+        tail.append(slot[].words[k])
+    var space = metric_space_take(_Words(unsafe_from_address=Int(tail.unsafe_ptr())), len(tail), MSPACE_FORM_NONE)
+    metric_space_build(space, power, cols, call[].x.data)
+    var moved = List[Float32](unsafe_uninit_length=max(rows * cols, 1))  # every word written by the move
+    metric_space_overflow(nb_metric_space_call(call[].route.fourth.call, call[].x.data,
+        Int(space.centre.unsafe_ptr()), Int(space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows, cols, space.kind))
+    _ = space^  # the map's words, read through their addresses
+    _ = tail^
+    return moved^
+
+
+def _optics_tree_knn(x: Int, kind: Int, leaf: Int, rows: Int, cols: Int, min_samples: Int,
                      metric: OpticsMetric) raises -> List[Float32]:
     """OPTICS.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
     compute_optics_graph: `nbrs = NearestNeighbors(algorithm=..., leaf_size=...)`, the core distances
@@ -1295,13 +1334,12 @@ def _optics_tree_knn(call: _Call, kind: Int, leaf: Int, rows: Int, cols: Int, mi
     if min_samples < 1 or min_samples > rows:
         raise Error("ValueError: mojolearn OPTICS: min_samples=" + String(min_samples) + " is not between 1 and the "
             + String(rows) + " samples")
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
-                               rows * cols):
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x), rows * cols):
         admitted_finite_refuse(1, "OPTICS")
     var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
     var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
-    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, call[].x.data, rows, cols, code, metric.power,
-                           call[].x.data, rows, min_samples, False, Int(distances.unsafe_ptr()),
+    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
+                           x, rows, min_samples, False, Int(distances.unsafe_ptr()),
                            Int(ids.unsafe_ptr()))
     _ = len(ids) + len(distances)  # written through their addresses above
     return distances^
@@ -1338,20 +1376,26 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if Int(w[1]) < 2:
         optics_precomputed_square(metric.code, rows, cols)
     var is_xi = w[7] == 0.0
+    var x = call[].x.data
+    var moved = List[Float32]()
+    if _optics_weighted(slot):
+        moved = _optics_moved(slot, call, w[10])
+        x = Int(moved.unsafe_ptr())
     slot[].clear()
-    var request = optics_fit_request(VariantsSpan(call[].x.data, rows * cols), rows, cols, min_samples,
+    var request = optics_fit_request(VariantsSpan(x, rows * cols), rows, cols, min_samples,
         min_cluster_size, is_xi, w[8] != 0.0, metric, w[11], w[12], w[13])
     var result = OpticsFitResultSlot()
     var tree_word = Int(fit_option(call, _OPTICS_OPTION_ALGORITHM))
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'
-        var knn = _optics_tree_knn(call, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
+        var knn = _optics_tree_knn(x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
                                    min_samples, metric)
         OpticsFitDriver(call[].route.third.call).fit_given(request, Int(knn.unsafe_ptr()), result)
         _ = len(knn)  # read by the fit through its address
     else:
         OpticsFitDriver(call[].route.third.call).fit(request, result)
+    _ = moved^  # read by the fit through `x`
     swap(slot[].core_distances, result.storage[0].core_distances)
     swap(slot[].reachability, result.storage[0].reachability)
     swap(slot[].ordering, result.storage[0].ordering)
@@ -3096,11 +3140,15 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
         var which = -1
+        var host_rows = False  # (lane w849) this state's fit takes X's host words only
         if call[].state != 0:
-            which = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
+            var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            which = held[].kind
+            host_rows = _optics_weighted(held)
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-cluster3): the fold kinds on a route that reads
         # THE FOLD X WORD (`_fold_ready`); every other kind and the CPU column keep the caller's gather.
-        var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (_fold_kind(which) and _fold_ready(call)) else 0
+        var fold = (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE) if (
+            _fold_kind(which) and not host_rows and _fold_ready(call)) else 0
         # THE DEVICE HAND-OFF (lane w29-device-io): a live fold kind reads a hand-off X at the operations its fold
         # route serves (`_fold_operation`, `_handoff_op`), kind-exact
         if fold != 0 and which >= 0:
@@ -3190,7 +3238,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if member_is_handoff(call[].x) and not (_fold_kind(kind) and _fold_operation(kind, operation)
-                                            and _fold_ready(call)):
+                                            and _fold_ready(call) and not _optics_weighted(slot)):
         # THE DEVICE HAND-OFF's fallback for an operation no device form serves (the capability bits are per group:
         # MeanShift's score, say): the slot's words home once (counted, RUC_HANDOFF), then the host call
         var x = call[].x
@@ -3206,7 +3254,7 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
     if member_is_handoff(call[].x):
         _handoff_op(slot, call, operation)  # THE DEVICE HAND-OFF (lane w29-device-io)
     elif (call[].row_index.rows > 0 and _fold_kind(kind) and _fold_operation(kind, operation)
-            and _fold_ready(call)):
+            and _fold_ready(call) and not _optics_weighted(slot)):
         _fold_op(slot, call, operation)
     elif operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH:
         _minibatch_fit(slot, call)

@@ -370,7 +370,15 @@ def archive_save_gpc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     # kernels, and modes, the mode warm_start continues from. A state without them writes the file it always did
     var own = archive_block(plan, state, _B_CLASS_KERNELS, est)
     var modes = archive_block(plan, state, _B_MODES, est)
-    admitted.append(_flat_member(String("L"), factor, [m, n * n]))
+    # multi_class='one_vs_one' (lane w849): L, pi, wsr and modes are vectors, the class pairs' own words end to end;
+    # y holds -1 where a row is not of the pair
+    var pairs = k > 2 and archive_word(record, 7) != 0.0
+    var row_shape: List[Int] = [m, n]
+    var factor_shape: List[Int] = [m, n * n]
+    if pairs:
+        row_shape = [pi.rows]
+        factor_shape = [factor.rows]
+    admitted.append(_flat_member(String("L"), factor, factor_shape^))
     if own.rows > 0:
         admitted.append(_flat_member(String("class_kernels"), own, [m, own.cols]))
     admitted.append(archive_classes_member(plan, record, state, String("classes")))
@@ -380,14 +388,14 @@ def archive_save_gpc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     admitted.append(_flat_member(String("ls"), ks, [ks.rows * ks.cols]))
     admitted.append(archive_i32_words(String("ls_len"), _table_ints(record, _HEADER + 2 * nodes, nodes)))
     if modes.rows > 0:
-        admitted.append(_flat_member(String("modes"), modes, [m, n]))
+        admitted.append(_flat_member(String("modes"), modes, row_shape.copy()))
     admitted.append(archive_i64_words(String("n_iter"), n_iter))
     admitted.append(archive_i64_words(String("nb"), nb))
-    admitted.append(_flat_member(String("pi"), pi, [m, n]))
+    admitted.append(_flat_member(String("pi"), pi, row_shape.copy()))
     var item = archive_f64_at(s, 13, est) != 0.0  # an estimators_ item, made from words: its record names no setting
     if item and archive_word(record, 2) != 0.0:
         admitted.append(archive_i64_words(String("warm_start"), [1]))  # <i8 [1]; absent: False
-    admitted.append(_flat_member(String("wsr"), wsr, [m, n]))
+    admitted.append(_flat_member(String("wsr"), wsr, row_shape^))
     admitted.append(archive_view_member(String("x"), x, [n, d]))
     admitted.append(_flat_member(String("y"), y, [m, n]))
     _add_free_values(admitted, record, nodes, count_scales)
@@ -464,9 +472,14 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # first: the scalars lay the state out
     load.block(archive_block_of(_B_X, members[b[4]], n, d))
     load.block(archive_block_of(_B_Y, members[b[6]], m, n))
-    load.block(archive_block_of(_B_L, members[b[7]], m * n, n))
-    load.block(archive_block_of(_B_PI, members[b[8]], m, n))
-    load.block(archive_block_of(_B_WSR, members[b[9]], m, n))
+    if len(members[b[7]].layout.shape) == 1:  # the class pairs' words (lane w849)
+        load.block(archive_block_of(_B_L, members[b[7]], members[b[7]].layout.count, 1))
+        load.block(archive_block_of(_B_PI, members[b[8]], members[b[8]].layout.count, 1))
+        load.block(archive_block_of(_B_WSR, members[b[9]], members[b[9]].layout.count, 1))
+    else:
+        load.block(archive_block_of(_B_L, members[b[7]], m * n, n))
+        load.block(archive_block_of(_B_PI, members[b[8]], m, n))
+        load.block(archive_block_of(_B_WSR, members[b[9]], m, n))
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))
     if native_archive_field_index(members, "class_kernels") >= 0:
@@ -474,7 +487,8 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
         load.block(archive_block_of(_B_CLASS_KERNELS,
                                     members[archive_held(members, "class_kernels", "<f4", m * width)], m, width))
     if native_archive_field_index(members, "modes") >= 0:
-        load.block(archive_block_of(_B_MODES, members[archive_held(members, "modes", "<f4", m * n)], m, n))
+        var words = members[b[8]].layout.count  # as many as pi: m x n, or the class pairs' rows
+        load.block(archive_block_of(_B_MODES, members[archive_held(members, "modes", "<f4", words)], words, 1))
     var fit_block = ArchiveBlock(_B_MEMBERS, m, 3, MEMBER_F64, _f64_bytes(fits))
     load.block(fit_block^)  # last: MEMBER_IMPORT_DONE
     load.classes = k

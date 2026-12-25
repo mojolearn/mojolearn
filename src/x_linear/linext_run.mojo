@@ -26,8 +26,9 @@ from checks.numerics import identical_mul64, identical_log64, identical_pow64
 from x_decomp.ops import fa, fm
 from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (
-    lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_yn2, lx_subset_scratch, lx_binom_capped, lx_unkey,
+    lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_yn2, lx_subset_scratch, lx_binom_capped, lx_unkey, lx_subset_draw,
 )
+from x_decomp.ops import IP
 from x_linear.linext_mt import MT_DESC, MT_FLAG_WARM, mt_slot_words
 from x_linear.linext_mt import MT_FLAG_RANDOM  # lane w689: selection='random'
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as an Int32 word
@@ -380,7 +381,7 @@ def mt_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, rat
 # ---------------------------------------------------------------- RANSAC
 
 
-def _dynamic_max_trials(n_inliers: Float64, n: Int, m: Int, probability: Float64) -> Float64:
+def ransac_dynamic_trials(n_inliers: Float64, n: Int, m: Int, probability: Float64) -> Float64:
     """scikit-learn's _dynamic_max_trials, in float64 with the pinned seams."""
     var ratio = n_inliers / Float64(n)
     var nom = max(_EPS64, 1.0 - probability)
@@ -394,6 +395,51 @@ def _dynamic_max_trials(n_inliers: Float64, n: Int, m: Int, probability: Float64
     if c < q:
         c = c + 1.0
     return abs(c)
+
+
+def ransac_threshold[C: LxColumn](mut col: C, n: Int, tn: Int) raises -> Float32:
+    """residual_threshold None: the median absolute deviation of y."""
+    var med = lx_median(col, -1, n * tn, Float32(0), False)
+    return lx_median(col, -1, n * tn, med, True)
+
+
+def ransac_failed(skips: Int, max_skips: Float64) raises:
+    """scikit-learn's refusal of a fit that found no consensus set."""
+    if Float64(skips) > max_skips:
+        raise Error("ValueError: RANSAC skipped more iterations than `max_skips` without finding a valid consensus "
+            + "set. Iterations were skipped because each randomly chosen sub-sample failed the passing criteria. "
+            + "See estimator attributes for diagnostics (n_skips*).")
+    raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were skipped "
+        + "because each randomly chosen sub-sample failed the passing criteria. See estimator attributes for "
+        + "diagnostics (n_skips*).")
+
+
+def ransac_rows(seed: UInt64, trial: Int, n: Int, m: Int) -> List[Int64]:
+    """Trial `trial`'s m rows on the host, the draw every column makes (`lx_subset_draw`): for a trial another
+    estimator fits (lane w849)."""
+    var drawn = List[Int32](length=m, fill=Int32(0))
+    lx_subset_draw(seed, UInt64(trial), n, m, IP(unsafe_from_address=Int(drawn.unsafe_ptr())), 0)
+    var rows = List[Int64](capacity=m)
+    for j in range(m):  # small-loop(one trial's rows)
+        rows.append(Int64(drawn[j]))
+    return rows^
+
+
+def ransac_judge[C: LxColumn](mut col: C, n: Int, tn: Int, squared: Bool, thr: Float32,
+                              mask: Bool) raises -> List[Float32]:
+    """A trial another estimator fitted (lane w849): `col` holds that estimator's predictions, n x T, in X's place and
+    the targets and weights as they are, and the T x T identity without an intercept is its model, so the least-squares
+    trials' own bodies judge it: the inlier count and the score, or with `mask` the n words of the inlier mask."""
+    col.begin(tn * tn + 2 + n, 1)
+    var identity = List[Float32](length=tn * tn, fill=Float32(0))
+    for t in range(tn):  # small-loop(the targets)
+        identity[t * tn + t] = Float32(1)
+    col.put(0, identity)
+    if mask:
+        col.mask(tn, tn, False, 0, squared, thr, tn * tn + 2)
+        return col.fetch(tn * tn + 2, n)
+    col.trials(1, tn, tn, False, 0, squared, thr, tn * tn)
+    return col.fetch(tn * tn, 2)
 
 
 def ransac_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, intercept: Bool, m: Int, thr_given: Bool,
@@ -434,8 +480,7 @@ def ransac_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, intercept: Bool,
     col.begin(words, max(batch * m, 1))
     var thr = Float32(thr_value)
     if not thr_given:
-        var med = lx_median(col, -1, n * tn, Float32(0), False)
-        thr = lx_median(col, -1, n * tn, med, True)
+        thr = ransac_threshold(col, n, tn)
     # scikit-learn's loop (sklearn/linear_model/_ransac.py fit) over the trials' words, in trial order
     var n_inliers_best = 1.0
     var score_best = -inf[DType.float64]()
@@ -474,19 +519,13 @@ def ransac_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, intercept: Bool,
             score_best = score
             best = trials - 1
             col.copy_words(coefs + u * p * tn, bestc, p * tn)
-            bound = min(bound, _dynamic_max_trials(n_inliers_best, n, m, stop_probability))
+            bound = min(bound, ransac_dynamic_trials(n_inliers_best, n, m, stop_probability))
             if n_inliers_best >= stop_n_inliers or score_best >= stop_score:
                 ended = True
                 break
         base += batch
     if best < 0:
-        if Float64(skips) > max_skips:
-            raise Error("ValueError: RANSAC skipped more iterations than `max_skips` without finding a valid consensus "
-                + "set. Iterations were skipped because each randomly chosen sub-sample failed the passing criteria. "
-                + "See estimator attributes for diagnostics (n_skips*).")
-        raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were skipped "
-            + "because each randomly chosen sub-sample failed the passing criteria. See estimator attributes for "
-            + "diagnostics (n_skips*).")
+        ransac_failed(skips, max_skips)
     col.mask(d, tn, intercept, bestc, squared, thr, mask)
     col.blocks(blocks, LX_BLOCK_ROWS, d, tn, intercept, mask, bscr, stack)
     col.stack_solve(blocks, p, tn, stack, cscr, sol)

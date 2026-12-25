@@ -90,6 +90,7 @@ from gaussian_process.gpc_common import (
     gpc_validate_max_iter,
 )
 from gaussian_process.gpc_proba64 import gpc_ovr_combine_row, gpc_pi_star_sf64
+from gaussian_process.gpc_proba64 import gpc_ovo_class_count, gpc_ovo_code_row
 from gaussian_process.gpc_items import gpc_residual_item
 from gaussian_process.gpc_newton import gpc_newton_device
 from gemm.checks.gemm_identical import (
@@ -180,6 +181,34 @@ def gpc_ovr_combine_kernel(cols: _GU, dst: _GU, codes: _GI, n: Int32, k: Int32):
     var t = _gtid()
     if t < Int(n):
         gpc_ovr_combine_row(cols, dst, codes, t, Int(n), Int(k))
+
+
+def gpc_ovo_code_kernel(pairs: _GU, codes: _GI, n: Int32, k: Int32):
+    """The one-vs-one vote, one query row per thread (`gpc_proba64.mojo::gpc_ovo_code_row`; lane w849)."""
+    var t = _gtid()
+    if t < Int(n):
+        gpc_ovo_code_row(pairs, codes, t, Int(n), Int(k))
+
+
+def gpc_ovo_codes_device(pairs_addr: Int, codes_addr: Int, n: Int, members: Int) raises:
+    """The one-vs-one codes of `n` rows from the `members` binary fits' probabilities (`members` x n x 2 float64 at
+    `pairs_addr`) into the int32 words at `codes_addr`."""
+    var ctx = _family_ctx()
+    var din = ctx.enqueue_create_buffer[DType.uint64](members * n * 2)
+    ctx.enqueue_copy(dst_buf=din, src_ptr=_GU(unsafe_from_address=pairs_addr))
+    var dcodes = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_function[gpc_ovo_code_kernel](
+        _GU(unsafe_from_address=Int(din.unsafe_ptr())),
+        _GI(unsafe_from_address=Int(dcodes.unsafe_ptr())),
+        Int32(n),
+        Int32(gpc_ovo_class_count(members)),
+        grid_dim=_gblocks(n),
+        block_dim=GPC_STEP_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=codes_addr), src_buf=dcodes)
+    ctx.synchronize()
+    _ = din^
+    _ = dcodes^
 
 
 def gpc_ovr_combine_host(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n: Int) raises:

@@ -1,0 +1,12 @@
+diff --git a/x_linear/cd.mojo b/x_linear/cd.mojo
+--- a/x_linear/cd.mojo
++++ b/x_linear/cd.mojo
+@@ -306,7 +306,7 @@
+         # fold-block route needs folds, and a path has none), the grid, then every alpha warm-started on all rows
+         _prep(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
+         if t.lead():
+-            if ldi(ip, ECV_IP_XY) != 0:
++            if ldi(ip, ECV_IP_XY) < 0:  # SABOTAGE w849-path-xy-ignored: the path's own X'y
+                 copy(fw, q, fp, ldi(ip, ECV_IP_XY), d)
+             ecv_alphas(res, alphas, fp, 1, a_n, explicit, eps, fw, q, d, n, positive)
+         t.sync()

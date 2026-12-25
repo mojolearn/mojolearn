@@ -2640,7 +2640,8 @@ def method_call_expects(e, m, call, labels=None):
         expects = [x for x in expects if x.get("of") != ""]
         undecided = list(undecided) + ["form"]
         numeric = [k for k in numeric if k not in ("rows_sum", "range", "in_set")]
-    if (m.get("sparse") or {}).get("output") in ("csr", "same") and any(
+    # (lane w849: "csr_answer": the model's settings say whether the rows are a CSR matrix or a dense array)
+    if (m.get("csr_answer") or (m.get("sparse") or {}).get("output") in ("csr", "same")) and any(
             isinstance(a, dict) and a.get("key") == "X" and ("csr" in a or "sparse" in a)
             for a in call.get("arrays") or []):
         # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is

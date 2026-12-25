@@ -320,6 +320,7 @@ def archive_save_kde(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     # of bandwidth='scott' / 'silverman' (NEW word [1] holds the rule's negative code, which the file cannot carry)
     var used = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 7, est)
     var bandwidth = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=used.data)[0]
+    archive_metric_params_save(admitted, record)  # lane w849
     return native_archive_kde_members(admitted^, est, archive_is_fast(plan), bandwidth, meta)
 
 
@@ -336,6 +337,7 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
     load.put(String("bandwidth"), archive_value_float(plan.reals[0]))
     load.put(String("kernel"), archive_value_text(archive_saved_text(members, String("kernel"))))
     load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
+    archive_metric_params_load(members, load)  # lane w849
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, members[plan.blocks[0]], n, nf))
     if plan.blocks[1] >= 0:
         load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 5, members[plan.blocks[1]], 1, n))

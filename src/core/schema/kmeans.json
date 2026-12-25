@@ -117,7 +117,8 @@
           ],
           "stage": "fit_xy",
           "value": "float",
-          "doc": "Stop when the centers move less than this between iterations."
+          "note": "lane w849: relative, as the reference's _tolerance(X, tol) (cluster/impl/sum_scale_plan.mojo spread_tolerance); the fit compared tol itself before",
+          "doc": "Relative tolerance: a run stops at the iteration whose centers move, in summed squared distance, less than tol times the mean of the features' variances. 0 stops only when no center moves."
         },
         {
           "name": "random_state",

@@ -11,6 +11,7 @@ message and the identical resident entry stay in `minibatch_ptr.mojo`, which
 every build reads and which does not import this module.
 """
 from max.gpu.host import DeviceBuffer
+from cluster.impl.sum_scale_plan import spread_asked, spread_scaled
 from x_cluster.bodies import SplitMix64
 from x_cluster.common import nearest_all, sum_f64, greedy_kmeans_pp_indices_slot
 from x_cluster.device_ops import DeviceOps
@@ -54,13 +55,14 @@ def minibatch_entry_ptr(
         # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF (old path: the unit-weight, tol <= 0 gate of the FAST Apple device steps; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 653e50e4f4.
         # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF.patch; record in docs/TOMBSTONES.md.
         # store_history (lane w530-t11b, int word 13): these resident steps keep no host values per step, so a fit
-        # that asked takes the one step loop (`minibatch_fit`), once per fit
-        if has_w or n * d != nx or (len(ip) > 13 and ip[13] != 0):
+        # that asked takes the one step loop (`minibatch_fit`), once per fit; so does compute_labels=False (int word
+        # 14), whose inertia is that loop's weighted average of the batch inertias (lane w849)
+        if has_w or n * d != nx or (len(ip) > 13 and ip[13] != 0) or (len(ip) > 14 and ip[14] == 0):
             return False
         var p = MiniBatchParams(
             k=ip[2], max_iter=ip[3], batch_size=ip[4], tol=fp[0], max_no_improvement=ip[5],
             init_size=ip[6], n_init=ip[7], reassignment_ratio=fp[1], seed=UInt64(ip[9]),
-            has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0, history=0,
+            has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0, history=0, labels=True,
         )
         var k = p.k
         if k < 1 or k > n:
@@ -172,10 +174,14 @@ def minibatch_entry_ptr(
         var w = List[Float32](length=k, fill=Float32(0))
         var n_steps = (p.max_iter * n) // batch
         var steps_done = 0
+        # the relative tolerance, as `minibatch_fit`
+        var stop_tol = Float64(0)
+        if spread_asked(p.tol):
+            stop_tol = spread_scaled(ops.spread_squares(xs, n, d), n, p.tol)
         if n_steps > 0:
             if not ops.minibatch_fast(
                 xs, n, d, k, batch, n_steps, p.max_no_improvement, p.reassignment_ratio, p.seed, rng, c, w,
-                steps_done, p.tol, List[Float64](),
+                steps_done, stop_tol, List[Float64](),
             ):
                 raise Error("MiniBatchKMeans: the device steps refused a shape the zero-copy path admitted")
         var labels = List[Int32]()

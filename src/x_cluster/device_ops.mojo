@@ -76,7 +76,7 @@ from x_cluster.bodies import (
     LINK_MEDIAN,
     LINK_WARD,
 )
-from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device
+from cluster.estimator import kmeans_fit, kmeans_fit_rows, kmeans_fit_rows_resident, kmeans_fit_device, spread_enqueue
 from x_cluster.harmony_kernels import (
     hm_codes_kernel, hm_rownorm_kernel, hm_count_part_kernel, hm_count_fold_kernel, hm_scale_kernel,
     hm_eo_part_kernel, hm_eo_fold_kernel, hm_block_eo_fold_kernel, hm_block_r_kernel, hm_objective_kernel,
@@ -2992,6 +2992,16 @@ struct DeviceOps(ClusterOps):
             self._ip(idx), Int32(m), Int32(n), state, grid_dim=_grid(m), block_dim=TPB,
         )
         self._ph1("mb_draw")
+
+    def spread_squares(mut self, x: Int, n: Int, d: Int) raises -> List[Float32]:
+        self._ph0()
+        var held = List[DeviceBuffer[DType.float32]]()
+        var squares = List[Float32]()
+        spread_enqueue(self.ctx, self.f[x], n, d, held, squares)
+        self._sync()
+        _ = len(held)  # used by the launches the wait above ended
+        self._ph1("spread_squares")
+        return squares^
 
     def mb_wdraw(mut self, idx: Int, m: Int, cum: Int, n: Int, state: UInt64) raises:
         self._ph0()

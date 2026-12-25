@@ -101,6 +101,7 @@ every host.
 """
 from std.math import log, pi, sqrt
 from std.memory import bitcast
+from kde.kde_power_words import kde_is_power_metric
 from core.d64_words import D64_HALF, dv, dmul, dfrom_int
 from core.special_d64 import sd_gammaln, sd_round_f32  # lane w530-t1: the one float64 log-gamma
 from core.accelerator_target import TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
@@ -414,7 +415,7 @@ def metric_from_name(name: String) raises -> Int:
         return DIST_LINF
     if name == "cosine":
         return DIST_COSINE_EXPANDED
-    if name == "minkowski":
+    if kde_is_power_metric(name):
         return DIST_LP_UNEXPANDED
     if (
         name == "canberra"

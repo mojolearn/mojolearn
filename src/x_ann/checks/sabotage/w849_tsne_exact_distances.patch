@@ -1,0 +1,11 @@
+diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
+--- a/x_ann/tsne_core.mojo
++++ b/x_ann/tsne_core.mojo
+@@ -551,6 +551,6 @@
+     for j in range(n):
+         if j == i:
+             continue
+-        nn_d.unsafe_store(at, ts_sqdist(x, i, j, d))
++        nn_d.unsafe_store(at, ts_sqdist(x, i, j, d) + Float32(j))  # SABOTAGE w849-tsne-exact-distances
+         nn_i.unsafe_store(at, Int32(j))
+         at += 1

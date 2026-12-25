@@ -8,6 +8,6 @@ index 29794e9979..65f40c4250 100644
          raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
 -    var rng = SplitMix64(UInt64(ip[3]))
 +    var rng = SplitMix64(UInt64(ip[3] + 1))  # SABOTAGE coverage-c-kmeans-plusplus-seed (lane w520-s3a, 2026-12-20)
-     var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w)
+     var picks = greedy_kmeans_pp_indices(ops, x, n, d, k, rng, w, ip[4])
      var out = ClusterOut()
      out.f.append(gather_rows(x, d, picks))

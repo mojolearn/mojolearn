@@ -41,7 +41,7 @@ struct EncodeWords(Copyable, Movable):
     """`_sparse_encode`'s options, read once by UNPACK: `algorithm` the
     position in `_SPARSE_ALGOS` (0 lasso_lars, 1 lasso_cd, 2 lars, 3 omp,
     4 threshold), `count` the nonzero budget (lars, omp), `reg` the alpha,
-    `max_iter` and `positive` (lasso), `positive_flag` (threshold)."""
+    `max_iter` and `positive` (lasso), `positive_flag` (threshold; lars and omp refuse it)."""
     var algorithm: Int
     var count: Int
     var reg: Float64
@@ -156,6 +156,10 @@ def dl_sparse_encode(mut kit: DKit, x: Int, d: Int, words: EncodeWords, init: In
     var n = kit.nrows(x)
     var m = kit.ncols(x)
     var kc = kit.nrows(d)
+    # lane w849: scikit-learn's _check_positive_coding (the flag was dropped for these two)
+    if (index == 2 or index == 3) and words.positive_flag:
+        raise Error("ValueError: Positive constraint not supported for '" + ("lars" if index == 2 else "omp")
+                    + "' coding method.")
     if index == 2:
         var g = dl_gram(kit, d, gram)
         var q = kit.transpose(cov) if cov >= 0 else kit.mm(x, d, tb=True)

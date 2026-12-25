@@ -12,11 +12,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from kde.kde_native_api import KDE_CAP_RESIDENT, KDE_CAP_IMMUTABLE
 from neighbors.neighbors_kde_run import (
     KDE_DEFAULT_LEAF_SIZE, kde_bandwidth_positive, kde_refuse_bandwidth,
-    kde_refuse_algorithm, kde_refuse_names, kde_check_metric_params_count,
-    kde_minkowski_supported, kde_refuse_minkowski, kde_refuse_unfitted, kde_refuse_features,
+    kde_refuse_algorithm, kde_refuse_names, kde_refuse_unfitted, kde_refuse_features,
     kde_resident_capable, kde_immutable_capable, kde_copy_f32, kde_copy_finite_f32, kde_query_finite_status,
     kde_fit_key, kde_prepare_request, kde_query_request, kde_resident_query,
 )
+from kde.kde_power_words import kde_is_power_metric, kde_metric_power, kde_power_metric
 
 comptime NEIGHBORS_KDE_RUN_FIXTURES = 15
 
@@ -60,22 +60,14 @@ def fixture(unit: Int) raises:
         except e:
             require(String(e) == "mojolearn KernelDensity: kernel and metric are names", "names refusal")
     elif unit == 5:
-        kde_check_metric_params_count(1)
-        try:
-            kde_check_metric_params_count(2)
-            raise Error("accepted")
-        except e:
-            require(refused(String(e), "mojolearn KernelDensity: only metrics with a single argument are supported"),
-                    "metric_params count refusal")
+        # lane w849: a power travels in the metric's name
+        require(kde_power_metric(2.0) == "minkowski" and kde_is_power_metric("minkowski"), "p=2 is the plain name")
+        require(kde_metric_power("minkowski", Float32(2.0)) == Float32(2.0), "the plain name takes the caller's power")
+        require(not kde_is_power_metric("manhattan"), "another metric has no power")
     elif unit == 6:
-        require(kde_minkowski_supported(2.0), "p=2 served")
-        require(not kde_minkowski_supported(1.0), "p=1 refused")
-        try:
-            kde_refuse_minkowski("{'p': 1.0}", "1.0")
-            raise Error("accepted")
-        except e:
-            require(refused(String(e), "NotImplementedError: mojolearn KernelDensity: metric_params={'p': 1.0} asks for Minkowski p=1.0."),
-                    "minkowski refusal wording")
+        var name = kde_power_metric(1.5)
+        require(name != "minkowski" and kde_is_power_metric(name), "p=1.5 is a name of its own")
+        require(kde_metric_power(name, Float32(2.0)) == Float32(1.5), "p=1.5 read back")
     elif unit == 7:
         try:
             kde_refuse_unfitted()

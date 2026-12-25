@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -1680,5 +1680,5 @@
+ def _one_vs_one(slot: _Slot, k: Int) -> Bool:
+     """A classifier of `k` classes whose binary fits are its class pairs: multi_class='one_vs_one' (NEW word 7) past two
+     classes. Two classes are the one binary fit in either form, as in scikit-learn. A few compares, once per call."""
+-    return k > 2 and _gpc(slot) and slot[].params[7] != 0.0
++    return k > 2 and _gpc(slot) and slot[].params[7] > 1.0  # SABOTAGE w849-one-vs-one-ignored: one-vs-rest is fitted
+

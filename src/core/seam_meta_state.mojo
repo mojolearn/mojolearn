@@ -16,6 +16,9 @@ Once per free (the twins' scan, as before) or per late-bound family's first cons
 predict's or a step's path.
 """
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_LM_BYTE
+from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w849
+from core.nested_regressor import NESTED_REGRESSOR_LATE_KEY
+from ensemble.nested_regressor_entry import nested_regressor_v1
 from core.member_late_entry import member_late_publish
 from core.byte_parallel_words import BYTE_PARALLEL_LATE_KEY  # lane w540-p4
 from training.byte_parallel_entry import byte_parallel_v1  # lane w540-p4
@@ -45,6 +48,9 @@ def seam_meta_publish_late(family: Int) raises:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
     elif family == MEMBER_FAMILY_LM_BYTE:
         member_late_publish(BYTE_PARALLEL_LATE_KEY, byte_parallel_v1)
+    elif family == MEMBER_FAMILY_LINEAR_EXT:
+        # (lane w849) RANSACRegressor(estimator=...): the entry that clones, fits and runs its nested regressor
+        member_late_publish(NESTED_REGRESSOR_LATE_KEY, nested_regressor_v1)
 
 
 @always_inline

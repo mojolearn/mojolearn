@@ -24,6 +24,7 @@ from x_ann.neighbors_entry_table_ann import (
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT,
     ANN_OP_IVF_PQ_REGISTER_BUILT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD, ANN_OP_CAGRA_BUILD,
     ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list, ANN_TSNE_A_LOOP_NS, ANN_TSNE_A_HISTORY,
+    ANN_TSNE_P_EXACT, ANN_TSNE_P_PATIENCE, ANN_TSNE_F_MIN_GRAD_NORM, ann_tsne_ran,
 )
 from x_ann.ivf_pq_device import refine_device_ptr
 from x_ann.knn_graph_device import knn_graph_device_ptr
@@ -35,6 +36,7 @@ from x_ann.ops_entry_device_fit import (
 from x_ann.abi import check_search, out_f32_to, out_i32_to
 from x_ann.abi_shell_impl import rabitq_padded_dim
 from x_ann.filter_topk import filter_topk_device_ptr
+from x_ann.mani_tsne_run import TSNE_NO_STOPS
 from x_ann.tsne_init import TSNE_INIT_GIVEN, TSNE_INIT_RANDOM, tsne_first_components, tsne_init_y0
 from x_ann.tsne_device import tsne_fit_device
 from x_ann.ivf_pq_core import pq_len_of
@@ -311,9 +313,14 @@ def ann_tsne_fit_device_run(a: List[Int], p: List[Int], f: List[Float64]) raises
     var kl = Float32(0.0)
     # a[4] (optional): one int64 that receives the gradient loop's nanoseconds (`fit_loop_`)
     # a[5] (optional; lane w530-t11, store_history): the member state's core FitHistory address (0: none)
-    tsne_fit_device(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
-                    word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
-                    a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0)
+    # a[6] (optional; lane w849): one int64 that receives the steps run; p[9] method='exact', p[10] n_iter_without_progress,
+    # f[4] min_grad_norm
+    var ran = tsne_fit_device(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
+                              word_addr, a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
+                              a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0,
+                              _opt(p, ANN_TSNE_P_EXACT, 0) != 0, _opt(p, ANN_TSNE_P_PATIENCE, TSNE_NO_STOPS),
+                              f[ANN_TSNE_F_MIN_GRAD_NORM])
+    ann_tsne_ran(a, ran)
     var status = Int(word[0])
     _ = word^  # the device wrote it through word_addr; keep it alive past the read
     if test and status != 0:

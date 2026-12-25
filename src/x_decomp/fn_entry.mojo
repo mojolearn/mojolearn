@@ -32,7 +32,8 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             `NativeDescriptorCall`), 6 the column's linalg table (gemm's `linalg_native_v1`, the route's second
             companion, audit w530-t13a: linalg.inv(assume_a='pos') factors and solves on the Cholesky estimator's
             body there, LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, as linalg.cho_factor and cho_solve do; linalg.cond
-            reads the svdvals body there, LIN_OP_SVDVALS)
+            reads the svdvals body there, LIN_OP_SVDVALS), 7 sparse_encode's cov (its gram is at 4;
+            0 when not given)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
             8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1);
@@ -1167,7 +1168,7 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         # positive=0.5 read False where the door's `Bool(py=positive)` reads True): bool() for 'threshold', int() (with
         # its NaN / infinity refusals) for the Lasso methods, as `_encode_words`
         var positive = f[1]
-        if index == 4:
+        if index >= 2:  # 'threshold' reads it; 'lars' and 'omp' refuse it (`dl_sparse_encode`, lane w849)
             positive_flag = positive != 0.0
         elif index == 0 or index == 1:
             iterations = q[_I_P2]

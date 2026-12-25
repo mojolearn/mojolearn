@@ -241,13 +241,13 @@
           "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when False"
         },
         {
-          "name": "multi_class", "type": "enum", "default": "one_vs_rest",
-          "spellings": {"one_vs_rest": 0},
-          "refused": {"one_vs_one": "NotImplementedError: mojolearn GaussianProcessClassifier: multi_class='one_vs_one' is not implemented (scikit-learn gives it no predict_proba); 'one_vs_rest' runs"},
+          "name": "multi_class", "type": "enum", "default": "one_vs_rest", "pack": {"word": 11},
+          "spellings": {"one_vs_rest": 0, "one_vs_one": 1},
           "enum_text": "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}",
           "kind_texts": ["mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}", "", "mojolearn GaussianProcessClassifier: multi_class must be 'one_vs_rest' or 'one_vs_one', got {repr}"],
           "stage": "fit", "value": "str",
-          "doc": "Only 'one_vs_rest' runs; 'one_vs_one' is refused."
+          "note": "lane w849: packed at word 11, which gaussian_process/gp_schema.mojo gp_schema_finish moves to word 7; gaussian_process/gp_member.mojo THE PAIRS",
+          "doc": "With more than two classes: 'one_vs_rest' fits one binary model per class against the others; 'one_vs_one' fits one per pair of classes on the rows of those two classes and predicts the class with the most votes, ties broken by the sums of the pairs' probabilities. 'one_vs_one' has no predict_proba, as in scikit-learn. Two classes are one binary model with either."
         },
         {
           "name": "n_jobs", "type": "ignored", "default": null,

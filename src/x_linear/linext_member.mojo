@@ -61,6 +61,18 @@ from x_linear.linext_device import LxDevice
 from x_linear.linext_run import (
     LxFitted, lx_roles_kfold, lx_roles_splits, omp_fit_on, omp_cv_on, mt_fit_on, mt_cv_on, ransac_on, theilsen_on,
 )
+# lane w849: RANSACRegressor(estimator=...)
+from std.math import inf
+from std.memory import bitcast
+from core.member_fold_x import member_fold_take_f32
+from core.nested_regressor import (
+    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, nested_regressor_close, nested_regressor_facts,
+    nested_regressor_fit, nested_regressor_free, nested_regressor_open, nested_regressor_predict,
+)
+from x_linear.linext_run import (
+    ransac_dynamic_trials, ransac_failed, ransac_judge, ransac_rows, ransac_threshold,
+)
+from x_linear.linext_words import LX_EXACT_ROWS, LX_RANSAC_TRIAL_CAP
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -83,8 +95,17 @@ struct LxMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     var first: List[Float32]
     var second: List[Float32]
+    # RANSACRegressor(estimator=...) (lane w849; THE NESTED REGRESSOR below): the clone of the given regressor (0: none),
+    # what it is (core/nested_regressor.mojo NESTED_FACT_*), and its state fitted on the consensus rows, which `second`
+    # holds for it (0: none, or a least-squares fit, which is `coef` and `intercept`)
+    var nested: Int
+    var facts: Int
+    var model: Int
 
     def __init__(out self):
+        self.nested = 0
+        self.facts = 0
+        self.model = 0
         self.words = List[Float64]()
         self.ratios = List[Float64]()
         self.alphas = List[Float64]()
@@ -101,6 +122,8 @@ struct LxMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.words[0])
 
     def clear(mut self):
+        nested_regressor_free(self.nested, self.model)  # one compare for a state without one; before the rows it reads
+        self.model = 0
         self.fitted = False
         self.features = 0
         self.targets = 0
@@ -111,7 +134,8 @@ struct LxMemberSlot(Copyable, Movable, Defaultable):
         self.second = List[Float32]()
 
 
-comptime _STORE = MemberStore[LxMemberSlot, "MojolearnLinExtMemberStoreV1", 1, "LINEAR_EXT", _CHUNK, _INDEX_SPAN]
+# V2 (lane w849): the slot's `nested`, `facts` and `model`
+comptime _STORE = MemberStore[LxMemberSlot, "MojolearnLinExtMemberStoreV2", 2, "LINEAR_EXT", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[LxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -205,7 +229,174 @@ def _new(call: _Call) raises:
                 + " instead.")
         if source[9] != 0.0 and len(state.alphas) < 1:
             raise Error("ValueError: " + name + ": alphas must hold at least one value")
+    if kind == LX_KIND_RANSAC:
+        var given = Int(bitcast[DType.int64](state.words[13]))
+        if given != 0:
+            state.nested = nested_regressor_open(given)
+            try:
+                state.facts = nested_regressor_facts(state.nested)
+            except error:
+                nested_regressor_close(state.nested)
+                raise error^
     call[].state = _STORE.mint(state^)
+
+
+# ---------------------------------------------------------------- RANSACRegressor(estimator=...)
+# THE NESTED REGRESSOR (lane w849). None and a LinearRegression without positive=True are the least-squares fit of every
+# trial at once (x_linear/linext_run.mojo `ransac_on`, the LinearRegression's fit_intercept handed to it). Any other
+# regressor is fitted trial by trial, as scikit-learn's loop does: a clone of it (core/nested_regressor.mojo) on the
+# trial's rows, its predictions of every row judged by the least-squares trials' own bodies on this column
+# (`ransac_judge`), the same skip, best-model and stop rules; the trials stop where the loop stops, so each is one fit.
+# The rows of a trial are the draw of the least-squares form. The model is the clone fitted on the consensus rows: the
+# state keeps those rows (`second`), which the fitted clone may borrow, and an import fits the clone on them again.
+# scikit-learn hands its own random_state to the estimator; here the estimator keeps the one it was given.
+
+
+def _least_squares(slot: _Slot) -> Bool:
+    return slot[].nested == 0 or ((slot[].facts & NESTED_FACT_LINEAR) != 0
+                                  and (slot[].facts & NESTED_FACT_POSITIVE) == 0)
+
+
+def _ransac_subset(slot: _Slot, n: Int, d: Int) raises -> Int:
+    """The rows of one trial (min_samples), and the refusal of a max_trials that runs none."""
+    ref w = slot[].words
+    var m: Int
+    if w[1] == 0.0:
+        if slot[].nested != 0 and (slot[].facts & NESTED_FACT_LINEAR) == 0:
+            raise Error("ValueError: `min_samples` needs to be explicitly set when estimator is not a "
+                + "LinearRegression.")
+        m = d + 1  # scikit-learn: X.shape[1] + 1 for a LinearRegression
+    elif w[1] == 1.0:
+        var v = identical_mul64(w[2], Float64(n))  # the pinned product: it decides the subset size
+        m = Int(v)
+        if Float64(m) < v:
+            m += 1  # np.ceil(min_samples * X.shape[0])
+    else:
+        m = Int(w[2])
+    if m > n:
+        raise Error("ValueError: `min_samples` may not be larger than number of samples: n_samples = "
+            + String(n) + ".")
+    if w[5] < 1.0:  # max_trials: an int or inf (scikit-learn's Options(Real, {np.inf}))
+        raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were "
+            + "skipped because each randomly chosen sub-sample failed the passing criteria. See estimator "
+            + "attributes for diagnostics (n_skips*).")
+    return m
+
+
+def _judged[DEVICE: Bool](predictions: Int, y: Int, sw: Int, n: Int, tn: Int, squared: Bool, thr: Float32,
+                          mask: Bool) raises -> List[Float32]:
+    comptime if DEVICE:
+        var col = LxDevice(predictions, y, sw, n, tn, tn)
+        return ransac_judge(col, n, tn, squared, thr, mask)
+    else:
+        var col = LxHost(predictions, y, sw, n, tn)
+        return ransac_judge(col, n, tn, squared, thr, mask)
+
+
+def _taken(x: Int, y: Int, sw: Int, rows: List[Int64], d: Int, tn: Int) -> List[Float32]:
+    """The rows' X, then their targets, then their weights when there are any."""
+    var k = len(rows)
+    var words = List[Float32](unsafe_uninit_length=k * (d + tn + (1 if sw != 0 else 0)))  # every word written below
+    var at = Int(words.unsafe_ptr())
+    var index = Int(rows.unsafe_ptr())
+    member_fold_take_f32(x, index, k, d, at)
+    member_fold_take_f32(y, index, k, tn, at + 4 * k * d)
+    if sw != 0:
+        member_fold_take_f32(sw, index, k, 1, at + 4 * k * (d + tn))
+    return words^
+
+
+def _nested_fit(slot: _Slot, words: List[Float32], k: Int, d: Int, tn: Int, weighted: Bool) raises -> Int:
+    """The clone fitted on `_taken`'s words, which it may borrow."""
+    var at = Int(words.unsafe_ptr())
+    return nested_regressor_fit(slot[].nested, at, at + 4 * k * d, at + 4 * k * (d + tn) if weighted else 0, k, d, tn)
+
+
+def _ransac_nested[DEVICE: Bool](slot: _Slot, x: Int, y: Int, sw: Int, n: Int, d: Int, tn: Int) raises:
+    """The fit with another regressor (the note above)."""
+    if n > LX_EXACT_ROWS:
+        raise Error("ValueError: RANSACRegressor counts inliers exactly up to " + String(LX_EXACT_ROWS)
+            + " rows; got " + String(n))
+    var m = _ransac_subset(slot, n, d)
+    var w = slot[].words.copy()
+    var squared = w[10] == 1.0
+    var thr = Float32(w[4])
+    if w[3] == 0.0:
+        comptime if DEVICE:
+            var col = LxDevice(x, y, 0, n, d, tn)
+            col.begin(1, 1)
+            thr = ransac_threshold(col, n, tn)
+        else:
+            var col = LxHost(x, y, 0, n, tn)
+            col.begin(1, 1)
+            thr = ransac_threshold(col, n, tn)
+    var predictions = List[Float32](length=n * tn, fill=Float32(0))
+    var at = Int(predictions.unsafe_ptr())
+    var mask = List[Float32]()
+    var inliers = 1.0
+    var score = -inf[DType.float64]()
+    var skips = 0
+    var trials = 0
+    var bound = w[5]
+    while Float64(trials) < bound:  # driver-loop: over the trials, each deciding whether the next one runs
+        if trials >= LX_RANSAC_TRIAL_CAP:
+            raise Error("ValueError: RANSACRegressor ran " + String(LX_RANSAC_TRIAL_CAP) + " trials without a stop "
+                + "rule ending them; give max_trials or max_skips a finite value")
+        trials += 1
+        if Float64(skips) > w[6]:
+            break
+        var rows = ransac_rows(UInt64(Int(w[11])), trials - 1, n, m)
+        var words = _taken(x, y, sw, rows, d, tn)
+        var state = _nested_fit(slot, words, m, d, tn, sw != 0)
+        try:
+            nested_regressor_predict(slot[].nested, state, x, n, d, tn, at)
+        finally:
+            nested_regressor_free(slot[].nested, state)
+        _ = len(words)  # borrowed by the trial's state until its free
+        var judged = _judged[DEVICE](at, y, sw, n, tn, squared, thr, False)
+        var found = Float64(judged[0])
+        var reached = Float64(judged[1])
+        if found < inliers:
+            skips += 1
+            continue
+        if found == inliers and reached < score:
+            continue
+        inliers = found
+        score = reached
+        mask = _judged[DEVICE](at, y, sw, n, tn, squared, thr, True)
+        bound = min(bound, ransac_dynamic_trials(inliers, n, m, w[9]))
+        if inliers >= w[7] or score >= w[8]:
+            break
+    _ = len(predictions)  # written and read through its address
+    if len(mask) == 0:
+        ransac_failed(skips, w[6])
+    var kept = List[Int64]()
+    for i in range(n):  # small-loop(the consensus rows' numbers, once per fit)
+        if mask[i] != 0:
+            kept.append(Int64(i))
+    var consensus = _taken(x, y, sw, kept, d, tn)
+    var model = _nested_fit(slot, consensus, len(kept), d, tn, sw != 0)
+    slot[].clear()
+    slot[].model = model
+    slot[].features = d
+    slot[].targets = tn
+    slot[].scalars = [Float64(trials), Float64(skips), 0.0, 0.0, Float64(tn), 0.0, Float64(d), Float64(len(kept)),
+                      1.0 if sw != 0 else 0.0]
+    slot[].first = mask^
+    slot[].second = consensus^  # a move keeps the words where the model reads them
+    slot[].fitted = True
+
+
+def _nested_import(slot: _Slot) raises:
+    """The end of an import: the clone fitted again on the consensus rows the state kept."""
+    ref s = slot[].scalars
+    if len(s) != 9 or s[4] < 1.0 or s[6] < 1.0 or s[7] < 1.0 or Float64(len(slot[].second)) != s[7] * (
+            s[6] + s[4] + s[8]):
+        raise Error("member ABI: a fitted RANSACRegressor state with an estimator needs its scalars and its "
+            + "consensus rows")
+    slot[].targets = Int(s[4])
+    slot[].features = Int(s[6])
+    slot[].model = _nested_fit(slot, slot[].second, Int(s[7]), slot[].features, slot[].targets, s[8] != 0.0)
 
 
 # ---------------------------------------------------------------- FIT
@@ -315,25 +506,9 @@ def _run[C: LxColumn](mut col: C, slot: _Slot, call: _Call, n: Int, d: Int, tn: 
         return mt_cv_on(col, n, d, tn, w[1] != 0.0, slot[].ratios, slot[].alphas, a_n, explicit, w[3], folds, roles,
                         Int(w[2]), w[4], w[10] != 0.0, Int(w[11]))
     if kind == LX_KIND_RANSAC:
-        var m: Int
-        if w[1] == 0.0:
-            m = d + 1  # scikit-learn: X.shape[1] + 1 for the default (linear) estimator
-        elif w[1] == 1.0:
-            var v = identical_mul64(w[2], Float64(n))  # the pinned product: it decides the subset size
-            m = Int(v)
-            if Float64(m) < v:
-                m += 1  # np.ceil(min_samples * X.shape[0])
-        else:
-            m = Int(w[2])
-        if m > n:
-            raise Error("ValueError: `min_samples` may not be larger than number of samples: n_samples = "
-                + String(n) + ".")
-        var max_trials = w[5]  # an int or inf (scikit-learn's Options(Real, {np.inf}))
-        if max_trials < 1.0:
-            raise Error("ValueError: RANSAC could not find a valid consensus set. All `max_trials` iterations were "
-                + "skipped because each randomly chosen sub-sample failed the passing criteria. See estimator "
-                + "attributes for diagnostics (n_skips*).")
-        var fit = ransac_on(col, n, d, tn, w[12] != 0.0, m, w[3] != 0.0, w[4], w[10] == 1.0, max_trials, w[6], w[7],
+        var m = _ransac_subset(slot, n, d)
+        var intercept = w[12] != 0.0 if slot[].nested == 0 else (slot[].facts & NESTED_FACT_INTERCEPT) != 0
+        var fit = ransac_on(col, n, d, tn, intercept, m, w[3] != 0.0, w[4], w[10] == 1.0, w[5], w[6], w[7],
                             w[8], w[9], UInt64(Int(w[11])))
         fit.scalars.append(Float64(tn))
         fit.scalars.append(0.0)
@@ -395,6 +570,9 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             raise Error("ValueError: sample_weight.shape == (" + String(call[].weights.rows) + ",), expected ("
                 + String(n) + ",)!")
         sw = call[].weights.data
+    if kind == LX_KIND_RANSAC and not _least_squares(slot):
+        _ransac_nested[DEVICE](slot, x.data, y.data, sw, n, d, tn)
+        return
     var fit: LxFitted
     comptime if DEVICE:
         var col = LxDevice(x.data, y.data, sw, n, d, tn)
@@ -434,6 +612,9 @@ def _predict[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             + String(x.rows) + " x " + String(tn))
     var n = x.rows
     if n == 0:
+        return
+    if slot[].model != 0:
+        nested_regressor_predict(slot[].nested, slot[].model, x.data, n, d, tn, dst.data)
         return
     var words: List[Float32] = slot[].coef.copy()
     for t in range(tn):  # small-loop(the targets' intercepts, once per call)
@@ -478,6 +659,10 @@ def _export(slot: _Slot, call: _Call) raises:
             block = LX_BLOCK_ALPHAS + (block - 3)
     var d = slot[].features
     var tn = slot[].targets
+    if (slot[].model != 0 and (block == MEMBER_BLOCK_COEF or block == MEMBER_BLOCK_INTERCEPT)
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        raise Error("AttributeError: this RANSACRegressor holds its own `estimator`, fitted on the inliers: it has "
+            + "coef_ and intercept_ for a LinearRegression only")
     if block == MEMBER_BLOCK_COEF:
         call[].dst = _view(slot[].coef, tn, d)
     elif block == MEMBER_BLOCK_INTERCEPT:
@@ -491,7 +676,11 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == LX_BLOCK_MSE_PATH:
         var cv = kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV
         var folds = Int(slot[].scalars[6]) if cv and len(slot[].scalars) > 6 else 1
-        call[].dst = _view(slot[].second, len(slot[].second) // max(folds, 1), folds) if cv else MemberMatrix(0, 0, 0)
+        # (a RANSACRegressor's nested regressor: the consensus rows, `_nested_import`)
+        if slot[].model != 0:
+            call[].dst = _view(slot[].second, 1, len(slot[].second))
+        else:
+            call[].dst = _view(slot[].second, len(slot[].second) // max(folds, 1), folds) if cv else MemberMatrix(0, 0, 0)
     elif block == LX_BLOCK_INLIERS:
         call[].dst = _view(slot[].first, 1, len(slot[].first)) if kind == LX_KIND_RANSAC else MemberMatrix(0, 0, 0)
     elif block == LX_BLOCK_N_ITER:
@@ -544,6 +733,10 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    if kind == LX_KIND_RANSAC and not _least_squares(slot):
+        _nested_import(slot)
+        slot[].fitted = True
+        return
     if (slot[].features < 1 or slot[].targets < 1 or len(slot[].coef) != slot[].features * slot[].targets
             or len(slot[].intercept) != slot[].targets or len(slot[].scalars) == 0):
         raise Error("member ABI: a fitted " + estimator + " state needs its coef (targets x features), intercept "
@@ -584,7 +777,10 @@ def _linext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        var gone = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        if gone.nested != 0:
+            nested_regressor_free(gone.nested, gone.model)
+            nested_regressor_close(gone.nested)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:

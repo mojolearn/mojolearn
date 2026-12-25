@@ -7070,7 +7070,7 @@ class _Estimator:
                     dst_dtype = form[2]
             if form is not None and form[7] == _W["CALL_FORM_RESULT"]:
                 # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
-                out = self._result_call(h, slot.op, x, ya, wa, packed, slot.fit_output)
+                out = _sparse_like(X, self._result_call(h, slot.op, x, ya, wa, packed, slot.fit_output))
             elif slot.result_object is not None:
                 # lane adopt-py (core-forms B2): a fit that answers a result object (STL's DecomposeResult) is ONE
                 # mojolearn_member_call_named with a RESULT asked: the core reads the object's attributes after the fit
@@ -7389,7 +7389,8 @@ class _Estimator:
                 if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                     # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                     # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
-                    return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, packed, slot.flags, block), root)
+                    out = self._result_call(h, slot.op, x, ya, _NO_IN, packed, slot.flags, block)
+                    return _answered(_sparse_like(X, out), root)
                 # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst
                 # is allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
                 # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a
@@ -7939,7 +7940,7 @@ class _Estimator:
                     raise _exception(text)
                 if result.value:
                     present = _result_directory(result.value)  # (audit adopt-py: one call, names and fields)
-                    for name in ("data", "indices", "indptr", "shape"):
+                    for name in ("data", "indices", "indptr", "shape", "layout"):
                         if name in present:
                             fields[name] = _result_field(result.value, name, None, present)
             finally:
@@ -7956,10 +7957,9 @@ class _Estimator:
         data, indices, indptr = fields.get("data"), fields.get("indices"), fields.get("indptr")
         shape = fields.get("shape")
         shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
-        try:
-            return type(X)((data, indices, indptr), shape=shape)
-        except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
-            return SparseOutput(data, indices, indptr, shape)
+        # lane w849: a RESULT without "layout" is a CSR of its own structure whatever X's format is: a CSC X's class read
+        # a square one's rows as columns
+        return _sparse_like(X, SparseOutput(data, indices, indptr, shape), "layout" not in fields)
 
     def _method_for(self, method, flags):
         """ABI 14 (core-params row 26): the index of the method a call of method `method` with these flag keywords
@@ -9983,6 +9983,18 @@ def _result_parse(result, form, words, names):
             words[b + 14] if _FIELD_WORDS > 14 else -1)
         start = end
     return form[0], count, bool(form[2]), public, held
+
+
+def _sparse_like(X, out, csr=True):
+    """A sparse answer `out` (a SparseOutput; anything else as it is) in the sparse class of the X it answers (duck
+    typed: no SciPy import). `csr`: its parts are a CSR matrix's, which only a CSR X's class reads as they are; any other
+    X keeps the SparseOutput."""
+    if type(out) is not SparseOutput or _sparse_layout(X) is None or (csr and X.format != "csr"):
+        return out
+    try:
+        return type(X)((out.data, out.indices, out.indptr), shape=out.shape)
+    except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
+        return out
 
 
 def _csr_answer(record):

@@ -277,6 +277,8 @@ def member_state_publish_late(family: Int) raises:
         # (lane w540-p4) LM_BYTE: the training cell's entry of LanguageModelTrainer(devices=), which the LmByte member
         # reaches through training/seam_byte_parallel.mojo (core/seam_meta_state.mojo `seam_meta_publish_late`)
         seam_meta_publish_late(family)
+    elif family == MEMBER_FAMILY_LINEAR_EXT:
+        seam_meta_publish_late(family)  # lane w849: a RANSACRegressor's nested regressor
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()
 
@@ -366,7 +368,9 @@ def member_state_hold_callers(entry: MemberStatePtr):
         for c in range(len(made)):  # small-loop(the copies made now: the base's nested estimators, one to three)
             member_state_mark_owned(made[c])
         return
-    if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN) or (
+    # (lane w849: a RANSACRegressor holds its `estimator`: a copy of it made from its words clones that state again)
+    if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN
+            and not (family == MEMBER_FAMILY_LINEAR_EXT and entry[].record.name == "RANSACRegressor")) or (
             family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2):
         # every other family holds no caller's estimator (the explainers that do not clone their model too), but a Gaussian
         # process and a kernel of kernels its kernels; a stream its new values name is held beside what it holds
@@ -1716,7 +1720,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         seed_given_draw(keys, drawn, taken)
         return member_state_new_named(index, keys, drawn)
     if (e.family == MEMBER_FAMILY_NN_SCVI or e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN
-            or e.family == MEMBER_FAMILY_LM_BYTE):
+            or e.family == MEMBER_FAMILY_LM_BYTE or e.name == "RANSACRegressor"):
         # lane wire-core2 / integ2: four compares for every other construction. Audit w540-p4a: LM_BYTE too, the
         # training cell's entry of LanguageModelTrainer(devices=) (training/seam_byte_parallel.mojo reads it at the
         # construction's cell build): lane w540-p4 published it from the raw construction only, so a trainer made BY
@@ -1815,7 +1819,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             raise error^
     member_host_lend_specs(values, e.name)
     if (e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE
-            or e.family == MEMBER_FAMILY_GP):
+            or e.family == MEMBER_FAMILY_GP or e.name == "RANSACRegressor"):
         # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`;
         # lane w824: a Gaussian process's kernels)
         member_state_hold_callers(member_state_at(e.family, handle))

@@ -60,10 +60,10 @@ def greedy_kmeans_pp[O: ClusterOps](
 
 def greedy_kmeans_pp_indices[O: ClusterOps](
     mut ops: O, xs_host: List[Float32], m: Int, d: Int, k: Int, mut rng: SplitMix64,
-    w: List[Float32] = List[Float32](),
+    w: List[Float32] = List[Float32](), local_trials: Int = 0,
 ) raises -> List[Int]:
     """sklearn `_kmeans_plusplus` (cluster/_kmeans.py:200-280), unit weights:
-    the first center uniform, then `2 + int(log(k))` candidates per pick drawn
+    the first center uniform, then `2 + int(log(k))` candidates (`local_trials` when it is above 0) per pick drawn
     by `searchsorted(cumsum(closest), u * pot)` (side left, clipped), each
     candidate's potential `sum(min(closest, d_cand))`, the lowest potential
     under a strict `<`. Lane cgr2-cluster: everything n-sized is the
@@ -74,12 +74,12 @@ def greedy_kmeans_pp_indices[O: ClusterOps](
     sample weights `w` (empty: unit) every potential and the cumulative sum
     weigh each row, as sklearn's `closest_dist_sq @ sample_weight`."""
     var xs = ops.put(xs_host)
-    return greedy_kmeans_pp_indices_slot(ops, xs, m, d, k, rng, w)
+    return greedy_kmeans_pp_indices_slot(ops, xs, m, d, k, rng, w, local_trials)
 
 
 def greedy_kmeans_pp_indices_slot[O: ClusterOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: SplitMix64,
-    w: List[Float32] = List[Float32](),
+    w: List[Float32] = List[Float32](), local_trials: Int = 0,
 ) raises -> List[Int]:
     """`greedy_kmeans_pp_indices` over the m x d words already in float slot `xs` (lane vdf-scope-cluster7: X
     put once by its caller, a model-selection fold's slot or the host words' one upload). Lane w520-s3a: the body is
@@ -87,7 +87,7 @@ def greedy_kmeans_pp_indices_slot[O: ClusterOps](
     included); this function hands it the lane's splitmix64 state (the same generator as KMeans's HostRng) and takes
     the advanced state back, so the draws continue as before."""
     var stream = HostRng(rng.state)
-    var picks = kmeans_plusplus_indices(ops, xs, m, d, k, stream, w)
+    var picks = kmeans_plusplus_indices(ops, xs, m, d, k, stream, w, local_trials)
     rng.state = stream.state
     return picks^
 

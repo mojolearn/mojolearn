@@ -60,25 +60,20 @@
           "integral_only": true,
           "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
           "max": {"value": 32, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
-          "refuse_when": [
-            {"if": {"all": [{"param": "kernel", "in": ["sigmoid"]}, {"param": "@self", "differs_from_default": true}]}, "text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel='sigmoid'; it is read only by kernel='poly'"}
-          ],
-          "unread_text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
-          "note": "FILE FIX refuse_when differs_from_default -> read_when + unread_text; the 'sigmoid' text stays a refuse_when entry (the kind phase: refuse_when before read_when / unread_text, spec C11), so a value read by neither kernel is refused in the door's words for its kernel (old door svc_kernel_params_unpack).",
+          "note": "lane w849: a degree given with another kernel is accepted, as the reference documents ('Ignored by all other kernels'); it was refused",
           "kind_texts": ["", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
           "stage": "fit", "value": "int",
-          "doc": "Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted."
+          "doc": "Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn."
         },
         {
           "name": "coef0", "type": "number", "default": 0.0, "pack": {"word": 3},
           "read_when": {"param": "kernel", "in": ["poly", "sigmoid"]},
           "finite_text": "mojolearn {estimator}: coef0 must be finite, got {repr_float}",
           "nan_refused": true,
-          "unread_text": "NotImplementedError: mojolearn {estimator}: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
-          "doc": "Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted."
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn."
         },
         {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "note": "w520-s2 (scikit-learn alignment): scikit-learn's libsvm shrinking heuristic only changes how fast its solver reaches the same optimum; this solver has no shrinking step, so either value fits the same model.", "doc": "Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step."},
         {
@@ -270,21 +265,19 @@
           "integral_only": true,
           "min": {"value": 0, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
           "max": {"value": 32, "inclusive": true, "text": "mojolearn {estimator}: degree must be in [0, 32], got {repr}"},
-          "unread_text": "NotImplementedError: mojolearn {estimator}: degree={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly'. Passing it with another kernel would be a parameter accepted and ignored",
           "kind_texts": ["", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product", "TypeError: mojolearn {estimator}: degree={repr} must be an integer; the polynomial power is an ascending repeated product"],
           "stage": "fit", "value": "int",
-          "doc": "Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted."
+          "doc": "Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn."
         },
         {
           "name": "coef0", "type": "number", "default": 0.0, "pack": {"word": 3},
           "read_when": {"param": "kernel", "in": ["poly", "sigmoid"]},
           "finite_text": "mojolearn {estimator}: coef0 must be finite, got {repr_float}",
           "nan_refused": true,
-          "unread_text": "NotImplementedError: mojolearn {estimator}: coef0={repr} is refused with kernel={param_repr:kernel}; it is read only by kernel='poly' and kernel='sigmoid'",
           "text_read": "float",
           "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit", "value": "float",
-          "doc": "Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted."
+          "doc": "Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn."
         },
         {"name": "shrinking", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "note": "w520-s2 (scikit-learn alignment): scikit-learn's libsvm shrinking heuristic only changes how fast its solver reaches the same optimum; this solver has no shrinking step, so either value fits the same model.", "doc": "Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step."},
         {
@@ -397,12 +390,11 @@
           "doc": "An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn."
         },
         {
-          "name": "class_weight", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: class_weight multiplies C, which the nu problem does not have; scikit-learn accepts it and fits the same model without it. Weight the rows with sample_weight",
+          "name": "class_weight", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "None",
-          "note": "scikit-learn 1.9.1 sklearn/svm/src/libsvm/svm.cpp solve_nu_svc reads prob->W only (the class weights reach svm_train_one as Cp / Cn, which it does not pass on): refused rather than accepted and ignored",
-          "doc": "Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows."
+          "stage": "fit", "value": "dict|str|None",
+          "note": "scikit-learn 1.9.1 sklearn/svm/src/libsvm/svm.cpp solve_nu_svc reads prob->W only (the class weights reach svm_train_one as Cp / Cn, which it does not pass on): accepted without effect, as there (lane w849; it was refused)",
+          "doc": "Accepted for scikit-learn compatibility; it has no effect, as in scikit-learn: a class weight multiplies C, which the nu problem does not have. Pass sample_weight to weight rows."
         }
       ],
       "same_methods_as": "SVC",

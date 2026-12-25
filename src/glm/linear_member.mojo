@@ -56,7 +56,8 @@ and 'sparse_cg' run glm/ridge_named_run.mojo over the `entry` table's
 preparation, the `fourth` table and the sparse.linalg entry
 (spectral/seam_sparse_linalg.mojo).
 
-positive=True (Ridge; FIT option words [positive, max_iter (-1: None), tol]): the
+positive=True (Ridge; FIT option words [positive, max_iter (-1: None), tol];
+LinearRegression, word [0] alone, without a penalty: lane w849): the
 non-negative fit of every target on the `third` entry
 (core/linear_fit_run.mojo `linear_ridge_targets_run` with a step cap,
 x_linear/ridge_positive.mojo), RidgeClassifier's body; the notice of a fit
@@ -292,6 +293,9 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         named = Int(fit_option(call, _FIT_OPTION_SOLVER))
         if history_asked(call, _FIT_OPTION_POSITIVE):
             named = RIDGE_SOLVER_LBFGS
+    elif history_asked(call, _FIT_OPTION_POSITIVE):
+        # lane w849: LinearRegression's non-negative least squares is that same solve without a penalty (`_fit_targets`)
+        named = RIDGE_SOLVER_LBFGS
     slot[].notices = List[Float64]()
     slot[].solver = List[Float64]()
     slot[].iterations = List[Float64]()
@@ -301,6 +305,8 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         return
     if call[].y.cols > 1 or named != RIDGE_SOLVER_AUTO:
         slot[].code = named if named != RIDGE_SOLVER_AUTO else RIDGE_SOLVER_CHOLESKY  # the entry's solve
+        if not slot[].ridge:
+            slot[].code = RIDGE_SOLVER_AUTO  # solver_ is Ridge's: a LinearRegression state keeps no solver block
         _fit_targets(slot, call, weights)
         return
     # what the one-target route runs (`linear_ridge_run`): the Cholesky entry with weights or one column, else the eigen
@@ -391,11 +397,13 @@ def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     slot[].mean = List[Float32](length=cols, fill=0.0)
     slot[].intercepts = List[Float64](length=targets, fill=0.0)
     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
-        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha)
+        Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha if slot[].ridge else 0.0)
     var cap = 0
-    var given_iter = 0.0
+    var given_iter = -1.0
     var tol = 0.0
-    if slot[].code == RIDGE_SOLVER_LBFGS:
+    if not slot[].ridge:
+        cap = ridge_positive_cap(given_iter)  # LinearRegression(positive=True): scikit-learn's has no max_iter and no tol
+    elif slot[].code == RIDGE_SOLVER_LBFGS:
         given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
         tol = fit_option(call, _FIT_OPTION_TOL)
         cap = ridge_positive_cap(given_iter)

@@ -81,7 +81,7 @@
      {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.5, 2, 7]}], "expect": [{"values": [0, 1, 2]}]}
    ]},
   {"name": "w732_nu_svc_weights_and_refusals",
-   "fixture": "NuSVC(nu=0.25, kernel='linear') on identity.nu-svc.free's rows with sample_weight 2 each: the bounds are the weights, each class carries 0.25 x 8 / 2 = 1, still on one row, w = 2 and the margin 2: coef_ 1 and intercept_ -1, as unweighted. nu=0.9 over three rows of class 0 and one of class 1 asks 1.8 of a class that holds 1: infeasible, libsvm's words. nu above 1 and a class_weight are refused",
+   "fixture": "NuSVC(nu=0.25, kernel='linear') on identity.nu-svc.free's rows with sample_weight 2 each: the bounds are the weights, each class carries 0.25 x 8 / 2 = 1, still on one row, w = 2 and the margin 2: coef_ 1 and intercept_ -1, as unweighted. nu=0.9 over three rows of class 0 and one of class 1 asks 1.8 of a class that holds 1: infeasible, libsvm's words. nu above 1 is refused. A class_weight changes nothing (libsvm's nu problem does not read it): 1 and -1 again on five rows, each class carrying 0.625 on one row",
    "estimator": "NuSVC", "construct": [{"param": "nu", "kind": "float", "value": 0.25}, {"param": "kernel", "kind": "str", "value": "linear"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 2, 2, 2]}]},
@@ -93,9 +93,10 @@
      {"set_params": [{"key": "nu", "kind": "float", "number": 1.5}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
       "refusal": {"contains": "The 'nu' parameter of NuSVC must be a float in the range (0.0, 1.0]. Got 1.5 instead."}},
-     {"make": {"estimator": "NuSVC", "construct": [{"param": "class_weight", "kind": "str", "value": "balanced"}]}, "as": "$cw"},
-     {"method": "fit", "on": "$cw", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
-      "refusal": {"contains": "class_weight multiplies C, which the nu problem does not have"}}
+     {"make": {"estimator": "NuSVC", "construct": [{"param": "nu", "kind": "float", "value": 0.25}, {"param": "kernel", "kind": "str", "value": "linear"}, {"param": "class_weight", "kind": "str", "value": "balanced"}]}, "as": "$cw"},
+     {"method": "fit", "on": "$cw", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [-4, -2, 0, 4, 2]}, {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 0, 0, 1, 1]}]},
+     {"attribute": "coef_", "on": "$cw", "expect": [{"values": [1]}]},
+     {"attribute": "intercept_", "on": "$cw", "expect": [{"values": [-1]}]}
    ]},
   {"name": "w732_nu_svc_same_rows_refused",
    "fixture": "NuSVC(kernel='linear') on four equal rows: both classes' levels are the same, the margin is 0 and libsvm's coefficients are infinite, which scikit-learn refuses in these words",

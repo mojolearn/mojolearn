@@ -55,8 +55,12 @@ comptime ECV_IP_SEED = 11
 #: fit's words, what decides about it for each fold's training rows and for all rows (`ecv_gram_record`). No fit reads
 #: the matrix itself: the folds and the refit descend on the Gram of their own rows.
 comptime ECV_IP_GRAM = 12
-#: the request's int words with the path, selection and Gram words (every caller sends them all)
-comptime ECV_IP_WORDS = 13
+#: ip[13] (lane w849): a path request's X'y as the caller gave it (scikit-learn's Xy): where its d words start in fp,
+#: after the alphas and coef_init; 0 none given. It stands in the place of the X'y of the rows, in the grid and in
+#: every descent
+comptime ECV_IP_XY = 13
+#: the request's int words with the path, selection, Gram and X'y words (every caller sends them all)
+comptime ECV_IP_WORDS = 14
 
 
 @always_inline
@@ -302,6 +306,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         # fold-block route needs folds, and a path has none), the grid, then every alpha warm-started on all rows
         _prep(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
         if t.lead():
+            if ldi(ip, ECV_IP_XY) != 0:
+                copy(fw, q, fp, ldi(ip, ECV_IP_XY), d)
             ecv_alphas(res, alphas, fp, 1, a_n, explicit, eps, fw, q, d, n, positive)
         t.sync()
         if not t.lead():

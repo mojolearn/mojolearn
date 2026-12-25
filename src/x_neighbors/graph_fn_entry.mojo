@@ -171,6 +171,10 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, member_new, member_call, member_call_of, member_free,
 )
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
+# lane w849: the two graph functions' metric_params
+from core.lent_options import lent_options
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from neighbors.metric_params_schema import metric_params_words
 from core.member_family_cluster_ext import MEMBER_FAMILY_CLUSTER_EXT  # lane w807: the KDTree member, for spatial.cKDTree
 from core.tensor_view import shape_text
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -1248,14 +1252,29 @@ def _neighbors_graph(a: _IP, q: _IP, ff: Int) raises:
 # ---- 15 kneighbors_graph (ints 0 X's dtype, 1 n, 2 d, 3 n_neighbors, 4 mode (0 connectivity, 1 distance), 5 metric
 #      (NearestNeighbors' brute-force code), 6 include_self; floats 0 p; sink: graph) and
 #      16 radius_neighbors_graph (ints 0 .. 2 as 15, 3 mode, 4 metric, 5 include_self; floats 0 radius, 1 p; sink:
-#      graph) (w520-s2, scikit-learn's sklearn.neighbors functions)
+#      graph) (w520-s2, scikit-learn's sklearn.neighbors functions); both: metric_params, `_NN_PARAMS_COUNT` below
 
 
-def _nn_plan(k: Int, metric: Int, p: Float64, radius: Float64) raises -> MemberPlan:
+#: the two graph functions' metric_params (lane w849): the lent numbers at GRAPH_FN_LENT0, their keys at GRAPH_FN_LENT1
+#: ("aux_keys"), the two lengths in these ints
+comptime _NN_PARAMS_COUNT = 8
+comptime _NN_PARAMS_LENGTH = 9
+
+
+def _nn_plan(a: _IP, q: _IP, k: Int, metric: Int, p: Float64, radius: Float64, cover: Bool) raises -> MemberPlan:
     """The plan of a NearestNeighbors member on this column with its eight member-form NEW words (kind 2, n_neighbors,
-    the metric code, p, weights 0, query_tile 0, brute force, the radius). Once per call."""
+    the metric code, p, weights 0, query_tile 0, brute force, the radius) and the tail of the call's metric_params (the
+    class's one reading, neighbors/metric_params_schema.mojo `metric_params_words`). Once per call."""
     var plan = member_route(MEMBER_FAMILY_NEIGHBORS, 2, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
     var words: List[Float64] = [2.0, Float64(k), Float64(metric), p, 0.0, 0.0, -1.0, radius]
+    var given = lent_options(a[GRAPH_FN_LENT0], a[GRAPH_FN_LENT1], q[_NN_PARAMS_COUNT], q[_NN_PARAMS_LENGTH])
+    var matrix = metric == 16 or metric == 17  # 'seuclidean' and 'mahalanobis', which need a value
+    if given.given or matrix:
+        var names: List[String] = ["sqeuclidean", "euclidean", "cosine", "manhattan", "", "", "inner_product",
+            "chebyshev", "canberra", "minkowski", "correlation", "", "", "", "braycurtis", "jensenshannon", "seuclidean",
+            "mahalanobis"]  # the metric codes' names (core/schema/neighbors.json)
+        var dict = SchemaValue(SCHEMA_VALUE_DICT, given.values.copy(), 0, given.keys.copy())
+        metric_params_words(String("NearestNeighbors"), cover, names[metric], dict, words)
     plan.params = words^
     return plan^
 
@@ -1304,7 +1323,7 @@ def _kneighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     var include_self = q[6] != 0
     var held = List[Float32]()
     var x = _x_dense(a, q, who, held)
-    var plan = _nn_plan(k, q[5], _f(ff, 0), 1.0)
+    var plan = _nn_plan(a, q, k, q[5], _f(ff, 0), 1.0, False)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
     try:
@@ -1332,7 +1351,7 @@ def _radius_neighbors_graph_fn(a: _IP, q: _IP, ff: Int) raises:
     var radius = _f(ff, 0)
     var held = List[Float32]()
     var x = _x_dense(a, q, who, held)
-    var plan = _nn_plan(1, q[4], _f(ff, 1), radius)
+    var plan = _nn_plan(a, q, 1, q[4], _f(ff, 1), radius, True)
     var state = _nn_state(plan, x, n, d)
     var call = member_call_of(plan, state)
     try:

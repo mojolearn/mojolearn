@@ -24,9 +24,12 @@ THE FIXED-ORDER DESIGN
     neither is used (NOT_IMPLEMENTED.tsv). Z = sum of the per-row partial
     sums in ascending row order, one cell.
   * the optimizer: sklearn's gains / momentum update, every product through
-    `identical_mul` (no contraction), a fixed iteration count (sklearn's
-    `n_iter_without_progress` / `min_grad_norm` stops need the error each
-    step; refused by name, the loop runs exactly `max_iter` steps).
+    `identical_mul` (no contraction). Its two stops, `n_iter_without_progress`
+    and `min_grad_norm`, are tested every 50 steps as scikit-learn tests them
+    (lane w849; x_ann/mani_tsne_run.mojo `TsneRules`), so a fit runs at most
+    `max_iter` steps.
+  * method='exact' (lane w849): the affinities of every pair (`ts_all_cell`),
+    the same perplexity cell, symmetrization, gradient and optimizer.
 """
 
 from std.memory import bitcast
@@ -462,6 +465,31 @@ def ts_step_cell(
     """One coordinate e = 2 i + c: gradient (the CSR attraction ascending,
     DEVIATION 5814), gains (strict `update * grad < 0`, DEVIATION 5815),
     momentum update."""
+    var g = ts_gained_grad(e, y, indptr, indices, values, rep, z, update, gains, exaggeration)
+    var upd = ftz(ftz(identical_mul(momentum, g[2])) - ftz(identical_mul(learning_rate, g[0])))
+    gains.unsafe_store(e, g[1])
+    update.unsafe_store(e, upd)
+    y_new.unsafe_store(e, ftz(g[3] + upd))
+
+
+@always_inline
+def ts_grad_square_cell(
+    e: Int, y: F32P, indptr: I32P, indices: I32P, values: F32P, rep: F32P, z: F32P, update: F32P, gains: F32P,
+    exaggeration: Float32, square: F32P,
+):
+    """The square of coordinate e's gradient as the step about to run takes it, times its gain (lane w849): their sum is
+    the squared norm scikit-learn compares with min_grad_norm. Writes `square` only."""
+    var g = ts_gained_grad(e, y, indptr, indices, values, rep, z, update, gains, exaggeration)[0]
+    square.unsafe_store(e, ftz(identical_mul(g, g)))
+
+
+@always_inline
+def ts_gained_grad(
+    e: Int, y: F32P, indptr: I32P, indices: I32P, values: F32P, rep: F32P, z: F32P, update: F32P, gains: F32P,
+    exaggeration: Float32,
+) -> SIMD[DType.float32, 4]:
+    """`ts_step_cell`'s gradient and gain of coordinate e, nothing stored: [the gradient times its new gain, that gain,
+    the last update, the coordinate]."""
     var i = e // 2
     var c = e % 2
     var yi = ftz(y.unsafe_load(e))
@@ -481,10 +509,7 @@ def ts_step_cell(
     if gain < Float32(0.01):
         gain = Float32(0.01)
     grad = ftz(identical_mul(grad, gain))
-    upd = ftz(ftz(identical_mul(momentum, upd)) - ftz(identical_mul(learning_rate, grad)))
-    gains.unsafe_store(e, gain)
-    update.unsafe_store(e, upd)
-    y_new.unsafe_store(e, ftz(yi + upd))
+    return SIMD[DType.float32, 4](grad, gain, upd, yi)
 
 
 @always_inline
@@ -511,6 +536,21 @@ def tsne_validate(n: Int, d: Int, perplexity: Float32, max_iter: Int, exploratio
         raise Error("TSNE: need max_iter >= 1 and 0 <= exploration steps <= max_iter")
 
 
-def tsne_nn(n: Int, perplexity: Float32) -> Int:
+def tsne_nn(n: Int, perplexity: Float32, exact: Bool = False) -> Int:
+    """The neighbours a row's affinities are taken over: scikit-learn's Barnes-Hut count, or with method='exact' every
+    other row."""
     var k = Int(identical_mul(Float32(3.0), perplexity)) + 1
-    return k if k < n - 1 else n - 1
+    return k if k < n - 1 and not exact else n - 1
+
+
+@always_inline
+def ts_all_cell(i: Int, x: F32P, n: Int, d: Int, nn_d: F32P, nn_i: I32P):
+    """Row i's squared distances to every other row, by row number (method='exact', lane w849: the affinities read them
+    all, so they need no order): the n - 1 slots `ts_knn_cell` fills with nn = n - 1, unsorted."""
+    var at = i * (n - 1)
+    for j in range(n):
+        if j == i:
+            continue
+        nn_d.unsafe_store(at, ts_sqdist(x, i, j, d))
+        nn_i.unsafe_store(at, Int32(j))
+        at += 1

@@ -221,3 +221,53 @@ def gpc_ovr_combine_row(
         var v = cols.unsafe_load(c * n + t)
         dst.unsafe_store(t * k + c, sf64_div(v, total) if nonzero else v)
     codes.unsafe_store(t, Int32(best_k))
+
+
+@always_inline
+def gpc_ovo_class_count(pairs: Int) -> Int:
+    """The classes whose pairs are `pairs` = k (k - 1) / 2 (a small-loop over the class count)."""
+    var k = 2
+    while k * (k - 1) // 2 < pairs:
+        k += 1
+    return k
+
+
+@always_inline
+def gpc_ovo_code_row(
+    pairs: MutPointer[UInt64, MutAnyOrigin],
+    codes: MutPointer[Int32, MutAnyOrigin],
+    t: Int,
+    n: Int,
+    k: Int,
+):
+    """Row `t` of the one-vs-one vote (lane w849; scikit-learn 1.9.1 multiclass.py `_ovr_decision_function` and
+    OneVsOneClassifier.predict). `pairs[(u * n + t) * 2 + 1]` is binary fit u's float64 probability of its second
+    class, the fits (i, j), i < j, in lexicographic order. A class's score is its votes plus s / (3 (|s| + 1)), s the
+    sum in that order of its probabilities, negated where the class is the pair's first; the first largest score wins.
+    A fit votes for its second class where f > 0: where its probability exceeds the one of f = 0, half the sum of the
+    five coefficients (`gpc_pi_star_sf64` with every erf 0). A NaN score never wins, as in `gpc_ovr_combine_row`."""
+    var best = SF64_ZERO
+    var best_k = 0
+    for c in range(k):
+        var votes = 0
+        var total = SF64_ZERO
+        for o in range(k):  # the class's pairs in order: (o, c) for o < c, then (c, o)
+            if o == c:
+                continue
+            var i = min(o, c)
+            var j = max(o, c)
+            var u = i * k - i * (i + 1) // 2 + (j - i - 1)
+            var p = pairs.unsafe_load((u * n + t) * 2 + 1)
+            var second = sf64_gt(p, _HALF_COEF_SUM)
+            if j == c:
+                total = sf64_add(total, p)
+                votes += 1 if second else 0
+            else:
+                total = sf64_sub(total, p)
+                votes += 0 if second else 1
+        var size = sf64_add(total & ~SF64_SIGN, SF64_ONE)
+        var score = sf64_add(sf64_from_int(votes), sf64_div(total, sf64_mul(sf64_from_int(3), size)))
+        if c == 0 or (not sf64_is_nan(score) and not sf64_is_nan(best) and sf64_gt(score, best)):
+            best = score
+            best_k = c
+    codes.unsafe_store(t, Int32(best_k))

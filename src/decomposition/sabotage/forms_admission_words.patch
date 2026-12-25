@@ -1,7 +1,7 @@
 --- a/decomposition/forms_entry.mojo
 +++ b/decomposition/forms_entry.mojo
 @@ -259,5 +259,5 @@
-     given flag; floats 0 eps, 1 p."""
+     given flag; floats 0 eps, 1 p; metric_params at addresses 2 and 3, its lengths in ints 2 and 3 (`put_dict`)."""
      var s = _Settings()
 -    s.put_float(String("eps"), f[0])
 +    s.put_float(String("eps"), f[0] * 0.1)  # SABOTAGE forms-admission-words (lane w654b): dbscan's eps read one tenth

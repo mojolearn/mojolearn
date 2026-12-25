@@ -33,11 +33,11 @@ def _fit(device: Bool) raises:
     var y = List[Float32]()
     var kl = Float32(0.0)
     if device:
-        tsne_fit_device(_fixture(), N, 2, _start(), Float32(2.0), Float32(12.0), Float32(50.0), Float32(1.0), K, 2,
-                        y, kl, 0, Int(word.unsafe_ptr()))
+        _ = tsne_fit_device(_fixture(), N, 2, _start(), Float32(2.0), Float32(12.0), Float32(50.0), Float32(1.0), K, 2,
+                            y, kl, 0, Int(word.unsafe_ptr()))
     else:
-        tsne_fit_host(_fixture(), N, 2, _start(), Float32(2.0), Float32(12.0), Float32(50.0), Float32(1.0), K, 2,
-                      y, kl, Int(word.unsafe_ptr()))
+        _ = tsne_fit_host(_fixture(), N, 2, _start(), Float32(2.0), Float32(12.0), Float32(50.0), Float32(1.0), K, 2,
+                          y, kl, Int(word.unsafe_ptr()))
     var column = String(" device") if device else String(" host")
     require(word[0] >= 0, "TSNE" + column + ": the loop time was not written")
     require(len(y) == 2 * N, "TSNE" + column + ": embedding size")

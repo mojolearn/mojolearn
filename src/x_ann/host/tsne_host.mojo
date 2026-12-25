@@ -21,10 +21,10 @@ from core.device_fold import host_sum_f32_fixed
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from x_ann.tsne_core import (
     F32P, I32P, ts_kl_cell, ts_perplexity_cell, ts_step_cell,
-    ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
+    ts_all_cell, ts_grad_square_cell, ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
-from x_ann.mani_tsne_run import TS_ITER_CHECK
+from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS, TsneRules
 from core.fit_history import history_at
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks, ftz_v, mul_add_v, mul_v
 from x_ann.host.cagra_host import knn_rows_host
@@ -169,6 +169,12 @@ def _kl_host(yfin: F32P, n: Int, mut rz: List[Float32], mut rep: List[Float32], 
     _repulse_host(yfin, n, fp(rz), fp(rep), fp(yf0), fp(yf1))
     var zp = fp(z)
     ts_sum_cell(fp(rz), n, zp)
+    return _kl_rows_host(yfin, n, zp, kl, ipp, idp, vp, nnz)
+
+
+def _kl_rows_host(yfin: F32P, n: Int, zp: F32P, mut kl: List[Float32], ipp: I32P, idp: I32P, vp: F32P,
+                  nnz: Int) -> Float32:
+    """`_kl_host` for an embedding whose Z is formed already: a step's own, where the stops are tested (lane w849)."""
     var klp = fp(kl)
     var ktasks = ann_task_count(n, 40 * (nnz // n + 1))
 
@@ -185,7 +191,10 @@ def tsne_fit_host(
     x_in: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, loop_word: Int = 0, history: Int = 0,
-) raises:
+    exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
+) raises -> Int:
+    # Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane w849; x_ann/mani_tsne_run.mojo TsneRules):
+    # method='exact' and the stops tested every TS_ITER_CHECK steps; the defaults are neither
     # `loop_word`: when nonzero, the host address of one Int that receives
     # the gradient loop's nanoseconds (`fit_loop_`, core/fit_loop_clock.mojo)
     # `history` (lane w530-t11, store_history): the member state's core FitHistory; every TS_ITER_CHECK steps
@@ -196,13 +205,28 @@ def tsne_fit_host(
     # post_exaggeration_lr_factor, the same host float32 product as x_ann/tsne_device.mojo
     # tsne_fit_device (factor 1.0 gives learning_rate exactly).
     var post_lr = learning_rate * post_exaggeration_lr_factor
-    var nn = tsne_nn(n, perplexity)
+    var rules = TsneRules(exact, patience, min_grad_norm)
+    rules.explore_end = exploration
+    var nn = tsne_nn(n, perplexity, rules.exact)
     var x = x_in.copy()
     var nn_d = List[Float32](length=n * nn, fill=Float32(0.0))
     var nn_i = List[Int32](length=n * nn, fill=Int32(0))
     var p_cond = List[Float32](length=n * nn, fill=Float32(0.0))
     var log_perp = identical_log(perplexity)
-    knn_rows_host(fp(x), n, d, nn, fp(nn_d), ip(nn_i))
+    if rules.exact:
+        var xp = fp(x)
+        var adp = fp(nn_d)
+        var aip = ip(nn_i)
+        var atasks = ann_task_count(n, n * (d + 1))
+
+        def all_rows(t: Int) {imm}:
+            var span = ann_span(t, atasks, n)
+            for i in range(span[0], span[1]):
+                ts_all_cell(i, xp, n, d, adp, aip)
+
+        ann_tasks(all_rows, atasks)
+    else:
+        knn_rows_host(fp(x), n, d, nn, fp(nn_d), ip(nn_i))
     var ndp = fp(nn_d)
     var pcp = fp(p_cond)
     var ptasks = ann_task_count(n, nn * 400)
@@ -239,49 +263,51 @@ def tsne_fit_host(
     var nnz = len(indices)
     var stasks = ann_task_count(2 * n, 8 * (nnz // n + 2))
     var loop_start = fit_loop_start()
-    if history != 0:
-        # store_history (lane w530-t11): the same steps, then the KL of the step's embedding every TS_ITER_CHECK
-        # steps (scikit-learn's error check cadence); the scratch is the loop's own, rebuilt by the next step. A
-        # separate loop, chosen once per fit: the loop below keeps the statements it had
-        for it in range(max_iter):
-            var ex = exaggeration if it < exploration else Float32(1.0)
-            var mom = Float32(0.5) if it < exploration else Float32(0.8)
-            var lr_it = learning_rate if it < exploration else post_lr
-            var ycur = fp(ya) if it % 2 == 0 else fp(yb)
-            var ynext = fp(yb) if it % 2 == 0 else fp(ya)
-            _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
-            ts_sum_cell(fp(rz), n, zp)
+    # lane w849: one loop (a fit that keeps its history had its own copy); two compares a step beside its n x n pass
+    var ran = max_iter
+    var square = List[Float32](length=2 * n if patience != TSNE_NO_STOPS else 1, fill=Float32(0.0))
+    var sqp = fp(square)
+    for it in range(max_iter):
+        var early = it < rules.explore_end
+        var ex = exaggeration if early else Float32(1.0)
+        var mom = Float32(0.5) if early else Float32(0.8)
+        var lr_it = learning_rate if early else post_lr
+        var ycur = fp(ya) if it % 2 == 0 else fp(yb)
+        var ynext = fp(yb) if it % 2 == 0 else fp(ya)
+        _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
+        ts_sum_cell(fp(rz), n, zp)
+        var tested = rules.tests(it)
+        var error = Float32(0.0)
+        if tested:
+            # the step's gradient and the error of the embedding it starts from, before it changes the gains
 
-            def step_kept(t: Int) {imm}:
+            def squares(t: Int) {imm}:
                 var span = ann_span(t, stasks, 2 * n)
                 for e in range(span[0], span[1]):
-                    ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
+                    ts_grad_square_cell(e, ycur, ipp, idp, vp, repp, zp, up, gp, ex, sqp)
 
-            ann_tasks(step_kept, stasks)
-            if (it + 1) % TS_ITER_CHECK == 0:
-                history_at(history)[].add(Float64(_kl_host(ynext, n, rz, rep, z, kl, yf0, yf1, ipp, idp, vp, nnz)),
-                                          Float64(it + 1))
-    else:
-        for it in range(max_iter):
-            var ex = exaggeration if it < exploration else Float32(1.0)
-            var mom = Float32(0.5) if it < exploration else Float32(0.8)
-            var lr_it = learning_rate if it < exploration else post_lr
-            var ycur = fp(ya) if it % 2 == 0 else fp(yb)
-            var ynext = fp(yb) if it % 2 == 0 else fp(ya)
-            _repulse_host(ycur, n, fp(rz), repp, fp(yf0), fp(yf1))
-            ts_sum_cell(fp(rz), n, zp)
+            ann_tasks(squares, stasks)
+            if not early:
+                error = _kl_rows_host(ycur, n, zp, kl, ipp, idp, vp, nnz)
 
-            def step_coords(t: Int) {imm}:
-                var span = ann_span(t, stasks, 2 * n)
-                for e in range(span[0], span[1]):
-                    ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
+        def step_coords(t: Int) {imm}:
+            var span = ann_span(t, stasks, 2 * n)
+            for e in range(span[0], span[1]):
+                ts_step_cell(e, ycur, ynext, ipp, idp, vp, repp, zp, up, gp, ex, mom, lr_it)
 
-            ann_tasks(step_coords, stasks)
-    var loop = fit_loop_stop(loop_start, max(max_iter, 0))
+        ann_tasks(step_coords, stasks)
+        if history != 0 and (it + 1) % TS_ITER_CHECK == 0:
+            # store_history (lane w530-t11): the KL of the step's embedding; the scratch is rebuilt by the next step
+            history_at(history)[].add(Float64(_kl_host(ynext, n, rz, rep, z, kl, yf0, yf1, ipp, idp, vp, nnz)),
+                                      Float64(it + 1))
+        if tested and rules.stops(it, error, host_sum_f32_fixed(square, 2 * n)):
+            ran = it + 1
+            break
+    var loop = fit_loop_stop(loop_start, max(ran, 0))
     if loop_word != 0:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
-    var yfin = fp(ya) if max_iter % 2 == 0 else fp(yb)
-    if max_iter % 2 == 0:
+    var yfin = fp(ya) if ran % 2 == 0 else fp(yb)
+    if ran % 2 == 0:
         y_out = ya.copy()
     else:
         y_out = yb.copy()
@@ -302,3 +328,4 @@ def tsne_fit_host(
     _ = kl^
     _ = yf0^
     _ = yf1^
+    return ran

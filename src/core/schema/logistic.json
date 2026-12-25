@@ -47,9 +47,10 @@
         },
         {
           "name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn LogisticRegression: dual=True is the 'liblinear' dual formulation, which is not implemented; pass dual=False",
+          "refuse_text": "ValueError: Solver lbfgs supports only dual=False, got dual=True",
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only False (the primal problem) is supported; True raises NotImplementedError."
+          "note": "lane w849: scikit-learn 1.9.1's own refusal (_logistic.py _check_solver) for the one solver served, as LogisticRegressionCV's",
+          "stage": "fit", "value": "bool", "doc": "Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation."
         },
         {
           "name": "intercept_scaling", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""],
@@ -224,9 +225,10 @@
         {
           "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn QNRegressor: lbfgs_memory must be a positive integer, got {str}"},
+          "max": {"value": 256.0, "inclusive": true, "text": "mojolearn QNRegressor: lbfgs_memory must be at most 256, got {str}"},
           "whole_text": "mojolearn QNRegressor: lbfgs_memory must be a positive integer, got {str}",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "construct", "value": "int", "doc": "Number of past updates kept by L-BFGS, a positive integer."
+          "stage": "construct", "value": "int", "note": "lane w849: the maximum is glm/impl/qn/qn_util.mojo LBFGS_FUSED_MAX_M, which only the GPU refused", "doc": "Number of past updates kept by L-BFGS, from 1 to 256."
         },
         {
           "name": "device", "type": "device", "default": null,

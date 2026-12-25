@@ -997,19 +997,32 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue, tuples: B
             if number_keys > 0:
                 return "ValueError: " + name + ": a dict parameter's keys are all strings or all numbers"
             var stem = value.texts[key_at].copy() if key_at < len(value.texts) else String("")
+            var ij = vj + 1
             for i in range(items):  # small-loop(one tuple value's items)
-                var ij = vj + 1 + i
+                if ij >= n_nodes:
+                    return "ValueError: " + name + ": a dict parameter's nodes end inside an entry"
                 var ik = Int(value.exact[2 * ij]) & 255
-                if ik == SCHEMA_VALUE_INT:
-                    values.append(Float64(value.exact[2 * ij + 1]))
-                elif ik == SCHEMA_VALUE_FLOAT or ik == SCHEMA_VALUE_BOOL:
-                    values.append(value.numbers[ij] if ij < len(value.numbers) else 0.0)
-                else:
-                    return "ValueError: " + name + ": a dict parameter maps keys to numbers"
-                keys.append(stem + "." + String(i))
-                texts.append(String(""))
-                text_keys += 1
-            kj = vj + 1 + items
+                # (lane w849: a list of rows, a function's metric_params={"VI": [[1, 0], [0, 1]]}, is the entries "VI.0.0",
+                # "VI.0.1", ...: the same dotted form one level down; a row is a node and its items)
+                var row = ik == 20 or ik == 21
+                var width = Int(value.exact[2 * ij]) >> 8 if row else 1
+                if row:
+                    ij += 1
+                    if ij + width > n_nodes:
+                        return "ValueError: " + name + ": a dict parameter's nodes end inside an entry"
+                for c in range(width):  # small-loop(one row's items; one number)
+                    ik = Int(value.exact[2 * ij]) & 255
+                    if ik == SCHEMA_VALUE_INT:
+                        values.append(Float64(value.exact[2 * ij + 1]))
+                    elif ik == SCHEMA_VALUE_FLOAT or ik == SCHEMA_VALUE_BOOL:
+                        values.append(value.numbers[ij] if ij < len(value.numbers) else 0.0)
+                    else:
+                        return "ValueError: " + name + ": a dict parameter maps keys to numbers"
+                    keys.append(stem + "." + String(i) + ("." + String(c) if row else String("")))
+                    texts.append(String(""))
+                    text_keys += 1
+                    ij += 1
+            kj = ij
             continue
         var key_kind = Int(value.exact[2 * key_at]) & 255
         if key_kind == SCHEMA_VALUE_TEXT:

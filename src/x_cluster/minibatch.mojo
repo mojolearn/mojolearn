@@ -27,6 +27,7 @@ from x_cluster.bodies import SPLITMIX_GAMMA, SplitMix64, splitmix_at
 from x_cluster.common import (
     gather_rows, greedy_kmeans_pp, greedy_kmeans_pp_indices_slot, nearest_all, sum_f64, weighted_draw,
 )
+from cluster.impl.sum_scale_plan import spread_asked, spread_scaled
 from cluster.plus_plus_cells import FM_VAL, FOLD_CHUNK
 from x_cluster.minibatch_fast_gate import MINIBATCH_FAST_DEV
 from x_cluster.ops import ClusterOps
@@ -227,6 +228,13 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     else:
         xs = ops.put(x)
 
+    # scikit-learn's tol is relative (MiniBatchKMeans.fit: `_tolerance(X, tol)`): the squared centre shift is compared
+    # with tol times the mean of the features' variances, and constant columns alone (variance 0) turn the test off, as
+    # there (lane w849; before, tol itself was compared). One pass over the resident X, only with a tolerance
+    var stop_tol = Float64(0)
+    if spread_asked(p.tol):
+        stop_tol = spread_scaled(ops.spread_squares(xs, n, d), n, p.tol)
+
     # validation rows, then n_init inits scored on them
     var vidx = List[Int](capacity=init_size)
     for _t in range(init_size):
@@ -339,9 +347,10 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     # TOMBSTONE: MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF (old path: the unit-weight, tol <= 0 gate of the FAST Apple device steps; no A/B row) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at 653e50e4f4.
     # Restore: git apply experiments/removed/MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_GENERAL_OFF.patch; record in docs/TOMBSTONES.md.
     comptime if MINIBATCH_FAST_DEV and not HIST:
-        if ops.minibatch_fast(
+        # (compute_labels=False answers the step loop's average of the batch inertias, which these steps do not keep)
+        if p.labels and ops.minibatch_fast(
             xs, n, d, k, batch, n_steps, p.max_no_improvement, p.reassignment_ratio, p.seed, rng, c, w,
-            steps_done, p.tol, cum_w,
+            steps_done, stop_tol, cum_w,
         ):
             n_steps = 0
             ops.set(cslot, c)
@@ -378,7 +387,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
     var ch = ops.zeros(MB_GROUP * k * d)
     var wh = ops.zeros(MB_GROUP * k)
     var eh = ops.zeros(4 * MB_GROUP)
-    var track = p.tol > 0
+    var track = stop_tol > 0
     # the centers before the group's first step (tol > 0) and a 2-word fold
     # target for a reassigning step's shift
     var c0 = ops.zeros(k * d if track else 1)
@@ -500,7 +509,7 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
                     ewa = identical_mul64(ewa, 1 - alpha) + identical_mul64(bi, alpha)
                 comptime if HIST:
                     history_at(p.history)[].add(ewa, bi, diff if track else 0.0)
-                if track and diff <= p.tol:
+                if track and diff <= stop_tol:
                     stop = True
                 else:
                     if not have_min or ewa < ewa_min:

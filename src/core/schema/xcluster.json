@@ -134,7 +134,8 @@
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "float",
-          "doc": "Early-stop tolerance on center movement."
+          "note": "lane w849: relative, as the reference's _tolerance(X, tol) (x_cluster/minibatch.mojo stop_tol); the fit compared tol itself before",
+          "doc": "Relative tolerance: the fit stops at the step whose centers move, in summed squared distance, at most tol times the mean of the features' variances. 0 (the default) turns this test off."
         },
         {
           "name": "reassignment_ratio",
@@ -321,7 +322,7 @@
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
           "stage": "fit_data",
           "value": "float",
-          "doc": "Convergence tolerance of each bisection."
+          "doc": "Convergence tolerance of each bisection: its 2-means stops when its two centers move, in summed squared distance, less than tol. The value is compared as given, as in scikit-learn's bisections, where `KMeans` scales it by the data's variance."
         },
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "copy_x", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; X is never modified."},
@@ -532,7 +533,8 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "dict|None",
-          "doc": "Extra metric keywords; only 'p' is read."
+          "note": "lane w849: read by the metric's hook (optics_metric_hook) through the neighbours' one reader; 'w' packs the tail words [14 ..], a keyword the metric does not take is refused as scikit-learn's",
+          "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). A list or an array gives the weights; a language whose dicts hold single numbers names each element: 'w.0', 'w.1'. No other metric takes a keyword; 'precomputed' reads none."
         },
         {
           "name": "cluster_method",
@@ -1009,7 +1011,7 @@
           "min": {"value": 0, "inclusive": true, "text": "mojolearn: random_state must be None or a non-negative int (it seeds the library's own host stream; a RandomState object is not taken)"},
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows."
+          "doc": "Non-negative seed for the initialization and for `sample`. None (the default) is the fixed seed 0 for both: every fit gives the same model and every `sample` call the same rows; scikit-learn draws fresh ones for None."
         },
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
         {"name": "verbose_interval", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},

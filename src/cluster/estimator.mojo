@@ -139,6 +139,10 @@ from cluster.impl.kmeans_params import (
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
     SUM_SCALE_TPB,
+    spread_asked,
+    spread_square_step,
+    spread_sum_step,
+    spread_tolerance,
     sum_scale_from_columns,
     sum_scale_inf,
     sum_scale_is_finite,
@@ -147,6 +151,7 @@ from cluster.impl.sum_scale_plan import (
     weighted_sum_scale_term,
 )
 from checks.fixed_point import choose_scale
+from checks.numerics import identical_div
 from core.pinned_reduce import halving_block_sum
 
 
@@ -355,6 +360,99 @@ def plan_weighted_sum_scale(
     return sum_scale_from_columns(cols, n_samples)
 
 
+def spread_chunk_kernel[SQUARES: Bool](
+    dst: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    mean: MutPointer[Float32, MutAnyOrigin],
+    n_rows_in: Int32,
+    n_features_in: Int32,
+):
+    """Stage 1 of THE RELATIVE TOLERANCE's folds (`cluster/impl/sum_scale_plan.mojo`): thread `(chunk b, feature f)`
+    adds the chunk's values, or with SQUARES their squared distances to `mean[f]`, in row order. `mean` is read with
+    SQUARES only."""
+    var n_rows = Int(n_rows_in)
+    var n_features = Int(n_features_in)
+    var gid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var b = gid // n_features
+    var f = gid - b * n_features
+    var r0 = b * SUM_SCALE_CHUNK
+    if r0 >= n_rows:
+        return
+    var r1 = min(r0 + SUM_SCALE_CHUNK, n_rows)
+    var acc = Float32(0.0)
+    comptime if SQUARES:
+        var m = mean.unsafe_load(f)
+        for row in range(r0, r1):
+            acc = spread_square_step(acc, x.unsafe_load(row * n_features + f), m)
+    else:
+        for row in range(r0, r1):
+            acc = spread_sum_step(acc, x.unsafe_load(row * n_features + f))
+    dst.unsafe_store(gid, acc)
+
+
+def spread_fold_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    chunk_sums: MutPointer[Float32, MutAnyOrigin],
+    n_chunks_in: Int32,
+    n_features_in: Int32,
+    divisor: Float32,
+):
+    """Stage 2: thread `f` adds feature `f`'s chunk partials in chunk order, and divides by `divisor` (n for the mean;
+    1 leaves the sum)."""
+    var n_features = Int(n_features_in)
+    var f = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if f >= n_features:
+        return
+    var acc = Float32(0.0)
+    for b in range(Int(n_chunks_in)):
+        acc = spread_sum_step(acc, chunk_sums.unsafe_load(b * n_features + f))
+    dst.unsafe_store(f, identical_div(acc, divisor))
+
+
+def spread_enqueue(
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    n_samples: Int,
+    n_features: Int,
+    mut held: List[DeviceBuffer[DType.float32]],
+    mut squares: List[Float32],
+) raises:
+    """THE RELATIVE TOLERANCE's two folds over the design `x` on the device, enqueued without a wait: `squares` holds
+    each feature's summed squares about its mean at the caller's next synchronize, and `held` the buffers the launches
+    use, which the caller keeps to that point. The host column restates them in `cluster/host/kmeans_oracle.mojo
+    host_spread_squares`, add for add. Four launches and one `n_features` read a fit that asks."""
+    var n_chunks = sum_scale_n_chunks(n_samples)
+    var threads = n_chunks * n_features
+    var chunks = ctx.enqueue_create_buffer[DType.float32](threads)
+    var parts = ctx.enqueue_create_buffer[DType.float32](threads)
+    var mean = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var cols = ctx.enqueue_create_buffer[DType.float32](n_features)
+    var chunk_grid = (threads + SUM_SCALE_TPB - 1) // SUM_SCALE_TPB
+    var fold_grid = (n_features + SUM_SCALE_TPB - 1) // SUM_SCALE_TPB
+    ctx.enqueue_function[spread_chunk_kernel[False]](
+        chunks.unsafe_ptr(), x.unsafe_ptr(), mean.unsafe_ptr(), Int32(n_samples), Int32(n_features),
+        grid_dim=(chunk_grid, 1, 1), block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    ctx.enqueue_function[spread_fold_kernel](
+        mean.unsafe_ptr(), chunks.unsafe_ptr(), Int32(n_chunks), Int32(n_features), Float32(n_samples),
+        grid_dim=(fold_grid, 1, 1), block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    ctx.enqueue_function[spread_chunk_kernel[True]](
+        parts.unsafe_ptr(), x.unsafe_ptr(), mean.unsafe_ptr(), Int32(n_samples), Int32(n_features),
+        grid_dim=(chunk_grid, 1, 1), block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    ctx.enqueue_function[spread_fold_kernel](
+        cols.unsafe_ptr(), parts.unsafe_ptr(), Int32(n_chunks), Int32(n_features), Float32(1.0),
+        grid_dim=(fold_grid, 1, 1), block_dim=(SUM_SCALE_TPB, 1, 1),
+    )
+    squares = List[Float32](length=n_features, fill=Float32(0.0))
+    ctx.enqueue_copy(dst_ptr=squares.unsafe_ptr(), src_buf=cols)
+    held.append(chunks^)
+    held.append(parts^)
+    held.append(mean^)
+    held.append(cols^)
+
+
 def kmeans_fit(
     ctx: DeviceContext,
     x_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -377,8 +475,14 @@ def kmeans_fit(
     transform_out: Optional[MutPointer[Float32, MutUntrackedOrigin]] = None,
     finite_word: Int = 0,
     history: Int = 0,
+    relative_tol: Bool = False,
 ) raises -> KMeansFitResult:
     """Fit k-means on host-resident row-major data. See THE POLICY CHOICES.
+
+    `relative_tol` (lane w849): `tol` is scikit-learn's, multiplied by the
+    mean of the features' variances before it is compared with a centre shift
+    (THE RELATIVE TOLERANCE, `cluster/impl/sum_scale_plan.mojo`); False
+    compares `tol` itself, as cuVS does.
     `history` (lane w530-t11, store_history): KMeansParams.history, the
     member state's FitHistory address (one row per Lloyd iteration of every
     restart, lane w530-t11b); 0 keeps none.
@@ -493,6 +597,12 @@ def kmeans_fit(
         enqueue_finite_word(ctx, x.unsafe_ptr(), n_samples * n_features, status, 0)
         ctx.enqueue_copy(dst_ptr=word.unsafe_ptr(), src_buf=status)
 
+    # THE RELATIVE TOLERANCE (lane w849): enqueued before the scale plan, read after the wait that plan makes
+    var spread_held = List[DeviceBuffer[DType.float32]]()
+    var spread = List[Float32]()
+    if relative_tol and spread_asked(tol):
+        spread_enqueue(ctx, x, n_samples, n_features, spread_held, spread)
+
     # The scale from the design on the device (`plan_sum_scale`, one
     # fixed-order fold on every vendor and in the host column).
     if sum_scale <= 0.0:
@@ -508,6 +618,7 @@ def kmeans_fit(
                 ctx.synchronize()
                 var flagged_x = word.unsafe_ptr()[0]
                 _ = status^
+                _ = len(spread_held) + len(spread)  # used by the launches the wait above ended
                 if flagged_x == 0:
                     raise e^
                 MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged_x
@@ -521,9 +632,16 @@ def kmeans_fit(
         var flagged = word.unsafe_ptr()[0]
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = flagged
         if flagged != 0:
+            _ = len(spread_held) + len(spread)  # used by the launches the wait above ended
             return KMeansFitResult(0.0, 0, sum_scale, weight_scale, 0, 0)
     _ = word^
     _ = status^
+    var stop_tol = tol
+    if relative_tol:
+        if requested_sum_scale > 0.0 and finite_word == 0:
+            ctx.synchronize()  # neither wait above was made
+        stop_tol = spread_tolerance(spread, n_samples, tol)
+    _ = len(spread_held)
     # DEVIATION 2672 (2026-09-11, linear-cluster-istella): NO HOST WEIGHT
     # VECTOR. The fit used to allocate an `n_samples` pinned host buffer,
     # store 1.0 (or copy the caller's weights) into it one row at a time on
@@ -576,7 +694,7 @@ def kmeans_fit(
     # of anyone who goes looking for the flag. Do not simplify it away.
     var fitted = _kmeans_fit_tail(
         ctx, x, x_norm, weights, centroids, labels, min_dist, n_samples, n_features,
-        n_clusters, out_centroids_ptr, out_labels_ptr, max_iter, tol, seed, n_init, init,
+        n_clusters, out_centroids_ptr, out_labels_ptr, max_iter, stop_tol, seed, n_init, init,
         metric, oversampling_factor, sum_scale, weight_scale, lazy_shift=lazy_shift, history=history,
     )
     if transform_out:
@@ -780,6 +898,7 @@ def kmeans_fit_device(
     init: Int,
     metric: Int,
     oversampling_factor: Float64,
+    relative_tol: Bool = False,
 ) raises -> KMeansFitResult:
     """`kmeans_fit` on rows already on the device in `x` (lane
     a7d-device-x-decomp-cluster: a model-selection fold gathered on the
@@ -797,7 +916,14 @@ def kmeans_fit_device(
     if len(weights) < n_samples:
         raise Error("kmeans_fit_device: the weight buffer holds " + String(len(weights)) + " words, "
                     + String(n_samples) + " needed")
+    # THE RELATIVE TOLERANCE, as `kmeans_fit`: read after the scale plan's wait
+    var spread_held = List[DeviceBuffer[DType.float32]]()
+    var spread = List[Float32]()
+    if relative_tol and spread_asked(tol):
+        spread_enqueue(ctx, x, n_samples, n_features, spread_held, spread)
     var sum_scale = plan_sum_scale(ctx, x, n_samples, n_features)
+    var stop_tol = spread_tolerance(spread, n_samples, tol) if relative_tol else tol
+    _ = len(spread_held)
     var weight_scale = choose_scale(Float64(n_samples), n_samples)
     if weighted:
         var cap = plan_weighted_sum_scale(ctx, x, weights, n_samples, n_features)
@@ -815,7 +941,7 @@ def kmeans_fit_device(
         ctx.enqueue_copy(dst_buf=centroids, src_ptr=out_centroids_ptr)
     return _kmeans_fit_tail(
         ctx, x, x_norm, weights, centroids, labels, min_dist, n_samples, n_features,
-        n_clusters, out_centroids_ptr, out_labels_ptr, max_iter, tol, seed, n_init, init,
+        n_clusters, out_centroids_ptr, out_labels_ptr, max_iter, stop_tol, seed, n_init, init,
         metric, oversampling_factor, sum_scale, weight_scale,
     )
 

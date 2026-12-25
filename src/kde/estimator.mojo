@@ -65,6 +65,7 @@ from kde.impl.neighbors.kernel_density import (
     kernel_from_name,
     metric_from_name,
 )
+from kde.kde_power_words import kde_metric_power
 
 
 @always_inline
@@ -132,12 +133,12 @@ def kde_score_samples_host(
     trace.header(
         "kde: n_train=" + String(n_train) + " n_query=" + String(n_query)
         + " n_features=" + String(n_features) + " kernel=" + kernel
-        + " metric=" + metric + " metric_arg=" + String(metric_arg)
+        + " metric=" + metric + " metric_arg=" + String(kde_metric_power(metric, metric_arg))
         + " weighted=" + String(has_weights)
     )
     score_samples(
         ctx, dquery, dtrain, dweights, has_weights, dout,
-        n_query, n_train, n_features, bandwidth, sum_w, k, m, metric_arg,
+        n_query, n_train, n_features, bandwidth, sum_w, k, m, kde_metric_power(metric, metric_arg),
         trace, elem_tpb, lse_tpb,
     )
     var host = ctx.enqueue_create_host_buffer[DType.float32](n_query)
@@ -220,12 +221,12 @@ def kde_score_samples_host_ptr(
     trace.header(
         "kde: n_train=" + String(n_train) + " n_query=" + String(n_query)
         + " n_features=" + String(n_features) + " kernel=" + kernel
-        + " metric=" + metric + " metric_arg=" + String(metric_arg)
+        + " metric=" + metric + " metric_arg=" + String(kde_metric_power(metric, metric_arg))
         + " weighted=" + String(has_weights)
     )
     score_samples(
         ctx, dquery, dtrain, dweights, has_weights, dout,
-        n_query, n_train, n_features, bandwidth, sum_w, k, m, metric_arg,
+        n_query, n_train, n_features, bandwidth, sum_w, k, m, kde_metric_power(metric, metric_arg),
         trace, elem_tpb, lse_tpb,
     )
     var host = ctx.enqueue_create_host_buffer[DType.float32](n_query)

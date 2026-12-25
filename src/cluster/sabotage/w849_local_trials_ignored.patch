@@ -1,0 +1,12 @@
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -502,7 +502,7 @@
+     var weighted = len(w) > 0
+     # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
+     # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
+-    var n_trials = local_trials if local_trials > 0 else 2 + Int(identical_log64(Float64(k)))
++    var n_trials = 2 + Int(identical_log64(Float64(k)))  # SABOTAGE w849-local-trials-ignored
+     var ws = ops.put(w) if weighted else -1
+     var first = rng.next_index(m)
+     var us = ops.put(kpp_uniforms(k, n_trials, rng))

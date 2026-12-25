@@ -1,0 +1,193 @@
+{
+ "source": "lane w849 (2026-12-24): parameters of the scikit-learn estimators and functions that were accepted and read by nothing, or refused where scikit-learn ignores them, each now with scikit-learn 1.9.1's meaning. The values are worked by hand.",
+ "cases": [
+  {"name": "w849_kmeans_relative_tol",
+   "fixture": "KMeans of 0, 1, .., 9 from the centers 0 and 1 with tol=0.2. The variance is 8.25, so scikit-learn's threshold on the squared shift is 1.65. The centers go to 0 and 5 (shift 16), 1 and 6 (shift 2), 1.5 and 6.5 (shift 0.5, below 1.65: stop after 3). tol taken as it is given goes on to 2 and 7 (shift 0.5, above 0.2) and stops at the fifth iteration.",
+   "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "value": [[0.0], [1.0]], "cols": 1}, {"param": "n_init", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [3]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [1.5, 6.5], "tolerance": 1e-6}]},
+     {"set_params": [{"key": "tol", "kind": "float", "number": 0.0}, {"key": "max_iter", "kind": "int", "integer": 2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [2]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [1.0, 6.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w849_minibatch_kmeans_relative_tol",
+   "fixture": "MiniBatchKMeans(n_clusters=1, batch_size=2, max_iter=3, tol=1, max_no_improvement=None) of the rows 2, 2, 2, 2: the variance is 0, so tol times it is 0 and the stop on the centers' movement is off, as scikit-learn's: 3 passes of 2 batches are 6 steps. tol taken as it is given stops at the second step, for the center does not move.",
+   "estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 1}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "tol", "kind": "float", "value": 1.0}, {"param": "max_no_improvement", "kind": "None"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [2.0, 2.0, 2.0, 2.0]}]},
+     {"attribute": "n_steps_", "expect": [{"values": [6]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [2.0]}]}
+   ]},
+  {"name": "w849_svc_unread_degree_and_coef0",
+   "fixture": "SVC(kernel='rbf', gamma=1, C=10, degree=7, coef0=2): degree and coef0 belong to other kernels and are ignored. The rows -1 and 1 of two classes: both dual coefficients are 1 / (1 - e^-4) = 1.02, below C, so the decision is -1 and 1 at the rows and 0 between them. It was refused.",
+   "estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "rbf"}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "C", "kind": "float", "value": 10.0}, {"param": "degree", "kind": "int", "value": 7}, {"param": "coef0", "kind": "float", "value": 2.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [-1.0, 0.0, 1.0]}], "expect": [{"values": [-1.0, 0.0, 1.0], "tolerance": 5e-3}]}
+   ]},
+  {"name": "w849_kneighbors_unread_p",
+   "fixture": "KNeighborsClassifier(n_neighbors=1, metric='manhattan', p=3): p is the exponent of 'minkowski' alone and is ignored. From (0, 0) the row (3, 3) is at 6 and the row (0, 5) at 5, so the class is the second row's; with the exponent 3 the first row would be nearer (3.78). It was refused.",
+   "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "metric", "kind": "str", "value": "manhattan"}, {"param": "p", "kind": "float", "value": 3.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 3.0, 0.0, 5.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.0]}], "expect": [{"values": [1]}]}
+   ]},
+  {"name": "w849_pca_and_truncated_svd_tol",
+   "fixture": "PCA(n_components=1, tol=0.5) of 0 and 2: no solver here reads tol, as scikit-learn's own two do not; the variance is 2. TruncatedSVD(n_components=1, tol=0.5) of diag(3, 1): the singular value 3. A negative tol is refused in scikit-learn's words.",
+   "calls": [
+     {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.5}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}]},
+     {"attribute": "explained_variance_", "on": "$p", "expect": [{"values": [2.0], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "tol", "kind": "float", "number": -1.0}], "on": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}], "refusal": {"contains": "The 'tol' parameter of PCA must be a float in the range [0.0, inf)"}},
+     {"make": {"estimator": "TruncatedSVD", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.5}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 0.0, 0.0, 1.0]}]},
+     {"attribute": "singular_values_", "on": "$t", "expect": [{"values": [3.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w849_sparse_coder_positive_omp",
+   "fixture": "SparseCoder(transform_algorithm='omp', positive_code=True): scikit-learn's encode has no positive 'omp' and refuses it; the flag was dropped and the code -1 answered. 'threshold' reads it: of (3, -1) with alpha 1 the code is (2, 0).",
+   "estimator": "SparseCoder", "construct": [{"param": "dictionary", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2}, {"param": "transform_algorithm", "kind": "str", "value": "omp"}, {"param": "transform_n_nonzero_coefs", "kind": "int", "value": 2}, {"param": "positive_code", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "refusal": {"contains": "Positive constraint not supported for 'omp' coding method."}},
+     {"make": {"estimator": "SparseCoder", "construct": [{"param": "dictionary", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2}, {"param": "transform_algorithm", "kind": "str", "value": "threshold"}, {"param": "transform_alpha", "kind": "float", "value": 1.0}, {"param": "positive_code", "kind": "bool", "value": true}]}, "as": "$h"},
+     {"method": "fit", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}]},
+     {"method": "transform", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "expect": [{"values": [2.0, 0.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w849_linear_regression_positive",
+   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1).",
+   "estimator": "LinearRegression", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "fit_intercept", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -3.0, 0.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0, 1.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w849_linear_svr_penalized_intercept",
+   "fixture": "LinearSVR(penalty='l2', loss='squared_epsilon_insensitive', C=1) of x = 1, -1 and y = 2, 4: w is -4/5, and the intercept b minimizes b^2 / (2 s^2) + (2 - b)^2 + (4 - b)^2 over the centred x, so b = 12 / (4 + 1 / s^2): 2.4 for penalized_intercept=True (s = 1), 12 / 4.25 for intercept_scaling=2, 3 without a penalty.",
+   "calls": [
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "penalized_intercept", "kind": "bool", "value": true}]}, "as": "$one"},
+     {"method": "fit", "on": "$one", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "coef_", "on": "$one", "expect": [{"values": [-0.8], "tolerance": 1e-3}]},
+     {"attribute": "intercept_", "on": "$one", "expect": [{"values": [2.4], "tolerance": 1e-3}]},
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "intercept_scaling", "kind": "float", "value": 2.0}]}, "as": "$two"},
+     {"method": "fit", "on": "$two", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "intercept_", "on": "$two", "expect": [{"values": [2.8235294], "tolerance": 1e-3}]},
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}]}, "as": "$free"},
+     {"method": "fit", "on": "$free", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
+     {"attribute": "intercept_", "on": "$free", "expect": [{"values": [3.0], "tolerance": 1e-3}]}
+   ]},
+  {"name": "w849_linear_svc_intercept_scaling",
+   "fixture": "LinearSVC(squared hinge, C=1, intercept_scaling=1) of three rows x = 0, two of class 1 and one of class 0. The weight is 0 and the intercept b minimizes b^2 / 2 + 2 (1 - b)^2 + (1 + b)^2, so b = 2 / 7; without the penalty it is 1 / 3.",
+   "estimator": "LinearSVC", "construct": [{"param": "intercept_scaling", "kind": "float", "value": 1.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 0]}]},
+     {"attribute": "intercept_", "expect": [{"values": [0.2857143], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "intercept_scaling", "kind": "float", "number": 0.0}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 0]}], "refusal": {"contains": "The 'intercept_scaling' parameter of LinearSVC must be a float in the range (0.0, inf)"}}
+   ]},
+  {"name": "w849_linear_svc_crammer_singer",
+   "fixture": "LinearSVC(multi_class='crammer_singer', fit_intercept=False). Three classes, one unit row each, C=0.4: by symmetry a class's weights are 2t on its own feature and -t on the others, the objective 9 t^2 + 3 C (1 - 3 t), so t = C / 2 = 0.2 (one-vs-rest answers 0.4 and -0.4). Two classes, x = -1 and 1, C=0.2: scikit-learn returns v = w1 - w0, which minimizes v^2 / 4 + 2 C (1 - v): 0.8 (the hinge fit: 0.4).",
+   "calls": [
+     {"make": {"estimator": "LinearSVC", "construct": [{"param": "multi_class", "kind": "str", "value": "crammer_singer"}, {"param": "C", "kind": "float", "value": 0.4}, {"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$three"},
+     {"method": "fit", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+     {"attribute": "coef_", "on": "$three", "expect": [{"values": [0.4, -0.2, -0.2, -0.2, 0.4, -0.2, -0.2, -0.2, 0.4], "tolerance": 2e-3}]},
+     {"method": "predict", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 2.0, 1.0, 0.0, 0.0, 1.0]}], "expect": [{"values": [1, 2]}]},
+     {"make": {"estimator": "LinearSVC", "construct": [{"param": "multi_class", "kind": "str", "value": "crammer_singer"}, {"param": "C", "kind": "float", "value": 0.2}, {"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$two"},
+     {"method": "fit", "on": "$two", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "coef_", "on": "$two", "expect": [{"values": [0.8], "tolerance": 2e-3}]}
+   ]},
+  {"name": "w849_tsne_stops",
+   "fixture": "TSNE of two rows with early_exaggeration=1: p and q are 1/2 for every embedding, so the gradient is 0. The norm is looked at after step 50, which ends the first phase, and after step 100, which ends the fit: n_iter_ 100, where max_iter alone gives 260.",
+   "estimator": "TSNE", "construct": [{"param": "perplexity", "kind": "float", "value": 1.0}, {"param": "init", "kind": "str", "value": "random"}, {"param": "max_iter", "kind": "int", "value": 260}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "min_grad_norm", "kind": "float", "value": 0.001}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [100]}]},
+     {"set_params": [{"key": "n_iter_without_progress", "kind": "int", "integer": -2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}], "refusal": {"contains": "The 'n_iter_without_progress' parameter of TSNE must be an int in the range [-1, inf)"}}
+   ]},
+  {"name": "w849_tsne_exact",
+   "fixture": "TSNE(method='exact', perplexity=1, n_components=1, early_exaggeration=1, learning_rate=10, max_iter=1) of six unit vectors, all equally far apart, started at -1/2 three times and 1/2 three times: every p is 1/30; the kernel is 1 within a group and 1/2 across, Z = 12 + 18 / 2 = 21, so the gradient at 1/2 is 4 * 3 * (1/30 - 1/42) * 1/2 = 2/35 and the step 10 * 0.8 * 2/35: 0.0428571 is left. The neighbour affinities take 4 of the 5 rows, the lowest numbers, and move the groups unevenly.",
+   "estimator": "TSNE", "construct": [{"param": "method", "kind": "str", "value": "exact"}, {"param": "perplexity", "kind": "float", "value": 1.0}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "learning_rate", "kind": "float", "value": 10.0}, {"param": "max_iter", "kind": "int", "value": 1}, {"param": "init", "kind": "array", "value": [[-0.5], [-0.5], [-0.5], [0.5], [0.5], [0.5]], "cols": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]}]},
+     {"attribute": "embedding_", "expect": [{"values": [-0.0428571, -0.0428571, -0.0428571, 0.0428571, 0.0428571, 0.0428571], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w849_gpc_one_vs_one",
+   "fixture": "GaussianProcessClassifier(multi_class='one_vs_one') of four classes, one row each, too far apart for the default kernel to join them: K is the identity in every binary fit. One row's Laplace likelihood is then -f^2/2 + log s(f) - log(1 + s (1 - s))/2 at f = 1 - s(f) = 0.4010581, or -0.7006547. A class pair's fit has two rows, so the mean is -1.4013094; one-vs-rest gives every fit all four, -2.8026188. Each row wins its class's three pairs; one-vs-one has no probabilities, scikit-learn's words. The model file answers the same.",
+   "calls": [
+     {"make": {"estimator": "GaussianProcessClassifier", "construct": [{"param": "multi_class", "kind": "str", "value": "one_vs_one"}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 100.0, 200.0, 300.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}]},
+     {"attribute": "log_marginal_likelihood_value_", "on": "$p", "expect": [{"values": [-1.4013094], "tolerance": 1e-4}]},
+     {"method": "predict", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [300.0, 0.0, 200.0, 100.0]}], "expect": [{"values": [3, 0, 2, 1]}]},
+     {"method": "predict_proba", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "refusal": {"contains": "one_vs_one multi-class mode does not support predicting probability estimates"}},
+     {"save": true, "on": "$p", "as": "$blob"},
+     {"load": "$blob", "estimator": "GaussianProcessClassifier", "as": "$l"},
+     {"attribute": "log_marginal_likelihood_value_", "on": "$l", "expect": [{"values": [-1.4013094], "tolerance": 1e-4}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [300.0, 0.0, 200.0, 100.0]}], "expect": [{"values": [3, 0, 2, 1]}]}
+   ]},
+  {"name": "w849_lof_metric",
+   "fixture": "LocalOutlierFactor(n_neighbors=1) of A (0, 0), B (3, 3.5), C (1, 5). Manhattan distances: A-C 6, A-B 6.5, B-C 3.5, so A's reachability is 6, B's and C's 3.5, and A's factor is 6 / 3.5 (the euclidean distance gives 1.8439). minkowski with p=2 and w=[0, 4] is 2 |dy|: A-B 7, B-C 3, A's factor 7 / 3. A new row (0, -10) is 10 from A by the manhattan distance, whose own k-distance is 6: factor 10 / 6.",
+   "calls": [
+     {"make": {"estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "p", "kind": "float", "value": 1.0}, {"param": "novelty", "kind": "bool", "value": true}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 3.5, 1, 5]}]},
+     {"attribute": "negative_outlier_factor_", "on": "$p", "expect": [{"values": [-1.7142857, -1.0, -1.0], "tolerance": 1e-5}]},
+     {"attribute": "effective_metric_", "on": "$p", "expect": [{"text": "manhattan"}]},
+     {"method": "score_samples", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, -10]}], "expect": [{"values": [-1.6666667], "tolerance": 1e-5}]},
+     {"save": true, "on": "$p", "as": "$file"},
+     {"load": "$file", "estimator": "LocalOutlierFactor", "as": "$l"},
+     {"method": "score_samples", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, -10]}], "expect": [{"values": [-1.6666667], "tolerance": 1e-5}]},
+     {"make": {"estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 4.0}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 3.5, 1, 5]}]},
+     {"attribute": "negative_outlier_factor_", "on": "$w", "expect": [{"values": [-2.3333333, -1.0, -1.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w849_kde_metric_params",
+   "fixture": "KernelDensity(kernel='exponential', metric='minkowski') of one row (0, 0) at bandwidth 1: the log density is -distance - log(2 pi). With p=3 the row (1, 1) is 2^(1/3) = 1.2599210 away (1.4142136 with p=2); with w=[0, 1] the row (5, 2) is 2 away (5.3851648 without). A file keeps them.",
+   "calls": [
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "kernel", "kind": "str", "value": "exponential"}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "dict", "dict": {"p": 3.0}}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}]},
+     {"method": "score_samples", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}], "expect": [{"values": [-3.0977981], "tolerance": 1e-5}]},
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "kernel", "kind": "str", "value": "exponential"}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 1.0}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}]},
+     {"method": "score_samples", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5, 2]}], "expect": [{"values": [-3.8378771], "tolerance": 1e-5}]},
+     {"save": true, "on": "$w", "as": "$file"},
+     {"load": "$file", "estimator": "KernelDensity", "as": "$l"},
+     {"method": "score_samples", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5, 2]}], "expect": [{"values": [-3.8378771], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w849_optics_weights",
+   "fixture": "OPTICS(min_samples=2, metric_params={'w': [0, 1]}) of (0, 0), (3, 1), (10, 3): the weighted distance is |dy|, so each row's distance to its nearest other row, its core distance, is 1, 1 and 2 (3.1622777, 3.1622777 and 7.2801099 without the weights, which were ignored). A keyword the metric does not take is refused in scikit-learn's words.",
+   "estimator": "OPTICS", "construct": [{"param": "min_samples", "kind": "int", "value": 2}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 1.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 1, 10, 3]}]},
+     {"attribute": "core_distances_", "expect": [{"values": [1.0, 1.0, 2.0], "tolerance": 1e-6}]},
+     {"make": {"estimator": "OPTICS", "construct": [{"param": "metric", "kind": "str", "value": "manhattan"}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 1.0, "w.1": 1.0}}]}, "as": "$u"},
+     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 1, 10, 3]}], "refusal": {"contains": "got an unexpected keyword argument 'w' in metric_params"}}
+   ]},
+  {"name": "w849_ransac_estimator",
+   "fixture": "RANSACRegressor(estimator=...) of x = 1, 2, 3, y = 3, 4, 5 with a threshold every row meets, so the model is the estimator's fit of the three rows. LinearRegression(fit_intercept=False): slope 26 / 14, predict(7) = 13 (the default estimator gives 9). Ridge(alpha=1): slope 2 / 3, intercept 8 / 3, predict(5) = 6 (7 by least squares); it needs min_samples, and has no coef_ here.",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$ols"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ols"}, {"param": "residual_threshold", "kind": "float", "value": 10.0}]}, "as": "$o"},
+     {"method": "fit", "on": "$o", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}]},
+     {"method": "predict", "on": "$o", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [7]}], "expect": [{"values": [13.0], "tolerance": 1e-4}]},
+     {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}]}, "as": "$ridge"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "residual_threshold", "kind": "float", "value": 10.0}, {"param": "min_samples", "kind": "int", "value": 2}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}]},
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "expect": [{"values": [6.0], "tolerance": 1e-4}]},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}]}, "as": "$n"},
+     {"method": "fit", "on": "$n", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}], "refusal": {"contains": "`min_samples` needs to be explicitly set when estimator is not a LinearRegression"}}
+   ]},
+  {"name": "w849_lbfgs_memory_limit",
+   "fixture": "lbfgs_memory=257 of LinearSVC, LinearSVR and QNRegressor: 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Every column refuses it now, in the same words.",
+   "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
+   "calls": [
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}], "refusal": {"contains": "LinearSVR: lbfgs_memory must be at most 256, got 257"}},
+     {"make": {"estimator": "QNRegressor", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}]}, "as": "$q", "refusal": {"contains": "QNRegressor: lbfgs_memory must be at most 256, got 257"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "LinearSVC: lbfgs_memory must be at most 256, got 257"}}
+   ]}
+ ]
+}

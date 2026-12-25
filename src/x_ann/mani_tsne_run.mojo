@@ -9,18 +9,68 @@ calls these checks at the point the public method made them, so the refusal
 order and wording are unchanged. A refusal whose wording quotes the caller's
 value takes that text from the door. Nothing here imports Python.
 """
+from std.math import sqrt
 from std.memory import bitcast
 from core.member_schema_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
 #: store_history (lane w530-t11): a fit that keeps its history forms the embedding's KL every TS_ITER_CHECK steps,
 #: scikit-learn's `_N_ITER_CHECK` (sklearn/manifold/_t_sne.py: its optimizer computes the error every 50 steps), and
-#: keeps the row [KL, steps run] (x_ann/tsne_device.mojo, x_ann/host/tsne_host.mojo); the loop computes no KL
-#: otherwise (its fixed step count reads none).
+#: keeps the row [KL, steps run] (x_ann/tsne_device.mojo, x_ann/host/tsne_host.mojo). The optimizer's stops are tested
+#: at the same steps (`TsneRules`).
 comptime TS_ITER_CHECK = 50
 comptime TSNE_INIT_ARRAY = 0
 comptime TSNE_INIT_RANDOM = 1
 comptime TSNE_INIT_PCA = 2
+#: an n_iter_without_progress no caller can give (scikit-learn's least is -1): no stop is tested, a fixed step count
+comptime TSNE_NO_STOPS = -2
+
+
+struct TsneRules(Copyable, Movable):
+    """How a fit's affinities are taken and when its optimizer stops before max_iter (lane w849; one decision for the
+    host loop and the device's). scikit-learn's `_gradient_descent` (sklearn/manifold/_t_sne.py), at every 50th step
+    counted from the fit's first: the step's gradient norm at most min_grad_norm, or, after the exploration phase, more
+    than n_iter_without_progress steps since the least error (the KL divergence of the embedding the step started from).
+    In the exploration phase the patience is the phase's own length, so its error decides nothing and is not computed;
+    a stop there ends that phase and the second begins."""
+    var exact: Bool          # method='exact'
+    var patience: Int        # n_iter_without_progress, or TSNE_NO_STOPS
+    var min_grad_norm: Float64
+    var explore_end: Int     # the first step of the second phase
+    var best: Float64
+    var best_at: Int
+    var begun: Bool          # the second phase has been entered
+
+    def __init__(out self, exact: Bool, patience: Int, min_grad_norm: Float64):
+        self.exact = exact
+        self.patience = patience
+        self.min_grad_norm = min_grad_norm
+        self.explore_end = 0
+        self.best = 0.0
+        self.best_at = 0
+        self.begun = False
+
+    def tests(self, it: Int) -> Bool:
+        """Step `it` is one the stops are tested at."""
+        return self.patience != TSNE_NO_STOPS and (it + 1) % TS_ITER_CHECK == 0
+
+    def stops(mut self, it: Int, error: Float32, squared_norm: Float32) -> Bool:
+        """After step `it`: whether the optimizer stops. `error` is read in the second phase only."""
+        var small = sqrt(Float64(squared_norm)) <= self.min_grad_norm
+        if it < self.explore_end:
+            if small:
+                self.explore_end = it + 1
+            return False
+        if not self.begun:
+            self.begun = True
+            self.best = Float64(error)
+            self.best_at = it
+        elif Float64(error) < self.best:
+            self.best = Float64(error)
+            self.best_at = it
+        elif it - self.best_at > self.patience:
+            return True
+        return small
 
 
 def tsne_check_samples(n: Int, d: Int) raises:
