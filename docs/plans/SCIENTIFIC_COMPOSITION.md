@@ -197,9 +197,10 @@ How each requirement is met:
     of its function once), and the front publishes the table at the handshake (`mojolearn_core_abi_version`), which
     every adapter calls first and a library opened beside another is asked.
 
-Limits of the format as written, each a task of part (d): outside `mojolearn.fft`, `mojolearn.special`
-and the distributions a device tensor is downloaded for a function even when the function's body runs on the device, and its
-answer uploaded when an operation reads it (T2, groups 3 to 5). A saved program's shapes are fixed, so a replay whose function answers another number of elements than at
+Limits of the format as written, each a task of part (d): outside `mojolearn.fft`, `mojolearn.special`, the distributions,
+58 functions of signal and 21 of linalg (lane w890) a device tensor is downloaded for a function even when the function's
+body runs on the device, and its answer uploaded when an operation reads it (T2, groups 3 to 5). A saved program's shapes
+are fixed, so a replay whose function answers another number of elements than at
 capture is refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
@@ -244,7 +245,8 @@ lanes `identity.w877.*` on the CPU column. What it settled, each from the code:
 - A Program's int32 output (`find_peaks`' peaks, an int32 argmax) is answered, described and saved as int32.
 
 **T2. Device residency (C2): a function reads a device tensor and answers a device field.** The shared half and group (1),
-fft: **done by lane w880 (2026-12-25); written, not compiled, not run.** Group (2), special and the distributions: done by lane w889, below. Groups (3) to (5) are one lane each, by the
+fft: **done by lane w880 (2026-12-25); written, not compiled, not run.** Group (2), special and the distributions: done by
+lane w889, below. Groups (3) and (4) by lane w890, what each left in its entry below; group (5) is one lane, by the
 recipe below. Decided by: `w877_function_report_column_facts` (a chain of two fft functions: no conversion, upload or
 download on any library), `member_cases_w880.json` (each node's bits are the single call's), the verify tests
 `identity.w880.device-chain`, `-device-chain-transfers`, `-device-reset`, and `device_out_check.mojo`
@@ -320,21 +322,32 @@ The groups, with what each touches:
   `identity.w889.device-chain`, `-device-chain-transfers`, `-wide-answer-read-once`, `-widths-on-the-device`,
   `-rule-transfers`; `member_cases_w889.json`; `device_out_check.mojo` `test_a_float64_answer_made_on_the_device`; the
   fault arms `w889-*`.
-- **(3) signal.** `signal/fn_entry.mojo`, `extra_fn_entry.mojo`, `more_fn_entry.mojo`, `samples_fn_entry.mojo`,
-  `systems_fn_entry.mojo`; the uploads are `signal/device/sig_device.mojo` line 713 (the one float32 upload helper) and
-  the downloads the `transfer_download_f32_into[_SIG_POOL]` ends of its runs, the context line 719 (`sig_run_device`);
-  `signal/device/spectral_entry_device.mojo` and `cross_entry_device.mojo` have their own context lines. The program words
-  (`SigProgram`) carry the two device bits as `x_fft/fft_plan.mojo`'s do. The signal array only; the coefficients (`sos`,
-  `b`, `a`, a window) are small host arrays the design code reads and stay on the host. `signal_cross.json` and
-  `signal_spectral.json` have finite rules (step 1). Not marked: the designs (`signal_filters.json`) and `find_peaks`,
-  whose bodies are the host's. Test chain: `signal.sosfilt` then `signal.sosfilt` on a moving average.
-- **(4) linalg.** `gemm/linalg_fn_entry.mojo` reaches its device bodies through the route's companions;
-  `gemm/linalg_dev_arrays.mojo` holds arrays on the device between two of them and is the place a lent matrix enters as
-  one; `gemm/linalg_native.mojo` the context lines; `x_decomp/fn_entry.mojo`, `decomposition/matrix_fn_entry.mojo`,
-  `structured_fn_entry.mojo`, `tridiag_fn_entry.mojo`, `eig_general_fn_entry.mojo`. Matrices are float32. A factorization
-  that works in place copies the lent matrix on the device first (step 4). `check_finite` is a rule of the entry: for a
-  lent matrix it is a kernel's raised word (step 1). An `overwrite_a` never overwrites a session's tensor. Test chain:
-  `linalg.solve` then `linalg.matmul` with the matrix (gives b back).
+- **(3) signal: 58 functions (lane w890).** A family whose runs ask for their context in many places does not thread one
+  through them: the entry LENDS the family's context slot to the session for the call (`core/neural_context.mojo`
+  `ctx_lend`, step 3), so `process_ctx[<slot>]()` on that thread is `sequence_ctx()`; no other call pays for it.
+  `core/device_fields.mojo` is steps 2, 4 and 5 for an entry with an `FnResult`: `on_device_array`, `device_view`,
+  `DeviceFields` (`alloc` in the place of `FnResult.alloc`, `give` after the run's wait). `signal/sig_plan.mojo`'s program
+  word 0 carries the places (`SIG_ON_X` .. `SIG_ON_ANSWER`). Marked: the linear filters, convolutions, spectra, wavelet and
+  short-time transforms, resampling, spline filters, waveforms, 2-D convolutions, `savgol_filter`,
+  `online_changepoint_detection`; a float64 answer (a waveform, a spectrum's frequencies) is a float64 device field. Not
+  marked, and why, function by function: `~/mojolearn-evidence/w890/functions.tsv`. Still to be converted: the peak
+  functions, `deconvolve`, `whittaker_henderson`, `lsim` / `dlsim`; waiting for the shared half: the multitaper and
+  Lomb-Scargle functions (their answers are kind `array`, allocated by the call before the entry runs, and they state
+  `finite_text`) and the rank filters (`order_filter`, `medfilt`, `medfilt2d`: the image family's seam takes a host address).
+- **(4) linalg: 21 functions (lane w890).** `solve`, `lstsq`, `inv`, `det`, `slogdet`, `cond`, `solve_triangular`,
+  `cholesky`, `cho_factor`, `cho_solve`, `qr`, `eigh`, `eigvalsh`, `svd`, `svdvals`, `pinv`, `norm`, `polar`, `null_space`,
+  `orth`, `orthogonal_procrustes`. The admission is the function's one admission (its finite scan on the device); then a
+  `_*_lent` body in `gemm/linalg_fn_entry.mojo` or `x_decomp/fn_entry.mojo` takes the kit's operations on a matrix copied
+  from where it lies (`LinKit.lend`, `DKit.lend`) and lands each answer in device memory (`land`). `x_decomp/lent_call.mojo`
+  is the call's lend and its fields; `x_decomp/resident_lent.mojo` the table's operations (`XD_DEV_LEND` ..
+  `XD_DEV_QR_R`). A rank, a status, a sign, a diagonal's zero test and a column order still come to the host, which decides
+  by them; `det`, `slogdet` and `cond` answer host numbers. So the solutions of lane w882's linalg adjoint rules stay on
+  the device; their products (`matmul`) wait for the shared half: an output of kind `array` has no device answer
+  (`~/mojolearn-evidence/w890/needs.txt`), which also holds the bfloat16 / int8 / int15 products and codecs. Still to be
+  converted: `lu`, `lu_factor`, `lu_solve` (the pair is read back by its handle), `expm`, `expm_multiply`, and the functions
+  of `matrix_fn_entry.mojo`, `structured_fn_entry.mojo`, `tridiag_fn_entry.mojo` and `eig_general_fn_entry.mojo`, which
+  assemble stacks, complex pairs or float64 words on the host between launches. Decided by: `identity.w890.*` and
+  `src/capi/tests/member_cases_w890.json`.
 - **(5) metrics and spatial distances.** `spatial/distance_fn_entry.mojo`: `_up` gains the lent case, `_dist_ctx` the
   context, and `land_words` at the end of its run writes the `DeviceAnswer`; `spatial/points_fn_entry.mojo` the same;
   `metrics/metrics_fn_entry.mojo` for the pairwise tables (`metrics_pairwise*.json`). The scores of `metrics.json` answer

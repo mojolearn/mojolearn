@@ -1,0 +1,12 @@
+diff --git a/x_decomp/resident_lent.mojo b/x_decomp/resident_lent.mojo
+--- a/x_decomp/resident_lent.mojo
++++ b/x_decomp/resident_lent.mojo
+@@ -202,7 +202,7 @@
+     var da = held_a.create_sub_buffer[DType.float32](0, n * n)
+     var db = held_x.create_sub_buffer[DType.float32](0, n * nrhs)
+     ctx.enqueue_copy(dst_buf=db, src_buf=held_b.create_sub_buffer[DType.float32](0, n * nrhs))
+-    var operand = triangular_solve_on(ctx, da, db, n, nrhs, lower, trans, unit)
++    var operand = triangular_solve_on(ctx, da, db, n, nrhs, lower, not trans, unit)  # SABOTAGE w890-lent-triangle-transposed (lane w890): a triangle lent on the device is solved as its transpose
+     ctx.synchronize()
+     _ = operand^
+     _ = da^

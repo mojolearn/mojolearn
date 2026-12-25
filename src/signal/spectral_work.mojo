@@ -24,7 +24,10 @@ THE CELLS (float32 arrays, complex ones as pairs; each value is made in float64 
   SC_SIZE     |z|, or its square; SC_REAL the real part; SC_COMPLEX a real value as a complex one
 
 On the device every step is queued on the one in-order queue and only the downloads wait; the arrays live until the work
-goes (`hold`). The bits are the host's: the same cells, the same pass. No state outside the call."""
+goes (`hold`). The bits are the host's: the same cells, the same pass. No state outside the call.
+
+A CALL LENT AN ARRAY ON THE DEVICE (lane w890): `upload` takes the lent words as they lie, `field` makes the RESULT's field
+there and `download` copies the last step's words into it, device to device. One Bool test at each for any other call."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
 from core.d64_math import dcospi, dsinpi
@@ -32,6 +35,8 @@ from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, deq, dexp, dfloor, dfrom_f32, dfrom_int, dmul, dneg, dsub,
     dto_f32,
 )
+from core.device_fields import DeviceFields, device_view, device_words_copy
+from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
@@ -275,8 +280,11 @@ struct SpectralWork[DEVICE: Bool](Movable):
     #: the weights `chirp` made, on the device or on the host
     var chirps: List[DeviceBuffer[DType.uint64]]
     var held_chirps: List[List[UInt64]]
+    #: lane w890: the RESULT's fields made on the device, of a call lent an array there
+    var stay: DeviceFields
 
-    def __init__(out self):
+    def __init__(out self, lent: Bool = False):
+        self.stay = DeviceFields(lent)
         self.chirps = List[DeviceBuffer[DType.uint64]]()
         self.held_chirps = List[List[UInt64]]()
         self.made = List[DeviceBuffer[DType.float32]]()
@@ -303,11 +311,23 @@ struct SpectralWork[DEVICE: Bool](Movable):
             self.held.append(List[Float32](length=max(words, 1), fill=Float32(0)))
             return len(self.held) - 1
 
-    def upload(mut self, address: Int, words: Int) raises -> Int:
-        """The caller's words, borrowed until the call returns."""
+    def field(mut self, mut fields: FnResult, which: Int, shape: List[Int]) raises -> Int:
+        """`FnResult.alloc` of an answer `download` fills: on the device for a call lent an array there."""
+        return self.stay.alloc(fields, which, shape)
+
+    def finish(mut self, mut fields: FnResult):
+        """The fields made on the device into the RESULT, after the last `download`'s wait; none for any other call."""
+        self.stay.give(fields)
+
+    def upload(mut self, address: Int, words: Int, there: Bool = False) raises -> Int:
+        """The caller's words, borrowed until the call returns; `there`: they lie on the device, and no step writes its
+        operands."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
-            self.made.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), words, words))
+            if there:
+                self.made.append(device_view[DType.float32](ctx, address, words))
+            else:
+                self.made.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), words, words))
             return len(self.made) - 1
         else:
             var src = f32_ptr(address)
@@ -413,12 +433,15 @@ struct SpectralWork[DEVICE: Bool](Movable):
         return to
 
     def download(mut self, a: Int, words: Int, address: Int) raises:
-        """The first `words` words into a field; waits for every step before it."""
+        """The first `words` words into a field (`field`); waits for every step before it."""
         if words == 0:
             return
         comptime if Self.DEVICE:
             var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
-            transfer_download_f32_into[_FFT_POOL](ctx, self.made[a], words, f32_ptr(address))
+            if self.stay.lent:
+                device_words_copy(ctx, address, Int(self.made[a].unsafe_ptr()), words)
+            else:
+                transfer_download_f32_into[_FFT_POOL](ctx, self.made[a], words, f32_ptr(address))
         else:
             var dst = f32_ptr(address)
             var src = self._at(a)

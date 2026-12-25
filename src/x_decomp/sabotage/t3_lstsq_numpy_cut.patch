@@ -8,5 +8,5 @@ diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
 -    var rcond = f[0] if given else DECOMP_FN_F32_EPS
 +    var rcond = f[0] if given else DECOMP_FN_F32_EPS * Float64(max(m, nn))  # SABOTAGE t3-lstsq-numpy-cut (lane w641): numpy's default cut back
      var k = min(m, nn)
-     var x_words = List[UInt8](unsafe_uninit_length=max(items * nn * nrhs * 4, 8))
-     var with_resid = m > nn
+     if call.there != 0:
+         return _lstsq_lent(call, a, q, m, nn, nrhs, b_vec, items, out_batch, a_batch, b_batch, rcond,

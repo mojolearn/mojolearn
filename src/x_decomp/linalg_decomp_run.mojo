@@ -284,14 +284,20 @@ def ld_dev_solve_run(mut kit: DKit, a_handle: Int, b_handle: Int, n: Int, nrhs: 
     route's first branch), else the resident LU pair (a singular factor: solved on the downloaded factor, no
     refinement, as the host route does after its warning), else the kit's factor and solve (LU_QFIX's refinement on
     the kit's A when the factor is regular)."""
+    var am = kit.adopt(a_handle, n, n, "a")
+    var bm = kit.adopt(b_handle, n, nrhs, "b")
+    return ld_dev_solve_on(kit, am, bm)
+
+
+def ld_dev_solve_on(mut kit: DKit, am: Int, bm: Int) raises -> Tuple[Int, Int, Int]:
+    """`ld_dev_solve_run` of the kit's own device matrices A (n x n) and B (n x nrhs)."""
+    var n = kit.nrows(am)
     var x = -1
     var singular = 0
     var idn = kit.flags(DK_HAS_IDN_FLAGS)
     var sf = kit.flags(DK_HAS_S_FLAGS)
     var qf = kit.flags(DK_HAS_QFIX_FLAGS)
     var stacklevel = 2
-    var am = kit.adopt(a_handle, n, n, "a")
-    var bm = kit.adopt(b_handle, n, nrhs, "b")
     if (idn & 2) != 0:
         # gesv (the host route's first branch): one operation, the factor and pivots resident
         var solved = ld_dev_gesv_run(kit, am, bm)

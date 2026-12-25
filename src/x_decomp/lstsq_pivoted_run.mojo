@@ -179,10 +179,19 @@ def _solved(mut kit: LinKit, triangle: Int, right: Int) raises -> Int:
 
 def lstsq_pivoted(mut kit: LinKit, a: Int, b: Int, m: Int, n: Int, nrhs: Int, cond: Float32, mut rank: Int) raises -> Int:
     """x (n x nrhs) of the m x n matrix at address a and the m x nrhs right sides at b, and the rank (module note)."""
-    var k = min(m, n)
     var order = linalg_pivot_order(kit, a, m, n, False)
-    var index = linalg_order_row(kit, order, n)
     var given = kit.borrow(a, m, n)
+    var right = kit.borrow(b, m, nrhs)
+    return lstsq_pivoted_on(kit, given, right, order, m, n, nrhs, cond, rank)
+
+
+def lstsq_pivoted_on(
+    mut kit: LinKit, given: Int, right: Int, order: List[Int32], m: Int, n: Int, nrhs: Int, cond: Float32, mut rank: Int
+) raises -> Int:
+    """`lstsq_pivoted` of the kit's matrices `given` and `right`, the column order found. R's words come to the host, where
+    the rank is estimated, on every call."""
+    var k = min(m, n)
+    var index = linalg_order_row(kit, order, n)
     var turned = kit.take_cols_m(given, index, n)
     var tau = 0
     var h = kit.geqrf(turned, tau)
@@ -191,7 +200,6 @@ def lstsq_pivoted(mut kit: LinKit, a: Int, b: Int, m: Int, n: Int, nrhs: Int, co
     if rank == 0:
         return kit.zeros(n, nrhs)
     var q = kit.orgqr(h, tau, rank)
-    var right = kit.borrow(b, m, nrhs)
     var c = kit.mm(q, right, ta=True)
     var top = kit.triu(h, rank)
     var y: Int

@@ -81,6 +81,11 @@ INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = 
   n the line geometry (n >= 0), nc = the kind (INTEG_*), p0 = 1 cumulative, p1 = 1 initial=0 (cumulative), p2 = 1 when
   x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, w20 = the words a
   rule adds to the geometry (lane w751: romb, cumulative_simpson), n_out the output words.
+ARRAYS ON THE DEVICE (lane w890, 2026-12-25; a GPU column only): the bits of word 0 above the operation say which of the
+  program's addresses are device memory: SIG_ON_X (x), SIG_ON_STATE (zi: a filter's initial states, idwt's cD),
+  SIG_ON_SECOND (w22: csd's y, the convolutions' in2) and SIG_ON_ANSWER (y and zf). An operand so marked is read where it
+  lies, never written; an answer so marked is written by the program's last launch and published there. Every other
+  address is host memory, as before.
 A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
 in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the transform's levels or scales.
 """
@@ -113,6 +118,13 @@ comptime SIG_OP_CONV = 19
 comptime SIG_OP_FFTCONV = 20
 comptime SIG_OP_INTEGRATE = 21
 
+#: word 0's bits above the operation (module note, ARRAYS ON THE DEVICE)
+comptime SIG_OP_BITS = 8
+comptime SIG_ON_X = 1 << 8
+comptime SIG_ON_STATE = 1 << 9
+comptime SIG_ON_SECOND = 1 << 10
+comptime SIG_ON_ANSWER = 1 << 11
+
 #: SIG_OP_DESIGN's kinds (word 11, `nc`)
 comptime DS_WINDOW = 1
 comptime DS_FIRWIN = 2
@@ -140,6 +152,8 @@ struct SigProgram(Movable):
     """The typed request RUN executes: no Python object."""
 
     var op: Int
+    #: SIG_ON_*: which addresses are device memory (0: none)
+    var places: Int
     var x: Int
     var y: Int
     var b: Int
@@ -169,6 +183,7 @@ struct SigProgram(Movable):
     def __init__(out self):
         self.window = None
         self.op = 0
+        self.places = 0
         self.x = 0
         self.y = 0
         self.b = 0
@@ -192,6 +207,11 @@ struct SigProgram(Movable):
         self.w21 = 0
         self.w22 = 0
         self.w23 = 0
+
+    @always_inline
+    def there(self, place: Int) -> Bool:
+        """Whether the address SIG_ON_* `place` names is device memory."""
+        return (self.places & place) != 0
 
     def lines(self) -> Int:
         return self.outer * self.inner
@@ -235,7 +255,8 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     if addr == 0 or length != SIG_WORDS:
         raise Error("RuntimeError: x_signal: program length")
     var p = SigProgram()
-    p.op = _word(addr, 0)
+    p.places = _word(addr, 0)
+    p.op = p.places & ((1 << SIG_OP_BITS) - 1)
     p.x = _word(addr, 1)
     p.y = _word(addr, 2)
     p.b = _word(addr, 3)

@@ -9,9 +9,16 @@ On the device the words go up once, the steps are queued on the signal family's 
 step of many elements is a kernel (`run`), or two of them one kernel (`run_blocks`); a sequence of small steps, each
 waiting for the one before, is one launch of one team of threads (`team`: signal/design_steps.mojo), which meets at a
 barrier that orders the device's memory. LIFETIMES: the run owns its buffer; every driver ends with a `take`, so no launch
-outlives it. No state outside the call."""
+outlives it. No state outside the call.
+
+OF A CALL LENT AN ARRAY ON THE DEVICE (lane w890; a GPU column only): a run made empty (`DesignRun(total)`) takes the lent
+words where they lie (`lend`) and a design's few numbers (`put`), and `land` leaves the answer on the device; it ends with
+`land`, which waits, as another ends with `take`."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import dcanon, dto_f32
+from core.device_fields import device_answer_end, device_view
+from core.fn_entry_kit import FN_F32, FN_F64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
@@ -24,6 +31,7 @@ from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
+from signal.samples_run import wide_kernel
 from x_decomp.jacobi2 import dev_barrier
 
 comptime _TPB = 256
@@ -118,15 +126,25 @@ struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
         host_parallelize(task, tasks, work)
 
 
+def design_narrow_kernel(src: DW, dst: MutPointer[Float32, MutAnyOrigin], count: Int64):
+    """A float64 word as float32, rounded once."""
+    var i = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    if i < Int(count):
+        dst.unsafe_store(i, dto_f32(dcanon(src.unsafe_load(i))))
+
+
 struct DesignRun[DEVICE: Bool](Movable):
     var words: List[UInt64]  # the host's; empty on the device
     var there: List[DeviceBuffer[DType.uint64]]  # the device's one buffer; empty on the host
     var ctx: List[DeviceContext]
+    #: parts of the buffer and the words put into them, read by queued copies and launches (`lend`, `put`)
+    var parts: List[DeviceBuffer[DType.uint64]]
 
     def __init__(out self, var given: List[UInt64], total: Int) raises:
         """`total` words, the first of them `given`; the others are written before they are read."""
         self.there = List[DeviceBuffer[DType.uint64]]()
         self.ctx = List[DeviceContext]()
+        self.parts = List[DeviceBuffer[DType.uint64]]()
         comptime if Self.DEVICE:
             self.words = List[UInt64]()
             self.ctx.append(process_ctx[_SIG_DEVCTX_SLOT]())
@@ -134,6 +152,62 @@ struct DesignRun[DEVICE: Bool](Movable):
         else:
             self.words = given^
             self.words.resize(total, UInt64(0))
+
+    def __init__(out self, total: Int) raises:
+        """`total` words, each written before it is read (`lend`, `put`, a step)."""
+        self.words = List[UInt64]()
+        self.there = List[DeviceBuffer[DType.uint64]]()
+        self.ctx = List[DeviceContext]()
+        self.parts = List[DeviceBuffer[DType.uint64]]()
+        self.ctx.append(process_ctx[_SIG_DEVCTX_SLOT]())
+        self.there.append(self.ctx[0].enqueue_create_buffer[DType.uint64](total))
+
+    def put(mut self, at: Int, values: List[UInt64]) raises:
+        """`values` as the words from `at` on."""
+        if len(values) == 0:
+            return
+        var part = self.there[0].create_sub_buffer[DType.uint64](at, len(values))
+        var up = transfer_upload_list[DType.uint64](self.ctx[0], values, len(values), len(values))
+        self.ctx[0].enqueue_copy(dst_buf=part, src_buf=up)
+        self.parts.append(part^)
+        self.parts.append(up^)
+
+    def lend(mut self, at: Int, address: Int, count: Int, dtype: Int) raises:
+        """The `count` numbers of member dtype `dtype` (float32 or float64) at device `address` as the words from `at` on."""
+        var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+        if dtype == FN_F64:
+            var lent = device_view[DType.uint64](self.ctx[0], address, count)
+            self.ctx[0].enqueue_copy(dst_buf=part, src_buf=lent)
+            self.parts.append(lent^)
+        else:
+            var narrow = device_view[DType.float32](self.ctx[0], address, count)
+            self.ctx[0].enqueue_function[wide_kernel](
+                narrow.unsafe_ptr(), part.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB,
+                block_dim=_TPB,
+            )
+            _ = narrow^  # a view: the lender owns the words the launch reads
+        self.parts.append(part^)
+
+    def land(mut self, at: Int, count: Int, address: Int, dtype: Int) raises:
+        """The `count` words from `at` on into device memory at `address`, as float32 or float64; waits."""
+        var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+        if dtype == FN_F32:
+            var made = device_view[DType.float32](self.ctx[0], address, count)
+            self.ctx[0].enqueue_function[design_narrow_kernel](
+                part.unsafe_ptr(), made.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB,
+            )
+            device_answer_end(self.ctx[0], address, count, dtype)
+            _ = made^
+        else:
+            var made = device_view[DType.uint64](self.ctx[0], address, count)
+            self.ctx[0].enqueue_copy(dst_buf=made, src_buf=part)
+            device_answer_end(self.ctx[0], address, count, dtype)
+            _ = made^
+        _ = part^  # read by the launch or the copy above
+
+    def address(self, at: Int) -> Int:
+        """The device address of word `at`."""
+        return Int(self.there[0].unsafe_ptr()) + 8 * at
 
     def run[CELL: Int](mut self, units: Int, work: Int, a: StepArgs) raises:
         """The step CELL over its elements 0 .. units - 1; `work` the whole step's scalar operations, about (they size the

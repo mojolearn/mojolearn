@@ -694,7 +694,8 @@ bodies they already have, never through a second implementation. Design and matr
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
   `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878), T7 and T8 (lane w884) and T2's shared
-  half with its first family group, fft (lane w880; group 2, special and the distributions, lane w889; groups 3 to 5 by the recipe in part (d)) are written,
+  half with its first family group, fft (lane w880; group 2, special and the distributions, lane w889; groups 3 and 4,
+  signal and linalg, lane w890, with what they left in part (d); group 5 by the recipe there) are written,
   not compiled, not run, and the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
   is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1

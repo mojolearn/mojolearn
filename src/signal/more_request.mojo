@@ -11,8 +11,12 @@ modules that serve its operations.
     70 .. 99 the operation's words, `mo_word(q, i)` being 70 + i
   floats (MO_FLOATS): the operation's; 11 the window as a number
 
+An array lent on the device (lane w890; the schema's "device_read") has core/device_write.mojo DEVICE_ARRAY_BIT in its
+dtype word: `mo_lent` tells the entry, and the function that reads the array takes the bit off (`on_device_array`).
+
 CARE: once per call. No state."""
 from core.fn_entry_kit import FN_C128, FN_C64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text
+from core.device_write import on_device
 from core.fn_words import fn_word_int
 from signal.sig_math import C64
 from signal.table_windows import point_window
@@ -26,6 +30,12 @@ comptime MO_FLOATS = 12
 
 def mo_array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     return fn_array(a, q, k, 9 * k, 54 + k)
+
+
+@always_inline
+def mo_lent(q: FnIntPtr) -> Bool:
+    """Whether any array of the call was lent on the device. One bit test a call."""
+    return on_device(q[54] | q[55] | q[56] | q[57] | q[58] | q[59])
 
 
 def mo_list(a: FnIntPtr, q: FnIntPtr, k: Int) -> List[Float64]:

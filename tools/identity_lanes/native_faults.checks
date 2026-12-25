@@ -2522,6 +2522,9 @@ checks/native_tests/device_out_check.mojo	autograd/sabotage/w880_lent_one_word_o
 # test_a_float64_answer_made_on_the_device FAILS (xlogy(1, 1/2) is -inf; the cdf is no device field)
 checks/native_tests/device_out_check.mojo	core/sabotage/w889_recast_dropped.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w889_answer_on_the_host.patch	# column: gpu
+# coverage-c-w890-lent-samples-negated (lane w890): signal/samples_run.mojo `wide_kernel` widens the negative of each lent float32
+# sample; device_out_check test_a_lent_signal_and_matrix_are_answered_where_they_lie FAILS (square of 1 is -1)
+checks/native_tests/device_out_check.mojo	signal/sabotage/w890_lent_samples_negated.patch	# column: gpu
 # coverage-c-w701b-clip-nan-unpublished (lane w701b): training/fn_entry_nn2b.mojo `_clip` leaves the NaN word of inf * 0 in
 # the clipped host gradients; device_out_check test_clip_of_an_infinite_gradient FAILS (0xffc00000 on x86)
 checks/native_tests/device_out_check.mojo	training/sabotage/w701b_clip_nan_unpublished.patch	# column: cpu

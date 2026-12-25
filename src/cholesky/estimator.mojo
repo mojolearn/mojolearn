@@ -553,21 +553,13 @@ def trsm_operand_kernel[flip: Bool, unit: Bool](
     dst[t] = v
 
 
-def solve_triangular_device(
-    a_address: Int, b_address: Int, x_address: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, unit: Bool,
-) raises:
-    """`linalg.solve_triangular` on a GPU column: X (the caller's host n x nrhs float32 output) := T^-1 B, T = a
-    (trans False) or a^T (trans True), read from a's `lower` triangle (else its upper). A and B go up once, the
-    substitution runs in the estimator solve's own kernels (`trsm_lower`: T lower, forward; `trsm_upper`: T upper,
-    back; cholesky/trsm_cell.mojo's cell, the host column's words), X comes down once. The kernels read a LOWER
-    factor L: a itself when `lower` (T = L, or T = L^T read in place), else a^T, made on the device by one
-    data-movement launch (paid only by an upper-triangle or unit-diagonal call; nothing is computed on the host)."""
-    var ctx = _binding_ctx()
+def triangular_solve_on(
+    ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut db: DeviceBuffer[DType.float32], n: Int, nrhs: Int,
+    lower: Bool, trans: Bool, unit: Bool,
+) raises -> DeviceBuffer[DType.float32]:
+    """`solve_triangular_device`'s launches on device words: `db` (n x nrhs) := T^-1 db, enqueued. The answer is the operand
+    the kernels read when it is not `da` itself: named by the caller past its next wait."""
     var cells = n * n
-    var da = ctx.enqueue_create_buffer[DType.float32](cells)
-    var db = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
-    ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_address))
-    ctx.enqueue_copy(dst_buf=db, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=b_address))
     var flip = not lower
     var dl = ctx.enqueue_create_buffer[DType.float32](cells if (flip or unit) else 1)
     var grid = ((cells + 255) // 256, 1, 1)
@@ -593,6 +585,25 @@ def solve_triangular_device(
             trsm_lower(ctx, da, db, n, nrhs, trace, "linalg.solve_triangular")
         else:
             trsm_upper(ctx, da, db, n, nrhs, trace, "linalg.solve_triangular")
+    return dl^
+
+
+def solve_triangular_device(
+    a_address: Int, b_address: Int, x_address: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, unit: Bool,
+) raises:
+    """`linalg.solve_triangular` on a GPU column: X (the caller's host n x nrhs float32 output) := T^-1 B, T = a
+    (trans False) or a^T (trans True), read from a's `lower` triangle (else its upper). A and B go up once, the
+    substitution runs in the estimator solve's own kernels (`trsm_lower`: T lower, forward; `trsm_upper`: T upper,
+    back; cholesky/trsm_cell.mojo's cell, the host column's words), X comes down once. The kernels read a LOWER
+    factor L: a itself when `lower` (T = L, or T = L^T read in place), else a^T, made on the device by one
+    data-movement launch (paid only by an upper-triangle or unit-diagonal call; nothing is computed on the host)."""
+    var ctx = _binding_ctx()
+    var cells = n * n
+    var da = ctx.enqueue_create_buffer[DType.float32](cells)
+    var db = ctx.enqueue_create_buffer[DType.float32](n * nrhs)
+    ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a_address))
+    ctx.enqueue_copy(dst_buf=db, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=b_address))
+    var dl = triangular_solve_on(ctx, da, db, n, nrhs, lower, trans, unit)
     ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x_address), src_buf=db)
     ctx.synchronize()
     _ = da^

@@ -32,6 +32,9 @@ the arguments they took before.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+# lane w890: an operand lent on the device, an answer that stays there (signal/sig_plan.mojo ARRAYS ON THE DEVICE)
+from core.device_fields import device_answer_end, device_view
+from core.fn_entry_kit import FN_F32, FN_F64
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
@@ -46,7 +49,8 @@ from signal.sig_body import (
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
-    welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN,
+    welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN, SIG_ON_ANSWER, SIG_ON_SECOND,
+    SIG_ON_STATE, SIG_ON_X,
 )
 from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
@@ -684,17 +688,31 @@ def _changepoint_device(ctx: DeviceContext, p: SigProgram) raises:
         _ = fw^
         pelt_check(p.y)
         return
-    var x = _up64(ctx, p.x, n)
+    var x: DeviceBuffer[DType.uint64]
+    if p.there(SIG_ON_X):
+        x = device_view[DType.uint64](ctx, p.x, n)
+    else:
+        x = _up64(ctx, p.x, n)
     var big = n + 1
-    var rr = ctx.enqueue_create_buffer[DType.uint64](big * big)
-    var maxes = ctx.enqueue_create_buffer[DType.int64](big)
+    var stays = p.there(SIG_ON_ANSWER)
+    var rr: DeviceBuffer[DType.uint64]
+    var maxes: DeviceBuffer[DType.int64]
+    if stays:
+        rr = device_view[DType.uint64](ctx, p.y, big * big)
+        maxes = device_view[DType.int64](ctx, p.zf, big)
+    else:
+        rr = ctx.enqueue_create_buffer[DType.uint64](big * big)
+        maxes = ctx.enqueue_create_buffer[DType.int64](big)
     var fw = ctx.enqueue_create_buffer[DType.uint64](bocpd_d64_words(n))
     ctx.enqueue_function[sig_bocpd_kernel](
         x.unsafe_ptr(), Int32(n), UInt64(p.w19), UInt64(p.w20), UInt64(p.w21), UInt64(p.w22), UInt64(p.w23),
         rr.unsafe_ptr(), maxes.unsafe_ptr(), fw.unsafe_ptr(), Int32(1), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
-    _down_u64(ctx, rr, big * big, p.y)
-    _down_i64(ctx, maxes, big, p.zf)
+    if stays:
+        device_answer_end(ctx, p.y, big * big, FN_F64)
+    else:
+        _down_u64(ctx, rr, big * big, p.y)
+        _down_i64(ctx, maxes, big, p.zf)
     _ = x^
     _ = rr^
     _ = maxes^
@@ -711,6 +729,33 @@ def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.
     if addr == 0 or count < 1:
         return ctx.enqueue_create_buffer[DType.float32](1)
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), count, count)
+
+
+# lane w890 (signal/sig_plan.mojo ARRAYS ON THE DEVICE): an operand is uploaded once, or read where it lies; an answer is
+# downloaded, or written where it stays. One bit test an array, once a program; the kernels are the same.
+
+
+def _operand(ctx: DeviceContext, p: SigProgram, place: Int, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_up` of an operand, or the view of one lent on the device."""
+    if p.there(place):
+        return device_view[DType.float32](ctx, addr, count)
+    return _up(ctx, addr, count)
+
+
+def _answer(ctx: DeviceContext, p: SigProgram, addr: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """What the last launch writes: the answer's own device memory, else a buffer to download."""
+    if p.there(SIG_ON_ANSWER):
+        return device_view[DType.float32](ctx, addr, words)
+    return ctx.enqueue_create_buffer[DType.float32](words)
+
+
+def _land(ctx: DeviceContext, p: SigProgram, buf: DeviceBuffer[DType.float32], words: Int, addr: Int,
+          last: Bool = True) raises:
+    """The end of an answer: downloaded (waits inside), or published where it is; `last`: the program's one wait then."""
+    if p.there(SIG_ON_ANSWER):
+        device_answer_end(ctx, addr, words, FN_F32, last)
+        return
+    transfer_download_f32_into[_SIG_POOL](ctx, buf, words, f32_ptr(addr))
 
 
 def sig_run_device(p: SigProgram) raises:
@@ -752,16 +797,25 @@ def sig_run_device(p: SigProgram) raises:
         return
     var lines = p.lines()
     var per_line = p.states()
-    var x = _up(ctx, p.x, lines * p.n)
+    var x = _operand(ctx, p, SIG_ON_X, p.x, lines * p.n)
     var b = _up(ctx, p.b, p.coef_words())
     var a = _up(ctx, p.a, p.nc if p.a != 0 else 0)
     var zic = _up(ctx, p.c, per_line if p.c != 0 else 0)
-    var zi = _up(ctx, p.zi, lines * per_line if p.zi != 0 else 0)
+    var zi = _operand(ctx, p, SIG_ON_STATE, p.zi, lines * per_line if p.zi != 0 else 0)
     var out_words = lines * p.n_out
     var every = p.every()
-    var y = ctx.enqueue_create_buffer[DType.float32](lines * p.n if every > 1 else out_words)
+    # (decimate: the filtered lines are a workspace, the samples kept the answer)
+    var y: DeviceBuffer[DType.float32]
+    if every > 1:
+        y = ctx.enqueue_create_buffer[DType.float32](lines * p.n)
+    else:
+        y = _answer(ctx, p, p.y, out_words)
     var zf_words = lines * per_line if p.zf != 0 else 0
-    var zf = ctx.enqueue_create_buffer[DType.float32](max(zf_words, 1))
+    var zf: DeviceBuffer[DType.float32]
+    if zf_words > 0:
+        zf = _answer(ctx, p, p.zf, zf_words)
+    else:
+        zf = ctx.enqueue_create_buffer[DType.float32](1)
     var has_zi = Int32(1 if p.zi != 0 else 0)
     var has_zf = Int32(1 if p.zf != 0 else 0)
     var st = ctx.enqueue_create_buffer[DType.float32](max(lines * per_line, 1))
@@ -814,18 +868,18 @@ def sig_run_device(p: SigProgram) raises:
         )
     if every > 1:
         # lane w778 (decimate): only the samples kept come down
-        var kept = ctx.enqueue_create_buffer[DType.float32](out_words)
+        var kept = _answer(ctx, p, p.y, out_words)
         ctx.enqueue_function[sig_every_kernel](
             y.unsafe_ptr(), kept.unsafe_ptr(), Int32(out_words), Int32(p.n), Int32(p.n_out), Int32(p.inner),
             Int32(every), grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-        transfer_download_f32_into[_SIG_POOL](ctx, kept, out_words, f32_ptr(p.y))  # waits inside
+        _land(ctx, p, kept, out_words, p.y)  # waits inside
         _ = kept^
     else:
-        transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+        _land(ctx, p, y, out_words, p.y, zf_words == 0)  # waits inside, but for an answer whose states follow
     if zf_words > 0:
-        transfer_download_f32_into[_SIG_POOL](ctx, zf, zf_words, f32_ptr(p.zf))
-    # every operand and workspace was read by the launches above, drained by the downloads' waits
+        _land(ctx, p, zf, zf_words, p.zf)
+    # every operand and workspace was read by the launches above, drained by the waits
     _ = x^
     _ = b^
     _ = a^
@@ -866,8 +920,8 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
         geo_words = 7 + 3 * Int(g[6])
     var units = lx * nseg
     var rows = units + ly * nseg if csd else units
-    var x = _up(ctx, p.x, lx * nx)
-    var x2 = _up(ctx, p.w22 if csd else 0, ly * ny)
+    var x = _operand(ctx, p, SIG_ON_X, p.x, lx * nx)
+    var x2 = _operand(ctx, p, SIG_ON_SECOND, p.w22 if csd else 0, ly * ny)
     # lane w778: the window and the scale are made here (signal/device/window_device.mojo) and stay on the device; a
     # program without a request (word 16 = 0) brings both
     var win: DeviceBuffer[DType.float32]
@@ -890,7 +944,7 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
     var stft = p.op == SIG_OP_STFT
     var out_words = lines * keep * (nseg if stft else 1) * (2 if (csd or (stft and p.w19 == 0)) else 1)
-    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var y = _answer(ctx, p, p.y, out_words)
     var centre = welch_centre(nperseg)
     var edge = p.w20 if stft else 0
     var padtype = p.w21 if stft else PAD_NONE
@@ -982,7 +1036,7 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
             onesided, narrow.unsafe_ptr(),
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, out_words, p.y)  # waits inside
     _ = hold^  # drained by the download's wait
     _ = x^
     _ = x2^
@@ -1007,7 +1061,7 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
     # (output word, part)); w21 = 0 the one-sided path, unchanged
     var two_sided = p.w21 != 0
     var w = 2 if two_sided else 1
-    var z = _up(ctx, p.x, 2 * lines * p.n * nseg)
+    var z = _operand(ctx, p, SIG_ON_X, p.x, 2 * lines * p.n * nseg)
     # lane w778: the factors and the norm are made here (signal/device/window_device.mojo); a program without a request
     # (word 22 = 0) brings both
     var fac: DeviceBuffer[DType.float32]
@@ -1035,7 +1089,7 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
                     FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
                     not two_sided, xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var total = lines * p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](w * total)
+    var y = _answer(ctx, p, p.y, w * total)
     if two_sided:
         ctx.enqueue_function[sig_istft2_kernel](
             xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(2 * total), Int32(nseg),
@@ -1048,7 +1102,7 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
             Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, w * total, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, w * total, p.y)  # waits inside
     _ = held_w^
     _ = narrow^
     _ = nola^
@@ -1065,17 +1119,20 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
     var lines = p.lines()
     var op = p.op
     var in_words = lines * (p.p1 if op == SIG_OP_IDWT else p.n)
-    var x = _up(ctx, p.x, in_words)
+    var x = _operand(ctx, p, SIG_ON_X, p.x, in_words)
     var b = _up(ctx, p.b, p.nc if p.b != 0 else 0)
     var a = _up(ctx, p.a, p.nc if p.a != 0 else 0)
     var out_words = lines * p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var y = _answer(ctx, p, p.y, out_words)
     # the second array: dwt's cD and cusum's S- (outputs, downloaded), or idwt's cD (an input, uploaded)
+    var paired = op == SIG_OP_DWT or op == SIG_OP_CUSUM
     var second: DeviceBuffer[DType.float32]
     if op == SIG_OP_IDWT:
-        second = _up(ctx, p.zi, lines * p.n)
+        second = _operand(ctx, p, SIG_ON_STATE, p.zi, lines * p.n)
+    elif paired:
+        second = _answer(ctx, p, p.zf, out_words)
     else:
-        second = ctx.enqueue_create_buffer[DType.float32](max(out_words, 1))
+        second = ctx.enqueue_create_buffer[DType.float32](1)  # cwt: `cwt_point` reads and writes no second array
     if op == SIG_OP_CUSUM:
         ctx.enqueue_function[sig_cusum_kernel](
             x.unsafe_ptr(), y.unsafe_ptr(), second.unsafe_ptr(), Int32(lines), Int32(p.n), Int32(p.inner), p.scale,
@@ -1094,9 +1151,9 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
             Int32(op), Int32(p.nc), Int32(p.n), Int32(p.n_out), Int32(p.inner), Int32(p.p0), Int32(p.p1), p.scale,
             grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
-    if op == SIG_OP_DWT or op == SIG_OP_CUSUM:
-        transfer_download_f32_into[_SIG_POOL](ctx, second, out_words, f32_ptr(p.zf))
+    _land(ctx, p, y, out_words, p.y, not paired)  # waits inside, but for an answer whose second array follows
+    if paired:
+        _land(ctx, p, second, out_words, p.zf)
     _ = x^
     _ = b^
     _ = a^
@@ -1261,13 +1318,13 @@ def _detrend_device(ctx: DeviceContext, p: SigProgram) raises:
     var lines = p.lines()
     var pieces = p.nc
     var total_runs = p.p1
-    var x = _up(ctx, p.x, lines * p.n)
+    var x = _operand(ctx, p, SIG_ON_X, p.x, lines * p.n)
     var cs = _up(ctx, p.b, 2 * pieces)
     var tables = _up_i32(ctx, p.a, 2 * (pieces + 1))
     var part = ctx.enqueue_create_buffer[DType.float32](max(2 * lines * total_runs, 1))
     var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * lines * pieces, 1))
     var total = lines * p.n
-    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    var y = _answer(ctx, p, p.y, total)
     var linear = Int32(1 if p.p0 == SIG_DETREND_LINEAR else 0)
     var units = lines * total_runs
     ctx.enqueue_function[sig_det_run_kernel](
@@ -1286,7 +1343,7 @@ def _detrend_device(ctx: DeviceContext, p: SigProgram) raises:
         linear, Int32(total), Int32(p.n), Int32(p.inner),
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, total, p.y)  # waits inside
     _ = x^
     _ = cs^
     _ = tables^
@@ -1305,16 +1362,16 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
         else:
             _iconv_device(ctx, p)
         return
-    var a = _up(ctx, p.x, p.n)
-    var k = _up(ctx, p.w22, p.p1)
+    var a = _operand(ctx, p, SIG_ON_X, p.x, p.n)
+    var k = _operand(ctx, p, SIG_ON_SECOND, p.w22, p.p1)
     var g = _up_i64(ctx, p.b, 1 + 5 * r)
     var total = p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    var y = _answer(ctx, p, p.y, total)
     ctx.enqueue_function[sig_conv_kernel](
         a.unsafe_ptr(), k.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p0), Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, total, p.y)  # waits inside
     _ = a^
     _ = k^
     _ = g^
@@ -1328,7 +1385,7 @@ def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
     var lines = p.lines()
     var order = p.nc - 1
     var tab_words = max(2 * order * gust_rows(p.n, p.w21), 1)
-    var x = _up(ctx, p.x, lines * p.n)
+    var x = _operand(ctx, p, SIG_ON_X, p.x, lines * p.n)
     var b = _up(ctx, p.b, p.nc)
     var a = _up(ctx, p.a, p.nc)
     var pt = ctx.enqueue_create_buffer[DType.float32](tab_words)
@@ -1337,7 +1394,7 @@ def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
     if order > 0:  # a filter of order 0 has no state: `gust_line` reads no table word
         gust_tables_device(ctx, p.w22, p.nc, p.n, p.w21, pt, wt, hold)
     var out_words = lines * p.n
-    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var y = _answer(ctx, p, p.y, out_words)
     var st = ctx.enqueue_create_buffer[DType.float32](max(lines * order, 1))
     var work = ctx.enqueue_create_buffer[DType.float32](max(lines * p.ext_len(), 1))
     ctx.enqueue_function[sig_gust_kernel](
@@ -1345,7 +1402,7 @@ def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
         work.unsafe_ptr(), st.unsafe_ptr(), Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.w21),
         grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, out_words, p.y)  # waits inside
     _ = hold^  # the tables' buffers, drained by the wait above
     _ = x^
     _ = b^
@@ -1435,8 +1492,8 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
     var s2 = _geo_list(p.b, 1)
     var f = _geo_list(p.b, 4)
     var hold = List[DeviceBuffer[DType.float32]]()
-    var a = _up(ctx, p.x, p.n)
-    var k = _up(ctx, p.w22, p.p1)
+    var a = _operand(ctx, p, SIG_ON_X, p.x, p.n)
+    var k = _operand(ctx, p, SIG_ON_SECOND, p.w22, p.p1)
     var g = _up_i64(ctx, p.b, 1 + 5 * r)
     var kr = ctx.enqueue_create_buffer[DType.float32](max(p.p1, 1))
     if p.p0 != 0:
@@ -1472,12 +1529,12 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
                     FftPass(r - 1, f[r - 1], f[r - 1], True, True, Float32(1.0 / Float64(_count(f))), True), False,
                     False, True, full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var total = p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](total)
+    var y = _answer(ctx, p, p.y, total)
     ctx.enqueue_function[sig_fftcrop_kernel](
         full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _land(ctx, p, y, total, p.y)  # waits inside
     _ = hold^  # drained by the download's wait
     _ = a^
     _ = k^

@@ -2,9 +2,9 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
 @@ -3008,7 +3008,7 @@
-     var length = cols if null else rows  # one basis vector's words
-     var kk = min(rows, cols)
-     var rcond = f[0] if f[1] != 0.0 else Float64(pinv_rtol_default(rows, cols))
+     if a[LINALG_FN_CALL] != 0:
+         _basis_lent(a, null, rcond, rows, cols, batch, items)
+         return
 -    var width = length if null else 0  # the empty matrix's answer; else the first matrix's
 +    var width = 0  # SABOTAGE w729-basis-halved: an empty matrix has no null direction, both columns
      var data = _identity_words(items, length) if (null and kk == 0) else _f32_words(0)

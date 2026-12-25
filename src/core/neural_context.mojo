@@ -77,14 +77,25 @@ kept for (slot name, held device, root) (`keyed_device_ctx`), which only holders
 root of 0 (every single-GPU process, Apple included) reads nothing new. The keyed store is the one
 core/driver_device_ctx.mojo's drivers use (moved here from there, so both get the same context for one key).
 Bits: none move (which stream runs the same kernels in the same order).
+
+A FAMILY RUN ON THE SESSION'S QUEUE (lane w890, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2). A function
+given a Session's tensor where it lies runs on the session's context (core/session_context.mojo `sequence_ctx`), every
+launch, buffer and copy of it. A family whose work asks for its context in many places (`process_ctx[<its slot>]()`) is
+not handed a context at each of them: the entry lends the slot for the call (`ctx_lend`, `ctx_lend_back`), and
+`process_ctx` on the lending thread answers the session's context meanwhile. No other call pays for it: the lend is a
+third value of the published word every read already compares with 1, so only a read of a lent slot goes on. The entry
+holds device 0's work lock for the call, so one thread lends at a time; a second thread reading the slot meanwhile (it
+holds no lock, or another device's) gets the slot's own context as always. The family's queue is drained when the
+slot is lent, so a buffer a pool kept from an earlier call is idle.
 """
 from core.host_column import HOST_COLUMN
 from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from max.gpu.host import DeviceContext
 
-from core.device_plan import DevicePlan, device_plan_current
+from core.device_plan import DevicePlan, _thread_id, device_plan_current
 from core.device_work_lock import device_work_words, device_work_held_device_at
+from core.session_context import sequence_ctx  # lane w890: a lent slot's context
 from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock, SharedSlot
 
 #: Layout version of `_NeuralContext` (core/shared_slot.mojo rule): bump on
@@ -130,7 +141,12 @@ comptime _PAIR_DEVICES = 16
 #: `device_lock` word _WORK_AT (same extension): 0, then the device-work table's address (core/device_work_lock.mojo
 #: `device_work_words`, process-lifetime), cached at the first held read so a root above 0 does no named-slot read
 comptime _WORK_AT = _PAIR_AT + _PAIR_DEVICES * _PAIR_DEVICES
-comptime _LOCK_WORDS = _WORK_AT + 1
+#: `device_lock` word _LENT_AT (same extension; lane w890): the thread that lent the slot (`ctx_lend`), read only while
+#: word _ROOT_PUBLISHED holds _ROOT_LENT
+comptime _LENT_AT = _WORK_AT + 1
+comptime _LOCK_WORDS = _LENT_AT + 1
+#: the published word of a lent slot (module note, A FAMILY RUN ON THE SESSION'S QUEUE)
+comptime _ROOT_LENT = 2
 #: words per keyed entry in `_KeyedContexts.keys`: the slot name's identity, the held device, the device, the address
 comptime _KEY_WORDS = 4
 
@@ -146,7 +162,7 @@ def _fast_words(slot_lock_len: Int, contexts_capacity: Int) -> Bool:
 @always_inline
 def _pair_words(slot_lock_len: Int) -> Bool:
     """The slot's creator made the keyed-pair words and the table word (lane driver-ctx2)."""
-    return slot_lock_len >= _LOCK_WORDS
+    return slot_lock_len > _WORK_AT
 
 
 struct _NeuralContext(Defaultable, Movable):
@@ -333,8 +349,13 @@ def _slot_ctx(slot: _SlotPtr, root: Int) raises -> DeviceContext:
     # written, and the context is never replaced, so an acquire load of 1
     # makes the read safe (lane s2: the lock was taken on every call before).
     var published = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr() + _ROOT_PUBLISHED)
-    if Atomic.load[ordering=Ordering.ACQUIRE](published) == 1:
+    var word = Atomic.load[ordering=Ordering.ACQUIRE](published)
+    if word == 1:
         return slot[].ctx.value().copy()
+    comptime if not HOST_COLUMN:
+        # lane w890: a lent slot answers the session's context to the thread that lent it (`ctx_lend`)
+        if word == _ROOT_LENT and Atomic.load[ordering=Ordering.ACQUIRE](lock + _LENT_AT) == _thread_id():
+            return sequence_ctx()
     # first use: one creation under concurrent first use (two threads in
     # GPU-released entries of any module naming this slot would otherwise
     # both create one and drop one while its kernels may still run). The
@@ -358,6 +379,39 @@ def _slot_ctx(slot: _SlotPtr, root: Int) raises -> DeviceContext:
     except error:
         shared_slot_unlock(lock)
         raise error^
+
+
+def ctx_lend[name: StaticString]() raises -> Bool:
+    """The slot `name` lent to the session for this thread's call (module note, A FAMILY RUN ON THE SESSION'S QUEUE): until
+    `ctx_lend_back[name]()`, `process_ctx[name]()` on this thread is `sequence_ctx()`. True when this call lent it (the
+    caller gives it back on every path); False when the thread had lent it already. Once per call that is given an array
+    on the device, under device 0's work lock. A GPU column's."""
+    comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
+    var slot = SLOT.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
+    var me = _thread_id()
+    if (Atomic.load[ordering=Ordering.ACQUIRE](lock + _ROOT_PUBLISHED) == _ROOT_LENT
+            and Atomic.load[ordering=Ordering.ACQUIRE](lock + _LENT_AT) == me):
+        return False
+    if len(slot[].device_lock) <= _LENT_AT:
+        raise Error("RuntimeError: mojolearn: a library of an older version opened this process's device context: a "
+                    + "device array cannot be read where it lies")
+    # the slot's own queue drained: what its pools kept is idle when the session's queue takes it
+    var own = _slot_ctx(slot, 0)
+    own.synchronize()
+    Atomic.store[ordering=Ordering.RELEASE](lock + _LENT_AT, me)
+    Atomic.store[ordering=Ordering.RELEASE](lock + _ROOT_PUBLISHED, Int64(_ROOT_LENT))
+    return True
+
+
+def ctx_lend_back[name: StaticString]() raises:
+    """The slot `name`'s own context again. The session's queue is drained first, so a buffer the call returned to a pool
+    is idle when the slot's own queue takes it."""
+    comptime SLOT = SharedSlot[_NeuralContext, name, _NEURAL_CONTEXT_LAYOUT]
+    var slot = SLOT.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].device_lock.unsafe_ptr())
+    Atomic.store[ordering=Ordering.RELEASE](lock + _ROOT_PUBLISHED, Int64(1))
+    sequence_ctx().synchronize()
 
 
 def neural_ctx[name: StaticString]() raises -> DeviceContext:

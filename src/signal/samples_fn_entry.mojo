@@ -25,6 +25,8 @@ long window or a high order loses no digits; SciPy solves the powers' normal pro
 CARE: once per call. No state."""
 from std.math import floor
 from core.d64_words import dsqrt64, dw
+from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
+from core.device_write import on_device
 from core.fn_entry_kit import (
     FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
 )
@@ -32,6 +34,7 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.neural_context import ctx_lend, ctx_lend_back
 from core.tails64 import log1p64
 from image.ndi_admit import NDI_MAX_ELEMENTS
 from image.ndi_body import ndi_rank_few
@@ -48,6 +51,7 @@ from signal.samples_cells import (
 )
 from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
+from signal.device.sig_device import _SIG_DEVCTX_SLOT
 
 comptime SM_ABI = "mojolearn.signal.samples.v1"
 comptime SM_OPERATION_COUNT = 19
@@ -87,6 +91,13 @@ comptime FREQ_CHUNK = 65536
 
 def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     return fn_array(a, q, k, 9 * k, 27 + k)
+
+
+def samples_here(x: FnArray, there: Bool) raises -> List[UInt64]:
+    """`samples_of` an operand of `SampleTables`; none of one that lies on the device (`lend_a`, `lend_b` name it)."""
+    if there:
+        return List[UInt64]()
+    return samples_of(x)
 
 
 def samples_of(x: FnArray) raises -> List[UInt64]:
@@ -366,6 +377,8 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     """32 mode (0 full, 1 same, 2 valid), 33 boundary (EDGE_*); f[0] fillvalue."""
     var x = _array(a, q, 0)
     var h = _array(a, q, 1)
+    var x_there = on_device_array(x)
+    var h_there = on_device_array(h)
     var name = String("convolve2d") if operation == SM_CONVOLVE2D else String("correlate2d")
     if x.rank() != 2 or h.rank() != 2:
         raise Error("ValueError: " + name + " inputs must both be 2-D arrays")
@@ -379,6 +392,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
             raise Error("ValueError: For 'valid' mode, one must be at least as large as the other in every dimension")
         if not first:
             swap(x, h)
+            swap(x_there, h_there)
             backwards = not flip
     if x.count() == 0 or h.count() == 0:
         raise Error("ValueError: mojolearn.signal." + name + ": the inputs must not be empty")
@@ -407,16 +421,23 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var single = x.dtype == FN_F32 and h.dtype == FN_F32
     var r = _single(String("out"), FN_F32 if single else FN_F64)
     var shape: List[Int] = [rows, cols]
-    var dst = r.alloc(0, shape)
+    var stay = DeviceFields(x_there or h_there)
+    var dst = stay.alloc(r, 0, shape)
     var words: List[Int64] = [
         Int64(r1), Int64(c1), Int64(r2), Int64(c2), Int64(rows), Int64(cols), Int64(top), Int64(left),
         Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[33]),
     ]
-    var t = SampleTables(samples_of(x), samples_of(h), [dw(f[0])], words^)
+    var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), [dw(f[0])], words^)
+    if x_there:
+        t.lend_a(x.address, x.count(), x.dtype)
+    if h_there:
+        t.lend_b(h.address, h.count(), h.dtype)
+    t.there = stay.lent
     if single:
         samples_run[SA_CONVOLVE2D, DType.uint32, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
     else:
         samples_run[SA_CONVOLVE2D, DType.uint64, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
+    stay.give(r)
     return r^
 
 
@@ -588,6 +609,7 @@ def _savgol_coeffs(q: FnIntPtr, f: _F64P) raises -> FnResult:
 def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     """32 window_length, 33 polyorder, 34 deriv, 35 axis, 36 mode (EDGE_*); f[0] delta, f[1] cval."""
     var x = _array(a, q, 0)
+    var there = on_device_array(x)
     var window = q[32]
     var edge = q[36]
     _savgol_admit(window, q[33], q[34])
@@ -604,7 +626,8 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
         inner *= x.dims[d]
     var single = x.dtype == FN_F32
     var r = _single(String("y"), FN_F32 if single else FN_F64)
-    var dst = r.alloc(0, x.dims)
+    var stay = DeviceFields(there)
+    var dst = stay.alloc(r, 0, x.dims)
     var total = x.count()
     if total == 0:
         return r^
@@ -621,11 +644,15 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
     for j in range(window):  # small-loop(the window)
         rows[window * window + j] = dw(middle[j])
     var words: List[Int64] = [Int64(n), Int64(inner), Int64(window), Int64(edge)]
-    var t = SampleTables(samples_of(x), rows^, [dw(f[1])], words^)
+    var t = SampleTables(samples_here(x, there), rows^, [dw(f[1])], words^)
+    if there:
+        t.lend_a(x.address, total, x.dtype)
+        t.there = True
     if single:
         samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t, total, 8 * window, dst)
     else:
         samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t, total, 8 * window, dst)
+    stay.give(r)
     return r^
 
 
@@ -633,13 +660,17 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
 
 
 def _waveform[OP: Int, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False](
-    x: FnArray, b: List[Float64], c: List[Float64], dst: Int, second: Int = 0
+    x: FnArray, there: Bool, b: List[Float64], c: List[Float64], dst: Int, second: Int = 0
 ) raises:
-    var t = SampleTables(samples_of(x), _as_words(b), _as_words(c), [Int64(len(b))])
+    """`there`: the times lie, and the answers are left, on the device."""
+    var t = SampleTables(samples_here(x, there), _as_words(b), _as_words(c), [Int64(len(b))])
+    if there and x.count() > 0:
+        t.lend_a(x.address, x.count(), x.dtype)
+        t.there = True
     samples_run[OP, DType.uint64, WORDS, DEVICE, SPLIT](t, x.count(), 200, dst, second)
 
 
-def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P, dst: Int) raises:
+def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P, dst: Int) raises:
     """32 method (0 linear, 1 quadratic, 2 logarithmic, 3 hyperbolic), 33 vertex_zero; f: f0, t1, f1, phi."""
     var method = q[32]
     var f0 = f[0]
@@ -658,24 +689,24 @@ def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P, dst:
         raise Error("ZeroDivisionError: float division by zero")
     if method == 0:
         c[4] = (f1 - f0) / t1
-        _waveform[SA_CHIRP_LINEAR, WORDS, DEVICE](x, none, c, dst)
+        _waveform[SA_CHIRP_LINEAR, WORDS, DEVICE](x, there, none, c, dst)
     elif method == 1:
         c[4] = (f1 - f0) / m64(t1, t1)
         if q[33] != 0:
-            _waveform[SA_CHIRP_QUADRATIC, WORDS, DEVICE](x, none, c, dst)
+            _waveform[SA_CHIRP_QUADRATIC, WORDS, DEVICE](x, there, none, c, dst)
         else:
-            _waveform[SA_CHIRP_QUADRATIC_END, WORDS, DEVICE](x, none, c, dst)
+            _waveform[SA_CHIRP_QUADRATIC_END, WORDS, DEVICE](x, there, none, c, dst)
     elif method == 2:
         # (log1p where the two frequencies are near: the quotient's last place was the rate's fourth digit at f1 = f0 (1 + 1e-12))
         var gain = (f1 - f0) / f0
         c[4] = t1 / (log1p64(gain) if gain > -0.5 and gain < 1.0 else log64(f1 / f0))
-        _waveform[SA_CHIRP_LOGARITHMIC, WORDS, DEVICE](x, none, c, dst)
+        _waveform[SA_CHIRP_LOGARITHMIC, WORDS, DEVICE](x, there, none, c, dst)
     else:
         c[4] = -m64(f1, t1) / (f0 - f1)
-        _waveform[SA_CHIRP_HYPERBOLIC, WORDS, DEVICE](x, none, c, dst)
+        _waveform[SA_CHIRP_HYPERBOLIC, WORDS, DEVICE](x, there, none, c, dst)
 
 
-def _pulse[DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P) raises -> FnResult:
+def _pulse[DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P) raises -> FnResult:
     """32 retquad, 33 retenv, 34 t='cutoff' (the time at which the envelope is down by tpr dB, alone); f: fc, bw, bwr,
     tpr."""
     if q[34] == 0 and not x.given() and x.rank() == 0:  # (an empty array has a rank)
@@ -701,36 +732,41 @@ def _pulse[DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P) raises -> FnResult:
         # exp(-a t^2) = 10^(tpr / 20)
         put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))
         return r^
+    var stay = DeviceFields(there)
     if q[32] == 0:
-        _waveform[SA_PULSE, 1, DEVICE](x, none, c, r.alloc(0, x.dims))
+        _waveform[SA_PULSE, 1, DEVICE](x, there, none, c, stay.alloc(r, 0, x.dims))
     else:
-        var in_phase = r.alloc(0, x.dims)
-        _waveform[SA_PULSE, 2, DEVICE, True](x, none, c, in_phase, r.alloc(1, x.dims))
+        var in_phase = stay.alloc(r, 0, x.dims)
+        _waveform[SA_PULSE, 2, DEVICE, True](x, there, none, c, in_phase, stay.alloc(r, 1, x.dims))
     if q[33] != 0:
-        _waveform[SA_PULSE_ENVELOPE, 1, DEVICE](x, none, c, r.alloc(2, x.dims))
+        _waveform[SA_PULSE_ENVELOPE, 1, DEVICE](x, there, none, c, stay.alloc(r, 2, x.dims))
+    stay.give(r)
     return r^
 
 
 def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var x = _array(a, q, 0)
+    var there = on_device_array(x)
     if operation == SM_GAUSSPULSE:
-        return _pulse[DEVICE](x, q, f)
+        return _pulse[DEVICE](x, there, q, f)
+    var stay = DeviceFields(there)
     if operation == SM_CHIRP:
         var turning = q[34] != 0
         var r = _single(String("y"), FN_C128 if turning else FN_F64)
-        var dst = r.alloc(0, x.dims)
+        var dst = stay.alloc(r, 0, x.dims)
         if turning:
-            _chirp_run[2, DEVICE](x, q, f, dst)
+            _chirp_run[2, DEVICE](x, there, q, f, dst)
         else:
-            _chirp_run[1, DEVICE](x, q, f, dst)
+            _chirp_run[1, DEVICE](x, there, q, f, dst)
+        stay.give(r)
         return r^
     var r = _single(String("y"), FN_F64)
-    var dst = r.alloc(0, x.dims)
+    var dst = stay.alloc(r, 0, x.dims)
     var none = List[Float64]()
     if operation == SM_SAWTOOTH:
-        _waveform[SA_SAWTOOTH, 1, DEVICE](x, none, [f[0]], dst)
+        _waveform[SA_SAWTOOTH, 1, DEVICE](x, there, none, [f[0]], dst)
     elif operation == SM_SQUARE:
-        _waveform[SA_SQUARE, 1, DEVICE](x, none, [f[0]], dst)
+        _waveform[SA_SQUARE, 1, DEVICE](x, there, none, [f[0]], dst)
     else:
         # the polynomial integrated from zero
         var poly = fn_numbers(a[3], q[30])
@@ -738,7 +774,8 @@ def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
         for i in range(len(poly)):  # small-loop(the coefficients)
             whole.append(poly[i] / Float64(len(poly) - i))
         whole.append(Float64(0))
-        _waveform[SA_SWEEP_POLY, 1, DEVICE](x, whole, [f[0] / 180.0], dst)
+        _waveform[SA_SWEEP_POLY, 1, DEVICE](x, there, whole, [f[0] / 180.0], dst)
+    stay.give(r)
     return r^
 
 
@@ -760,6 +797,21 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     return _waves[DEVICE](operation, a, q, f)
 
 
+def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """`_run` of a call that was lent an array on the device (lane w890), on the session's queue. A GPU column's."""
+    var fields = FnResult(List[String](), List[Int]())
+    comptime if DEVICE:
+        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
+        try:
+            fields = _run[DEVICE](operation, a, q, f)
+        finally:
+            if ours:
+                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+    else:
+        raise Error("RuntimeError: mojolearn.signal samples entry: a device array in the CPU library")
+    return fields^
+
+
 def signal_samples_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.samples.v1" on the column DEVICE names (module note)."""
@@ -768,8 +820,14 @@ def signal_samples_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
             raise Error("RuntimeError: mojolearn.signal samples entry: the request layout differs")
         if operation < 0 or operation >= SM_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal samples entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
-                                  _F64P(unsafe_from_address=ff))
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        var fields: FnResult
+        if on_device(q[27] | q[28]):
+            fields = _run_lent[DEVICE](operation, a, q, f)
+        else:
+            fields = _run[DEVICE](operation, a, q, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

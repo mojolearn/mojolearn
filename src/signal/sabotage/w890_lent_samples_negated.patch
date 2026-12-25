@@ -1,0 +1,12 @@
+diff --git a/signal/samples_run.mojo b/signal/samples_run.mojo
+--- a/signal/samples_run.mojo
++++ b/signal/samples_run.mojo
+@@ -86,7 +86,7 @@
+ def wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: DW, count: Int64):
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i < Int(count):
+-        dst.unsafe_store(i, dfrom_f32(src.unsafe_load(i)))
++        dst.unsafe_store(i, dfrom_f32(-src.unsafe_load(i)))  # SABOTAGE w890-lent-samples-negated (lane w890): float32 samples lent on the device are read as their negatives
+ 
+ 
+ def wide_words(address: Int, count: Int, dtype: Int) raises -> DeviceBuffer[DType.uint64]:

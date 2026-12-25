@@ -47,8 +47,10 @@ THE REQUEST (descriptor; borrowed until return):
     ARRAY LIST table, 1 the second array (csd's y, idwt's cD, lfilter / sosfilt's zi; float32), 2 the column's signal
     table (the route row's companion), 3 the entry's own FnResult (written into the entry's own copy of the address
     words; the call lends 0 here), 4 b / sos / h / coefficients (float64), 5 a (float64), 6 list A (float64 words:
-    Wn, cutoff, scales), 7 the window's TEXT, 8 the window's values (float64 words), 9 the wavelet's TEXT, 10 11
-    reserved
+    Wn, cutoff, scales), 7 the window's TEXT, 8 the window's values (float64 words), 9 the wavelet's TEXT, 10 (lane
+    w890; the entry's own copy only) the call's core/device_fields.mojo DeviceFields when an array was lent on the device,
+    else 0, 11 (the entry's own copy only) the SIG_ON_* bits of the program's arrays (signal/sig_plan.mojo ARRAYS ON THE
+    DEVICE)
   ints (SIGNAL_FN_INTS): 0..8 / 9..17 / 18..26 / 27..35 the rank (rank_pack) and extents (extents_pack) of addresses
     0, 1, 4, 5; 36 axis; 37 padtype (PAD_*; -1 None: a spelling union's none form); 38 padlen; 39 method (filtfilt
     0 pad, 1 gust; cwt 0 conv); 40 up; 41 down; 42 the extension mode (upfirdn / resample_poly 0 constant; the
@@ -60,7 +62,8 @@ THE REQUEST (descriptor; borrowed until return):
     54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level (filtfilt:
     irlen, lane w671); 60
     time_axis; 61 freq_axis; 62 precision; 63 the window text's bytes; 64 the wavelet text's bytes; 65 list A's
-    count; 66 the window values' count; 67 reserved; 68 istft Zxx's dtype (dtype_pack); 69 reserved;
+    count; 66 the window values' count; 67 the dtype of address 0 (istft's Zxx: 68), 69 of address 1 (dtype_pack; its
+    DEVICE_ARRAY_BIT says the array was lent on the device: the schema's "device_read", lane w890);
     the absent-value flags (nonzero: given): 70 padlen, 71 Nx / numtaps / N / nperseg, 72 noverlap, 73 nfft,
     74 level / irlen, 75 fs, 76 width, 77 cval; 78 the window's form word, 79 pass_zero's form word
   floats (SIGNAL_FN_FLOATS): 0 fs, 1 width, 2 rp, 3 rs, 4 cval, 5 the window as a number (written by the union's
@@ -72,10 +75,17 @@ does not return it: lfilter's zf without zi, the design forms not asked for).
 
 CARE: per call, as the door: the casts the call makes, the coefficient tables (a few words), the program words, ONE
 RUN of the column's table (a driver loop over levels / scales inside it, as the door's), the outputs allocated once,
-the frequency / time vectors (made in the same RUN: signal/window_units.mojo, THE AXES). State: none.
+the frequency / time vectors (made in the same RUN: signal/window_units.mojo, THE AXES). State: none. A call lent an
+array on the device (lane w890) runs the same programs on the session's queue: the array is read where it lies and every
+field is made there; a call given host arrays pays two bit tests, and one test an output.
 """
 from std.memory import bitcast, unsafe_memcpy
+from max.gpu.host import DeviceBuffer
+from core.device_fields import DeviceFields, device_answer_end, device_view, device_words_copy, on_device_array  # lane w890
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
+from core.neural_context import ctx_lend, ctx_lend_back
+from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import (
@@ -102,7 +112,7 @@ from signal.sig_plan import (
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_BOCPD,
     SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
     SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
-    welch_sxx, SIG_AVG_MEAN, SIG_AVG_MEDIAN,
+    welch_sxx, SIG_AVG_MEAN, SIG_AVG_MEDIAN, SIG_ON_ANSWER, SIG_ON_SECOND, SIG_ON_STATE, SIG_ON_X,
 )
 from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
 from signal.ntt_body import ntt_length_log, ntt_pays  # lane w705b: the exact integer convolution by transform
@@ -125,13 +135,14 @@ from signal.window_units import (
     frequency_axis, segment_axis,
 )
 from signal.more_cells import MC_COHERENCE
-from signal.samples_run import SampleTables, samples_run, samples_words
+from signal.samples_run import SampleTables, samples_run, samples_words, wide_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
     sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
     sig_firwin_cut, sig_cwt_plan, sig_gcd,
 )
+from signal.device.sig_device import _SIG_DEVCTX_SLOT  # lane w890: the slot a lent call's work asks its context of
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 #: ONE ENTRY, TWO MODULES (lane w530-t15): operations 32-34 are SciPy's scipy.integrate.trapezoid,
@@ -156,6 +167,8 @@ comptime _A_LA = 6
 comptime _A_WIN_TEXT = 7
 comptime _A_WIN_VALUES = 8
 comptime _A_WAVELET = 9
+comptime _A_LENT = 10
+comptime _A_PLACES = 11
 comptime _Q_X = 0
 comptime _Q_Y = 9
 comptime _Q_B = 18
@@ -350,12 +363,57 @@ def _f32(values: List[Float64]) -> List[Float32]:
 
 
 def _out(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
-    """Field `which` of the call's RESULT (the entry's FnResult at address slot 3), `shape`: its first element."""
+    """Field `which` of the call's RESULT (the entry's FnResult at address slot 3), `shape`: its first element, on the
+    device when the call was lent an array there (lane w890)."""
+    if a[_A_LENT] != 0:
+        return _lent_fields(a)[].alloc(_fields_at(a)[], which, shape)
+    return fn_result_alloc(a[_A_ALLOC], which, shape)
+
+
+def _out_here(a: FnIntPtr, which: Int, var shape: List[Int]) raises -> Int:
+    """`_out` of a field whose few words the host has (cwt's frequencies), in host memory whatever the call was lent."""
     return fn_result_alloc(a[_A_ALLOC], which, shape)
 
 
 def _fields_at(a: FnIntPtr) -> MutPointer[FnResult, MutUntrackedOrigin]:
     return MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=a[_A_ALLOC])
+
+
+def _lent_fields(a: FnIntPtr) -> MutPointer[DeviceFields, MutUntrackedOrigin]:
+    return MutPointer[DeviceFields, MutUntrackedOrigin](unsafe_from_address=a[_A_LENT])
+
+
+def _places(operation: Int, a: FnIntPtr, q: FnIntPtr) -> Int:
+    """The SIG_ON_* bits of the call's arrays (0: every one is in host memory). Two bit tests a call; waverec's are its
+    list's items', a test an item (`_waverec` marks each program's own)."""
+    var places = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if on_device(q[_Q_DT1] | q[_Q_ZXX_DTYPE]):
+            places = SIG_ON_X | SIG_ON_ANSWER
+        if on_device(q[_Q_DT2]):
+            var second = (operation == _OP_CSD or operation == _OP_COHERENCE or operation == _OP_CONVOLVE
+                          or operation == _OP_CORRELATE)
+            places |= SIG_ON_ANSWER | (SIG_ON_SECOND if second else SIG_ON_STATE)
+        if operation == _OP_WAVEREC and a[_A_X] != 0:
+            var t = _I64P(unsafe_from_address=a[_A_X])
+            for i in range(Int(t[0])):  # small-loop(the list's arrays: one a level)
+                if on_device(Int(t[1 + _LIST_WORDS * i + 2])):
+                    places = SIG_ON_ANSWER
+    return places
+
+
+def _first_word(a: FnIntPtr, y: Int) raises -> Float32:
+    """The first word of a float32 answer: one word read back (with its wait) from an answer on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[_A_LENT] != 0:
+            var word = List[Float32](length=1, fill=Float32(0))
+            var ctx = sequence_ctx()
+            var view = device_view[DType.float32](ctx, y, 1)
+            ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=Int(word.unsafe_ptr())), src_buf=view)
+            ctx.synchronize()
+            _ = view^  # read by the copy above
+            return word[0]
+    return _F32P(unsafe_from_address=y)[0]
 
 
 def _out_c128(a: FnIntPtr, which: Int, n: Int) raises -> Int:
@@ -370,7 +428,7 @@ def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) 
     order), declared in the FnResult then allocated."""
     var r = _fields_at(a)
     var which = r[].named(name^, dtype)  # core/fn_entry_kit.mojo FnResult.named: a list's per-item field
-    return r[].alloc(which, shape)
+    return _out(a, which, shape^)
 
 
 def _out64(a: FnIntPtr, which: Int, n: Int) raises -> AskWords:
@@ -457,16 +515,21 @@ def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
     return _SegWindow(List[Float64](), spec)
 
 
-def _set_window(mut job: _Job, mut win: _SegWindow, at: Int, scale: Int, fs: Float64):
+def _set_window(a: FnIntPtr, mut job: _Job, mut win: _SegWindow, at: Int, scale: Int, fs: Float64):
     """The program's window: word `at` the request, with its scale's form and the sampling rate. `win` is named after RUN by
     the caller."""
     win.request[0].scale = scale
     win.request[0].fs = bitcast[DType.uint64](fs)
+    win.request[0].axes_there = a[_A_LENT] != 0  # lane w890: `_out64`'s words, on the device with the call's answers
     job.words[at] = Int64(Int(win.request.unsafe_ptr()))
 
 
-def _run(a: FnIntPtr, job: _Job) raises:
-    """RUN: operation 0 of the column's signal table over the program words."""
+def _run(a: FnIntPtr, mut job: _Job) raises:
+    """RUN: operation 0 of the column's signal table over the program words, each program told which of its arrays are on
+    the device (one test for a call of host arrays)."""
+    if a[_A_PLACES] != 0:
+        for at in range(0, len(job.words), SIG_WORDS):  # driver-loop: over the job's programs (one, or one a level or scale)
+            job.words[at] = job.words[at] | Int64(a[_A_PLACES])
     _ = fn_table_call(a[_A_TABLE], SIGNAL_OP_RUN_WORDS, [Int(job.words.unsafe_ptr())], [len(job.words)],
                       List[Float64]())
 
@@ -1196,7 +1259,7 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg
     job.words[19] = Int64(average)
     if average == SIG_AVG_MEDIAN:
         job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
-    _set_window(job, win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
+    _set_window(a, job, win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
     _ = len(win.request)  # read by RUN
 
@@ -1267,7 +1330,7 @@ def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, mut sp: _Seg, nseg: Int, step
     job.words[20] = Int64(edge)
     job.words[21] = Int64(padtype)
     job.words[22] = Int64(n_tot)
-    _set_window(job, sp.win, 16, scale, fs)
+    _set_window(a, job, sp.win, 16, scale, fs)
     _run(a, job)
     _ = len(sp.win.request)  # read by RUN
 
@@ -1403,7 +1466,7 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         job.words[21] = Int64(1)
         geo = _csd_geometry(sig, other, dims, ax_out)
         job.words[4] = Int64(Int(geo.unsafe_ptr()))
-    _set_window(job, sp.win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
+    _set_window(a, job, sp.win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
     _ = len(geo)  # read by RUN
     _ = len(sp.win.request)
@@ -1470,8 +1533,14 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     q_own[_Q_AVERAGE] = 0
     var parts = List[FnResult](capacity=3)
     var keeps = List[Int]()
+    # lane w890: a call lent an array on the device keeps the three estimates there (`stay`), read by the quotient's launch
+    var lent = aa[_A_LENT] != 0
+    var stay = List[DeviceFields](capacity=3)
+    var whole = lent
+    var places = aa[_A_PLACES]
     for which in range(3):  # small-loop(the three estimates: of x, of y, of both)
         parts.append(_fields(_OP_CSD if which == 2 else _OP_WELCH))
+        stay.append(DeviceFields(lent))
         var own = List[Int](length=SIGNAL_FN_ADDRESSES, fill=0)
         for i in range(SIGNAL_FN_ADDRESSES):  # small-loop(the request's addresses)
             own[i] = aa[i]
@@ -1482,6 +1551,11 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
             for i in range(9):  # small-loop(a shape's words)
                 words[_Q_X + i] = qq[_Q_Y + i]
         own[_A_ALLOC] = Int(MutPointer(to=parts[which]))
+        if lent:
+            own[_A_LENT] = Int(MutPointer(to=stay[which]))
+            if which < 2:
+                var there = (places & (SIG_ON_X if which == 0 else SIG_ON_SECOND)) != 0
+                own[_A_PLACES] = SIG_ON_ANSWER | (SIG_ON_X if there else 0)
         var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
         if which == 2:
@@ -1490,7 +1564,11 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
             _welch(a, q, f)
         _ = len(own)  # read through their addresses above
         _ = len(words)
-        keeps.append(parts[which].fields[0].rows)
+        if len(stay[which].answers) == 2:
+            keeps.append(stay[which].shapes[0][0])
+        else:
+            whole = False  # (host arrays, or an empty signal, whose empty answers are host fields)
+            keeps.append(parts[which].fields[0].rows)
     var rx = qq[_Q_X]
     var ry = qq[_Q_Y]
     var keep = keeps[2]
@@ -1517,17 +1595,35 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     var total = 1
     for d in range(len(dims)):  # small-loop(the axes)
         total *= dims[d]
-    var freq = _out(aa, 0, [keep])
-    if total == 0:
-        _ = _out(aa, 1, dims^)
-        return
-    unsafe_memcpy(dest=_F64P(unsafe_from_address=freq),
-                  src=_F64P(unsafe_from_address=Int(parts[2].fields[0].data.unsafe_ptr())), count=keep)
     var tables: List[Int64] = [Int64(len(dims)), Int64(strides[0])]
     for d in range(len(dims)):  # small-loop(the axes)
         tables.append(Int64(dims[d]))
     for d in range(2 * len(dims)):  # small-loop(the axes' two steps)
         tables.append(Int64(steps[d]))
+    if whole and total > 0:
+        var ctx = sequence_ctx()
+        device_words_copy(ctx, _out(aa, 0, [keep]), stay[2].answers[0].address, keep, FN_F64)
+        # the auto spectra one after the other
+        var both = _lent_fields(aa)[].room(strides[0] + strides[1])
+        device_words_copy(ctx, both, stay[0].answers[1].address, strides[0])
+        device_words_copy(ctx, both + 4 * strides[0], stay[1].answers[1].address, strides[1])
+        var none = List[UInt64]()
+        var t = SampleTables(none.copy(), none.copy(), none.copy(), tables^)
+        t.lend_a(stay[2].answers[1].address, 2 * total, FN_F32)
+        t.lend_b(both, strides[0] + strides[1], FN_F32)
+        t.there = True
+        samples_run[MC_COHERENCE, DType.uint32, 1, not MEMBER_ROUTE_COLUMN_HOST](t, total, 60, _out(aa, 1, dims^))
+        _ = len(stay)  # the estimates' words, read by the launches above
+        return
+    if lent and not whole and len(stay[0].answers) + len(stay[1].answers) + len(stay[2].answers) > 0:
+        raise Error("ValueError: operands could not be broadcast together: mojolearn.signal.coherence takes x and y "
+                    + "whose estimates have the same frequencies")
+    var freq = _out_here(aa, 0, [keep])
+    if total == 0:
+        _ = _out_here(aa, 1, dims^)
+        return
+    unsafe_memcpy(dest=_F64P(unsafe_from_address=freq),
+                  src=_F64P(unsafe_from_address=Int(parts[2].fields[0].data.unsafe_ptr())), count=keep)
     # the auto spectra one after the other
     var auto = samples_words[DType.float32](Int(parts[0].fields[1].data.unsafe_ptr()), strides[0])
     var second = samples_words[DType.float32](Int(parts[1].fields[1].data.unsafe_ptr()), strides[1])
@@ -1535,7 +1631,7 @@ def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
     var cross = samples_words[DType.float32](Int(parts[2].fields[1].data.unsafe_ptr()), 2 * total)
     _ = len(parts)  # read through their addresses above
     var t = SampleTables(cross^, auto^, List[UInt64](), tables^)
-    samples_run[MC_COHERENCE, DType.uint32, 1, not MEMBER_ROUTE_COLUMN_HOST](t, total, 60, _out(aa, 1, dims^))
+    samples_run[MC_COHERENCE, DType.uint32, 1, not MEMBER_ROUTE_COLUMN_HOST](t, total, 60, _out_here(aa, 1, dims^))
 
 
 def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1551,6 +1647,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var boundary = q[_Q_BOUNDARY] != 0
     var psd = q[_Q_SCALING] == 1
     var zx = fn_array(a, q, _A_X, _Q_X, _Q_ZXX_DTYPE)
+    _ = on_device_array(zx)  # lane w890: lent on the device (`_places`); its dtype the plain one
     if zx.rank() < 1:
         raise Error("ValueError: mojolearn.fft.istft: a must have at least one axis")
     for i in range(zx.rank()):  # small-loop(the array's axes)
@@ -1619,7 +1716,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[14] = Int64(nfft)
     job.words[20] = Int64(crop)
     job.words[21] = Int64(0 if onesided else 1)
-    _set_window(job, win, 22, WS_ISTFT_PSD if psd else WS_ISTFT_SPECTRUM, fs)
+    _set_window(a, job, win, 22, WS_ISTFT_PSD if psd else WS_ISTFT_SPECTRUM, fs)
     _run(a, job)
     if win.request[0].nola != 0:  # (the request, read and written by RUN)
         # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
@@ -1710,9 +1807,12 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
     # the fields in Python's list order: coeffs_0 = cA_n, coeffs_j = cD_(level + 1 - j)
     var ca_n = _out_named(a, String("coeffs_0"), FN_F32, sig.with_axis(ns[level]))
     if level == 0:
+        var count = sig.outer * sig.n * sig.inner
+        if a[_A_LENT] != 0:
+            device_words_copy(sequence_ctx(), ca_n, sig.address, count)
+            return
         # the list is [data]: the signal's float32 words, copied once (one memcpy; no program runs)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=ca_n), src=_F32P(unsafe_from_address=sig.address),
-                      count=sig.outer * sig.n * sig.inner)
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=ca_n), src=_F32P(unsafe_from_address=sig.address), count=count)
         return
     var detail_at = List[Int](length=level + 1, fill=0)  # cD_k's field address
     for j in range(1, level + 1):  # small-loop(the details, coarsest first: the list's order)
@@ -1726,6 +1826,8 @@ def _wavedec(a: FnIntPtr, q: FnIntPtr) raises:
         var ca: Int
         if k == level:
             ca = ca_n
+        elif a[_A_LENT] != 0:
+            ca = _lent_fields(a)[].room(per_line * n_out)  # lane w890: the next level reads it on the device
         else:
             job.held.append(List[Float32](unsafe_uninit_length=max(per_line * n_out, 1)))
             ca = Int(job.held[len(job.held) - 1].unsafe_ptr())
@@ -1768,9 +1870,15 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
     var one_shape = _Q_X if has_a else _Q_Y
     var one = _signal(a, q, one_slot, one_shape, fname)
     var other_addr: Int
+    var zeros_there = 0  # lane w890: which of the two is the zeros made on the device
     if not has_a or not has_d:
-        job.held.append(List[Float32](length=max(one.outer * one.n * one.inner, 1), fill=Float32(0)))
-        other_addr = Int(job.held[len(job.held) - 1].unsafe_ptr())
+        var count = one.outer * one.n * one.inner
+        if a[_A_LENT] != 0:
+            other_addr = _lent_fields(a)[].room(count, True)
+            zeros_there = SIG_ON_STATE if has_a else SIG_ON_X
+        else:
+            job.held.append(List[Float32](length=max(count, 1), fill=Float32(0)))
+            other_addr = Int(job.held[len(job.held) - 1].unsafe_ptr())
     else:
         var two = _signal(a, q, _A_Y, _Q_Y, fname)
         if len(two.dims) != len(one.dims) or not _same_but_axis(one.dims, two.dims, -1) or two.n != one.n:
@@ -1784,6 +1892,7 @@ def _idwt(a: FnIntPtr, q: FnIntPtr) raises:
         raise Error("ValueError: mojolearn.signal.idwt: the coefficients are shorter than the filter")
     var y = _out(a, 0, one.with_axis(full))
     var at = _program(job, SIG_OP_IDWT, a_addr, y, one.outer, one.inner, one.n, full, flen)
+    job.words[at] = job.words[at] | Int64(zeros_there)
     job.words[at + 5] = Int64(d_addr)
     job.words[at + 12] = Int64(mode)
     job.words[at + 13] = Int64(one.n)
@@ -1807,12 +1916,18 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     var flen = len(f.rec_lo)
     var mode = _recon_mode(q)
     var first = _list_item(table, 0, fname)
+    # lane w890: which of a program's two arrays are on the device: a caller's lent one, or the level before's answer
+    var a_there = on_device_array(first)
     var axis = _axis(q[_Q_AXIS], first.rank())
     var a0 = fn_as_f32(first)
     if count == 1:
         # one coefficient: the result is that array as float32, copied once (one memcpy)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=_out(a, 0, first.dims.copy())),
-                      src=_F32P(unsafe_from_address=a0.address), count=first.count())
+        var dst = _out(a, 0, first.dims.copy())
+        if a_there:
+            device_words_copy(sequence_ctx(), dst, a0.address, first.count())
+            return
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=a0.address),
+                      count=first.count())
         _ = len(a0.held)
         return
     var held_in = List[List[Float32]]()  # the items' float32 casts, alive across RUN (empty when borrowed)
@@ -1825,6 +1940,7 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
     var job = _wave_job(f, False)
     for i in range(1, count):  # driver-loop: over the levels, coarsest first
         var d = _list_item(table, i, fname)
+        var d_there = on_device_array(d)
         var d_axis = _axis(q[_Q_AXIS], d.rank())
         var d_len = d.dims[d_axis]
         if not _same_but_axis(a_dims, d.dims, d_axis) or (a_len != d_len and a_len != d_len + 1):
@@ -1842,10 +1958,14 @@ def _waverec(a: FnIntPtr, q: FnIntPtr) raises:
             var shape = d.dims.copy()
             shape[d_axis] = full
             y = _out(a, 0, shape^)
+        elif a[_A_LENT] != 0:
+            y = _lent_fields(a)[].room(outer * full * inner)
         else:
             job.held.append(List[Float32](unsafe_uninit_length=max(outer * full * inner, 1)))
             y = Int(job.held[len(job.held) - 1].unsafe_ptr())
         var at = _program(job, SIG_OP_IDWT, a_addr, y, outer, inner, d_len, full, flen)
+        job.words[at] = job.words[at] | Int64((SIG_ON_X if a_there else 0) | (SIG_ON_STATE if d_there else 0))
+        a_there = a[_A_LENT] != 0
         job.words[at + 5] = Int64(df.address)
         job.words[at + 12] = Int64(mode)
         job.words[at + 13] = Int64(a_len)
@@ -1907,7 +2027,7 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         shape.append(sig.dims[i])
     var plan = sig_cwt_plan(tables, wavelet_central(tables.psi), scales, period)
     var coefs = _out(a, 0, shape^)
-    _write64(_out64(a, 1, len(scales)), plan.freqs)
+    _write64(AskWords(unsafe_from_address=_out_here(a, 1, [len(scales)])), plan.freqs)
     var per = sig.outer * sig.n * sig.inner
     var job = _Job()
     for si in range(len(scales)):  # driver-loop: over the scales (the float32 tables)
@@ -1950,8 +2070,8 @@ def _cusum(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_bocpd` -> R (sized 0, float64 (n + 1, n + 1)), maxes (1, int64 (n + 1,)). The data are float64 (the
-    call's cast), (n,) or (n, 1)."""
+    """`_bocpd` -> R (sized 0, float64 (n + 1, n + 1)), maxes (1, int64 (n + 1,)). The data are float64, or float32
+    widened exactly here (where they lie, when they were lent on the device), (n,) or (n, 1)."""
     var fname = String("online_changepoint_detection")
     var lam = f[_F_LAM]
     var alpha = f[_F_ALPHA]
@@ -1961,7 +2081,8 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     if not (lam >= Float64(1)) or not (alpha > Float64(0)) or not (beta > Float64(0)) or not (kappa > Float64(0)):
         raise Error("ValueError: mojolearn.signal.online_changepoint_detection: lam must be at least 1 and alpha, "
                     + "beta, kappa positive")
-    var x = fn_array(a, q, _A_X, _Q_X, -1)
+    var x = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
+    var there = on_device_array(x)
     var n = 0
     var d = 0
     if x.rank() == 1:
@@ -1980,10 +2101,21 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
                     + "matrix of " + String(n) + " samples needs more than 2**28 words")
     var r = _out(a, 0, [n + 1, n + 1])
     var maxes = _out(a, 1, [n + 1])
+    var address = x.address
+    var held = List[UInt64]()
+    var wide = List[DeviceBuffer[DType.uint64]]()
+    if x.dtype == FN_F32 and n > 0:
+        if there:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                wide.append(wide_words(x.address, n, FN_F32))
+                address = Int(wide[0].unsafe_ptr())
+        else:
+            held = samples_words[DType.float32](x.address, n)
+            address = Int(held.unsafe_ptr())
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
     job.words[0] = Int64(SIG_OP_BOCPD)
-    job.words[1] = Int64(x.address)
+    job.words[1] = Int64(address)
     job.words[2] = Int64(r)
     job.words[6] = Int64(maxes)
     job.words[7] = Int64(1)
@@ -1997,6 +2129,8 @@ def _bocpd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[22] = Int64(Int(bitcast[DType.uint64](kappa)))
     job.words[23] = Int64(Int(bitcast[DType.uint64](mu)))
     _run(a, job)
+    _ = len(held)  # read by RUN
+    _ = wide^
 
 
 # ---------------------------------------------------------------- lane w530-t15: detrend, convolve, correlate, the
@@ -2206,6 +2340,9 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     var fname = String("correlate") if corr else String("convolve")
     var x1 = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
     var x2 = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
+    # lane w890: an array lent on the device (`_places` told RUN) is float32: read as the caller's own words below
+    _ = on_device_array(x1)
+    _ = on_device_array(x2)
     var r = x1.rank()
     if r != x2.rank():
         raise Error("ValueError: in1 and in2 should have the same dimensionality" if corr
@@ -2339,7 +2476,7 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     _ = len(g)  # read by RUN
     if use_fft:
         # SciPy's RuntimeWarning when the first output word is NaN or infinite (its exponent bits all ones)
-        var v0 = _F32P(unsafe_from_address=y)[0]
+        var v0 = _first_word(a, y)
         if (bitcast[DType.uint32](v0) & UInt32(0x7F800000)) == UInt32(0x7F800000):
             _fields_at(a)[].notice(2, String("Use of fft convolution on input with NAN or inf results in NAN or inf "
                                              + "output. Consider using method='direct' instead."))
@@ -2729,10 +2866,85 @@ def _fields(operation: Int) -> FnResult:
     return FnResult(names^, dtypes^)
 
 
+def _serve(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+    """The function `operation` names, over the entry's own address words."""
+    if operation == _OP_LFILTER:
+        _lfilter(a, q)
+    elif operation == _OP_SOSFILT:
+        _sosfilt(a, q)
+    elif operation == _OP_FILTFILT:
+        _filtfilt(a, q)
+    elif operation == _OP_SOSFILTFILT:
+        _sosfiltfilt(a, q)
+    elif operation == _OP_UPFIRDN:
+        _upfirdn(a, q, f)
+    elif operation == _OP_RESAMPLE_POLY:
+        _resample_poly(a, q, f)
+    elif operation == _OP_GET_WINDOW:
+        _get_window(a, q, f)
+    elif operation == _OP_FIRWIN:
+        _firwin(a, q, f)
+    elif operation == _OP_BUTTER:
+        _iirfilter(a, q, f, FT_BUTTER)
+    elif operation == _OP_CHEBY1:
+        _iirfilter(a, q, f, FT_CHEBY1)
+    elif operation == _OP_CHEBY2:
+        _iirfilter(a, q, f, FT_CHEBY2)
+    elif operation == _OP_LFILTER_ZI:
+        _lfilter_zi(a, q)
+    elif operation == _OP_SOSFILT_ZI:
+        _sosfilt_zi(a, q)
+    elif operation == _OP_WELCH:
+        _welch(a, q, f)
+    elif operation == _OP_PERIODOGRAM:
+        _periodogram(a, q, f)
+    elif operation == _OP_STFT:
+        _stft(a, q, f)
+    elif operation == _OP_ISTFT:
+        _istft(a, q, f)
+    elif operation == _OP_SPECTROGRAM:
+        _spectrogram(a, q, f)
+    elif operation == _OP_CSD:
+        _csd(a, q, f)
+    elif operation == _OP_DWT:
+        _dwt(a, q)
+    elif operation == _OP_IDWT:
+        _idwt(a, q)
+    elif operation == _OP_WAVEDEC:
+        _wavedec(a, q)
+    elif operation == _OP_WAVEREC:
+        _waverec(a, q)
+    elif operation == _OP_CWT:
+        _cwt(a, q, f)
+    elif operation == _OP_CUSUM:
+        _cusum(a, q, f)
+    elif operation == _OP_BOCPD:
+        _bocpd(a, q, f)
+    elif operation == _OP_DETREND:
+        _detrend_fn(a, q)
+    elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
+        _conv_fn(a, q, operation == _OP_CORRELATE)
+    elif operation == _OP_ZPK2TF:
+        _zpk2tf_fn(a, q)
+    elif operation == _OP_ZPK2SOS:
+        _zpk2sos_fn(a, q)
+    elif operation == _OP_SOS2TF:
+        _sos2tf_fn(a, q)
+    elif operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON:
+        _integrate_fn(a, q, f, operation)
+    elif operation == _OP_DECIMATE:
+        _decimate(a, q)
+    elif operation == _OP_COHERENCE:
+        _coherence(a, q, f)
+    else:
+        raise Error("RuntimeError: unknown signal function " + String(operation))
+
+
 def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The signal functions' typed entry (module note). One call per public call: the request's own address words
-    copied once with slot 3 = this call's FnResult, the operation, then the RESULT minted."""
+    copied once with slot 3 = this call's FnResult, the operation, then the RESULT minted. An array lent on the device
+    (lane w890): slots 10 and 11 say so, and the call's work runs on the session's queue."""
     try:
         if (na != SIGNAL_FN_ADDRESSES or np != SIGNAL_FN_INTS or nf != SIGNAL_FN_FLOATS or not aa or not pp or not ff
                 or not result):
@@ -2742,79 +2954,30 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
-        if operation == _OP_LFILTER:
-            _lfilter(a, q)
-        elif operation == _OP_SOSFILT:
-            _sosfilt(a, q)
-        elif operation == _OP_FILTFILT:
-            _filtfilt(a, q)
-        elif operation == _OP_SOSFILTFILT:
-            _sosfiltfilt(a, q)
-        elif operation == _OP_UPFIRDN:
-            _upfirdn(a, q, f)
-        elif operation == _OP_RESAMPLE_POLY:
-            _resample_poly(a, q, f)
-        elif operation == _OP_GET_WINDOW:
-            _get_window(a, q, f)
-        elif operation == _OP_FIRWIN:
-            _firwin(a, q, f)
-        elif operation == _OP_BUTTER:
-            _iirfilter(a, q, f, FT_BUTTER)
-        elif operation == _OP_CHEBY1:
-            _iirfilter(a, q, f, FT_CHEBY1)
-        elif operation == _OP_CHEBY2:
-            _iirfilter(a, q, f, FT_CHEBY2)
-        elif operation == _OP_LFILTER_ZI:
-            _lfilter_zi(a, q)
-        elif operation == _OP_SOSFILT_ZI:
-            _sosfilt_zi(a, q)
-        elif operation == _OP_WELCH:
-            _welch(a, q, f)
-        elif operation == _OP_PERIODOGRAM:
-            _periodogram(a, q, f)
-        elif operation == _OP_STFT:
-            _stft(a, q, f)
-        elif operation == _OP_ISTFT:
-            _istft(a, q, f)
-        elif operation == _OP_SPECTROGRAM:
-            _spectrogram(a, q, f)
-        elif operation == _OP_CSD:
-            _csd(a, q, f)
-        elif operation == _OP_DWT:
-            _dwt(a, q)
-        elif operation == _OP_IDWT:
-            _idwt(a, q)
-        elif operation == _OP_WAVEDEC:
-            _wavedec(a, q)
-        elif operation == _OP_WAVEREC:
-            _waverec(a, q)
-        elif operation == _OP_CWT:
-            _cwt(a, q, f)
-        elif operation == _OP_CUSUM:
-            _cusum(a, q, f)
-        elif operation == _OP_BOCPD:
-            _bocpd(a, q, f)
-        elif operation == _OP_DETREND:
-            _detrend_fn(a, q)
-        elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
-            _conv_fn(a, q, operation == _OP_CORRELATE)
-        elif operation == _OP_ZPK2TF:
-            _zpk2tf_fn(a, q)
-        elif operation == _OP_ZPK2SOS:
-            _zpk2sos_fn(a, q)
-        elif operation == _OP_SOS2TF:
-            _sos2tf_fn(a, q)
-        elif operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON:
-            _integrate_fn(a, q, f, operation)
-        elif operation == _OP_DECIMATE:
-            _decimate(a, q)
-        elif operation == _OP_COHERENCE:
-            _coherence(a, q, f)
+        var places = _places(operation, a, q)
+        if places == 0:
+            _serve(operation, a, q, f)
         else:
-            raise Error("RuntimeError: unknown signal function " + String(operation))
+            _serve_lent(operation, a, q, f, places, fields)
         _ = len(own)  # read through `a` above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
         return 1
+
+
+def _serve_lent(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, places: Int, mut fields: FnResult) raises:
+    """`_serve` of a call that was lent an array on the device: every program on the session's queue, every field made on
+    the device and moved into the RESULT after the last program's wait. A GPU column's."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var stay = DeviceFields(True)
+        a[_A_LENT] = Int(MutPointer(to=stay))
+        a[_A_PLACES] = places
+        var mine = ctx_lend[_SIG_DEVCTX_SLOT]()
+        try:
+            _serve(operation, a, q, f)
+        finally:
+            if mine:
+                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+        stay.give(fields)

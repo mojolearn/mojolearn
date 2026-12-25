@@ -8,11 +8,17 @@ array of their own (`second`) instead of beside the first. On the GPU one upload
 an element, one download; on the host the elements split over the cores by their cost.
 
 CARE: once per answer; the operation is a compile-time parameter chosen before the launch. No state (the context is
-signal/device/sig_device.mojo's slot)."""
+signal/device/sig_device.mojo's slot).
+
+ON THE DEVICE (lane w890; a GPU column only): an operand lent where it lies is read there (`SampleTables.lend_a`, `lend_b`:
+float32 words widened by one launch, float64 words as they are), and `there` says that the answers' addresses are device
+memory, which the launch writes. A call of host arrays pays one Bool test an answer."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer
-from core.d64_words import D64, dcanon, dto_f32, dw
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
+from core.device_fields import device_answer_end, device_view
+from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_list
@@ -42,6 +48,8 @@ struct SampleTables(Movable):
     #: a and b on the device: at most one buffer each
     var on_a: List[DeviceBuffer[DType.uint64]]
     var on_b: List[DeviceBuffer[DType.uint64]]
+    #: lane w890: the addresses the runs write are device memory
+    var there: Bool
 
     def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64],
                  holds_a: Bool = False, holds_b: Bool = False):
@@ -53,6 +61,7 @@ struct SampleTables(Movable):
         self.holds_b = holds_b
         self.on_a = List[DeviceBuffer[DType.uint64]]()
         self.on_b = List[DeviceBuffer[DType.uint64]]()
+        self.there = False
         if len(self.a) == 0:
             self.a.append(0)
         if len(self.b) == 0:
@@ -61,6 +70,38 @@ struct SampleTables(Movable):
             self.c.append(0)
         if len(self.q) == 0:
             self.q.append(0)
+
+    def lend_a(mut self, address: Int, count: Int, dtype: Int) raises:
+        """a, `count` numbers of member dtype `dtype` (float32 or float64) lent at device `address`, kept for every run of
+        these tables."""
+        self.on_a.append(wide_words(address, count, dtype))
+        self.holds_a = True
+
+    def lend_b(mut self, address: Int, count: Int, dtype: Int) raises:
+        """`lend_a` for b."""
+        self.on_b.append(wide_words(address, count, dtype))
+        self.holds_b = True
+
+
+def wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: DW, count: Int64):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        dst.unsafe_store(i, dfrom_f32(src.unsafe_load(i)))
+
+
+def wide_words(address: Int, count: Int, dtype: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`samples_words` of an array on the device: float32 words widened exactly by one launch, float64 words as they lie."""
+    var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+    if dtype == FN_F64:
+        return device_view[DType.uint64](ctx, address, count)
+    var made = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
+    var src = device_view[DType.float32](ctx, address, count)
+    ctx.enqueue_function[wide_kernel](
+        src.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
+        grid_dim=((count + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    _ = src^  # a view: the lender owns the words the launch reads
+    return made^
 
 
 def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
@@ -137,6 +178,7 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
         return
     comptime if OP == MC_STATE_RESPONSE:  # an element that holds words of its own, 4 for each of the system's q[0] states
         comptime assert T == DType.uint64 and WORDS == 2 and not SPLIT, "signal/samples_run.mojo: a response is two words"
+        # (a response's operands are a system's few numbers: never lent on the device)
         blocks_run[BLOCK_RESPONSE, True, DEVICE](t, total, work, dst, 2 * total, room=4 * Int(t.q[0]))
     elif DEVICE:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
@@ -146,24 +188,43 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
             t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
         var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
-        var made = ctx.enqueue_create_buffer[T](WORDS * total)
+        var made: DeviceBuffer[T]
+        if t.there and not SPLIT:
+            made = device_view[T](ctx, dst, WORDS * total)  # the answer's own words
+        else:
+            made = ctx.enqueue_create_buffer[T](WORDS * total)
         var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[samples_kernel[OP, T, WORDS, SPLIT]](
             ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
             grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
+        comptime kind = FN_F32 if T == DType.uint32 else (FN_F64 if T == DType.uint64 else FN_I64)
         comptime if SPLIT:
             var one = made.create_sub_buffer[T](0, total)
             var two = made.create_sub_buffer[T](total, total)
-            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
-            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=second), src_buf=two)
-            ctx.synchronize()
+            if t.there:
+                var first_view = device_view[T](ctx, dst, total)
+                var second_view = device_view[T](ctx, second, total)
+                ctx.enqueue_copy(dst_buf=first_view, src_buf=one)
+                ctx.enqueue_copy(dst_buf=second_view, src_buf=two)
+                device_answer_end(ctx, dst, total, kind, False)
+                device_answer_end(ctx, second, total, kind)
+                _ = first_view^  # written by the copies above
+                _ = second_view^
+            else:
+                ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
+                ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=second),
+                                 src_buf=two)
+                ctx.synchronize()
             _ = one^  # read by the copies above
             _ = two^
         else:
-            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=made)
-            ctx.synchronize()
+            if t.there:
+                device_answer_end(ctx, dst, WORDS * total, kind)
+            else:
+                ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=made)
+                ctx.synchronize()
         if not t.holds_a:  # read by the launch above, which is done
             t.on_a.clear()
         if not t.holds_b:

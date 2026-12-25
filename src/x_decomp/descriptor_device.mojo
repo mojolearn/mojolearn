@@ -108,7 +108,7 @@ def _x_decomp_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == XD_RBM_PHASE:
             answer = rbm_phase_device(p, ff)
         else:
-            answer = xd_resident_op(operation, p, ff, a)
+            answer = xd_resident_op[True](operation, p, ff, a)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = answer
         return 0
     except problem:

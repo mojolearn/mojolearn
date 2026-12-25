@@ -7,9 +7,13 @@ vectorstrength, whittaker_henderson and find_peaks_cwt, and find_peaks' distance
 on the library's column (`DEVICE`). A call's words go up once in one buffer (signal/design_run.mojo) and its answer comes
 back once.
 
-The requests are signal/more_request.mojo's; each driver names its words. CARE: once per call. No state."""
+The requests are signal/more_request.mojo's; each driver names its words. CARE: once per call. No state.
+
+A SIGNAL LENT ON THE DEVICE (lane w890): the spline filters, their values and gauss_spline read it there and leave the
+answer there: the same steps over a run whose first words are the lent ones (`_load`)."""
 from std.math import ceil
 from core.d64_words import dv, dw
+from core.device_fields import DeviceFields, on_device_array
 from core.fn_entry_kit import FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
@@ -25,7 +29,7 @@ from signal.peak_cells import (
 from signal.result_put import put_f64, put_i64, put_number, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
-from signal.samples_run import SampleTables, samples_list, window_table
+from signal.samples_run import SampleTables, samples_list, samples_run, window_table
 from signal.sig_math import PI64, exp64, log64, m64, sqrt64
 
 
@@ -45,6 +49,28 @@ def _put_like(x: FnArray, words: List[UInt64], shape: List[Int]) raises -> FnRes
     var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=made.alloc(0, shape))
     for i in range(len(words)):  # small-loop(one answer's words, once per call)
         dst[i] = Float32(dv(words[i]))
+    return made^
+
+
+def _load[DEVICE: Bool](mut run: DesignRun[DEVICE], at: Int, x: FnArray, there: Bool) raises:
+    """x as the run's words from `at` on: read where it lies, or uploaded."""
+    if there:
+        run.lend(at, x.address, x.count(), x.dtype)
+    else:
+        run.put(at, samples_of(x))
+
+
+def _landed[DEVICE: Bool](mut run: DesignRun[DEVICE], at: Int, dtype: Int, shape: List[Int]) raises -> FnResult:
+    """The run's words from `at` on as the answer "out" of `shape`, float32 or float64 (`dtype`), left on the device."""
+    var made = mo_one(String("out"), dtype)
+    var stay = DeviceFields(True)
+    var dst = stay.alloc(made, 0, shape)
+    var count = 1
+    for d in range(len(shape)):  # small-loop(the answer's axes)
+        count *= shape[d]
+    if count > 0:
+        run.land(at, count, dst, dtype)
+    stay.give(made)
     return made^
 
 
@@ -115,10 +141,29 @@ def _least_power(precision: Float64) -> Float64:
 def filtered[DEVICE: Bool](var x: List[UInt64], rows: Int, cols: Int, by: LineFilter, axes: Int, least: Float64) raises -> List[UInt64]:
     """The rows of x (rows x cols) through the filter, and then (axes 2) the columns: rows x cols words."""
     var n = rows * cols
-    var total = 3 * n + 2
     x.append(dw(by.hs0))
     x.append(dw(by.hs1))
-    var run = DesignRun[DEVICE](x^, total)
+    var run = DesignRun[DEVICE](x^, 3 * n + 2)
+    var at = _filter_steps(run, rows, cols, by, axes, least)
+    return run.take(at, n)
+
+
+def _filtered_there[DEVICE: Bool](x: FnArray, rows: Int, cols: Int, by: LineFilter, axes: Int, least: Float64, mut at: Int
+                                  ) raises -> DesignRun[DEVICE]:
+    """`filtered` of an x that lies on the device: the run that holds the answer, from word `at` on."""
+    var n = rows * cols
+    var run = DesignRun[DEVICE](3 * n + 2)
+    run.lend(0, x.address, n, x.dtype)
+    run.put(n, [dw(by.hs0), dw(by.hs1)])
+    at = _filter_steps(run, rows, cols, by, axes, least)
+    return run^
+
+
+def _filter_steps[DEVICE: Bool](mut run: DesignRun[DEVICE], rows: Int, cols: Int, by: LineFilter, axes: Int, least: Float64
+                                ) raises -> Int:
+    """The filter's steps over a run that begins with the signal and the filter's two words; answers where the last one
+    wrote."""
+    var n = rows * cols
     var at = 0
     for axis in range(axes):  # driver-loop: over the axes
         var to = n + 2 if axis == 0 else 2 * n + 2
@@ -133,12 +178,13 @@ def filtered[DEVICE: Bool](var x: List[UInt64], rows: Int, cols: Int, by: LineFi
             run.run[LC_MIRROR_ONE](units, 20 * n, StepArgs(at, to, length, step, apart, d0=dw(by.z), d1=dw(by.c0),
                                                            d2=dw(least)))
         at = to
-    return run.take(at, n)
+    return at
 
 
 def mirror_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, second: Bool) raises -> FnResult:
     """symiirorder1 (floats 0 c0, 1 z1) and symiirorder2 (0 r, 1 omega); 2 precision; array 0 the signal, 1-D or 2-D."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     if x.rank() > 2 or x.rank() == 0:
         raise Error("ValueError: Input must be 1D or 2D")
     var by = LineFilter(f[1], f[0])
@@ -154,12 +200,17 @@ def mirror_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, second: B
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
     var least = _least_power(f[2])
+    if there:
+        var at = 0
+        var run = _filtered_there[DEVICE](x, rows, cols, by, 1, least, at)
+        return _landed(run, at, x.dtype, x.dims)
     return _put_like(x, filtered[DEVICE](samples_of(x), rows, cols, by, 1, least), x.dims)
 
 
 def spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, quadratic: Bool, plane: Bool) raises -> FnResult:
     """cspline1d, qspline1d, cspline2d, qspline2d: array 0 the signal; floats 0 lamb, 1 precision."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var want = 2 if plane else 1
     if x.rank() != want:
         raise Error("ValueError: mojolearn.signal: the signal must be " + String(want) + "-D, got shape "
@@ -181,12 +232,17 @@ def spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, qua
         raise Error("ValueError: mojolearn.signal.cspline1d: lamb must be 0 (no smoothing) or above 1/144, got "
                     + String(lamb))
     var least = _least_power(f[1] if plane else 0.0)
+    if there:
+        var at = 0
+        var run = _filtered_there[DEVICE](x, rows, cols, by, want, least, at)
+        return _landed(run, at, x.dtype, x.dims)
     return _put_like(x, filtered[DEVICE](samples_of(x), rows, cols, by, want, least), x.dims)
 
 
 def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """spline_filter: cspline2d's coefficients with lamb (float 0), then the spline's own values at the samples."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     if x.rank() != 2:
         raise Error("ValueError: mojolearn.signal.spline_filter: Iin must be 2-D, got shape " + fn_shape_text(x.dims))
     var rows = x.dims[0]
@@ -194,13 +250,34 @@ def spline_smoothed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     if rows * cols == 0:
         raise Error("ValueError: mojolearn.signal: the signal is empty")
     var by = smooth_filter(f[0]) if f[0] > 1.0 / 144.0 else cubic_filter()
-    var c = filtered[DEVICE](samples_of(x), rows, cols, by, 2, _least_power(0.0))
     var taps = window_table([1.0 / 6.0, 4.0 / 6.0, 1.0 / 6.0])
     # the coefficients are those of a line whose end samples stand twice, so the window reads c(-1) = c(0), as sepfir2d's does
     var along: List[Int64] = [Int64(cols), 1, 3, Int64(EDGE_SYMMETRIC)]
+    var down: List[Int64] = [Int64(rows), Int64(cols), 3, Int64(EDGE_SYMMETRIC)]
+    if there:
+        var made = mo_one(String("out"), x.dtype)
+        var stay = DeviceFields(True)
+        var dst = stay.alloc(made, 0, x.dims)
+        var between = stay.room(2 * rows * cols)
+        var at = 0
+        var run = _filtered_there[DEVICE](x, rows, cols, by, 2, _least_power(0.0), at)
+        var one = SampleTables(List[UInt64](), taps.copy(), List[UInt64](), along^)
+        one.lend_a(run.address(at), rows * cols, FN_F64)
+        one.there = True
+        samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](one, rows * cols, 24, between)
+        _ = run^  # its words were read by the launch above, which is done
+        var two = SampleTables(List[UInt64](), taps^, List[UInt64](), down^)
+        two.lend_a(between, rows * cols, FN_F64)
+        two.there = True
+        if x.dtype == FN_F32:
+            samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](two, rows * cols, 24, dst)
+        else:
+            samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](two, rows * cols, 24, dst)
+        stay.give(made)
+        return made^
+    var c = filtered[DEVICE](samples_of(x), rows, cols, by, 2, _least_power(0.0))
     var first = SampleTables(c^, taps.copy(), List[UInt64](), along^)
     var middle = samples_list[SA_SAVGOL, 1, DEVICE](first, rows * cols, 24)
-    var down: List[Int64] = [Int64(rows), Int64(cols), 3, Int64(EDGE_SYMMETRIC)]
     var second = SampleTables(middle^, taps^, List[UInt64](), down^)
     return _put_like(x, samples_list[SA_SAVGOL, 1, DEVICE](second, rows * cols, 24), x.dims)
 
@@ -209,39 +286,56 @@ def spline_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, quadratic
     """cspline1d_eval and qspline1d_eval: arrays 0 cj, 1 newx; floats 0 dx, 1 x0."""
     var c = mo_array(a, q, 0)
     var x = mo_array(a, q, 1)
+    var c_there = on_device_array(c)
+    var x_there = on_device_array(x)
     if c.rank() != 1:
         raise Error("ValueError: mojolearn.signal: cj must be 1-D, got shape " + fn_shape_text(c.dims))
     if c.count() == 0:
         raise Error("ValueError: Spline coefficients 'cj' must not be empty.")
     var n = c.count()
     var count = x.count()
+    if count == 0:
+        return _put_like(c, List[UInt64](), x.dims)
+    var args = StepArgs(0, n, n, n + count, d0=dw(f[1]), d1=dw(f[0]))
+    if c_there or x_there:
+        var run = DesignRun[DEVICE](n + 2 * count)
+        _load(run, 0, c, c_there)
+        _load(run, n, x, x_there)
+        _spline_at(run, quadratic, count, args)
+        return _landed(run, n + count, FN_F32 if c.dtype == FN_F32 else FN_F64, x.dims)
     var words = samples_of(c)
     words.extend(samples_of(x))
-    var made = List[UInt64]()
-    if count > 0:
-        var run = DesignRun[DEVICE](words^, n + 2 * count)
-        var args = StepArgs(0, n, n, n + count, d0=dw(f[1]), d1=dw(f[0]))
-        if quadratic:
-            run.run[LC_QUADRATIC_AT](count, 60 * count, args)
-        else:
-            run.run[LC_CUBIC_AT](count, 80 * count, args)
-        made = run.take(n + count, count)
-    return _put_like(c, made, x.dims)
+    var run = DesignRun[DEVICE](words^, n + 2 * count)
+    _spline_at(run, quadratic, count, args)
+    return _put_like(c, run.take(n + count, count), x.dims)
+
+
+def _spline_at[DEVICE: Bool](mut run: DesignRun[DEVICE], quadratic: Bool, count: Int, args: StepArgs) raises:
+    if quadratic:
+        run.run[LC_QUADRATIC_AT](count, 60 * count, args)
+    else:
+        run.run[LC_CUBIC_AT](count, 80 * count, args)
 
 
 def bell_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """gauss_spline: array 0 x; word 0 n."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var n = mo_word(q, 0)
     if n < 0:
         raise Error("ValueError: mojolearn.signal.gauss_spline: n must be non-negative, got " + String(n))
     var spread = Float64(n + 1) / 12.0
     var count = x.count()
     var made = List[UInt64]()
+    var args = StepArgs(0, count, d0=dw(1.0 / sqrt64(2.0 * m64(PI64, spread))), d1=dw(0.5 / spread))
+    if there and count > 0:
+        var run = DesignRun[DEVICE](2 * count)
+        run.lend(0, x.address, count, x.dtype)
+        run.run[LC_BELL](count, 60 * count, args)
+        return _landed(run, count, x.dtype, x.dims)
     if count > 0:
         var run = DesignRun[DEVICE](samples_of(x), 2 * count)
-        run.run[LC_BELL](count, 60 * count, StepArgs(0, count, d0=dw(1.0 / sqrt64(2.0 * m64(PI64, spread))),
-                                                     d1=dw(0.5 / spread)))
+        run.run[LC_BELL](count, 60 * count, args)
         made = run.take(count, count)
     return _put_like(x, made, x.dims)
 
@@ -250,6 +344,7 @@ def synchronies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """vectorstrength: arrays 0 events, 1 period (a number, or 1-D)."""
     var events = mo_array(a, q, 0)
     var period = mo_array(a, q, 1)
+    var there = on_device_array(events)
     if events.rank() > 1:
         raise Error("ValueError: events cannot have dimensions more than 1")
     if period.rank() > 1:
@@ -267,11 +362,20 @@ def synchronies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var strength = List[Float64](capacity=count)
     var phase = List[Float64](capacity=count)
     if count > 0:
-        var words = samples_of(events)
-        words.extend(samples_of(period))
-        var run = DesignRun[DEVICE](words^, n + 3 * count)
-        run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
-        var got = run.take(n + count, 2 * count)
+        var got: List[UInt64]
+        if there:
+            # lane w890: the events read where they lie; the answer, two numbers a period, is the host's
+            var run = DesignRun[DEVICE](n + 3 * count)
+            _load(run, 0, events, True)
+            _load(run, n, period, False)
+            run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
+            got = run.take(n + count, 2 * count)
+        else:
+            var words = samples_of(events)
+            words.extend(samples_of(period))
+            var run = DesignRun[DEVICE](words^, n + 3 * count)
+            run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
+            got = run.take(n + count, 2 * count)
         for k in range(count):  # small-loop(two words a period)
             strength.append(dv(got[2 * k]))
             phase.append(dv(got[2 * k + 1]))
