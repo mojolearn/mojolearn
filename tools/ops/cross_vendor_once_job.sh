@@ -24,7 +24,10 @@
 #            MI300X, metal on macOS; built when missing on a box, tools/ops/native_testsuite.sh link_prepare with
 #            NC_LINK_BUILD_LIB=1, its units side by side over the allocation's cores; on macOS never built here: the
 #            last Apple build's in MOJOLEARN_LIB_DIR) and the program (native_testsuite.sh program) into
-#            build/cross-vendor/<column>/ of the tree (outside the results); the GPU model and driver into gpu.txt
+#            build/cross-vendor/<column>/ of the tree (outside the results), with the commit it was built at beside it
+#            (roles and compare refuse a program of another); the GPU model and driver into gpu.txt.
+#            XV_URL (a box): the download base of the GitHub release of the commit's packages: the library is then the
+#            released archives' own (NATIVE-SHA256SUMS checked, the headers the commit's), and none is built
 #   roles:   XV_ROLES, a comma list of this machine's roles, each `coordinator`, `worker:<I>` or `reference:<R>`;
 #            XV_CASES (a comma list of the core's cases, multi_gpu_evidence.mojo `_case_names`: the driver names them), XV_PORT (case C
 #            takes ports XV_PORT + 2C and XV_PORT + 2C + 1: the transformer's two Coordinator sessions), XV_WORKERS (2),
@@ -53,10 +56,15 @@ cd "$TREE" || exit 2
 export PATH="/root/.pixi/bin:$PATH"
 mkdir -p "$RES/docs" "$RES/logs"
 say() { echo "[$(date -u +%H:%M:%S) cross-vendor] $*"; }
+command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
+say "job start on $(hostname): $STEP"   # (the command waits for these words: the job runs from here on)
+# NO STALE DOCUMENT, whatever stops this step early: a role that dies before writing its document must read as missing to
+# the compare, never as the passing document of an earlier attempt in the same results directory
+[ "$STEP" != roles ] || { rm -f "$RES/docs"/record.json.joined*.json; rm -rf "$RES/docs"/record.json.checkpoints-worker-*; }
 . "$TREE/tools/ops/tree_commit.sh"
+. "$TREE/tools/ops/once_packages.sh"
 here=$(tree_commit .)
-[ "${here#"$COMMIT"}" != "$here" ] || [ "${COMMIT#"$here"}" != "$COMMIT" ] \
-    || { say "the tree holds ${here:-unknown}, not $COMMIT"; exit 2; }
+[ -n "$here" ] && [ "$here" = "$COMMIT" ] || { say "the tree holds ${here:-unknown}, not $COMMIT"; exit 2; }
 # this machine's column: its GPU's identical library, or the CPU library of a rehearsal
 case "$COLUMN" in
     gpu)
@@ -76,6 +84,12 @@ case "$COLUMN" in
 esac
 BIN="$TREE/build/cross-vendor/$COLUMN"
 PROGRAM="$BIN/cross_vendor_once"
+# the program is of the commit it was built at (prepare writes the word beside it), never of an earlier prepare
+built() {
+    [ -x "$PROGRAM" ] && [ "$(cat "$PROGRAM.commit" 2> /dev/null)" = "$COMMIT" ] && return 0
+    say "no $PROGRAM of $COMMIT (it is of $(cat "$PROGRAM.commit" 2> /dev/null || echo 'no commit')): run XV_STEP=prepare for it first"
+    return 1
+}
 word() { printf '%s' "$1" | sed 's/^ *//; s/ *$//; s/[^A-Za-z0-9._-]\{1,\}/_/g'; }
 probe() {  # gpu.txt: `gpu <model word>` and `driver <driver word>` (spaces and punctuation as `_`)
     local m="" d=""
@@ -97,18 +111,38 @@ driver_of() { sed -n 's/^driver //p' "$RES/gpu.txt"; }
 probe
 case "$STEP" in
 prepare)
-    mkdir -p "$BIN"
+    mkdir -p "$BIN"; rm -f "$PROGRAM" "$PROGRAM.commit"
     # the library is built when missing on a box only: the laptop links the last Apple build's (MOJOLEARN_LIB_DIR) and
     # never starts a whole-library build (its memory does not hold one)
     build_lib=1
     [ "$(uname -s)" != Darwin ] || build_lib=0
+    if [ -n "${XV_URL:-}" ]; then
+        # THE RELEASED LIBRARY (XV_URL, the header): the core archive and the GPU's vendor archive over it
+        [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || { say "XV_URL is for the Linux x86-64 boxes"; exit 2; }
+        once_url_of_commit "$XV_URL" "$COMMIT" && once_download "$XV_URL" NATIVE-SHA256SUMS manylinux "$BIN/archives" || exit 2
+        rm -rf "$BIN/released" && mkdir -p "$BIN/released" || exit 2
+        for a in "$BIN"/archives/mojolearn-*.tar.gz; do
+            tar -C "$BIN/released" --strip-components=1 -xzf "$a" || { say "$(basename "$a") did not unpack"; exit 2; }
+        done
+        once_headers "$BIN/released" "$TREE" || exit 2
+        rm -rf "$BIN/archives"
+        # (the Mojo runtime a program needs stays its compiler's, .pixi, as tools/ops/install_checks.sh unit_mojo links it)
+        export MOJOLEARN_LIB_DIR="$BIN/released/lib"
+        build_lib=0
+    elif [ "$(uname -s)" != Darwin ]; then
+        # a directory of this commit's own: a library is built where none is, so one directory for every commit would
+        # link an earlier commit's library
+        export MOJOLEARN_LIB_DIR=${MOJOLEARN_LIB_DIR:-$BIN/lib-$(printf '%s' "$COMMIT" | cut -c1-12)}
+        mkdir -p "$MOJOLEARN_LIB_DIR"
+    fi
     NC_LINK_BUILD_LIB=$build_lib bash tools/ops/native_testsuite.sh program "$COLUMN" tests/native/cross_vendor_once.mojo "$PROGRAM" \
         > "$RES/logs/prepare.log" 2>&1
     rc=$?
+    [ $rc != 0 ] || printf '%s\n' "$COMMIT" > "$PROGRAM.commit"
     say "prepare ($COLUMN): rc $rc ($(tail -n 1 "$RES/logs/prepare.log")); $(tr '\n' ' ' < "$RES/gpu.txt")"
     exit $rc ;;
 roles)
-    [ -x "$PROGRAM" ] || { say "no $PROGRAM: run XV_STEP=prepare for $COMMIT first"; exit 2; }
+    built || exit 2
     ROLES=${XV_ROLES:?XV_ROLES (coordinator, worker:<I>, reference:<R>)}
     CASES=${XV_CASES:?XV_CASES (the core's cases, named by tools/ops/cross_vendor_once.sh)}
     PORT=${XV_PORT:?XV_PORT}
@@ -118,10 +152,6 @@ roles)
     case "$TIMEOUT" in ''|*[!0-9]*) say "XV_TIMEOUT is a number of seconds, not $TIMEOUT"; exit 2 ;; esac
     where="gpu=$(gpu_of) driver=$(driver_of)"
     fail=0
-    # NO STALE DOCUMENT: a role that dies before writing its document must read as missing to the compare, never as
-    # the passing document of an earlier attempt in the same results directory
-    rm -f "$RES/docs"/record.json.joined*.json
-    rm -rf "$RES/docs"/record.json.checkpoints-worker-*
     one() {  # <log> <mode words>: the program once, its document beside record.json
         MOJOLEARN_XV_OUT="$RES/docs/record.json" MOJOLEARN_XV_MODE="$2" "$PROGRAM" > "$RES/logs/$1.log" 2>&1
     }
@@ -181,7 +211,7 @@ roles)
     done
     exit $fail ;;
 compare)
-    [ -x "$PROGRAM" ] || { say "no $PROGRAM: run XV_STEP=prepare for $COMMIT first"; exit 2; }
+    built || exit 2
     DOCS=${XV_DOCS:?XV_DOCS (every role's documents of both machines)}
     CROSS=${XV_CROSS:-vendors}
     case "$CROSS" in vendors|rehearsal) ;; *) say "XV_CROSS is vendors or rehearsal, not $CROSS"; exit 2 ;; esac
