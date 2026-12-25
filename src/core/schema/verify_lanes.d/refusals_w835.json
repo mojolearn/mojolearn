@@ -27,7 +27,7 @@
   {"lane": "identity.fn-stats-permutation-refused.level", "old_case": "lane w829: permutation_test, q_or_prop for a difference of means", "profile": "identity",
    "note": "the same of permutation_test",
    "function": "stats.permutation_test",
-   "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "q_or_prop", "kind": "float", "number": 0.25}],
+   "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "q_or_prop", "kind": "float", "number": 0.25}, {"key": "n_resamples", "kind": "int", "integer": 9}],
    "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [3.0, 4.0]}],
    "expect_refusal": "q_or_prop is a parameter of the statistics 'quantile' and 'trimmed_mean', not of 'diff_means'"},
   {"lane": "identity.fn-signal-gausspulse-refused.level", "old_case": "lane w829: gausspulse, t='cutoff', tpr=0", "profile": "identity",

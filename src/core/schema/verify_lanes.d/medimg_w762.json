@@ -1,6 +1,7 @@
 {"source": "lane w762 (2026-12-23): medimg's surface distances over whole-number squares (medimg/plan.mojo MiSquares, image/ndi_distance.mojo ndi_envelope_line). Every answer is worked by hand, no reference run. The fault arms that must make these answers WRONG: tools/identity_lanes/coverage_sabotage.tsv rows coverage-medimg-edt-line and w762-medimg-weights.",
  "lanes": [
   {"lane": "identity.fn-medimg-hausdorff-long-line", "old_case": "lane w762: a line of 11600 elements", "profile": "identity",
+   "cost_allow": "the squares this test is about are lost in float32 only above element 11585 of one line, so the line is 11600 long: two generated masks, one pass",
    "note": "Two equal masks, every odd element of a line of 11600: every element of the masks is its own nearest, so the distance is 0. With the meeting points of the parabolas in float32 it was 2: above 11585 (2^27 squared) a square is rounded to a multiple of 16, down by 1 for 11593 and up by 7 for 11595, so the point between them came out as 11596 for 11594 and 11595 took 11593 as its nearest. Fault arm coverage-medimg-edt-line (each parabola begins one element late): 2 for 0: WRONG.",
    "function": "medimg.compute_hausdorff_distance", "values": [{"key": "include_background", "kind": "bool", "integer": 1}],
    "arrays": [{"key": "y_pred", "dtype": "U8", "shape": [1, 1, 11600], "gen": "mod", "k": 2}, {"key": "y", "dtype": "U8", "shape": [1, 1, 11600], "gen": "mod", "k": 2}],
