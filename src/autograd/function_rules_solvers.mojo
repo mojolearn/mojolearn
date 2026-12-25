@@ -332,13 +332,6 @@ def _named(doc: JsonDoc, root: Int, count: Int, mut names: List[String], mut len
     return True
 
 
-def _input_named(names: List[String], name: String) -> Int:
-    for i in range(len(names)):  # small-loop(the node's inputs)
-        if names[i] == name:
-            return i
-    return -1
-
-
 def _output_named(function: Int, name: String) raises -> Int:
     """Which visible output of `function` is called `name` (-1 none). Once per binding."""
     var devices = 0
