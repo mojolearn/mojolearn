@@ -29,7 +29,7 @@ DictVectorizer) are the option words the records hook packed.
   q0 fit -> self          q1 transform -> CSR          q2 fit_transform -> CSR       q3 inverse_transform -> lists
   q4 get_feature_names_out -> texts                    q5 restrict (DictVectorizer) -> self
   q6 partial_fit (HashingVectorizer) -> self
-A CSR answer is the blocks indptr (I64, rows + 1), indices (I32, each row ascending), data (F64) and shape (I64 [2]);
+A CSR answer is the blocks indptr (I64, rows + 1), indices (I32, each row ascending), data (word 16's type) and shape (I64 [2]);
 DictVectorizer with sparse=False answers the dense block (F64 rows x columns) instead.
 
 ATTRIBUTES: vocabulary_ (texts in column order, FAMILY+7 / +8 lengths: the mapping term -> its position), idf_ (F64,
@@ -42,7 +42,7 @@ none, the scalars); IMPORT takes them back and DONE checks them.
 BITS: counts and hashes are exact integers; TF-IDF's weights are float32 words in a fixed order
 (x_prep/tfidf_body.mojo), computed on the device on a GPU column (`tfidf_csr_device`) and on the host column by the
 same row body. SECOND BINARY: compiled into the C library only; the store is one process slot by name,
-`MojolearnTextFeaturesStoreV3`, so a second library in the process has its own handles.
+`MojolearnTextFeaturesStoreV4`, so a second library in the process has its own handles.
 
 Cost (AGENTS.md "Care"): per call one store lookup, the option words read once, the bodies (parallel over documents
 or rows); output buffers are the state's, replaced per call. Nothing per document here beyond the bodies' loops.
@@ -57,6 +57,8 @@ from core.member_abi import (
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_X_CSR, member_call_from_spans,
     member_unsupported, member_publish,
 )
+from core.member_abi import member_dtype_bytes
+from core.member_convert import member_convert  # the answer in the type `dtype` asks
 from core.member_families import MEMBER_FAMILY_TEXT_FEATURES
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_store import MemberStore
@@ -163,6 +165,7 @@ struct TfSlot(Copyable, Movable, Defaultable):
     var weights: List[Float32]
     var shape: List[Int64]
     var dense: List[Float64]
+    var typed: List[UInt8]  # the last answer's values in the type `dtype` asks, when it is not float64 (`_typed_view`)
     var dense_rows: Int
     var names: List[UInt8]
     var name_lengths: List[Int64]
@@ -190,6 +193,7 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.weights = List[Float32]()
         self.shape = List[Int64](length=2, fill=Int64(0))
         self.dense = List[Float64]()
+        self.typed = List[UInt8]()
         self.dense_rows = 0
         self.names = List[UInt8]()
         self.name_lengths = List[Int64]()
@@ -201,8 +205,8 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=TF_SCALAR_COUNT, fill=0.0)
 
 
-# V2 (lane w705): TfSlot gained `weights`; V3: `fit_norm`, `fit_sublinear`
-comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV3", 3, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
+# V2 (lane w705): TfSlot gained `weights`; V3: `fit_norm`, `fit_sublinear`; V4 (lane w845): `typed`
+comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV4", 4, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TfSlot, MutUntrackedOrigin]
 
 
@@ -459,6 +463,32 @@ def _answer_values(slot: _SlotPtr):
 
     host_parallelize(_block, items, n)
     slot[].weights = List[Float32]()
+
+
+def _answer_dtype(slot: _SlotPtr) -> Int:
+    """The type the parameter `dtype` asks of the answer's values. TF-IDF weights and normed hashing values are
+    fractions: an integer type is float64 for them, as in scikit-learn; TfidfTransformer has no `dtype` (float64)."""
+    var kind = slot[].kind
+    if kind == TF_KIND_TFIDF_TRANSFORMER:
+        return MEMBER_F64
+    var code = Int(_w(slot, TF_W_DTYPE, 2.0))
+    var fractions = kind == TF_KIND_TFIDF_VECTORIZER or (
+        kind == TF_KIND_HASHING_VECTORIZER and _w(slot, TF_W_NORM, -1.0) >= 0.0)
+    if code == 3:
+        return MEMBER_F32
+    if code == 2 or fractions:
+        return MEMBER_F64
+    return MEMBER_I32 if code == 1 else MEMBER_I64
+
+
+def _typed_view(slot: _SlotPtr, src: Int, rows: Int, cols: Int, dtype: Int) raises -> MemberMatrix:
+    """The float64 answer at `src` as a view of `dtype`: itself, or its one conversion over the host's cores into the
+    state's `typed` words (read by the export right after)."""
+    if dtype == MEMBER_F64:
+        return MemberMatrix(src, rows, cols, MEMBER_F64)
+    slot[].typed = List[UInt8](unsafe_uninit_length=rows * cols * member_dtype_bytes(dtype))
+    member_convert(src, MEMBER_F64, cols, Int(slot[].typed.unsafe_ptr()), dtype, rows, cols, False)
+    return MemberMatrix(Int(slot[].typed.unsafe_ptr()), rows, cols, dtype)
 
 
 def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
@@ -1132,13 +1162,18 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == TF_B_INDICES:
         call[].dst = MemberMatrix(Int(slot[].indices.unsafe_ptr()), 1, len(slot[].indices), MEMBER_I32)
     elif block == TF_B_DATA:
-        _answer_values(slot)
-        call[].dst = MemberMatrix(Int(slot[].data.unsafe_ptr()), 1, len(slot[].data), MEMBER_F64)
+        var asked = _answer_dtype(slot)
+        if asked == MEMBER_F32 and len(slot[].weights) > 0:
+            # a TF-IDF (or normed hashing) answer asked in float32: its own words, never widened
+            call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights), MEMBER_F32)
+        else:
+            _answer_values(slot)
+            call[].dst = _typed_view(slot, Int(slot[].data.unsafe_ptr()), 1, len(slot[].data), asked)
     elif block == TF_B_SHAPE:
         call[].dst = MemberMatrix(Int(slot[].shape.unsafe_ptr()), 1, 2, MEMBER_I64)
     elif block == TF_B_DENSE:
         var cols = Int(slot[].shape[1])
-        call[].dst = MemberMatrix(Int(slot[].dense.unsafe_ptr()), slot[].dense_rows, cols, MEMBER_F64)
+        call[].dst = _typed_view(slot, Int(slot[].dense.unsafe_ptr()), slot[].dense_rows, cols, _answer_dtype(slot))
     elif block == TF_B_NAMES:
         call[].dst = _texts_view(slot[].names)
     elif block == TF_B_NAME_LENGTHS:
