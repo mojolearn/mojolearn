@@ -16,6 +16,7 @@ def _header(p: OpsProgram) -> OpsProgram:
     q.param_shapes = p.param_shapes.copy()
     q.param_kinds = p.param_kinds.copy()
     q.out_shapes = p.out_shapes.copy()
+    q.out_ids = p.out_ids.copy()
     return q^
 
 

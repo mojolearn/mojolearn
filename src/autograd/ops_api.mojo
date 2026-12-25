@@ -5212,11 +5212,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             p.in_shapes.append(self.shapes[s])
             p.in_kinds.append(PROGRAM_IN_IDS if self.int_words[s] else PROGRAM_IN_FLOAT)
         var need = Dict[Int, Int]()
+        var any_ids = False
         for k in range(len(outputs)):  # driver-loop: over program outputs
             var s = self._slot(outputs[k])
             p.out_shapes.append(self.shapes[s])
+            p.out_ids.append(1 if self.int_words[s] else 0)  # lane w878: an output of int32 words is read as int32
+            any_ids = any_ids or self.int_words[s]
             if outputs[k] not in value_of:
                 need[outputs[k]] = 1
+        if not any_ids:
+            p.out_ids.clear()
         # back from the outputs: keep the logged operations they depend on
         var node_count = self.oplog.count()
         var keep = List[Bool](length=node_count, fill=False)

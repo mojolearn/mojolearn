@@ -627,7 +627,9 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             var outputs = _execute(s[], body, body_replay, buffers, shapes, temps) if take_body else _execute(
                 s[], other, other_replay, buffers, shapes, temps)
             for k in range(len(outputs)):  # driver-loop: over selected branch outputs
-                var a = HostArray(s[].shapes[s[]._slot(outputs[k])])
+                var slot = s[]._slot(outputs[k])
+                var a = HostArray(s[].shapes[slot])
+                a.int_words = s[].int_words[slot]  # lane w878: an output of int32 words is answered as int32
                 s[].download(outputs[k], FP(unsafe_from_address=Int(a.data.unsafe_ptr())))
                 result.outputs.append(a^)
     except err:

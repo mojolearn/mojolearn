@@ -198,6 +198,9 @@ struct OpsProgram(Copyable, Movable):
     var literals: ProgramLiterals
     var outs: List[Int]
     var out_shapes: List[ShapeN]
+    #: 1 per output whose words are int32 (an argmax, a function's integers: find_peaks), set by capture and kept by the
+    #: saved record; EMPTY when every output is float32 words (lane w878: such an output read back as a float's bits)
+    var out_ids: List[Int]
 
     def __init__(out self):
         self.live = True
@@ -217,6 +220,7 @@ struct OpsProgram(Copyable, Movable):
         self.literals = ProgramLiterals()
         self.outs = List[Int]()
         self.out_shapes = List[ShapeN]()
+        self.out_ids = List[Int]()
         self.a_at.append(0)
         self.i_at.append(0)
         self.f_at.append(0)
@@ -279,6 +283,21 @@ def _put_shape(mut xi: List[Int64], s: ShapeN):
         xi.append(Int64(s.d[k]))
 
 
+#: or-ed into the rank word of an OUTPUT shape whose words are int32 (`OpsProgram.out_ids`; lane w878): a record without
+#: an integer output is written as it was
+comptime _OUT_IDS_BIT = 16
+
+
+def _put_out_shape(mut xi: List[Int64], s: ShapeN, ids: Bool):
+    """An output's shape words: `_put_shape`'s, the rank word marked for an output of int32 words."""
+    if not ids:
+        _put_shape(xi, s)
+        return
+    xi.append(Int64(s.ndim + _OUT_IDS_BIT))
+    for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape words, no data
+        xi.append(Int64(s.d[k]))
+
+
 def program_words(p: OpsProgram) -> Tuple[List[Int64], List[Float32]]:
     """The program's description as checkpoint extension words:
     ints [record version, n_in, (ndim, dims...) per input, (version 2
@@ -330,7 +349,7 @@ def program_words(p: OpsProgram) -> Tuple[List[Int64], List[Float32]]:
     for k in range(len(p.outs)):  # driver-loop: over program outputs
         xi.append(Int64(p.outs[k]))
     for k in range(len(p.outs)):  # driver-loop: over program outputs
-        _put_shape(xi, p.out_shapes[k])
+        _put_out_shape(xi, p.out_shapes[k], k < len(p.out_ids) and p.out_ids[k] != 0)
     p.literals.put(xi)
     return (xi^, p.fs.copy())
 
@@ -363,6 +382,32 @@ struct _Reader(Movable):
         # lane w464a (2026-12-17): rn_shape refuses a product that wraps (the one check of a saved shape's count: a
         # training checkpoint compares it with the values its layout holds)
         return rn_shape(dims, what)
+
+    def out_shape(mut self, xi: List[Int64], what: String, mut ids: Bool) raises -> ShapeN:
+        """An OUTPUT's shape (`_put_out_shape`): whether its words are int32 into `ids`, and an extent of 0 served (an
+        output of no element: a function's empty answer, autograd/function_node.mojo)."""
+        var nd = self.take(xi, what)
+        ids = nd >= _OUT_IDS_BIT
+        if ids:
+            nd -= _OUT_IDS_BIT
+        if nd < 0 or nd > RN_MAX_RANK:
+            raise Error(what + ": a program shape has 0 to 8 dimensions")
+        var dims = List[Int](capacity=max(nd, 1))
+        var none = False
+        for _ in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape words, no data
+            var extent = self.take(xi, what)
+            if extent == 0:
+                none = True
+            elif extent < 0 or extent > (1 << 40):
+                raise Error(what + ": a program output's extent is out of range")
+            dims.append(extent)
+        if not none:
+            return rn_shape(dims, what)
+        # (no element: the extents are never multiplied into a size, each is bounded above)
+        var d = Array[Int, RN_MAX_RANK](fill=1)
+        for k in range(nd):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+            d[k] = dims[k]
+        return ShapeN(nd, d^)
 
 
 def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises -> OpsProgram:
@@ -442,7 +487,13 @@ def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises 
         if rf < -n_p or rf >= n_in + nn:
             raise Error(what + ": an output names no value of the program")
         p.outs.append(rf)
+    var any_out_ids = False
     for _ in range(no):  # driver-loop: over program outputs
-        p.out_shapes.append(r.shape(xi, what))
+        var ids = False
+        p.out_shapes.append(r.out_shape(xi, what, ids))
+        p.out_ids.append(1 if ids else 0)
+        any_out_ids = any_out_ids or ids
+    if not any_out_ids:
+        p.out_ids.clear()
     p.literals = program_literals_read(xi, r.at, xf, what)
     return p^
