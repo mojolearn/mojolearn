@@ -36,7 +36,6 @@ comptime _ADD = 2
 comptime _SUB = 3
 comptime _MUL = 4
 comptime _DIV = 5
-comptime _LOG = 10
 comptime _SQRT = 11
 comptime _SCALE = 12
 comptime _FULL = 30
@@ -163,9 +162,6 @@ struct RuleProgram(Movable):
 
     def sqrt(mut self, a: Int) -> Int:
         return self._unary(_SQRT, a)
-
-    def log(mut self, a: Int) -> Int:
-        return self._unary(_LOG, a)
 
     def abs(mut self, a: Int) -> Int:
         return self._unary(_ABS, a)

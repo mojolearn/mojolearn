@@ -195,7 +195,7 @@ def _real_part(mut p: RuleProgram, v: Int) raises -> Int:
 
 def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # the name: h (Hermitian) and i (inverse) before `fft`, r (real) beside it, 2 or n after it
-    var name = call.name
+    var name = call.name.copy()
     var several = name.endswith("n") or name.endswith("2")
     var hermitian_in = name.startswith("fft.hfft")
     var hermitian_out = name.startswith("fft.ihfft")
@@ -250,7 +250,7 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 def _cosine(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    var name = call.name
+    var name = call.name.copy()
     var several = name.endswith("n")
     var inverse = name.startswith("fft.i")
     var sine = name.find("dst") >= 0
