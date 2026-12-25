@@ -48,7 +48,7 @@
 set -u
 RES=${MOJOLEARN_RESULTS_DIR:?cross_language_once_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 COMMIT=${XL_COMMIT:?XL_COMMIT (the commit under test)}
-COLUMNS=${XL_COLUMNS:?XL_COLUMNS (this machine's columns: cpu, nvidia, amd, apple)}
+COLS=${XL_COLUMNS:?XL_COLUMNS (this machine's columns: cpu, nvidia, amd, apple)}   # (never COLUMNS: bash 5 writes the terminal's width there)
 LANGS=${XL_LANGS:-c,python,go,rust,cpp,julia,r,matlab,lean,mojo}
 TREE="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$TREE" || exit 2
@@ -56,14 +56,14 @@ cd "$TREE" || exit 2
 mkdir -p "$RES" || exit 2
 say() { echo "[$(date -u +%H:%M:%S) cross-language] $*"; }
 command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
-say "job start on $(hostname): columns $COLUMNS"   # (the command waits for these words: the job runs from here on)
+say "job start on $(hostname): columns $COLS"   # (the command waits for these words: the job runs from here on)
 . "$TREE/tools/ops/tree_commit.sh"
 . "$TREE/tools/ops/once_packages.sh"
 here=$(tree_commit .)
 [ -n "$here" ] && [ "$here" = "$COMMIT" ] || { say "the tree holds ${here:-unknown}, not $COMMIT"; exit 2; }
 SYSTEM=$(uname -s)
 amd_gpu() { grep -q '^gfx_target_version [1-9]' /sys/class/kfd/kfd/topology/nodes/*/properties 2> /dev/null; }
-for col in ${COLUMNS//,/ }; do
+for col in ${COLS//,/ }; do
     case "$col:$SYSTEM" in
         nvidia:Linux|amd:Linux|apple:Darwin) ;;
         cpu:Linux) ! amd_gpu || { say "the cpu column does not run on a machine with an AMD GPU: the packages would choose its library"; exit 2; } ;;
@@ -178,7 +178,7 @@ gpu_library() {  # the library name, or nothing
 }
 
 fail=0
-for col in ${COLUMNS//,/ }; do
+for col in ${COLS//,/ }; do
     out="$RES/$col"
     rm -rf "$out" && mkdir -p "$out" || exit 2
     toolchains "$out/toolchains.txt"
