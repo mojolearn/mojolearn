@@ -9049,7 +9049,8 @@ def _function_call_body(f, arrays, values, outs=()):
         if a is None:
             continue
         fr = from_result.get(key)
-        if fr is not None and not hasattr(a, "__array_interface__") and not _is_seq(a):
+        # (lane w844: a result that is a named tuple too, binned_statistic_dd's own, has the field by name)
+        if fr is not None and not hasattr(a, "__array_interface__") and (not _is_seq(a) or hasattr(a, fr)):
             # (lane wiring-core, parity-main G08 W1: a dict or result object given for the array is read at its field:
             # woe_binning's result given as woe_transform's binning, as origin/main read `_binning`; read_image's
             # MedicalImage given as write_mask's like, at `geometry`; layout only). A value with no such field goes on as
