@@ -28,7 +28,7 @@ from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from core.device_nan_words import device_nan_words  # lane w701b: an answer in device memory, one NaN word
 from core.nan_canon import NAN_CANON_ON
-from sequence.seq_context import sequence_ctx  # lane w880: a lent input's queue
+from core.session_context import sequence_ctx  # lane w880: a lent input's queue
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,

@@ -1085,7 +1085,7 @@ def _capabilities(classifier: Bool) -> Int:
     # the old door ran with the GIL released; the helpers read the call's own words; the
     # store has its own lock; the sequence image's registries have theirs (resident words
     # sequence/perf3_seq_resident_words.mojo, resident store perf3_seq_resident.mojo, pools
-    # exec_device.mojo / seq_tensor.mojo, context seq_context.mojo published once) and its
+    # exec_device.mojo / seq_tensor.mojo, context core/session_context.mojo published once) and its
     # contexts are used only under the device-work lock. So its C calls take no process lock.
     var common = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
     if classifier:

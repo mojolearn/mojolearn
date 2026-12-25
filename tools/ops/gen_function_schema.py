@@ -1986,7 +1986,7 @@ def check_array(gen, f, a, w, req):
         # a finite rule of the schema would be skipped without a word: the entry's own device check, or no device_read
         reads = a["device_read"]
         if (not isinstance(reads, list) or not reads or len(set(map(str, reads))) != len(reads)
-                or not set(map(str, reads)) <= set(a.get("dtypes") or []) - {"TEXT", "LABELS"}):
+                or not set(map(str, reads)) <= set(dtypes) - {"text", "labels"}):
             gen.problem(w, "device_read lists dtypes of the array's own dtypes, each once (what the entry reads in "
                            "device memory)")
         elif a.get("inplace"):

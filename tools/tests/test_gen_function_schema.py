@@ -914,6 +914,32 @@ def test_w701b_device_write_array(repo):
     assert "device_write" not in fn.manifest_function(gen, f)["arrays"][1]
 
 
+def test_w880_device_read_array(repo):
+    # an array whose entry reads device memory in the listed dtypes: emitted as their mask (`_device_views`), no adapter
+    # fact; refused for a dtype the array does not take, an array the entry writes, no dtype word, a finite rule
+    (repo / "core" / "y_entry.mojo").write_text(YENTRY.replace("YFAM_INTS = 8", "YFAM_INTS = 9"))
+    first = dict(wide()["arrays"][0], dtype_pack={"int": 8})
+    entry = dict(wide()["entry"], device="core/y_entry.mojo yfam_entry_v1")
+    taken = ["F32"]
+
+    def with_first(devices=("cpu", "gpu"), **keys):
+        return wide(devices=list(devices), entry=entry, arrays=[dict(first, **keys), wide()["arrays"][1]])
+    f = with_first(device_read=taken)
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    assert "    a0.device_read = FUNCTION_DTYPE_F32" in layout
+    assert not any("a1.device_read" in line for line in layout)
+    assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
+    for keys, words in (({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
+                        ({"device_read": ["BF16"]}, "device_read lists dtypes"),
+                        ({"device_read": taken, "inplace": True}, "device_read is for an array the entry only reads"),
+                        ({"device_read": taken, "finite_text": "x"}, "a device_read array has no finite_text"),
+                        ({"device_read": taken, "devices": ("cpu",)}, "device_read is for a function served on the gpu")):
+        _ok, found = checked(with_first(**keys))
+        assert any(words in str(x) for x in found), (keys, found)
+
+
 def test_w746a_python_tuple_alone(repo):
     # lane w746 ("alone": the Python argument is item 0 by itself, or the tuple): carried by the manifest for the Python
     # adapter alone; any other value or key is refused

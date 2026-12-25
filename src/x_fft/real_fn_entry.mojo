@@ -34,7 +34,7 @@ from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnIntPtr,
 from core.fn_words import fn_word_int
 from core.device_result import DeviceAnswer  # lane w880: the answer to an array lent on the device
 from core.device_write import on_device, DEVICE_ARRAY_BIT
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_gamma_d64 import sx_poch

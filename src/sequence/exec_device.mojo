@@ -195,8 +195,8 @@ comptime SEQ_PIPE_CH = 1 << 21
 
 
 # The ONE shared sequence context (`_SeqContext`, X_SEQUENCE_CONTEXT, `sequence_ctx`) lives in
-# sequence/seq_context.mojo (leftovers, 2026-12-07: moved unchanged so x_cnn can run on it without this module).
-from sequence.seq_context import sequence_ctx, X_SEQUENCE_CONTEXT
+# core/session_context.mojo (leftovers, 2026-12-07: moved unchanged so x_cnn can run on it without this module).
+from core.session_context import sequence_ctx, X_SEQUENCE_CONTEXT
 
 
 @always_inline

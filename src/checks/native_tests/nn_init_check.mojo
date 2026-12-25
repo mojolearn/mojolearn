@@ -55,7 +55,7 @@ from core.device_route import VENDOR_CUDA, VENDOR_HIP
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
 from core.function_call import FunctionView
 from core.member_schema_types import SchemaValue
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 from checks.native_tests.function_plan_kit import schema_plan, plan_run
 from checks.native_tests.kit import upload
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, require

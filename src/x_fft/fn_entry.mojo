@@ -71,7 +71,7 @@ from core.tensor_view import shape_text
 from core.device_write import on_device, DEVICE_ARRAY_BIT
 from core.device_result import DeviceAnswer  # lane w880: the answer to a lent input
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 from x_fft.fft_plan import FFT_OUT_ON_DEVICE, FFT_IN_ON_DEVICE, FFT_WORDS_F64, FFT_WORDS_INT
 from x_fft.native_abi import FFT_OP_RUN_WORDS
 from x_fft.fft_door_plan import (

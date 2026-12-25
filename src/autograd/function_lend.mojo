@@ -9,7 +9,7 @@ core/dlpack_in.mojo makes of a caller's device tensor (`fn_lend_record`), under 
 own admission takes it (core/function_call.mojo `_device_views`). Nothing is copied.
 
 ONE QUEUE. The session's executor and the entry that reads a lent array run on one context
-(sequence/seq_context.mojo `sequence_ctx`), so the entry's kernels are queued behind the work that writes the words and
+(core/session_context.mojo `sequence_ctx`), so the entry's kernels are queued behind the work that writes the words and
 nothing waits between them, and a Metal kernel reads a buffer of its own context. `fn_lends` is False for an executor on
 another context, which then downloads.
 
