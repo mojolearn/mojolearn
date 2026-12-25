@@ -3275,7 +3275,7 @@ def signature_text(f):
         shards = arrays.get(name, {}).get("python_shards")
         if arrays.get(name, {}).get("part_of") or name == kwds.get("param"):
             placed.discard(name)
-        elif params.get(name, {}).get("dst_of"):
+        elif params.get(name, {}).get("dst_of") or arrays.get(name, {}).get("inplace"):
             out.append(">" + name)
         elif name == star:
             out.append("@*" + name)

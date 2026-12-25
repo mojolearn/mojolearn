@@ -780,8 +780,9 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         _put(v, j, other, SIG_VALUE, b)
     elif one.how == TAKE_DST:
         if _kind(v, j) != SCHEMA_VALUE_NONE:
-            raise Error("TypeError: " + who + ": " + one.name + " names an array to write in place; in a session the "
-                + "function answers a new tensor: leave " + one.name + " out")
+            # (a tensor's words lent to be written would change every operation that reads them)
+            raise Error("TypeError: " + who + ": " + one.name + " names an array to write in place, which a tensor of a "
+                + "session is not: leave it out, or call the function on the array itself")
     elif one.how == TAKE_ITEMS or one.how == TAKE_ITEMS_ALONE or one.how == TAKE_ITEMS_EACH:
         _put_items(v, j, one, b)
     elif one.how == TAKE_SHARDS:
