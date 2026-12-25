@@ -15,7 +15,6 @@ from core.fn_entry_kit import (
     fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL
-from core.neural_context import ctx_lend, ctx_lend_back  # lane w890: a call lent an array on the device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.extra_design import (
@@ -265,18 +264,12 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
 
 
 def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """`_run` of a call that was lent an array on the device (lane w890), on the session's queue. A GPU column's."""
-    var fields = FnResult(List[String](), List[Int]())
+    """`_run` of a call that was lent an array on the device (lane w890). A GPU column's: the family's context is the
+    session's queue (core/session_queue.mojo), so nothing is lent for the call (lane w898)."""
     comptime if DEVICE:
-        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
-        try:
-            fields = _run[DEVICE](operation, a, q, f)
-        finally:
-            if ours:
-                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+        return _run[DEVICE](operation, a, q, f)
     else:
         raise Error("RuntimeError: mojolearn.signal extra entry: a device array in the CPU library")
-    return fields^
 
 
 def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,

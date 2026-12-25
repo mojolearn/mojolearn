@@ -20,7 +20,7 @@ state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
 from checks.numerics import ftz, identical_div
-from core.device_fields import device_answer_end, device_view  # lane w890: a signal and an answer on the device
+from core.device_lent import device_answer_end, device_view  # lane w890: a signal and an answer on the device
 from core.fn_entry_kit import FN_F32
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr

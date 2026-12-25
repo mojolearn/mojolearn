@@ -23,12 +23,11 @@ every bit on its own, the same integers on every column.
 ON THE HOST, on every column: the admission, and a design's own numbers (a sequence's step). CARE: once
 per call. No state."""
 from core.d64_words import dv, dw
-from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
+from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
-from core.neural_context import ctx_lend, ctx_lend_back
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.design import window_check
@@ -165,7 +164,7 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var cols = x.dims[1]
     var single = x.dtype == FN_F32
     var out = mo_one(String("out"), FN_F32 if single else FN_F64)
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     var dst = stay.alloc(out, 0, x.dims)
     if rows * cols == 0:
         return out^
@@ -306,7 +305,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     words.append(Int64(total))
     var single = x.dtype == FN_F32
     var out = mo_one(String("out"), FN_F32 if single else FN_F64)
-    var stay = DeviceFields(there)
+    var stay = LentAnswers(there)
     var dst = stay.alloc(out, 0, x.dims)
     if total == 0:
         return out^
@@ -525,24 +524,13 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
 
 
 def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """`_run` of a call that was lent an array on the device (lane w890): its work, the FFT family's passes included, on the
-    session's queue. A GPU column's."""
-    var fields = FnResult(List[String](), List[Int]())
+    """`_run` of a call that was lent an array on the device (lane w890). A GPU column's: this family's context and the
+    FFT family's, whose passes it runs, are the session's queue (core/session_queue.mojo), so nothing is lent for the call
+    (lane w898)."""
     comptime if DEVICE:
-        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
-        try:
-            var theirs = ctx_lend[_FFT_DEVCTX_SLOT]()
-            try:
-                fields = _run[DEVICE](operation, a, q, f)
-            finally:
-                if theirs:
-                    ctx_lend_back[_FFT_DEVCTX_SLOT]()
-        finally:
-            if ours:
-                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+        return _run[DEVICE](operation, a, q, f)
     else:
         raise Error("RuntimeError: mojolearn.signal more entry: a device array in the CPU library")
-    return fields^
 
 
 def signal_more_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,

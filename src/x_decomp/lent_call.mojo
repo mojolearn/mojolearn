@@ -6,20 +6,25 @@ part (d) T2): what the linalg entry (gemm/linalg_fn_entry.mojo) and the decompos
 for a call one of whose arrays has the schema's "device_read" and lies on the device.
 
   lent_inputs   which of the call's first two arrays lie there: DEVICE_ARRAY_BIT of their dtype words
-  LentCall      the family's context lent to the session (XD_DEV_LEND) for the call, and the RESULT's fields made in device
-                memory (core/device_fields.mojo). `finite` tests an array where it lies, `make` a float32 field, `give` the
-                fields into the RESULT's list and the context back; a call that raises gives both back on its way out
+  LentCall      the family's table and the RESULT's fields made in device memory (core/device_lent.mojo `LentAnswers`, the
+                one owner every family has). `finite` tests an array where it lies, `make` a float32 field, `give` the
+                fields into the RESULT's list; a call that raises gives the words back on its way out
+
+NO LEND OF A CONTEXT (lane w898, 2026-12-25: the integration). The family's context IS the session's queue
+(core/session_queue.mojo XDECOMP_CTX_SLOT), so the kit's operations read a lent matrix where it lies with nothing done
+for the call. Deleted: the table's operation XD_DEV_LEND and its two calls a lent call (each a wait of a queue and an
+exchange of the pool's idle buffers), and this record's `lent` word.
 
 CARE: a call given host arrays pays the two bit tests of `lent_inputs` and one test of their answer, and no table call. The
 CPU library has no lent array: its answer is a constant. No state."""
-from core.device_fields import DeviceFields
+from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.member_abi import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_shaped
-from x_decomp.descriptor_schema import XD_DEV_LEND, XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE
+from x_decomp.descriptor_schema import XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE
 
 
 @always_inline
@@ -35,17 +40,12 @@ struct LentCall(Movable):
     var table: EntryRef
     #: `lent_inputs`; 0: a call given host arrays, for which this value does nothing
     var there: Int
-    var lent: Bool
-    var made: DeviceFields
+    var made: LentAnswers
 
     def __init__(out self, table: EntryRef, there: Int) raises:
         self.table = table
         self.there = there
-        self.lent = False
-        self.made = DeviceFields(there != 0)
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if there != 0:
-                self.lent = entry_ref_call(table, XD_DEV_LEND, List[Int](), [1], List[Float64]()) != 0
+        self.made = LentAnswers(there != 0)
 
     @always_inline
     def lies(self, which: Int) -> Bool:
@@ -76,20 +76,6 @@ struct LentCall(Movable):
         _ = entry_ref_call(self.table, XD_DEV_LENT_FILL, List[Int](), [address, count], [Float64(value)])
 
     def give(mut self, mut fields: List[ResultArray]) raises:
-        """The end of the call: the made fields moved into `fields`, each at its place, and the context back."""
+        """The end of the call: the made fields moved into `fields`, each at its place."""
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             self.made.give_into(fields)
-            self._back()
-
-    def _back(mut self) raises:
-        if self.lent:
-            self.lent = False
-            _ = entry_ref_call(self.table, XD_DEV_LEND, List[Int](), [0], List[Float64]())
-
-    def __deinit__(deinit self):
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            if self.lent:
-                try:
-                    _ = entry_ref_call(self.table, XD_DEV_LEND, List[Int](), [0], List[Float64]())
-                except:
-                    pass
