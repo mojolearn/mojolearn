@@ -619,12 +619,6 @@ def leaf_newton_device(
 # --------------------------------------------------------------- Platt --
 
 
-@always_inline
-def _log1pexp(x: UInt64) -> UInt64:
-    """`ops._log1pexp` over binary64 words: the one softplus (core/special_d64.mojo `sd_softplus_core`)."""
-    return sd_softplus_core(x)
-
-
 def platt_count_kernel(y: MutPointer[Int32, MutAnyOrigin], n: Int64, m: Int64, p: MutPointer[Int32, MutAnyOrigin]):
     """One thread per chunk: the chunk's positive labels, added into the one
     word `p[0]` (zeroed by the caller) by an integer atomic, exact in any
@@ -679,7 +673,7 @@ def platt_sums_kernel(
             var t = hi if y.unsafe_load(i) > 0 else lo
             var z = sf64_add(sf64_mul(fi, a), b)
             run = sf64_add(
-                sf64_add(run, sf64_mul(t, _log1pexp(z))), sf64_mul(sf64_sub(SF64_ONE, t), _log1pexp(sf64_neg(z))))
+                sf64_add(run, sf64_mul(t, sd_softplus_core(z))), sf64_mul(sf64_sub(SF64_ONE, t), sd_softplus_core(sf64_neg(z))))
             var pp: UInt64
             var q: UInt64
             if _ge64(z, SF64_ZERO):

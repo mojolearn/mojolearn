@@ -6,15 +6,14 @@ door unpacks from the constructor values (bindings/nlme_native_door.mojo
 `_settings`) and what the native check builds directly
 (nlme/checks/nlme_check.mojo). `nlme_request` validates the values and lays
 out the spec words and the starting phi (nlme/layout.mojo). Typed Mojo only."""
-from std.math import sqrt
-from checks.numerics import identical_log64, identical_mul64
+from checks.numerics import identical_log64
 from nlme.layout import (
     MKMAX, MP, MQ, MC, SPEC_WORDS, FSPEC_WORDS, SP_MODEL, SP_METHOD, SP_ERROR, SP_K, SP_Q, SP_C, SP_OMFULL, SP_NSIG,
     SP_P, SP_MAXINNER, SP_ZF, SP_NOM, SP_ETA_OF, SP_ETA_KIND, SP_COV_PARAM, SP_COV_COL, SP_COV_KIND,
     FS_COV_REF, FS_INNER_TOL, COV_POWER, COVMAT_SANDWICH, COVMAT_S, METHOD_FO, METHOD_SAEM, model_params,
     omega_params, sigma_params, MKX, SP_EXT, SP_ALAG_K, SP_F_K, SP_R_K, SP_D_K, ERROR_ADDITIVE, ERROR_COMBINED1,
 )
-from nlme.driver import NlmeOptions, NlmeShape
+from nlme.driver import NlmeOptions, NlmeShape, _chol64
 from nlme.fit import NlmeRequest
 from nlme.bounds import NlmeFree, FREE_IDENTITY, FREE_FIXED, FREE_LOWER, FREE_UPPER, FREE_BOTH
 
@@ -158,19 +157,8 @@ def nlme_request(st: NlmeSettings) raises -> NlmeRequest:
             for j in range(i):  # driver-loop: over OMEGA's columns
                 if a64[i * q + j] != a64[j * q + i]:
                     raise Error("ValueError: omega must be symmetric")
-        for j in range(q):  # driver-loop: over OMEGA's columns
-            var dd = a64[j * q + j]
-            for kk in range(j):  # driver-loop: over OMEGA's columns
-                dd = dd - identical_mul64(a64[j * q + kk], a64[j * q + kk])
-            if not _finite_positive(dd):
-                raise Error("ValueError: omega must be positive definite")
-            var l = sqrt(dd)
-            a64[j * q + j] = l
-            for i in range(j + 1, q):  # driver-loop: over OMEGA's rows
-                var s = a64[i * q + j]
-                for kk in range(j):  # driver-loop: over OMEGA's columns
-                    s = s - identical_mul64(a64[i * q + kk], a64[j * q + kk])
-                a64[i * q + j] = s / l
+        if not _chol64(a64, q):
+            raise Error("ValueError: omega must be positive definite")
         for a in range(q):  # driver-loop: over the etas
             om_phi.append(identical_log64(a64[a * q + a]))
         for a in range(1, q):  # driver-loop: over OMEGA's rows

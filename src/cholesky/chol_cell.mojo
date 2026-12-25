@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE SMALL FLOAT64 CHOLESKY FACTORIZATION AND ITS SOLVES, WRITTEN ONCE (lane w886, 2026-12-25; AGENTS.md "One body per
+operation"; docs/plans/SCIENTIFIC_COMPOSITION.md part (e)). Seven copies stood in Cox and AFT regression, NLME (three), the
+mixed models, CSP and GBDT's leaf system. The public `linalg.cholesky` is float32 and blocked for large matrices
+(cholesky/checks/potrf.mojo); these are the systems of a model's few parameters, in float64, one system a call.
+
+  A = L L', L lower, column j ascending:   L_jj = sqrt(a_jj less the sum of L_ju^2),  L_ij = (a_ij less the sum of L_iu L_ju) / L_jj
+  every sum ascends over u < j, one step t - l l' in ONE rounding, and the division, both the substitution cell's
+  (cholesky/trsm_cell.mojo `trsm_term_d64`, `trsm_pivot_d64`): the order of LAPACK's unblocked factor, the words GBDT's
+  copy wrote; the others rounded the product first (bits change for them, every column together).
+
+TWO FORMS OF THE STORAGE, ONE STEP. `*_d64` over double words through a pointer (core/d64_words.mojo: a kernel's or a host
+unit's workspace), `*64` over a List[Float64] a host driver owns, which so needs no address. IEEE 754 gives both the same words.
+
+A system whose pivot has a rule of its own calls `chol_rest_d64` or the cell in its own loop: the interior-point method's
+dependent rows (optimize/ipm_body.mojo), the covariances that may be semidefinite (neighbors/metric_space.mojo,
+randstreams/stream_member.mojo, x_prep/stats_vectors.mojo), the filters' normal equations a row a thread
+(signal/design_cells.mojo) and the banded matrix (decomposition/structured_cells.mojo).
+
+No launch, no allocation but `chol_inverse64`'s answer and one line, no state."""
+from std.math import sqrt
+from core.d64_words import D64, D64_ZERO, dgt, dsqrt
+from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64, trsm_term64, trsm_pivot64
+
+comptime CholWords = MutPointer[UInt64, MutAnyOrigin]
+
+
+@always_inline
+def chol_rest_d64(w: CholWords, i: Int, j: Int, count: Int, element: D64) -> D64:
+    """`element` less the sum over u < count, ascending, of w[i + u] w[j + u]: what the columns before leave of it, i and j
+    the places of two rows of the factor."""
+    var rest = element
+    for u in range(count):  # small-loop(the columns before)
+        rest = trsm_term_d64(w[i + u], w[j + u], rest)
+    return rest
+
+
+@always_inline
+def chol_factor_d64(w: CholWords, src: Int, at: Int, n: Int) -> Int:
+    """The factor of the n x n matrix at w[src] (row-major, its lower triangle read) into w[at], its upper triangle zero;
+    src may be at. 0, or the order of the first leading minor whose pivot is not above 0 (LAPACK's info)."""
+    for j in range(n):  # small-loop(the columns of one small matrix)
+        var row = at + j * n
+        var pivot = chol_rest_d64(w, row, row, j, w[src + j * n + j])
+        if not dgt(pivot, D64_ZERO):
+            return j + 1
+        var root = dsqrt(pivot)
+        w[row + j] = root
+        for i in range(j + 1, n):  # small-loop(the rows below the pivot)
+            w[at + i * n + j] = trsm_pivot_d64(chol_rest_d64(w, at + i * n, row, j, w[src + i * n + j]), root)
+        for i in range(j):  # small-loop(the upper triangle's part of the column)
+            w[at + i * n + j] = D64_ZERO
+    return 0
+
+
+@always_inline
+def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
+    """L x = b: b the n words from b[src], `src_step` apart, x those from b[dst], `dst_step` apart (the same ones: in place)."""
+    for i in range(n):  # small-loop(the unknowns)
+        var t = b[src + i * src_step]
+        for k in range(i):  # small-loop(the solved ones)
+            t = trsm_term_d64(l[at + i * n + k], b[dst + k * dst_step], t)
+        b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+
+
+@always_inline
+def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
+    """L' x = b, the last unknown first; the arguments of `chol_forward_d64`."""
+    for back in range(n):  # small-loop(the unknowns)
+        var i = n - 1 - back
+        var t = b[src + i * src_step]
+        for k in range(i + 1, n):  # small-loop(the solved ones, ascending)
+            t = trsm_term_d64(l[at + k * n + i], b[dst + k * dst_step], t)
+        b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+
+
+def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
+    """The factor of the leading n x n block of a row-major matrix of rows of `stride` numbers, in place (the lower triangle
+    read and written, the upper one left as it is). 0, or the order of the first leading minor whose pivot is not above 0."""
+    for j in range(n):  # small-loop(the columns of one small matrix)
+        var pivot = a[j * stride + j]
+        for u in range(j):  # small-loop(the columns before)
+            pivot = trsm_term64(a[j * stride + u], a[j * stride + u], pivot)
+        if not (pivot > 0.0):
+            return j + 1
+        var root = sqrt(pivot)
+        a[j * stride + j] = root
+        for i in range(j + 1, n):  # small-loop(the rows below the pivot)
+            var rest = a[i * stride + j]
+            for u in range(j):  # small-loop(the columns before)
+                rest = trsm_term64(a[i * stride + u], a[j * stride + u], rest)
+            a[i * stride + j] = trsm_pivot64(rest, root)
+    return 0
+
+
+def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
+    """(L L') x = b in place over the first n numbers of b: forward, then backward."""
+    for i in range(n):  # small-loop(the unknowns)
+        var t = b[i]
+        for k in range(i):  # small-loop(the solved ones)
+            t = trsm_term64(l[i * stride + k], b[k], t)
+        b[i] = trsm_pivot64(t, l[i * stride + i])
+    for back in range(n):  # small-loop(the unknowns, the last first)
+        var i = n - 1 - back
+        var t = b[i]
+        for k in range(i + 1, n):  # small-loop(the solved ones, ascending)
+            t = trsm_term64(l[k * stride + i], b[k], t)
+        b[i] = trsm_pivot64(t, l[i * stride + i])
+
+
+def chol_inverse64(l: List[Float64], n: Int) -> List[Float64]:
+    """(L L')^-1, n x n, one solve a column."""
+    var inverse = List[Float64](length=n * n, fill=0.0)
+    var column = List[Float64](length=n, fill=0.0)
+    for c in range(n):  # small-loop(the columns of the inverse)
+        for i in range(n):  # small-loop(one unit vector)
+            column[i] = 1.0 if i == c else 0.0
+        chol_solve64(l, n, n, column)
+        for i in range(n):  # small-loop(one column)
+            inverse[i * n + c] = column[i]
+    return inverse^

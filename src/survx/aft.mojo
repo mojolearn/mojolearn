@@ -38,7 +38,7 @@ and packed Hessian are per-row terms (`aft_row_body`) summed over the rows by su
 penalty (lifelines' `penalizer` on the mean log-likelihood, so penalizer * sum of weights here) applies to the
 standardized slopes only: ll -= c / 2 sum beta_j^2.
 NEWTON (pinned schedule; survx/aft_newton.mojo's bodies on both columns):
-  1. delta solves (-H + mu I) delta = grad by Cholesky (survival/cox.mojo `cholesky`, `chol_solve`), with mu = 0,
+  1. delta solves (-H + mu I) delta = grad by Cholesky (cholesky/chol_cell.mojo), with mu = 0,
      then mu = 1e-8 m, 1e-7 m, ... (twenty tries, m the largest |H_jj|, 1 if 0) while -H + mu I is not positive
      definite; no factor found stops the fit with a refusal.
   2. When |delta| < precision or grad . delta / 2 < precision, delta is the LAST step: it is tried at t = 1 (lifelines
@@ -79,8 +79,8 @@ from survx.aft_body import (
     aft_row_body, aft_standardize_body, aft_log_body, aft_start_first_body, aft_start_mid_body, aft_start_second_body,
     aft_start_finish_body,
 )
-from survival.cox import CoxStep, cox_step_from_sums, tri_count, tri_index, column_moments, cholesky, chol_solve
-from survival.cox import chol_inverse
+from survival.cox import CoxStep, cox_step_from_sums, tri_count, tri_index, column_moments, cholesky
+from cholesky.chol_cell import chol_inverse64
 
 comptime AFT_WEIBULL = 0
 comptime AFT_EXPONENTIAL = 1
@@ -439,7 +439,7 @@ def aft_finish(prep: AftPrepared, kind: Int, p: Int, state: List[UInt64], it: In
     var neg = _neg(step.hess, big_p)
     var vb = List[Float64]()
     try:
-        vb = chol_inverse(cholesky(neg, big_p), big_p)
+        vb = chol_inverse64(cholesky(neg, big_p), big_p)
     except:
         raise Error("ValueError: " + who + ": the Hessian at the fitted parameters is not negative definite; the "
                     + "standard errors are undefined (the covariates may be collinear): try a penalizer")
