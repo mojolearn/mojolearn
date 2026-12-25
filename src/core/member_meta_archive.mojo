@@ -236,7 +236,7 @@ from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
 from core.member_state_table import member_state_find_held  # lane w50-core: `meta_fitted_meta_clone`'s grid_from
-from core.member_state_drop import member_state_free_made
+from core.member_state_drop import member_state_free_made, member_state_unmade
 # lane w60a-live-state: the nested states a load keeps for the state it makes (`_construct`)
 from core.member_state_table import member_state_mark_owned, member_state_keep, member_state_orphaned
 # lane w776 (ONE OBJECT NAMED TWICE; A RandomStream GIVEN AS A SEED)
@@ -1147,17 +1147,10 @@ def meta_fitted_meta_clone(index: Int, keys: List[String], values: List[SchemaVa
         # them: a fitted copy of a meta-estimator that renews its search keeps that search)
         handle = _mint_kept(loaded^)
     except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        seam_meta_admit_release(made.plan)
+        member_state_unmade(made.plan, made.state)
         raise error^
     # the made-by-name construction gave its settings only: freed (its member state, then its plan store entry)
-    var done = MemberCall(made.plan.route, made.state)
-    _ = member_call(made.plan.member, MEMBER_OP_FREE, done)
-    seam_meta_admit_release(made.plan)
+    member_state_unmade(made.plan, made.state)
     return handle
 
 
@@ -3333,12 +3326,7 @@ def _streams_named(mut record: MemberSchemaRecord, saved: _Settings):
 def _free_made(made: MemberNamed):
     """Free a state made but not minted (its META plan store entry with it). Never raises. Lane w60a-live-state: with
     the nested states `_construct` kept for it (`meta_children_orphaned`; nothing for any other state)."""
-    var call = MemberCall(made.plan.route, made.state)
-    try:
-        _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
-    except:
-        pass
-    seam_meta_admit_release(made.plan)
+    member_state_unmade(made.plan, made.state)
     _free_handles(meta_children_orphaned(made.record))
 
 
