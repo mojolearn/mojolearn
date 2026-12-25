@@ -7,19 +7,15 @@ words and launches cells of interpolate/field_cells.mojo on its own column (inte
 
 THE NEAREST POINTS are those of the one neighbour-search entry (cluster/neighbor_search.mojo: a KD tree built and asked on
 this library's column), which holds float32 coordinates: two points nearer to each other than a float32 can tell are one
-to it, and ties go to the lower row. The search takes host rows, so making them is host work on every column, which a GPU
-library reports (core/host_ran.mojo); the search and everything after it run where the call was asked to.
+to it, and ties go to the lower row. The coordinates are made on the same column (interpolate/coordinate_cells.mojo).
 
 A RADIAL BASIS SYSTEM is full: LU with partial pivoting in its own N x N words (interpolate/run.mojo `solve_full`), all the
 neighbourhoods of the points asked for in one stack a round. No state."""
 from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
 from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
-from core.fn_entry_kit import FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from interpolate.admit import (
@@ -31,6 +27,7 @@ from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.triangle_entry import SLOPE_MOST, SLOPE_TOL, ip_simplex_tolerance, scattered_values
 from interpolate.words import (
+    IC_NARROW, IC_RANGE, IC_RANGE_PART, RANGE_BLOCK,
     GRID_AXES, IC_BARY, IC_BARY_ALL, IC_BARY_MORE, IC_BARY_WEIGHT, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE, IC_JOIN,
     IC_NEWTON, IC_NEWTON_ALL, IC_NEWTON_AT, IC_NEWTON_POWERS, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_TAKE, IC_WITHIN,
     IP_BLOCK, InterpArgs, LINE_CUBIC,
@@ -529,79 +526,61 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
 # ---------------------------------------------------------------- scattered points
 
 
-def _narrow(address: Int, rows: Int, d: Int, shift: List[Float64], scale: List[Float64]) -> List[Float32]:
-    """The float32 coordinates the neighbour search holds: each less its shift, over its scale. One split over the cores:
-    the search takes host rows on every column, so a GPU library reports it (`_search_notice`)."""
-    var made = List[Float32](length=max(rows * d, 1), fill=Float32(0))
-    var made_at = Int(made.unsafe_ptr())
-    var shift_at = Int(shift.unsafe_ptr())
-    var scale_at = Int(scale.unsafe_ptr())
-    var tasks = max(host_predict_task_count_work(rows, 3 * rows * d), 1)
-    var chunk = host_predict_chunk(rows, tasks)
-
-    def part(t: Int) {imm address, imm made_at, imm shift_at, imm scale_at, imm rows, imm d, imm chunk}:
-        var x = FnF64Ptr(unsafe_from_address=address)
-        var y = FnF32Ptr(unsafe_from_address=made_at)
-        var less = FnF64Ptr(unsafe_from_address=shift_at)
-        var over = FnF64Ptr(unsafe_from_address=scale_at)
-        for i in range(t * chunk, min((t + 1) * chunk, rows)):  # parallel: this task's rows
-            for k in range(d):
-                y[i * d + k] = Float32((x[i * d + k] - less[k]) / over[k])
-
-    host_parallelize(part, tasks, 3 * rows * d)
-    _ = len(shift)  # read by the tasks through their addresses
-    _ = len(scale)
-    return made^
-
-
-def _narrow_asked(asked: Asked, count: Int, d: Int, shift: List[Float64], scale: List[Float64]) -> List[Float32]:
-    """The same of the points asked for, a tuple's coordinate arrays brought together."""
-    if not asked.several():
-        return _narrow(asked.parts[0].address, count, d, shift, scale)
-    var made = List[Float32](length=max(count * d, 1), fill=Float32(0))
-    var tasks = max(host_predict_task_count_work(count, 8 * count), 1)
-    var chunk = host_predict_chunk(count, tasks)
-    var extents = asked.shape.copy()
-    var rank = len(extents)
-    for k in range(d):  # small-loop(the coordinates)
-        var x = asked.parts[k].f64()
-        var steps = asked.steps[k].copy()
-        var less = shift[k]
-        var over = scale[k]
-
-        def part(t: Int) {mut made, imm x, imm steps, imm extents, imm rank, imm less, imm over, imm d, imm k, imm count,
-                          imm chunk}:
-            for i in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's points
-                var left = i
-                var at = 0
-                for back in range(rank):  # the axes, the last first
-                    var e = rank - 1 - back
-                    at += (left % extents[e]) * steps[e]
-                    left //= extents[e]
-                made[i * d + k] = Float32((x[at] - less) / over)
-
-        host_parallelize(part, tasks, 8 * count)
-    return made^
+def _narrowed[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, rescale: Bool,
+                            mut rows: List[Float32], mut wanted: List[Float32]) raises:
+    """The float32 coordinates the neighbour search holds, of the points and of those asked for: each less the points' least
+    one, over its scale (interpolate/coordinate_cells.mojo), a tuple's coordinate arrays brought together."""
+    var blocks = (n + RANGE_BLOCK - 1) // RANGE_BLOCK
+    var asked_words = 0
+    var places = List[Int32]()
+    var form = 0
+    if asked.several():
+        form = len(asked.shape) + 1
+        for e in range(len(asked.shape)):  # small-loop(the axes: at most 8)
+            places.append(Int32(asked.shape[e]))
+        for k in range(d):  # small-loop(the coordinates)
+            places.append(Int32(asked_words))
+            for e in range(len(asked.shape)):  # small-loop(the axes: at most 8)
+                places.append(Int32(asked.steps[k][e]))
+            asked_words += asked.parts[k].count()
+    else:
+        asked_words = count * d
+    if asked_words > 2147483647:
+        raise Error("ValueError: mojolearn.interpolate: too many points are asked for in one call")
+    var asked_at = n * d
+    var least_at = asked_at + asked_words
+    var scale_at = least_at + d
+    var pairs_at = scale_at + d
+    var rows_at = pairs_at + 2 * blocks * d
+    var wanted_at = rows_at + (n * d + 1) // 2
+    var wanted_words = (count * d + 1) // 2
+    var run = InterpRun[DEVICE](wanted_at + wanted_words)
+    run.load(0, points.address, n * d)
+    var at = asked_at
+    for k in range(len(asked.parts)):  # small-loop(the coordinates' arrays, or the one)
+        run.load(at, asked.parts[k].address, asked.parts[k].count())
+        at += asked.parts[k].count()
+    run.lay_places(places^)
+    run.run[IC_RANGE_PART](blocks * d, 2 * RANGE_BLOCK, InterpArgs(0, n, d, pairs_at, blocks))
+    run.run[IC_RANGE](d, 2 * blocks, InterpArgs(least_at, scale_at, 0, pairs_at, blocks, 1 if rescale else 0))
+    run.run[IC_NARROW]((n * d + 1) // 2, 6, InterpArgs(0, n * d, d, least_at, scale_at, rows_at, 0))
+    run.run[IC_NARROW](wanted_words, 16, InterpArgs(asked_at, count * d, d, least_at, scale_at, wanted_at, form))
+    rows = List[Float32](length=2 * ((n * d + 1) // 2), fill=Float32(0))
+    wanted = List[Float32](length=2 * wanted_words, fill=Float32(0))
+    run.take(rows_at, (n * d + 1) // 2, Int(rows.unsafe_ptr()))
+    run.take(wanted_at, wanted_words, Int(wanted.unsafe_ptr()))
+    run.finish()
+    _ = len(rows)  # (both written through their addresses until the wait above)
+    _ = len(wanted)
 
 
-def _search_notice(mut fields: FnResult, name: String):
-    """A GPU library says which part of a neighbour search it ran on the CPU."""
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("interpolate." + name,
-            "the float32 coordinates of the neighbour search", "the search takes its rows from host memory"))
-
-
-def _nearest(points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
-             name: String, p: Float64 = 2.0) raises -> List[Int32]:
+def _nearest[DEVICE: Bool](points: InterpArray, n: Int, d: Int, asked: Asked, count: Int, k: Int, rescale: Bool,
+                           name: String, p: Float64 = 2.0) raises -> List[Int32]:
     """The k nearest of the n points to each point asked for by the p-norm, nearest first. Each coordinate is measured from the points'
     least one, in float64, so that points far from the origin keep their distances in the search's float32."""
-    var shift = List[Float64]()
-    var scale = List[Float64]()
-    ip_ranges(points.f64(), n, d, shift, scale)
-    for e in range(d):  # small-loop(the axes)
-        scale[e] = scale[e] - shift[e] if rescale and scale[e] > shift[e] else 1.0
-    var rows = _narrow(points.address, n, d, shift, scale)
-    var wanted = _narrow_asked(asked, count, d, shift, scale)
+    var rows = List[Float32]()
+    var wanted = List[Float32]()
+    _narrowed[DEVICE](points, n, d, asked, count, rescale, rows, wanted)
     if not host_all_finite_list(rows) or not host_all_finite_list(wanted):
         raise Error("ValueError: mojolearn.interpolate." + name + ": the coordinates' differences must stay below 3.4e38, "
                     + "the largest number the neighbour search holds")
@@ -684,8 +663,7 @@ def fn_griddata[DEVICE: Bool](nearest: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
     var dst = fields.alloc(0, ip_shape(asked.shape, values.dims, 1))
     if count * curves == 0:
         return fields^
-    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
-    _search_notice(fields, name)
+    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
     var near = bound == _INF  # (every point has a nearest one)
     var points_at = (n + count) * curves
     var asked_at = points_at + n * d
@@ -848,8 +826,7 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
         raise Error("ValueError: " + where + ": x must be finite")
     var found = List[Int32]()
     if local:
-        found = _nearest(y, n, d, Asked(x), count, m, False, String("rbf_interpolator"))
-        _search_notice(fields, String("rbf_interpolator"))
+        found = _nearest[DEVICE](y, n, d, Asked(x), count, m, False, String("rbf_interpolator"))
     var powers = _monomials(d, degree)
     var order = m + count_powers
     var size = order * order

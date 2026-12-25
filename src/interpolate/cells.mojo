@@ -34,6 +34,7 @@ from interpolate.triangle_cells import (
 from interpolate.aaa_cells import (
     ic_aaa_at, ic_aaa_error, ic_aaa_lay, ic_aaa_length, ic_aaa_residue, ic_aaa_root, ic_aaa_turn, ic_aaa_worst,
 )
+from interpolate.coordinate_cells import ic_narrow, ic_range, ic_range_part
 from interpolate.curve_cells import ic_ring_row, ic_ring_small, ic_site_miss
 from interpolate.norm_cells import ic_lay, ic_norm_at, ic_norm_dot, ic_norm_flag, ic_norm_log, ic_norm_row, ic_norm_sum
 from interpolate.surface_cells import (
@@ -55,7 +56,7 @@ from interpolate.words import (
     IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
     IC_NEWTON_POWERS, IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT,
     IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
-    IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
+    IC_NARROW, IC_RANGE, IC_RANGE_PART, IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
     IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
 )
 from x_decomp.cells import I32Ptr
@@ -302,6 +303,12 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_aaa_root(u, a, w)
     elif CELL == IC_AAA_RESIDUE:
         ic_aaa_residue(u, a, w)
+    elif CELL == IC_RANGE_PART:
+        ic_range_part(u, a, w)
+    elif CELL == IC_RANGE:
+        ic_range(u, a, w)
+    elif CELL == IC_NARROW:
+        ic_narrow(u, a, w, mp)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:
