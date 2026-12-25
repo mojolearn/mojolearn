@@ -231,8 +231,8 @@ def _gamma_quantile(a, p, upper):
     """(y, t) with P(a, y) = p, or Q(a, y) = p with `upper`, at a shape past BIG_SHAPE, y = a + sqrt(a) t. The root
     is taken in t, the law's standard deviations from its mean (at a = 1e10 the logarithm of the distance to the
     support's end moves by 1e-5 across the whole law), judged on the logarithm of the tail on p's side: a bracket
-    out from the normal law's quantile in steps from 1/16, then Illinois' rule, no derivative and no integral.
-    t is returned beside y: pearson3's variable is t itself, and y - a must not be formed by a difference."""
+    out from the normal law's quantile in steps from 1/16, then Illinois' rule, no derivative and no integral a
+    step. t is returned beside y: pearson3's variable is t itself, and y - a must not be formed by a difference."""
     small = 2 * p <= 1
     use_upper = upper if small else not upper
     level = log(p) if small else log1p(-p)
@@ -248,7 +248,14 @@ def _gamma_quantile(a, p, upper):
 
     t = solve_up(g, tol_digits=digits + 2, start=start if use_upper else -start, step=mpf(1) / 16,
                  atol=mpf(10) ** -(digits + 2), steps=300, strict=True)
-    return a + root_a * t, t
+    y = a + root_a * t
+    # The root was found on the expansion alone; it is held ONCE against the tail's definition, the integral of the
+    # density over that side (not an integral a step: one a quantile).
+    held = _gamma_tail(a, y, use_upper)
+    if not agree(held, p if small else 1 - p, 1e-14):
+        raise NotReached("the gamma law's quantile by Temme's expansion misses the integral of the density: %s "
+                         "against %s" % (mp.nstr(held, 20), mp.nstr(p if small else 1 - p, 20)))
+    return y, t
 
 
 def P(a, x):
@@ -1067,6 +1074,7 @@ law("kstwobign", doc="the limit of sqrt(n) D_n: F(x) = 1 - 2 sum_(k>=1) (-1)^(k-
 # ---- ksone, kstwo -----------------------------------------------------------------------------------------------------
 #: Birnbaum and Tingey's sum term by term up to this n; above it `_ks1_big`
 KS_LOOP = 20000
+_KS1_KEPT = {}
 
 
 def _ks1(x, n, deriv):
@@ -1085,6 +1093,9 @@ def _ks1_big(x, n, deriv):
     the binomial through the gamma function's logarithm, summed by agrid_core.span_sum (its error bound there). The
     working is wider by the digits of n log n (the exponent's terms are of that size)."""
     n = int(n)
+    key = (x, n, bool(deriv), mp.prec, LEVEL["split"])
+    if key in _KS1_KEPT:  # the lower tail is 1 less the upper one: the point's sum is formed once
+        return _KS1_KEPT[key]
     top = int(mp.floor(n * (1 - x)))
     with mp.workdps(mp.dps + 14 + len(str(n))):
         whole = loggamma(n + 1)
@@ -1100,7 +1111,11 @@ def _ks1_big(x, n, deriv):
             return x * exp(choose + (j - 1) * log(a) + (n - j) * log(b))
 
         first = -n * (1 - x) ** (n - 1) if deriv else (1 - x) ** n
-        return +(first + span_sum(term, 1, top, split=LEVEL["split"]))
+        value = +(first + span_sum(term, 1, top, split=LEVEL["split"]))
+    if len(_KS1_KEPT) > 32:
+        _KS1_KEPT.clear()
+    _KS1_KEPT[key] = value
+    return value
 
 
 def _ks1_tail(x, n, which):

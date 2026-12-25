@@ -146,6 +146,15 @@ def test_temme_and_the_continued_fraction():
             assert _near(temme_tail(a, mpf(x), False), lower, 1e-24), x
             assert _near(temme_tail(a, mpf(x), True), upper, 1e-24), x
         assert temme_tail(a, mpf(9000), True) is None  # beyond |eta| = 0.3: the caller integrates
+        # a whole first shape closes the function: I_x(2, b) = 1 - (1 - x)^b (1 + b x), here at b = 1e6
+        b = mpf(10) ** 6
+        for x in ("1e-150", "2e-6", "7e-4"):
+            x = mpf(x)
+            with mp.workdps(700):  # 1 less a number that is 1 to 288 digits at x = 1e-150
+                rest = mp.exp(b * mp.log1p(-x)) * (1 + b * x)
+                lower = 1 - rest
+            assert _near(beta_big(mpf(2), b, x, 1 - x), lower, 1e-24), x
+            assert _near(beta_big(b, mpf(2), 1 - x, x), rest, 1e-24), x
         for x in ("0.01", "0.05"):
             x = mpf(x)
             assert _near(beta_big(mpf("7.5"), mpf(300), x, 1 - x), mp.betainc(mpf("7.5"), 300, 0, x, regularized=True),
