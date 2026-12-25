@@ -21,7 +21,10 @@ from core.nested_regressor import (
     NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
 )
 from core.member_schema_types import SchemaValue
-from core.member_state_entry import member_state_find
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_meta_archive import _mint_kept, meta_clone
+from core.member_state_drop import member_state_free_made
+from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
 from ensemble.meta_admit_result import _seeded, meta_named_state
@@ -45,22 +48,36 @@ def _seeded_twin(handle: Int, seed: Int) raises -> Int:
     """The regressor `handle` made again with random_state = `seed`, a state of this call's own; 0 where it has no
     random_state (scikit-learn's `estimator.set_params(random_state=...)`, whose ValueError it passes over). Once per
     holder."""
-    ref record = member_state_find_held(handle)[].record
-    if not record.named():
-        return 0  # refused by the clone, in its words
+    var entry = member_state_find_held(handle)
+    if not entry[].record.named() or entry[].library != MEMBER_STATE_LIBRARY:
+        return 0  # refused, or cloned by its library with its own seed, by `meta_nested_of_handle`
+    var index = entry[].record.index
     var keys = List[String]()
     var values = List[SchemaValue]()
-    _seeded(record.index, record.keys, record.values, seed, keys, values)
+    _seeded(index, entry[].record.keys, entry[].record.values, seed, keys, values)
     var takes = False
     for k in range(len(keys)):  # small-loop(the regressor's named values)
         takes = takes or keys[k] == "random_state"
     if not takes:
         return 0
-    var train = record.fold_train.copy()  # the folds given after its construction (a cv's index lists)
-    var train_ends = record.fold_train_ends.copy()
-    var test = record.fold_test.copy()
-    var test_ends = record.fold_test_ends.copy()
-    var twin = meta_named_state(record.index, keys, values)
+    if entry[].family == MEMBER_FAMILY_ENSEMBLE:
+        # a meta-estimator's nested estimators may have been freed since it was made: its settings' own copy names live
+        # ones, which the twin clones in its turn
+        var kept = _mint_kept(meta_clone(entry[].plan, entry[].record, entry[].state))
+        try:
+            ref own = member_state_find(kept)[].record
+            _seeded(index, own.keys, own.values, seed, keys, values)
+            var twin = meta_named_state(index, keys, values)
+            member_state_free_made(kept)
+            return twin
+        except error:
+            member_state_free_made(kept)
+            raise error^
+    var train = entry[].record.fold_train.copy()  # the folds given after its construction (a cv's index lists)
+    var train_ends = entry[].record.fold_train_ends.copy()
+    var test = entry[].record.fold_test.copy()
+    var test_ends = entry[].record.fold_test_ends.copy()
+    var twin = meta_named_state(index, keys, values)
     ref made = member_state_find(twin)[].record
     made.fold_train = train^
     made.fold_train_ends = train_ends^
