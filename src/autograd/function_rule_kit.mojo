@@ -21,7 +21,8 @@ a filter or a transform here.
 
 CARE: everything here runs when a rule is bound, once per node, output and set of shapes; the loops are over axes,
 arguments and program nodes. Nothing runs per call or per element. State: none. Unsafe memory operations: none."""
-from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_shape
+from autograd.program import OpsProgram, same_shape
+from autograd.function_rules_build import rule_node, rule_input, rule_output
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
 from core.member_schema_types import (
@@ -120,28 +121,17 @@ struct RuleProgram(Movable):
     # ------------------------------------------------------------ the program's words
     def input(mut self, shape: ShapeN, ids: Bool) -> Int:
         """One more input of the program (before any operation)."""
-        self.p.n_in += 1
-        self.p.in_shapes.append(shape)
-        self.p.in_kinds.append(PROGRAM_IN_IDS if ids else PROGRAM_IN_FLOAT)
+        rule_input(self.p, shape, ids)
         self.shapes.append(shape)
         return self.p.n_in - 1
 
     def answer(mut self, v: Int):
         """Value `v` is the program's next output."""
-        self.p.outs.append(v)
-        self.p.out_shapes.append(self.shapes[v])
+        rule_output(self.p, v, self.shapes[v])
 
     def node(mut self, code: Int, args: List[Int], ints: List[Int], fs: List[Float32], shape: ShapeN) -> Int:
-        self.p.code.append(code)
-        for k in range(len(args)):  # small-loop(a node's operands)
-            self.p.args.append(args[k])
-        for k in range(len(ints)):  # small-loop(a node's integer arguments: description words)
-            self.p.ints.append(ints[k])
-        for k in range(len(fs)):  # small-loop(a node's float arguments: description words)
-            self.p.fs.append(fs[k])
-        self.p.end_node()
         self.shapes.append(shape)
-        return self.p.n_in + self.p.n_nodes() - 1
+        return rule_node(self.p, code, args, ints, fs)
 
     # ------------------------------------------------------------ elementwise
     def _unary(mut self, code: Int, a: Int) -> Int:

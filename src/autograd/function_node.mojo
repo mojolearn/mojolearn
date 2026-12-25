@@ -445,9 +445,9 @@ struct FnRecord(Copyable, Movable):
     #: the outputs held as lazy leaves no read of the record has found made yet: the tensor and its output
     var lazy: List[Tensor]
     var lazy_out: List[Int]
-    #: the node's inputs when one of them requires a gradient (else none), and whether each holds integers: what the
-    #: derivative of a further output is taken in
-    var grad_inputs: List[Tensor]
+    #: the inputs, and which hold integers, when one of them requires a gradient (else none): what the rule of a further
+    #: output reads
+    var grad_input: List[Tensor]
     var grad_ids: List[Bool]
     var name: String
     var ran_gpu: Bool
@@ -477,7 +477,7 @@ struct FnRecord(Copyable, Movable):
         self.made = Tensor(0, 0, 0)
         self.lazy = List[Tensor]()
         self.lazy_out = List[Int]()
-        self.grad_inputs = List[Tensor]()
+        self.grad_input = List[Tensor]()
         self.grad_ids = List[Bool]()
         self.name = String("")
         self.ran_gpu = False
@@ -618,7 +618,7 @@ struct FnNodes(Movable):
         self.records[k].outs.clear()
         self.records[k].lazy.clear()
         self.records[k].lazy_out.clear()
-        self.records[k].grad_inputs.clear()
+        self.records[k].grad_input.clear()
         self.records[k].grad_ids.clear()
         self.records[k].dead = True
         self.free.append(k)

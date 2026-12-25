@@ -241,11 +241,6 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
 - Refused by name because the function's words change its derivative and no rule reads them: eigh with `b`, or its vectors
   with a subset; eigvalsh by value; svd with `hermitian=True` or full bases of a matrix that is not square; vector norms
   other than the 2-norm; a filter given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
-- One task remains, for the lane that merges r1, r2 and T5 with these: `_logsumexp` and `_norm_logpdf` in
-  `function_rules.mojo` are written with that file's own `_node`, `_unary`, `_binary`, `_scale`, `_input` and `_output`;
-  once no other rule module imports those six, the two rules move onto `RuleBuild` and the six helpers go. Decided by:
-  `identity.w877.composition-gradient-*` unchanged.
-
 **T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
 `curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
 theorem with the function's own Jacobian. Also `usermodel/lower.mojo`: a UserObjective over a program that holds a

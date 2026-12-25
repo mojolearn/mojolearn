@@ -155,9 +155,9 @@ from autograd.function_node import (
     fn_text_of, FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
+from autograd.function_rules import fn_rule_find, fn_rule_programs
+from autograd.function_rules_expr import fn_rule_words
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
-from autograd.function_rules import fn_rule_find, fn_rule_of_output, fn_rule_programs
-from core.member_dtypes import MEMBER_C64, MEMBER_C128  # lane w882
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
@@ -6208,13 +6208,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.name = plan.name.copy()
         rec.plan = pi
         if self.tape.is_recording():
-            var wanted = False
             for i in range(len(x)):  # small-loop(the node's inputs)
-                wanted = wanted or self.tape.requires_grad(x[i])
-            if wanted:
-                for i in range(len(x)):  # small-loop(the node's inputs)
-                    rec.grad_inputs.append(x[i])
-                    rec.grad_ids.append(self.int_words[self._slot(hs[i])])
+                if self.tape.requires_grad(x[i]):
+                    # every input, once one requires a gradient: a further output's rule reads them (`_function_output`)
+                    for j in range(len(x)):  # small-loop(as above)
+                        rec.grad_input.append(x[j])
+                        rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+                    break
         var block = FnBlock()
         var synced = False
         # by input: where this call's one download of it lies (0 none yet; a tensor two arguments name is read once)
@@ -6380,27 +6380,26 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var made = self._slot(h)
         self.fnn.attached[made] = FnAttach(self.generation[made], ri, serial, ints[0])
         if (self.tape.is_recording() and not self.int_words[made]
-                and len(self.fnn.records[ri].grad_inputs) > 0):
+                and len(self.fnn.records[ri].grad_input) > 0):
             comptime if nested:
                 self._retire(made)
                 raise Error("ValueError: Session.function: an output of " + self.fnn.records[ri].name + " inside a "
                     + "scan cell, a checkpointed segment or a custom operation's program cannot carry a gradient")
             else:
-                # a further output is differentiated in the function's own inputs (never through its first output, which
-                # may be integers, find_peaks): by the function's rule where that rule answers for the output it is asked
-                # for (`fn_rule_of_output`), else refused by name
+                # a further output goes through the function's rule as the first does (a rule without this output is
+                # refused by name). The node's edges are the function's inputs, never its first output, which may be
+                # integers (find_peaks) and then requires no gradient
                 var pi = self.fnn.records[ri].plan
-                var edge_t = self.fnn.records[ri].grad_inputs.copy()
-                var edge_ids = self.fnn.records[ri].grad_ids.copy()
+                var edge_t = self.fnn.records[ri].grad_input.copy()
                 var edges = List[Int](capacity=len(edge_t))
-                for i in range(len(edge_t)):  # small-loop(the node's inputs)
-                    var edge_h = self._add(edge_t[i], 0, False, 0)
-                    self.int_words[self._slot(edge_h)] = edge_ids[i]
+                for j in range(len(edge_t)):  # small-loop(the function's inputs)
+                    var edge_h = self._add(edge_t[j], 0, False, 0)
+                    self.int_words[self._slot(edge_h)] = self.fnn.records[ri].grad_ids[j]
                     edges.append(edge_h)
                 var plan = FnPlan()
                 swap(plan, self.fnn.plans[pi])
                 try:
-                    var rule = fn_rule_of_output(plan.rule)
+                    var rule = plan.rule
                     h = self._function_graph(plan, edges, edge_t, h, rule, ints[0])
                 finally:
                     swap(plan, self.fnn.plans[pi])
@@ -6427,20 +6426,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 wanted = True
         if not wanted:
             return h0
-        # whether the function answered this output as complex numbers (its field says; the tensor holds pairs)
-        var complex = False
-        var made = self.fnn.record_of(slot0, self.generation[slot0])
-        if made >= 0:
-            var dtype = self.fnn.records[made].out_dtypes[self.fnn.output_of(slot0)]
-            complex = dtype == MEMBER_C64 or dtype == MEMBER_C128
-        # the signature the operation is bound with: the output, its shape and kind, each input's kind, shape and
-        # whether it requires a gradient
-        var sig = _function_signature(2 * output + (5 if complex else 4), self.shapes[slot0])
-        var needs = List[Bool](capacity=len(hs))
+        # which output this is and its dtype, as the node's record says
+        var ri = self.fnn.record_of(slot0, self.generation[slot0])
+        var which = output if output >= 0 else plan.primary
+        var out_dtype = self.fnn.records[ri].out_dtypes[which] if ri >= 0 else MEMBER_F32
+        # the signature the operation is bound with: the output, its dtype and shape, each input's kind, whether it
+        # requires a gradient, and its shape
+        var sig = _function_signature(256 * which + out_dtype, self.shapes[slot0])
         for i in range(len(hs)):  # small-loop(the node's inputs: their shapes' words)
             var s = self._slot(hs[i])
-            var kind = 1 if self.int_words[s] else (2 if self.tape.requires_grad(x[i]) else 0)
-            needs.append(kind == 2)
+            var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
             sig = _function_signature(4 * sig + kind, self.shapes[s])
         var oi = -1
         var bound = -1
@@ -6451,17 +6446,19 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if oi < 0:
             var in_shapes = List[ShapeN](capacity=len(hs))
             var in_ids = List[Bool](capacity=len(hs))
+            var needs = List[Bool](capacity=len(hs))
             for i in range(len(hs)):  # small-loop(the node's inputs)
                 var s = self._slot(hs[i])
                 in_shapes.append(self.shapes[s])
                 in_ids.append(self.int_words[s])
+                needs.append(self.tape.requires_grad(x[i]))
             var forward = OpsProgram()
             var backward = OpsProgram()
             var saved = List[Int]()
             var guard = FnGuard()
             var ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
-                                         in_shapes, in_ids, self.shapes[slot0], forward, backward, saved,
-                                         output if output >= 0 else plan.primary, complex, needs, guard)
+                                         in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0], forward,
+                                         backward, saved, guard)
             oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
             bound = len(plan.bound_sigs)
             plan.bound_sigs.append(sig)
@@ -6539,7 +6536,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 continue
             var which = names[j]
             if len(self.fnn.refusals[which].flag) == 0:
-                raise Error(fn_refusal_text(self.fnn.refusals[which].name))
+                var name = self.fnn.refusals[which].name.copy()
+                raise Error(fn_refusal_text(name) + fn_rule_words(name))
             var h = self._add(self.fnn.refusals[which].flag[0], 0, False, 0)
             var value = self.scalar(h)
             self._retire(self._slot(h))
