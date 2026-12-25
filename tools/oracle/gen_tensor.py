@@ -75,6 +75,7 @@ class Spec:
         self.refuse = None
         self.manual = None     # (outputs list, grads list) when the expectation is Mojolearn's rule
         self.out_ids = ()
+        self.rank1 = False     # the endpoint answers torch's (n,) (else a rank below 2 is padded to two axes)
 
     def inp(self, a, ids=False, grad=False):
         a = np.asarray(a, dtype=np.float64)
@@ -128,7 +129,7 @@ def emit(fix, sp):
                      zip([t for t, (_, _, g) in zip(ts, sp.ins) if g], gs)]
         outs = [o.detach().numpy().astype(np.float64) for o in outs]
     od = list(outs[0].shape)
-    while len(od) < 2:
+    while len(od) < 2 and not sp.rank1:
         od.insert(0, 1)
     for d in od:
         c.word("OD", d)
@@ -474,7 +475,8 @@ def gen_small():
     out = []
     for name, start, stop, step in [("count", 0.0, 6.0, 1.0), ("fractional", -1.0, 1.0, 0.25), ("down", 3.0, -2.0, -1.5)]:
         sp = Spec(name, "TNS_ARANGE").f(start, stop, step)
-        sp.fn = lambda start=start, stop=stop, step=step: torch.arange(start, stop, step, dtype=torch.float64).reshape(-1, 1)
+        sp.fn = lambda start=start, stop=stop, step=step: torch.arange(start, stop, step, dtype=torch.float64)
+        sp.rank1 = True  # (lane w642, N5: Session.arange is torch's 1-D tensor)
         sp.why = "one product and one sum rounded to float32: within 2e-5"
         out.append(sp)
     fixes.append(fixture("arange", out))
