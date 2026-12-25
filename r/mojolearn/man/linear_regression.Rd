@@ -10,9 +10,9 @@ linear_regression(..., fit_intercept = TRUE, copy_X = TRUE, tol = 1e-06, n_jobs 
 \arguments{
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one) (default TRUE).}
-\item{tol}{scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data (default 1e-06).}
+\item{tol}{scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data (default 1e-06).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (default NULL).}
-\item{positive}{When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken (default FALSE).}
+\item{positive}{When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}

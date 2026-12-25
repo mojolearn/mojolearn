@@ -2,7 +2,7 @@ function varargout = l1_min_c(varargin)
 %L1_MIN_C  Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
 %   [l1_min_c] = mojolearn.svm.l1_min_c(X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). Training vectors, (n_samples, n_features).
+%     X: an array (F32). Training vectors, (n_samples, n_features); a sparse matrix is made dense once.
 %     y: an array (F64). Target vector relative to X (numeric class labels), (n_samples,).
 %     loss: 'squared_hinge' (LinearSVC) or 'log' (LogisticRegression) (str, default "squared_hinge").
 %     fit_intercept: Whether the model fits an intercept (the intercept column of intercept_scaling enters the bound) (bool, default true).

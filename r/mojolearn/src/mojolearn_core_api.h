@@ -1370,8 +1370,8 @@ typedef struct mojolearn_table {
  * core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
  * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
  * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
- * above and the texts of a tokenizer's encode_batch take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
- * caller.
+ * above and the texts of a tokenizer's encode_batch take a NUL as an ordinary byte). It travels wherever
+ * MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C caller.
  * ABI 17 (lane w711): two other words numbers[i] may hold, for a language that has no offsets: the core lays the column
  * out itself, once, and admits it as any other. MOJOLEARN_TEXT_COLUMN_LENGTHS: tuples[i] the address of the n values'
  * int64 byte lengths (texts[i] their bytes back to back, as above). MOJOLEARN_TEXT_COLUMN_FIXED: tuples[i] the address of
@@ -2196,6 +2196,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 532307526052885371LL
+#define MOJOLEARN_SCHEMA_HASH 658264198742824565LL
 
 #endif /* MOJOLEARN_CORE_H */

@@ -2,7 +2,7 @@ function varargout = ridge_regression(varargin)
 %RIDGE_REGRESSION  Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
 %   [coef, n_iter, intercept] = mojolearn.linear_model.ridge_regression(X, y, alpha, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). Training data, (n_samples, n_features).
+%     X: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
 %     y: an array (F32). Target values, (n_samples,) or (n_samples, n_targets).
 %     sample_weight: an array (F32), optional. Individual weights for each sample; None: every sample 1.
 %     alpha: Regularization strength, >= 0 (one value for every target) (float, required).

@@ -163,7 +163,7 @@ def state_case_0() raises:
         var read_answer = function_call(function_id("adapters.h5ad.read_h5ad"), read_keys, read_values, List[String](), List[FunctionArray]())
         var answered = read_answer.take_state("adata", 0)
         var back = SingleCellData(wrapped=answered.member())
-        _ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3) + len(e4) + len(t4)
+        _ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3.block) + len(e4) + len(t4.block)
         remove(path)
         rmdir(dir)
         try:

@@ -2278,11 +2278,11 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Default: `true`. -/
   copyX : Arg := .unset
-  /-- scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data. Default: `1e-06`. -/
+  /-- scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data. Default: `1e-06`. -/
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken. Default: `false`. -/
+  /-- When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X. Default: `false`. -/
   positive : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

@@ -33,8 +33,8 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
             count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 the
             paths' Xy (float32 d; 0 none), 7 the paths' given Gram matrix (LMF_GRAM)
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
-  ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 6 7
-            reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
+  ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 X's
+            dtype word where X may be sparse (operations 0, 3, 4, 7: `_x_words`; 0 elsewhere), 6 7 reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
             function row's spellings, every int-or-None with its given flag
   floats    0 .. the operation's float parameters
 
@@ -50,6 +50,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MemberMatrix
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
@@ -115,6 +116,7 @@ comptime _D = 1
 comptime _ALPHAS = 2
 comptime _T = 3
 comptime _RANK = 4
+comptime _X_DTYPE = 5
 comptime _I = 8
 #: the RESULT notice category of a FutureWarning's text (core/member_notice_text.mojo: UserWarning 1 is the nearest the
 #: notice table has; the text names the deprecation)
@@ -201,6 +203,15 @@ def _companion(a: _IntP) raises -> NativeDescriptorCall:
     return _CallPtr(unsafe_from_address=a[LMF_XL])[0]
 
 
+def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32]) raises -> Int:
+    """The address of X's n x d float32 words: the caller's own, or a sparse X (its dtype word carries the sparse layout
+    bit, address 0 its descriptor) made dense once in `held` by the core's one densify, as the linear models' X is
+    (core/sparse_admit.mojo). The caller keeps `held` until its fit has returned. One bit test for a dense X."""
+    if (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0:
+        return a[0]
+    return sparse_densify(sparse_desc_read(a[0], q[_N], q[_D], name), name, held).data
+
+
 # ---------------------------------------------------------------- 0 ridge_regression
 
 
@@ -252,8 +263,10 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var n = q[_N]
     var t = max(q[_T], 1) if q[_RANK] == 2 else 1
     var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
-    form.fit(MemberMatrix(a[0], n, q[_D], MEMBER_F32), MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0,
-             MemberMatrix(), List[String](), List[SchemaValue]())
+    var dense = List[Float32]()
+    form.fit(MemberMatrix(_x_words(a, q, String("ridge_regression"), dense), n, q[_D], MEMBER_F32),
+             MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    _ = len(dense)  # read by the fit through X's address
     form.attribute(String("coef_"), String("coef"), fields)
     if q[_I + 2] != 0:
         form.attribute(String("n_iter_"), String("n_iter"), fields)
@@ -459,10 +472,13 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         ip[ECV_IP_GRAM] = 2 * n
         n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
     var res = List[Float32](length=n_out, fill=Float32(0))
-    var request = XlFitRequest(_companion(a), ALGO_ENETCV, a[0], n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
+    var dense = List[Float32]()
+    var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense)
+    var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
                                n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
     _ = len(parts)
+    _ = len(dense)  # read by the fit through x_at
     if len(gram) > 0 and (lasso or q[_I + 12] != 0):  # ints 20: enet_path's check_input
         var refusal = cd_gram_element_refusal(d, res[record + 1],
                                               gram[cd_gram_element_row(d) * d + cd_gram_element_col(d)])
@@ -726,7 +742,10 @@ def _op_l1_min_c(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     var den = 0.0
     if d > 0 and n > 0:
         var xty = List[Float32](length=cols * d, fill=Float32(0))
-        xl_coded_xty_run(_companion(a), a[0], codes_at, n, d, cols, shift, Int(xty.unsafe_ptr()))
+        var dense = List[Float32]()
+        var x_at = _x_words(a, q, String("l1_min_c"), dense)
+        xl_coded_xty_run(_companion(a), x_at, codes_at, n, d, cols, shift, Int(xty.unsafe_ptr()))
+        _ = len(dense)  # read by the run through x_at
         for u in range(cols * d):  # small-loop(the cols x d coded correlations: model structure)
             den = max(den, abs(Float64(xty[u])))
         _ = len(xty)

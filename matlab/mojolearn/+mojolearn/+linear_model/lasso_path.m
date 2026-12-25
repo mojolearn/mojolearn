@@ -2,7 +2,7 @@ function varargout = lasso_path(varargin)
 %LASSO_PATH  Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
 %   [alphas, coefs, dual_gaps, n_iters] = mojolearn.linear_model.lasso_path(X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). Training data, (n_samples, n_features).
+%     X: an array (F32). Training data, (n_samples, n_features); a sparse matrix is made dense once.
 %     y: an array (F32). Target values, (n_samples,).
 %     coef_init: an array (F32), optional. The initial coefficients of the path; None: zeros.
 %     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.

@@ -802,8 +802,8 @@ pub const MOJOLEARN_VALUE_OBJECT: i64 = 18;
 /// core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
 /// that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
 /// holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
-/// above and the texts of a tokenizer's encode_batch take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
-/// caller.
+/// above and the texts of a tokenizer's encode_batch take a NUL as an ordinary byte). It travels wherever
+/// MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C caller.
 /// ABI 17 (lane w711): two other words numbers[i] may hold, for a language that has no offsets: the core lays the column
 /// out itself, once, and admits it as any other. MOJOLEARN_TEXT_COLUMN_LENGTHS: tuples[i] the address of the n values'
 /// int64 byte lengths (texts[i] their bytes back to back, as above). MOJOLEARN_TEXT_COLUMN_FIXED: tuples[i] the address of
@@ -1497,7 +1497,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 532307526052885371;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 658264198742824565;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

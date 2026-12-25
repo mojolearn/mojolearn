@@ -8,9 +8,9 @@ classdef LinearRegression < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one) (bool, default true).
-%     tol: scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data (float, default 1e-06).
+%     tol: scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data (float, default 1e-06).
 %     n_jobs: Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device (int|None, default null).
-%     positive: When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken (bool, default false).
+%     positive: When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X (bool, default false).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).

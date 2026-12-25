@@ -20157,12 +20157,12 @@ func LinalgKhatriRaoDeviceNone() Option { return With("device", None()) }
 var fnLinearModelRidgeRegression = &function{path: "linear_model.ridge_regression"}
 
 // LinearModelRidgeRegression is linear_model.ridge_regression: Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
-// Its arrays: x (F32); y (F32); sampleWeight (F32, nil: not given).
+// Its arrays: x (F32, or a *CSR); y (F32); sampleWeight (F32, nil: not given).
 // Its options: LinearModelRidgeRegressionAlpha, LinearModelRidgeRegressionSolver, LinearModelRidgeRegressionMaxIter, LinearModelRidgeRegressionTol, LinearModelRidgeRegressionVerbose, LinearModelRidgeRegressionPositive, LinearModelRidgeRegressionRandomState, LinearModelRidgeRegressionReturnNIter, LinearModelRidgeRegressionReturnIntercept, LinearModelRidgeRegressionCheckInput, LinearModelRidgeRegressionDevice.
 // It returns the function's outputs by name: coef (data), n_iter (data), intercept (data).
 //
 // Arrays:
-//   - X: Training data, (n_samples, n_features).
+//   - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 //   - y: Target values, (n_samples,) or (n_samples, n_targets).
 //   - sample_weight: Individual weights for each sample; None: every sample 1.
 //
@@ -20284,12 +20284,12 @@ func LinearModelLarsPathDeviceNone() Option { return With("device", None()) }
 var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
 
 // LinearModelLassoPath is linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
-// Its arrays: x (F32); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
+// Its arrays: x (F32, or a *CSR); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
 // Its options: LinearModelLassoPathEps, LinearModelLassoPathNAlphas, LinearModelLassoPathAlphas, LinearModelLassoPathPrecompute, LinearModelLassoPathCopyX, LinearModelLassoPathVerbose, LinearModelLassoPathReturnNIter, LinearModelLassoPathPositive, LinearModelLassoPathTol, LinearModelLassoPathMaxIter, LinearModelLassoPathRandomState, LinearModelLassoPathSelection, LinearModelLassoPathDevice.
 // It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
 //
 // Arrays:
-//   - X: Training data, (n_samples, n_features).
+//   - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
@@ -20354,12 +20354,12 @@ func LinearModelLassoPathDeviceNone() Option { return With("device", None()) }
 var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
 
 // LinearModelEnetPath is linear_model.enet_path: Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
-// Its arrays: x (F32); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
+// Its arrays: x (F32, or a *CSR); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
 // Its options: LinearModelEnetPathL1Ratio, LinearModelEnetPathEps, LinearModelEnetPathNAlphas, LinearModelEnetPathAlphas, LinearModelEnetPathPrecompute, LinearModelEnetPathCopyX, LinearModelEnetPathVerbose, LinearModelEnetPathReturnNIter, LinearModelEnetPathPositive, LinearModelEnetPathCheckInput, LinearModelEnetPathTol, LinearModelEnetPathMaxIter, LinearModelEnetPathRandomState, LinearModelEnetPathSelection, LinearModelEnetPathDevice.
 // It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
 //
 // Arrays:
-//   - X: Training data, (n_samples, n_features).
+//   - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
@@ -140974,12 +140974,12 @@ func IntegratedBrierScoreDeviceNone() Option { return With("device", None()) }
 var fnSvmL1MinC = &function{path: "svm.l1_min_c"}
 
 // SvmL1MinC is svm.l1_min_c: Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
-// Its arrays: x (F32); y (F64).
+// Its arrays: x (F32, or a *CSR); y (F64).
 // Its options: SvmL1MinCLoss, SvmL1MinCFitIntercept, SvmL1MinCInterceptScaling, SvmL1MinCDevice.
 // It returns the function's outputs by name: l1_min_c (data).
 //
 // Arrays:
-//   - X: Training vectors, (n_samples, n_features).
+//   - X: Training vectors, (n_samples, n_features); a sparse matrix is made dense once.
 //   - y: Target vector relative to X (numeric class labels), (n_samples,).
 //
 // Outputs:

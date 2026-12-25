@@ -20083,7 +20083,7 @@ def ridge_regression(X, y, alpha, *, sample_weight=None, solver=_FD_F_linear_mod
     Parameters
     ----------
     X : array (F32)
-        Training data, (n_samples, n_features).
+        Training data, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F32)
         Target values, (n_samples,) or (n_samples, n_targets).
     sample_weight : array (F32), optional
@@ -20261,7 +20261,7 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     Parameters
     ----------
     X : array (F32)
-        Training data, (n_samples, n_features).
+        Training data, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F32)
         Target values, (n_samples,).
     coef_init : array (F32), optional
@@ -20330,7 +20330,7 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     Parameters
     ----------
     X : array (F32)
-        Training data, (n_samples, n_features).
+        Training data, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F32)
         Target values, (n_samples,).
     coef_init : array (F32), optional
@@ -160854,7 +160854,7 @@ def l1_min_c(X, y, *, loss=_FD_F_svm_l1_min_c[0], fit_intercept=_FD_F_svm_l1_min
     Parameters
     ----------
     X : array (F32)
-        Training vectors, (n_samples, n_features).
+        Training vectors, (n_samples, n_features); a sparse matrix is made dense once.
     y : array (F64)
         Target vector relative to X (numeric class labels), (n_samples,).
     loss : str, default='squared_hinge'

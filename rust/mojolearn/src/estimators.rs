@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 532307526052885371;
+pub const SCHEMA_HASH: i64 = 658264198742824565;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -8569,9 +8569,9 @@ impl LinearRegressionBuilder {
     crate::runtime::setters! {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
-        #[doc = " scikit-learn reads it only in its sparse lsqr solve; X here is dense, so it has no effect, as in scikit-learn on dense data. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " scikit-learn reads it only in its sparse lsqr solve; a sparse X is made dense here and solved directly, so it has no effect, as in scikit-learn on dense data. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
+        #[doc = " When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
@@ -36683,7 +36683,7 @@ crate::runtime::estimator_type! {
 impl MultiStepLRBuilder {
     crate::runtime::setters! {
         #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
-        #[doc = " 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
+        #[doc = " Any number of epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. A fractional or negative milestone equals no epoch, so it never fires. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
         #[doc = " The decay factor. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
         #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }

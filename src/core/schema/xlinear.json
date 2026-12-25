@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/_linear_glm.py (PoissonRegressor :114, GammaRegressor :178, TweedieRegressor :247), _linear_huber.py (HuberRegressor), _linear_bayes.py (BayesianRidge, ARDRegression), _linear_lars.py (Lars, LassoLars), _linear_quantile.py (QuantileRegressor), _linear_ridge.py (RidgeClassifier :77, RidgeCV :182), _linear_cv.py (LassoCV, ElasticNetCV), _linear_logistic_cv.py (LogisticRegressionCV :109), _linear_isotonic.py (IsotonicRegression :81): stored verbatim, checked at fit. The doors (bindings/member_xlinear_boundary_door.mojo): the route first (numeric_mode, bindings/x_linear_route_unpack.mojo:86), then per class :123 `_xl_glm_refuse` + bindings/x_linear_regressors_unpack.mojo:25 `_xl_tweedie_link` (after y) + :136 `_xl_glm_param_words` (after the weights); :153 `_xl_huber_refuse` / :163 words; bindings/x_linear_common_unpack.mojo:434 `_xl_bayes_refuse` / :183, :201 words; :210 `_xl_lars_refuse` / :220 words; :238 `_xl_quantile_refuse` / :249 words; :264 `_xl_ridge_classifier_words` (before X; class_weight after the weights, bindings/x_linear_common_unpack.mojo `xl_class_weights_unpack`); bindings/x_linear_cv_unpack.mojo:198 `xl_ridge_cv_refuse` and bindings/x_linear_native_door.mojo:536 `xl_fit_ridge_cv` (the cv after X and y); :417 `_xl_enetcv_ratios`, :2092 `xl_enetcv_public_fit` (the cv after X and y, :439 the alpha grid, the weights, :463 words); :511 `_xl_logistic_cv_refuse`, :3237 `xl_logistic_cv_public_fit` (labels, the Cs grid bindings/x_linear_cv_unpack.mojo:268, the cv, the weights, class_weight, words); :572 `_xl_isotonic_check`, :595 words. A device is checked by the constructor (bindings/linear_constructor_native_pack.mojo:148). NEW words x_linear/xlinear_member.mojo (per-kind counts :250-277); raw words past them are finished by x_linear/xlinear_schema.mojo `xlinear_schema_finish`.",
   "estimators": [
     {
-      "name": "PoissonRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 0, "role": "regressor",
+      "name": "PoissonRegressor", "sklearn_tags": {"input_tags.sparse": true, "target_tags.positive_only": true}, "sparse": {"rule": "densify"},"kind": 0, "role": "regressor",
       "doc": "Generalized linear model with a Poisson distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,
@@ -34,7 +34,7 @@
       ]
     },
     {
-      "name": "GammaRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 1, "role": "regressor",
+      "name": "GammaRegressor", "sklearn_tags": {"input_tags.sparse": true, "target_tags.positive_only": true}, "sparse": {"rule": "densify"},"kind": 1, "role": "regressor",
       "fixture": "positive_y",
       "doc": "Generalized linear model with a Gamma distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
@@ -64,7 +64,7 @@
       ]
     },
     {
-      "name": "TweedieRegressor", "kind": 2, "role": "regressor",
+      "name": "TweedieRegressor", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 2, "role": "regressor",
       "sklearn_tags_when": [{"param": "power", "op": ">", "value": 0, "tags": {"target_tags.positive_only": true}}],
       "doc": "Generalized linear model with a Tweedie distribution.",
       "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
@@ -97,7 +97,7 @@
       ]
     },
     {
-      "name": "HuberRegressor", "kind": 3, "role": "regressor",
+      "name": "HuberRegressor", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 3, "role": "regressor",
       "doc": "Linear regression that is robust to outliers (the Huber loss).",
       "signature": ["*", "epsilon", "max_iter", "alpha", "warm_start", "fit_intercept", "tol", "numeric_mode", "device"],
       "words": 6,
@@ -151,9 +151,9 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "python_flags": {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["y_mean", "y_std"]}]}, "python_positional": ["return_std"], "params": [{"name": "return_std", "type": "ignored", "default": false, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "lane lack-b2: the adapters give Python's predict(X, return_std=True) as the method predict_std (python_flags, lane wire-gen: lack-a's one form), returning (mean, std); the C library refuses return_std=True on predict in words naming predict_std", "doc": "Also return the standard deviation of the posterior predictive distribution."}]},
-        {"name": "predict_std", "doc": "The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).", "op": "PREDICT_STD", "inputs": ["X:F32[n,d]"], "note": "lane lack-b2: Python's predict(X, return_std=True) is (y_mean, y_std); here y_std is output 0 (the call's dst) and y_mean output 1 (the second dst), as x_linear/xlinear_member.mojo `_predict_std` writes them (the mean into call.y), one call (predict's python_flags return them in Python's order)", "outputs": [{"name": "y_std", "dtype": "F32", "shape": "[n]", "doc": "Predictive standard deviation."}, {"name": "y_mean", "dtype": "F32", "shape": "[n]", "doc": "Predicted values (the predictive mean)."}]},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}, "python_flags": {"flags": [{"name": "return_std", "method": "predict_std", "returns": ["y_mean", "y_std"]}]}, "python_positional": ["return_std"], "params": [{"name": "return_std", "type": "ignored", "default": false, "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: predict(X, return_std=True) is the method predict_std (the standard deviation, then the mean)", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "note": "lane lack-b2: the adapters give Python's predict(X, return_std=True) as the method predict_std (python_flags, lane wire-gen: lack-a's one form), returning (mean, std); the C library refuses return_std=True on predict in words naming predict_std", "doc": "Also return the standard deviation of the posterior predictive distribution."}]},
+        {"name": "predict_std", "doc": "The predictive mean and standard deviation for each row of X under the fitted posterior: the standard deviation includes the noise precision alpha_ and the weights' posterior covariance. Returns (y_std, y_mean), float32 of shape (n,) each; `predict(X, return_std=True)` returns them as (y_mean, y_std).", "op": "PREDICT_STD", "inputs": ["X:F32[n,d]"], "note": "lane lack-b2: Python's predict(X, return_std=True) is (y_mean, y_std); here y_std is output 0 (the call's dst) and y_mean output 1 (the second dst), as x_linear/xlinear_member.mojo `_predict_std` writes them (the mean into call.y), one call (predict's python_flags return them in Python's order)", "outputs": [{"name": "y_std", "dtype": "F32", "shape": "[n]", "doc": "Predictive standard deviation."}, {"name": "y_mean", "dtype": "F32", "shape": "[n]", "doc": "Predicted values (the predictive mean)."}], "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
@@ -193,8 +193,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients (the posterior mean)."},
@@ -233,8 +233,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y", "Xy"],
          "arrays": [{"name": "Xy", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": true, "doc": "X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."}],
          "note": "lane w850: read (was type ignored), whatever precompute is, as scikit-learn's lars_path reads it (x_linear/fit_array.mojo; the LARS request's LARS_GIVEN_XTY)"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -274,8 +274,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y", "Xy"],
          "arrays": [{"name": "Xy", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": true, "doc": "X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."}],
          "note": "lane w850: read (was type ignored), whatever precompute is, as scikit-learn's lars_path reads it (x_linear/fit_array.mojo; the LARS request's LARS_GIVEN_XTY)"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
@@ -289,7 +289,7 @@
       ]
     },
     {
-      "name": "QuantileRegressor", "kind": 8, "role": "regressor",
+      "name": "QuantileRegressor", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 8, "role": "regressor",
       "doc": "Linear regression that predicts a conditional quantile: scikit-learn's QuantileRegressor. The default solver is ADMM, an iterative method that serves any size; scikit-learn's solver names solve the fit's linear program and give the exact vertex solution for problems that fit in memory.",
       "signature": ["*", "quantile", "alpha", "fit_intercept", "solver", "solver_options", "max_iter", "tol", "numeric_mode", "device"],
       "words": 11,
@@ -319,7 +319,7 @@
       ]
     },
     {
-      "name": "RidgeClassifier", "kind": 9, "role": "classifier",
+      "name": "RidgeClassifier", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 9, "role": "classifier",
       "doc": "Classifier using ridge regression.",
       "signature": ["alpha", "*", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device"],
       "words": 4,
@@ -354,7 +354,7 @@
       ]
     },
     {
-      "name": "RidgeCV", "kind": 10, "role": "regressor",
+      "name": "RidgeCV", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 10, "role": "regressor",
       "doc": "Ridge regression with the penalty chosen by cross-validation.",
       "signature": ["alphas", "*", "fit_intercept", "scoring", "cv", "gcv_mode", "store_cv_results", "alpha_per_target", "numeric_mode", "device"],
       "words": 5,
@@ -385,7 +385,7 @@
       ]
     },
     {
-      "name": "LassoCV", "kind": 11, "role": "regressor",
+      "name": "LassoCV", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 11, "role": "regressor",
       "conformance_construct": {"alphas": 8, "cv": 3},
       "doc": "Lasso with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "eps", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
@@ -427,7 +427,7 @@
       ]
     },
     {
-      "name": "ElasticNetCV", "kind": 12, "role": "regressor",
+      "name": "ElasticNetCV", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 12, "role": "regressor",
       "conformance_construct": {"alphas": 8, "cv": 3},
       "doc": "Elastic net with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "l1_ratio", "eps", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
@@ -471,7 +471,7 @@
       ]
     },
     {
-      "name": "LogisticRegressionCV", "kind": 13, "role": "classifier",
+      "name": "LogisticRegressionCV", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 13, "role": "classifier",
       "conformance_verify": {"construct": {"Cs": 4, "cv": 3}, "fixture": "class_y", "call": {"method": "predict_log_proba", "input": "x"}, "note": "lane w520-s1: the estimator's lane digests predict_log_proba (the member's PREDICT_PROBA query 1) after its default fit (penalty, l1_ratios, scoring at scikit-learn 1.9's defaults)"},
       "conformance_construct": {"Cs": 4, "cv": 3},
       "doc": "Logistic regression with the regularization chosen by cross-validation.",
@@ -578,8 +578,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
@@ -619,8 +619,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the refit at alpha_."},
@@ -659,8 +659,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y", "copy_X"], "params": [{"name": "copy_X", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool|None", "doc": "Accepted for scikit-learn compatibility; X is never modified."}]},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"}},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64", "sparse": {"rule": "densify"}}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The coefficients of the step of the least criterion."},
@@ -674,7 +674,7 @@
       ]
     },
     {
-      "name": "RidgeClassifierCV", "kind": 18, "role": "classifier",
+      "name": "RidgeClassifierCV", "sklearn_tags": {"input_tags.sparse": true}, "sparse": {"rule": "densify"},"kind": 18, "role": "classifier",
       "doc": "Ridge classifier with built-in cross-validation.",
       "note": "lane w550-a3 (scikit-learn 1.9.1 sklearn/linear_model/_ridge.py RidgeClassifierCV :2848): cv=None, the efficient leave-one-out of RidgeCV's body on the {-1, 1} coded targets (one alpha for every target, the least mean squared error); otherwise RidgeClassifier's accuracy over the splits (StratifiedKFold for an int cv); then RidgeClassifier's fit at alpha_ (x_linear/xlinear_member.mojo `_rccv_fit`, `_cls_ridge`). cv_results_ holds the mean leave-one-out squared error of each coded target and alpha (scikit-learn keeps every sample's).",
       "signature": ["alphas", "*", "fit_intercept", "scoring", "cv", "class_weight", "store_cv_results", "numeric_mode", "device"],

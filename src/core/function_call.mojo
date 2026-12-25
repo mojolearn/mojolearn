@@ -145,6 +145,7 @@ from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RA
 from core.admission_array import admission_write_back, admission_writable_refusal, admission_byte_span
 from core.admission_array import ADMIT_STRIDED_INT_NA  # audit w682d: the words of an in-place R integer with NA
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
+from core.sparse_admit import sparse_refuse_text  # the refusal of a sparse array, the estimators' words
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
 from core.admission_table import TABLE_X
@@ -2079,9 +2080,13 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         # audit-p3-f2a S-CSR / audit-p3-f7 F0-1: ONE mojolearn_sparse descriptor at the view's address, lent untouched
         # with its dtype word (the bit tells the entry); refused for an array that takes no sparse form
         if not spec.sparse:
-            var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
-            raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(v.dtype))
-                .replace("{dtype_name}", "a sparse matrix"))
+            if spec.dtype_text.find("{dtype_name}") >= 0:
+                raise Error(_fill(spec.dtype_text, lay.name, spec.name).replace("{dtype}", String(v.dtype))
+                    .replace("{dtype_name}", "a sparse matrix"))
+            # lane w858: the estimators' sentence, scikit-learn's (it was the dtype's: "X has a non-numeric dtype", or a
+            # dtype code the caller never gave)
+            raise Error(sparse_refuse_text(lay.name).replace("passed for X,", "passed for " + spec.name + ",")
+                .replace("takes dense X only", "takes dense " + spec.name + " only"))
         return (v.data, v.dtype)
     var base = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
     if v.rank > 2 and (v.dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) != 0:

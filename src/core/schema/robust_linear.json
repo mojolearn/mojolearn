@@ -5,7 +5,8 @@
   "source": "lane w550-a4 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A4): scikit-learn 1.9.1 sklearn/linear_model/_ransac.py RANSACRegressor.__init__(estimator=None, *, min_samples=None, residual_threshold=None, is_data_valid=None, is_model_valid=None, max_trials=100, max_skips=np.inf, stop_n_inliers=np.inf, stop_score=np.inf, stop_probability=0.99, loss='absolute_error', random_state=None) and _theil_sen.py TheilSenRegressor.__init__(*, fit_intercept=True, max_subpopulation=1e4, n_subsamples=None, max_iter=300, tol=1e-3, random_state=None, n_jobs=None, verbose=False), their _parameter_constraints and fit. NEW words x_linear/linext_words.mojo (LX_RANSAC_WORDS, LX_THEILSEN_WORDS); the fits x_linear/linext_run.mojo ransac_on / theilsen_on.",
   "estimators": [
     {
-      "name": "RANSACRegressor", "sklearn_tags": {"target_tags.multi_output": true},
+      "name": "RANSACRegressor", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true},
+      "sparse": {"rule": "densify"},
       "kind": 6,
       "role": "regressor",
       "conformance_construct": {"residual_threshold": 4.0, "max_trials": 20},
@@ -149,9 +150,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y"],
          "doc": "Fit the model: every subset of n_subsamples rows (or max_subpopulation random ones) is solved by least squares (the minimum-norm solution when it has fewer rows than unknowns), then the solutions' spatial median is found by the modified Weiszfeld iteration (the median itself for one unknown). Raises ValueError for an n_subsamples outside its range. Returns the estimator."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"},
          "doc": "Predict X @ coef_ + intercept_."},
-        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "sparse": {"rule": "densify"}, "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
          "doc": "The coefficient of determination R^2 of predict(X) against y."}
       ],
       "attributes": [

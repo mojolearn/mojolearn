@@ -48016,7 +48016,7 @@ pub mod linear_model {
     ///
     /// Its outputs: `coef` (data), `n_iter` (data), `intercept` (data). Optional arguments through [`RidgeRegression`].
     ///
-    /// - `X`: Training data, (n_samples, n_features).
+    /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target values, (n_samples,) or (n_samples, n_targets).
     /// - `sample_weight`: Individual weights for each sample; None: every sample 1.
     /// - `coef`: Weight vector(s), (n_features,) or (n_targets, n_features).
@@ -48381,7 +48381,7 @@ pub mod linear_model {
     ///
     /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`LassoPath`].
     ///
-    /// - `X`: Training data, (n_samples, n_features).
+    /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
     /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
@@ -48527,7 +48527,7 @@ pub mod linear_model {
     ///
     /// Its outputs: `alphas` (data), `coefs` (data), `dual_gaps` (data), `n_iters` (data). Optional arguments through [`EnetPath`].
     ///
-    /// - `X`: Training data, (n_samples, n_features).
+    /// - `X`: Training data, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
     /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
@@ -322233,7 +322233,7 @@ pub mod svm {
     ///
     /// Its outputs: `l1_min_c` (data). Optional arguments through [`L1MinC`].
     ///
-    /// - `X`: Training vectors, (n_samples, n_features).
+    /// - `X`: Training vectors, (n_samples, n_features); a sparse matrix is made dense once.
     /// - `y`: Target vector relative to X (numeric class labels), (n_samples,).
     /// - `l1_min_c`: The minimum value for C (a float).
     ///

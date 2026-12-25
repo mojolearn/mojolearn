@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(532307526052885371LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(658264198742824565LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -20865,7 +20865,7 @@ struct ridge_regression_params {
 /// Solve the ridge equation (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept, solver=solver).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None for a solver other than 'lsqr'), then intercept with return_intercept.
 /// Python: ridge_regression(X, y, alpha, *, sample_weight=None, solver='auto', max_iter=None, tol=0.0001, verbose=0, positive=False, random_state=None, return_n_iter=False, return_intercept=False, check_input=True, device=None). Returns the outputs by name: coef (data), n_iter (data, when given), intercept (data, when given).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features).
+/// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target values, (n_samples,) or (n_samples, n_targets).
 /// - sample_weight: Individual weights for each sample; None: every sample 1.
 /// Outputs:
@@ -20990,7 +20990,7 @@ struct lasso_path_params {
 /// Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
 /// Python: lasso_path(X, y, *, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features).
+/// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
 /// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
@@ -21036,7 +21036,7 @@ struct enet_path_params {
 /// Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
 /// Python: enet_path(X, y, *, l1_ratio=0.5, eps=0.001, n_alphas='deprecated', alphas='warn', precompute='auto', Xy=None, copy_X=True, coef_init=None, verbose=False, return_n_iter=False, positive=False, check_input=True, tol=0.0001, max_iter=1000, random_state=None, selection='cyclic', device=None). Returns the outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data, when given).
 /// Arrays:
-/// - X: Training data, (n_samples, n_features).
+/// - X: Training data, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
 /// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
@@ -144105,7 +144105,7 @@ struct l1_min_c_params {
 /// Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'.
 /// Python: l1_min_c(X, y, *, loss='squared_hinge', fit_intercept=True, intercept_scaling=1.0, device=None). Returns the array l1_min_c (F64 None).
 /// Arrays:
-/// - X: Training vectors, (n_samples, n_features).
+/// - X: Training vectors, (n_samples, n_features); a sparse matrix is made dense once.
 /// - y: Target vector relative to X (numeric class labels), (n_samples,).
 /// Outputs:
 /// - l1_min_c: The minimum value for C (a float).

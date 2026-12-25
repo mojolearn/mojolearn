@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table nnsession 532307526052885371 329caf1e23bb61a8698d19e815ab32a936974363e5c6a34fc8fa2598fcafa7f0
+MOJOLEARN-VERIFY-DATA 2 table nnsession 658264198742824565 b10c57a23020bdef48e2b67940aa1092f43706adaae7a70fe9fd7cf083dbce91
 unit 9
 nnsession
 layout 10
 4282355162
 lanes 4
-1163
+1164
 reach 32441
 A
 A_log
@@ -3940,6 +3940,9 @@ i4282355162;s35:identity.schedule-object.multi-stepi0;s0:i0;i0;i0;i14;s3:SGDi1;s
 row 482
 0
 i4282355162;s43:identity.schedule-object.multi-step-repeatsi0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151765;i13;s0:i7;t151627;i8;i5;i3;d2;d1;d2;i7;s5:gammai8;i1;x3fe0000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i2;i44;s0:i45;i2;i46;i1;i43;x3fc0000000000000i47;x3e112e0be826d695i48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i2;i52;i2;.
+row 559
+0
+i4282355162;s39:identity.schedule-object.multi-step-teni0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151765;i13;s0:i7;t151627;i8;i5;i10;d-3;d-2;xbff8000000000000d-1;xbfe0000000000000x3fe0000000000000x3ff8000000000000x4004000000000000d1;d2;i7;s5:gammai8;i1;x3fe0000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i2;i44;s0:i45;i2;i46;i1;i43;x3fd0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i2;i52;i2;.
 row 440
 0
 i4282355162;s42:identity.schedule-object.cosine-fractionali0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151702;i13;s0:i7;s5:T_maxi8;i1;x4004000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i1;i44;s0:i45;i2;i46;i1;i43;x3fe4f1bbcdcbfa54i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;i52;i1;.

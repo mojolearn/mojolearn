@@ -58,6 +58,8 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `sort_graph_by_row_values` | may sort the graph in place, and warns for an unsorted one | always a new matrix, no warning | the input stays as it was |
 | `OneHotEncoder`: `sparse_output` | True: `transform` returns a sparse CSR matrix | False: a dense array; `sparse_output=True` returns the CSR matrix | a dense array is what every other estimator here takes on every device |
 | `LinearSVC` with `loss='hinge'`, `LinearSVR` with `loss='epsilon_insensitive'` | the dual solved one row at a time | the primal solved with the loss's corner rounded over a width of 2**-12 | every row is computed in parallel; the mean loss is within 1.3e-4 of the exact one |
+| Linear models of a sparse X | solved on the stored entries | made dense once, then solved as a dense X; refused above 2^31 - 1 places | the same answer as for the dense matrix |
+| `SGDClassifier`, `SGDRegressor`, `SGDOneClassSVM`, `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor` of a sparse X: the intercept | moved by a hundredth of the step | moved by the whole step, as for a dense X | the same answer as for the dense matrix |
 | `FunctionTransformer`: `feature_names_out=None` | has no `get_feature_names_out` | returns the input names, as with 'one-to-one' | the functions served keep the columns one to one |
 
 ## scipy.stats

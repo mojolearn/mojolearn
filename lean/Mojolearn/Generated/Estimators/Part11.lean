@@ -18,7 +18,7 @@ namespace MultiStepLR
 structure Params where
   /-- The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Required. -/
   optimizer : Arg := .unset
-  /-- 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. Required. -/
+  /-- Any number of epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. A fractional or negative milestone equals no epoch, so it never fires. Required. -/
   milestones : Arg := .unset
   /-- The decay factor. Default: `0.1`. -/
   gamma : Arg := .unset

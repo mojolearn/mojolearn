@@ -5,7 +5,8 @@
   "source": "bindings/mojolearn/_linear_sgd.py SGDClassifier (:126), SGDRegressor (:288), Perceptron (:419), PassiveAggressiveClassifier (:546), PassiveAggressiveRegressor (:663), SGDOneClassSVM (:783): stored verbatim, checked at fit. bindings/member_xlinear_boundary_door.mojo:2830 `xl_sgd_public_fit`: the route (numeric_mode, bindings/x_linear_route_unpack.mojo:86), bindings/member_sgd_boundary_door.mojo:104 `sgd_member_kind_refuse` (the kind's loss / C / nu / learning-rate checks), X, y or the class codes (bindings/x_linear_sgd_unpack.mojo:80 `_xl_class_codes`), :60 `_sgd_words` (penalty, learning_rate, eta0 > 0 for constant / invscaling / adaptive, alpha > 0 for optimal, the seed (bindings/x_linear_sgd_unpack.mojo:45 `_xl_seed`), then the conversions of the 20 words in their order), the weights, the class weights (bindings/x_linear_common_unpack.mojo `xl_class_weights_unpack`; words bindings/member_class_weight_unpack.mojo:212), batch_size (:98 `sgd_batch_refuse`). The kinds' fixed choices: :151-205 `sgd_member_words`. Tables bindings/mojolearn/_linear_common.py:155-167. NEW words x_linear/sgd_member.mojo (20 words); the raw word 20 (the seed) and words 11 / 19 of SGDClassifier are finished by x_linear/sgd_schema.mojo `sgd_schema_finish`. A device is checked by the constructor (bindings/linear_constructor_native_pack.mojo:148). SGDOneClassSVM's role is \"outlier_detector\" (its Python `_estimator_type`, bindings/mojolearn/_linear_sgd.py:777), which tools/ops/gen_member_schema.py ROLES_OF_ESTIMATOR does not have yet: the generator REFUSES this file on that role until the reader lane adds the role (afam1-a-RESULT.md SCHEMA READER NEEDS), on purpose: the role it had (\"transformer\") would have generated a transform surface the class does not have.",
   "estimators": [
     {
-      "name": "SGDClassifier",
+      "name": "SGDClassifier", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"loss": "log_loss", "warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "class_y", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "predict_log_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: the estimator's lane runs scikit-learn's new surface: a fit, a warm-started fit (THE WARM START from the first fit's words), one partial_fit epoch, then predict_log_proba (loss='log_loss') digested; five epochs a fit on the light class fixture"},
       "kind": 2,
       "role": "classifier",
@@ -65,7 +66,8 @@
       ]
     },
     {
-      "name": "SGDRegressor",
+      "name": "SGDRegressor", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "shared", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: a fit, a warm-started fit, one partial_fit epoch, then predict digested; five epochs a fit on the light fixture"},
       "kind": 0,
       "role": "regressor",
@@ -119,7 +121,8 @@
       ]
     },
     {
-      "name": "Perceptron",
+      "name": "Perceptron", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "class_y", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: a fit, a warm-started fit, one partial_fit epoch (the classes of the fit), then decision_function digested; five epochs a fit on the light class fixture"},
       "kind": 3,
       "role": "classifier",
@@ -172,7 +175,8 @@
       ]
     },
     {
-      "name": "PassiveAggressiveClassifier",
+      "name": "PassiveAggressiveClassifier", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "class_y", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: a fit, a warm-started fit, one partial_fit epoch (the classes of the fit), then decision_function digested; five epochs a fit on the light class fixture"},
       "kind": 4,
       "role": "classifier",
@@ -224,7 +228,8 @@
       ]
     },
     {
-      "name": "PassiveAggressiveRegressor",
+      "name": "PassiveAggressiveRegressor", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "shared", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}]}, {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: a fit, a warm-started fit, one partial_fit epoch, then predict digested; five epochs a fit on the light fixture"},
       "kind": 1,
       "role": "regressor",
@@ -273,7 +278,8 @@
       ]
     },
     {
-      "name": "SGDOneClassSVM",
+      "name": "SGDOneClassSVM", "sklearn_tags": {"input_tags.sparse": true},
+      "sparse": {"rule": "densify"},
       "conformance_verify": {"construct": {"warm_start": true, "max_iter": 5, "random_state": 0}, "fixture": "shared", "fit": false, "calls": [{"method": "fit", "arrays": [{"key": "X", "from": "x"}]}, {"method": "fit_predict", "arrays": [{"key": "X", "from": "x"}]}, {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}]}, {"method": "score_samples", "arrays": [{"key": "X", "from": "x"}], "digest": true}], "note": "lane w520-s1: a fit, fit_predict (a warm-started fit writing the training codes), one partial_fit epoch, then score_samples digested; five epochs a fit on the light fixture"},
       "kind": 5,
       "role": "outlier_detector",
