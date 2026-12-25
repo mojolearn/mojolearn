@@ -1,12 +1,12 @@
 diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
 --- a/cluster/xneighbors_member.mojo
 +++ b/cluster/xneighbors_member.mojo
-@@ -2465,7 +2465,7 @@
-     var arpack = slot[].kp_solver == KPCA_SOLVER_ARPACK and slot[].kp_requested > 0 and slot[].kp_requested < rows
-     if arpack or slot[].kp_solver == KPCA_SOLVER_RANDOMIZED:
+@@ -2601,7 +2601,7 @@
+     var arpack = solver == KPCA_SOLVER_ARPACK and slot[].kp_requested > 0 and slot[].kp_requested < rows
+     if arpack or solver == KPCA_SOLVER_RANDOMIZED:
          var named = KPCASolverRequest(centered, room.values_address(), room.vectors_address(), rows,
--            slot[].kp_requested, slot[].kp_solver, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),
+-            slot[].kp_requested, solver, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),
 +            slot[].kp_requested, KPCA_SOLVER_RANDOMIZED, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),  # SABOTAGE w749a-kpca-arpack-as-randomized: 'arpack' runs the randomized solver
-             Int(_lof_opt(call, _KP_OPTION_SEED, 0.0)), slot[].kp_remove_zero)
+             Int(_lof_opt(call, _KP_OPTION_SEED, 0.0)), slot[].kp_remove_zero, max_iter, tol)
          kept = decomp.eigen_solver(named)
      else:

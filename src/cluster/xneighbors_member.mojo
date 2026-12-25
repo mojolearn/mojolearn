@@ -2527,10 +2527,13 @@ def _kc_transform(slot: _SlotPtr, call: _CallPtr) raises:
         Int(slot[].kp_total.unsafe_ptr()), call[].dst.data, rows, n)
 
 
-#: KernelPCA's FIT option words (lane w749a; core/schema/xneighbors.json "pack": {"fit_option": 0 / 1}):
-#: iterated_power (-1 'auto') and random_state's low 32 bits (0 for None: an unseeded fit is fixed)
+#: KernelPCA's FIT option words (lane w749a; core/schema/xneighbors.json "pack": {"fit_option": 0 .. 3}):
+#: iterated_power (-1 'auto') and random_state's low 32 bits (0 for None: an unseeded fit is fixed); tol and max_iter
+#: (0 for None) of the Lanczos iteration
 comptime _KP_OPTION_ITERATED_POWER = 0
 comptime _KP_OPTION_SEED = 1
+comptime _KP_OPTION_TOL = 2
+comptime _KP_OPTION_MAX_ITER = 3
 
 
 def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2563,6 +2566,15 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var decomp = KPCANativeDriver(call[].route.second.call)
     var reduction = call[].route.third.call
     var route = KPCAFitRoute(rows, slot[].kp_requested, slot[].kp_kernel, slot[].kp_auto, slot[].kp_resident)
+    # tol and max_iter are the Lanczos iteration's. Where 'auto' picks it and one of them is stated, the fit is the
+    # named one ('arpack'), which reads them and raises when it does not converge, as scikit-learn's 'auto' does; with
+    # neither stated 'auto' is the request it was. Read once a fit.
+    var solver = slot[].kp_solver
+    var tol = _lof_opt(call, _KP_OPTION_TOL, 0.0)
+    var max_iter = Int(_lof_opt(call, _KP_OPTION_MAX_ITER, 0.0))
+    if route.lanczos and (tol > 0.0 or max_iter > 0):
+        solver = KPCA_SOLVER_ARPACK
+        route.resident = False
     slot[].fitted = False
     slot[].kp_alphas_ready = False
     slot[].kp_dual = List[Float32]()
@@ -2586,11 +2598,11 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # n_components None or not below n_samples is the dense eigensolver, as SciPy's eigsh answers a dense matrix with
     # k >= n (the schema's doc says so). iterated_power and random_state are the FIT option words 0 and 1, read here
     # once a fit; 'auto' and 'dense' take the request below, unchanged.
-    var arpack = slot[].kp_solver == KPCA_SOLVER_ARPACK and slot[].kp_requested > 0 and slot[].kp_requested < rows
-    if arpack or slot[].kp_solver == KPCA_SOLVER_RANDOMIZED:
+    var arpack = solver == KPCA_SOLVER_ARPACK and slot[].kp_requested > 0 and slot[].kp_requested < rows
+    if arpack or solver == KPCA_SOLVER_RANDOMIZED:
         var named = KPCASolverRequest(centered, room.values_address(), room.vectors_address(), rows,
-            slot[].kp_requested, slot[].kp_solver, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),
-            Int(_lof_opt(call, _KP_OPTION_SEED, 0.0)), slot[].kp_remove_zero)
+            slot[].kp_requested, solver, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),
+            Int(_lof_opt(call, _KP_OPTION_SEED, 0.0)), slot[].kp_remove_zero, max_iter, tol)
         kept = decomp.eigen_solver(named)
     else:
         var request = KPCAEigenRequest(centered, call[].x.data, room.values_address(), room.vectors_address(),

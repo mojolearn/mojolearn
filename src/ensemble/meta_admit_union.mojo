@@ -15,8 +15,8 @@ the indices; UNION_SEL_SLICE: start, stop, step, UNION_NONE for None; UNION_SEL_
 NAME (strings, which need the fit's feature names) are not served yet (refused in words: exact gap, the adapter's
 feature names do not reach a construction). remainder: 'drop' (TEXT or None), 'passthrough' (TEXT) or an estimator
 (ESTIMATOR), the remainder entry last. transformer_weights: a DICT name -> weight (an unknown name refused in
-scikit-learn's words). sparse_threshold: taken and not read: no entry of this library writes a sparse block, so the
-output is dense whatever its value (scikit-learn's rule: dense when no block is sparse). n_jobs: the worker bound.
+scikit-learn's words). sparse_threshold: taken and not read: every entry hands its block over dense (a
+OneHotEncoder(sparse_output=True) too), so the output is dense whatever its value. n_jobs: the worker bound.
 
 THE CHECKS (scikit-learn's `_validate_transformers` / `_validate_names` / `_validate_transformer_weights`), raised by
 the FIT first (`meta_plan_refuse`, as Pipeline's): no entries; repeated names, a name that is a constructor argument,

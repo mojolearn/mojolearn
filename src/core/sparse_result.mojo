@@ -87,6 +87,72 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
 
 
+def dense_csr_result(sink: Int, dense: List[Float32], rows: Int, cols: Int) raises:
+    """THE FOUR FIELDS of the nonzero entries of a dense `rows` x `cols` float32 matrix (row-major; a NaN is an entry,
+    a zero of either sign is not), appended to the result list at `sink`: columns ascending in each row, as SciPy's
+    csr_matrix(dense). Two passes over the rows, each split across the host's cores: the counts, then the entries of
+    each row at its own place. Once per call that asks a sparse answer of a dense transform (OneHotEncoder)."""
+    if sink == 0:
+        raise Error("RuntimeError: mojolearn core: a sparse result has no result list (the caller passes a result)")
+    if len(dense) < rows * cols:
+        raise Error("RuntimeError: mojolearn core: a sparse result's dense matrix is shorter than its shape")
+    var starts = List[Int64](length=rows + 1, fill=Int64(0))
+    var tasks = min(_tasks(rows * cols), max(rows, 1))
+    var chunk = (rows + tasks - 1) // tasks
+    var from_dense = Pointer[Float32, ImmUntrackedOrigin](unsafe_from_address=Int(dense.unsafe_ptr()))
+    var at_starts = _I64P(unsafe_from_address=Int(starts.unsafe_ptr()))
+
+    def count(t: Int) {imm from_dense, imm at_starts, imm chunk, imm rows, imm cols}:
+        for r in range(t * chunk, min(rows, t * chunk + chunk)):
+            var held = 0
+            for c in range(cols):
+                if from_dense[r * cols + c] != Float32(0):
+                    held += 1
+            at_starts[r + 1] = Int64(held)
+
+    host_parallelize(count, tasks)
+    for r in range(rows):  # small-loop(the row starts: a running sum of the counts, serial by nature)
+        starts[r + 1] += starts[r]
+    var nnz = Int(starts[rows])
+    var values = List[Float32](unsafe_uninit_length=nnz)
+    var columns = List[Int64](unsafe_uninit_length=nnz)
+    var to_values = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+    var to_columns = _I64P(unsafe_from_address=Int(columns.unsafe_ptr()))
+
+    def fill(t: Int) {imm from_dense, imm at_starts, imm to_values, imm to_columns, imm chunk, imm rows, imm cols}:
+        for r in range(t * chunk, min(rows, t * chunk + chunk)):
+            var at = Int(at_starts[r])
+            for c in range(cols):
+                var v = from_dense[r * cols + c]
+                if v != Float32(0):
+                    to_values[at] = v
+                    to_columns[at] = Int64(c)
+                    at += 1
+
+    host_parallelize(fill, tasks)
+    var shape: List[Int64] = [Int64(rows), Int64(cols)]
+    var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
+    result[].append(ResultArray(String("data"), MEMBER_F32, 1, nnz, 0, _bytes_of(Int(values.unsafe_ptr()), nnz * 4)))
+    result[].append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0, _bytes_of(Int(columns.unsafe_ptr()), nnz * 8)))
+    result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0,
+                                _bytes_of(Int(starts.unsafe_ptr()), (rows + 1) * 8)))
+    result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, _bytes_of(Int(shape.unsafe_ptr()), 16)))
+    # read or written through their addresses above
+    _ = len(values)
+    _ = len(columns)
+    _ = len(starts)
+    _ = len(shape)
+
+
+def _bytes_of(src: Int, count: Int) -> List[UInt8]:
+    """`count` bytes at `src` as a RESULT field's bytes: one copy."""
+    var bytes = List[UInt8](unsafe_uninit_length=max(count, 0))
+    if count > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count)
+    return bytes^
+
+
 def dense_f32_result(sink: Int, rows: Int, cols: Int, src: Int) raises:
     """A FIT OUTPUT THE MEMBER HOLDS (fix-csmoke audit; core/member_abi.mojo MEMBER_FIT_OUTPUT_HELD): the `rows` x
     `cols` float32 row-major words at `src` (the member's own fit output, computed before it knew a dst) appended as ONE

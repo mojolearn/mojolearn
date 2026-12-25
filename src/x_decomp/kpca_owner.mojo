@@ -28,9 +28,9 @@ from x_decomp.decomp_owner_kit import (
     kit_rand, kit_rows,
 )
 
-#: `_LANCZOS_TOL`, `_LANCZOS_MAX_M`, `_LANCZOS_DEV_MAX_FLOATS`
-comptime _LANCZOS_TOL = 1e-7
-comptime _LANCZOS_MAX_M = 600
+from x_decomp.lanczos_step import LZ_TOP_MAX_BASIS, lz_top_cap, lz_top_tol, lz_top_width  # tol and max_iter
+
+#: `_LANCZOS_DEV_MAX_FLOATS`
 comptime _LANCZOS_DEV_MAX_FLOATS = 1 << 26
 #: the start vector's seed, stream and kind (`k.rand(n, 1, 0x1A2C05, 91, 0)`)
 comptime _LZ_SEED = 0x1A2C05
@@ -71,11 +71,13 @@ def _reduce_word[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int, 
 
 
 def _lanczos_top[E: Exec, D: RDev, RES: Bool, X: DecompDev](
-    mut kit: RKit[E, D, RES], a: Int, nc: Int
+    mut kit: RKit[E, D, RES], a: Int, nc: Int, tol: Float64 = 0.0, max_iter: Int = 0
 ) raises -> Tuple[Bool, Int, Int]:
-    """`_lanczos_top(k, A, nc)`: (found, values 1 x nc, vectors n x nc)."""
+    """`_lanczos_top(k, A, nc)`: (found, values 1 x nc, vectors n x nc). `tol`, `max_iter`: eigsh's (0: its default
+    and None), x_decomp/lanczos_step.mojo `lz_top_tol` and `lz_top_cap`."""
     var n = kit.r(a)
-    var cap = min(n, _LANCZOS_MAX_M)
+    var cap = lz_top_cap(n, nc, max_iter)
+    var small = lz_top_tol(tol)
     if (cap + 1) * n > _LANCZOS_DEV_MAX_FLOATS:
         return (False, -1, -1)
     var drawn = kit_rand(kit, n, 1, _LZ_SEED, _LZ_STREAM, 0)
@@ -97,13 +99,13 @@ def _lanczos_top[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     var q_row = kit.add(kit.mats[q].host, kit.mats[q].dev, 1, n)
     _ = kit_place_strided(kit, basis, q_row, 1, 0)
     var betas = List[Float64]()
-    var width = min(n, max(2 * nc + 1, 20))
+    var width = lz_top_width(n, nc)
     var j = 0
     var stop = False
     var th = -1
     var y = -1
     var top = 0
-    while True:  # driver-loop: over the basis doublings (at most log2 of _LANCZOS_MAX_M)
+    while True:  # driver-loop: over the basis doublings (at most log2 of LZ_TOP_MAX_BASIS)
         if j < width and not stop:
             # `_lanczos_batch`: steps j .. width-1, then their scalars to the first stop
             comptime if RES:
@@ -112,7 +114,7 @@ def _lanczos_top[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             else:
                 X.lanczos_host(kit.ptr(a), kit.ptr(basis), pab, n, j, width, cap)
             var reached = width
-            for jj in range(j, width):  # driver-loop: over the batch's Lanczos steps (at most _LANCZOS_MAX_M)
+            for jj in range(j, width):  # driver-loop: over the batch's Lanczos steps (at most LZ_TOP_MAX_BASIS)
                 var bv = Float64(ab[cap + jj])
                 betas.append(bv)
                 # a zero beta is a breakdown the step already took (the next row
@@ -153,11 +155,11 @@ def _lanczos_top[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var last_top = _cols_desc(kit, last, j - 1, top)
         var scaled = kit.ew(OP_SCALE, last_top, scalar=betas[j - 1])
         var res = _reduce_word(kit, scaled, _SEL_MAXABS)
-        if stop or res <= _LANCZOS_TOL * big:
+        if stop or res <= small * big:
             break
         if width >= cap:
             return (False, -1, -1)
-        width = min(n, min(2 * width, _LANCZOS_MAX_M))
+        width = min(n, min(2 * width, LZ_TOP_MAX_BASIS))
     var yt = _cols_desc(kit, y, j - 1, top)
     var qm: Int
     if kit.mats[basis].dev >= 0:
@@ -271,7 +273,7 @@ def kpca_randomized_iterations(iterated_power: Int, components: Int, n: Int) -> 
 
 def kpca_eig_solver_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     kc: F32Ptr, n: Int, requested: Int, solver_arpack: Bool, iterated_power: Int, seed: Int,
-    remove_zero_eig: Bool, values_out: F32Ptr, vectors_out: F32Ptr,
+    remove_zero_eig: Bool, values_out: F32Ptr, vectors_out: F32Ptr, tol: Float64, max_iter: Int,
 ) raises -> Int:
     """KernelPCA.fit's centered kernel kc (n x n) to its kept eigenpairs by a NAMED solver (lane w749a; AGENTS.md
     part 2 "A name runs what it names"). Both run on the decomposition kit `kpca_eig_run` uses: the same
@@ -301,11 +303,12 @@ def kpca_eig_solver_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var vals: Int
         var npos: Int
         if solver_arpack:
-            var found = _lanczos_top[E, D, RES, X](kit, kcm, c)
+            var found = _lanczos_top[E, D, RES, X](kit, kcm, c, tol, max_iter)
             if not found[0]:
                 raise Error("RuntimeError: mojolearn KernelPCA: eigen_solver='arpack' did not converge for "
-                    + String(c) + " components of " + String(n) + " samples within its Lanczos basis limit; pass "
-                    + "eigen_solver='dense' or 'randomized'")
+                    + String(c) + " components of " + String(n) + " samples within "
+                    + (String("max_iter=") + String(max_iter) if max_iter > 0 else String("its Lanczos basis limit"))
+                    + "; pass eigen_solver='dense' or 'randomized', or a larger tol")
             vectors = found[2]
             var clamped = _clamp_count(kit, found[1])
             vals = clamped[0]

@@ -62,4 +62,5 @@ struct KPCAEigenKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](KPCANativeKer
         if r.solver != KPCA_SOLVER_ARPACK and r.solver != KPCA_SOLVER_RANDOMIZED:
             raise Error("x_decomp: KernelPCA's named eigensolver is 'arpack' (2) or 'randomized' (3)")
         return kpca_eig_solver_run[Self.E, Self.D, Self.RES, Self.X](centered, r.rows, r.requested,
-            r.solver == KPCA_SOLVER_ARPACK, r.iterations, r.seed, r.remove_zero, values, vectors)
+            r.solver == KPCA_SOLVER_ARPACK, r.iterations, r.seed, r.remove_zero, values, vectors,
+            r.tol, r.max_iter)

@@ -7159,6 +7159,9 @@ class _Estimator:
                     out = _nest_flat(_result_fields(result.value, read))
                     if isinstance(out, dict) and len(out) == 1:
                         out = next(iter(out.values()))
+                elif read[0] == RESULT_FORM_CSR:
+                    # sparse_output=True (OneHotEncoder, RandomTreesEmbedding): the CSR matrix's four fields
+                    out = _csr_answer(_result_value(result.value, read))
                 elif read[1]:
                     # (audit adopt-py, item 1: the first field from the one directory call, copied with no core call)
                     directory = _result_directory(result.value, read)
@@ -7416,6 +7419,7 @@ class _Estimator:
         value = c_double(0.0)
         result = c_int64(0)
         gone = ()  # the outputs the core marks absent for this call (its "@present"), read below
+        csr = None  # the answer when the RESULT is one CSR matrix
         with d["_lock"]:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
@@ -7459,6 +7463,9 @@ class _Estimator:
                     # "when": kneighbors(return_distance=False)'s distances), as a function's are read: not read, and
                     # left out of the answer (`_shape_result`). One dict lookup per call
                     present = _present_of(read, len(slot.outputs))
+                    if read[0] == RESULT_FORM_CSR:
+                        # RandomTreesEmbedding(sparse_output=True).fit_transform: the CSR matrix in place of the output
+                        csr = _csr_answer(_result_value(result.value, read))
                     if present is not None:
                         gone = frozenset(name for k, name in enumerate(slot.outputs) if not present[k])
                     fields = {name: _result_field(result.value, name, None, directory) for name in slot.outputs
@@ -7472,6 +7479,8 @@ class _Estimator:
         _warn(notes, 3)
         _warn(found, 3)
         del block  # (the label sets' / ragged items' buffers, alive through the call above)
+        if csr is not None:
+            return csr
         if raw:
             return fields
         if slot.flat:
@@ -9878,6 +9887,11 @@ def _result_parse(result, form, words, names):
             words[b + 14] if _FIELD_WORDS > 14 else -1)
         start = end
     return form[0], count, bool(form[2]), public, held
+
+
+def _csr_answer(record):
+    """A CSR RESULT's record (`_result_value`) as the SparseOutput every sparse answer of a method is."""
+    return SparseOutput(record.data, record.indices, record.indptr, record.shape)
 
 
 def _result_value(result, read=None, given=None):

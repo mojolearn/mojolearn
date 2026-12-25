@@ -30,7 +30,7 @@
       ],
       "words": 13,
       "mode_word": {"word": 8, "identical": 0.0, "fast": 1.0},
-      "note": "lane M-TREES: NEW word 0 = 4 (FM_KIND_EMBEDDING) and the ExtraTrees layout of the embedding's forest (its ExtraTreesRegressor: criterion squared_error, max_features 1 as a count, no bootstrap, min_weight_fraction_leaf 0.0: the embedding's own is stored only, as Python's), the seed in slot 13 (the targets' stream and the forest's random_state, `_rte_fit`).",
+      "note": "lane M-TREES: NEW word 0 = 4 (FM_KIND_EMBEDDING) and the ExtraTrees layout of the embedding's forest (its ExtraTreesRegressor: criterion squared_error, max_features 1 as a count, no bootstrap), the seed in slot 13 (the targets' stream and the forest's random_state, `_rte_fit`).",
       "slots": {
         "head": 13,
         "count": 22,
@@ -54,7 +54,6 @@
         "0": 0,
         "1": 0,
         "2": 0,
-        "7": 0,
         "8": 1,
         "9": 0,
         "11": 0,
@@ -246,13 +245,23 @@
         },
         {
           "name": "min_weight_fraction_leaf",
-          "type": "ignored",
+          "type": "number",
           "default": 0.0,
-          "kind_texts": ["", "", "", "", ""],
-          "note": "stored, never read (the embedding's forest takes the ExtraTrees default 0.0: `_rte_fit` does not pass it), as Python's",
-          "stage": "fit",
+          "pack": {
+            "slot": 7
+          },
+          "text_read": "float",
+          "kind_texts": [
+            "",
+            "",
+            "",
+            "ValueError: could not convert string to float: {repr}",
+            "TypeError: float() argument must be a string or a real number, not 'NoneType'"
+          ],
+          "note": "lane w845: slot 7 of the embedding's ExtraTrees layout, as ExtraTreesRegressor's own (was type ignored, the slot fixed 0: scikit-learn hands it to every tree through estimator_params)",
+          "stage": "fit_data",
           "value": "float",
-          "doc": "Stored for scikit-learn compatibility; not used by the fit."
+          "doc": "The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5."
         },
         {
           "name": "max_leaf_nodes",
@@ -321,5 +330,5 @@
       ]
     }
   ],
-  "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. ImportedTreeModel: c_pending."
+  "stages": "RandomTreesEmbedding: device at construct; fit (before X: `_rte_validate`): sparse_output, n_jobs, verbose, warm_start, random_state; fit_x: n_estimators (the door's int() of it before the forest is built); fit_data: the forest's configuration conversions (max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_leaf_nodes, min_impurity_decrease), raised after the finite test of X. ImportedTreeModel: c_pending."
 }

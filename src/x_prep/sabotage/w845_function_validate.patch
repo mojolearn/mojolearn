@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -1678,7 +1678,7 @@
+ def _func_validate(slot: _Slot, call: _Call) raises:
+     """validate=True (scikit-learn's check_array of X): one pass over X's words on the host's cores, once per call of a
+     transformer that asks for it; one compare otherwise."""
+-    if slot[].words[_FUNC_VALIDATE_WORD] == 0.0 or not call[].x.dense_host(MEMBER_F32):
++    if True:  # SABOTAGE w845-function-validate: validate is not read
+         return
+     if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+         raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))

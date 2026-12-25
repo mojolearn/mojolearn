@@ -21,11 +21,10 @@ from x_decomp.descriptor_schema import XD_DEV_DOWNLOAD
 from x_decomp.descriptor_mani_schema import (
     XD_LANCZOS, XD_EIGH_TRIDIAG, XD_DEV_LANCZOS, XD_DEV_EIGH_TRIDIAG, XD_LLE_ITERATE, XD_MDS_FIT,
 )
+from x_decomp.lanczos_step import LZ_TOP_MAX_BASIS, lz_top_cap, lz_top_tol, lz_top_width  # tol and max_iter
 
 comptime _LANCZOS_MIN_N = 200
 comptime _LANCZOS_MAX_NC = 10
-comptime _LANCZOS_TOL = 1e-7
-comptime _LANCZOS_MAX_M = 600
 comptime _LANCZOS_DEV_MAX_FLOATS = 1 << 26
 comptime _LLE_ITER_MIN_N = 200
 comptime _LLE_ITER_MAX_K = 10
@@ -112,11 +111,15 @@ def mani_kdot(mut run: MRun, k: Int, a: Int, b: Int) raises -> Float64:
     return run.at(p, 0)
 
 
-def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Bool, Int, Int]:
+def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int, tol: Float64 = 0.0,
+                     max_iter: Int = 0) raises -> Tuple[Bool, Int, Int]:
     """`_lanczos_top(k, A, nc)`: (found, values, vectors); not found when the
-    basis cap is reached unconverged (the caller then runs the exact solve)."""
+    basis cap is reached unconverged (the caller then runs the exact solve,
+    or raises where the solver was named). `tol`, `max_iter`: eigsh's (0: its
+    default and None), x_decomp/lanczos_step.mojo `lz_top_tol`, `lz_top_cap`."""
     var n = run.r(a)
-    var cap = min(n, _LANCZOS_MAX_M)
+    var cap = lz_top_cap(n, nc, max_iter)
+    var small = lz_top_tol(tol)
     if (cap + 1) * n > _LANCZOS_DEV_MAX_FLOATS:
         return Tuple[Bool, Int, Int](False, -1, -1)
     var q = run.ew(k, OP_ADDS, run.rand(k, n, 1, 0x1A2C05, 91, 0), s=-0.5)
@@ -137,13 +140,13 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Boo
         run.place_rows(k, qd, run.reshape(q, 1, n), 0)
     var alphas = List[Float64]()
     var betas = List[Float64]()
-    var m = min(n, max(2 * nc + 1, 20))
+    var m = lz_top_width(n, nc)
     var j = 0
     var stop = False
     var th = -1
     var yv = -1
     var top = List[Int]()
-    while True:  # driver-loop: over Lanczos basis growth rounds (at most log2(_LANCZOS_MAX_M / 20) + 1)
+    while True:  # driver-loop: over Lanczos basis growth rounds (at most log2(LZ_TOP_MAX_BASIS / 20) + 1)
         if j < m and not stop:
             # `_lanczos_batch`: steps j .. m - 1, then their alphas and betas
             # up to the first breakdown
@@ -156,7 +159,7 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Boo
             var abp = run.ptr(ab)
             var reached = m
             var broke = False
-            for jj in range(j, m):  # driver-loop: over this batch's Lanczos steps (at most _LANCZOS_MAX_M)
+            for jj in range(j, m):  # driver-loop: over this batch's Lanczos steps (at most LZ_TOP_MAX_BASIS)
                 var av = Float64(abp[jj])
                 var bv = Float64(abp[cap + jj])
                 alphas.append(av)
@@ -197,11 +200,11 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Boo
             big = 1.0
         var last = run.take_cols(run.rows(yv, j - 1, j), top)
         var res = run.word(k, run.reduce(k, run.ew(k, OP_SCALE, last, s=betas[j - 1]), SEL_MAXABS), 0)
-        if stop or res <= _LANCZOS_TOL * big:
+        if stop or res <= small * big:
             break
         if m >= cap:
             return Tuple[Bool, Int, Int](False, -1, -1)
-        m = min(min(n, 2 * m), _LANCZOS_MAX_M)
+        m = min(min(n, 2 * m), LZ_TOP_MAX_BASIS)
     var yt = run.take_cols(yv, top)
     var qm: Int
     if run.on_dev(qd):
@@ -212,14 +215,31 @@ def mani_lanczos_top(mut run: MRun, k: Int, a: Int, nc: Int) raises -> Tuple[Boo
     return (True, run.take_cols(th, top), v)
 
 
-def mani_top_eig(mut run: MRun, k: Int, a: Int, nc: Int, topk: Bool) raises -> Tuple[Int, Int]:
+def mani_top_eig(mut run: MRun, k: Int, a: Int, nc: Int, topk: Bool, named: Bool = False, tol: Float64 = 0.0,
+                 max_iter: Int = 0) raises -> Tuple[Int, Int]:
     """`_top_eig(k, A, nc, topk)`: the nc largest eigenpairs (descending),
-    vectors in columns, each column signed by svd_flip(u_based_decision=True)."""
+    vectors in columns, each column signed by svd_flip(u_based_decision=True).
+    `named` (Isomap's eigen_solver='arpack', or its 'auto' with a stated tol
+    or max_iter where 'auto' picks the iteration): the Lanczos iteration with
+    `tol` and `max_iter`, which raises when it does not converge."""
     var n = run.r(a)
     var found = False
     var w = -1
     var v = -1
-    if topk and n > _LANCZOS_MIN_N and nc < _LANCZOS_MAX_NC:
+    var lanczos = topk and n > _LANCZOS_MIN_N and nc < _LANCZOS_MAX_NC
+    if nc < n and (named or (lanczos and (tol > 0.0 or max_iter > 0))):
+        # (nc not below n: the dense solver, as scipy's eigsh answers a dense matrix with k >= n)
+        var got = mani_lanczos_top(run, k, a, nc, tol, max_iter)
+        if not got[0]:
+            raise Error("RuntimeError: mojolearn Isomap: eigen_solver='arpack' did not converge for " + String(nc)
+                        + " components of " + String(n) + " samples within "
+                        + (String("max_iter=") + String(max_iter) if max_iter > 0
+                           else String("its Lanczos basis limit"))
+                        + "; pass eigen_solver='dense', or a larger tol")
+        found = True
+        w = got[1]
+        v = got[2]
+    elif lanczos:
         var got = mani_lanczos_top(run, k, a, nc)
         found = got[0]
         w = got[1]
@@ -343,6 +363,9 @@ struct IsoPlan(Copyable, Movable):
     var kind: Int
     var pw: Float64
     var topk: Bool
+    var arpack: Bool  # eigen_solver == 'arpack': the Lanczos iteration at every size
+    var eig_tol: Float64  # tol and max_iter of that iteration (0: scipy's default and None)
+    var eig_max_iter: Int
     var nc: Int
     # lane w749b (neighbors_algorithm='kd_tree' / 'ball_tree'): arena matrices n x nn of each row's nn nearest OTHER
     # rows found by a tree (cluster/neighbor_search.mojo), the row numbers as exact floats and the distances; -1: the
@@ -359,6 +382,9 @@ struct IsoPlan(Copyable, Movable):
         self.kind = 0
         self.pw = 2.0
         self.topk = True
+        self.arpack = False
+        self.eig_tol = 0.0
+        self.eig_max_iter = 0
         self.nc = 2
 
 
@@ -429,7 +455,7 @@ def iso_fit_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> IsoFit:
     out.kc = centered[0]
     out.col = centered[1]
     out.allm = centered[2]
-    var eig = mani_top_eig(run, k, out.kc, plan.nc, plan.topk)
+    var eig = mani_top_eig(run, k, out.kc, plan.nc, plan.topk, plan.arpack, plan.eig_tol, plan.eig_max_iter)
     out.w = eig[0]
     out.v = eig[1]
     out.em = run.ew(k, OP_MUL, eig[1], run.ew(k, OP_SQRT, eig[0]))
@@ -561,10 +587,12 @@ struct LlePlan(Copyable, Movable):
     # rows found by a tree, the row numbers as exact floats; -1: the fit finds them itself (`mani_knn`)
     var given_idx: Int
     var arpack: Bool  # eigen_solver == 'arpack' (lane w768a): `lle_lanczos_run`, whatever the method and the size
+    var eig_tol: Float64  # the parameter tol: the stopping test of either iteration
 
     def __init__(out self):
         self.given_idx = -1
         self.arpack = False
+        self.eig_tol = 1e-6
         self.method = LLE_STANDARD
         self.nn = 5
         self.nc = 2
@@ -594,7 +622,7 @@ struct LleFit(Movable):
         self.norms = List[Float64]()
 
 
-def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed: Int,
+def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed: Int, tol: Float64,
                      mut outcome: LleFit) raises -> Tuple[Bool, Int, Int]:
     """`_lle_smallest(k, F, nc, max_iter, seed)`: (found, embedding, sv) by
     the shift-invert subspace iteration on the deflated F0; not found sends
@@ -656,7 +684,9 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     var ym = run.zeros(n1, nc)
     var sm = run.zeros(1, p)
     var change = List[Float64](length=1, fill=0.0)
-    var tols: List[Float64] = [floor, _LLE_SUBSPACE_TOL, _LLE_STALL_TOL]
+    # the parameter tol where it is above what the float32 iteration settles to
+    var settled = tol if tol > _LLE_SUBSPACE_TOL else _LLE_SUBSPACE_TOL
+    var tols: List[Float64] = [floor, settled, _LLE_STALL_TOL]
     var pf = run.addr(f0)
     var pl = run.addr(lu)
     var pp = run.addr(pm)
@@ -686,7 +716,7 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     return (True, run.ew(k, OP_MUL, v, signs), sv)
 
 
-def lle_lanczos_run(mut run: MRun, k: Int, f: Int, nc: Int, mut outcome: LleFit) raises:
+def lle_lanczos_run(mut run: MRun, k: Int, f: Int, nc: Int, tol: Float64, max_iter: Int, mut outcome: LleFit) raises:
     """eigen_solver='arpack' (lane w768a): the embedding by the shift-invert Lanczos iteration at 0, which is what
     scikit-learn's `null_space` asks of ARPACK (eigsh(M, k + 1, sigma=0.0), its first pair dropped), over the one
     Lanczos body ClassicalMDS and Isomap run (`mani_lanczos_top`).
@@ -731,11 +761,11 @@ def lle_lanczos_run(mut run: MRun, k: Int, f: Int, nc: Int, mut outcome: LleFit)
     var iz = run.mm(k, inverse, z, False, False)
     var half = run.ew(k, OP_SUB, inverse, run.mm(k, iz, z, False, True))
     var b = run.mm(k, half, half, False, True)
-    var got = mani_lanczos_top(run, k, b, nc)
+    var got = mani_lanczos_top(run, k, b, nc, tol, max_iter)
     if not got[0]:
         raise Error("RuntimeError: LocallyLinearEmbedding: eigen_solver='arpack' did not converge for "
-                    + String(nc) + " components of " + String(n) + " samples within its Lanczos basis limit; pass "
-                    + "eigen_solver='dense'")
+                    + String(nc) + " components of " + String(n) + " samples within max_iter=" + String(max_iter)
+                    + " and its Lanczos basis limit; pass eigen_solver='dense', or a larger tol")
     var error = 0.0
     for i in range(nc):  # small-loop(the kept eigenvalues)
         var theta = run.at(got[1], i)
@@ -773,14 +803,14 @@ def lle_fit_run(mut run: MRun, k: Int, hk: Int, m: Int, plan: LlePlan) raises ->
         iw = run.lle_local(k, m, idm, 2, nn, nc, plan.tol)
     if plan.arpack:
         run.enable_lle_precision(k)
-        lle_lanczos_run(run, k, iw, nc, out)
+        lle_lanczos_run(run, k, iw, nc, plan.eig_tol, plan.max_iter, out)
         return out^
     var found = False
     var em = -1
     var sv = -1
     if plan.method == LLE_STANDARD and plan.auto_solver and n > _LLE_ITER_MIN_N and nc + 1 < _LLE_ITER_MAX_K:
         run.enable_lle_precision(k)
-        var got = lle_smallest_run(run, k, iw, nc, plan.max_iter, plan.seed, out)
+        var got = lle_smallest_run(run, k, iw, nc, plan.max_iter, plan.seed, plan.eig_tol, out)
         if out.refusal != 0:
             return out^
         found = got[0]

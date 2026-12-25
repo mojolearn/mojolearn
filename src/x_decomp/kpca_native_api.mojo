@@ -45,7 +45,8 @@ struct KPCAEigenRequest(Copyable, Movable):
 struct KPCASolverRequest(Copyable, Movable):
     """The centered kernel's top eigenpairs by a named solver (lane w749a). `solver`: KPCA_SOLVER_ARPACK (the
     restarted Lanczos; it raises when it does not converge, it never answers from another solver) or
-    KPCA_SOLVER_RANDOMIZED (the randomized range finder: `iterations` power iterations, `seed` its draws)."""
+    KPCA_SOLVER_RANDOMIZED (the randomized range finder: `iterations` power iterations, `seed` its draws).
+    `max_iter` (0: None) and `tol` are the Lanczos iteration's, as eigsh's."""
     var centered: Int
     var values: Int
     var vectors: Int
@@ -55,6 +56,8 @@ struct KPCASolverRequest(Copyable, Movable):
     var iterations: Int
     var seed: Int
     var remove_zero: Bool
+    var max_iter: Int
+    var tol: Float64
 
 
 trait KPCANativeKernels:
@@ -94,11 +97,13 @@ def kpca_native_dispatch[K: KPCANativeKernels](operation: Int, aa: Int, na: Int,
             value = K.eigen(KPCAEigenRequest(a[0], a[1], a[2], a[3], a[4], a[5],
                 p[0] != 0, p[1], p[2], p[3], p[4] != 0, p[5] != 0, f[0]))
         elif operation == KPCA_EIGEN_SOLVER:
-            if na != 3 or np != 6 or nf != 0 or aa == 0 or pp == 0:
-                raise Error("KernelPCA native ABI: the named eigensolver requires 3 addresses and 6 integers")
+            if na != 3 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("KernelPCA native ABI: the named eigensolver requires 3 addresses, 7 integers and one scalar")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
-            value = K.eigen_solver(KPCASolverRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5] != 0))
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.eigen_solver(KPCASolverRequest(a[0], a[1], a[2], p[0], p[1], p[2], p[3], p[4], p[5] != 0,
+                p[6], f[0]))
         else:
             raise Error("KernelPCA native ABI: unknown operation")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = value
@@ -143,6 +148,6 @@ struct KPCANativeDriver(Copyable, Movable):
     def eigen_solver(self, r: KPCASolverRequest) raises -> Int:
         """KPCA_EIGEN_SOLVER (lane w749a): the kept count by the named solver."""
         var a: Array[Int, 3] = [r.centered, r.values, r.vectors]
-        var p: Array[Int, 6] = [r.rows, r.requested, r.solver, r.iterations, r.seed, Int(r.remove_zero)]
-        var f: Array[Float64, 0] = []
+        var p: Array[Int, 7] = [r.rows, r.requested, r.solver, r.iterations, r.seed, Int(r.remove_zero), r.max_iter]
+        var f: Array[Float64, 1] = [r.tol]
         return native_descriptor_call_fixed(self.entry, KPCA_EIGEN_SOLVER, a, p, f)

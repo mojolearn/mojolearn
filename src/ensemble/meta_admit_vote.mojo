@@ -80,6 +80,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_route_resolve import member_route, member_route_words
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
 from core.member_schema import schema_find, schema_type_name
+from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
 from core.member_host_door import member_host_cw_codes_spec  # nested-meta AUDIT H: a dict over a fit's labels
@@ -219,7 +220,12 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
             return _refused(kind, cap, refusal^, made, nested)
     var weights = List[Float64]()
     var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
-    return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
+    # the soft flag; 2 with flatten_transform=False, whose transform is one block a member (it is read in soft voting
+    # only, as scikit-learn reads it)
+    var flag = 1.0 if soft else 0.0
+    if soft and not _truthy(_final(e, given, "flatten_transform")):
+        flag = 2.0
+    return _admitted(kind, flag, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
                      MselSplitSpec())
 
 
