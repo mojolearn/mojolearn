@@ -6094,6 +6094,9 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s takes no ParamGrid", f.path))
 		}
 		if o.dstOf != "" {
+			if t, ok := o.dst.(SessionTensor); ok { // lane w885 (InSession): an option that is no value is one of two
+				return f.callIn(t.of, arrays, opts)
+			}
 			if given == nil {
 				given = make(map[string]Array)
 			}
@@ -6113,6 +6116,9 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	for _, a := range arrays {
 		v, err := givenViewOf(a.array)
 		if err != nil {
+			if given, ok := err.(tensorGiven); ok { // lane w885: a session's tensor: the call is made there
+				return f.callIn(given.of, arrays, opts)
+			}
 			return nil, err
 		}
 		if v.absent {
