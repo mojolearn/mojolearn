@@ -42,7 +42,8 @@ scalar a step or an epoch (never per parameter):
 
 The schedule's eight argument words (`NN_SCHED_ARGS`, compile's
 `sched_args`) by schedule:
-  multi_step        the milestones (epochs, any order, a repeat counts again; -1 unused), up to 8
+  multi_step        the milestones (epochs, any order, a repeat counts again; -1 unused); the ones past the eighth
+                    follow (autograd/sequential_compile_words.mojo SEQ_MS_MARK)
   cosine            [T_max (any number but 0), eta_min]
   cosine_warm_..    [T_0, eta_min, T_mult]
   linear_warmup     [warmup_steps, total_steps]
@@ -211,27 +212,13 @@ def nn_optim_admit(
         return
     if sched > NN_SCHED_LAST:
         raise Error("ValueError: unknown learning-rate schedule code " + String(sched))
-    if len(args) != NN_SCHED_ARGS:
+    if len(args) < NN_SCHED_ARGS or (len(args) > NN_SCHED_ARGS and sched != NN_SCHED_MULTI_STEP):
         raise Error("ValueError: the schedule needs its " + String(NN_SCHED_ARGS) + " argument words")
-    for i in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
+    for i in range(len(args)):  # small-loop(the schedule's argument words, once per fit)
         if not _finite(args[i]):
             raise Error("ValueError: the schedule's arguments must be finite numbers")
-    if sched == NN_SCHED_MULTI_STEP:
-        # torch's Counter of milestones: their order means nothing and a repeated one multiplies by gamma again
-        var used = 0
-        for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            var m = args[i]
-            if m < 0.0:
-                for j in range(i, NN_SCHED_ARGS):  # small-loop(8 milestone words)
-                    if args[j] >= 0.0:
-                        raise Error("ValueError: milestones must be listed first, then unused words")
-                break
-            if not _whole(m):
-                raise Error("ValueError: milestones must be whole epochs >= 0")
-            used += 1
-        if used == 0:
-            raise Error("ValueError: multi_step needs at least one milestone")
-    elif sched == NN_SCHED_COSINE:
+    # (multi_step: torch checks nothing of its milestones; `nn_multi_step_count` says which count)
+    if sched == NN_SCHED_COSINE:
         # torch checks nothing of T_max and only divides by it: a fractional or negative one is served, 0 is not
         if args[0] == 0.0:
             raise Error("ValueError: cosine's T_max must not be 0")
@@ -363,10 +350,11 @@ def nn_cosine_whole(period: Float64) -> Bool:
 
 
 def nn_multi_step_count(args: List[Float64], epoch: Int) -> Int:
-    """The milestones passed by zero-based epoch `epoch` (torch MultiStepLR: lr gamma^k)."""
+    """The milestones passed by zero-based epoch `epoch` (torch MultiStepLR: lr gamma^k). torch steps by a Counter of
+    them, so one that is no whole epoch >= 0 (an unused word's -1, a fractional or negative milestone) counts at none."""
     var k = 0
-    for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-        if args[i] >= 0.0 and Int(args[i]) <= epoch:
+    for i in range(len(args)):  # small-loop(the milestones, once per epoch)
+        if args[i] >= 0.0 and args[i] <= Float64(epoch) and _whole(args[i]):
             k += 1
     return k
 

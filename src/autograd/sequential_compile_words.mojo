@@ -94,11 +94,28 @@ def seq_compile_cw_words(words: List[Float64], start: Int) -> Int:
     return 2 + Int(words[start + 1])
 
 
+#: MULTISTEPLR'S MILESTONES PAST THE EIGHTH (lane w854): [SEQ_MS_MARK, n, m_8 .. m_{7+n}] after the per-class weights
+#: and before any group words, in compile's stored words and in the fit's float words alike; absent when the schedule's
+#: eight argument words (SEQ_C_SCHED_ARGS) hold them all. ("NNMS": never a group block's first word, as SEQ_CW_MARK.)
+comptime SEQ_MS_MARK = 0x4E4E4D53
+
+
+def seq_compile_ms_words(words: List[Float64], start: Int) -> Int:
+    """The words of the further milestones' block when it starts at `start` (after the per-class weights), 0 when
+    there is none. Once per compile, fit, save or load."""
+    if len(words) >= start + 2 and words[start] == Float64(SEQ_MS_MARK):
+        var n = Int(words[start + 1])
+        if n >= 1 and n <= len(words) - start - 2:
+            return 2 + n
+    return 0
+
+
 def seq_compile_tail_end(words: List[Float64]) -> Int:
-    """The end of compile's stored words: SEQ_COMPILE_WORDS, the mixed-precision words and the per-class weights
-    (the group words follow)."""
+    """The end of compile's stored words: SEQ_COMPILE_WORDS, the mixed-precision words, the per-class weights and the
+    milestones past the eighth (the group words follow)."""
     var at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(words) >= 0 else 0)
-    return at + seq_compile_cw_words(words, at)
+    at += seq_compile_cw_words(words, at)
+    return at + seq_compile_ms_words(words, at)
 
 
 def _take_text(words: List[Float64], mut at: Int) raises -> String:

@@ -37,6 +37,7 @@ from core.member_schema_types import (
 )
 # lane nn2b2: compile(param_groups=, no_decay=) (the ParamGroup reader is a leaf: no cycle through the schema table)
 from training.param_group_spec import param_group_read
+from training.schedule_spec_words import schedule_milestone_word  # lane w854: MultiStepLR's milestone words
 from autograd.nn_pg import pg_admit_key
 from autograd.nn_pgseq import PGSEQ_GROUP_WORDS, pgseq_admit_schedule
 from core.member_schema_text import schema_word_put, schema_text_type
@@ -66,7 +67,7 @@ from autograd.sequential_compile_words import (
     SEQ_LOSS_HUBER, SEQ_LOSS_TOKEN_CROSS_ENTROPY, SEQ_LOSS_L1, SEQ_LOSS_SMOOTH_L1, SEQ_LOSS_NLL, SEQ_LOSS_KL_DIV,
     SEQ_LOSS_CTC, SEQ_LOSS_DICE, SEQ_LOSS_DICE_CE, SEQ_LOSS_BCE, SEQ_LOSS_POISSON_NLL, SEQ_LOSS_SOFT_MARGIN,
     SEQ_LOSS_MULTILABEL_SOFT_MARGIN, SEQ_LOSS_HINGE_EMBEDDING, SEQ_LOSS_MULTI_MARGIN, SEQ_PG_MARK, SEQ_LM_FORM,
-    SEQ_LM_DIMS, SEQ_LM_WORDS, SEQ_CW_MARK,
+    SEQ_LM_DIMS, SEQ_LM_WORDS, SEQ_CW_MARK, SEQ_MS_MARK,
 )
 
 #: the door's NN_SCALE_FN_WORDS (bindings/sequential_keys_unpack.mojo:19)
@@ -426,9 +427,9 @@ comptime _S_LINEAR = 10
 comptime _S_POLYNOMIAL = 11
 comptime _S_CYCLIC = 12
 comptime _S_CONSTANT_FACTOR = 13  # task O's torch-meaning ConstantLR (the hand-off in `_schedule_into`)
-#: MultiStepLR's words: [1] the milestone count, [2 .. 9] the milestones (training/schedule_member.mojo)
+#: MultiStepLR's words: [1] the milestone count, the milestones at `schedule_milestone_word`
+#: (training/schedule_spec_words.mojo)
 comptime _MS_COUNT = 1
-comptime _MS_FIRST = 2
 comptime _MS_GAMMA = 10
 comptime _MS_LAST_EPOCH = 11
 
@@ -726,8 +727,8 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue, optimizer: SchemaVa
     elif kind == _S_MULTI_STEP:
         var count = Int(_w(n, _MS_COUNT, 0.0))
         var items = List[Float64](capacity=count)
-        for k in range(count):  # small-loop(1 .. 8 milestones, once per configure)
-            items.append(_w(n, _MS_FIRST + k, 0.0))
+        for k in range(count):  # small-loop(the milestones, once per configure)
+            items.append(_w(n, schedule_milestone_word(k), 0.0))
         o[_O_SCHEDULE] = _sv_text("multi_step")
         o[_O_MILESTONES] = SchemaValue(items^)
         o[_O_GAMMA] = _sv_float(_w(n, _MS_GAMMA, 0.1))
@@ -928,18 +929,22 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
         eps = _or(o[_O_EPS], 1e-6)
         f2 = _or(o[_X_RHO], 0.9)
     var args = List[Float64](length=NN_SCHED_ARGS, fill=0.0)
+    var milestones = List[Float64]()  # MultiStepLR's that a fit's epoch can equal, in the order given
     if sched == NN_SCHED_MULTI_STEP:
         ref ms = o[_O_MILESTONES]
         if ms.kind == SCHEMA_VALUE_NONE:
-            raise Error("ValueError: multi_step needs milestones: 1 to 8 epochs")
+            raise Error("ValueError: multi_step needs milestones: a list of epochs")
         if ms.kind != SCHEMA_VALUE_NUMBERS and ms.kind != SCHEMA_VALUE_TEXT:
             # Python's len() of a scalar
             raise Error("TypeError: object of type '" + schema_text_type(ms) + "' has no len()")
         var values = seq_py_items(ms)
-        if len(values) < 1 or len(values) > NN_SCHED_ARGS:
-            raise Error("ValueError: multi_step needs milestones: 1 to 8 epochs")
+        for k in range(len(values)):  # small-loop(the milestones, once per configure)
+            # torch's Counter key that no epoch equals (a fractional or negative number) never fires: no word of the fit
+            var m = values[k]
+            if m >= 0.0 and m < 9.0e15 and Float64(Int(m)) == m:
+                milestones.append(m)
         for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            args[k] = values[k] if k < len(values) else -1.0
+            args[k] = milestones[k] if k < len(milestones) else -1.0
     elif sched == NN_SCHED_COSINE:
         args[0] = _need(o[_O_T_MAX], "cosine needs T_max (epochs)")
         args[1] = seq_py_float(o[_O_ETA_MIN])
@@ -1115,6 +1120,12 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
         w.append(Float64(len(class_weight)))
         for k in range(len(class_weight)):  # small-loop(the classes' weights, once per compile)
             w.append(class_weight[k])
+    # lane w854: MultiStepLR's milestones past the eighth (autograd/sequential_compile_words.mojo SEQ_MS_MARK)
+    if len(milestones) > NN_SCHED_ARGS:
+        w.append(Float64(SEQ_MS_MARK))
+        w.append(Float64(len(milestones) - NN_SCHED_ARGS))
+        for k in range(NN_SCHED_ARGS, len(milestones)):  # small-loop(the further milestones, once per compile)
+            w.append(milestones[k])
     # param_groups and no_decay (the door :1509-1519): the optimizers and schedules that never take groups refuse
     # them first, in the door's words; then the groups are admitted and stored after the compile words (lane nn2b2:
     # bindings/nn_pgseq_compile_pack.mojo `pgseq_compile_groups` in core, `seq_compile_groups_encode`)

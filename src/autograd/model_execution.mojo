@@ -25,6 +25,7 @@ from autograd.nn_pgseq import PgSeqTable, pgseq_table  # nn-blocks-pgseq
 from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS, nn_loss_admit  # lane p090n-loss2
 from autograd.amp_words import AmpConfig, NN_AMP_MARK, NN_AMP_WORDS, nn_amp_admit  # lane mixed-precision
 from autograd.sequential_compile_words import seq_compile_cw_at  # lane w600a (S2): the per-class weights' block
+from autograd.sequential_compile_words import seq_compile_ms_words  # lane w854: the milestones past the eighth
 from autograd.cast_ops import gather_labels
 from autograd.profile import ag_profile_on, ag_profile_reset, ag_profile_report
 from autograd.sliding_window import SWI_MARK, model_sliding_window_native  # nn-3d-infer
@@ -182,6 +183,14 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         for k in range(nw):  # small-loop(the classes' weights, once per fit)
             class_weight.append(Float32(fp[groups_at + 2 + k]))
         groups_at += 2 + nw
+        grouped = len(fp) > groups_at
+    # lane w854: MultiStepLR's milestones past the eighth may follow, before the groups' (one compare a fit when absent;
+    # autograd/sequential_compile_words.mojo SEQ_MS_MARK)
+    if grouped:
+        var further = seq_compile_ms_words(fp, groups_at)
+        for k in range(2, further):  # small-loop(the further milestones, once per fit)
+            sched_args.append(fp[groups_at + k])
+        groups_at += further
         grouped = len(fp) > groups_at
     for i in range(FIT_FLOATS, table_end):  # driver-loop: admitted native model scalar words
         table.append(Float32(fp[i]))
