@@ -381,6 +381,16 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     if read.refusal.byte_length() > 0:
         _ = schema_hook_refuse(validate, read.refusal)
         return
+    if e.name == "LocalOutlierFactor":
+        # lane w849: its own seven words stand first, so p is word 8 and the tail one word further
+        # (cluster/xneighbors_member.mojo THE METRIC'S SEARCH)
+        if read.p_given:
+            schema_word_put(words, MSPACE_TAIL, read.p)
+        var tail = List[Float64]()
+        read.put_tail(tail)
+        for k in range(MSPACE_TAIL, len(tail)):  # small-loop(the metric's own values)
+            schema_word_put(words, k + 1, tail[k])
+        return
     if read.p_given and not dbscan:
         schema_word_put(words, _P_WORD, read.p)
     read.put_tail(words)

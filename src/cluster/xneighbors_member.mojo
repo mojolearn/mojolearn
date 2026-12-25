@@ -327,6 +327,15 @@ from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN,
 )
 from core.host_finite_scan import host_all_finite_f32
+# lane w849: LocalOutlierFactor's search under another metric (THE METRIC'S SEARCH)
+from cluster.neighbors_member import (
+    NB_QUERY_KNEIGHBORS, NEIGHBORS_BLOCK_EFFECTIVE_METRIC, NEIGHBORS_BLOCK_METRIC_PARAMS, knn_effective_metric_code,
+    neighbors_member_v2,
+)
+from core.device_route import DeviceRoute
+from core.hotpath_impl import HP_I32, HP_I64, cast_elements
+from core.member_abi import MemberRef, member_call
+from neighbors.neighbors_knn_run import KNN_DIST_L2_SQRT_EXPANDED
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from checks.numerics import identical_mul64  # w520-s2: OneClassSVM coef_'s pinned products
@@ -471,6 +480,9 @@ comptime LOF_BLOCK_CSR_DATA = MEMBER_BLOCK_FAMILY + 47
 #: such a state's save walk (cluster/neighbor_search.mojo `neighbor_leaf_export` / `neighbor_leaf_import`): leaf_size
 #: is a FIT option word, so a loaded model built its tree with the default. A brute-force state walks its five blocks
 comptime LOF_BLOCK_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 49
+#: effective_metric_ of a LocalOutlierFactor state (lane w849; by name only): int32 1 x 1, the text code of
+#: core/schema/neighbors.json's row
+comptime LOF_BLOCK_EFFECTIVE_METRIC = MEMBER_BLOCK_FAMILY + 50
 #: MEMBER_OP_IMPORT, family-local `call.flags` bit read with MEMBER_IMPORT_DONE (wave 6 lane ANB; set only by the
 #: public queries' hold misses, bindings/member_xneighbors_boundary_door.mojo `_nc_state` / `_lof_state` /
 #: `_ocsvm_state` with `finite` False): A QUERY STATE. A block no query reads may be absent (not imported):
@@ -614,6 +626,12 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     # tree word, the tree over the fitted rows (built at fit and at an import's end, released at the next of either
     # and at free)
     var lof_search: NeighborSearch
+    # lane w849 (THE METRIC'S SEARCH below `_lof_opt`): under a metric that is not the euclidean distance, the
+    # NearestNeighbors NEW words its searches run by (empty: euclidean, the plan's own search) and the
+    # NearestNeighbors state over the fitted rows (0: not fitted), freed with this one
+    var near_words: List[Float64]
+    var near: Int
+    var near_code: List[Int32]
     var neighbors: Int
     var offset: Float64
     var rows_addr: Int
@@ -852,6 +870,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.contamination = 0.0
         self.unfused = False
         self.lof_search = NeighborSearch()
+        self.near_words = List[Float64]()
+        self.near = 0
+        self.near_code = List[Int32](length=1, fill=Int32(KNN_DIST_L2_SQRT_EXPANDED))
         self.neighbors = 0
         self.offset = 0.0
         self.rows_addr = 0
@@ -1041,7 +1062,8 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V8 (w550-a1): `kp_center` (KernelCenterer, kind 3's centering-only form).
 # V9 (lane w749b): `lof_search` (audit w749a's tree search state, added without a new name) and NeighborSearch's
 # `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout is the slot's).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV9", 9, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V10 (lane w849): `near_words`, `near`, `near_code` (LocalOutlierFactor's search under another metric).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV10", 10, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1241,6 +1263,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             raise Error("member ABI: a LocalOutlierFactor member's algorithm word is 0 (brute force), 2 (kd_tree) "
                 + "or 3 (ball_tree), got " + String(algorithm))
         state.lof_search.algorithm = algorithm
+        if count >= _LOF_WORDS:
+            _near_words(state, words, count, algorithm)
     return _STORE.mint(state^)
 
 
@@ -1257,6 +1281,7 @@ def _release_slot(handle: Int) raises:
             neighbor_search_drop(gone.lof_search)
         except:
             pass
+    _near_free(gone.near)
     if gone.rows_slot >= 0:
         try:
             arena_cache_free(gone.rows_store, gone.rows_slot)
@@ -1633,9 +1658,10 @@ def _kp_folds(slot: _SlotPtr) -> Bool:
     clear: the caller gathers the fold's host rows, as for every kind outside `_rows_fold_kind`). One compare. A
     KernelCenterer (lane w550-a1) keeps no rows either: the caller gathers a fold's host rows for it too. A
     LocalOutlierFactor of algorithm='kd_tree' / 'ball_tree' (lane w833) builds its tree from host rows
-    (`neighbor_tree_build`), which a device fold's are not: it was handed a slot's word as an address."""
+    (`neighbor_tree_build`), which a device fold's are not: it was handed a slot's word as an address. One of another
+    metric (lane w849) fits a NearestNeighbors state over host rows."""
     if slot[].kind == XNEIGHBORS_KIND_LOF:
-        return slot[].lof_search.algorithm == NEIGHBOR_ALGORITHM_BRUTE
+        return slot[].lof_search.algorithm == NEIGHBOR_ALGORITHM_BRUTE and len(slot[].near_words) == 0
     return slot[].kind != XNEIGHBORS_KIND_KERNEL_PCA or not (slot[].kp_inverse or slot[].kp_center)
 
 
@@ -1797,6 +1823,7 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     request.scores = Int(scores.unsafe_ptr())
     var driver = XnDriver(call[].route.entry.call)
     var outcome = LofFitOutcome()
+    var near = 0
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and k >= 1:
         # audit w749a: algorithm='kd_tree' / 'ball_tree' RUN THEIR TREE (they were refused; before lane w749 they ran
         # the brute-force search under the tree's name). The rows are tested finite first, so a refused refit still
@@ -1817,10 +1844,24 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
         neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
                                  Int(ids.unsafe_ptr()))
         outcome = lof_fit_given_run(driver, request, ids^)
+    elif len(slot[].near_words) > 0 and k >= 1:
+        # lane w849: another metric's neighbours, then the same stages. A refused refit leaves the last good fit
+        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
+            admitted_finite_refuse(1, estimator)
+        near = _near_fit(slot, call, call[].x.data, rows, features)
+        try:
+            var ids = _near_search(call, near, 0, rows, features, k, request.distances)
+            outcome = lof_fit_given_run(driver, request, ids^)
+        except error:
+            _near_free(near)
+            raise error^
     else:
         outcome = lof_fit_run(driver, request)
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
+    if near != 0:
+        _near_free(slot[].near)
+        slot[].near = near
     if labels:
         lof_fit_labels_run(driver, request.scores, rows, outcome.offset, call[].dst.data)
     slot[].fitted = False
@@ -1872,6 +1913,13 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
                           Int(found.unsafe_ptr()), Int(ids.unsafe_ptr()))
         lof_query_given_run(XnDriver(call[].route.entry.call), request, found^, ids^)
         return
+    if slot[].near != 0 and rows > 0:
+        _lof_rows_finite(call, estimator)  # lane w849: another metric's neighbours, then the same stages
+        var found = List[Float32](length=rows * slot[].neighbors, fill=Float32(0.0))
+        var ids = _near_search(call, slot[].near, call[].x.data, rows, slot[].features, slot[].neighbors,
+                               Int(found.unsafe_ptr()))
+        lof_query_given_run(XnDriver(call[].route.entry.call), request, found^, ids^)
+        return
     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
     admitted_finite_refuse(status, estimator)
 
@@ -1886,6 +1934,11 @@ def _lof_tree_queries(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     scan of every tree), refused in the brute-force search's words. Once per call."""
     if not slot[].lof_search.built:
         raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not end)")
+    _lof_rows_finite(call, estimator)
+
+
+def _lof_rows_finite(call: _CallPtr, estimator: String) raises:
+    """A query's rows tested finite before a search that does not test them (a tree's, another metric's)."""
     if call[].x.data < 0:
         _slot_finite(call, estimator)
         return
@@ -1907,6 +1960,117 @@ def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
         return default
     return _F64P(unsafe_from_address=call[].params)[at]
+
+
+# THE METRIC'S SEARCH (lane w849): LocalOutlierFactor under any metric but the euclidean distance (metric, p,
+# metric_params; they were refused). scikit-learn's LocalOutlierFactor is a KNeighborsMixin: its neighbours are
+# NearestNeighbors' under the same words. So this state holds a NearestNeighbors state (cluster/neighbors_member.mojo) over
+# its fitted rows, its fit and its queries take their distances and row numbers from that state's kneighbors, and the
+# densities, scores and offset are the euclidean fit's own stages on them (neighbors/lof_run.mojo `*_given_run`). The
+# route's `second` slot is the neighbours provider (cluster/member_route_rows_fam2d.mojo). NEW words past the first seven:
+# [7] the metric code (neighbors.json's), [8] p, [9 ..] metric_params' tail (neighbors/metric_space.mojo THE WORDS).
+comptime _LOF_WORDS = 9
+
+
+def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algorithm: Int):
+    """The NearestNeighbors NEW words of this state's metric; none for the euclidean distance, whatever its spelling.
+    Once per NEW."""
+    var code = Int(words[7])
+    var tail = count > _LOF_WORDS and words[_LOF_WORDS] != 0.0
+    if not tail and knn_effective_metric_code(code, words[8]) == KNN_DIST_L2_SQRT_EXPANDED:
+        return
+    # NearestNeighbors' algorithm words: -1 brute force, -3 the KD tree, -4 the ball tree
+    var search = -3.0 if algorithm == NEIGHBOR_ALGORITHM_KD_TREE else (
+        -4.0 if algorithm == NEIGHBOR_ALGORITHM_BALL_TREE else -1.0)
+    state.lof_search.algorithm = NEIGHBOR_ALGORITHM_BRUTE  # the inner state holds the tree
+    state.near_words = [2.0, words[1], words[7], words[8], 0.0, 0.0, search, 1.0]
+    for i in range(_LOF_WORDS, count):  # small-loop(the metric's own values, once per construction)
+        state.near_words.append(words[i])
+
+
+def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
+    if not call[].route.has_second:
+        raise Error("member ABI: a LocalOutlierFactor member of another metric needs the neighbours provider")
+    var inner = MemberCall(call[].route, state)
+    inner.route.entry = call[].route.second
+    return inner^
+
+
+@always_inline
+def _near_ref() -> MemberRef:
+    """The NEIGHBORS member entry, with no device-work address: the outer call of this member holds the lock."""
+    return MemberRef(EntryRef(neighbors_member_v2, 0), 0)
+
+
+def _near_free(state: Int):
+    """Free a NearestNeighbors state (0: none). Never raises: it runs on refusal paths and at FREE."""
+    if state == 0:
+        return
+    try:
+        var inner = MemberCall(DeviceRoute(0), state)
+        _ = member_call(_near_ref(), MEMBER_OP_FREE, inner)
+    except:
+        pass
+
+
+def _near_fit(slot: _SlotPtr, call: _CallPtr, x: Int, rows: Int, features: Int) raises -> Int:
+    """A new NearestNeighbors state of this metric over the `rows` at `x`, borrowed as this state borrows them. The
+    caller frees it."""
+    var words = slot[].near_words.copy()
+    var inner = _near_member(call, 0)
+    inner.params = Int(words.unsafe_ptr())
+    inner.param_count = len(words)
+    _ = member_call(_near_ref(), MEMBER_OP_NEW, inner)
+    _ = len(words)  # read through the address above
+    try:
+        inner.x = MemberMatrix(x, rows, features, MEMBER_F32)
+        var leaf = List[Float64](length=1, fill=_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
+        inner.flags = MEMBER_FIT_OPTIONS
+        inner.params = Int(leaf.unsafe_ptr())
+        inner.param_count = 1
+        _ = member_call(_near_ref(), MEMBER_OP_FIT, inner)
+        _ = len(leaf)
+    except error:
+        _near_free(inner.state)
+        raise error^
+    return inner.state
+
+
+def _near_search(call: _CallPtr, state: Int, x: Int, nq: Int, features: Int, k: Int, distances: Int) raises -> List[Int32]:
+    """kneighbors of `state`: the float32 nq x k distances into `distances`, the row numbers returned, nearest first.
+    `x` 0: the fitted rows, each left out of its own neighbours; a slot's word: the hand-off rows."""
+    var inner = _near_member(call, state)
+    var options: List[Float64] = [Float64(k), 1.0]
+    var wide = List[Int64](length=nq * k, fill=Int64(0))
+    var ids = List[Int32](length=nq * k, fill=Int32(0))
+    inner.flags = MEMBER_FAMILY_QUERY | MEMBER_FIT_OPTIONS
+    inner.block = NB_QUERY_KNEIGHBORS
+    inner.params = Int(options.unsafe_ptr())
+    inner.param_count = len(options)
+    if x != 0:
+        inner.x = member_word_view(x, nq, features)
+    inner.dst = MemberMatrix(distances, nq, k, MEMBER_F32)
+    inner.y = MemberMatrix(Int(wide.unsafe_ptr()), nq, k, MEMBER_I64)
+    _ = member_call(_near_ref(), MEMBER_OP_PREDICT, inner)
+    _ = len(options)  # read through the address above
+    _ = cast_elements(Int(wide.unsafe_ptr()), HP_I64, Int(ids.unsafe_ptr()), HP_I32, nq * k)
+    _ = len(wide)
+    return ids^
+
+
+def _near_view(slot: _SlotPtr, call: _CallPtr, block: Int) raises -> MemberMatrix:
+    """A block of the NearestNeighbors state, a view of its words."""
+    var inner = _near_member(call, slot[].near)
+    inner.block = block
+    _ = member_call(_near_ref(), MEMBER_OP_EXPORT, inner)
+    return inner.dst
+
+
+def _near_own(slot: _SlotPtr, call: _CallPtr) raises:
+    """The NearestNeighbors state copies its borrowed rows with this one (THE LIFETIME RULE)."""
+    var inner = _near_member(call, slot[].near)
+    inner.flags = MEMBER_EXPORT_OWN
+    _ = member_call(_near_ref(), MEMBER_OP_EXPORT, inner)
 
 
 def _lof_query_rows(slot: _SlotPtr, call: _CallPtr) raises -> Int:
@@ -1963,6 +2127,10 @@ def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int)
             _lof_tree_queries(slot, call, estimator)
             neighbor_tree_knn(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
         return ids^
+    if slot[].near != 0 and nq > 0:
+        if not self_query:
+            _lof_rows_finite(call, estimator)
+        return _near_search(call, slot[].near, 0 if self_query else x, nq, slot[].features, k, distances)
     var plan = LofPlan(nq, slot[].rows, slot[].features, k, self_query, slot[].unfused)
     var driver = XnDriver(call[].route.entry.call)
     var status = plan.select(driver, x, slot[].rows_addr)
@@ -2060,6 +2228,8 @@ def _lof_own_rows(slot: _SlotPtr, call: _CallPtr, download: Bool) raises:
     unsafe_memcpy(dest=owned.unsafe_ptr(), src=_F32P(unsafe_from_address=slot[].rows_addr), count=count)
     slot[].fit_rows = owned^
     slot[].rows_addr = Int(slot[].fit_rows.unsafe_ptr())
+    if slot[].near != 0:
+        _near_own(slot, call)
 
 
 def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2094,9 +2264,13 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].offset_word[0] = slot[].offset
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif block == LOF_BLOCK_METRIC_PARAMS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # w520-s2: effective_metric_params_, always the empty dict (the search is euclidean: metric 'euclidean' or
-        # 'minkowski' at p = 2, scikit-learn's resolution leaves no parameter), 0 x 0
-        call[].dst = MemberMatrix(0, 0, 0, MEMBER_F64)
+        # w520-s2: effective_metric_params_: the empty dict under the euclidean distance (0 x 0), else the
+        # NearestNeighbors state's (lane w849)
+        call[].dst = _near_view(slot, call, NEIGHBORS_BLOCK_METRIC_PARAMS) if slot[].near != 0 else MemberMatrix(
+            0, 0, 0, MEMBER_F64)
+    elif block == LOF_BLOCK_EFFECTIVE_METRIC and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        call[].dst = _near_view(slot, call, NEIGHBORS_BLOCK_EFFECTIVE_METRIC) if slot[].near != 0 else MemberMatrix(
+            Int(slot[].near_code.unsafe_ptr()), 1, 1, MEMBER_I32)
     elif (block == LOF_BLOCK_CSR_STARTS or block == LOF_BLOCK_CSR_COLS or block == LOF_BLOCK_CSR_DATA) and (
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: kneighbors_graph's RESULT, each array 1 x its count
@@ -2169,6 +2343,10 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
         # model saved before that block keeps the state's default, which changes no answer). Once per import.
         neighbor_tree_build(slot[].lof_search, _name(slot), slot[].lof_search.algorithm, slot[].rows_addr, rows,
                             slot[].features, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
+    if len(slot[].near_words) > 0:
+        var near = _near_fit(slot, call, slot[].rows_addr, rows, slot[].features)
+        _near_free(slot[].near)
+        slot[].near = near
     slot[].fitted = True
 
 
@@ -4792,9 +4970,10 @@ def _new(call: _CallPtr) raises:
         if words[1] != 0.0 and words[1] != 1.0:
             raise Error("member ABI: unknown LabelPropagation graph code")
     else:
-        if call[].param_count != 7:
+        if call[].param_count != 7 and call[].param_count < _LOF_WORDS:
             raise Error("member ABI: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
-                + "novelty, contamination auto, contamination, unfused, reserved)")
+                + "novelty, contamination auto, contamination, unfused, algorithm), or nine (the metric code, p) and "
+                + "metric_params' words")
         local_check_n_neighbors(Int(words[1]))
     call[].state = _mint(words, call[].param_count)
 

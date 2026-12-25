@@ -129,6 +129,21 @@
      {"attribute": "log_marginal_likelihood_value_", "on": "$l", "expect": [{"values": [-1.4013094], "tolerance": 1e-4}]},
      {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [300.0, 0.0, 200.0, 100.0]}], "expect": [{"values": [3, 0, 2, 1]}]}
    ]},
+  {"name": "w849_lof_metric",
+   "fixture": "LocalOutlierFactor(n_neighbors=1) of A (0, 0), B (3, 3.5), C (1, 5). Manhattan distances: A-C 6, A-B 6.5, B-C 3.5, so A's reachability is 6, B's and C's 3.5, and A's factor is 6 / 3.5 (the euclidean distance gives 1.8439). minkowski with p=2 and w=[0, 4] is 2 |dy|: A-B 7, B-C 3, A's factor 7 / 3. A new row (0, -10) is 10 from A by the manhattan distance, whose own k-distance is 6: factor 10 / 6.",
+   "calls": [
+     {"make": {"estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "p", "kind": "float", "value": 1.0}, {"param": "novelty", "kind": "bool", "value": true}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 3.5, 1, 5]}]},
+     {"attribute": "negative_outlier_factor_", "on": "$p", "expect": [{"values": [-1.7142857, -1.0, -1.0], "tolerance": 1e-5}]},
+     {"attribute": "effective_metric_", "on": "$p", "expect": [{"text": "manhattan"}]},
+     {"method": "score_samples", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, -10]}], "expect": [{"values": [-1.6666667], "tolerance": 1e-5}]},
+     {"save": true, "on": "$p", "as": "$file"},
+     {"load": "$file", "estimator": "LocalOutlierFactor", "as": "$l"},
+     {"method": "score_samples", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, -10]}], "expect": [{"values": [-1.6666667], "tolerance": 1e-5}]},
+     {"make": {"estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 4.0}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 3.5, 1, 5]}]},
+     {"attribute": "negative_outlier_factor_", "on": "$w", "expect": [{"values": [-2.3333333, -1.0, -1.0], "tolerance": 1e-5}]}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
