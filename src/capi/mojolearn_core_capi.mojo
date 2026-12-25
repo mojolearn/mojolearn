@@ -431,7 +431,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
     verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC8, VerifyC9,
-    VerifyC10, VerifyC11, VerifyC7,
+    VerifyC10, VerifyC11, VerifyC7, VerifyC13,
     VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
@@ -9873,7 +9873,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 26, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 29, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -9912,6 +9912,10 @@ def verify_publish_c_entries() raises:
     # core/verify_c.mojo `verify_c_function_describe` / `verify_c_function_output`), once per function per session
     var function_describe: VerifyC7 = mojolearn_function_describe
     var function_output: VerifyC8 = mojolearn_function_output
+    # lane w887: what a Session's estimator node asks (autograd/member_node.mojo through core/verify_c.mojo)
+    var estimator_method: VerifyC13 = mojolearn_estimator_method
+    var method_output: VerifyC8 = mojolearn_estimator_method_output
+    var state_used: VerifyC5 = mojolearn_member_used
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9939,6 +9943,9 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=estimator_method).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=method_output).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9966,6 +9973,9 @@ def verify_publish_c_entries() raises:
     _ = notice
     _ = function_describe
     _ = function_output
+    _ = estimator_method
+    _ = method_output
+    _ = state_used
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
