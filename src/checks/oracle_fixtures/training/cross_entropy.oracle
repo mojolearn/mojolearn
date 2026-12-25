@@ -255,10 +255,27 @@ float SMOOTH 0
 items 2
 in 4 0 1036831949 1045220557 1050253722 1053609165
 in 2 0 3267887104 3267887104
-outslot 1 1
+out 1 1 plain 0 0 9221120237041090560
 outslot 2 1
-outslot 4 1
-refuse MEAN over zero unignored rows
+out 4 1 plain 4532020583610935537 4502148214488346440 0 0 0 0
+why torch's values: NaN passes only against NaN; the finite cells within the rows' tolerance
+end
+case nonfinite_logit
+op TRAIN_OP_CE
+word N 2
+word V 2
+word IGNORE -100
+word REDUCTION 2
+word NUM_ITEMS 0
+word GRAD 1
+float SMOOTH 0
+items 2
+in 4 0 1036831949 2143289344 1050253722 1053609165
+in 2 0 0 1065353216
+out 1 1 plain 0 0 9221120237041090560
+outslot 2 1
+out 4 1 plain 4532020583610935537 4502148214488346440 9221120237041090560 9221120237041090560 4597725234534363249 -4625646802320412559
+why torch's values: NaN passes only against NaN; the finite cells within the rows' tolerance
 end
 case target_out_of_range
 op TRAIN_OP_CE
@@ -275,24 +292,7 @@ in 2 0 0 1077936128
 outslot 1 1
 outslot 2 1
 outslot 4 1
-refuse is neither ignore_index nor in [0, vocab)
-end
-case nonfinite_logit
-op TRAIN_OP_CE
-word N 2
-word V 2
-word IGNORE -100
-word REDUCTION 2
-word NUM_ITEMS 0
-word GRAD 1
-float SMOOTH 0
-items 2
-in 4 0 1036831949 2143289344 1050253722 1053609165
-in 2 0 0 1065353216
-outslot 1 1
-outslot 2 1
-outslot 4 1
-refuse NaN in logits
+refuse nor ignore_index
 end
 case all_ignored_num_items
 op TRAIN_OP_CE
