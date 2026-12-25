@@ -12,12 +12,15 @@
  * lines: tools/ops/adapter_templates/cross_language.py. Serial by nature: one case after another over one
  * library load (the test's units are the languages and the devices, run side by side). */
 
-/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11) */
+/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11; lane w843: macOS
+ * declares it in unistd.h, and only with its own names on) */
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE 1
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "mojolearn_core.h"
 
