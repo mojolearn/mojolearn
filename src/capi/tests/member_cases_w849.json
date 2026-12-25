@@ -90,7 +90,7 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [1, 1, 0]}], "refusal": {"contains": "The 'intercept_scaling' parameter of LinearSVC must be a float in the range (0.0, inf)"}}
    ]},
   {"name": "w849_linear_svc_crammer_singer",
-   "fixture": "LinearSVC(multi_class='crammer_singer', fit_intercept=False). Three classes, one unit row each, C=0.4: by symmetry a class's weights are 2t on its own feature and -t on the others, the objective 9 t^2 + 3 C (1 - 3 t), so t = C / 2 = 0.2 (one-vs-rest answers 0.4 and -0.4). Two classes, x = -1 and 1, C=0.2: scikit-learn returns v = w1 - w0, which minimizes v^2 / 4 + 2 C (1 - v): 0.8 (the hinge fit: 0.4).",
+   "fixture": "LinearSVC(multi_class='crammer_singer', fit_intercept=False). Three classes, one unit row each, C=0.4: by symmetry a class's weights are 2t on its own feature and -t on the others, the objective 9 t^2 + 3 C (1 - 3 t), so t = C / 2 = 0.2 (one-vs-rest, by the squared hinge, answers 0.4444 and -0.4444). Two classes, x = -1 and 1, C=0.2: scikit-learn returns v = w1 - w0, which minimizes v^2 / 4 + 2 C (1 - v): 0.8 (the hinge fit: 0.4).",
    "calls": [
      {"make": {"estimator": "LinearSVC", "construct": [{"param": "multi_class", "kind": "str", "value": "crammer_singer"}, {"param": "C", "kind": "float", "value": 0.4}, {"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$three"},
      {"method": "fit", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
