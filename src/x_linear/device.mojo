@@ -116,7 +116,7 @@ from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
-from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
+from x_linear.lars import LARS_FLOOR, LARS_GRAM, LARS_IP_WORDS # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
 from x_linear.cd import ECV_IP_GRAM  # lane w742: a CV fit given a Gram matrix (the grid route only)
 # lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
@@ -191,14 +191,15 @@ comptime BAYES_GRID_GUARD = (
 )
 
 
-def lars_path_kernel(
+def lars_path_kernel[FLOOR: Bool](
     x: FP, y: FP, d: Int32, ip: IP, fp: FP, res: FP, fw: FP, iw: IP, tw: FP, wf: IP, woff: Int32, nonce: Int32,
 ):
     """One block team: LARS's d x d path (x_linear/lars.mojo `lars_fit`, the
     moments already in fw; ip[6] the row count for the alpha scale). No row
-    pass runs here (cgr-linear: the one-block fit kernel is gone)."""
+    pass runs here (cgr-linear: the one-block fit kernel is gone). FLOOR: a
+    request with LARS_FLOOR (eps above 1e-7), chosen once per launch."""
     var t = device_team(tw, 0, 3, 0)
-    lars_fit(t, x, y, ldi(ip, 6), Int(d), ip, fp, res, fw, iw)
+    lars_fit[FLOOR](t, x, y, ldi(ip, 6), Int(d), ip, fp, res, fw, iw)
     witness_end(wf, woff, nonce)
 
 
@@ -6109,11 +6110,18 @@ def _lars_gram_device(
         dfw.enqueue_fill(Float32(0))
         diw.enqueue_fill(Int32(0))
         dtw.enqueue_fill(Float32(0))
-        ctx.enqueue_function[lars_path_kernel](
-            dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-            dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
-            grid_dim=1, block_dim=LINEAR_TPB,
-        )
+        if (Int(hip[5]) & LARS_FLOOR) != 0:
+            ctx.enqueue_function[lars_path_kernel[True]](
+                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+                dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
+                grid_dim=1, block_dim=LINEAR_TPB,
+            )
+        else:
+            ctx.enqueue_function[lars_path_kernel[False]](
+                dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+                dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
+                grid_dim=1, block_dim=LINEAR_TPB,
+            )
         if wit.ok(ctx, 1, "LARS path from a Gram"):
             break
         tries += 1
@@ -6391,7 +6399,7 @@ def fit_device(
         fold_x_fill(ctx, dy, Int(y), n_y)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
-    if algo == ALGO_LARS and len(fp) > LARS_FP_JITTER:
+    if algo == ALGO_LARS and len(fp) > LARS_FP_JITTER and fp[LARS_FP_JITTER] > 0:  # (0: a request with eps only)
         # lane w706: the noise on the uploaded targets, one launch per fit that asks for jitter, before the moments
         # read them (outside the witnessed unit: a rerun of the unit must not add it twice)
         ctx.enqueue_function[lars_jitter_kernel](
@@ -6645,8 +6653,14 @@ def fit_device(
                     wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=LINEAR_TPB,
                 )
                 units = wo + 1
+            elif len(ip) > 5 and (Int(ip[5]) & LARS_FLOOR) != 0:
+                ctx.enqueue_function[lars_path_kernel[True]](
+                    dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
+                    dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
+                    grid_dim=1, block_dim=LINEAR_TPB,
+                )
             else:
-                ctx.enqueue_function[lars_path_kernel](
+                ctx.enqueue_function[lars_path_kernel[False]](
                     dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(),
                     dfw.unsafe_ptr(), diw.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nonce,
                     grid_dim=1, block_dim=LINEAR_TPB,

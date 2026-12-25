@@ -291,6 +291,23 @@ comptime LARS_RECORD_B = 1
 #: the Gram and X'y are GIVEN (scikit-learn's lars_path_gram): x is the d x d Gram, y the d values of X'y, n the
 #: sample count the alphas are divided by (ip[6]); no moments are formed, nothing is centred (fit_intercept 0)
 comptime LARS_GRAM = 2
+#: scikit-learn's `eps` above the 1e-7 under which a feature is left out: fp[LARS_FP_EPS] is the least pivot of an added
+#: feature and the request runs the FLOOR form of the path, one choice per fit (`lars_ask_floor`). Below 1e-7 a floor
+#: changes no answer (the feature it would keep is left out), so no such request is made.
+comptime LARS_FLOOR = 4
+
+
+def lars_ask_floor(mut ip: List[Int], mut fp: List[Float64], eps: Float64):
+    """The caller's `eps` into a LARS request: nothing at or under 1e-7 (the default), else the flag and the word (the
+    words between are zeros: no jitter). Once per request."""
+    if not (eps > 1e-7):
+        return
+    while len(ip) < LARS_IP_WORDS:  # small-loop(the request's padding words)
+        ip.append(0)
+    ip[5] |= LARS_FLOOR
+    while len(fp) < LARS_FP_EPS:  # small-loop(the word before it: jitter)
+        fp.append(0.0)
+    fp.append(eps)
 
 
 @always_inline
@@ -309,7 +326,7 @@ def lars_path_words(d: Int, cap: Int, record_b: Bool) -> Int:
 comptime LARS_FP_JITTER = 1
 comptime LARS_IP_SEED = 7
 #: scikit-learn's `eps` (lane w734a): the least pivot of an added feature. Only `lars_fit[FLOOR=True]` reads fp[2] (the
-#: graphical lasso's mode='lars', covariance/glasso_body.mojo); every other caller compiles the path without it.
+#: graphical lasso's mode='lars', covariance/glasso_body.mojo, and a request with LARS_FLOOR).
 comptime LARS_FP_EPS = 2
 #: the fourth counter word of the jitter draws ("LARJ"): this stream apart from every other Philox stream of a seed
 comptime _JITTER_SALT: UInt32 = 0x4C41524A
