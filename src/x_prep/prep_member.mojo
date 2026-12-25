@@ -269,6 +269,8 @@ bookkeeping; the programs are the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.admitted_refusals import admitted_rows_range_refusal
+from core.admitted_refusals import admitted_finite_wording  # FunctionTransformer's validate
+from core.host_finite_scan import host_all_finite_f32
 from core.seed_u64 import seed_of_word
 from x_prep.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_x_record import (
@@ -530,16 +532,18 @@ comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
-#: FunctionTransformer (lane w550-a1, 2026-12-22; audit w550-a1a): kind 13's third operation, twelve words [13, 2,
+#: FunctionTransformer (lane w550-a1, 2026-12-22; audit w550-a1a): kind 13's third operation, thirteen words [13, 2,
 #: func's function word, inverse_func's function word (x_prep/sc_prep.mojo THE NAMED FUNCTIONS: a one-argument
 #: special code, a Session element, NumPy's square; 0 the identity, scikit-learn's None), the R3 work region word,
 #: check_inverse 0 / 1, then kw_args [6] key bits, [7] / [8] its two float words, and inv_kw_args [9] / [10] / [11]
-#: (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`)]. Stateless (scikit-learn's requires_fit False): a transform
+#: (x_prep/prep_schema_hooks.mojo `func_kw_args_hook`), then [12] validate]. Stateless (scikit-learn's requires_fit False): a transform
 #: before any fit reads X's width. FIT records the width and, with check_inverse and both functions given, runs
 #: `func_check_inverse_stage` and leaves MEMBER_NOTICE_FUNC_INVERSE when the round trip is not np.allclose.
 #: TRANSFORM / INVERSE_TRANSFORM: `func_stage` of the dense X (a CSR X is refused).
 comptime PREP_SC_FUNC = 2
-comptime PREP_SC_FUNC_PARAM_COUNT = 12
+comptime PREP_SC_FUNC_PARAM_COUNT = 13
+#: validate: 1 refuses a NaN or an infinity of X at fit, transform and inverse_transform, as scikit-learn's check does
+comptime _FUNC_VALIDATE_WORD = 12
 #: the first word of kw_args (inv_kw_args: three words further)
 comptime _FUNC_KW_WORD = 6
 
@@ -1669,6 +1673,15 @@ def _func_kind(slot: _Slot) -> Bool:
 def _missing_kind(slot: _Slot) -> Bool:
     """A MissingIndicator state (kind 7 with PREP_MISSING_PARAM_COUNT words; lane w550-a1)."""
     return slot[].kind() == PREP_KIND_IMPUTER and len(slot[].words) == PREP_MISSING_PARAM_COUNT
+
+
+def _func_validate(slot: _Slot, call: _Call) raises:
+    """validate=True (scikit-learn's check_array of X): one pass over X's words on the host's cores, once per call of a
+    transformer that asks for it; one compare otherwise."""
+    if slot[].words[_FUNC_VALIDATE_WORD] == 0.0 or not call[].x.dense_host(MEMBER_F32):
+        return
+    if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))
 
 
 def _func_sparse_text() -> String:
@@ -5027,6 +5040,8 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     var func = _func_kind(slot)
     if func and (call[].flags & MEMBER_X_CSR) != 0:
         raise Error(_func_sparse_text())
+    if func:
+        _func_validate(slot, call)
     if func and slot[].words[5] != 0.0 and slot[].words[2] != 0.0 and slot[].words[3] != 0.0:
         # FunctionTransformer's check_inverse (lane w550-a1; scikit-learn's fit: only with check_inverse and both
         # func and inverse_func given): one program over X's sampled rows, one flag word read back; the warning is a
@@ -7454,6 +7469,8 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     var csr = (call[].flags & MEMBER_X_CSR) != 0
     if func and csr:
         raise Error(_func_sparse_text())
+    if func and call[].fit_output == 0:  # (a fit_transform's X was read by its fit)
+        _func_validate(slot, call)
     var d = slot[].features if slot[].fitted else call[].x.cols
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator
