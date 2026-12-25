@@ -287,6 +287,10 @@ record)
         || die "$rec: the transformer case is $(first_verdict "$rec"), not MATCH (kept in $EV/$C12)"
     [ "$(status_of "$rec")" = PASS ] \
         || die "$rec does not say PASS: its cases name why; the repository holds passing evidence only (kept in $EV/$C12)"
+    # every case of the run, none cut out and none passed over (the core's one "verdict" per case)
+    matched=$(grep -c '"verdict": "MATCH"' "$rec"); wanted=$(printf '%s\n' "$CASES" | tr ',' '\n' | grep -c .)
+    [ "$matched" = "$wanted" ] && [ "$(grep -c '"verdict": ' "$rec")" = "$wanted" ] \
+        || die "$rec holds $matched MATCH of the $wanted cases: a partial run is never recorded (kept in $EV/$C12)"
     mkdir -p "$(dirname "$RECORD")"
     cp "$rec" "$RECORD"
     say "$RECORD written from $tag (the core's record, unchanged); commit it"
