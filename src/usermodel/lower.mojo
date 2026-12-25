@@ -630,7 +630,12 @@ def um_record_file(path: String) raises -> UmRecord:
     swap(ints, ck.ext_ints)
     swap(floats, ck.ext_floats)
     swap(params, ck.param)
-    return UmRecord(ints^, floats^, params^, ProgramLiterals(), "the program '" + path + "'")
+    return UmRecord(ints^, floats^, params^, ProgramLiterals(), um_file_name(path))
+
+
+def um_file_name(path: String) -> String:
+    """What a refusal calls the program saved at `path`."""
+    return "the program '" + path + "'"
 
 
 def um_widen_plan(plan: List[Float32], wide: ProgramLiterals) -> List[UInt64]:

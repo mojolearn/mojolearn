@@ -16,9 +16,13 @@ from core.result_store import ResultArray
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
-from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record, bayes_program_record_plan
+from bayes.bayes_schema import (
+    BAYES_USER_HEAD, bayes_program_is_kept, bayes_program_kept, bayes_program_record, bayes_program_record_plan,
+)
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import UmRecord, um_bind_last_inputs, um_lower_file_wide, um_plan_header, um_record_file
+from usermodel.lower import (
+    UmRecord, um_bind_last_inputs, um_file_name, um_lower_file_wide, um_plan_header, um_record_file,
+)
 from usermodel.words import UH_OUTN
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
@@ -198,17 +202,26 @@ def opt_objective_plan_wide(handle: Int, where: String, wrong: String,
 
 def opt_objective_record(handle: Int, where: String, wrong: String) raises -> UmRecord:
     """The record of a UserObjective's program itself, for a call that lowers it at several input lengths
-    (usermodel/lower.mojo `um_lower_record_sized`; lane w864). The state holds the plan of the captured lengths alone, so the
-    record is read where it was named: the saved file again, or the record tuple. Once per call."""
+    (usermodel/lower.mojo `um_lower_record_sized`; lane w864), out of the state's words: the program was admitted at the
+    objective's construction and its file is not read again (audit w865). A program that could not be lowered there packed
+    nothing: it is read where it was named, so that the loader's or the lowering's own words refuse it. Once per call."""
     var entry = member_state_find(handle)
     ref record = entry[].record
     if record.name != "UserObjective":
         raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
-        if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
-            return um_record_file(record.values[k].text)
-        if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
-            return bayes_program_record(record.values[k], record.name)
+        if record.keys[k] != "program":
+            continue
+        ref named = record.values[k]
+        var kept = bayes_program_is_kept(record.words)
+        if named.kind == SCHEMA_VALUE_TEXT:
+            if kept:
+                return bayes_program_kept(record.words, um_file_name(named.text))
+            return um_record_file(named.text)
+        if named.kind == _PROGRAM_TREE:
+            if kept:
+                return bayes_program_kept(record.words, record.name + ": the program record")
+            return bayes_program_record(named, record.name)
     raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
                 + "saved to: mojolearn.ops Program.save)")
 

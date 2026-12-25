@@ -18,7 +18,8 @@ values after the head in parameter order; a nested specification is its word cou
   LogisticRegr..  [3, X (3), y (3), fit_intercept, prior_scale, intercept_scale]                        head 10
   Hierarchical..  [4, y (3), sigma (3), mu_scale, tau_scale]                                            head 9
   UserModel       [5, the plan's float32 word count], then the plan packed two float32 per word        head 2
-                  (a UserObjective's, the same kind: then a count and pairs, `_plan_put`)
+                  (a UserObjective's, the same kind: then a count and pairs, `_plan_put`, and the program's record,
+                  `_lowered`)
   RandomWalk..    [6, model's count, scale]                                                             head 3
   HMC             [7, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
                    target_accept_prob, trajectory_length, num_steps given, num_steps]                   head 10
@@ -50,12 +51,12 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE,
 )
 from core.member_schema_text import schema_word_put, schema_hook_refuse
-from core.cluster_member_words import member_words_append_f32
+from core.cluster_member_words import member_words_append_f32, member_words_f32_slots, member_words_take_f32
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import UmRecord, um_lower_file_wide, um_plan_header
-from usermodel.words import UH_NIN
+from usermodel.lower import UmRecord, um_plan_header, um_record_file
+from usermodel.words import UH_CONST, UH_NCONST, UH_NIN
 
 #: The kinds of family 49 (module note).
 comptime BAYES_KIND_MCMC = 0
@@ -143,6 +144,72 @@ def _plan_put(p_index: Int, plan: List[Float32], wide: ProgramLiterals, objectiv
         words.append(wide.value[k])
 
 
+def _lowered(record: UmRecord, objective: Bool, mut wide: ProgramLiterals, mut kept: List[Float64]) raises -> List[Float32]:
+    """The plan of a program read once, and for an `objective` in `kept` what its state holds behind the plan's words (audit
+    w865), so that a call which lowers the program at lengths of its own (scipy.ndimage.labeled_comprehension) reads no file:
+    how many integers, floats, parameter words and given numbers the record has, the integers as their bits, the floats, then
+    the place and the number of each given one. The parameters' words are not repeated: they are the plan's first constants
+    (usermodel/lower.mojo). Once per construction."""
+    if objective:
+        kept.append(Float64(len(record.ints)))
+        kept.append(Float64(len(record.floats)))
+        kept.append(Float64(len(record.params)))
+        kept.append(Float64(len(record.given.at)))
+        for k in range(len(record.ints)):  # admission: the program's nodes
+            kept.append(bitcast[DType.float64](record.ints[k]))
+        for k in range(len(record.floats)):  # small-loop(the program's float arguments)
+            kept.append(Float64(record.floats[k]))
+        for k in range(len(record.given.at)):  # small-loop(the same)
+            kept.append(Float64(record.given.at[k]))
+            kept.append(record.given.value[k])
+    return record.lowered(List[Int](), wide)
+
+
+def _record_at(words: List[Float64]) -> Int:
+    """Where the record begins in a UserObjective's words, behind the plan and the numbers float32 rounded; -1: it packed no
+    program."""
+    var count = Int(words[1]) if len(words) > 1 else 0
+    var at = BAYES_USER_HEAD + member_words_f32_slots(count)
+    if count < 1 or len(words) <= at:
+        return -1
+    at += 1 + 2 * Int(words[at])
+    return at if len(words) >= at + 4 else -1
+
+
+def bayes_program_is_kept(words: List[Float64]) -> Bool:
+    """Whether a UserObjective's words hold its program's record."""
+    return _record_at(words) >= 0
+
+
+def bayes_program_kept(words: List[Float64], var what: String) raises -> UmRecord:
+    """The record of a UserObjective's program out of its words (`_lowered`); `what` names it in a refusal."""
+    var at = _record_at(words)
+    var n_ints = Int(words[at])
+    var n_floats = Int(words[at + 1])
+    var n_given = Int(words[at + 3])
+    var plan = member_words_take_f32(Int(words.unsafe_ptr()), BAYES_USER_HEAD, Int(words[1]))
+    var first = um_plan_header(plan, UH_CONST)
+    var n_params = min(Int(words[at + 2]), um_plan_header(plan, UH_NCONST))  # (a program without any may hold one unused word)
+    at += 4
+    if len(words) < at + n_ints + n_floats + 2 * n_given:
+        raise Error("RuntimeError: " + what + ": its UserObjective holds a damaged record")
+    var ints = List[Int64](capacity=n_ints)
+    for k in range(n_ints):  # admission: the program's nodes
+        ints.append(bitcast[DType.int64](words[at + k]))
+    at += n_ints
+    var floats = List[Float32](capacity=n_floats)
+    for k in range(n_floats):  # small-loop(the program's float arguments)
+        floats.append(Float32(words[at + k]))
+    at += n_floats
+    var given = ProgramLiterals()
+    for k in range(n_given):  # small-loop(the same)
+        given.at.append(Int(words[at + 2 * k]))
+        given.value.append(words[at + 2 * k + 1])
+    var params = List[Float32](capacity=n_params)
+    params.extend(Span(plan)[first : first + n_params])
+    return UmRecord(ints^, floats^, params^, given^, what^)
+
+
 def _too_many_sites(e: SchemaEstimator, plan: List[Float32], validate: Bool) raises -> Bool:
     """True, refused, when a UserModel's program has more inputs than the sampler has site arrays (four: bayes/
     usermodel_body.mojo `user_constrain`). A UserObjective's inputs are one vector of variables: any number of them
@@ -162,35 +229,27 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     TREE value, lowered by `um_lower_record` as origin/main bindings/usermodel_unpack.mojo:72-80 did."""
     ref p = e.params[at]
     ref value = finals[at]
-    if value.kind == SCHEMA_VALUE_TEXT:
+    if value.kind == SCHEMA_VALUE_TEXT or value.kind == _TREE_VALUE:
+        # a saved file, or THE RECORD TUPLE (lane parity-large-a, G04; origin/main bindings/usermodel_unpack.mojo:72-80):
+        # the caller's (int_words, float_words, parameters) laid out as one TREE value (core/member_param_tree.mojo's form),
+        # each element's numbers flattened in order as the door's `_words_i64` / `_words_f32`; one lowering, one packing
+        var objective = e.name == "UserObjective"
         var plan = List[Float32]()
         var wide = ProgramLiterals()
+        var kept = List[Float64]()
         try:
-            plan = um_lower_file_wide(value.text, wide)
+            if value.kind == SCHEMA_VALUE_TEXT:
+                plan = _lowered(um_record_file(value.text), objective, wide, kept)
+            else:
+                plan = _lowered(bayes_program_record(value, e.name), objective, wide, kept)
         except error:
             _ = schema_hook_refuse(validate, String(error))
             return
         if _too_many_sites(e, plan, validate):
             return
-        _plan_put(p.index, plan, wide, e.name == "UserObjective", words)
+        _plan_put(p.index, plan, wide, objective, words)
         _ = len(plan)  # read through its address above
-        return
-    if value.kind == _TREE_VALUE:
-        # THE RECORD TUPLE (lane parity-large-a, G04; origin/main bindings/usermodel_unpack.mojo:72-80): the caller's
-        # (int_words, float_words, parameters) laid out as one TREE value (core/member_param_tree.mojo's form), each
-        # element's numbers flattened in order as the door's `_words_i64` / `_words_f32`, lowered by the core's own
-        # `um_lower_record`; its plan packed as a path's
-        var record_plan = List[Float32]()
-        var wide = ProgramLiterals()
-        try:
-            record_plan = bayes_program_record_plan(value, e.name, wide)
-        except error:
-            _ = schema_hook_refuse(validate, String(error))
-            return
-        if _too_many_sites(e, record_plan, validate):
-            return
-        _plan_put(p.index, record_plan, wide, e.name == "UserObjective", words)
-        _ = len(record_plan)  # read through its address above
+        words.extend(Span(kept))
         return
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
         # one flat array is no record: the record is the 3-tuple, a TREE value (above)
