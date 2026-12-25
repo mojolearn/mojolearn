@@ -150,11 +150,15 @@ from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_o
 # lane w877 begin: a public function as a node (session codes 310, 311; autograd/function_node.mojo) and the
 # derivative rules of function nodes (autograd/function_rules.mojo)
 from autograd.function_node import (
-    OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnBlock, FnRecord, FnAttach, FnRefusal, fn_plan_build, fn_call,
-    fn_outputs, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name, fn_refusal_text,
+    OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnRecord, FnAttach, FnRefusal, fn_plan_build, fn_call,
+    fn_outputs, fn_lend_text_field, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name, fn_refusal_text,
     fn_text_of, FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
+from autograd.function_args import (
+    FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, fn_lend_text, fn_lend_sparse,
+)
+from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
@@ -6173,7 +6177,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var pi = self.fnn.find(ints)
         if pi < 0:
             var made = fn_plan_build(ints)
-            made.rule = fn_rule_find(made.name)
+            if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
+                made.rule = fn_rule_find(made.name)
             pi = self.fnn.add(made^)
         var plan = FnPlan()
         swap(plan, self.fnn.plans[pi])
@@ -6209,55 +6214,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             for i in range(len(x)):  # small-loop(the node's inputs)
                 if len(rec.grad_input) == 0 and self.tape.requires_grad(x[i]):
                     rec.grad_input.append(x[i])
-        var block = FnBlock()
-        var synced = False
-        # by input: where this call's one download of it lies (0 none yet; a tensor two arguments name is read once)
-        var down = List[Int](length=max(len(hs), 1), fill=0)
+        var block = CArrayBlock()
+        var lent = FnLending(len(hs))
         for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
-            var i = plan.array_inputs[k]
-            var slot = self._slot(hs[i])
-            rec.in_names.append(plan.array_keys[k].copy())
-            var ri = self.fnn.record_of(slot, self.generation[slot])
-            if ri >= 0:
-                # THE FIELD BESIDE THE TENSOR: the earlier node's own words, in their own width, lent by address
-                # (no copy, no cast, no transfer); the session holds the RESULT until the graph is reset
-                var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
-                ref f = result_at(o.result)[].arrays[o.field]
-                if f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS:
-                    block.add(plan.array_keys[k], Int(f.data.unsafe_ptr()), f.dtype, fn_field_dims(f))
-                    rec.in_kinds.append(FN_IN_FIELD)
-                    continue
-            var dims = self.shapes[slot].dims()
-            var dtype = MEMBER_I32 if self.int_words[slot] else MEMBER_F32
-            comptime if Self.E.IS_DEVICE:
-                # a device tensor read by a function: ONE download into host words this call holds (counted here). The
-                # words' buffer does not move with the list that holds them
-                if down[i] == 0:
-                    var n = self.shapes[slot].count()
-                    var device_words = self.tape.value_of(self.ex, x[i])
-                    block.held.append(List[Float32](length=n, fill=Float32(0)))
-                    down[i] = Int(block.held[len(block.held) - 1].unsafe_ptr())
-                    self.ex.download(FP(unsafe_from_address=down[i]), device_words, n)
-                    rec.downloads += 1
-                block.add(plan.array_keys[k], down[i], dtype, dims)
-                rec.in_kinds.append(FN_IN_DOWNLOAD)
+            if plan.args.forms[k] == FN_ARG_INPUT:
+                var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], rec, lent)
+                block.add(plan.array_keys[k], v.address, v.dtype, v.dims)
             else:
-                # a host tensor's own float32 (or int32) words, lent by address: no copy
-                var at = self.tape.value_of(self.ex, x[i])
-                if not synced:
-                    self.ex.sync()
-                    synced = True
-                block.add(plan.array_keys[k], Int(at), dtype, dims)
-                rec.in_kinds.append(FN_IN_TENSOR)
+                self._function_lend_form(plan, k, hs, x, rec, lent, block)
         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
         var handle = fn_call(plan, block, scalars)
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
+        _ = len(lent.held)  # and the words a device session downloaded
         if handle != 0:
             rec.held.append(handle)
         var h = 0
+        var made_at = 0  # the primary output's entry in the record
         try:
             var extra = 0
-            rec.outs = fn_outputs(plan, handle, scalars, extra)
+            fn_outputs(plan, handle, scalars, rec, extra)
             if extra != 0:
                 rec.held.append(extra)
             var categories = List[Int]()
@@ -6266,8 +6241,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var why = String("")
             rec.ran_gpu = fn_ran_gpu(plan, rec.notices, why)
             rec.why = why^
-            for k in range(len(plan.out_names)):  # small-loop(the function's visible outputs)
-                rec.out_names.append(plan.out_names[k].copy())
+            for k in range(len(rec.outs)):  # small-loop(the call's outputs)
                 rec.out_kinds.append(FN_OUT_NONE)
                 var o = rec.outs[k]
                 if o.result == 0:
@@ -6278,11 +6252,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.out_dtypes.append(f.dtype)
                 rec.out_texts.append(fn_text_of(f))
                 if plan.primary < 0 and fn_tensor_form(f.dtype) != FN_T_NONE:
-                    plan.primary = k
+                    plan.primary = rec.numbers[k]
             if plan.primary < 0:
                 raise Error("ValueError: Session.function: " + plan.name + " answered no array of numbers in this "
                             + "call (every output is absent, text or an object); a function node answers a tensor")
-            h = self._function_tensor(rec, plan.primary)
+            made_at = rec.entry_of(plan.primary)
+            h = self._function_tensor(rec, made_at)
         except error:
             for j in range(len(rec.held)):  # small-loop(the RESULTs of a call whose output is refused: one or two)
                 verify_c_result_free(rec.held[j])
@@ -6298,11 +6273,80 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.made = t0
         var serial = rec.serial
         var at = self.fnn.add_record(rec^)
-        self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, plan.primary)
+        self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
         return h
 
+    def _function_lend(
+        mut self, i: Int, hs: List[Int], x: List[Tensor], name: String, mut rec: FnRecord, mut lent: FnLending
+    ) raises -> FnView:
+        """Input `i` of a function node as the words the call reads, recorded in `rec` under `name` (the argument, or
+        "A.indptr" for a part of one): THE one way an input reaches a function, whatever argument names it."""
+        var slot = self._slot(hs[i])
+        rec.in_names.append(name.copy())
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri >= 0:
+            # THE FIELD BESIDE THE TENSOR: the earlier node's own words, in their own width, lent by address
+            # (no copy, no cast, no transfer); the session holds the RESULT until the graph is reset
+            var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
+            ref f = result_at(o.result)[].arrays[o.field]
+            if f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS:
+                rec.in_kinds.append(FN_IN_FIELD)
+                return FnView(Int(f.data.unsafe_ptr()), f.dtype, fn_field_dims(f), FN_IN_FIELD)
+        var dims = self.shapes[slot].dims()
+        var dtype = MEMBER_I32 if self.int_words[slot] else MEMBER_F32
+        comptime if Self.E.IS_DEVICE:
+            # a device tensor read by a function: ONE download into host words this call holds (counted here). The
+            # words' buffer does not move with the list that holds them
+            if lent.down[i] == 0:
+                var n = self.shapes[slot].count()
+                var device_words = self.tape.value_of(self.ex, x[i])
+                lent.held.append(List[Float32](length=n, fill=Float32(0)))
+                lent.down[i] = Int(lent.held[len(lent.held) - 1].unsafe_ptr())
+                self.ex.download(FP(unsafe_from_address=lent.down[i]), device_words, n)
+                rec.downloads += 1
+            rec.in_kinds.append(FN_IN_DOWNLOAD)
+            return FnView(lent.down[i], dtype, dims^, FN_IN_DOWNLOAD)
+        else:
+            # a host tensor's own float32 (or int32) words, lent by address: no copy
+            var at = self.tape.value_of(self.ex, x[i])
+            if not lent.synced:
+                self.ex.sync()
+                lent.synced = True
+            rec.in_kinds.append(FN_IN_TENSOR)
+            return FnView(Int(at), dtype, dims^, FN_IN_TENSOR)
+
+    def _function_lend_form(
+        mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
+        mut block: CArrayBlock
+    ) raises:
+        """Array argument `k` of a node when it is no tensor (autograd/function_args.mojo, lane w884): a text array of the
+        mapping, a TEXT output of an earlier call, or a sparse matrix, each of its parts lent as every input is."""
+        var form = plan.args.forms[k]
+        var part = plan.args.parts[k]
+        if form == FN_ARG_TEXT:
+            fn_lend_text(plan.args, part, plan.array_keys[k], block)
+            return
+        if form == FN_ARG_TEXT_FIELD:
+            var slot = self._slot(hs[plan.array_inputs[k]])
+            var ri = self.fnn.record_of(slot, self.generation[slot])
+            if ri < 0:
+                raise Error("ValueError: Session.function: " + plan.name + ": argument '" + plan.array_keys[k]
+                            + "' names a text of input " + String(plan.array_inputs[k]) + ", which is not the output "
+                            + "of a function node of the current graph")
+            fn_lend_text_field(self.fnn.records[ri], plan.name, plan.array_keys[k], plan.args.fields[part], block)
+            rec.in_names.append(plan.array_keys[k].copy())
+            rec.in_kinds.append(FN_IN_FIELD)
+            return
+        ref s = plan.args.sparse[part]
+        var views = List[FnView](capacity=4)
+        for p in range(3):  # small-loop(the matrix's three parts)
+            views.append(self._function_lend(s.inputs[p], hs, x, plan.array_keys[k] + "." + s.names[p], rec, lent))
+        if s.shape_input >= 0:
+            views.append(self._function_lend(s.shape_input, hs, x, plan.array_keys[k] + ".shape", rec, lent))
+        fn_lend_sparse(plan.name, plan.array_keys[k], s, views, block)
+
     def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
-        """Visible output `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
+        """Output entry `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
         field's words ARE the tensor on a host session (a leaf over the field's bytes: no copy). Every other width,
         every field of a device session and an output of no element is a LAZY LEAF (autograd/tape.mojo): nothing is
         copied here, and its one cast or upload is made by the first session operation that reads it
@@ -6351,9 +6395,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _function_output[nested: Bool = False](
         mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
     ) raises -> Int:
-        """OPS_FUNCTION_OUTPUT [k]: visible output k of the call that made tensor hs[0] (no second run: the RESULT
-        the session kept). With the words of `fn_refusal_words` it is the one node of a refusing backward program
-        (autograd/function_rules.mojo): it raises, naming the function."""
+        """OPS_FUNCTION_OUTPUT [k]: output number k (autograd/function_node.mojo `fn_outputs`: a visible output, or one
+        part of one) of the call that made tensor hs[0] (no second run: the RESULT the session kept). With
+        the words of `fn_refusal_words` it is the one node of a refusing backward program (autograd/function_rules.mojo):
+        it raises, naming the function."""
         if len(ints) >= 1 and ints[0] < 0:
             raise Error(fn_refusal_text(fn_refusal_name(ints)))
         if len(hs) != 1 or len(ints) != 1 or len(fs) != 0:
@@ -6363,16 +6408,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if ri < 0:
             raise Error("ValueError: Session.function: tensor " + String(hs[0]) + " is not the output of a function "
                         + "node of the current graph")
+        var entry = self.fnn.records[ri].entry_of(ints[0])
         var rec = FnRecord()
         swap(rec, self.fnn.records[ri])
         var h = 0
         var serial = rec.serial
         try:
-            h = self._function_tensor(rec, ints[0])
+            h = self._function_tensor(rec, entry)
         finally:
             swap(rec, self.fnn.records[ri])
         var made = self._slot(h)
-        self.fnn.attached[made] = FnAttach(self.generation[made], ri, serial, ints[0])
+        self.fnn.attached[made] = FnAttach(self.generation[made], ri, serial, entry)
         if (self.tape.is_recording() and not self.int_words[made]
                 and len(self.fnn.records[ri].grad_input) > 0):
             comptime if nested:
@@ -6553,7 +6599,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             one.clear()
             one.append(first)
             which.clear()
-            which.append(k)
+            which.append(self.fnn.records[ri].numbers[k])
             outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
         return outs^
 
