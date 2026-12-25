@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""A REGRESSOR FITTED INSIDE ANOTHER MEMBER'S FIT (lane w849): the entry core/nested_regressor.mojo calls through the
+late-bound slot (its module note says why). A clone is a meta-estimator's (ensemble/meta_admit.mojo `MetaNested`), kept in
+this file's store until its holder closes it; its fits and predictions are the calls ensemble/meta_ttr_run.mojo makes of
+TransformedTargetRegressor's regressor. The device's lock is held by the holder's call and nests
+(core/device_work_lock.mojo)."""
+from core.member_abi import (
+    MemberMatrix, member_call, member_call_of, member_call_staged, member_fit_own, member_free, member_new,
+    member_outputs_of, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_DTYPE_UNSAID, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+)
+from core.member_convert import member_convert
+from core.member_device_io import member_word_view
+from core.member_schema import _truthy
+from core.member_store import MemberStore
+from core.meta_words import MetaNested
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.nested_regressor import (
+    NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_REGRESSOR_CLOSE, NESTED_REGRESSOR_FACTS,
+    NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
+)
+from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
+
+
+struct NestedRegressorSlot(Copyable, Movable, Defaultable):
+    """One clone (none until it is opened)."""
+    var nested: List[MetaNested]
+
+    def __init__(out self):
+        self.nested = List[MetaNested]()
+
+
+comptime _STORE = MemberStore[NestedRegressorSlot, "MojolearnNestedRegressorStoreV1", 1, "nested regressor", 64, 16777216]
+comptime _Slot = MutPointer[NestedRegressorSlot, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+
+
+def _open(handle: Int) raises -> Int:
+    var nested = meta_nested_of_handle(handle)
+    if nested.classifier():
+        var name = nested.name.copy()
+        meta_nested_release(nested)
+        raise Error("ValueError: RANSACRegressor's estimator must be a regressor, got " + name)
+    var state = NestedRegressorSlot()
+    state.nested.append(nested^)
+    if len(state.nested[0].aux) > 0:  # its lent arrays, by the address of the clone's own words
+        state.nested[0].plan.lent = Int(state.nested[0].aux.unsafe_ptr())
+    return _STORE.mint(state^)
+
+
+def _facts(nested: MetaNested) -> Int:
+    if nested.name != "LinearRegression":
+        return 0
+    var intercept = True
+    var positive = False
+    for k in range(len(nested.keys)):  # small-loop(the clone's named values)
+        if nested.keys[k] == "fit_intercept":
+            intercept = _truthy(nested.values[k])
+        elif nested.keys[k] == "positive":
+            positive = _truthy(nested.values[k])
+    return (NESTED_FACT_LINEAR | (NESTED_FACT_INTERCEPT if intercept else 0) | (NESTED_FACT_POSITIVE if positive else 0))
+
+
+def _fit(nested: MetaNested, x: Int, y: Int, weights: Int, n: Int, d: Int, t: Int) raises -> Int:
+    if weights != 0 and (nested.mask & MEMBER_CAN_SAMPLE_WEIGHT) == 0:
+        raise Error("ValueError: " + nested.name + " does not support sample_weight. Sample weights are only used for "
+                    + "the calibration itself.")
+    var fit = member_new(nested.plan)
+    try:
+        fit.x = MemberMatrix(x, n, d)
+        fit.y = MemberMatrix(y, n, t)
+        if weights != 0:
+            fit.weights = MemberMatrix(weights, n, 1)
+        member_fit_own(nested.plan, fit)
+        _ = member_call(nested.plan.member, MEMBER_OP_FIT, fit)
+    except error:
+        member_free(nested.plan, fit)
+        raise error^
+    return fit.state
+
+
+def _predict(nested: MetaNested, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises:
+    var asked = member_call_of(nested.plan, state)
+    var k = member_outputs_of(nested.plan, asked, MEMBER_OP_PREDICT)
+    if k != t:
+        raise Error("ValueError: " + nested.name + " predicts " + String(k) + " targets of the " + String(t)
+                    + " it was fitted on")
+    var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+    var call = member_call_staged(nested.plan, state)
+    call.x = member_word_view(x, n, d)
+    if dtype == MEMBER_F32:
+        call.dst = MemberMatrix(dst, n, t)
+        _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
+        return
+    var wide = List[Int64](length=max(n * t, 1), fill=Int64(0))
+    call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, t, dtype)
+    _ = member_call(nested.plan.member, MEMBER_OP_PREDICT, call)
+    member_convert(Int(wide.unsafe_ptr()), dtype, t, dst, MEMBER_F32, n, t, False)
+    _ = len(wide)  # written and read through its address above
+
+
+def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+    result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The operations of core/nested_regressor.mojo (its words)."""
+    try:
+        if np < 1 or pp == 0 or ((operation == NESTED_REGRESSOR_FIT or operation == NESTED_REGRESSOR_PREDICT) and aa == 0):
+            raise Error("member ABI: a nested regressor call names its clone")
+        var a = _IntP(unsafe_from_address=aa)
+        var p = _IntP(unsafe_from_address=pp)
+        var word = 0
+        if operation == NESTED_REGRESSOR_OPEN:
+            word = _open(p[0])
+        elif operation == NESTED_REGRESSOR_CLOSE:
+            var gone = _STORE.release(p[0])
+            for u in range(len(gone.nested)):  # small-loop(the one clone)
+                meta_nested_release(gone.nested[u])
+        else:
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(p[0]))
+            ref nested = slot[].nested[0]
+            if operation == NESTED_REGRESSOR_FACTS:
+                word = _facts(nested)
+            elif operation == NESTED_REGRESSOR_FIT:
+                word = _fit(nested, a[0], a[1], a[2], p[1], p[2], p[3])
+            elif operation == NESTED_REGRESSOR_PREDICT:
+                _predict(nested, p[1], a[0], p[2], p[3], p[4], a[1])
+            elif operation == NESTED_REGRESSOR_FREE:
+                var free = member_call_of(nested.plan, p[1])
+                member_free(nested.plan, free)
+            else:
+                raise Error("member ABI: a nested regressor has no operation " + String(operation))
+        if result:
+            _IntP(unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

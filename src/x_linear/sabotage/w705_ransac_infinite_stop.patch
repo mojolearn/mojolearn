@@ -1,10 +1,10 @@
 diff --git a/x_linear/linext_run.mojo b/x_linear/linext_run.mojo
 --- a/x_linear/linext_run.mojo
 +++ b/x_linear/linext_run.mojo
-@@ -475,7 +475,7 @@
+@@ -520,7 +520,7 @@
              best = trials - 1
              col.copy_words(coefs + u * p * tn, bestc, p * tn)
-             bound = min(bound, _dynamic_max_trials(n_inliers_best, n, m, stop_probability))
+             bound = min(bound, ransac_dynamic_trials(n_inliers_best, n, m, stop_probability))
 -            if n_inliers_best >= stop_n_inliers or score_best >= stop_score:
 +            if n_inliers_best >= 0.0 or score_best >= stop_score:  # SABOTAGE the infinite stop_n_inliers read as 0
                  ended = True

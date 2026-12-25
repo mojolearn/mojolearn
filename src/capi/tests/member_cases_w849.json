@@ -166,6 +166,20 @@
      {"make": {"estimator": "OPTICS", "construct": [{"param": "metric", "kind": "str", "value": "manhattan"}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 1.0, "w.1": 1.0}}]}, "as": "$u"},
      {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 1, 10, 3]}], "refusal": {"contains": "got an unexpected keyword argument 'w' in metric_params"}}
    ]},
+  {"name": "w849_ransac_estimator",
+   "fixture": "RANSACRegressor(estimator=...) of x = 1, 2, 3, y = 3, 4, 5 with a threshold every row meets, so the model is the estimator's fit of the three rows. LinearRegression(fit_intercept=False): slope 26 / 14, predict(7) = 13 (the default estimator gives 9). Ridge(alpha=1): slope 2 / 3, intercept 8 / 3, predict(5) = 6 (7 by least squares); it needs min_samples, and has no coef_ here.",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$ols"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ols"}, {"param": "residual_threshold", "kind": "float", "value": 10.0}]}, "as": "$o"},
+     {"method": "fit", "on": "$o", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}]},
+     {"method": "predict", "on": "$o", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [7]}], "expect": [{"values": [13.0], "tolerance": 1e-4}]},
+     {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}]}, "as": "$ridge"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "residual_threshold", "kind": "float", "value": 10.0}, {"param": "min_samples", "kind": "int", "value": 2}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}]},
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "expect": [{"values": [6.0], "tolerance": 1e-4}]},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}]}, "as": "$n"},
+     {"method": "fit", "on": "$n", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}], "refusal": {"contains": "`min_samples` needs to be explicitly set when estimator is not a LinearRegression"}}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],

@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""A REGRESSOR FITTED INSIDE ANOTHER MEMBER'S FIT (lane w849): the caller's side. RANSACRegressor(estimator=<a
+regressor>) fits a copy of that regressor on every trial's rows and on the consensus rows (x_linear/linext_member.mojo
+`_ransac_nested`). The regressor is cloned once, when the holder is made, as a meta-estimator clones its nested one
+(ensemble/meta_admit.mojo `meta_nested_of_handle`: its construction words, its fit and call options, its lent arrays, a
+nested meta-estimator's own plan), so any regressor of the library is taken, a pipeline too.
+
+THE LATE ENTRY, as core/nested_clusterer.mojo: the clone and its fit need the resolver, which imports the holder's
+member, so the holder calls ensemble/nested_regressor_entry.mojo `nested_regressor_v1` through the late-bound slot
+(core/member_late_entry.mojo), published by core/member_state_ops.mojo `member_state_publish_late` before the holder is
+made by name.
+
+A leaf: no member, no route. One late-entry read (a lock and a scan of a few entries) per call, never per row."""
+from core.entry_table import EntryRef, entry_ref_call
+from core.member_late_entry import member_late_entry
+
+#: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
+comptime NESTED_REGRESSOR_LATE_KEY = -1007
+#: ints [the caller's state handle] -> the clone's handle
+comptime NESTED_REGRESSOR_OPEN = 1
+#: ints [the clone's handle]
+comptime NESTED_REGRESSOR_CLOSE = 2
+#: ints [the clone's handle] -> the NESTED_FACT_* bits
+comptime NESTED_REGRESSOR_FACTS = 3
+#: addresses [X, y, the sample weights or 0], ints [the clone's handle, n, d, t] -> the fitted state
+comptime NESTED_REGRESSOR_FIT = 4
+#: addresses [X (or a hand-off slot's word), the float32 n x t predictions], ints [the clone's handle, the state, n, d, t]
+comptime NESTED_REGRESSOR_PREDICT = 5
+#: ints [the clone's handle, the state]
+comptime NESTED_REGRESSOR_FREE = 6
+
+#: the clone is a LinearRegression; its fit_intercept; its positive
+comptime NESTED_FACT_LINEAR = 1
+comptime NESTED_FACT_INTERCEPT = 2
+comptime NESTED_FACT_POSITIVE = 4
+
+
+def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
+    var entry = EntryRef(member_late_entry(NESTED_REGRESSOR_LATE_KEY, String("nested regressor")), 0)
+    return entry_ref_call(entry, operation, addresses, ints, List[Float64]())
+
+
+def nested_regressor_open(handle: Int) raises -> Int:
+    """The clone of the live estimator state `handle`; the holder closes it."""
+    return _run(NESTED_REGRESSOR_OPEN, List[Int](), [handle])
+
+
+def nested_regressor_close(clone: Int):
+    """Never raises (a holder's FREE never raises)."""
+    try:
+        _ = _run(NESTED_REGRESSOR_CLOSE, List[Int](), [clone])
+    except:
+        pass
+
+
+def nested_regressor_facts(clone: Int) raises -> Int:
+    return _run(NESTED_REGRESSOR_FACTS, List[Int](), [clone])
+
+
+def nested_regressor_fit(clone: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, t: Int) raises -> Int:
+    """A new state fitted on the float32 rows, which it may borrow: they outlive it. The caller frees it."""
+    return _run(NESTED_REGRESSOR_FIT, [x, y, weights], [clone, n, d, t])
+
+
+def nested_regressor_predict(clone: Int, state: Int, x: Int, n: Int, d: Int, t: Int, dst: Int) raises:
+    _ = _run(NESTED_REGRESSOR_PREDICT, [x, dst], [clone, state, n, d, t])
+
+
+def nested_regressor_free(clone: Int, state: Int):
+    """Never raises: it runs on refusal paths too."""
+    if state == 0:
+        return
+    try:
+        _ = _run(NESTED_REGRESSOR_FREE, List[Int](), [clone, state])
+    except:
+        pass

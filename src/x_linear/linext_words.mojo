@@ -32,11 +32,12 @@ comptime LX_MT_WORDS = 8
 # array: its length, the values in the tail after the l1_ratios), [9] 1 when the alphas are the caller's, [10]
 # selection (lane w689: 0 'cyclic', 1 'random'), [11] random_state (low 32 bits; None: 0); the tails follow word 11
 comptime LX_MTCV_WORDS = 12
-# RANSACRegressor (13 words): [0] kind, [1] min_samples form (0 None, 1 a fraction of the rows, 2 a count), [2] its
+# RANSACRegressor (14 words): [0] kind, [1] min_samples form (0 None, 1 a fraction of the rows, 2 a count), [2] its
 # value, [3] residual_threshold given (0 / 1), [4] residual_threshold, [5] max_trials, [6] max_skips, [7]
 # stop_n_inliers, [8] stop_score, [9] stop_probability, [10] loss (0 absolute_error, 1 squared_error), [11] the seed
-# (random_state; None: 0), [12] fit_intercept of the least-squares estimator (1: LinearRegression's default)
-comptime LX_RANSAC_WORDS = 13
+# (random_state; None: 0), [12] fit_intercept of the least-squares estimator (1: LinearRegression's default), [13] the
+# bits of the `estimator` state's handle, 0 for None (lane w849)
+comptime LX_RANSAC_WORDS = 14
 # TheilSenRegressor (8 words): [0] kind, [1] fit_intercept, [2] max_subpopulation, [3] n_subsamples given (0 / 1),
 # [4] n_subsamples, [5] max_iter, [6] tol, [7] the seed (random_state; None: 0)
 comptime LX_THEILSEN_WORDS = 8
@@ -54,6 +55,7 @@ comptime LX_FAMILY_BLOCKS = 4
 #:   MT        [n_iter_, dual_gap_, eps_]
 #:   MT CV     [alpha_, l1_ratio_, n_iter_, dual_gap_, L, G, F]
 #:   RANSAC    [n_trials_, n_skips_no_inliers_, n_skips_invalid_data_, n_skips_invalid_model_, targets, y_rank]
+#:             then, with a nested estimator (lane w849), the features, the consensus rows, 1 with sample weights
 #:   TheilSen  [breakdown_, n_iter_, n_subpopulation_]
 comptime LX_SCALARS_MAX = 7
 
