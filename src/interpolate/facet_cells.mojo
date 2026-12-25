@@ -25,6 +25,11 @@ THE START is a simplex around the unit cube, in which the points' measures lie, 
 a height is a pair (how many such corners' heights, a number), compared in that order. A point that keeps weight on such a
 corner at the end is outside the data's hull.
 
+THE LAST STEPS (lane w869). On the way a basis may be two far points with a cluster between them, nearly on one line: its inverse
+has 1e-8 of its size left for a cluster of 1e-7, and the corner that goes is then the wrong one of two. The search ends all the
+same on a simplex of Delaunay's, the neighbour of the one meant, where x has a weight below 0. So at the end the weights are
+looked at once, and from a simplex that does not hold x the search goes on across the facet toward x, whose basis is a good one.
+
 TIES. Points on one sphere have many triangulations. The one meant is that of heights lowered by e^(row + 1) for a small
 e, the lowest row the most: each polytope of such points is cut from its lowest row, as the fan of
 interpolate/triangle_cells.mojo is, so two points asked for in one of them agree on its simplices. Equal ways out of a
@@ -231,6 +236,51 @@ def _may_hold(high: _Line, plane: _Line, kept: Bool, over_tie: D64, tie: D64, ki
 
 
 @always_inline
+def _owed(rows: _Rows, j: Int, d: Int) -> D64:
+    """What corner j's weight may owe to the last places of the measures: its slope times theirs."""
+    var slope = D64_ZERO
+    for e in range(d):
+        slope = dadd(slope, dabs(rows[j * _CORNERS + e]))
+    return dmul(_LAST_PLACE, slope)
+
+
+@always_inline
+def _beside(rows: _Rows, weights: _Line, d: Int) -> Int:
+    """The corner with the least weight at x, where that is below 0 by more than it may owe: x is then across the facet of the
+    other corners. -1: x is in the simplex."""
+    var corner = -1
+    var least = D64_ZERO
+    for j in range(d + 1):
+        if dlt(weights[j], least) and dlt(weights[j], dneg(_owed(rows, j, d))):
+            corner = j
+            least = weights[j]
+    return corner
+
+
+@always_inline
+def _across(rows: _Rows, plane: _Line, j: Int, points: StPtr, n: Int, x: StPtr, d: Int) -> Int:
+    """The point that makes the simplex on the other side of the facet without corner j: of those on that side, the one the
+    plane turned about the facet meets first. -1: there is none, the facet is the hull's."""
+    var found = -1
+    var least = D64_ZERO
+    var owed = dneg(_owed(rows, j, d))
+    for s in range(n):  # the points
+        var p = points + s * d
+        var share = _at(rows, j, p, x, d)
+        if not dlt(share, owed):
+            continue
+        var over = dneg(plane[d])  # the height there, less the plane
+        for e in range(d):
+            var gap = dsub(p[e], x[e])
+            over = dadd(over, dmul(gap, dsub(gap, plane[e])))
+        var turn = ddiv(over, dneg(share))
+        if found < 0 or dlt(turn, least):
+            found = s
+            least = turn
+    return found
+
+
+@always_inline
 def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     """IC_FACET. The place of point q (interpolate/triangle_cells.mojo IC_MIX's words): 1 + 2 (D + 1) words at i2. i0 the i4
     points' measures in the order of IC_CURVE's keys, mp their rows, i3 their boxes (IC_BOXES), i1 the measures of the points
@@ -323,13 +373,19 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
                         found = s
                 elif found < 0 and not dlt(under, dneg(tie)) and _gives_way(s, rows, basis, p, x, d, n, mp):
                     found = s
-        if found < 0:
-            break
-        var shares = _Line(fill=D64_ZERO)
         var leaves = -1
+        if found < 0:  # no point is below: the simplex is Delaunay's, and x is in it or a facet away (module note, THE LAST STEPS)
+            if not kept:
+                leaves = _beside(rows, weights, d)
+            if leaves >= 0:
+                found = _across(rows, plane, leaves, w + a.i0, n, x, d)
+            if found < 0:
+                break
+        var chosen = leaves >= 0
+        var shares = _Line(fill=D64_ZERO)
         for j in range(d + 1):  # the corner that goes
             shares[j] = _at(rows, j, w + a.i0 + found * d, x, d)
-            if dgt(shares[j], _TIE) and (leaves < 0 or _sooner(rows, weights, shares, j, leaves, d)):
+            if not chosen and dgt(shares[j], _TIE) and (leaves < 0 or _sooner(rows, weights, shares, j, leaves, d)):
                 leaves = j
         if leaves < 0:
             break
