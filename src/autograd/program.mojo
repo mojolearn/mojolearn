@@ -87,15 +87,17 @@ comptime PROGRAM_MAX_CODE_V2 = 80
 # -scatter 113..117, -scan 118..121, -qkv 122..125 (`attention`, autograd/nn_qkv.mojo), -cbw 126..129); a code
 # of the range no operation took is refused by name at replay, as 89 and 92 are. 119 (lane activation-ckpt): a
 # checkpointed segment (autograd/nn_ckpt.mojo OPS_CHECKPOINT); its words hold the segment's program words.
-comptime PROGRAM_MAX_CODE = 311  # (lane w877: 310, 311 a public function as a node and one more output of its call,
+comptime PROGRAM_MAX_CODE = 312  # (lane w877: 310, 311 a public function as a node and one more output of its call,
 # autograd/function_node.mojo OPS_FUNCTION / OPS_FUNCTION_OUTPUT: version 3 records; the node's integer words hold the
 # function's path and its arguments' JSON text, so a saved program carries function nodes with no new record field.)
+# (lane w886: 312 the derivative of softmax, log-softmax and log-sum-exp, autograd/row_adjoint.mojo, and 265..268 those of the
+# Fourier operations, autograd/spectral_session.mojo; a saved program that holds a custom operation's backward may hold them.)
 # Session layers through 189, projected LSTM and its output selector at 190..191, the
 # special-function family at 240..249 (lane scvi-1, autograd/special_session.mojo; 192..239 no operation takes, refused by
 # name at replay as 89 and 92 are), message passing with edge features at 300..309 (lane gnn-edge-1,
 # autograd/gnn_edge.mojo; 250..299 no operation of this lane takes, refused by name at replay); onnx-ops-4's
 # non_max_suppression and its count take 250 / 251 (autograd/nms.mojo; merge-wave-5); fft-2's spectral family takes
-# 260..264 (range ..269, autograd/spectral_session.mojo; merge-wave-7); 252..259 and 270..299 stay unused
+# 260..268 (range ..269, autograd/spectral_session.mojo; merge-wave-7); 252..259 and 270..299 stay unused
 # nn-blocks-qkv end
 # nn-blocks-scan begin: the scan over a captured cell (autograd/nn_scan.mojo), version 3 records only; its
 # node's integer words hold the nested cell's own program words, checked when the scan runs.

@@ -373,6 +373,8 @@ def program_op_name(code: Int) -> String:
         return "function"
     if code == 311:
         return "function output"
+    if code == 312:
+        return "row adjoint"
     # lane onnx-ops-5: the other unnamed session codes found by the audit (every OPS_* code below 1000 under
     # autograd/ against this function): 154 (lane onnx-ops-3's 3-D interpolate) and 189 (flip)
     if code == 154:

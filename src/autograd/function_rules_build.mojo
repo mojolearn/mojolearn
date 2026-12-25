@@ -25,11 +25,6 @@ def rule_unary(mut p: OpsProgram, code: Int, a0: Int, ints: List[Int]) -> Int:
     return rule_node(p, code, args, ints, List[Float32]())
 
 
-def rule_binary(mut p: OpsProgram, code: Int, a0: Int, a1: Int) -> Int:
-    var args: List[Int] = [a0, a1]
-    return rule_node(p, code, args, List[Int](), List[Float32]())
-
-
 def rule_scale(mut p: OpsProgram, a0: Int, factor: Float32) -> Int:
     """factor times a0 (autograd/ops_api.mojo OPS_SCALE)."""
     var args: List[Int] = [a0]
