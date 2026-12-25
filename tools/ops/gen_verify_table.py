@@ -1794,6 +1794,13 @@ def _stated_attribute_expects(src):
     return out
 
 
+def states_csr_answer(src):
+    """Whether the lane's own "expect" states the answer as a CSR matrix's parts: it names the row starts, "indptr" (lane
+    w875; a method whose settings decide between a CSR and a dense answer, the manifest's "csr_answer", is then judged by
+    those parts and by no "" entry: tools/ops/conformance_cases.py `method_call_expects`)."""
+    return any(isinstance(x, dict) and x.get("name") == "indptr" for x in src.get("expect") or [])
+
+
 def _fit_output_expects(lane, src, e):
     """A FIT-OUTPUT lane (`_own_fit_digest`): its fit through `fit_method` on its own arrays. A method with a fit
     output: that output judged as any call's (the RESULT, or the dst the call wrote, field "output"); a fit with
@@ -1809,7 +1816,8 @@ def _fit_output_expects(lane, src, e):
         v = cc._construct_as_value(c) if not (c.get("ref") or c.get("refs")) else None
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
     arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
-    expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays})
+    expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays},
+                                                          states_csr=states_csr_answer(src))
     if isinstance(src["fit_output"].get("dst"), dict):
         # (lane w484a: a "result" dst is the core's RESULT, judged whole, dtype and shape included)
         # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
@@ -1864,7 +1872,8 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             else:
                 arrays.append(a)
         labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
-        expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels)
+        expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels,
+                                                        states_csr_answer(src))
         outputs = _fit_outputs(src.get("calls") or [], k) if on == -1 else 1
         if outputs > 1 and m.get("split_by_attribute") and not m.get("outputs"):
             # (w315: a fit of several outputs answers one field per output, never one field "": 13 trees-multi verify
@@ -2008,7 +2017,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     if any(o.get("kind") == "state" for o in m.get("outputs") or []):
         return [], [], "its call answers a state: its digest is that state's"
     case, labels = _estimator_call_case(lane, e, m, fixtures)
-    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels)
+    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels, states_csr_answer(src))
     return expects, undecided, "" if expects else "every output undecided (%s)" % (
         ", ".join(sorted(set(undecided))) or "its answer is the state itself")
 
