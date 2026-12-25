@@ -1,16 +1,17 @@
 diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
 --- a/autograd/member_rules.mojo
 +++ b/autograd/member_rules.mojo
-@@ -198,7 +198,7 @@
+@@ -198,7 +198,8 @@
      if project:
          if spread >= 0:
              g = r.backward.div(g, spread)
 -        var pulled = r.backward.matmul(g, kept)
-+        var pulled = r.backward.scale(r.backward.matmul(g, kept), Float32(2))  # SABOTAGE w887-rule-factors (lane w887)
++        var once = r.backward.matmul(g, kept)
++        var pulled = r.backward.scale(once, Float32(2))  # SABOTAGE w887-rule-factors (lane w887)
          r.give(x, pulled)
          return True
      var turned = r.backward.transpose(kept)
-@@ -232,7 +232,7 @@
+@@ -232,7 +233,7 @@
          y = r.keep_answer()
      var g = r.gradient()
      if factor >= 0:
@@ -19,7 +20,7 @@ diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
      if clips:
          var least = r.backward.number(y, low)
          var most = r.backward.number(y, high)
-@@ -285,7 +285,7 @@
+@@ -285,7 +286,7 @@
              var one = p.mul(g1, p0)
              var zero = p.mul(g0, p1)
              return p.sub(one, zero)
