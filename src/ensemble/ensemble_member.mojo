@@ -989,7 +989,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV14", 14]  # V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV15", 15]  # V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -13487,7 +13487,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV27) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV14) here, the member state
+# (MojolearnEnsembleMemberStoreV27) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV15) here, the member state
 # table (MojolearnMemberStateTableV27), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

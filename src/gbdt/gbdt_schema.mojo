@@ -1242,10 +1242,10 @@ def _loss_parameters_read(v: List[SchemaValue]) raises:
         ref value = v[which[i]]
         if _is_none(value):
             continue
-        var read = (((_is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile")) and i == 0)
+        var reads = (((_is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile")) and i == 0)
                     or (_is(loss, "Lq") and i == 1) or (_is(loss, "Huber") and i == 2)
                     or (_is(loss, "Tweedie") and i == 3) or (_is(loss, "Logloss") and i == 4))
-        if not read:
+        if not reads:
             raise Error("ValueError: mojolearn: " + names[which[i]] + " is read only by loss=" + readers[i]
                 + "; with loss=" + _repr(loss) + " it would be accepted and ignored")
         if not (_float_or(value, 0.0) >= 0.0):  # (a text that is no number is its own stage's refusal)
