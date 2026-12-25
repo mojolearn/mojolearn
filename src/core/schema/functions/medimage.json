@@ -120,7 +120,7 @@
         {"name": "X", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(n_slices, channels, height, width) float32."},
         {"name": "masks", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(n_slices, classes, height, width) float32."}
       ],
-      "conformance": {"verify_none": "It reads files, which a function conformance case cannot state; checks/native_tests/medimage_formats_check.mojo reads pairs it writes from light fixtures."}
+      "conformance": {"verify_none": "It reads files, which a function conformance case cannot state; the verify test identity.medimage.read-pairs writes two pairs and judges the arrays."}
     },
     {
       "name": "write_nifti",
@@ -146,7 +146,7 @@
          "stage": "construct", "value": "str|None", "doc": "The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64)."}
       ],
       "outputs": [{"name": "path", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "path."}],
-      "conformance": {"verify_none": "It writes a file next to an image a read answered, which a function conformance case cannot state; tests/native/parity_a_medimage_check_suite.mojo case 7 makes the user's calls by name (read_image, then write_nifti with the image as like, then read_mask of the file) and checks/native_tests/medimage_formats_check.mojo the file bodies."}
+      "conformance": {"verify_none": "It writes a file next to an image a read answered, which a function conformance case cannot state; tests/native/parity_a_medimage_check_suite.mojo case 7 makes the user's calls by name (read_image, then write_nifti with the image as like, then read_mask of the file) and the verify test identity.medimage.write-nifti judges the labels and the affine it reads back."}
     },
     {
       "name": "write_dicom",
@@ -172,7 +172,7 @@
          "stage": "construct", "value": "str", "doc": "The new series' description."}
       ],
       "outputs": [{"name": "files", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The files written, one per slice in array order."}],
-      "conformance": {"verify_none": "It writes files next to a series a read answered, which a function conformance case cannot state; tests/native/parity_a_medimage_check_suite.mojo case 7 calls it by name with a NIfTI image (refused) and checks/native_tests/medimage_formats_check.mojo writes and reads back a light series; case 8 writes a series through write_mask, which calls the same body."}
+      "conformance": {"verify_none": "It writes files next to a series a read answered, which a function conformance case cannot state; tests/native/parity_a_medimage_check_suite.mojo case 7 calls it by name with a NIfTI image (refused) and checks/native_tests/medimage_formats_check.mojo writes and reads back a light series; case 8 writes a series through write_mask, which calls the same body, and the verify test identity.medimage.write-dicom judges the labels and the affine it reads back."}
     },
     {
       "name": "write_mask",
@@ -202,7 +202,7 @@
          "stage": "construct", "value": "str|None", "doc": "write_dicom's series_description (None: its default)."}
       ],
       "outputs": [{"name": "written", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The file written (NIfTI), or the files (DICOM)."}],
-      "conformance": {"verify_none": "It writes the file(s) of write_nifti / write_dicom; tests/native/parity_a_medimage_check_suite.mojo cases 7 (NIfTI, dtype passed on) and 8 (DICOM, series_description passed on) make the user's read-then-write calls by name and read the labels back."}
+      "conformance": {"verify_none": "It writes the file(s) of write_nifti / write_dicom; tests/native/parity_a_medimage_check_suite.mojo cases 7 (NIfTI, dtype passed on) and 8 (DICOM, series_description passed on) make the user's read-then-write calls by name and read the labels back, and the verify test identity.medimage.write-mask judges the type it stores."}
     }
   ]
 }

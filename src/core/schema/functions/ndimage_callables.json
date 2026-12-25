@@ -10,7 +10,7 @@
       "entry_result": true,
       "arrays": ["input"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "None is made: every call is refused."}],
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "It refuses every call in words, so it has no answer to record."}
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "It refuses every call in words, so it has no answer to record; an identity.ndimage-callables verify test judges the words."}
     },
     "arrays": {
       "input": {"role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array."}

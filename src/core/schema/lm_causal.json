@@ -505,7 +505,7 @@
       "name": "TensorInfo", "kind": 8, "role": "spec",
       "doc": "One safetensors header entry: name, dtype, shape, begin / end (offsets into the data section), file, nbytes and size.",
       "signature": ["name", "dtype", "shape", "begin", "end", "file"],
-      "conformance_verify": {"none": "A record with no method: a lane digests one call and TensorInfo has none; its fields are attributes, read back by the smoke part capi/tests/smoke_p3lm3.h."},
+      "conformance_verify": {"none": "A record with no method; the verify test identity.tensor-info.nbytes and its two riders judge its attributes."},
       "words": 1, "fixed": {"0": 8.0},
       "params": [
         {"name": "name", "type": "ignored", "required": true, "kind_texts": ["TypeError: model metadata requires an exact string (name)", "TypeError: model metadata requires an exact string (name)", "TypeError: model metadata requires an exact string (name)", "", "TypeError: model metadata requires an exact string (name)", "TypeError: model metadata requires an exact string (name)", "TypeError: model metadata requires an exact string (name)", "TypeError: model metadata requires an exact string (name)"], "stage": "construct", "value": "str", "note": "lane fix-convc: the words name the field, as transformer/causal_lm_core.mojo's own refusals do; the old TensorInfo(5, ...) was refused naming 'name' (archived test_parity_models.py test_tensor_info_refuses_what_the_header_parser_refuses)", "doc": "The tensor's name."},
