@@ -1,8 +1,7 @@
 # Sparse input
 
-Many single-cell, text and graph datasets are mostly zeros. Estimators whose method takes sparse data read a
-sparse matrix as it is, without making it dense first, and the other estimators refuse it with an error that
-names the method.
+Many single-cell, text and graph datasets are mostly zeros. Some estimators read a sparse matrix as it is, others
+make one dense copy of it, and the rest refuse it with an error that names the estimator. The lists are below.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
@@ -45,8 +44,16 @@ copied when the form already fits.
 - **Same-structure output:** `Log1p`, `Arcsinh`, `TotalCountNormalizer` and `ClippedStandardScaler` return a
   sparse matrix with the input's structure; `HighlyVariableGenes.transform` returns a CSR matrix of the kept
   genes.
-- **Made dense once:** the estimators that the Python package makes dense accept a sparse matrix the same way:
-  it is made dense once, up to 5e7 values, and a larger one is refused.
+- **Made dense once:** the linear models (`LinearSVC`, `LinearSVR`, `LogisticRegression`, `LinearRegression`,
+  `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
+  estimators, `Perceptron`, the passive-aggressive models, `PoissonRegressor`, `GammaRegressor`,
+  `TweedieRegressor`, `HuberRegressor`, `QuantileRegressor`, `RANSACRegressor`); `SVC`, `SVR` and `KernelRidge`;
+  and the other estimators for which scikit-learn takes a sparse matrix here. The answer is that of the same matrix
+  given dense. The dense copy takes 4 bytes for each of rows x columns, and a matrix of more than 2^31 - 1 places is
+  refused.
+- **Made dense once, in `predict` and `score` only:** `Lars`, `LassoLars` and their cross-validated and `IC` forms,
+  `BayesianRidge`, `ARDRegression`, `TheilSenRegressor`, `OrthogonalMatchingPursuit` and
+  `OrthogonalMatchingPursuitCV`, whose `fit` takes a dense X, as in scikit-learn.
 
 The error for an estimator that takes no sparse data says so and names the estimator, so a dense copy is always
 your own choice.

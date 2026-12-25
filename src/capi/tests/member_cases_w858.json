@@ -1,0 +1,406 @@
+{
+ "source": "lane w858 (2026-12-25): a sparse X in every method of a linear model in which scikit-learn 1.9.1 takes one. The rows are x = 0, 1, 2, 3: row 0 holds nothing and 3 is stored as 1 and 2, which are added. The matrix is made dense once and exactly (src/core/sparse_admit.mojo sparse_densify), so the model fitted on it answers the bits of the model fitted on the same rows given dense. Ten models fit a dense X only, as scikit-learn's do, and predict a sparse one. The hand-worked answers are the verify tests identity.sparse-linear.* (src/core/schema/verify_lanes.d/params_w858.json).",
+ "cases": [
+  {"name": "w858_linear_svc_sparse",
+   "fixture": "LinearSVC fitted on the CSR rows of classes 0, 0, 1, 1 answers as LinearSVC fitted on the dense ones, asked with the matrix as CSR, CSC and COO; score too",
+   "calls": [
+     {"make": {"estimator": "LinearSVC", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "LinearSVC", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 4]}, "indices": {"dtype": "I32", "data": [1, 2, 3, 3]}, "data": {"dtype": "F64", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I64", "data": [3, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 1, 2, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "score", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}], "expect": [{"of": "value", "values": [1.0], "tolerance": 0}]}
+   ]},
+  {"name": "w858_linear_svc_sparse_bound",
+   "fixture": "A matrix of 2 x 2^30 places, one stored, is over the 2^31 - 1 places a dense copy may have: refused in the words every estimator that makes X dense has (SVC's, KernelRidge's), before anything is allocated",
+   "estimator": "LinearSVC",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 2, "cols": 1073741824, "nnz": 1, "indptr": {"dtype": "I32", "data": [1]}, "indices": {"dtype": "I32", "data": [5]}, "data": {"dtype": "F32", "data": [1]}}}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}],
+      "refusal": {"contains": "X exceeds the native Int32 indexing bound"}}
+   ]},
+  {"name": "w858_linear_svr_sparse",
+   "fixture": "LinearSVR fitted on the CSR rows, y = 0, 2, 1, 3, answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "LinearSVR", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "LinearSVR", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 4]}, "indices": {"dtype": "I32", "data": [1, 2, 3, 3]}, "data": {"dtype": "F64", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_linear_regression_sparse",
+   "fixture": "LinearRegression fitted on the CSR rows, y = 0, 2, 1, 3, answers as fitted on the dense ones; score too",
+   "calls": [
+     {"make": {"estimator": "LinearRegression", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "LinearRegression", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I64", "data": [3, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 1, 2, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "score", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "expect": [{"of": "value", "values": [0.64], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w858_ridge_sparse",
+   "fixture": "Ridge fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "Ridge", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "Ridge", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lasso_sparse",
+   "fixture": "Lasso(alpha=0.25) fitted on the CSC rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$d"},
+     {"make": {"estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 4]}, "indices": {"dtype": "I32", "data": [1, 2, 3, 3]}, "data": {"dtype": "F64", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_elastic_net_sparse",
+   "fixture": "ElasticNet(alpha=0.25) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "ElasticNet", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$d"},
+     {"make": {"estimator": "ElasticNet", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_logistic_regression_sparse",
+   "fixture": "LogisticRegression fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones: predict_proba, and the labels of predict",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "LogisticRegression", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "predict_proba", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict_proba", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I64", "data": [3, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 1, 2, 2]}}}], "expect": [{"values": [0, 0, 1, 1]}]}
+   ]},
+  {"name": "w858_logistic_regression_cv_sparse",
+   "fixture": "LogisticRegressionCV(Cs=2, cv=2) fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "LogisticRegressionCV", "construct": [{"param": "Cs", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$d"},
+     {"make": {"estimator": "LogisticRegressionCV", "construct": [{"param": "Cs", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "predict_proba", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict_proba", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_sgd_classifier_sparse",
+   "fixture": "SGDClassifier(max_iter=5) fitted on the CSR rows of classes 0, 0, 1, 1, then given one more epoch of them by partial_fit, answers as with the dense ones",
+   "calls": [
+     {"make": {"estimator": "SGDClassifier", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "SGDClassifier", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "partial_fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "partial_fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_sgd_regressor_sparse",
+   "fixture": "SGDRegressor(max_iter=5) fitted on the CSR rows, then given one more epoch of them by partial_fit, answers as with the dense ones",
+   "calls": [
+     {"make": {"estimator": "SGDRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "SGDRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "partial_fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "partial_fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 4]}, "indices": {"dtype": "I32", "data": [1, 2, 3, 3]}, "data": {"dtype": "F64", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_perceptron_sparse",
+   "fixture": "Perceptron(max_iter=5) fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "Perceptron", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "Perceptron", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_passive_aggressive_classifier_sparse",
+   "fixture": "PassiveAggressiveClassifier(max_iter=5) fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "PassiveAggressiveClassifier", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "PassiveAggressiveClassifier", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_passive_aggressive_regressor_sparse",
+   "fixture": "PassiveAggressiveRegressor(max_iter=5) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "PassiveAggressiveRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "PassiveAggressiveRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_sgd_one_class_svm_sparse",
+   "fixture": "SGDOneClassSVM(max_iter=5): fit_predict of the CSR rows answers as fit_predict of the dense ones, and the two models score the rows alike",
+   "calls": [
+     {"make": {"estimator": "SGDOneClassSVM", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$d"},
+     {"make": {"estimator": "SGDOneClassSVM", "construct": [{"param": "max_iter", "kind": "int", "value": 5}]}, "as": "$s"},
+     {"method": "fit_predict", "on": "$d", "as": "$f", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "fit_predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$f"}]},
+     {"method": "score_samples", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "score_samples", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_multi_task_lasso_sparse",
+   "fixture": "MultiTaskLasso(alpha=0.25) fitted on the CSR rows and two targets answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "MultiTaskLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$d"},
+     {"make": {"estimator": "MultiTaskLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_multi_task_elastic_net_sparse",
+   "fixture": "MultiTaskElasticNet(alpha=0.25) fitted on the CSR rows and two targets answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "MultiTaskElasticNet", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$d"},
+     {"make": {"estimator": "MultiTaskElasticNet", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_multi_task_lasso_cv_sparse",
+   "fixture": "MultiTaskLassoCV(alphas=2, cv=2) fitted on the CSR rows and two targets answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "MultiTaskLassoCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$d"},
+     {"make": {"estimator": "MultiTaskLassoCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_multi_task_elastic_net_cv_sparse",
+   "fixture": "MultiTaskElasticNetCV(alphas=2, cv=2) fitted on the CSR rows and two targets answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "MultiTaskElasticNetCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$d"},
+     {"make": {"estimator": "MultiTaskElasticNetCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 2, 1, 1, 2, 3, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_ransac_sparse",
+   "fixture": "RANSACRegressor(residual_threshold=0.5, max_trials=10) fitted on the CSR rows and the line 1, 3, 5, 7 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "residual_threshold", "kind": "float", "value": 0.5}, {"param": "max_trials", "kind": "int", "value": 10}]}, "as": "$d"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "residual_threshold", "kind": "float", "value": 0.5}, {"param": "max_trials", "kind": "int", "value": 10}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "score", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}], "expect": [{"of": "value", "values": [1.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w858_poisson_regressor_sparse",
+   "fixture": "PoissonRegressor fitted on the CSR rows, y = 1, 3, 2, 6, answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "PoissonRegressor", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "PoissonRegressor", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_gamma_regressor_sparse",
+   "fixture": "GammaRegressor fitted on the CSR rows, y = 1, 3, 2, 6, answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "GammaRegressor", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "GammaRegressor", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_tweedie_regressor_sparse",
+   "fixture": "TweedieRegressor(power=1.5) fitted on the CSR rows, y = 1, 3, 2, 6, answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "TweedieRegressor", "construct": [{"param": "power", "kind": "float", "value": 1.5}]}, "as": "$d"},
+     {"make": {"estimator": "TweedieRegressor", "construct": [{"param": "power", "kind": "float", "value": 1.5}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_huber_regressor_sparse",
+   "fixture": "HuberRegressor(epsilon=2) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "HuberRegressor", "construct": [{"param": "epsilon", "kind": "float", "value": 2.0}]}, "as": "$d"},
+     {"make": {"estimator": "HuberRegressor", "construct": [{"param": "epsilon", "kind": "float", "value": 2.0}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_quantile_regressor_sparse",
+   "fixture": "QuantileRegressor(alpha=0) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}]}, "as": "$d"},
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_ridge_classifier_sparse",
+   "fixture": "RidgeClassifier fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "RidgeClassifier", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "RidgeClassifier", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_ridge_classifier_cv_sparse",
+   "fixture": "RidgeClassifierCV fitted on the CSR rows of classes 0, 0, 1, 1 answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "RidgeClassifierCV", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "RidgeClassifierCV", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"method": "decision_function", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "decision_function", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_ridge_cv_sparse",
+   "fixture": "RidgeCV fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "RidgeCV", "construct": []}, "as": "$d"},
+     {"make": {"estimator": "RidgeCV", "construct": []}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lasso_cv_sparse",
+   "fixture": "LassoCV(alphas=2, cv=2) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "LassoCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$d"},
+     {"make": {"estimator": "LassoCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_elastic_net_cv_sparse",
+   "fixture": "ElasticNetCV(alphas=2, cv=2) fitted on the CSR rows answers as fitted on the dense ones",
+   "calls": [
+     {"make": {"estimator": "ElasticNetCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$d"},
+     {"make": {"estimator": "ElasticNetCV", "construct": [{"param": "alphas", "kind": "int", "value": 2}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$s"},
+     {"method": "fit", "on": "$d", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "fit", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$d", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "on": "$s", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lars_sparse_predict",
+   "fixture": "Lars refuses to fit the CSR rows, as scikit-learn's takes dense X only; fitted on the dense ones, it predicts and scores the CSR rows as the dense ones",
+   "estimator": "Lars",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "Lars takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "score", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "expect": [{"of": "value", "values": [0.64], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w858_lasso_lars_sparse_predict",
+   "fixture": "LassoLars(alpha=0.25) refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "LassoLars takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lasso_lars_ic_sparse_predict",
+   "fixture": "LassoLarsIC refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "LassoLarsIC",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "LassoLarsIC takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lars_cv_sparse_predict",
+   "fixture": "LarsCV(cv=2) refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "LarsCV", "construct": [{"param": "cv", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "LarsCV takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_lasso_lars_cv_sparse_predict",
+   "fixture": "LassoLarsCV(cv=2) refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "LassoLarsCV", "construct": [{"param": "cv", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "LassoLarsCV takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_bayesian_ridge_sparse_predict",
+   "fixture": "BayesianRidge refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones, and their standard deviations too",
+   "estimator": "BayesianRidge",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "BayesianRidge takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "predict_std", "as": "$q", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict_std", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"of": "y_std", "same_as": "$q.y_std"}, {"of": "y_mean", "same_as": "$q.y_mean"}]}
+   ]},
+  {"name": "w858_ard_regression_sparse_predict",
+   "fixture": "ARDRegression refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "ARDRegression",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "ARDRegression takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_theil_sen_sparse_predict",
+   "fixture": "TheilSenRegressor refuses to fit the CSR rows; fitted on the dense ones and the line 1, 3, 5, 7, it predicts the CSR rows as the dense ones, and scores them 1",
+   "estimator": "TheilSenRegressor",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}], "refusal": {"contains": "TheilSenRegressor takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]},
+     {"method": "score", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 3, 5, 7]}], "expect": [{"of": "value", "values": [1.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w858_omp_sparse_predict",
+   "fixture": "OrthogonalMatchingPursuit(n_nonzero_coefs=1) refuses to fit the CSR rows; fitted on the dense ones, it predicts the CSR rows as the dense ones",
+   "estimator": "OrthogonalMatchingPursuit", "construct": [{"param": "n_nonzero_coefs", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "refusal": {"contains": "OrthogonalMatchingPursuit takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_omp_cv_sparse_predict",
+   "fixture": "OrthogonalMatchingPursuitCV(cv=2), which needs two features, refuses to fit the CSR form of (1, 0), (2, 1), (3, 0), (4, 1), (5, 0), (6, 1); fitted on the dense rows, it predicts that matrix, whose 6 is stored as 3 and 3, as the dense rows",
+   "estimator": "OrthogonalMatchingPursuitCV", "construct": [{"param": "cv", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 6, "cols": 2, "nnz": 10, "indptr": {"dtype": "I32", "data": [0, 1, 3, 4, 6, 7, 10]}, "indices": {"dtype": "I32", "data": [0, 0, 1, 0, 0, 1, 0, 0, 0, 1]}, "data": {"dtype": "F32", "data": [1, 2, 1, 3, 4, 1, 5, 3, 3, 1]}}}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [2, 4, 6, 8, 10, 12]}], "refusal": {"contains": "OrthogonalMatchingPursuitCV takes dense X only"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1, 0, 2, 1, 3, 0, 4, 1, 5, 0, 6, 1]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [2, 4, 6, 8, 10, 12]}]},
+     {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1, 0, 2, 1, 3, 0, 4, 1, 5, 0, 6, 1]}]},
+     {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 6, "cols": 2, "nnz": 10, "indptr": {"dtype": "I32", "data": [0, 1, 3, 4, 6, 7, 10]}, "indices": {"dtype": "I32", "data": [0, 0, 1, 0, 0, 1, 0, 0, 0, 1]}, "data": {"dtype": "F32", "data": [1, 2, 1, 3, 4, 1, 5, 3, 3, 1]}}}], "expect": [{"same_as": "$p"}]}
+   ]}
+ ]
+}

@@ -371,7 +371,8 @@ Recommendation: no requirement that sparse equal dense. Each sparse kernel state
 | 4 | MultinomialNB, ComplementNB | yes, device columns only | smoke_sp_nb on the L40S (identical: digest equals Python's; equals the dense fit below 2^24); host column: densified, digest equals the dense host fit | text classification |
 | 5 | UMAP (`graph=`, `metric='precomputed'`), the graph functions (Leiden, Louvain, connected_components, PageRank, DiffusionMap, shared_neighbors_graph, PAGA) | yes (graph kernels) | M-MANI's smoke_p3mani and the F lanes' function_conformance cases with a sparse adjacency fixture | the single-cell clustering chain after PCA |
 | 6 | the densified estimators of 1.3 (NearestNeighbors, KNeighbors*, SVC / SVR, KernelPCA, NMF, LDA, ...) | no: exact densify | one case per family: sparse equals the densified dense input (bits); above 2^31 - 1 elements refused in the bound's words | correctness of the convenience path; no memory win |
-| - | KMeans, LogisticRegression, Ridge, SGD, any linear model; nearest neighbours on sparse X | NO sparse kernel (1.4) | refusal text case only | text (logistic regression on TF-IDF) and k-means on sparse are new kernels: Q-S5 |
+| 7 | the linear models in every method where scikit-learn 1.9.1 takes a sparse X (lane w858, 2026-12-25) | no: exact densify | member_cases_w858.json, verify tests identity.sparse-linear.* | a sparse kernel for them is still Q-S5 |
+| - | KMeans | NO sparse kernel (1.4) | refusal text case only | k-means on sparse is a new kernel: Q-S5 |
 
 MEMORY TEST PLAN (run on the CPU box at all cores; never the laptop): a synthetic count matrix written by a Mojo
 fixture generator (Philox, each stored entry a Poisson count, row blocks in parallel), never a board dataset.

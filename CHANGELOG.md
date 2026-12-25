@@ -13,6 +13,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`LinearSVC` and `LinearSVR` penalize the intercept by default**: `intercept_scaling` is 1, as in scikit-learn. Pass
   `intercept_scaling=None` or `penalized_intercept=False` for an intercept without a penalty.
 - **`RANSACRegressor(estimator=...)` can be saved and loaded**, and sets its estimator's `random_state` to its own.
+- **Linear models take a sparse X where scikit-learn's do.** `LinearSVC`, `LinearSVR`, `LogisticRegression`,
+  `LinearRegression`, `Ridge`, `Lasso`, `ElasticNet`, the `SGD` estimators, the generalized linear models and the others
+  listed in the guide's "Sparse input" fit and predict one; the `Lars` family, `BayesianRidge`, `ARDRegression`,
+  `TheilSenRegressor` and `OrthogonalMatchingPursuit` predict one. X is made dense once.
 
 ### scikit-learn's helper functions
 
