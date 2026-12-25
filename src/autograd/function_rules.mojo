@@ -186,6 +186,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], mut forward: OpsProgram
            mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
     """One rule of autograd/function_rule_kit.mojo: its three programs into `forward`, `backward`, `saved` and `guard`,
     which keep what they hold when the rule has none for these arguments (False)."""
+    if call.has_empty_list():
+        return False
     var build = RuleBuild(call, needs)
     var ruled: Bool
     if rule >= FN_RULE_STATS_FIRST:

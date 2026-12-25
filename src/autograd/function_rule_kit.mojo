@@ -24,7 +24,9 @@ arguments and program nodes. Nothing runs per call or per element. State: none. 
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_shape
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, fn_node_words
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS,
+)
 
 # the session operation codes (autograd/ops_api.mojo OPS_*, autograd/session_ops_extra.mojo OPS_FLIP; not imported:
 # ops_api imports the rules)
@@ -489,6 +491,13 @@ struct RuleCall(Movable):
     def is_text(self, name: String) -> Bool:
         var k = self.at(name)
         return k >= 0 and self.values[k].kind == SCHEMA_VALUE_TEXT
+
+    def has_empty_list(self) -> Bool:
+        """An argument is a list of nothing (axes=[]): what it means is each function's own, and no rule reads it."""
+        for k in range(len(self.values)):  # small-loop(the node's named values)
+            if self.values[k].kind == SCHEMA_VALUE_NUMBERS and len(self.values[k].numbers) == 0:
+                return True
+        return False
 
     def whole_list(self, name: String) -> List[Int]:
         """A whole number or a list of them as a list (empty: not given)."""
