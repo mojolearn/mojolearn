@@ -7,6 +7,6 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
                    count=n * d)
 -    var furthest = q[3] != 0
 +    var furthest = False  # SABOTAGE (w781-furthest-is-nearest)
-     var name = String("spatial.ConvexHull")
      if operation == GRAPH_FN_CONVEX_HULL:
          var answer = convex_hull_of(points^, n, d)
+         _put(a, result_words(String("vertices"), answer.vertices))

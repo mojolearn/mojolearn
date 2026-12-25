@@ -13,12 +13,11 @@ and THE PYTHON PASS switches the door to this file's `optimize_fn_run` and delet
 
 OPERATIONS: the door's OPT_DOOR_* codes: 1 solve_qp, 2 linprog, 3 minimize; and 4 linear_sum_assignment (lane w550-a6,
 audit w550-a6a: SciPy's `linear_sum_assignment(cost_matrix, maximize=False)` on THE assignment body optimize/lsa_body.mojo
-`lsa_min`, the one metrics.consensus_score runs; no family table: a host function on every column, serial by nature,
-its body's docstring says why). Its request: address 0 cost_matrix (binary64, cast by the call), int 0 its rank, ints
+`lsa_min`, the one metrics.consensus_score runs, on the library's column; no family table). Its request: address 0 cost_matrix (binary64, cast by the call), int 0 its rank, ints
 8 .. its extents, int 73 maximize (solve_qp's scaling slot, unread by this operation).
-Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optimize/scalar_fn_entry.mojo) and 10
-least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), host functions on every column as 4 is: one chain of
-iterations, each reading the last; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
+Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optimize/scalar_fn_entry.mojo), one chain of
+evaluations each, and 10 least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), whose data-sized passes run on
+the library's column; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
 the family table's operation 5 (optimize/minimize_methods_entry.mojo).
 Lane w741: 13 integrate.solve_ivp (optimize/ivp_fn_entry.mojo) on the family table's operation 6: a program's initial
 value problems, which use this entry's program form.
@@ -77,9 +76,10 @@ from core.native_descriptor_call import native_descriptor_call, native_descripto
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f64  # lane w641 (T1): linprog's finite check
 from core.result_array import result_notices_append  # lane w641 (T1): minimize's OptimizeWarning notices
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 # lane w747a: where linear_sum_assignment ran, said on a GPU library
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from max.gpu.host import DeviceContext
+from optimize.device import _opt_ctx
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.result_store import ResultArray
@@ -2176,7 +2176,10 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if nr > 0 and nc > 0:
         if a[0] == 0:
             raise Error("RuntimeError: mojolearn.optimize.linear_sum_assignment: the request layout differs")
-        lsa_min(a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows, cols)
+        var ctx = List[DeviceContext]()
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            ctx.append(_opt_ctx())
+        lsa_min(ctx^, a[0], nr, nc, q[_I_MAXIMIZE] != 0, rows, cols)
     var k = len(rows)
     var shape_k = List[Int](length=1, fill=k)
     var row_ind = f5_field(String("row_ind"), MEMBER_I64, shape_k, False)
@@ -2189,17 +2192,6 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(row_ind^)
     fields.append(col_ind^)
-    comptime if HOST_RAN_REPORTS:
-        # lanes w749 / w747a: the assignment is a host body in every library (each augmenting path starts from the
-        # duals the last one left: serial by nature, optimize/lsa_body.mojo); a GPU library says once a call that it
-        # ran on the CPU, in core/host_ran.mojo's words. The CPU library compiles none of this
-        var notices = List[String]()
-        notices.append(host_ran_text(String("optimize.linear_sum_assignment"),
-                                     String("the shortest augmenting path search over cost_matrix"),
-                                     String("each augmenting path starts from the duals the last one left, so "
-                                            + "the search has no device form yet")))
-        var categories = List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER)
-        result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 
@@ -2210,7 +2202,7 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     var q = f5_ints(pp)
     var f = f5_floats(ff)
     if operation == OPTIMIZE_FN_LSA:
-        _lsa(a, q, result)  # a host function: no family table (module note)
+        _lsa(a, q, result)  # no family table (module note)
         return
     if operation >= ODE_CLASS_FIRST and operation <= ODE_CLASS_LAST:  # lane w813: OdeSolution, ode, complex_ode
         ode_class_run(operation, a, q, f, f5_companion(a[_A_TABLE]), result)

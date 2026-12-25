@@ -580,10 +580,8 @@ says it twice, and says it wrongly once the solve is on the device.
 number is written into `optimize/lsq_body.mojo` `lsq_lm` (`delta = 100 xnorm`), lane w749's file. It needs a field
 `factor` in `LsqSettings`, read there (100 for least_squares), one more float of the least_squares request (5 is free),
 and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by that word in `InnerCall`.
-(3) quadratic_assignment's 'faq' takes each step's linear assignment on the host, with a notice: no device
-linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
-so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
-run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
+(3) done by lane w842 (written, not compiled, not run): `linear_sum_assignment` and quadratic_assignment's 'faq' search
+each augmenting path's columns on the library's column (`optimize/lsa_body.mojo` over `core/step_run.mojo`); no notice.
 (4) constraints that are programs with `trust-constr`. (shgo's are written by lane w795, `optimize/shgo_fn_run.mojo`, and
 its 'simplicial' complex is SciPy's own, `optimize/simplicial_complex.mojo`.) shgo's options `symmetry`, SciPy's
 triangulation of a function whose variables may be exchanged (`cyclic_product` and `refine_local_space`, the branches
@@ -816,9 +814,9 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `MEMBER_NOTICE_HOST_RAN` (Dummy*, when w743's audit adds it). Lane w749b: the verify tests of `least_squares`,
   `curve_fit` and `nnls` require `notices` ABSENT (a Session lane's oracle form takes `{"name", "absent": true}`:
   `tools/ops/gen_member_schema.py` `lane_expect_oracles`, `gen_verify_table.py` `oracle_lines`; both edited, not
-  run), with the arm `w749b-lsq-point-form-refused`; and a solver MISREPORTED is armed through the same form
-  (`w749b-neighbors-tree-reported-brute`: `execution_` judged after the query). Owed: a column on the oracle form,
-  so the whole form's notice can be required PRESENT on a GPU library only; the C function cases
+  run); since lane w842 no form of them runs on the CPU of a GPU library, so the arm that provoked the notice is gone
+  and `w842-whole-residual-gpu` takes its place; and a solver MISREPORTED is armed through the same form
+  (`w749b-neighbors-tree-reported-brute`: `execution_` judged after the query). The C function cases
   (`tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS) still take no `absent`.
 
 ### E3. One large linear program on many device threads (lane w747a, 2026-12-23; a task, not started)
@@ -873,11 +871,11 @@ lane w641); `watershed_ift` on the device (its ties are the order of a serial qu
 `core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact
 body (lane w762).
 
-- (lanes w780 and w781, written, not compiled, not run) What still runs on the CPU of a GPU library, and says so in its
-  notice (`capi/tests/function_gpu_cases_w780.json`): `sparse.csgraph.depth_first_order` (serial by nature:
-  `x_neighbors/csgraph_more.mojo` `csg_depth_first`), and `spatial.ConvexHull`, `Delaunay` and `Voronoi` above eight
-  dimensions (`x_neighbors/hull_dev.mojo` HULL_DEVICE_DIM: a thread holds a facet's determinant in its own memory). Up to
-  there the points' preparation, the facets, the answers' tables and the float64 numbers are on the device
+- (lanes w780, w781 and w842, written, not compiled, not run) What still runs on the CPU of a GPU library, and says so:
+  `sparse.csgraph.depth_first_order` and `depth_first_tree` (`x_neighbors/csgraph_more.mojo` `csg_depth_first`),
+  `ndimage.watershed_ift`, and the ordering and elimination tree of `sparse.linalg`'s factorizations (the reasons, the
+  costs and the device forms: `~/mojolearn-evidence/w842/host-kept.tsv`). The hulls run on the device in any number of
+  dimensions: the points' preparation, the facets, the answers' tables and the float64 numbers are on the device
   (`x_neighbors/hull_dev.mojo`, `hull_tables.mojo`), as are `reverse_cuthill_mckee`, `maximum_flow` and
   `min_weight_full_bipartite_matching`. The host makes the hulls' tables of primes (their size is set by the bits of the
   coordinates, not by the number of points) and the matching's admission of its sparse matrix.

@@ -1,0 +1,11 @@
+diff --git a/signal/design_run.mojo b/signal/design_run.mojo
+--- a/signal/design_run.mojo
++++ b/signal/design_run.mojo
+@@ -179,6 +179,7 @@
+         comptime if Self.DEVICE:
+             var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+             var made = transfer_download_list(self.ctx[0], part, count)
++            made.reverse()  # SABOTAGE (w842-design-answer-gpu): the device's words, the last first
+             _ = part^
+             return made^
+         else:

@@ -240,7 +240,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_FIND_PEAKS_CWT:
         return ridge_peaks[DEVICE](a, q, f)
     if operation == SE_PLACE_POLES:
-        return place_poles(a, q, f)
+        return place_poles[DEVICE](a, q, f)
     if operation == SE_CLOSEST_DUAL:
         return closest_dual[DEVICE](a, q)
     if operation >= SF_FIRST:

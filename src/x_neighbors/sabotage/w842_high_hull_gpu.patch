@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/hull_dev.mojo b/x_neighbors/hull_dev.mojo
+--- a/x_neighbors/hull_dev.mojo
++++ b/x_neighbors/hull_dev.mojo
+@@ -582,7 +582,7 @@
+         else:
+             full = _full_rank(_part_of(work, thread, g * g), x, rows, g, Int(n), first, mant, shift, powers, Int(width),
+                               which, q)
+-        if full:
++        if full and HELD:  # SABOTAGE (w842-high-hull-gpu): above eight dimensions no point is ever off the flat
+             _ = Atomic.min(least, Int32(i))
+             return
+

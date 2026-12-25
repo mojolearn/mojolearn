@@ -5,8 +5,8 @@ Bounds and LinearConstraint behind the C interface (lane w750, 2026-12-23; scipy
 _lsq/lsq_linear.py, _qap.py, _constraints.py), on the call's own column (optimize/search_run.mojo) over
 optimize/tools_body.mojo, trf_linear_body.mojo and qap_body.mojo.
 
-quadratic_assignment's 'faq' takes each step's linear assignment from linear_sum_assignment's body (optimize/lsa_body.mojo),
-a host body: a GPU library says so in a notice.
+quadratic_assignment's 'faq' takes each step's linear assignment from linear_sum_assignment's body
+(optimize/lsa_body.mojo), on the same column.
 
 Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` and `constraints`.
 
@@ -607,7 +607,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             r.run[SU_FQ_SPREAD](n * n)
             r.run[SU_FQ_GRADIENT](u * u)
             _widen(r.words(qap_gradient(n, u), u * u), cost)
-            lsa_min(Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
+            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
             r.write(AI_LEN, _float_words(cols))
             r.run[SU_FQ_STEP_SPREAD](u * u)
             r.run[SU_FQ_STEP_ROW](u)
@@ -616,7 +616,7 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             if r.words(AI_SETTLED, 1)[0] != Float32(0):
                 break
         _widen(r.words(qap_p(n), u * u), cost)
-        lsa_min(Int(cost.unsafe_ptr()), u, u, True, rows, cols)
+        lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, True, rows, cols)
         _ = len(cost)
         var held = List[Float32](capacity=n)
         for k in range(n):  # PACK: the assignment in the new order
@@ -624,8 +624,6 @@ def assignment_run[DEVICE: Bool](call: SearchCall) raises:
             perm[order_a[k]] = order_b[Int(held[k])]
         r.write(AI_LEN, held)
         fun = _score(r, n, u)
-        notes.on_host[DEVICE](call, "the linear assignment of each step",
-                              "linear_sum_assignment augments one row after another")
     elif n > 0:
         var guess_a = List[Int]()
         var guess_b = List[Int]()

@@ -1,12 +1,12 @@
 diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
 --- a/optimize/tools_fn_entry.mojo
 +++ b/optimize/tools_fn_entry.mojo
-@@ -614,7 +614,7 @@
+@@ -603,7 +603,7 @@
              r.run[SU_FQ_SPREAD](n * n)
              r.run[SU_FQ_GRADIENT](u * u)
              _widen(r.words(qap_gradient(n, u), u * u), cost)
--            lsa_min(Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
-+            lsa_min(Int(cost.unsafe_ptr()), u, u, not maximize, rows, cols)  # SABOTAGE (w750-assignment-other-end)
+-            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, maximize, rows, cols)
++            lsa_min(r.ctx.copy(), Int(cost.unsafe_ptr()), u, u, not maximize, rows, cols)  # SABOTAGE (w750-assignment-other-end)
              r.write(AI_LEN, _float_words(cols))
              r.run[SU_FQ_STEP_SPREAD](u * u)
              r.run[SU_FQ_STEP_ROW](u)

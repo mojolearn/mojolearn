@@ -9,9 +9,8 @@ request: whether a sample begins a peak (its plateau walked to its end), the cou
 of every peak found, a peak's bases and its width. What is left on the host goes over the PEAKS found, in find_peaks' own
 order of conditions: each keeps some of them, and the next reads what is left; a condition not given reads nothing.
 
-THE DISTANCE RULE is a scan by definition: from the highest peak down, a peak still kept drops every lower one nearer
-than the distance, so whether a peak is read depends on every higher one. It runs on the host, and a GPU library's answer
-says so in a notice (core/host_ran.mojo). TIE ORDER: OURS. SciPy documents "smaller peaks are removed first" and says
+THE DISTANCE RULE: from the highest peak down, a peak still kept drops every lower one nearer than the distance. It is
+decided in rounds on the library's column (signal/peak_cells.mojo PK_APART: lane w842). TIE ORDER: OURS. SciPy documents "smaller peaks are removed first" and says
 nothing of equal ones (its order is that of an unstable sort); here the later of two peaks of one height goes first.
 
 A PLATEAU is SciPy's documented one: a run of equal samples with a lower one on either side is one peak, at its middle
@@ -21,7 +20,7 @@ CARE: once per call; the samples are uploaded once. No state."""
 from std.math import ceil
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from signal.line_run import far_enough
 from signal.more_cells import (
     FLAG_RUN, MC_BASES, MC_EXTREME_COUNT, MC_EXTREME_PLACE, MC_PEAK_COUNT, MC_PEAK_PLACE, MC_WIDTH,
 )
@@ -309,52 +308,6 @@ def _kept_i(values: List[Int], keep: List[Bool]) -> List[Int]:
     return k^
 
 
-def _by_height(heights: List[Float64]) -> List[Int]:
-    """The peaks by ascending height, those of one height in their order (a merge sort)."""
-    var order = List[Int](capacity=len(heights))
-    for i in range(len(heights)):  # driver-loop: over the peaks
-        order.append(i)
-    var width = 1
-    while width < len(order):  # driver-loop: over the merge's passes
-        var merged = List[Int](capacity=len(order))
-        var start = 0
-        while start < len(order):  # driver-loop: over the runs
-            var i = start
-            var middle = min(start + width, len(order))
-            var j = middle
-            var end = min(start + 2 * width, len(order))
-            while i < middle or j < end:  # driver-loop: over the peaks
-                if j >= end or (i < middle and not (heights[order[j]] < heights[order[i]])):
-                    merged.append(order[i])
-                    i += 1
-                else:
-                    merged.append(order[j])
-                    j += 1
-            start = end
-        order = merged^
-        width *= 2
-    return order^
-
-
-def _far_enough(peaks: List[Int], heights: List[Float64], distance: Int) -> List[Bool]:
-    """The distance rule (module note)."""
-    var keep = List[Bool](length=len(peaks), fill=True)
-    var order = _by_height(heights)
-    for i in range(len(order) - 1, -1, -1):  # driver-loop: over the peaks, the highest first
-        var j = order[i]
-        if not keep[j]:
-            continue
-        var k = j - 1
-        while k >= 0 and peaks[j] - peaks[k] < distance:  # driver-loop: over the peaks before it
-            keep[k] = False
-            k -= 1
-        k = j + 1
-        while k < len(peaks) and peaks[k] - peaks[j] < distance:  # driver-loop: over the peaks after it
-            keep[k] = False
-            k += 1
-    return keep^
-
-
 def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """find_peaks: lists 0 height, 1 threshold, 2 prominence, 3 width, 4 plateau_size; words 0 distance given, 1 wlen
     given; floats 0 distance, 1 wlen, 2 rel_height. The fields are peaks and the properties of the conditions given."""
@@ -395,10 +348,6 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
             var top = dv(t.a[peaks[i]])
             before.append(top - dv(t.a[peaks[i] - 1]))
             after.append(top - dv(t.a[peaks[i] + 1]))
-    comptime if HOST_RAN_REPORTS:
-        if mo_word(q, 0) != 0:
-            out.notice(1, host_ran_text("signal.find_peaks", "the distance rule over the peaks found",
-                "a peak is dropped by the higher ones kept before it, one after the other"))
 
     # each condition in SciPy's order, the later ones over the peaks the earlier ones kept
     if plateau.given:
@@ -419,7 +368,7 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
                         and (not threshold.both or threshold.holds(max(before[i], after[i]), peaks[i])))
         _narrow(keep, peaks, left, right, tops, before, after)
     if mo_word(q, 0) != 0:
-        _narrow(_far_enough(peaks, tops, Int(ceil(f[0]))), peaks, left, right, tops, before, after)
+        _narrow(far_enough[DEVICE](peaks, tops, f[0]), peaks, left, right, tops, before, after)
     var p = _Prominences()
     var w = _Widths()
     if prominence.given or width.given:

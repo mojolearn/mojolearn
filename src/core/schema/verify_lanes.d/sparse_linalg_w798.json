@@ -32,7 +32,7 @@
    "note": "spsolve_triangular(A, b, lower=False) of an upper bidiagonal 5 x 5 matrix: every level of the substitution is one row, the levels one chain from the last row to the first",
    "values": [{"key": "lower", "kind": "bool", "integer": 0}],
    "arrays": [{"key": "A", "dtype": "F64", "index": "I32", "csr": {"rows": 5, "cols": 5, "data": [2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0], "indices": [0, 1, 1, 2, 2, 3, 3, 4, 4], "indptr": [0, 2, 4, 6, 8, 9]}}, {"key": "b", "dtype": "F64", "rows": 5, "cols": 0, "data": [4.0, 7.0, 10.0, 13.0, 10.0]}],
-   "expect": [{"name": "x", "values": [1.0, 2.0, 3.0, 4.0, 5.0], "tolerance": 0, "dtype": "F64", "shape": [5]}],
+   "expect": [{"name": "x", "values": [1.0, 2.0, 3.0, 4.0, 5.0], "tolerance": 0, "dtype": "F64", "shape": [5]}, {"name": "notices", "absent": true}],
    "expect_source": "b = A (1, 2, 3, 4, 5) by hand: 2 + 2, 4 + 3, 6 + 4, 8 + 5, 10. Back from the last row: 10 / 2 = 5, (13 - 5) / 2 = 4, (10 - 4) / 2 = 3, (7 - 3) / 2 = 2, (4 - 2) / 2 = 1, every number exact; a row solved before the one it reads gives another number"},
   {"lane": "identity.fn-sparse-linalg-spilu-dense-row", "function": "sparse.linalg.spilu", "profile": "identity",
    "note": "spilu(A, drop_tol=0, drop_rule='basic', diag_pivot_thresh=1, permc_spec='NATURAL') of a 6 x 6 matrix whose row 0 is dense: nothing is dropped, so it is the complete factorization by columns. The dense row makes the elimination tree a chain, a column a level: the six columns are one launch of one thread (a run of one-column levels), which chooses each pivot, places and packs each column on the device; the host reads the run's six words once. Three pivots are off the diagonal, two entries cancel to zero and are no entries",

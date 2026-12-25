@@ -11,8 +11,8 @@ a unit on the linalg functions' process context, or one split of its units acros
   onenorm_estimate  algorithm 2.4 of Higham and Tisseur (2000)
   expm_action       algorithm 3.2 of Al-Mohy and Higham (2011): exp(t A) B by a truncated Taylor series
 
-HOST READS: a fold's one number, an estimator's few integers, once an iteration, each for the test that ends it. The rows'
-levels are found on the host on every column: a row's level reads the levels before it, and never a value.
+HOST READS: a fold's one number, an estimator's few integers, once an iteration, each for the test that ends it; and where
+each level of a triangle begins, which is the driver's list of launches.
 
 THE LEVELS OF A TRIANGLE ARE RIGHT (lane w798's reading). Row r of a lower triangle reads the solved words of the rows j
 < r it holds an entry of, stored zeros among them; its level is one more than the largest of theirs, 0 with none (an
@@ -28,7 +28,8 @@ LIFETIMES. A list a queued copy reads is named after the wait that follows it. N
 file holds nothing."""
 from std.math import ceil, inf
 from checks.numerics import identical_exp64, identical_mul64
-from core.d64_words import D64, D64_ONE, D64_ZERO, dgt, dv, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dgt, dto_int, dv, dw
+from core.device_sort64 import device_sort_ids64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.neural_context import process_ctx
@@ -39,7 +40,7 @@ from decomposition.sparse_work_cells import (
     FD_LEAST, FD_MOST, FD_SUM, LN_ABOVE, LN_BELOW, LN_COUNT, LN_DIAGONAL, LN_LEAST, LN_MOST, LN_POWER_ROOT, LN_POWERS,
     LN_ROOT, LN_SHIFTED, LN_SQUARES, LN_SUM,
     OE_AGREE, OE_AGREED, OE_BEST, OE_BEST_OF, OE_COLUMN, OE_DRAW, OE_PART, OE_SIGN, OE_START, OE_TAKE, OE_UNIT,
-    OE_WIDEST, PT_PUT, PT_TAKE, SM_ADD, SM_MUL, SM_ROW, SM_STEP, TR_CHAIN, TR_ROW, WK_COPY, WK_RUN, WkArgs, wk_cell,
+    OE_WIDEST, PT_PUT, PT_TAKE, SM_ADD, SM_MUL, SM_ROW, SM_STEP, TR_CHAIN, TR_LEVEL, TR_OPENING, TR_ROW, WK_COPY, WK_RUN, WkArgs, wk_cell,
 )
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
@@ -123,36 +124,18 @@ def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DT
                             width: Int) raises -> Int:
     """The `width` right sides y (n rows) become the solutions of the triangle of A below (`lower`) or above its
     diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits.
-    The symbolic phase below finds each row's level on the host, a driver over the triangle's structure (a call says so
-    in a notice): one pass over the entries. As kernels it would be a launch a level over all n rows, n times the levels
-    of work: for a banded matrix, whose levels are its rows, n squared. Every number is made on the column, a level's
-    rows together."""
+    The rows' levels are whole numbers that the triangle's structure fixes; each column finds them its own way
+    (`_levels_device`, `_levels_host`: a pass over the entries), and both make the same lists."""
     var n = a.rows
     var run = WkWords[DEVICE](a)
-    var level = List[Int](length=n, fill=0)
-    var levels = 0
-    for k in range(n):  # driver-loop: over the triangle's structure (a row's level follows those of the rows it reads)
-        var r = k if lower else n - 1 - k
-        var above = 0
-        for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-            var j = Int(a.idx.host[e])
-            if j != r and (j < r) == lower:
-                above = max(above, level[j] + 1)
-        level[r] = above
-        levels = max(levels, above + 1)
-    var level_at = List[Int](length=levels + 1, fill=0)
-    var entries = List[Int](length=levels, fill=0)
-    for r in range(n):
-        level_at[level[r] + 1] += 1
-        entries[level[r]] += Int(a.ptr.host[r + 1] - a.ptr.host[r])
-    for l in range(levels):
-        level_at[l + 1] += level_at[l]
-    var order = SpI32(n)
-    var taken = level_at.copy()
-    for r in range(n):
-        order.host[taken[level[r]]] = Int32(r)
-        taken[level[r]] += 1
-    var list = sp_sent[DType.int32, DEVICE](order.host, n)
+    var level_at = List[Int]()
+    var entries = List[Int]()  # a level's entries, about: what the work of a launch is reckoned by
+    var list: StWords[DType.int32, DEVICE]
+    comptime if DEVICE:
+        list = _levels_device[DEVICE](run, a, lower, level_at, entries)
+    else:
+        list = _levels_host[DEVICE](a, lower, level_at, entries)
+    var levels = len(entries)
     var none = run.no_place.at()
     var rest = run.no_word.at()
     var down = 1 if lower else 0
@@ -173,10 +156,83 @@ def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DT
         run.launch[TR_CHAIN](width, walked, WkArgs(first, level_at[l], down, ones, width), list.at(), none, y.at(), rest,
                              rest, none)
     st_wait[DEVICE]()
-    order.keep()  # read by the uploads the wait ended, as the matrix is
     a.val.keep()
     list.keep()
     return run.ran
+
+
+def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, lower: Bool, mut level_at: List[Int],
+                                 mut entries: List[Int]) raises -> StWords[DType.int32, DEVICE]:
+    """The rows by level, each level's ascending, on the GPU: rounds of TR_LEVEL until every row has its level, a sort of
+    the rows by it, and where each level begins (level_at, the driver's list of launches). Waits."""
+    var n = a.rows
+    var none = run.no_place.at()
+    var rest = run.no_word.at()
+    var level = StWords[DType.uint64, DEVICE](n)
+    var marks = StWords[DType.int32, DEVICE](2 * n)
+    var folder = WkFold[DEVICE](n)
+    var down = 1 if lower else 0
+    var round = 0
+    var several = 1
+    var least = D64_ZERO
+    while least == D64_ZERO:  # driver-loop: over the looks at the levels, twice as many rounds before each
+        for _ in range(several):  # driver-loop: over the rounds, no more of them than levels
+            round += 1
+            run.launch[TR_LEVEL](n, a.nnz() // max(n, 1) + 1, WkArgs(n, round, down), marks.at(), none, level.at(), rest,
+                                 rest, none)
+        several = min(2 * several, 64)
+        least = folder.fold[FD_LEAST](run, level.at(), n)
+    var levels = dto_int(folder.fold[FD_MOST](run, level.at(), n))
+    var order = StWords[DType.int32, DEVICE](n, 0, False)
+    comptime if DEVICE:
+        var ids = order.held[0].create_sub_buffer[DType.uint32](0, n)
+        device_sort_ids64(process_ctx[TD_CTX_SLOT](), level.held[0], n, ids)
+        _ = ids^  # (read by the sort's launches, which it waits for)
+    var opening = StWords[DType.int32, DEVICE](levels + 1, 0, False)
+    run.launch[TR_OPENING](levels + 1, 32, WkArgs(n), order.at(), opening.at(), level.at(), rest, rest, none)
+    var begins = List[Int32](length=levels + 1, fill=Int32(0))
+    sp_fetched(opening, begins, levels + 1)
+    st_wait[DEVICE]()
+    level.keep()  # read by launches the wait ended
+    marks.keep()
+    opening.keep()
+    var each = a.nnz() // max(n, 1) + 1
+    for l in range(levels):  # driver-loop: over the levels
+        level_at.append(Int(begins[l]))
+        entries.append((Int(begins[l + 1]) - Int(begins[l])) * each)
+    level_at.append(n)
+    return order^
+
+
+def _levels_host[DEVICE: Bool](a: SpCsr, lower: Bool, mut level_at: List[Int], mut entries: List[Int]) raises -> StWords[
+    DType.int32, DEVICE
+]:
+    """The same lists on the CPU column: one pass over the entries, each row after the rows it reads."""
+    var n = a.rows
+    var level = List[Int](length=n, fill=0)
+    var levels = 0
+    for k in range(n):  # driver-loop: over the triangle's structure (a row's level follows those of the rows it reads)
+        var r = k if lower else n - 1 - k
+        var above = 0
+        for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+            var j = Int(a.idx.host[e])
+            if j != r and (j < r) == lower:
+                above = max(above, level[j] + 1)
+        level[r] = above
+        levels = max(levels, above + 1)
+    level_at = List[Int](length=levels + 1, fill=0)
+    entries = List[Int](length=levels, fill=0)
+    for r in range(n):
+        level_at[level[r] + 1] += 1
+        entries[level[r]] += Int(a.ptr.host[r + 1] - a.ptr.host[r])
+    for l in range(levels):
+        level_at[l + 1] += level_at[l]
+    var order = SpI32(n)
+    var taken = level_at.copy()
+    for r in range(n):
+        order.host[taken[level[r]]] = Int32(r)
+        taken[level[r]] += 1
+    return sp_sent[DType.int32, DEVICE](order.host, n)  # (the host's words: a copy, made here)
 
 
 def permuted[PUT: Bool, DEVICE: Bool](mut run: WkWords[DEVICE], places: SpI32, mut src: StWords[DType.uint64, DEVICE],

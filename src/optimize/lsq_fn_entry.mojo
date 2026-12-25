@@ -16,9 +16,8 @@ chain is driver code on the host, over n unknowns. What it asks of the DATA runs
         point, the model reduced on the device by its QR to the (n + 1) x (n + 1) triangle the steps read
         (optimize/lsq_body.mojo `LsqProblem`'s point form; optimize/lsq_device.mojo, and optimize/lsq_point.mojo, its
         host twin of the same words in the CPU library). A problem that has no point form (a program whose residuals
-        are not one expression a data point; curve_fit's sigma given as a covariance matrix) keeps the one-thread
-        evaluator, and a GPU library then says so once a call, as a notice of the RESULT in core/host_ran.mojo's words
-        with the reason; the CPU library compiles none of it.
+        are not one expression a data point; curve_fit's sigma given as a covariance matrix) asks the same two things
+        of optimize/lsq_whole.mojo, a thread a word of each instruction (lane w842).
   nnls   a problem with more rows than columns is reduced by ONE QR factorization of [A | b] on the column's device
         (`_nnls_tall`, audit w749a) and the active set works on the n x n triangle; a problem with no more rows
         than columns keeps A on the device and asks it for the dual A^T (b - A x) and for each passive set's
@@ -47,14 +46,14 @@ from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w749: where the solve ran, said on a GPU library
 from optimize.fn_shared import (
     I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
 )
-from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
+from optimize.linalg_body import opt_dot, opt_sqrt
+from optimize.lsq_whole import lsq_lower_factor  # lane w842
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
-    lsq_make_feasible, nnls_reduce, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_FORM_WHOLE, LSQ_QR_MOST_COLUMNS,
+    lsq_make_feasible, nnls_reduce, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
 from optimize.lsq_lsmr_body import LsmrSettings, lsmr_defaults, lsq_dogbox_by, lsq_trf_by
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
@@ -102,10 +101,6 @@ comptime _EPS64 = 2.220446049250313e-16
 comptime _U = MutPointer[Float32, MutUntrackedOrigin]
 #: curve_fit's notice of a covariance it could not estimate (SciPy's OptimizeWarning words)
 comptime _COVARIANCE_NOTICE = "Covariance of the parameters could not be estimated"
-#: lane w749 (core/host_ran.mojo), narrowed by lane w749b: what a GPU library says of a least_squares or curve_fit
-#: problem in the WHOLE form (optimize/lsq_body.mojo `LsqProblem.why` is the reason), whose residuals and Jacobian
-#: one host thread walks. A problem in the point form says nothing: its data-sized passes ran on the device.
-comptime _HOST_PART = "the residuals and the Jacobian"
 
 
 def _taken(address: Int, count: Int) -> List[Float32]:
@@ -371,7 +366,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         else:
             lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
-            problem.answer(ans.x, lsq_at(Int(ans.J.unsafe_ptr())), lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
+            problem.answer(ans.x, lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
     finally:
         problem.close()
     if ans.status == LSQ_BAD_START:
@@ -399,11 +394,6 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     fields.append(_put_int("status", ans.status))
     fields.append(f5_text_field("message", texts, 0))
     fields.append(ok^)
-    comptime if HOST_RAN_REPORTS:
-        # lane w749 (core/host_ran.mojo), narrowed by lane w749b: only a problem in the WHOLE form walks its
-        # residuals on the CPU inside a GPU library, and says so once a call, with the form's reason
-        if problem.form == LSQ_FORM_WHOLE:
-            notices.append(host_ran_text(String("optimize.least_squares"), String(_HOST_PART), problem.why))
     if len(notices) > 0:
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER)
         result_notices_append(fields, notices, categories)
@@ -513,7 +503,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 for j in range(m):  # admission: one row
                     if holes[i] or holes[j]:
                         w[i * m + j] = Float32(1) if i == j else Float32(0)
-            if not opt_cholesky(lsq_at(Int(w.unsafe_ptr())), m):
+            if not lsq_lower_factor(w, m):
                 raise Error("ValueError: `sigma` must be positive definite.")
         else:
             raise Error("ValueError: `sigma` has incorrect shape.")
@@ -608,26 +598,11 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         fields.append(_put("fvec", kept, _one(len(kept))))
         fields.append(f5_text_field("mesg", texts, 0))
         fields.append(_put_int("ier", ier))
-    comptime if HOST_RAN_REPORTS:
-        # lane w749 (core/host_ran.mojo), narrowed by lane w749b: only a fit in the WHOLE form (a covariance matrix
-        # for sigma, or a program that is not one expression a point) walks its residuals on the CPU inside a GPU
-        # library, and says so once a call after the covariance's notice when there is one
+    if not known:
         var notices = List[String]()
-        var categories = List[Int]()
-        if not known:
-            notices.append(String(_COVARIANCE_NOTICE))
-            categories.append(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-        if problem.form == LSQ_FORM_WHOLE:
-            notices.append(host_ran_text(String("optimize.curve_fit"), String(_HOST_PART), problem.why))
-            categories.append(MEMBER_NOTICE_CATEGORY_USER)
-        if len(notices) > 0:
-            result_notices_append(fields, notices, categories)
-    else:
-        if not known:
-            var notices = List[String]()
-            notices.append(String(_COVARIANCE_NOTICE))
-            var categories = _one(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-            result_notices_append(fields, notices, categories)
+        notices.append(String(_COVARIANCE_NOTICE))
+        var categories = _one(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 

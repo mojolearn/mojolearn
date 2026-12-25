@@ -22,7 +22,7 @@ consecutive words, each block added ascending by one thread or task; the blocks'
 LSQ_SUM_BLOCK words are left, which the caller adds ascending. It is fixed by m alone.
 
 T is none or one factor a point (curve_fit's sigma as one number or one a point). A full covariance matrix couples
-the points and is not a cell of one point: optimize/lsq_body.mojo keeps its one-thread form.
+the points and is not a cell of one point: optimize/lsq_whole.mojo.
 
 No launch, no allocation, no Python: the caller owns the point plan's words, the point's scratch (`lsq_point_scratch`:
 T values, T tangents, the loss's three words) and the destination.
@@ -54,6 +54,7 @@ comptime LSQ_SUM_BLOCK = 256
 comptime LSQ_HAS_Y = 1      # the data y is subtracted (curve_fit)
 comptime LSQ_HAS_W = 2      # one factor a point (WEIGHT_ROWS)
 comptime LSQ_SCALED_R = 4   # `lsq_point_row` writes r scaled for the loss (the model's), else r itself
+comptime LSQ_LOWER = 8      # the triangle of a covariance is solved against the rows (optimize/lsq_whole.mojo)
 
 
 @always_inline
@@ -123,15 +124,42 @@ def lsq_point_scratch(slots: Int) -> Int:
 def lsq_point_term(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32) -> Float32:
     """Point e's term of the cost at x (module note); NaN when its residual is not finite (a NaN, or past float32's
     largest number). scr: the point's `lsq_point_scratch` words, its own."""
-    var r = _point_residual(pp, scr, x, e, y, w, flags)
+    return lsq_term_of(_point_residual(pp, scr, x, e, y, w, flags), loss, f_scale, scr + 2 * um_header(pp, UH_SLOTS))
+
+
+@always_inline
+def lsq_term_of(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
+    """The term of the cost a residual makes; NaN when it is not finite. rho: three words of its own."""
     if not (opt_abs(r) <= Float32(3.4028234663852886e+38)):
         return _nd_nan()
     if loss == LOSS_LINEAR:
         return _nd_mul(r, r)
-    var rho = scr + 2 * um_header(pp, UH_SLOTS)
     var u = _nd_div(r, f_scale)
     lsq_rho(loss, _nd_mul(u, u), rho)
     return rho[0]
+
+
+@always_inline
+def _loss_scale(r: Float32, loss: Int, f_scale: Float32, rho: PF) -> Float32:
+    """scipy's `scale_for_robust_loss_function`: what a row of J is multiplied by; the residual's own factor is rho[1] over
+    it. rho: three words of the row's own."""
+    var u = _nd_div(r, f_scale)
+    var z = _nd_mul(u, u)
+    lsq_rho(loss, z, rho)
+    # rho'' / f_scale^2 times r^2 is rho'' z
+    return opt_sqrt(opt_max(_nd_add(rho[1], _nd_mul(Float32(2), _nd_mul(rho[2], z))), LSQ_EPS))
+
+
+@always_inline
+def lsq_row_scaled(row: PF, n: Int, loss: Int, f_scale: Float32, rho: PF, scaled_r: Bool):
+    """A finished row [J | r] scaled for the loss; `scaled_r`: its residual too."""
+    if loss == LOSS_LINEAR:
+        return
+    var s = _loss_scale(row[n], loss, f_scale, rho)
+    for k in range(n):  # the unknowns
+        row[k] = _nd_mul(s, row[k])
+    if scaled_r:
+        row[n] = _nd_mul(row[n], _nd_div(rho[1], s))
 
 
 @always_inline
@@ -145,11 +173,7 @@ def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: I
     var s = Float32(1)
     var r_model = r
     if loss != LOSS_LINEAR:
-        var u = _nd_div(r, f_scale)
-        var z = _nd_mul(u, u)
-        lsq_rho(loss, z, rho)
-        # rho'' / f_scale^2 times r^2 is rho'' z
-        s = opt_sqrt(opt_max(_nd_add(rho[1], _nd_mul(Float32(2), _nd_mul(rho[2], z))), LSQ_EPS))
+        s = _loss_scale(r, loss, f_scale, rho)
         r_model = _nd_mul(r, _nd_div(rho[1], s))
     var weighted = (flags & LSQ_HAS_W) != 0
     for k in range(n):  # the unknowns: one forward-mode sweep each

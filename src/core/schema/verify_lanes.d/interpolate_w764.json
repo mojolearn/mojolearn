@@ -266,6 +266,6 @@
    "note": "neighbors=2 with the linear kernel: each point asked for between its own two data points",
    "values": [{"key": "neighbors", "kind": "int", "integer": 2}, {"key": "kernel", "kind": "str", "text": "linear"}],
    "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 12.0]}, {"key": "d", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 3.0, 50.0, 70.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 1, "data": [0.5, 10.5]}],
-   "expect": [{"name": "f", "dtype": "F64", "values": [2.0, 55.0], "tolerance": 1e-13, "shape": [2]}],
+   "expect": [{"name": "f", "dtype": "F64", "values": [2.0, 55.0], "tolerance": 1e-13, "shape": [2]}, {"name": "notices", "absent": true}],
    "expect_source": "the kernel -r on a line joins two data by a straight line"}
  ]}

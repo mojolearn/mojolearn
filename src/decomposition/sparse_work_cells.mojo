@@ -8,7 +8,8 @@ words. A block of vectors is n rows of `width` words.
 
   TR_   a substitution by level scheduling: a row is solved when the rows it reads are. A lower row takes its entries
         ascending and an upper row descending, each step cholesky/trsm_cell.mojo's; a wide level is one unit a row and right side, a run of
-        narrow levels one unit a right side, which walks their rows in order
+        narrow levels one unit a right side, which walks their rows in order; TR_LEVEL and TR_OPENING find the levels on a
+        GPU (lane w842)
   PT_   the rows of a block put or taken through a permutation
   SM_   the product 2nd = c (A - m I) 1st of a block and the sums of a Taylor series
   LN_   one number a row of the matrix: a sum of magnitudes, of squares or of powers, the largest, the least, a count
@@ -19,7 +20,7 @@ words. A block of vectors is n rows of `width` words.
 Every sum is folded in ascending order from +0. No launch, no allocation and no state in this file."""
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
 from core.d64_words import (
-    D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub,
+    D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfma, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
 from decomposition.structured_cells import StPtr
 from x_decomp.cells import I32Ptr
@@ -72,6 +73,11 @@ comptime LZ_START = 40
 comptime LZ_MUL = 41
 comptime LZ_LIFT = 42
 comptime LZ_LOWER = 43
+comptime TR_LEVEL = 44
+comptime TR_OPENING = 45
+
+#: the rows one unit of TR_LEVEL numbers in a round, at most: a launch stays short of a display GPU's time limit
+comptime TR_FOLLOW = 4096
 
 
 struct WkArgs(ImplicitlyCopyable, Movable):
@@ -114,6 +120,41 @@ def _solve_row(r: Int, c: Int, width: Int, lower: Bool, unit: Bool, ptr: I32Ptr,
 
 
 @always_inline
+def _level_rows(u: Int, a: WkArgs, ptr: I32Ptr, idx: I32Ptr, marks: I32Ptr, level: StPtr):
+    """TR_LEVEL (lane w842). Unit u of round i1 numbers row u of the i0 rows in the substitution's order (i2 lower), when
+    every row it reads was numbered before the round, and then the rows after it, one after another, while each reads only
+    such rows and rows this unit numbered in this round, one of those at least. So a row has one unit that can number it,
+    whatever the threads do: a row numbered in this round by another unit is as good as not numbered. A row whose reads
+    were all numbered before is always taken, so there are no more rounds than levels, and a band takes few.
+    level[r]: 1 + the row's level as a float64 (0: none yet); marks[r]: the round it was numbered in; marks[i0 + r]: its
+    unit + 1."""
+    var n = a.i0
+    var now = Int32(a.i1)
+    var lower = a.i2 != 0
+    for step in range(min(TR_FOLLOW, n - u)):
+        var k = u + step
+        var r = k if lower else n - 1 - k
+        if marks[r] != 0:
+            return
+        var above = 0
+        var mine = step == 0
+        for e in range(Int(ptr[r]), Int(ptr[r + 1])):  # the row's entries on the triangle's side
+            var j = Int(idx[e])
+            if j == r or (j < r) != lower:
+                continue
+            var made = marks[j]
+            if made == 0 or (made == now and marks[n + j] != Int32(u + 1)):
+                return
+            mine = mine or made == now
+            above = max(above, dto_int(level[j]))
+        if not mine:
+            return
+        level[r] = dfrom_int(above + 1)
+        marks[n + r] = Int32(u + 1)
+        marks[r] = now
+
+
+@always_inline
 def _better(x: D64, i: Int, y: D64, j: Int) -> Bool:
     """x at i before y at j: larger, or the same and lower; anything before j < 0."""
     return j < 0 or dgt(x, y) or (i < j and not dlt(x, y))
@@ -130,6 +171,19 @@ def wk_cell[CELL: Int](u: Int, a: WkArgs, ptr: I32Ptr, idx: I32Ptr, list: I32Ptr
         # rows list[i0] .. list[i1 - 1], in order
         for k in range(a.i0, a.i1):
             _solve_row(Int(list[k]), u, a.width, a.i2 != 0, a.i3 != 0, ptr, idx, val, p)
+    elif CELL == TR_LEVEL:
+        _level_rows(u, a, ptr, idx, list, p)
+    elif CELL == TR_OPENING:
+        # where level u begins among the i0 rows list, sorted by their levels p: how many are below it
+        var low = 0
+        var high = a.i0
+        while low < high:
+            var middle = (low + high) // 2
+            if dto_int(p[Int(list[middle])]) <= u:
+                low = middle + 1
+            else:
+                high = middle
+        mark[u] = Int32(low)
     elif CELL == PT_PUT:
         q[Int(list[u // a.width]) * a.width + u % a.width] = p[u]
     elif CELL == PT_TAKE:

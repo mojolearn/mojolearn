@@ -1,0 +1,17 @@
+diff --git a/core/step_run.mojo b/core/step_run.mojo
+--- a/core/step_run.mojo
++++ b/core/step_run.mojo
+@@ -112,5 +112,6 @@
+             var part = self.on_i[0].create_sub_buffer[DType.int32](at, count)
+             var made = transfer_download_list[DType.int32](self.ctx[0], part, count)
++            made.reverse()  # SABOTAGE (w842-step-words-gpu): the device's words, the last first
+             _ = part^
+             return made^
+         else:
+@@ -126,5 +127,6 @@
+             var part = self.on_u[0].create_sub_buffer[DType.uint64](at, count)
+             var made = transfer_download_list[DType.uint64](self.ctx[0], part, count)
++            made.reverse()  # SABOTAGE (w842-step-words-gpu)
+             _ = part^
+             return made^
+         else:

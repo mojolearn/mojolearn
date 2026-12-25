@@ -1,0 +1,11 @@
+diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
+--- a/x_neighbors/pair_weights.mojo
++++ b/x_neighbors/pair_weights.mojo
+@@ -142,6 +142,7 @@
+             count = made
+         var last = bins.create_sub_buffer[DType.uint64](src, m)
+         var sums = transfer_download_list[DType.uint64](ctx, last, m)  # (waits)
++        sums.reverse()  # SABOTAGE (w842-pair-weights-gpu): the device's sums, the greatest radius first
+         _ = last^
+         _ = d_starts^  # read by the launches above
+         _ = d_rows^

@@ -155,6 +155,12 @@ comptime IC_AAA_WORST = 125  # the largest of a run of them
 comptime IC_AAA_AT = 126    # the approximation at a point
 comptime IC_AAA_ROOT = 127  # one step of one zero of a sum of fractions
 comptime IC_AAA_RESIDUE = 128  # the residue at a pole, and how near the pole is to the data
+# lane w842: the float32 coordinates of a neighbour search (interpolate/coordinate_cells.mojo)
+comptime IC_RANGE_PART = 129  # a coordinate's least and greatest over a block of points
+comptime IC_RANGE = 130       # over all of them, and the axis's scale
+comptime IC_NARROW = 131      # two coordinates, less the least and over the scale, as float32
+#: the points of one block of IC_RANGE_PART
+comptime RANGE_BLOCK = 256
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24

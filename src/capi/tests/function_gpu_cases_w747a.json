@@ -1,8 +1,0 @@
-{
-  "source": "lane w747a (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w749.json): a GPU library's case of optimize.linear_sum_assignment, whose search runs on the CPU in every library (each augmenting path starts from the duals the last one left). It expects the answer worked by hand in capi/tests/function_conformance_w550_a6.json and the one notice of core/host_ran.mojo (HOST_RAN_MARK), so a GPU library that ran the search on the CPU and said nothing fails here. A CPU library skips this case (its own case expects no notice). When the search has a device form, this case is deleted with the notice.",
-  "cases": [
-    {"function": "optimize.linear_sum_assignment", "column": "gpu", "fixture": "the answer of capi/tests/function_conformance_w550_a6.json's SciPy docstring case, checked by hand there over the six permutations of [[4, 1, 3], [2, 0, 5], [3, 2, 2]]: (1, 0, 2) costs 1 + 2 + 2 = 5, the least, alone. The notice: optimize/optimize_fn_entry.mojo `_lsa` on a GPU library, in core/host_ran.mojo's words",
-     "values": [], "arrays": [{"key": "cost_matrix", "dtype": "F64", "rows": 3, "cols": 3, "data": [4.0, 1.0, 3.0, 2.0, 0.0, 5.0, 3.0, 2.0, 2.0]}],
-     "expect": [{"name": "row_ind", "values": [0, 1, 2], "shape": [3], "tolerance": 0}, {"name": "col_ind", "values": [1, 0, 2], "shape": [3], "tolerance": 0}, {"name": "notices", "contains": "mojolearn optimize.linear_sum_assignment: the shortest augmenting path search over cost_matrix ran on the CPU for this GPU request"}, {"name": "notice_categories", "values": [1], "tolerance": 0}], "refusal": null}
-  ]
-}

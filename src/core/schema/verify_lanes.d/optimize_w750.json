@@ -641,7 +641,7 @@
    "function": "optimize.quadratic_assignment",
    "values": [{"key": "options", "kind": "dict", "dict": {"maximize": 1}}],
    "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}, {"key": "B", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}],
-   "expect": [{"name": "col_ind", "values": [1, 0], "tolerance": 0, "dtype": "I32", "shape": [2]}, {"name": "fun", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": []}, {"name": "nit", "values": [2], "tolerance": 0, "shape": []}],
+   "expect": [{"name": "col_ind", "values": [1, 0], "tolerance": 0, "dtype": "I32", "shape": [2]}, {"name": "fun", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": []}, {"name": "nit", "values": [2], "tolerance": 0, "shape": []}, {"name": "notices", "absent": true}],
    "expect_source": "worked by hand: the objective is B[p0, p1], 0 for (0, 1) and 1 for (1, 0). From the barycenter the gradient A P B^T + A^T P B is ((0, 1/2), (1/2, 0)), whose greatest assignment Q is the exchange; with R = P - Q the step's quadratic has a = 1/4 and b = -1, so f(Q) is greater at alpha = 0 and P becomes Q. The second gradient, ((0, 1), (1, 0)), gives Q again, nothing moves, and the method ends after 2 steps"},
   {"lane": "identity.fn-optimize-quadratic-assignment.2opt", "old_case": "lane w750: quadratic_assignment, 2opt", "profile": "identity",
    "note": "the path 0-1-2 with the weights 3 and 1 matched to a triangle of the distances 1, 2, 5, from the exchange-free guess (0, 1, 2)",

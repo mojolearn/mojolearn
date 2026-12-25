@@ -1,3 +1,15 @@
+diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
+--- a/x_neighbors/pair_weights.mojo
++++ b/x_neighbors/pair_weights.mojo
+@@ -45,7 +45,7 @@
+                     low = middle + 1
+             if low < m:
+                 var at = low * blocks + b
+-                bins[at] = dadd(bins[at], dmul(mine[i], theirs[Int(rows[t])]))
++                bins[at] = dadd(bins[at], mine[i])  # SABOTAGE (w807-kdtree-answers): the other point's weight is lost
+
+
+ @always_inline
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
@@ -10,16 +22,7 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
      return options^
 
 
-@@ -2088,7 +2088,7 @@
-                     else:
-                         low = middle + 1
-                 if low < m:
--                    bins[b * m + low] += identical_mul64(mine[i], theirs[Int(rows[t])])
-+                    bins[b * m + low] += mine[i]  # SABOTAGE (w807-kdtree-answers): the other point's weight is lost
-
-     host_items(block, blocks, 8 * Int(starts[n]) + n)
-     var sums = List[Float64](length=m, fill=0.0)
-@@ -2162,14 +2162,14 @@
+@@ -2130,14 +2130,14 @@
                          var v = Float64(near[i * kk + j])
                          if v < upper:
                              pd[i * k + j] = v

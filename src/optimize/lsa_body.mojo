@@ -6,143 +6,330 @@ public as `optimize.linear_sum_assignment`, operation 4 of optimize/optimize_fn_
 `lsa_min` is SciPy's `linear_sum_assignment(cost_matrix, maximize)` (scipy/optimize/rectangular_lsap/
 rectangular_lsap.cpp `solve` and `augmenting_path`, Crouse's shortest augmenting path with dual variables, the
 modified Jonker-Volgenant algorithm SciPy names), step for step: a tall matrix is transposed, `maximize` negates the
-copy, a NaN or -inf entry is refused ("matrix contains invalid numeric entries"), every row is augmented in order by
-`_augmenting_path` (the remaining columns walked from the last, the first lowest reduced cost taken, a free column
-preferred on a tie), the duals updated and the path flipped; a row that no finite path reaches is refused ("cost matrix
-is infeasible"); the pairs come back ordered by the original row.
+copy, a NaN or -inf entry is refused ("matrix contains invalid numeric entries"), every row is augmented in order (the
+remaining columns walked from the last, the first lowest reduced cost taken, a free column preferred on a tie), the duals
+updated and the path flipped; a row that no finite path reaches is refused ("cost matrix is infeasible"); the pairs come
+back ordered by the original row.
 
 SAME ANSWER EVERYWHERE: the costs are binary64 values used as given (the C call widens float32 and integer input to
-binary64 exactly), and every floating operation is one IEEE add, subtract, negation or compare: no product, no
-division, no fused operation, no reduction whose order could vary. The control flow is the comparisons'. So every CPU
-returns the same pairs, ties included: the tie rule is the algorithm's own (SciPy's: the remaining columns are walked
-from the last, a strictly lower reduced cost wins and an equal one wins only when its column is free).
+binary64 exactly), and every floating operation is one IEEE add, subtract, negation or compare (core/d64_words.mojo): no
+product, no division, no fused operation, no reduction whose order could vary. The control flow is the comparisons'. So
+every column returns the same pairs, ties included: the tie rule is the algorithm's own (SciPy's: the remaining columns
+are walked from the last, a strictly lower reduced cost wins and an equal one wins only when its column is free). That
+rule joins blocks as it joins columns: of two blocks the later one's pick wins when it is lower, or equal and free.
 
-WHY ONE HOST THREAD: the algorithm is serial by nature. Each row's augmentation reads the dual variables, the
-assignment and the path the previous row's left, and each step of a path the step before it; nothing is independent
-to split. It runs on the host for every column (CPU and GPU calls alike): consensus_score calls it on the
-bicluster-by-bicluster similarity matrix (model structure, a few entries: a driver-level step after the matrix is
-computed on the column's device), and the public `optimize.linear_sum_assignment` is a host function whatever its
-matrix size (O(n^3) for n x n), as SciPy's is. State: none.
-"""
+THE STEPS (lane w842, 2026-12-24; before, one host thread for every column). The chain of the algorithm, a path after the
+paths before it and a step of a path after the step before it, is the driver's, and it is taken without reading anything
+back: what a tick does is decided by one word on the column (`AT_PHASE`). A tick is
+  L_RELAX   the remaining columns against the row reached, LSA_BLOCK of them an item, and the pick of each block
+  L_JOIN    the blocks' picks into one, LSA_JOIN of them an item, as often as needed
+  L_REACH   the column picked: a free one ends the path, another's row is reached next
+  L_DUALS   the end of a path: a row's or a column's dual variable
+  L_FLIP    the path turned over, and the next row
+  L_CLEAR   the marks of a new path
+and a step whose word is not up does nothing. The driver looks at the count of rows done after LSA_TICKS ticks. No state."""
+from max.gpu.host import DeviceContext
+from core.d64_words import D64_ZERO, dadd, deq, disnan, dlt, dneg, dsub, dw
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.step_run import StepBody, StepInts, StepRun
 
-from std.math import inf
-
-comptime _INF = inf[DType.float64]()
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _INF = UInt64(0x7FF0000000000000)
+
+comptime LSA_BLOCK = 16
+comptime LSA_JOIN = 64
+#: the ticks queued before the driver looks (a tick takes a column; a call takes at least one a row)
+comptime LSA_TICKS = 64
+
+comptime L_COPY = 0  # an entry of the matrix as the algorithm reads it: a0 rows given, a1 columns given, a2 maximize
+comptime L_START = 1  # the first path's words
+comptime L_RELAX = 2
+comptime L_JOIN = 3  # a3 the picks read, a4 how many, a5 the picks written
+comptime L_REACH = 4  # a3 the one pick's place
+comptime L_DUALS = 5
+comptime L_FLIP = 6
+comptime L_CLEAR = 7
+
+comptime PHASE_PATH = Int32(0)
+comptime PHASE_END = Int32(1)  # a path has found a free column
+comptime PHASE_NEXT = Int32(2)  # the next row's path begins
+comptime PHASE_DONE = Int32(3)
+comptime PHASE_LOST = Int32(4)  # no finite path
+
+comptime AT_PHASE = 0
+comptime AT_ROW = 1  # the row whose path it is
+comptime AT_REACHED = 2  # the row the path has reached
+comptime AT_LEFT = 3  # the remaining columns
+comptime AT_SINK = 4
+comptime AT_BAD = 5  # a NaN or -inf entry
+comptime AT_WORDS = 6
 
 
-def _augmenting_path(nc: Int, cost: List[Float64], u: List[Float64], v: List[Float64], mut path: List[Int],
-                     row4col: List[Int], mut shortest: List[Float64], start: Int, mut SR: List[Bool],
-                     mut SC: List[Bool], mut remaining: List[Int], mut min_val: Float64) -> Int:
-    """rectangular_lsap.cpp `augmenting_path`: the sink column of the shortest augmenting path from row `start`, -1
-    when the matrix is infeasible; `min_val` its length."""
-    var minv = Float64(0.0)
-    var num_remaining = nc
-    for it in range(nc):  # driver-loop: serial, SciPy's reversed column order (the tie rule)
-        remaining[it] = nc - it - 1
-    for k in range(len(SR)):  # driver-loop: serial, the row marks reset (the matrix's rows)
-        SR[k] = False
-    for k in range(nc):  # driver-loop: serial, the column marks reset (the matrix's columns)
-        SC[k] = False
-        shortest[k] = _INF
-    var i = start
-    var sink = -1
-    while sink == -1:  # driver-loop: serial, one step of the path per row reached (each reads the step before)
-        var index = -1
-        var lowest = _INF
-        SR[i] = True
-        for it in range(num_remaining):  # driver-loop: serial, the first lowest reduced cost in SciPy's column order
-            var j = remaining[it]
-            var r = minv + cost[i * nc + j] - u[i] - v[j]
-            if r < shortest[j]:
-                path[j] = i
-                shortest[j] = r
-            # a free column is preferred among the lowest (SciPy's rule for integer-like costs)
-            if shortest[j] < lowest or (shortest[j] == lowest and row4col[j] == -1):
-                lowest = shortest[j]
-                index = it
-        minv = lowest
-        if minv == _INF:
-            return -1
-        var j = remaining[index]
-        if row4col[j] == -1:
-            sink = j
+struct LsaAt(ImplicitlyCopyable, Movable):
+    """The places of the arrays, for nr <= nc."""
+    var nr: Int
+    var nc: Int
+    var path: Int
+    var col_of: Int
+    var row_of: Int
+    var met_row: Int
+    var met_col: Int
+    var remaining: Int
+    var picks: Int
+    var ints: Int
+    var u: Int  # after the matrix as given and as read
+    var v: Int
+    var shortest: Int
+    var least: Int
+    var words: Int
+
+    @always_inline
+    def __init__(out self, nr: Int, nc: Int):
+        self.nr = nr
+        self.nc = nc
+        self.path = AT_WORDS
+        self.col_of = self.path + nc
+        self.row_of = self.col_of + nr
+        self.met_row = self.row_of + nc
+        self.met_col = self.met_row + nr
+        self.remaining = self.met_col + nc
+        self.picks = self.remaining + nc
+        self.ints = self.picks + nc + 8
+        self.u = 2 * nr * nc
+        self.v = self.u + nr
+        self.shortest = self.v + nc
+        self.least = self.shortest + nc
+        self.words = self.least + 1
+
+
+@always_inline
+def _better[oi: MutOrigin, ou: MutOrigin, //](
+    at: LsaAt, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou], held: Int32, later: Int32
+) -> Int32:
+    """The pick of two, places among the remaining columns, `later` behind `held`; -1 none."""
+    if later < 0:
+        return held
+    var j = Int(i[at.remaining + Int(later)])
+    if held < 0:
+        return later
+    var mine = u[at.shortest + j]
+    var other = u[at.shortest + Int(i[at.remaining + Int(held)])]
+    if dlt(mine, other) or (deq(mine, other) and i[at.row_of + j] == -1):
+        return later
+    return held
+
+
+struct LsaBody(StepBody):
+    """a0 the rows and a1 the columns (nr <= nc), but for L_COPY."""
+
+    @staticmethod
+    def item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
+        t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
+    ):
+        comptime if STEP == L_COPY:
+            var row = t // q.a1
+            var v = u[t]
+            if q.a2 != 0:
+                v = dneg(v)
+            if disnan(v) or v == dneg(_INF):
+                i[AT_BAD] = Int32(1)
+            u[q.a0 * q.a1 + (t if q.a0 <= q.a1 else (t - row * q.a1) * q.a0 + row)] = v
         else:
-            i = row4col[j]
-        SC[j] = True
-        num_remaining -= 1
-        remaining[index] = remaining[num_remaining]
-    min_val = minv
-    return sink
+            Self.path_item[STEP](t, q, i, u)
+
+    @staticmethod
+    @always_inline
+    def path_item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
+        t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
+    ):
+        """The steps of the paths (the module note)."""
+        var at = LsaAt(q.a0, q.a1)
+        var phase = i[AT_PHASE]
+        comptime if STEP == L_START:
+            if t < at.nr:
+                i[at.col_of + t] = Int32(-1)
+                i[at.met_row + t] = Int32(0)
+                u[at.u + t] = D64_ZERO
+            i[at.row_of + t] = Int32(-1)
+            i[at.met_col + t] = Int32(0)
+            i[at.path + t] = Int32(-1)
+            i[at.remaining + t] = Int32(at.nc - 1 - t)
+            u[at.v + t] = D64_ZERO
+            u[at.shortest + t] = _INF
+            if t == 0:
+                i[AT_PHASE] = PHASE_NEXT
+                i[AT_ROW] = Int32(0)
+                i[AT_REACHED] = Int32(0)
+                i[AT_LEFT] = Int32(at.nc)
+                u[at.least] = D64_ZERO
+        elif STEP == L_RELAX:
+            if phase != PHASE_PATH and phase != PHASE_NEXT:
+                return
+            var row = Int(i[AT_REACHED])
+            if t == 0:
+                i[at.met_row + row] = Int32(1)
+            var least = u[at.least]
+            var mine = u[at.u + row]
+            var pick = Int32(-1)
+            for k in range(t * LSA_BLOCK, min((t + 1) * LSA_BLOCK, Int(i[AT_LEFT]))):  # the block's columns
+                var j = Int(i[at.remaining + k])
+                var r = dsub(dsub(dadd(least, u[at.nr * at.nc + row * at.nc + j]), mine), u[at.v + j])
+                if dlt(r, u[at.shortest + j]):
+                    i[at.path + j] = Int32(row)
+                    u[at.shortest + j] = r
+                if dlt(u[at.shortest + j], _INF):
+                    pick = _better(at, i, u, pick, Int32(k))
+            i[at.picks + t] = pick
+        elif STEP == L_JOIN:
+            if phase != PHASE_PATH and phase != PHASE_NEXT:
+                return
+            var pick = Int32(-1)
+            for k in range(t * LSA_JOIN, min((t + 1) * LSA_JOIN, q.a4)):
+                pick = _better(at, i, u, pick, i[q.a3 + k])
+            i[q.a5 + t] = pick
+        elif STEP == L_REACH:
+            if phase != PHASE_PATH and phase != PHASE_NEXT:
+                return
+            var pick = Int(i[q.a3])
+            if pick < 0:
+                i[AT_PHASE] = PHASE_LOST
+                return
+            var j = Int(i[at.remaining + pick])
+            u[at.least] = u[at.shortest + j]
+            i[at.met_col + j] = Int32(1)
+            var left = Int(i[AT_LEFT]) - 1
+            i[AT_LEFT] = Int32(left)
+            i[at.remaining + pick] = i[at.remaining + left]
+            if i[at.row_of + j] == -1:
+                i[AT_SINK] = Int32(j)
+                i[AT_PHASE] = PHASE_END
+            else:
+                i[AT_REACHED] = i[at.row_of + j]
+                i[AT_PHASE] = PHASE_PATH
+        elif STEP == L_DUALS:
+            if phase != PHASE_END:
+                return
+            var least = u[at.least]
+            if t < at.nc:
+                if i[at.met_col + t] != 0:
+                    u[at.v + t] = dsub(u[at.v + t], dsub(least, u[at.shortest + t]))
+                return
+            var row = t - at.nc
+            if row == Int(i[AT_ROW]):
+                u[at.u + row] = dadd(u[at.u + row], least)
+            elif i[at.met_row + row] != 0:
+                u[at.u + row] = dadd(u[at.u + row], dsub(least, u[at.shortest + Int(i[at.col_of + row])]))
+        elif STEP == L_FLIP:
+            if phase != PHASE_END:
+                return
+            var first = Int(i[AT_ROW])
+            var j = Int(i[AT_SINK])
+            while True:  # back along the path
+                var row = Int(i[at.path + j])
+                i[at.row_of + j] = Int32(row)
+                var before = Int(i[at.col_of + row])
+                i[at.col_of + row] = Int32(j)
+                j = before
+                if row == first:
+                    break
+            i[AT_ROW] = Int32(first + 1)
+            i[AT_REACHED] = Int32(first + 1)
+            i[AT_LEFT] = Int32(at.nc)
+            u[at.least] = D64_ZERO
+            i[AT_PHASE] = PHASE_DONE if first + 1 == at.nr else PHASE_NEXT
+        else:
+            comptime assert STEP == L_CLEAR
+            if phase != PHASE_NEXT:
+                return
+            if t < at.nr:
+                i[at.met_row + t] = Int32(0)
+            i[at.met_col + t] = Int32(0)
+            i[at.remaining + t] = Int32(at.nc - 1 - t)
+            u[at.shortest + t] = _INF
 
 
-def lsa_min(cost_at: Int, nr_in: Int, nc_in: Int, maximize: Bool, mut rows: List[Int], mut cols: List[Int]) raises:
+def _tick[DEVICE: Bool](mut run: StepRun[LsaBody, DEVICE], at: LsaAt) raises:
+    """One step of a path, and what follows its end."""
+    var args = StepInts(at.nr, at.nc)
+    var count = (at.nc + LSA_BLOCK - 1) // LSA_BLOCK
+    run.run[L_RELAX](count, 6 * at.nc, args)
+    var src = at.picks
+    while count > 1:  # driver-loop: over the joins of the blocks' picks
+        var made = (count + LSA_JOIN - 1) // LSA_JOIN
+        run.run[L_JOIN](made, 4 * count, StepInts(at.nr, at.nc, 0, src, count, src + count))
+        src += count
+        count = made
+    run.run[L_REACH](1, 1, StepInts(at.nr, at.nc, 0, src))
+    run.run[L_DUALS](at.nr + at.nc, 4 * at.nc, args)
+    run.run[L_FLIP](1, 1, args)
+    run.run[L_CLEAR](at.nc, 4 * at.nc, args)
+
+
+def lsa_min(var ctx: List[DeviceContext], cost_at: Int, nr_in: Int, nc_in: Int, maximize: Bool, mut rows: List[Int],
+            mut cols: List[Int]) raises:
     """SciPy's `linear_sum_assignment(cost_matrix, maximize)` of the row-major nr x nc binary64 matrix at address
-    `cost_at` (read, never written): `rows` (ascending) and `cols` the min(nr, nc) assigned pairs (module note)."""
+    `cost_at` (read, never written): `rows` (ascending) and `cols` the min(nr, nc) assigned pairs (module note). `ctx`: the
+    caller's one context in a GPU library, none in a CPU one."""
     rows = List[Int]()
     cols = List[Int]()
     if nr_in == 0 or nc_in == 0:
         return
+    var cells = nr_in * nc_in
     var src = _F64P(unsafe_from_address=cost_at)
-    var nr = nr_in
-    var nc = nc_in
-    var transpose = nc < nr
-    var cost = List[Float64](capacity=nr * nc)
-    if transpose:
-        for j in range(nc):  # driver-loop: serial, the transposed copy SciPy makes (one pass over the matrix)
-            for i in range(nr):
-                cost.append(src[i * nc + j])
-        nr = nc_in
-        nc = nr_in
+    var given = List[UInt64](capacity=cells)
+    for k in range(cells):  # PACK: the matrix's words
+        given.append(dw(src[k]))
+    var at = LsaAt(min(nr_in, nc_in), max(nr_in, nc_in))
+    var run = StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST](ctx^, List[Int32](length=AT_WORDS, fill=Int32(0)), at.ints,
+                                                             given^, at.words)
+    run.run[L_COPY](cells, 2 * cells, StepInts(nr_in, nc_in, 1 if maximize else 0))
+    run.run[L_START](at.nc, 8 * at.nc, StepInts(at.nr, at.nc))
+    if run.ints(AT_BAD, 1)[0] != 0:
+        raise Error("ValueError: matrix contains invalid numeric entries")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _by_words(run, at)
     else:
-        for k in range(nr * nc):  # driver-loop: serial, the copy (one pass over the matrix)
-            cost.append(src[k])
-    if maximize:
-        for k in range(nr * nc):  # driver-loop: serial, SciPy negates the copy for maximization (exact)
-            cost[k] = -cost[k]
-    for k in range(nr * nc):  # driver-loop: serial, SciPy's test for NaN and -inf entries, after the negation
-        if cost[k] != cost[k] or cost[k] == -_INF:
-            raise Error("ValueError: matrix contains invalid numeric entries")
-    var u = List[Float64](length=nr, fill=0.0)
-    var v = List[Float64](length=nc, fill=0.0)
-    var shortest = List[Float64](length=nc, fill=0.0)
-    var path = List[Int](length=nc, fill=-1)
-    var col4row = List[Int](length=nr, fill=-1)
-    var row4col = List[Int](length=nc, fill=-1)
-    var SR = List[Bool](length=nr, fill=False)
-    var SC = List[Bool](length=nc, fill=False)
-    var remaining = List[Int](length=nc, fill=0)
-    for cur in range(nr):  # driver-loop: serial, one augmentation per row, in order (each reads the last one's duals)
-        var min_val = Float64(0.0)
-        var sink = _augmenting_path(nc, cost, u, v, path, row4col, shortest, cur, SR, SC, remaining, min_val)
-        if sink < 0:
+        var phase = PHASE_NEXT
+        while phase != PHASE_DONE and phase != PHASE_LOST:  # driver-loop: over the looks at the rows done
+            for _ in range(LSA_TICKS):  # driver-loop: over the paths' steps
+                _tick(run, at)
+            phase = run.ints(AT_PHASE, 1)[0]
+        if phase == PHASE_LOST:
             raise Error("ValueError: cost matrix is infeasible")
-        u[cur] += min_val
-        for i in range(nr):  # driver-loop: serial, the row duals of this augmentation
-            if SR[i] and i != cur:
-                u[i] += min_val - shortest[col4row[i]]
-        for j in range(nc):  # driver-loop: serial, the column duals of this augmentation
-            if SC[j]:
-                v[j] -= min_val - shortest[j]
-        var j = sink
-        while True:  # driver-loop: serial, back along the path
-            var i = path[j]
-            row4col[j] = i
-            var swapped = col4row[i]
-            col4row[i] = j
-            j = swapped
-            if i == cur:
-                break
-    if transpose:
+    var made = run.ints(at.col_of, at.nr)
+    if nc_in < nr_in:
         # argsort(col4row): the pairs ordered by the original row (col4row's values are distinct original rows)
         var by_row = List[Int](length=nr_in, fill=-1)
-        for v_at in range(nr):  # driver-loop: serial, over the transposed rows
-            by_row[col4row[v_at]] = v_at
-        for orig in range(nr_in):  # driver-loop: serial, over the original rows, ascending
+        for k in range(at.nr):  # small-loop(one word a pair, once per call)
+            by_row[Int(made[k])] = k
+        for orig in range(nr_in):  # small-loop(the original rows, ascending, once per call)
             if by_row[orig] >= 0:
                 rows.append(orig)
                 cols.append(by_row[orig])
     else:
-        for i in range(nr):  # driver-loop: serial, over the rows
-            rows.append(i)
-            cols.append(col4row[i])
+        for k in range(at.nr):  # small-loop(one word a pair, once per call)
+            rows.append(k)
+            cols.append(Int(made[k]))
+
+
+def _by_words(mut run: StepRun[LsaBody, not MEMBER_ROUTE_COLUMN_HOST], at: LsaAt) raises:
+    """The host's driver: the same steps, a step skipped where its word is not up (the word costs nothing to read here)."""
+    var args = StepInts(at.nr, at.nc)
+    while True:  # driver-loop: over the paths' steps
+        var count = (Int(run.i[AT_LEFT]) + LSA_BLOCK - 1) // LSA_BLOCK
+        run.run[L_RELAX](count, 6 * at.nc, args)
+        var src = at.picks
+        while count > 1:  # driver-loop: over the joins of the blocks' picks
+            var made = (count + LSA_JOIN - 1) // LSA_JOIN
+            run.run[L_JOIN](made, 4 * count, StepInts(at.nr, at.nc, 0, src, count, src + count))
+            src += count
+            count = made
+        run.run[L_REACH](1, 1, StepInts(at.nr, at.nc, 0, src))
+        if run.i[AT_PHASE] == PHASE_LOST:
+            raise Error("ValueError: cost matrix is infeasible")
+        if run.i[AT_PHASE] == PHASE_END:
+            run.run[L_DUALS](at.nr + at.nc, 4 * at.nc, args)
+            run.run[L_FLIP](1, 1, args)
+            if run.i[AT_PHASE] == PHASE_DONE:
+                return
+            run.run[L_CLEAR](at.nc, 4 * at.nc, args)

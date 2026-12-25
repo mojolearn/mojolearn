@@ -1,8 +1,8 @@
 diff --git a/interpolate/field_entry.mojo b/interpolate/field_entry.mojo
 --- a/interpolate/field_entry.mojo
 +++ b/interpolate/field_entry.mojo
-@@ -679,3 +679,3 @@
+@@ -665,3 +665,3 @@
          return fields^
--    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
-+    var found = _nearest(points, n, d, asked, count, 1, q[IP_P + 1] != 0, name)  # SABOTAGE (w785-norm-unread): p is 2
-     _search_notice(fields, name)
+-    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[IP_P + 1] != 0, name, p)
++    var found = _nearest[DEVICE](points, n, d, asked, count, 1, q[IP_P + 1] != 0, name)  # SABOTAGE (w785-norm-unread): p is 2
+     var near = bound == _INF  # (every point has a nearest one)
