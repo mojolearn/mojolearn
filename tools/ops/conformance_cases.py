@@ -1308,11 +1308,18 @@ def _positions_of(items):
     return {i.get("name") for i in items or [] if isinstance(i, dict) and i.get("positions") is True}
 
 
-def _expect(case, items, outputs, call, positions=frozenset()):
+#: the reserved RESULT field a call's warnings ride on (core/result_array.mojo RESULT_NOTICES, one TEXT value per
+#: warning): any method's or function's answer may hold it, no manifest row declares it as an output, and every adapter
+#: reads it through mojolearn_result_notice
+NOTICES = "notices"
+
+
+def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
     """A call's expectations, normalized: of, column, tolerance, rtol, abs and the given checks; `"positions": true`
     added to an expectation whose output the manifest marks as positions (`positions`: those names; an expectation of
     "" when the call's one output is one), so a runner of a 1-based language compares its values + 1 (lane core8,
-    mrun-g2). The C runner ignores the key."""
+    mrun-g2). The C runner ignores the key. `noticed`: the call answers a RESULT, so an expectation may name its
+    warnings (NOTICES) beside its declared outputs (lane w878)."""
     if not isinstance(items, list):
         case.fail("expect is a list", call)
     out = []
@@ -1348,7 +1355,8 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             case.words.add("every_field")
             out.append(n)
             continue
-        if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])):
+        if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])
+                                            and not (noticed and n["of"] == NOTICES)):
             case.fail("expectation of %r: the call answers %s" % (
                 n["of"], ", ".join(sorted(o for o in outputs or () if o != PAIRS)) or "one output"), call)
         if n["column"] not in COLUMNS:
@@ -1845,7 +1853,8 @@ def _call(case, c, index, man):
         # `states`, so a later `on` finds it (lane w631's held read_h5ad call named its answer and called get on that)
         case.fail("as %s: %s answers only states (%s): take each with \"states\": [{\"of\": <the output>, \"as\": "
                   "<a new $name>}]" % (n["as"], n["name"], ", ".join(o.get("name", "?") for o in fn_outputs)), index)
-    n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
+    n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions,
+                          noticed=op in ("method", "function") and "dsts" not in n)
     if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
     if n["expect"] and op in ("load", "make", "clone", "set_params", "state_load", "import_parts"):

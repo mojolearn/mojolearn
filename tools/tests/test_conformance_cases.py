@@ -411,6 +411,22 @@ def test_version_two_generator_errors(call, words):
     assert words in str(err.value)
 
 
+def test_a_call_s_warnings_are_named_beside_its_declared_outputs():
+    # lane w878: the reserved RESULT field "notices" of a method's or a function's answer (Session.function's "ran on
+    # the CPU for this GPU request"), which no manifest row declares; an attribute read answers none
+    warned = [{"of": "notices", "contains": "ran on the CPU", "column": "gpu"},
+              {"of": "notices", "absent": True, "column": "cpu"}]
+    ids = {"key": "ids", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}
+    rec = _v2(_case(estimator="Layer", construct=[], calls=[
+        {"method": "forward", "arrays": [ids], "expect": warned},
+        {"function": "metrics.r2_score", "expect": [{"of": "notices", "contains": "undefined"}]}]))
+    assert [(x["of"], x["column"]) for x in rec["calls"][0]["expect"]] == [("notices", "gpu"), ("notices", "cpu")]
+    assert rec["calls"][0]["expect"][0]["contains"] == ["ran on the CPU"]
+    with pytest.raises(cc.MemberCaseError) as err:
+        _v2(_case(calls=[{"attribute": "coef_", "expect": [{"of": "notices", "contains": "undefined"}]}]))
+    assert "expectation of 'notices'" in str(err.value)
+
+
 def test_damaged_bytes_are_a_new_blob_a_later_load_reads():
     rec = _v2(_case(calls=[
         {"save": True, "as": "$f"},
