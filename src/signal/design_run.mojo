@@ -23,6 +23,7 @@ from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
+from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
 from x_decomp.jacobi2 import dev_barrier
 
 comptime _TPB = 256
@@ -30,14 +31,25 @@ comptime _TPB = 256
 
 @always_inline
 def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
-    """A design's step, or one of signal/line_cells.mojo's (lane w804) or signal/peak_cells.mojo's (lane w842): chosen when
-    the step is compiled."""
-    comptime if CELL >= PK_FIRST:
+    """A design's step, or one of signal/line_cells.mojo's (lane w804), signal/peak_cells.mojo's or signal/pole_cells.mojo's
+    (lane w842): chosen when the step is compiled."""
+    comptime if CELL >= PO_FIRST:
+        pole_cell[CELL](e, w, a)
+    elif CELL >= PK_FIRST:
         peak_cell[CELL](e, w, a)
     elif CELL >= LC_FIRST:
         line_cell[CELL](e, w, a)
     else:
         design_cell[CELL](e, w, a)
+
+
+@always_inline
+def _sequence_of[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
+    """A design's sequence, or one of place_poles'."""
+    comptime if SEQUENCE >= PQ_FIRST:
+        pole_sequence[SEQUENCE](s, w, a)
+    else:
+        design_sequence[SEQUENCE](s, w, a)
 
 
 def design_kernel[CELL: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64,
@@ -79,14 +91,14 @@ struct DesignTeam(DesignSteps, ImplicitlyCopyable, Movable):
     @always_inline
     def step[CELL: Int](self, w: DW, units: Int, work: Int, a: StepArgs):
         for e in range(self.me, units, self.team):  # this thread's elements
-            design_cell[CELL](e, w, a)
+            _cell_of[CELL](e, w, a)
         dev_barrier()
 
 
 def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, d0: UInt64):
     """A sequence of steps on one block of threads."""
-    design_sequence[SEQUENCE](DesignTeam(Int(thread_idx.x), Int(block_dim.x)), w,
-                              StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), d0=d0))
+    _sequence_of[SEQUENCE](DesignTeam(Int(thread_idx.x), Int(block_dim.x)), w,
+                           StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), d0=d0))
 
 
 struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
@@ -160,7 +172,7 @@ struct DesignRun[DEVICE: Bool](Movable):
                 grid_dim=1, block_dim=_TPB,
             )
         else:
-            design_sequence[SEQUENCE](DesignCores(), words_dw(self.words), a)
+            _sequence_of[SEQUENCE](DesignCores(), words_dw(self.words), a)
 
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         """`count` words from `at`; waits."""
