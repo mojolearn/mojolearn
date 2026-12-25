@@ -20,7 +20,7 @@
   "functions": [
     {
       "name": "floater_hormann_weights",
-      "doc": "The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.",
+      "doc": "The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].",
       "signature": ["points", "d", "*", "device"],
       "entry": {"operation": 60}, "arrays": ["points"],
       "params": [{"name": "d", "type": "number", "default": 3, "integral_only": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: d must be an int, got float", "TypeError: mojolearn.interpolate: d must be an int, got bool", "TypeError: mojolearn.interpolate: d must be an int, got str", "TypeError: mojolearn.interpolate: d must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the polynomials blended."}, "device"],

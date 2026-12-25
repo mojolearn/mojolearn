@@ -22,7 +22,7 @@ from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.words import (
     END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE, IC_AXIS,
-    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_EXTEND,
+    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_PIECE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_EXTEND,
     IC_HERMITE, IC_HERMITE_AT, IC_HERMITE_ENDS,
     IC_LINE, IC_LINES, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE,
     IP_BLOCK, IP_RUN, InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
@@ -299,8 +299,8 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var held = n * curves
     var y_at = n
     var ends_at = y_at + held
-    var slopes_at = ends_at + 2 * curves
-    var c_at = slopes_at + (held if periodic else 0)
+    var bends_at = ends_at + 2 * curves
+    var c_at = bends_at + (held if periodic else 0)
     var size = 4 * (n - 1) * curves
     var run = InterpRun[DEVICE](c_at + size)
     run.put(0, places^)
@@ -316,10 +316,10 @@ def fn_cubic_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         if not run.solve_general(1, order, 1, 1, lines):
             raise Error("LinAlgError: singular matrix")
     if periodic:
-        run.run[IC_CUBIC_WRAP](held, 40, InterpArgs(0, y_at, slopes_at, 0, n, start, end, order, ends_at, at.after,
+        run.run[IC_CUBIC_WRAP](held, 40, InterpArgs(0, y_at, bends_at, 0, n, start, end, order, ends_at, at.after,
                                                     curves))
-    run.run[IC_HERMITE]((n - 1) * curves, 16, InterpArgs(0, y_at, slopes_at if periodic else -1, c_at, n, 0, 0, 0, 0,
-                                                         at.after, curves))
+    run.run[IC_CUBIC_PIECE]((n - 1) * curves, 16, InterpArgs(0, y_at, bends_at if periodic else -1, c_at, n, start, end, 0,
+                                                             0, at.after, curves))
     run.take(c_at, size, c)
     run.finish()
     return fields^
