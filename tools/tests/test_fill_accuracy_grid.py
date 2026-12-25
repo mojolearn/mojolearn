@@ -221,11 +221,11 @@ def test_bessel_forms():
 
 def test_kolmogorov_forms():
     """kstwo by the matrix in whole numbers against the exact values of ~/mojolearn-evidence/r36-fails/w841-kstwo-
-    exact.txt (Marsaglia, Tsang and Wang's matrix in mpmath at 80 digits); a long finite sum by Euler and Maclaurin's
-    formula against the sum; ksone past the loop's bound against the loop."""
-    from mpmath import mp, mpf
-    from agrid_core import SPAN_EDGE, span_sum
-    from agrid_laws import _ks1_big, _ks1_loop, _ks2_form
+    exact.txt (Marsaglia, Tsang and Wang's matrix in mpmath at 80 digits). (ksone past the loop's bound is held
+    against the loop in test_piecewise_laws_by_rules_on_their_pieces: lane w832d took Euler and Maclaurin's formula
+    out with its one caller.)"""
+    from mpmath import mpf
+    from agrid_laws import _ks2_form
     exact = ((51, 0.2, "0.0290004136192648266"), (141, 0.1, "0.111284496663527449"),
              (1000, 0.03, "0.3226902464132999"), (1000, 0.06, "0.00142859788746611781"),
              (3000, 0.025, "0.0462461270579779169"))
@@ -238,12 +238,6 @@ def test_kolmogorov_forms():
         d, step = mpf("0.0605"), mpf(10) ** -12
         slope = (_ks2_form(d + step, mpf(300), 1) - _ks2_form(d - step, mpf(300), 1)) / (2 * step)
         assert _near(_ks2_form(d, mpf(300), 0), slope, 1e-9), slope
-        count = 5 * SPAN_EDGE
-        assert _near(span_sum(lambda k: 1 / (k * k), 1, count), mp.fsum(1 / mpf(k) ** 2 for k in range(1, count + 1)),
-                     1e-25)
-        x, n = mpf("0.01"), 20001
-        for deriv in (False, True):
-            assert _near(_ks1_big(x, n, deriv), _ks1_loop(x, n, deriv), 1e-18), deriv
 
 
 def test_studentized_range_rule():
@@ -309,3 +303,209 @@ def test_the_repairs_of_lane_w832c():
 
     assert tool._by_position(ive, {"z": 2.0, "v": 1.0}) == [1.0, 2.0]
     assert tool._by_position(len, {"z": 2.0, "v": 1.0}) == [2.0, 1.0]
+
+
+# ---- lane w832d: the forms of the rows that were over the time limit or had none, each against a closed value -------
+def test_a_unit_over_its_limit_is_reported_by_its_own_alarm():
+    """Beside the pool's kill: a unit whose form never ends in the interpreter is ended by the alarm inside
+    run_unit at its limit and comes back as 'over the time limit', its other fields whole (nothing waits on it)."""
+    def forever(x):
+        while True:
+            pass
+
+    LAWS["w832d_forever"] = Law(doc="fixture", direct=True, pdf=forever, cdf=forever, sf=forever)
+    try:
+        spec = {"kind": "law", "name": "w832d_forever", "row": "w832d_forever({})", "file": REL, "unit": "x0",
+                "index": 0, "at": {}, "reference": "mpmath", "x": 0.5, "want": ["cdf"]}
+        began = time.time()
+        result = tool.run_unit(spec, time_limit=1)
+        assert time.time() - began < 30
+        assert result["problems"] == {"*": "over the time limit of 1 s"} and result["values"] == {}, result
+    finally:
+        del LAWS["w832d_forever"]
+
+
+def test_the_accepted_rows_are_rows_of_the_grid():
+    """Every 'row id::method' of agrid_accepted.py names a row of the five case files and a method the row asks
+    (an id typed wrong would accept nothing and say nothing)."""
+    from agrid_accepted import ACCEPTED
+    asked = set()
+    for rel in tool.FILES:
+        doc = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+        for spec in tool.row_units(rel, doc, True):
+            asked |= {"%s::%s" % (spec["row"], method) for method in spec["want"]}
+    assert len(ACCEPTED) == 89 and all(proof for proof in ACCEPTED.values())
+    assert sorted(set(ACCEPTED) - asked) == []
+    # and `decide` fills an accepted row that it would otherwise report
+    spec = {"kind": "law", "row": 'rice({"b": 1000.0})', "index": 0, "reference": "mpmath"}
+    doc = {"grid": {"rtol": {"entropy": 1e-12}}, "distributions": [{"grid": {}}]}
+    cell = {"spec": spec, "mp": 1.4189382832043602, "scipy": 0.0, "notes": [], "problems": [], "seconds": 0.0}
+    verdict = tool.decide(doc, {(0, "entropy"): dict(cell)}, [])[(0, "entropy")]
+    assert verdict["value"] == cell["mp"] and "accepted" in " ".join(verdict["notes"]), verdict
+    other = dict(cell, spec=dict(spec, row='rice({"b": 999.0})'))
+    verdict = tool.decide(doc, {(0, "entropy"): other}, [])[(0, "entropy")]
+    assert verdict["value"] is None and "DEFINITION SUSPECT" in " ".join(verdict["notes"]), verdict
+
+
+def test_landau_is_scipys_stable_law():
+    """SciPy's landau is the stable law S1(1, 1): the docstring's integral at lam = (pi/2) x + log(pi/2), times
+    pi/2. Zolotarev's one-signed integrals against that integral itself, the tails against each other and the
+    density, and the far tail's closed limit 2 / (pi x^2)."""
+    from mpmath import mp, mpf
+    from agrid_laws import _landau
+    with _at(30):
+        x = mpf(1)
+        lam = mp.pi / 2 * x + mp.log(mp.pi / 2)
+        direct = mp.quad(lambda t: mp.exp(-t * mp.log(t) - lam * t) * mp.sin(mp.pi * t), list(range(0, 41))) / mp.pi
+        assert _near(_landau(x, 0), mp.pi / 2 * direct, 1e-18), (_landau(x, 0), direct)
+        for at in (mpf(-3), mpf(0), mpf(7)):
+            assert abs(_landau(at, 1) + _landau(at, 2) - 1) <= mpf(10) ** -25, at
+        step = mpf(10) ** -10
+        slope = (_landau(x + step, 1) - _landau(x - step, 1)) / (2 * step)
+        assert _near(_landau(x, 0), slope, 1e-12), slope
+        far = mpf(10) ** 12
+        assert _near(_landau(far, 0) * far * far, 2 / mp.pi, 1e-9)
+        assert _near(_landau(far, 2) * far, 2 / mp.pi, 1e-9)
+        words = LAWS["landau"].moments_own(["mean", "var", "sk", "entropy"])
+        assert words["mean"] == mp.inf and words["var"] == mp.inf and "entropy" not in words, words
+
+
+def test_densities_as_sums():
+    """The noncentral t density's sum: Student's density at c = 0, that times exp(-c^2/2) at x = 0, and the law's
+    own integral on the side where the sum's terms cancel. The symmetric stable density's two series: the normal
+    law at alpha = 2, Cauchy's at alpha = 1, and Zolotarev's integral at alpha = 3/2 on both of them."""
+    from mpmath import mp, mpf
+    from agrid_forms import nct_density, stable_sym_density
+    from agrid_laws import _ls, _nct_int
+    with _at(30):
+        df = mpf("4.5")
+        student = lambda x: mp.exp(mp.loggamma((df + 1) / 2) - mp.loggamma(df / 2)) / mp.sqrt(mp.pi * df) * (  # noqa: E731
+            1 + x * x / df) ** (-(df + 1) / 2)
+        assert _near(nct_density(mpf("1.7"), df, mpf(0)), student(mpf("1.7")), 1e-25)
+        assert _near(nct_density(mpf(0), df, mpf(3)), student(mpf(0)) * mp.exp(mpf(-9) / 2), 1e-25)
+        for x, nc in ((mpf(-2), mpf(3)), (mpf(40), mpf(-6)), (mpf("0.3"), mpf(30))):
+            assert _near(nct_density(x, df, nc), _nct_int(x, df, nc, "pdf"), 1e-18), (x, nc)
+        x = mpf("1.3")
+        assert _near(stable_sym_density(x, mpf(2)), mp.exp(-x * x / 4) / (2 * mp.sqrt(mp.pi)), 1e-25)
+        assert _near(stable_sym_density(mpf(3), mpf(1)), 1 / (10 * mp.pi), 1e-25)
+        for x in (mpf("0.4"), mpf(5), mpf(30)):  # the convergent series twice, then Bergstrom's
+            assert _near(stable_sym_density(x, mpf("1.5")), _ls(x, mpf("1.5"), mpf(0), 0), 1e-17), x
+
+
+def test_closed_moments_of_lane_w832d():
+    """ncx2's four at lambda = 0 are chi2's; ncf's raw moments at lambda = 0 are F's; genhyperbolic's at p = -1/2
+    are the normal inverse Gaussian law's; gausshyper's entropy at c = 0 is the beta law's; the uniform expansion
+    of K_v beside a zero of U_1 (z = v sqrt(2/3)) is not taken for a rising series."""
+    from mpmath import mp, mpf
+    from agrid_forms import lbk, lbk_integral
+    from agrid_laws import RAW, _beta_entropy, _gausshyper_entropy, _gh_stats, _ncf_raw, _ncx2_stats
+    with _at(30):
+        k = mpf(7)
+        assert all(_near(a, b, 1e-25) for a, b in zip(_ncx2_stats(k, mpf(0)), (k, 2 * k, mp.sqrt(8 / k), 12 / k)))
+        for n in (1, 2, 3, 4):
+            assert _near(_ncf_raw(n, mpf(5), mpf(11), mpf(0)), RAW["f"](n, dfn=mpf(5), dfd=mpf(11)), 1e-25), n
+        a, b = mpf(2), mpf(1)
+        g = mp.sqrt(a * a - b * b)
+        want = (b / g, a * a / g ** 3, 3 * b / (a * mp.sqrt(g)), 3 * (1 + 4 * b * b / (a * a)) / g)
+        assert all(_near(x, y, 1e-22) for x, y in zip(_gh_stats(mpf("-0.5"), a, b), want))
+        assert _gh_stats(mpf(-3), a, a) is None
+        assert _near(_gausshyper_entropy(mpf("2.5"), mpf("1.5"), mpf(0), mpf(5)), _beta_entropy(mpf("2.5"), mpf("1.5")),
+                     1e-15)
+        v = mpf(2000)
+        z = v * mp.sqrt(mpf(2) / 3)
+        assert abs(lbk(v, z) - lbk_integral(v, z)) <= mpf(10) ** -18 * abs(lbk(v, z))
+
+
+def test_piecewise_laws_by_rules_on_their_pieces():
+    """ksone: the moments' exact sums at n = 1 (1 / (k + 1)), the mean's closed form n! / (2 n^(n+1)) sum n^k / k!,
+    the four against the rule's integrals of the density; the long loop against the loop at rising precision.
+    kstwo at n = 1 is uniform on (1/2, 1). irwinhall: its density in mp numbers against the exact rationals', its
+    entropy 1/2 at n = 2 and the elementary integral at n = 3 (the rule at 40 points: the piece's zeros are near)."""
+    from mpmath import mp, mpf
+    from agrid_laws import (_ih_density, _ih_entropy, _ih_exact, _ks1_entropy, _ks1_long, _ks1_loop, _ks1_raw,
+                            _ks2_moments)
+    with _at(30):
+        assert all(_near(raw, mpf(1) / (k + 2), 1e-25) for k, raw in enumerate(_ks1_raw(1)))
+        n = 30
+        raws = _ks1_raw(n)
+        closed = mp.factorial(n) / (2 * mpf(n) ** (n + 1)) * mp.fsum(mpf(n) ** k / mp.factorial(k) for k in range(n))
+        assert _near(raws[0], closed, 1e-25), (raws[0], closed)
+        sums = _ks1_entropy(n, more=True)
+        assert abs(sums[1] - 1) <= 1e-8 and all(_near(sums[2 + k], raws[k], 1e-7) for k in range(4)), sums
+        x = mpf("0.01")
+        value, slope = _ks1_long(x, 20001)
+        assert _near(value, _ks1_loop(x, 20001, False), 1e-18) and _near(slope, _ks1_loop(x, 20001, True), 1e-15)
+        uniform = _ks2_moments(["mean", "var", "sk", "entropy"], mpf(1))
+        assert _near(uniform["mean"], mpf(3) / 4, 1e-22) and _near(uniform["var"], mpf(1) / 48, 1e-22), uniform
+        assert abs(uniform["sk"][0]) <= mpf(10) ** -18 and _near(uniform["sk"][1], mpf(-6) / 5, 1e-18), uniform
+        assert _near(uniform["entropy"], -mp.log(2), 1e-22), uniform
+        assert _near(_ih_density(mpf("17.3"), 40), _ih_exact(mpf("17.3"), mpf(40), 0), 1e-25)
+        assert abs(_ih_entropy(2) - mpf(1) / 2) <= mpf(10) ** -25 and _ih_entropy(1) == 0 and _ih_entropy(5) is None
+        a = mp.sqrt(3) / 2
+        primitive = lambda s: a * s * s * mp.log(s) - a * s * s / 2 - s ** 3 * mp.log(s) / 3 + s ** 3 / 9  # noqa: E731
+        middle = -2 * (primitive(a + mpf(1) / 2) - primitive(a - mpf(1) / 2))
+        assert _near(_ih_entropy(3, count=40), 2 * (mpf(2) / 3 + mp.log(2)) / 6 + middle, 1e-20)
+
+
+def test_quantiles_by_mass_and_the_studentized_range():
+    """A law whose tails are integrals: rice at b = 0 is Rayleigh's law, whose quantile is sqrt(-2 log(1 - q)). The
+    studentized range of two is sqrt(2) |t|: the range's moments 2 / sqrt(pi) and 2, the law's mean and variance,
+    and its quantile against Student's."""
+    from mpmath import mp, mpf
+    from agrid_laws import Frozen, _sr_moments, _sr_quantile, _sr_range_moments
+    with _at(30):
+        rayleigh = Frozen("rice", {"b": 0.0})
+        assert _near(rayleigh.quantile(mpf("0.3")), mp.sqrt(-2 * mp.log1p(mpf("-0.3"))), 1e-18)
+        assert _near(rayleigh.quantile(mpf(10) ** -30), mp.sqrt(-2 * mp.log1p(-mpf(10) ** -30)), 1e-18)
+        assert _near(rayleigh.quantile(mpf(10) ** -30, upper=True), mp.sqrt(60 * mp.log(10)), 1e-18)
+        first, second = _sr_range_moments(mpf(2))
+        assert _near(first, 2 / mp.sqrt(mp.pi), 1e-18) and _near(second, mpf(2), 1e-18), (first, second)
+        nu = mpf(10)
+        got = _sr_moments(["mean", "var"], mpf(2), nu)
+        mean = 2 / mp.sqrt(mp.pi) * mp.sqrt(nu / 2) * mp.exp(mp.loggamma((nu - 1) / 2) - mp.loggamma(nu / 2))
+        assert _near(got["mean"], mean, 1e-18) and _near(got["var"], 2 * nu / (nu - 2) - mean * mean, 1e-17), got
+        x = _sr_quantile(mpf("0.3"), False, mpf(2), nu)
+        assert _near(x / mp.sqrt(2), Frozen("t", {"df": 10.0}).quantile(mpf("0.65")), 1e-17), x
+
+
+def test_function_rows_of_lane_w832d():
+    """Each new form of a function row at a value known by hand."""
+    from mpmath import mp, mpf
+    from agrid_special import WHOLE
+    Q = tool.Fraction
+    with _at(30):
+        flat = lambda v: [w for item in v for w in flat(item)] if isinstance(v, list) else [v]  # noqa: E731
+        got = WHOLE["interpolate.rbf"]({"args": [[Q(1), Q(0)], [Q(0), Q(1)], [Q(2), Q(3)]], "xi": [[Q(1)], [Q(1)]]},
+                                       {"function": "linear", "norm": "cosine"})["f"]
+        assert _near(got[0], 5 * (1 - 1 / mp.sqrt(2)), 1e-25), got
+        one = [[Q(-1)]]
+        bode = WHOLE["signal.bode"]({"s0": one, "s1": [[Q(1)]], "s2": [[Q(1)]], "s3": [[Q(0)]]}, {"w": [1.0]})
+        assert _near(bode["mag"][0], -10 * mp.log10(2), 1e-25) and _near(bode["phase"][0], mpf(-45), 1e-25), bode
+        square = [[Q(0), Q(0)], [Q(1), Q(0)], [Q(0), Q(1)], [Q(1), Q(1)], [Q(1, 2), Q(1, 3)]]
+        plane = WHOLE["interpolate.linear_nd_interpolator"](
+            {"points": square, "values": [p[0] + 2 * p[1] for p in square], "xi": [[Q(1, 4), Q(3, 4)]]}, {})
+        assert plane["y"] == [Q(7, 4)], plane
+        whole = WHOLE["interpolate.bivariate_spline_integral"](
+            {"tx": [Q(0), Q(0), Q(1), Q(1)], "ty": [Q(0), Q(0), Q(1), Q(1)], "c": [Q(0), Q(2), Q(1), Q(3)]},
+            {"xa": 1.0, "xb": 0.0, "ya": 0.0, "yb": 1.0, "kx": 1, "ky": 1})
+        assert whole["integral"] == Q(-3, 2), whole
+        dual = WHOLE["signal.closest_STFT_dual_window"]({"win": [Q(1)] * 4}, {"hop": 2})
+        assert dual == {"dual_win": [Q(1, 2)] * 4, "alpha": Q(1, 2)}, dual
+        step = Q(1, 2 ** 20)
+        tf = WHOLE["signal.system_to_tf"]({"A": [[Q(1), Q(0)], [step, Q(1)]], "B": [[step], [Q(0)]],
+                                           "C": [[step, Q(1)]], "D": [[Q(0)]]}, {})
+        assert tf == {"num": [step * step, Q(0)], "den": [Q(1), Q(-2), Q(1)]}, tf
+        curve = WHOLE["interpolate.make_splprep"]({"x": [[Q(0), Q(3), Q(3)], [Q(0), Q(0), Q(4)]]}, {"k": 0})
+        assert all(_near(a, b, 1e-25) for a, b in zip(curve["t"][1:], (mpf(3) / 7, 1, 1))) and curve["t"][0] == 0
+        u = [Q(0), Q(1, 10), Q(3, 10), Q(6, 10), Q(8, 10), Q(1)]
+        xs = [Q(1), Q(51, 50), Q(101, 100), Q(21, 20), Q(51, 50), Q(3)]
+        ends = WHOLE["interpolate.splprep"]({"x": [xs], "u": u}, {"s": 0.0})
+        same = WHOLE["interpolate.make_interp_spline"]({"x": u, "y": xs}, {"k": 3})
+        assert ends["c"] == [same["c"]] and ends["t"][:4] == [Q(0)] * 4 and ends["t"][4:6] == u[2:4], ends
+        settings = {"N": 3, "rs": 40.0, "Wn": [0.2, 0.5], "btype": "bandpass", "output": "sos"}
+        sos = WHOLE["signal.cheby2"]({}, settings)["sos"]
+        assert len(sos) == 3 and len(flat(sos)) == 18
+        for edge in settings["Wn"]:
+            z = mp.expjpi(mpf(edge))
+            response = mp.fprod((s[0] * z * z + s[1] * z + s[2]) / (s[3] * z * z + s[4] * z + s[5]) for s in sos)
+            assert _near(abs(response), mpf(10) ** -2, 1e-20), (edge, abs(response))

@@ -1286,20 +1286,26 @@ def _ks1_breaks(n):
 
 
 def _ks1_entropy(n, more=False):
-    """-int f log f of ksone by Gauss and Legendre's rule on `_ks1_breaks`' panels: 5 points a unit piece and 12 a
-    wide panel in the tool's first working, 7 and 16 in its second (two rules, which must agree to 1e-16). `more`:
-    also the integrals of f, x f, .., x^4 f by the same rule (the tool test holds `_ks1_raw` against them)."""
+    """-int f log f of ksone by Gauss and Legendre's rule on `_ks1_breaks`' panels: 12 points a unit piece and 12 a
+    wide panel in the tool's first working, 14 and 16 in its second (two rules, which must agree to 1e-16). On a
+    piece the density is one polynomial; f log f is analytic about the piece out to the nearest zero of that
+    polynomial's continuation, which lies where the neighbouring piece's own term (m/n - x)^m has grown to the
+    density's size: 1.8 pieces away at m = 3 and farther at every other m, so the rule's error falls like 9^(-2N)
+    at worst (1e-23 at 12 points). The density's sum is worked at 30 digits in the first working and at 38 in the
+    second (some thousand terms of one sign in the tail, cancelling to 1 / (n x) in the slope: 24 digits are
+    left). `more`: also the integrals of f, x f, .., x^4 f by the same rule (the tool test holds `_ks1_raw` against
+    them)."""
     n = int(n)
     first = LEVEL["split"] == 1
     units, wide = _ks1_breaks(n)
 
     def values(x):
-        with mp.workdps(mp.dps + 20):
+        with mp.workdps(30 if first else 38):
             f = -_ks1_terms(x, n)[1]
             lead = -f * log(f) if f > 0 else mpf(0)
             return (lead, f, x * f, x * x * f, x ** 3 * f, x ** 4 * f) if more else (lead,)
 
-    sums = panel_sum(values, units, 5 if first else 7)
+    sums = panel_sum(values, units, 12 if first else 14)
     if len(wide) > 1:
         sums = [a + b for a, b in zip(sums, panel_sum(values, wide, 12 if first else 16))]
     return sums if more else sums[0]
@@ -1409,11 +1415,11 @@ def _ks2_form(x, n, which):
 
 def _ks2_moments(want, n):
     """kstwo's mean, variance, skewness, excess kurtosis and entropy. The law is a polynomial of degree n on each of
-    the 2n - 1 pieces between successive p / (2n), so each piece is integrated by Gauss and Legendre's rule: 6 points
-    a piece in the tool's first working, 8 in its second (two rules, which must agree to 1e-16), of f, x f, ..,
+    the 2n - 1 pieces between successive p / (2n), so each piece is integrated by Gauss and Legendre's rule: 12 points
+    a piece in the tool's first working, 14 in its second (two rules, which must agree to 1e-16), of f, x f, ..,
     x^4 f and -f log f, the density below 1/2 by the matrix's own slope. THE CHECK: the rule's sum of f must be 1 to
-    1e-20, or nothing is answered. THE COST is n^4 products (the matrix of 2 n d rows, n products of it, at 6 points
-    of 2n pieces): 20 s at n = 80 and over the tool's limit past n = 120, where no answer is attempted (lane w832d:
+    1e-20, or nothing is answered. THE COST is n^4 products (the matrix of 2 n d rows, n products of it, at 12 points
+    of 2n pieces): a minute at n = 80 and over the tool's limit past n = 120, where no answer is attempted (lane w832d:
     the grid's moments of this law are asked at n = 80 for that reason; at n = 1 the law is uniform on (1/2, 1):
     mean 3/4, variance 1/48, entropy -log 2, the tool test's closed values)."""
     n = int(n)
@@ -1427,7 +1433,7 @@ def _ks2_moments(want, n):
         return (f, x * f, x * x * f, x ** 3 * f, x ** 4 * f, -f * log(f) if f > 0 else mpf(0))
 
     with mp.workdps(mp.dps + 10):
-        sums = panel_sum(values, breaks, 6 if LEVEL["split"] == 1 else 8)
+        sums = panel_sum(values, breaks, 12 if LEVEL["split"] == 1 else 14)
         if abs(sums[0] - 1) > mpf(10) ** -20:
             raise NotReached("kstwo's moments: the rule's mass is %s, not 1" % mp.nstr(sums[0], 30))
         return _stated(want, lambda: _from_raw(sums[1:5]), lambda: +sums[5])
@@ -1534,28 +1540,34 @@ def _ih_density(x, n):
         return +(total / mp.factorial(n - 1))
 
 
-def _ih_entropy(n):
-    """The entropy of the sum of n uniforms, n <= 300. The two end pieces in closed form: on (0, 1) the density is
+def _ih_entropy(n, count=None):
+    """The entropy of the sum of n uniforms. The two end pieces in closed form: on (0, 1) the density is
     x^(n-1) / (n-1)!, and -int_0^1 f log f = ((n-1) / n + log (n-1)!) / n!. Each piece (m, m+1) between them, where
     the density is one positive polynomial, by Gauss and Legendre's rule: 10 points in the tool's first working, 12
-    in its second (two rules, which must agree to 1e-16). At n = 2 the whole is the two end pieces, 1/2; at n = 3
-    the middle piece is 3/4 - t^2 and has an elementary integral (the tool test's closed values). Lane w832d: as
-    the integral of the exact rationals' density over n pieces of mpmath's adaptive rule this was the unit over
-    the time limit at n = 64 and 65. None past n = 300 (the law's forms are inversion integrals there)."""
+    in its second (two rules, which must agree to 1e-16), or `count` of them. THE REGIME: 16 <= n <= 300. A piece's
+    polynomial continued off its piece has its nearest zero where the neighbouring piece's term
+    C(n, k) (x - k)^(n-1) / (n-1)! has grown to the density's size, ten pieces away about the centre at n = 64 (and
+    half a piece away only on the pieces whose density is below 1e-60), so the rule's error there is below 1e-30;
+    at a small n the zeros are beside the piece (n = 3: the middle piece 3/4 - t^2 has them 0.37 from its ends and
+    ten points leave 1e-10), and below n = 16 None is answered (the integral of -f log f is taken, cheap there).
+    At n = 1 it is 0, at n = 2 the two end pieces, 1/2; at n = 3 the middle piece has an elementary integral, which
+    the tool test holds the rule against at 40 points. Lane w832d: as the integral of the exact rationals' density
+    over n pieces of mpmath's adaptive rule this was the unit over the time limit at n = 64 and 65. None past
+    n = 300 (the law's forms are inversion integrals there)."""
     n = int(n)
-    if n > 300:
-        return None
     if n == 1:
         return mpf(0)
     ends = 2 * ((mpf(n - 1) / n + loggamma(n)) / mp.factorial(n))
     if n == 2:
         return ends
+    if count is None and not 16 <= n <= 300:
+        return None
 
     def values(x):
         f = _ih_density(x, n)
         return (-f * log(f) if f > 0 else mpf(0),)
 
-    return ends + panel_sum(values, [mpf(m) for m in range(1, n)], 10 if LEVEL["split"] == 1 else 12)[0]
+    return ends + panel_sum(values, [mpf(m) for m in range(1, n)], count or (10 if LEVEL["split"] == 1 else 12))[0]
 
 
 law("irwinhall", doc="the sum of n independent standard uniforms (the n-fold convolution: the cardinal B-spline)",
