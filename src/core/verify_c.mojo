@@ -1339,9 +1339,10 @@ def verify_c_state_on_gpu(family: Int, state: Int) raises -> Bool:
 
 
 def verify_c_param_value(state: Int, key: String) raises -> SchemaValue:
-    """get_params()[key] of C state `state` through mojolearn_estimator_get_param, as a caller reads it: a None, a bool,
-    a number or a text. A value of another kind (a tuple, an array, an estimator) answers its kind alone, with no
-    element. Refused in the caller's words. Once per parameter a derivative rule reads, per state."""
+    """get_params()[key] of C state `state` through mojolearn_estimator_get_param (and, for a tuple of numbers,
+    mojolearn_estimator_get_param_sizes and _get_param_items), as a caller reads it: a None, a bool, a number, a text or
+    a tuple of numbers. A value of another kind (an estimator, a dict) answers its kind alone, with no element. Refused
+    in the caller's words. Once per parameter a derivative rule reads, per state."""
     var name = _c_text(key)
     var words = List[Int64](length=4, fill=Int64(0))  # *kind, *number (float64), *integer, *text_length
     var at = Int(words.unsafe_ptr())
@@ -1358,6 +1359,31 @@ def verify_c_param_value(state: Int, key: String) raises -> SchemaValue:
         _ = len(words)
         _ = len(name)
         return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, kept^)
+    if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY or kind == VERIFY_C_VALUE_INTEGERS:
+        # [0 n_numbers | 1 n_integers | 2 texts length | 3 count | 4 texts length again]
+        var sizes = List[Int64](length=5, fill=Int64(0))
+        var sizes_at = Int(sizes.unsafe_ptr())
+        _check(column_call5(_entry(VERIFY_C_GET_PARAM_SIZES), state, name_at, sizes_at, sizes_at + 8, sizes_at + 16))
+        var n_numbers = Int(sizes[0])
+        var n_integers = Int(sizes[1])
+        var numbers = List[Float64](length=max(n_numbers, 1), fill=0.0)
+        var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
+        _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,
+                             Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+                             Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers, 0, 0,
+                             sizes_at + 24, sizes_at + 32))
+        var items = List[Float64](capacity=max(n_numbers, n_integers))
+        for j in range(n_numbers):  # small-loop(a tuple's numbers: a few)
+            items.append(numbers[j])
+        if n_numbers == 0:
+            for j in range(n_integers):  # small-loop(as above)
+                items.append(Float64(integers[j]))
+        _ = len(numbers)  # written through their addresses above
+        _ = len(integers)
+        _ = len(sizes)
+        _ = len(words)
+        _ = len(name)
+        return SchemaValue(items^)
     var number = bitcast[DType.float64](words[1])
     var integer = words[2]
     _ = len(words)

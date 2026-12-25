@@ -24,6 +24,8 @@ workflow's {"@object": i}; an array list, a sparse matrix by its parts and a tex
 autograd/function_args.mojo), or {"@make": "<Class>", ...}: an object of the library made once from the other members
 (curve_fit's `f`: {"@make": "UserObjective", "program": "<the saved model's path>"}), kept for the session's life and
 handed to each call as its handle. A number is kept as its JSON text, so a float64 argument round-trips exactly.
+AN ESTIMATOR IS A NODE TOO (lane w887): the path "PCA" or "PCA.transform" with the reserved argument "@new" or "@state":
+autograd/member_node.mojo holds what differs, a state; every other line of this module serves both.
 OPS_FUNCTION_OUTPUT [k] over a function node answers output number k of the same call (no second run; `fn_outputs` THE
 NUMBERS). A SPARSE ANSWER is its parts, each an output of its own in SciPy's order, data, indices, indptr and shape, and
 a LIST answer is its items: a later node names them by the same markers, so they pass with no copy and no cast.
@@ -53,11 +55,10 @@ State: per session (`FnNodes`, a field of OpsSession), touched only by function 
 one call; the function's own work is parallel inside."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_member, json_string,
+    JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_member,
 )
-from core.json_schema_value import json_schema_value
 from core.c_array_block import CArrayBlock  # lane w884: the one builder of a C call's array block
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
+from core.member_schema_types import SchemaValue
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
@@ -69,9 +70,14 @@ from core.member_dtypes import (
 )
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
-    verify_c_result_free, verify_c_new, verify_c_free,
+    verify_c_result_free, verify_c_free,
 )
 from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_marker_refusal
+# lane w887: a member of an estimator as a node's target
+from autograd.member_node import (
+    MemberTarget, MemberHeld, MEMBER_NONE, member_named, member_value, member_plan_read, member_call, member_token,
+    member_release,
+)
 from autograd.nn_cbw import _fnv
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, RN_MAX_RANK
@@ -250,8 +256,11 @@ struct FnPlan(Copyable, Movable):
     #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
     var made_states: List[Int]
     var made_families: List[Int]
+    #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
+    var member: MemberTarget
 
     def __init__(out self):
+        self.member = MemberTarget()
         self.made_states = List[Int]()
         self.made_families = List[Int]()
         self.words = 0
@@ -293,6 +302,17 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var arguments = _fn_text(ints, at, "the arguments")
     if at != len(ints):
         raise Error("ValueError: Session.function: a damaged function node record (extra words)")
+    if member_named(arguments):  # lane w887: an estimator node
+        try:
+            member_plan_read(plan.name, arguments, plan.member, plan.keys, plan.values, plan.array_keys,
+                             plan.array_inputs, plan.args, plan.out_names, plan.out_kinds, plan.n_scalars,
+                             plan.made_states, plan.made_families)
+        except error:
+            fn_plan_release(plan)
+            raise error^
+        plan.devices = _DEVICE_GPU_BIT  # (where a state runs is the state's own: MemberHeld.on_gpu)
+        _plan_inputs(plan)
+        return plan^
     plan.function = verify_c_function_find(plan.name)
     var devices = 0
     var n_out = verify_c_function_describe(plan.function, devices)
@@ -325,36 +345,25 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             if fn_array_marker(doc, node):
                 fn_array_argument(plan.name, key, doc, node, plan.array_keys, plan.array_inputs, plan.args)
                 continue
-            if json_kind(doc, node) != JSON_OBJECT:
-                plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
-                plan.keys.append(key^)
-                continue
-            var made = json_member(doc, node, _MAKE_MARK)
-            if made >= 0 and json_kind(doc, made) == JSON_STRING:
-                # {"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through the library's
-                # own construction (mojolearn_estimator_new_named), kept for the session's life and handed to every
-                # call of the node as its handle (curve_fit's UserObjective over a saved program's path)
-                var keys = List[String]()
-                var values = List[SchemaValue]()
-                for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
-                    if doc.names[node][j] == _MAKE_MARK:
-                        continue
-                    var name = doc.names[node][j].copy()
-                    values.append(json_schema_value(doc, doc.kids[node][j], String("Session.function"), name))
-                    keys.append(name^)
-                var family = 0
-                var state = verify_c_new(json_string(doc, made), keys, values, family)
-                plan.made_families.append(family)
-                plan.made_states.append(state)
-                var handles = List[Int64]()
-                handles.append(Int64(state))
-                plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
-                plan.keys.append(key^)
-                continue
-            raise Error(fn_marker_refusal(plan.name, key))
+            if json_kind(doc, node) == JSON_OBJECT and json_kind(doc, json_member(doc, node, _MAKE_MARK)) != JSON_STRING:
+                raise Error(fn_marker_refusal(plan.name, key))
+            # a plain value, or {"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through
+            # the library's own construction (mojolearn_estimator_new_named), kept for the session's life and handed to
+            # every call of the node as its handle (curve_fit's UserObjective over a saved program's path; the estimator
+            # or the list of estimators a function takes: autograd/member_node.mojo, the one reader of both)
+            var value = member_value(doc, node, plan.name, key, plan.made_states, plan.made_families)
+            plan.values.append(value^)
+            plan.keys.append(key^)
     except error:
         fn_plan_release(plan)
         raise error^
+    _plan_inputs(plan)
+    return plan^
+
+
+def _plan_inputs(mut plan: FnPlan) raises:
+    """How many inputs the node takes, every one named by some argument (else refused in words, and what the plan made
+    freed)."""
     for i in range(len(plan.args.used)):  # small-loop(the inputs the arguments name)
         plan.n_inputs = max(plan.n_inputs, plan.args.used[i] + 1)
     var named = List[Bool](length=max(plan.n_inputs, 1), fill=False)
@@ -365,7 +374,6 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             fn_plan_release(plan)
             raise Error("ValueError: Session.function: " + plan.name + ": no argument names input " + String(i)
                 + " ({\"@input\": " + String(i) + "})")
-    return plan^
 
 
 def fn_plan_release(mut plan: FnPlan):
@@ -429,8 +437,11 @@ struct FnRecord(Copyable, Movable):
     var notices: List[String]
     var notice_categories: List[Int]
     var held: List[Int]
+    #: lane w887: the state an estimator node ran on (none for a function)
+    var member: MemberHeld
 
     def __init__(out self):
+        self.member = MemberHeld()
         self.notice_categories = List[Int]()
         self.serial = 0
         self.owner = 0
@@ -586,6 +597,7 @@ struct FnNodes(Movable):
     def _release(mut self, k: Int):
         for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
             verify_c_result_free(self.records[k].held[j])
+        member_release(self.records[k].member)  # lane w887: the state the node owns (none for a function)
         self.records[k].held.clear()
         self.records[k].outs.clear()
         self.records[k].lazy.clear()
@@ -636,7 +648,7 @@ struct FnNodes(Movable):
         return found.value().output
 
 
-def fn_ran_gpu(plan: FnPlan, notices: List[String], mut why: String) -> Bool:
+def fn_ran_gpu(plan: FnPlan, held: MemberHeld, notices: List[String], mut why: String) -> Bool:
     """Where the call ran, in the library's own words (core/host_ran.mojo): a CPU library runs every call on the CPU;
     a GPU library runs it on the GPU unless it has no kernel of the function on its column (the call was forwarded to
     the CPU library beside it) or the call's notices say a data-sized part ran on the CPU. `why`: the reason it ran on
@@ -644,6 +656,9 @@ def fn_ran_gpu(plan: FnPlan, notices: List[String], mut why: String) -> Bool:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
+        if plan.member.kind != MEMBER_NONE and not held.on_gpu:  # lane w887
+            why = String("the estimator was made on the CPU, or this library has no GPU kernel of it")
+            return False
         if (plan.devices & _DEVICE_GPU_BIT) == 0:
             why = String("this library has no GPU kernel of ") + plan.name + ": the CPU library beside it ran the call"
             return False
@@ -687,9 +702,12 @@ def fn_result_notices(handle: Int, mut categories: List[Int]) raises -> List[Str
     return texts^
 
 
-def fn_call(plan: FnPlan, block: CArrayBlock, mut scalars: List[Float64]) raises -> Int:
+def fn_call(plan: FnPlan, block: CArrayBlock, mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
     """THE CALL: mojolearn_function_call of the plan's function with its named values and the block's arrays, every
-    output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none kept)."""
+    output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none kept). An estimator node's
+    call is autograd/member_node.mojo's, on the state `held`."""
+    if plan.member.kind != MEMBER_NONE:
+        return member_call(plan.member, plan.name, plan.keys, plan.values, block, scalars, held)
     var handle = verify_c_function_call(plan.function, plan.keys, plan.values, block.keys, block.datas, block.ranks,
                                         block.shapes, block.dtypes, Int(scalars.unsafe_ptr()), plan.n_scalars)
     _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
@@ -779,6 +797,13 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
             else:
                 _output_entry(rec, FnOut(0, 0), plan.out_names[k], k)
             s += 1
+            continue
+        if plan.out_kinds[k] == FN_KIND_STATE and plan.member.kind != MEMBER_NONE:
+            # lane w887: an estimator node's state, a tensor of one word whose record owns it
+            loose.append(member_token())
+            loose_at.append(len(rec.outs))
+            rec.member.entry = len(rec.outs)
+            _output_entry(rec, FnOut(-1, len(loose) - 1), plan.out_names[k], k)
             continue
         var fields = List[Int]()
         for p in range(len(part_owner)):  # small-loop(the RESULT's fields that are parts: none for most calls)

@@ -1,0 +1,666 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""AN ESTIMATOR AS A NODE OF A SESSION AND OF A CAPTURED PROGRAM (lane w887, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md
+part (f); Andrew: "Someone should ultimately be able to combine filtering, PCA, clustering, neural networks, regression
+and statistical analysis in a single computational workflow"). It is the FUNCTION NODE of autograd/function_node.mojo
+with a member of an estimator as its target: the same operation code, the same words (a path and its arguments' JSON
+text), the same plan, record, lending of inputs, outputs, report, saved form and derivative rules. This module holds only
+what a member's call has that a function's has not: a STATE.
+
+THE FOUR NODES. The path names a class, or a member of it; the reserved arguments say which node it is:
+
+  "PCA"             {"@new": {"n_components": 3}}                    the estimator made, unfitted. An argument that is an
+                                                                    estimator is {"@make": "<Class>", its arguments}, a list
+                                                                    of them [{"@make": ..}, ..], named ones [["name",
+                                                                    {"@make": ..}], ..]
+  "PCA.fit"         {"@state": {"@input": 0}, "X": {"@input": 1}}   a method: X, y and sample_weight the call's own inputs,
+                                                                    every other array under its name, every other value a
+                                                                    keyword of the method
+  "PCA.components_" {"@state": {"@input": 0}}                        a fitted attribute, as the class presents it
+  "PCA"             {"@state": [n, w0, w1, ...]}                     a SAVED state: the n bytes the library saves for it, eight
+                                                                    a whole number (Session.function_value of a state
+                                                                    answers these words), so a saved program carries it
+
+THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
+one int32 word (always 1, so nothing of a handle, an address or a run enters a value) whose RECORD owns the library's
+state. A later node names that tensor as its "@state". A METHOD THAT CHANGES THE STATE (fit, fit_transform, partial_fit, a
+method that returns the estimator) TAKES IT OVER, as the class's own method changes its object: its answer "state" is the
+one to name from there on, and the older tensor is refused in words. So a chain of fit and transform costs one
+construction, one fit and one transform, no copy of a state and no second construction. The states of a graph are freed
+with its records (Session.reset, the next run of a program, the session's close); a saved state is loaded once per node
+and session and freed with the session, and a method that would change it works on a state loaded for that call.
+
+THE CALL IS THE SINGLE CALL. mojolearn_estimator_new_named, mojolearn_member_call_named, mojolearn_estimator_present
+(core/verify_c.mojo: the entries every adapter calls), with X, y and the weights as described arrays (the form an adapter
+gives them in): the class's admission, refusals, route, kernels and bits. The operation, its flags and what it answers
+are asked ONCE, when the node is planned (`member_plan_read`).
+
+COST. Per call beyond the single call: the lent arrays' descriptors, and for a node that answers a state one word of
+four bytes. Per state made: one question where it runs. A function node pays one compare. No loop over data anywhere but
+`_named_array`, which builds the value form the C entry itself reads (a forecaster's regressors, partial_fit's classes).
+Serial by nature: one node is one call; the estimator's own work is parallel inside. State: none here (the session's
+`FnNodes` holds the records). Unsafe memory operations: none but the addresses the C entry takes."""
+from std.memory import bitcast
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item,
+    json_member, json_number_int, json_string,
+)
+from core.json_schema_value import json_schema_value, json_integer_token
+from core.c_array_block import CArrayBlock, C_LAYOUT_SPARSE
+from core.fn_entry_kit import fn_lent
+from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
+    SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
+)
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT
+from core.result_store import result_at
+from core.verify_c import (
+    verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
+    verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
+)
+from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_state_argument
+from autograd.nn_cbw import _fnv
+from autograd.tape import Tensor
+
+#: what a node's target is (MemberTarget.kind): a function; an estimator made; a saved state; a method; an attribute
+comptime MEMBER_NONE = 0
+comptime MEMBER_NEW = 1
+comptime MEMBER_SAVED = 2
+comptime MEMBER_METHOD = 3
+comptime MEMBER_ATTRIBUTE = 4
+
+comptime _NEW_MARK = "@new"
+comptime _STATE_MARK = "@state"
+comptime _MAKE_MARK = "@make"
+#: the output that is the state
+comptime MEMBER_STATE_OUTPUT = "state"
+
+#: the kinds of a visible output (autograd/function_node.mojo FN_KIND_*, restated: that module imports this one)
+comptime _KIND_SCALAR = 0
+comptime _KIND_ARRAY = 1
+comptime _KIND_STATE = 3
+
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_STRIDED, the descriptor's words and MOJOLEARN_CALL_NOTICES (a call answers
+#: MOJOLEARN_NOTICED when it left a warning)
+comptime _STRIDED = 2048
+comptime _STRIDED_WORDS = 22
+comptime _CALL_NOTICES = 2305843009213693952
+
+
+struct MemberTarget(Copyable, Movable):
+    """What a node of an estimator calls, resolved once when the node is planned."""
+    var kind: Int
+    var class_name: String
+    var member: String
+    #: the method's operation, its flags word (its fit output, or its query + 1), and which of its arrays the C entry
+    #: takes as named values (MOJOLEARN_INPUT_CLASSES, _EXOG, _LENGTHS bits)
+    var op: Int
+    var flags: Int
+    var inputs: Int
+    #: the method changes its state, and takes it over
+    var changes: Bool
+    #: the construction's named values ("@new")
+    var new_keys: List[String]
+    var new_values: List[SchemaValue]
+    #: the class's name as one word (a state is compared by it: no text at a call)
+    var class_word: Int
+    #: a saved state: the state loaded from its words, the session's
+    var family: Int
+    var state: Int
+    var on_gpu: Bool
+    #: the construction parameters the derivative rule reads, and THIS call's values of them, with a word that tells two
+    #: sets of values apart (autograd/member_rules.mojo; set when a recorded call binds its rule)
+    var rule_keys: List[String]
+    var rule_values: List[SchemaValue]
+    var rule_word: Int
+
+    def __init__(out self):
+        self.kind = MEMBER_NONE
+        self.class_name = String("")
+        self.member = String("")
+        self.op = 0
+        self.flags = 0
+        self.inputs = 0
+        self.changes = False
+        self.new_keys = List[String]()
+        self.new_values = List[SchemaValue]()
+        self.class_word = 0
+        self.family = 0
+        self.state = 0
+        self.on_gpu = False
+        self.rule_keys = List[String]()
+        self.rule_values = List[SchemaValue]()
+        self.rule_word = 0
+
+
+struct MemberHeld(Copyable, Movable):
+    """The state one call ran on, in the call's record: the library's state, its class's word, whether this record owns it
+    (it then frees it) or a later call took it over, whether it is the session's one copy of a saved state, where it runs,
+    the warnings the call left, and, for a state fitted on tensors that require a gradient, those tensors: a later call on
+    it depends on them."""
+    var family: Int
+    var state: Int
+    var class_word: Int
+    var owned: Bool
+    var moved: Bool
+    var shared: Bool
+    var on_gpu: Bool
+    #: the entry of the record's outputs that is the state (-1: this call answers none)
+    var entry: Int
+    #: the record whose state this call was given (-1: none, or a state made for this call)
+    var source: Int
+    var texts: List[String]
+    var categories: List[Int]
+    var fitted_on: List[Tensor]
+    #: the state's construction parameters read so far (a rule's: `member_rule_values`)
+    var param_keys: List[String]
+    var param_values: List[SchemaValue]
+
+    def __init__(out self):
+        self.family = 0
+        self.state = 0
+        self.class_word = 0
+        self.owned = False
+        self.moved = False
+        self.shared = False
+        self.on_gpu = False
+        self.entry = -1
+        self.source = -1
+        self.texts = List[String]()
+        self.categories = List[Int]()
+        self.fitted_on = List[Tensor]()
+        self.param_keys = List[String]()
+        self.param_values = List[SchemaValue]()
+
+
+def member_named(arguments: String) -> Bool:
+    """Whether a node's arguments are an estimator node's: they hold "@new" or "@state" (a text argument that holds one
+    of these words holds it between escaped quotes). Once per node per session."""
+    return arguments.find("\"@new\"") >= 0 or arguments.find("\"@state\"") >= 0
+
+
+def member_release(mut held: MemberHeld):
+    """Free the state a record owns, once. Never raises."""
+    if held.owned and held.state != 0:
+        try:
+            verify_c_free(held.family, held.state)
+        except:
+            pass
+    held.state = 0
+    held.owned = False
+    held.fitted_on.clear()
+
+
+# ------------------------------------------------------------------ the arguments
+
+
+def member_value(doc: JsonDoc, node: Int, who: String, key: String, mut states: List[Int],
+                 mut families: List[Int]) raises -> SchemaValue:
+    """A JSON value of a construction as its named value (core/json_schema_value.mojo), and an estimator: {"@make":
+    "<Class>", its arguments}, made here through the library's own construction and appended to `states` / `families`,
+    which the caller frees with the node's plan (a meta-estimator clones what it is given); a list of them; or a list of
+    [name, {"@make": ..}] pairs. Once per argument per node per session."""
+    if json_kind(doc, node) == JSON_OBJECT:
+        var made = json_member(doc, node, _MAKE_MARK)
+        if made < 0 or json_kind(doc, made) != JSON_STRING:
+            raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' is a mapping; an estimator is "
+                + "{\"@make\": \"<Class>\", its arguments}")
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
+            if doc.names[node][j] == _MAKE_MARK:
+                continue
+            var name = doc.names[node][j].copy()
+            values.append(member_value(doc, doc.kids[node][j], who, name, states, families))
+            keys.append(name^)
+        var family = 0
+        var state = verify_c_new(json_string(doc, made), keys, values, family)
+        states.append(state)
+        families.append(family)
+        var handles: List[Int64] = [Int64(state)]
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+    if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
+        var first = json_item(doc, node, 0)
+        var named = (json_kind(doc, first) == JSON_ARRAY and json_count(doc, first) == 2
+                     and json_member(doc, json_item(doc, first, 1), _MAKE_MARK) >= 0)
+        if named or json_member(doc, first, _MAKE_MARK) >= 0:
+            var handles = List[Int64]()
+            var names = List[String]()
+            for i in range(json_count(doc, node)):  # small-loop(the listed estimators)
+                var item = json_item(doc, node, i)
+                if named:
+                    if (json_kind(doc, item) != JSON_ARRAY or json_count(doc, item) != 2
+                            or json_kind(doc, json_item(doc, item, 0)) != JSON_STRING):
+                        raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': each item is a "
+                            + "[name, estimator] pair")
+                    names.append(json_string(doc, json_item(doc, item, 0)))
+                    item = json_item(doc, item, 1)
+                if json_kind(doc, item) != JSON_OBJECT:
+                    raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': each estimator is "
+                        + "{\"@make\": \"<Class>\", its arguments}")
+                var one = member_value(doc, item, who, key, states, families)
+                handles.append(one.handles[0])
+            return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+    return json_schema_value(doc, node, String("Session.function"), key)
+
+
+def _saved_bytes(who: String, doc: JsonDoc, node: Int) raises -> List[UInt8]:
+    """The bytes the words [n, w0, w1, ...] hold, eight a word, the first the lowest."""
+    var count = json_count(doc, node)
+    var n = 0
+    if count > 0 and json_kind(doc, json_item(doc, node, 0)) == JSON_NUMBER:
+        n = json_number_int(doc, json_item(doc, node, 0))
+    if n <= 0 or count != 1 + (n + 7) // 8:
+        raise Error("ValueError: Session.function: " + who + ": \"@state\" is {\"@input\": i} or the words of a saved "
+            + "state (Session.function_value of a state)")
+    var bytes = List[UInt8](capacity=n + 8)
+    for i in range(1, count):  # small-loop(a saved state's words, once per node per session)
+        var item = json_item(doc, node, i)
+        if json_kind(doc, item) != JSON_NUMBER or not json_integer_token(doc.text[item]):
+            raise Error("TypeError: Session.function: " + who + ": \"@state\": a word that is not a whole number")
+        var word = json_number_int(doc, item)
+        for b in range(8):  # small-loop(one word's bytes)
+            bytes.append(UInt8((word >> (8 * b)) & 255))
+    while len(bytes) > n:  # small-loop(the last word's padding)
+        _ = bytes.pop()
+    return bytes^
+
+
+def member_state_words(family: Int, state: Int) raises -> ResultArray:
+    """The saved state as the words a node's "@state" takes: [n, then the n bytes, eight a word], int64. Once per
+    Session.function_value of a state."""
+    var bytes = verify_c_saved_bytes(family, state, True)
+    var n = len(bytes)
+    var words = 1 + (n + 7) // 8
+    var data = List[UInt8](capacity=8 * words)
+    for b in range(8):  # small-loop(the count's bytes)
+        data.append(UInt8((n >> (8 * b)) & 255))
+    data.extend(Span(bytes))
+    while len(data) < 8 * words:  # small-loop(the last word's padding)
+        data.append(UInt8(0))
+    return ResultArray(String("array"), MEMBER_I64, 1, words, 0, data^)
+
+
+# ------------------------------------------------------------------ the plan
+
+
+def member_plan_read(name: String, arguments: String, mut target: MemberTarget, mut keys: List[String],
+                     mut values: List[SchemaValue], mut array_keys: List[String], mut array_inputs: List[Int],
+                     mut args: FnArgs, mut out_names: List[String], mut out_kinds: List[Int], mut n_scalars: Int,
+                     mut states: List[Int], mut families: List[Int]) raises:
+    """The target, the named values, the arrays and the outputs of the estimator node `name` with these arguments. What the
+    method is, and what it answers, are the library's own answers (mojolearn_estimator_method, _method_output), asked
+    here once; an unknown class or member is refused in its words. Once per node per session."""
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=arguments.byte_length())
+    raw.extend(arguments.as_bytes())
+    var root = json_parse(doc, raw)
+    if json_kind(doc, root) != JSON_OBJECT:
+        raise Error("TypeError: Session.function: arguments must be a mapping of argument names to their values")
+    var made = json_member(doc, root, _NEW_MARK)
+    var given = json_member(doc, root, _STATE_MARK)
+    if made >= 0:
+        if json_kind(doc, made) != JSON_OBJECT or json_count(doc, root) != 1:
+            raise Error("TypeError: Session.function: " + name + ": {\"@new\": {its arguments}} makes the estimator; "
+                + "call its method on the state that answers")
+        target.kind = MEMBER_NEW
+        target.class_name = name.copy()
+        target.class_word = _class_word(name)
+        for i in range(json_count(doc, made)):  # small-loop(the construction's arguments)
+            var key = doc.names[made][i].copy()
+            target.new_values.append(member_value(doc, doc.kids[made][i], name, key, states, families))
+            target.new_keys.append(key^)
+        _state_output(out_names, out_kinds)
+        return
+    if given < 0:
+        raise Error("TypeError: Session.function: " + name + ": \"@new\" and \"@state\" are arguments of the node itself")
+    if json_kind(doc, given) == JSON_ARRAY:
+        if json_count(doc, root) != 1:
+            raise Error("TypeError: Session.function: " + name + ": a saved state takes no other argument; call a "
+                + "method on the state that answers")
+        target.kind = MEMBER_SAVED
+        target.class_name = name.copy()
+        target.class_word = _class_word(name)
+        var bytes = _saved_bytes(name, doc, given)
+        target.state = verify_c_loaded(bytes, name, True, target.family)
+        states.append(target.state)
+        families.append(target.family)
+        target.on_gpu = verify_c_state_on_gpu(target.family, target.state)
+        _state_output(out_names, out_kinds)
+        return
+    var dot = name.rfind(".")
+    if dot <= 0:
+        raise Error("ValueError: Session.function: " + name + ": \"@state\": {\"@input\": i} is given to a method or an "
+            + "attribute of the class (\"" + name + ".transform\")")
+    target.class_name = String(name[byte=:dot])
+    target.class_word = _class_word(target.class_name)
+    target.member = String(name[byte=dot + 1:])
+    fn_state_argument(name, _STATE_MARK, doc, given, array_keys, array_inputs, args)
+    if target.member.endswith("_"):
+        if json_count(doc, root) != 1:
+            raise Error("TypeError: Session.function: " + name + ": a fitted attribute takes the state only")
+        target.kind = MEMBER_ATTRIBUTE
+        out_names.append(target.member.copy())
+        out_kinds.append(_KIND_ARRAY)
+        return
+    target.kind = MEMBER_METHOD
+    var words = verify_c_method(target.class_name, target.member)
+    target.op = words[0]
+    target.inputs = words[2]
+    target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
+                      or target.member.startswith("fit"))
+    if words[0] == MEMBER_OP_FIT:
+        target.flags = words[1]
+    elif words[6] >= 0:
+        target.flags = words[6] + 1
+    if words[3] != SCHEMA_OUTPUT_SELF:
+        var count = 1
+        var k = 0
+        while k < count:  # small-loop(the method's outputs)
+            var rank = 0
+            out_names.append(verify_c_method_output(target.class_name, target.member, k, count, rank))
+            var number = rank == 0 or words[3] == SCHEMA_OUTPUT_SCALAR
+            out_kinds.append(_KIND_SCALAR if number else _KIND_ARRAY)
+            if number:
+                n_scalars = 1  # (a call has one value word; any further number is a field of its RESULT)
+            k += 1
+    if target.changes:
+        _state_output(out_names, out_kinds)
+    for i in range(json_count(doc, root)):  # small-loop(the method's arguments)
+        if doc.kids[root][i] == given:
+            continue
+        var key = doc.names[root][i].copy()
+        var node = doc.kids[root][i]
+        if fn_array_marker(doc, node):
+            fn_array_argument(name, key, doc, node, array_keys, array_inputs, args)
+            continue
+        values.append(member_value(doc, node, name, key, states, families))
+        keys.append(key^)
+
+
+def _class_word(name: String) -> Int:
+    """A class's name as one word (FNV-1a, as a node's key)."""
+    var h = UInt64(0xCBF29CE484222325)
+    var view = name.as_bytes()
+    for i in range(len(view)):  # small-loop(one class name's bytes, once per node per session)
+        h = _fnv(h, UInt64(view[i]))
+    return Int(bitcast[DType.int64](h))
+
+
+def _state_output(mut out_names: List[String], mut out_kinds: List[Int]):
+    out_names.append(String(MEMBER_STATE_OUTPUT))
+    out_kinds.append(_KIND_STATE)
+
+
+def member_token() -> ResultArray:
+    """The value of the output "state": one int32 word, 1 (module note)."""
+    var data: List[UInt8] = [UInt8(1), UInt8(0), UInt8(0), UInt8(0)]
+    return ResultArray(String(MEMBER_STATE_OUTPUT), MEMBER_I32, 1, 1, 0, data^)
+
+
+# ------------------------------------------------------------------ the call
+
+
+def _described(address: Int, dtype: Int, extents: List[Int64], rank: Int) -> List[Int64]:
+    """The words of a `mojolearn_strided` over one lent array in C order."""
+    var words = List[Int64](length=_STRIDED_WORDS, fill=Int64(0))
+    words[0] = Int64(address)
+    words[1] = Int64(dtype)
+    words[2] = Int64(rank)
+    var step = member_dtype_bytes(dtype)
+    for k in range(rank - 1, -1, -1):  # small-loop(one array's axes: at most 8)
+        words[6 + k] = extents[k]
+        words[14 + k] = Int64(step)
+        step *= Int(extents[k])
+    return words^
+
+
+def _rest(extents: List[Int64], rank: Int) -> Int:
+    """The product of the extents after the first (0 for a vector)."""
+    if rank < 2:
+        return 0
+    var n = 1
+    for k in range(1, rank):  # small-loop(one array's axes: at most 8)
+        n *= Int(extents[k])
+    return n
+
+
+def _named_array(who: String, key: String, address: Int, dtype: Int, extents: List[Int64], rank: Int) raises -> SchemaValue:
+    """An array argument the C entry takes as a named value (partial_fit's classes, a forecaster's regressors, a
+    sequence's lengths): its elements as the value holds them. Once per such argument per call."""
+    var count = 1
+    for k in range(rank):  # small-loop(one array's axes: at most 8)
+        count *= Int(extents[k])
+    var numbers = List[Float64](capacity=max(count, 1))
+    var exact = List[Int64]()
+    if dtype == MEMBER_F32:
+        for v in fn_lent[DType.float32](address, count):  # admission: one argument's elements, once per call
+            numbers.append(Float64(v))
+    elif dtype == MEMBER_F64:
+        for v in fn_lent[DType.float64](address, count):  # admission: as above
+            numbers.append(v)
+    elif dtype == MEMBER_I32:
+        for v in fn_lent[DType.int32](address, count):  # admission: as above
+            exact.append(Int64(v))
+            numbers.append(Float64(v))
+    elif dtype == MEMBER_I64:
+        for v in fn_lent[DType.int64](address, count):  # admission: as above
+            exact.append(v)
+            numbers.append(Float64(v))
+    else:
+        raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' is float32, float64, int32 or "
+            + "int64")
+    var value: SchemaValue
+    if rank < 2:
+        value = SchemaValue(numbers^)
+    else:
+        value = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, _rest(extents, rank), List[String]())
+    if len(exact) > 0:
+        value.exact = exact^
+    elif rank < 2:
+        value.kind = SCHEMA_VALUE_ARRAY
+    return value^
+
+
+def _text_items(address: Int, count: Int, mut rest: CArrayBlock) raises:
+    """A list of texts given as X: one entry named X a text, its bytes without the closing NUL (how every caller hands a
+    text method its documents)."""
+    var at = address
+    for _ in range(count):  # small-loop(the call's texts)
+        var n = 0
+        while True:  # small-loop(one text's bytes)
+            if fn_lent[DType.uint8](at + n, 1)[0] == UInt8(0):
+                break
+            n += 1
+        var dims: List[Int] = [n]
+        rest.add(String("X"), at, MEMBER_U8, dims)
+        at += n + 1
+
+
+struct _Given(Movable):
+    """X, y and the weights of one call as the C entry takes them; an array that is not given is 0."""
+    var x: Int
+    var rows: Int
+    var cols: Int
+    var x_dtype: Int
+    var y: Int
+    var y_rows: Int
+    var y_cols: Int
+    var y_dtype: Int
+    var w: Int
+    var w_len: Int
+    var w_dtype: Int
+
+    def __init__(out self):
+        self.x = 0
+        self.rows = 0
+        self.cols = 0
+        self.x_dtype = MEMBER_F32
+        self.y = 0
+        self.y_rows = 0
+        self.y_cols = 0
+        self.y_dtype = MEMBER_F32
+        self.w = 0
+        self.w_len = 0
+        self.w_dtype = MEMBER_F32
+
+
+def member_call(target: MemberTarget, name: String, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
+                mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
+    """THE CALL of an estimator node (module note): the state made, or the method or the attribute of the state `held`
+    names. The RESULT's handle (0: none kept); the call's value word into `scalars`; the warnings it left into `held`.
+    A state made here is `held`'s. Refused in the library's words."""
+    if target.kind == MEMBER_NEW:
+        held.class_word = target.class_word
+        held.state = verify_c_new(target.class_name, target.new_keys, target.new_values, held.family)
+        held.owned = True
+        try:
+            held.on_gpu = verify_c_state_on_gpu(held.family, held.state)
+        except error:
+            member_release(held)
+            raise error^
+        return 0
+    if target.kind == MEMBER_SAVED:
+        held.class_word = target.class_word
+        held.family = target.family
+        held.state = target.state
+        held.on_gpu = target.on_gpu
+        held.shared = True
+        return 0
+    if target.changes and held.shared:
+        # a method that changes a state never changes the session's one copy of a saved one: it runs on its own copy
+        var bytes = verify_c_saved_bytes(held.family, held.state, True)
+        held.state = verify_c_loaded(bytes, target.class_name, True, held.family)
+        held.owned = True
+        held.shared = False
+        held.source = -1
+    if target.kind == MEMBER_ATTRIBUTE:
+        var shown = verify_c_present(held.state, target.member)
+        var kept = result_at(shown)
+        for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one, or a list's items)
+            ref one = kept[].arrays[i].name
+            if one.startswith("@") or one == target.member or one.startswith(target.member + "."):
+                continue
+            kept[].arrays[i].name = target.member + "." + kept[].arrays[i].name  # (a list's items are named "0", "1")
+        return shown
+    var g = _Given()
+    var descs = List[List[Int64]]()  # (a list's words do not move when the list that holds it grows)
+    var rest = CArrayBlock()
+    var more_keys = List[String]()
+    var more_values = List[SchemaValue]()
+    for k in range(len(block.keys)):  # small-loop(the call's arrays: a few)
+        ref key = block.keys[k]
+        var address = block.datas[k]
+        var dtype = Int(block.dtypes[k])
+        var rank = Int(block.ranks[k])
+        ref extents = block.extents[k]
+        var rows = Int(extents[0])  # (a number's one word is 1)
+        if key == "X":
+            if dtype == RESULT_DTYPE_TEXT:
+                _text_items(address, rows, rest)
+                continue
+            g.rows = rows
+            g.cols = _rest(extents, rank)
+            if dtype == C_LAYOUT_SPARSE:
+                g.x = address
+                g.x_dtype = dtype
+                continue
+            descs.append(_described(address, dtype, extents, rank))
+            g.x = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.x_dtype = _STRIDED
+        elif key == "y":
+            g.y_rows = rows
+            g.y_cols = max(_rest(extents, rank), 1)
+            if dtype == RESULT_DTYPE_TEXT:
+                g.y = address
+                g.y_dtype = dtype
+                continue
+            descs.append(_described(address, dtype, extents, rank))
+            g.y = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.y_dtype = _STRIDED
+        elif key == "sample_weight":
+            descs.append(_described(address, dtype, extents, rank))
+            g.w = Int(descs[len(descs) - 1].unsafe_ptr())
+            g.w_len = rows
+            g.w_dtype = _STRIDED
+        elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
+                or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
+                or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)):
+            more_values.append(_named_array(name, key, address, dtype, extents, rank))
+            more_keys.append(key.copy())
+        else:
+            rest.keys.append(key.copy())
+            rest.lend(address, dtype, rank, block.shapes[k])
+    var handle: Int
+    try:
+        if len(more_keys) == 0:
+            handle = _method(target, keys, values, g, rest, scalars, held)
+        else:
+            var all_keys = keys.copy()
+            var all_values = values.copy()
+            for k in range(len(more_keys)):  # small-loop(the arrays given as values: one or two)
+                all_keys.append(more_keys[k].copy())
+                all_values.append(more_values[k].copy())
+            handle = _method(target, all_keys, all_values, g, rest, scalars, held)
+    except error:
+        member_release(held)  # (a copy made above; a state another record owns is not freed)
+        raise error^
+    _ = len(descs)  # read through their addresses during the call (AGENTS.md part 6)
+    _ = len(rest.extents)
+    _ = len(block.datas)
+    return handle
+
+
+def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue], g: _Given, rest: CArrayBlock,
+            mut scalars: List[Float64], mut held: MemberHeld) raises -> Int:
+    var noticed = False
+    var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,
+                                       g.y_cols, g.y_dtype, g.w, g.w_len, g.w_dtype, keys, values, rest.keys, rest.datas,
+                                       rest.ranks, rest.shapes, rest.dtypes, 0, 0, 0, 0, target.flags | _CALL_NOTICES,
+                                       Int(scalars.unsafe_ptr()), noticed)
+    _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
+    if noticed:
+        verify_c_notices(held.family, held.state, held.texts, held.categories)
+    return handle
+
+
+def member_notices_into(mut held: MemberHeld, mut texts: List[String], mut categories: List[Int]):
+    """The warnings a call left, beside those its RESULT holds."""
+    for k in range(len(held.texts)):  # small-loop(one call's warnings: none or one)
+        texts.append(held.texts[k].copy())
+        categories.append(held.categories[k])
+    held.texts.clear()
+    held.categories.clear()
+
+
+def member_rule_values(mut held: MemberHeld, wanted: List[String]) raises -> List[SchemaValue]:
+    """The state's construction parameters `wanted`, each read from the library once per state."""
+    var found = List[SchemaValue]()
+    for k in range(len(wanted)):  # small-loop(a rule's parameters: one or two)
+        var at = -1
+        for j in range(len(held.param_keys)):  # small-loop(the parameters read before)
+            if held.param_keys[j] == wanted[k]:
+                at = j
+        if at < 0:
+            held.param_values.append(verify_c_param_value(held.state, wanted[k]))
+            held.param_keys.append(wanted[k].copy())
+            at = len(held.param_keys) - 1
+        found.append(held.param_values[at].copy())
+    return found^
+
+
+def member_class_refusal(who: String, made_by: String) -> String:
+    """The refusal of a "@state" of another class than the node's path names."""
+    return ("TypeError: Session.function: " + who + ": \"@state\" is the state '" + made_by + "' answered, of another "
+        + "class")
+
+
+def member_state_refusal(who: String, moved: Bool) -> String:
+    """The refusal of a "@state" that names no state."""
+    if moved:
+        return ("ValueError: Session.function: " + who + ": this state was changed by a later fit or partial_fit, which "
+            + "answered the state to use from there on")
+    return ("ValueError: Session.function: " + who + ": \"@state\" names a tensor that is not the state an estimator node "
+        + "of the current graph answered (a state ends with its graph: Session.function_value(state) saves it)")

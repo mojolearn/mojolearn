@@ -162,6 +162,13 @@ from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
+# lane w887: an estimator as a node (autograd/member_node.mojo) and its derivative rules (autograd/member_rules.mojo)
+from autograd.function_args import FN_ARG_STATE
+from autograd.member_node import (
+    MEMBER_NONE, member_notices_into, member_release, member_rule_values, member_state_refusal, member_class_refusal,
+    member_state_words,
+)
+from autograd.member_rules import fn_member_params, member_rule_word, member_rule_words
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
@@ -6181,6 +6188,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var made = fn_plan_build(ints)
             if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
                 made.rule = fn_rule_find(made.name)
+                if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
+                    made.member.rule_keys = fn_member_params(made.rule)
             pi = self.fnn.add(made^)
         var plan = FnPlan()
         swap(plan, self.fnn.plans[pi])
@@ -6197,8 +6206,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                 + "checkpointed segment or a custom operation's program cannot carry a gradient; "
                                 + "call it outside, or give it a detached tensor (Session.detach)")
                 else:
-                    var rule = plan.rule
-                    h = self._function_graph(plan, hs, x, h, rule, -1)
+                    if plan.member.kind != MEMBER_NONE:  # lane w887
+                        h = self._member_graph(plan, hs, x, h)
+                    else:
+                        var rule = plan.rule
+                        h = self._function_graph(plan, hs, x, h, rule, -1)
         finally:
             swap(plan, self.fnn.plans[pi])
         return h
@@ -6229,7 +6241,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             else:
                 self._function_lend_form(plan, k, hs, x, rec, lent, block)
         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
-        var handle = fn_call(plan, block, scalars)
+        var handle = fn_call(plan, block, scalars, rec.member)
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
         _ = len(lent.held)  # and the words a device session downloaded
         if handle != 0:
@@ -6243,9 +6255,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 rec.held.append(extra)
             var categories = List[Int]()
             rec.notices = fn_result_notices(handle, categories)
+            if plan.member.kind != MEMBER_NONE:  # lane w887: a fit's warnings; and the state this call changed is its own
+                member_notices_into(rec.member, rec.notices, categories)
+                self._member_take(plan, rec)
             rec.notice_categories = categories^
             var why = String("")
-            rec.ran_gpu = fn_ran_gpu(plan, rec.notices, why)
+            rec.ran_gpu = fn_ran_gpu(plan, rec.member, rec.notices, why)
             rec.why = why^
             for k in range(len(rec.outs)):  # small-loop(the call's outputs)
                 rec.out_kinds.append(FN_OUT_NONE)
@@ -6267,6 +6282,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         except error:
             for j in range(len(rec.held)):  # small-loop(the RESULTs of a call whose output is refused: one or two)
                 verify_c_result_free(rec.held[j])
+            member_release(rec.member)  # lane w887: a state this call made (none for a function)
             raise error^
         # the graph this node joins: the RESULTs of the graph this tape held before its last reset go now
         var slot0 = self._slot(h)
@@ -6329,6 +6345,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mapping, a TEXT output of an earlier call, or a sparse matrix, each of its parts lent as every input is."""
         var form = plan.args.forms[k]
         var part = plan.args.parts[k]
+        if form == FN_ARG_STATE:
+            self._member_lend(plan, hs[plan.array_inputs[k]], hs, x, rec)  # lane w887
+            return
         if form == FN_ARG_TEXT:
             fn_lend_text(plan.args, part, plan.array_keys[k], block)
             return
@@ -6350,6 +6369,93 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if s.shape_input >= 0:
             views.append(self._function_lend(s.shape_input, hs, x, plan.array_keys[k] + ".shape", rec, lent))
         fn_lend_sparse(plan.name, plan.array_keys[k], s, views, block)
+
+    # lane w887 begin: AN ESTIMATOR AS A NODE (autograd/member_node.mojo, module note): the state a call is given, the
+    # state it takes over, and what its answer depends on. Reached by an estimator node only.
+    def _member_lend(mut self, plan: FnPlan, h: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises:
+        """The state the tensor `h` holds, given to the call `rec` records. The state's record is found from the handle
+        (one dictionary read), and its class is compared as one word. A state fitted on tensors that require a gradient
+        makes this call depend on them: they become inputs of its record."""
+        var slot = self._slot(h)
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri < 0 or self.fnn.records[ri].member.entry != self.fnn.output_of(slot):
+            raise Error(member_state_refusal(plan.name, False))
+        ref given = self.fnn.records[ri].member
+        if given.state == 0:
+            raise Error(member_state_refusal(plan.name, given.moved))
+        if given.class_word != plan.member.class_word:
+            raise Error(member_class_refusal(plan.name, self.fnn.records[ri].name))
+        rec.member.family = given.family
+        rec.member.state = given.state
+        rec.member.class_word = given.class_word
+        rec.member.on_gpu = given.on_gpu
+        rec.member.shared = given.shared
+        rec.member.source = ri
+        rec.in_names.append(String("@state"))
+        rec.in_kinds.append(FN_IN_FIELD)
+        if len(given.fitted_on) == 0:
+            return
+        if len(rec.grad_input) == 0:
+            for j in range(len(x)):  # small-loop(the node's inputs)
+                rec.grad_input.append(x[j])
+                rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+        for j in range(len(given.fitted_on)):  # small-loop(the tensors the state was fitted on that need a gradient)
+            rec.grad_input.append(given.fitted_on[j])
+            rec.grad_ids.append(False)
+
+    def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
+        """After a call that changed its state: this record owns the state from here on, the older one no longer names it,
+        and the state remembers the tensors it was fitted on that require a gradient."""
+        if not plan.member.changes:
+            return
+        var from_record = rec.member.source
+        if from_record >= 0:
+            self.fnn.records[from_record].member.state = 0
+            self.fnn.records[from_record].member.owned = False
+            self.fnn.records[from_record].member.moved = True
+            rec.member.owned = True
+            rec.member.source = -1
+        for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
+            if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
+                rec.member.fitted_on.append(rec.grad_input[j])
+
+    def _member_graph(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], h0: Int) raises -> Int:
+        """`_function_graph` of an estimator node's answer `h0`. The rule reads the state's construction parameters
+        (whether a scaler divides, whether a PCA whitens): each is asked of the library once per state, and they are part
+        of what the rule is bound with. A state fitted on tensors that require a gradient adds them as inputs of the
+        node: no rule of a fitted map serves them, so a backward that would need that derivative is refused by name, and
+        never answers the fitted state's part as zero."""
+        var ri = self.fnn.record_of(self._slot(h0), self.generation[self._slot(h0)])
+        var n = len(self.fnn.records[ri].grad_input)
+        if n == 0:
+            return h0
+        var owner = self.fnn.records[ri].member.source
+        if owner < 0:
+            owner = ri
+        if plan.rule >= 0 and len(plan.member.rule_keys) > 0:
+            plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
+            plan.member.rule_word = member_rule_word(plan.member.rule_values)
+        var edges = hs.copy()
+        var edge_t = x.copy()
+        var added = List[Int]()
+        for j in range(len(hs), n):  # small-loop(the tensors the state was fitted on that require a gradient)
+            var t = self.fnn.records[ri].grad_input[j]
+            var edge = self._add(t, 0, False, 0)
+            added.append(edge)
+            edges.append(edge)
+            edge_t.append(t)
+        var h = h0
+        swap(plan.keys, plan.member.rule_keys)
+        swap(plan.values, plan.member.rule_values)
+        try:
+            var rule = plan.rule
+            h = self._function_graph(plan, edges, edge_t, h0, rule, -1)
+        finally:
+            swap(plan.keys, plan.member.rule_keys)
+            swap(plan.values, plan.member.rule_values)
+            self._drop_temps(added)
+        return h
+    # lane w887 end
 
     def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
         """Output entry `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
@@ -6478,7 +6584,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var out_dtype = self.fnn.records[ri].out_dtypes[which] if ri >= 0 else MEMBER_F32
         # the signature the operation is bound with: the output, its dtype and shape, each input's kind, whether it
         # requires a gradient, and its shape
-        var sig = _function_signature(256 * which + out_dtype, self.shapes[slot0])
+        # (lane w887: and, for an estimator, the construction parameters its rule reads; 0 for a function)
+        var sig = _function_signature(256 * which + out_dtype + plan.member.rule_word, self.shapes[slot0])
         for i in range(len(hs)):  # small-loop(the node's inputs: their shapes' words)
             var s = self._slot(hs[i])
             var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
@@ -6583,7 +6690,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var which = names[j]
             if len(self.fnn.refusals[which].flag) == 0:
                 var name = self.fnn.refusals[which].name.copy()
-                raise Error(fn_refusal_text(name) + fn_rule_words(name))
+                raise Error(fn_refusal_text(name) + fn_rule_words(name) + member_rule_words(name))
             var h = self._add(self.fnn.refusals[which].flag[0], 0, False, 0)
             var value = self.scalar(h)
             self._retire(self._slot(h))
@@ -6684,6 +6791,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if ri < 0:
             found = False
             return ResultArray(String("array"), MEMBER_F32, 0, 1, 0, List[UInt8]())
+        if self.fnn.records[ri].member.entry == self.fnn.output_of(slot):  # lane w887: an estimator's state, saved
+            if self.fnn.records[ri].member.state == 0:
+                raise Error(member_state_refusal(self.fnn.records[ri].name, self.fnn.records[ri].member.moved))
+            found = True
+            return member_state_words(self.fnn.records[ri].member.family, self.fnn.records[ri].member.state)
         var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
         var field = result_at(o.result)[].arrays[o.field].copy()
         field.name = String("array")

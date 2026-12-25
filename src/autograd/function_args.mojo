@@ -45,6 +45,8 @@ comptime FN_ARG_INPUT = 0
 comptime FN_ARG_SPARSE = 1
 comptime FN_ARG_TEXT = 2
 comptime FN_ARG_TEXT_FIELD = 3
+#: lane w887: the state an estimator node runs on, {"@state": {"@input": i}} (autograd/member_node.mojo)
+comptime FN_ARG_STATE = 4
 
 
 struct FnSparse(Copyable, Movable):
@@ -89,9 +91,9 @@ struct FnArgs(Copyable, Movable):
         self.used = List[Int]()
 
     def tensors_only(self) -> Bool:
-        """Whether every array argument is a tensor (a derivative rule reads those only)."""
+        """Whether every array argument is a tensor (a derivative rule reads those only, and an estimator's state)."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
-            if self.forms[k] != FN_ARG_INPUT:
+            if self.forms[k] != FN_ARG_INPUT and self.forms[k] != FN_ARG_STATE:
                 return False
         return True
 
@@ -142,6 +144,17 @@ def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut key
             _one_array(who, key, doc, json_item(doc, node, i), keys, inputs, args)
         return
     _one_array(who, key, doc, node, keys, inputs, args)
+
+
+def fn_state_argument(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String],
+                      mut inputs: List[Int], mut args: FnArgs) raises:
+    """Lane w887: the state an estimator node names, {"@input": i}, as one more array argument of the node."""
+    var mark = _lone_input(doc, node)
+    if mark < 0:
+        raise Error("TypeError: Session.function: " + who + ": \"@state\" is {\"@input\": i}, the state an estimator "
+            + "node answered")
+    var one = _input_number(who, key, doc, mark, args.used)
+    _entry(key, one, FN_ARG_STATE, 0, keys, inputs, args)
 
 
 def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String], mut inputs: List[Int],
