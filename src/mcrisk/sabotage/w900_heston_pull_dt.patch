@@ -1,0 +1,10 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -123,5 +123,5 @@
+             var vp = mc_pos(v)
+             var sv = mc_sqrt(vp)
+             var ds = mc_a(mc_m(mc_m(prm.mu, s), prm.dt), mc_m(mc_m(sv, s), mc_m(prm.sqdt, z1)))
+-            var dv = mc_a(mc_m(mc_m(prm.kappa, mc_s(prm.theta, vp)), prm.dt),
++            var dv = mc_a(mc_m(prm.kappa, mc_s(prm.theta, vp)),  # SABOTAGE w900-heston-pull-dt: the variance's drift without the step dt, both columns: 2 (1/4 - 0) = 0.5 for 0.25 at dt 1/2
+                           mc_m(mc_m(prm.xi, sv), mc_m(prm.sqdt, z2)))

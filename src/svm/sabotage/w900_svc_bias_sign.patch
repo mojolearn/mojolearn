@@ -1,0 +1,12 @@
+diff --git a/svm/svc_kernel_fit_run.mojo b/svm/svc_kernel_fit_run.mojo
+--- a/svm/svc_kernel_fit_run.mojo
++++ b/svm/svc_kernel_fit_run.mojo
+@@ -351,7 +351,7 @@
+             var dual = List[Float32](length=n_sv, fill=Float32(0))
+             if n_sv > 0:
+                 unsafe_memcpy(dest=dual.unsafe_ptr(), src=scratch.dual.unsafe_ptr(), count=n_sv)
+-            var bias = _round_f32(scratch.info[0])
++            var bias = -_round_f32(scratch.info[0])  # SABOTAGE w900-svc-bias-sign: a machine's bias with the other sign, both columns: f = x + 1 for x - 1, 1, 3, 5 for -1, 1, 3
+             var iters = Int(scratch.info[2])
+             result.intercept[q_no] = Float32(-bias)
+             result.n_iter[q_no] = Int32(iters)

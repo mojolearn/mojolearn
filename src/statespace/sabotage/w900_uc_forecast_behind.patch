@@ -1,0 +1,11 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -344,6 +344,6 @@
+     for s in range(steps):  # the steps ahead (serial by nature: each reads the previous state)
+         for i in range(n):
+             xp[i] = sadd(tdot[W](f + i * n, 1, xf, 1, n), sload(bo, i))
+-        o[s] = _uc_observe[W](v, n, xp)
++        o[s] = _uc_observe[W](v, n, xf)  # SABOTAGE w900-uc-forecast-behind: every forecast is the step before it, both columns: series 0 begins with step 23's -0.5 + 23/32 - 0.125 = 0.09375 for step 24's 0.5
+         copy_words(xf, xp, n)
+     return Int32(0)

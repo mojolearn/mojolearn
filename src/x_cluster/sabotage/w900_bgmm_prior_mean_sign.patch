@@ -1,0 +1,10 @@
+diff --git a/x_cluster/bgmm_device.mojo b/x_cluster/bgmm_device.mojo
+--- a/x_cluster/bgmm_device.mojo
++++ b/x_cluster/bgmm_device.mojo
+@@ -339,5 +339,5 @@
+ @always_inline
+ def _dev(w: FPtr, xk: FPtr, L: BgL, k: Int, d: Int, a: Int) -> FF:
+     """xk[k, a] - mean_prior[a]."""
+-    return ff_add_f(ff_neg(ld2(w, L.pm + a)), xk[k * d + a])
++    return ff_add_f(ld2(w, L.pm + a), xk[k * d + a])  # SABOTAGE w900-bgmm-prior-mean-sign: a component's mean plus the prior's for their difference, both columns: (1 + 4)^2 for (1 - 4)^2, the covariance 28 / 4 = 7 for 12 / 4 = 3
+
