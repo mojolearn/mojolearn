@@ -19,12 +19,10 @@ or a cluster that truncate_mode closes) or a link. SciPy draws a node's left sid
     between its sides. SciPy counts a new colour at a link at or above the threshold that comes right after one below it.
     So a link's colour is the count of those before it (D_JUMP again, along the gaps).
 CARE: once per call; no allocation inside an item. No state."""
-from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 from core.d64_words import D64_HALF, D64_ZERO, dadd, dfrom_int, dge, dgt, dle, dmul, dto_int, dv, dw
-from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.transfer import transfer_download_list, transfer_upload_list
+from core.step_run import StepBody, StepInts, StepRun
 from x_cluster.device_ops import x_cluster_ctx
 
 comptime TRUNCATE_NONE = 0
@@ -56,9 +54,6 @@ comptime KIND_LINK = Int32(2)
 #: the distances one item of D_MOST compares
 comptime FOLD = 64
 comptime _SEVEN_TENTHS = dw(0.7)
-comptime _I32P = MutPointer[Int32, MutAnyOrigin]
-comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
-comptime _TPB = 256
 
 
 struct DendroAt(ImplicitlyCopyable, Movable):
@@ -276,22 +271,37 @@ def dendro_item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
 # ---------------------------------------------------------------- where the steps run
 
 
-def dendro_kernel[STEP: Int](count: Int32, m: Int32, a0: Int64, a1: Int64, i32: _I32P, u: _U64P):
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(count):
-        dendro_item[STEP](t, Int(m), Int(a0), Int(a1), i32, u)
+struct DendroBody(StepBody):
+    """The items for core/step_run.mojo: a0 the merges, a1 and a2 a step's own two numbers."""
+
+    @staticmethod
+    def item[oi: MutOrigin, ou: MutOrigin, //, STEP: Int](
+        t: Int, q: StepInts, i: MutPointer[Int32, oi], u: MutPointer[UInt64, ou]
+    ):
+        dendro_item[STEP](t, q.a0, q.a1, q.a2, i, u)
 
 
-trait DendroExec:
+struct _Steps[DEVICE: Bool](Movable):
+    """The arrays of one call and its steps."""
+    var m: Int
+    var held: StepRun[DendroBody, Self.DEVICE]
+
+    def __init__(out self, z: List[Float64], m: Int, threshold: Float64) raises:
+        var at = DendroAt(m)
+        var ctx = List[DeviceContext]()
+        comptime if Self.DEVICE:
+            ctx.append(x_cluster_ctx())
+        self.m = m
+        self.held = StepRun[DendroBody, Self.DEVICE](ctx^, List[Int32](), at.ints, _words(z, threshold), at.words)
+
     def run[STEP: Int](mut self, count: Int, a0: Int = 0, a1: Int = 0) raises:
-        """The step's items 0 .. count - 1."""
-        ...
+        self.held.run[STEP](count, 8 * count, StepInts(self.m, a0, a1))
 
     def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
-        ...
+        return self.held.ints(at, count)
 
     def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
-        ...
+        return _floats(self.held.words(at, count))
 
 
 def _floats(words: List[UInt64]) -> List[Float64]:
@@ -308,77 +318,6 @@ def _words(z: List[Float64], threshold: Float64) -> List[UInt64]:
         made.append(dw(z[k]))
     made.append(dw(threshold))
     return made^
-
-
-struct _DendroHost(DendroExec, Movable):
-    var m: Int
-    var i32: List[Int32]
-    var u: List[UInt64]
-
-    def __init__(out self, z: List[Float64], m: Int, threshold: Float64):
-        var at = DendroAt(m)
-        self.m = m
-        self.i32 = List[Int32](length=at.ints, fill=Int32(0))
-        self.u = _words(z, threshold)
-        self.u.resize(at.words, UInt64(0))
-
-    def run[STEP: Int](mut self, count: Int, a0: Int = 0, a1: Int = 0) raises:
-        var pi = self.i32.unsafe_ptr()
-        var pu = self.u.unsafe_ptr()
-        var m = self.m
-
-        def one(t: Int) {imm pi, imm pu, imm m, imm a0, imm a1}:
-            dendro_item[STEP](t, m, a0, a1, pi, pu)
-
-        host_items(one, count, 8 * count)
-
-    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
-        var got = List[Int32](capacity=count)
-        got.extend(Span(self.i32)[at : at + count])
-        return got^
-
-    def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
-        var got = List[UInt64](capacity=count)
-        got.extend(Span(self.u)[at : at + count])
-        return _floats(got)
-
-
-struct _DendroDevice(DendroExec, Movable):
-    var ctx: DeviceContext
-    var m: Int
-    var i32: DeviceBuffer[DType.int32]
-    var u: DeviceBuffer[DType.uint64]
-
-    def __init__(out self, z: List[Float64], m: Int, threshold: Float64) raises:
-        var at = DendroAt(m)
-        var ctx = x_cluster_ctx()
-        self.m = m
-        self.i32 = ctx.enqueue_create_buffer[DType.int32](at.ints)
-        self.u = transfer_upload_list[DType.uint64](ctx, _words(z, threshold), 4 * m + 1, at.words)
-        self.ctx = ctx^
-
-    def run[STEP: Int](mut self, count: Int, a0: Int = 0, a1: Int = 0) raises:
-        if count <= 0:
-            return
-        self.ctx.enqueue_function[dendro_kernel[STEP]](
-            Int32(count), Int32(self.m), Int64(a0), Int64(a1), self.i32.unsafe_ptr(), self.u.unsafe_ptr(),
-            grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
-
-    def ints(mut self, at: Int, count: Int) raises -> List[Int32]:
-        if count == 0:
-            return List[Int32]()
-        var view = self.i32.create_sub_buffer[DType.int32](at, count)
-        var got = transfer_download_list[DType.int32](self.ctx, view, count)
-        _ = view^
-        return got^
-
-    def numbers(mut self, at: Int, count: Int) raises -> List[Float64]:
-        if count == 0:
-            return List[Float64]()
-        var view = self.u.create_sub_buffer[DType.uint64](at, count)
-        var got = transfer_download_list[DType.uint64](self.ctx, view, count)
-        _ = view^
-        return _floats(got)
 
 
 # ---------------------------------------------------------------- the driver
@@ -401,7 +340,7 @@ struct Dendrogram(Movable):
         self.leaf_color = List[Int32]()
 
 
-def _summed[E: DendroExec](mut e: E, count: Int, first: Int, second: Int) raises -> Int:
+def _summed[DEVICE: Bool](mut e: _Steps[DEVICE], count: Int, first: Int, second: Int) raises -> Int:
     """The sums along the pointers of `count` items from table `first`: 0 when they end in `first`, 1 in `second`."""
     var src = first
     var dst = second
@@ -413,8 +352,8 @@ def _summed[E: DendroExec](mut e: E, count: Int, first: Int, second: Int) raises
     return 0 if src == first else 1
 
 
-def _dendrogram_steps[E: DendroExec](
-    mut e: E, m: Int, given_p: Int, truncate: Int, has_threshold: Bool, by_count: Int, by_distance: Int, colors: Int
+def _dendrogram_steps[DEVICE: Bool](
+    mut e: _Steps[DEVICE], m: Int, given_p: Int, truncate: Int, has_threshold: Bool, by_count: Int, by_distance: Int, colors: Int
 ) raises -> Dendrogram:
     var at = DendroAt(m)
     var n = at.n
@@ -469,9 +408,5 @@ def dendrogram_of(
     """SciPy's `dendrogram` without the drawing, of an admitted linkage matrix of m >= 1 merges. Leaves stand at 5, 15,
     25 ...; the links are in the order SciPy draws them. Links at or above `threshold` (not given: 0.7 of the greatest
     distance) take the colour above; `colors` the palette's length."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var e = _DendroHost(z, m, threshold)
-        return _dendrogram_steps(e, m, p, truncate, has_threshold, by_count, by_distance, colors)
-    else:
-        var e = _DendroDevice(z, m, threshold)
-        return _dendrogram_steps(e, m, p, truncate, has_threshold, by_count, by_distance, colors)
+    var e = _Steps[not MEMBER_ROUTE_COLUMN_HOST](z, m, threshold)
+    return _dendrogram_steps(e, m, p, truncate, has_threshold, by_count, by_distance, colors)
