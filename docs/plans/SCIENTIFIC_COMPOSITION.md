@@ -362,19 +362,23 @@ function nodes where the session has none (a Bessel function of the next order, 
 r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
 `identity.w882.gradient-*`, four fault arms, costs in `~/mojolearn-evidence/w882/costs.tsv`.
 - r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
-  output), svdvals, lstsq (x, residues, s), norm (Frobenius, 2-norm, 'nuc', 2, -2, 1, -1, inf, -inf). A function that
-  reads one triangle has the gradient of that triangle. Refused at the edge, by the guard: a singular matrix (det,
-  slogdet), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full (lstsq),
-  a norm of 0, a repeated or zero singular value, two tied sums. "Equal" is within max(M, N) times float32's epsilon
+  output), svdvals, lstsq (x, residues, s), norm (of a matrix Frobenius, 'nuc', 2, -2, 1, -1, inf, -inf; of a vector every
+  order but 0); eigh and eigvalsh with either subset, their vectors too. A function that
+  reads one triangle has the gradient of that triangle. Refused at the edge, by the guard: a singular matrix (det, both
+  answers of slogdet), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full
+  (lstsq), a norm of 0, a repeated or zero singular value, two tied sums or entries. "Equal" is within max(M, N) times float32's epsilon
   times the largest value.
 - r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
   in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
 - r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
   center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's mean, variance,
   skewness and kurtosis.
-- Refused by name because the function's words change its derivative and no rule reads them: eigh with `b`, or its vectors
-  with a subset; eigvalsh by value; svd with `hermitian=True` or full bases of a matrix that is not square; vector norms
-  other than the 2-norm; a filter given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
+- Refused by name because the function's words change its derivative and no rule reads them: eigh and eigvalsh
+  with `b`; svd with `hermitian=True` or full bases of a matrix that is not square; the vector norm of order 0; a filter
+  given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
+- r3 and r4 audited rule by rule by lane w895 (2026-12-25; written, not compiled, not run): each derivative derived again
+  (`~/mojolearn-evidence/w895/audit.tsv`), the 29 tests of w882 for them read line by line (none was wrong), fourteen more
+  tests `identity.w895.gradient-*` for the options, shapes and guards none reached, eight fault arms.
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25);
 not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the
