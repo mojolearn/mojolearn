@@ -52,15 +52,18 @@ diff --git a/hierarchy/tree_fn.mojo b/hierarchy/tree_fn.mojo
      return wide^
 
 
-@@ -195,7 +195,7 @@
-                 var place = len(d.leaves)
-                 d.leaves.append(Int64(node))
-                 d.leaf_color.append(COLOR_ABOVE)
--                side = _Side(10.0 * Float64(place) + 5.0, 0.0, place)
-+                side = _Side(10.0 * Float64(place), 0.0, place)  # SABOTAGE (w804-tree-answers): the first leaf at 0
-                 entering = False
-             else:
-                 var a = Int(z[4 * (node - n)])
+diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
+--- a/hierarchy/dendro_steps.mojo
++++ b/hierarchy/dendro_steps.mojo
+@@ -228,7 +228,7 @@
+             var place = Int(i32[a0 + nodes + t])
+             i32[at.order + place] = Int32(t)
+             i32[at.leaf_color + place] = Int32(COLOR_ABOVE)
+-            u[at.middle + t] = dfrom_int(10 * place + 5)
++            u[at.middle + t] = dfrom_int(10 * place)  # SABOTAGE (w804-tree-answers): the first leaf at 0
+     elif STEP == D_GAP:
+         if i32[at.kind + n + t] == KIND_LINK:
+             var gap = Int(i32[a0 + nodes + n + t]) + Int(i32[at.leaves + Int(i32[at.left + t])]) - 1
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo

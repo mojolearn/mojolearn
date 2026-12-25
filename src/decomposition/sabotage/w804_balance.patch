@@ -1,7 +1,7 @@
 diff --git a/decomposition/matrix_balance.mojo b/decomposition/matrix_balance.mojo
 --- a/decomposition/matrix_balance.mojo
 +++ b/decomposition/matrix_balance.mojo
-@@ -93,7 +93,7 @@
+@@ -284,7 +284,7 @@
 
  def _turn(mut perm: List[Int], i: Int, j: Int):
      var v = perm[i]
@@ -10,12 +10,13 @@ diff --git a/decomposition/matrix_balance.mojo b/decomposition/matrix_balance.mo
      perm[j] = v
 
 
-@@ -144,7 +144,7 @@
-                 continue
-             if f > 1.0 and m.scale[i] > 1.0 and m.scale[i] >= most / f:
-                 continue
--            m.scale[i] *= f
-+            m.scale[i] *= 1.0  # SABOTAGE (w804-balance): the scale not recorded
-             again = True
-             for k in range(lo, n):
-                 m.b[i * n + k] /= f
+diff --git a/decomposition/matrix_balance.mojo b/decomposition/matrix_balance.mojo
+--- a/decomposition/matrix_balance.mojo
++++ b/decomposition/matrix_balance.mojo
+@@ -155,5 +155,5 @@
+             u[n * n + n] = f
+             if not deq(f, D64_ONE):
+-                u[at] = dmul(u[at], f)
++                u[at] = D64_ONE  # SABOTAGE (w804-balance): the scale not recorded
+                 i[AT_AGAIN] = Int32(1)
+         else:

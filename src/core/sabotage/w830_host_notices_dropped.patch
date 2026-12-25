@@ -1,7 +1,7 @@
 diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -129,7 +129,7 @@
+@@ -128,7 +128,7 @@
 
  def _ordered_here(mut fields: FnResult, who: String):
      """On a GPU library, the call's notice that a factorization's ordering was made on the CPU (module note)."""
@@ -10,15 +10,6 @@ diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_di
          fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(),
              String("the ordering of the columns and the elimination tree"),
              String("each pivot of the ordering follows the ones taken before it; every number is made on the device")))
-@@ -137,7 +137,7 @@
-
- def _levelled_here(mut fields: FnResult, who: String):
-     """On a GPU library, the call's notice that a triangle's levels were found on the CPU (module note)."""
--    comptime if HOST_RAN_REPORTS:
-+    comptime if HOST_RAN_REPORTS and False:  # SABOTAGE (w830-host-notices-dropped)
-         fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(), String("the levels of the rows"),
-             String("a row's level follows the levels of the rows it reads; every number is made on the device")))
-
 diff --git a/model_selection/inspection_run.mojo b/model_selection/inspection_run.mojo
 --- a/model_selection/inspection_run.mojo
 +++ b/model_selection/inspection_run.mojo
