@@ -150,7 +150,7 @@
       "name": "fast_logdet",
       "doc": "The natural logarithm of the determinant of a square matrix, -inf where the determinant is not positive, as sklearn.utils.extmath.fast_logdet: linalg.slogdet's logarithm where its sign is 1. float32. Example: fast_logdet([[5, 1], [2, 8]]) is log(38) = 3.6375862.",
       "signature": ["A", "*", "device"],
-      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 12, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"n": null},
       "arrays": [
         {"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 8}, "extents_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The square matrix (M, M), or a stack (..., M, M)."}
@@ -163,7 +163,7 @@
       "name": "randomized_range_finder",
       "doc": "An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; its columns are orthonormal whatever A's rank, those that A does not determine completing the others. The random matrix comes from Mojolearn's own stream. Difference from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate.",
       "signature": ["A", "*", "size", "n_iter", "power_iteration_normalizer", "random_state", "device"],
-      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 13, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 13, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "dims": {"m": {"int": 2}, "n": {"int": 3}},
       "arrays": [
         {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,n]", "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features)."}

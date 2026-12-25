@@ -532,6 +532,11 @@ class DataConversionWarning(UserWarning):
     warning of the same name)."""
 
 
+class EfficiencyWarning(UserWarning):
+    """A computation is made on data in a form that costs more than it needs to: a precomputed sparse graph not sorted
+    by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
+
+
 class ComplexWarning(RuntimeWarning):
     """Complex values were cast to real and their imaginary part discarded (NumPy's warning of the same name, raised
     as NumPy's own class when NumPy has it)."""

@@ -148,17 +148,19 @@ def dl_split_sign(mut kit: DKit, code: Int) raises -> Int:
     return kit.hstack([positive, negative])
 
 
-def dl_sparse_encode(mut kit: DKit, x: Int, d: Int, words: EncodeWords, init: Int, mut gram: Gram) raises -> Int:
-    # `_expansion_decomp._sparse_encode`.
+def dl_sparse_encode(mut kit: DKit, x: Int, d: Int, words: EncodeWords, init: Int, mut gram: Gram,
+                     cov: Int = -1) raises -> Int:
+    # `_expansion_decomp._sparse_encode`. `cov` (-1: none): the caller's D X^T, read in place of the product by every
+    # algorithm but lasso_cd (1), which forms its own in scikit-learn too.
     var index = words.algorithm
     var n = kit.nrows(x)
     var m = kit.ncols(x)
     var kc = kit.nrows(d)
     if index == 2:
         var g = dl_gram(kit, d, gram)
-        var q = kit.mm(x, d, tb=True)
+        var q = kit.transpose(cov) if cov >= 0 else kit.mm(x, d, tb=True)
         return kit.lars_rows(g, q, m, words.count)
-    var q = kit.mm(x, d, tb=True)
+    var q = kit.transpose(cov) if cov >= 0 and index != 1 else kit.mm(x, d, tb=True)
     if index == 4:
         var code = kit.ew(DK_SOFT, q, scalar=words.reg)
         if words.positive_flag:

@@ -51,6 +51,9 @@ comptime MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT = 11
 #: lane w805: SciPy's DegenerateDataWarning itself, the base of the two: stats.bootstrap's interval that cannot be calculated
 #: (resample/fn_entry.mojo `_bootstrap`, by a bit of its result word)
 comptime MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA = 12
+#: lane w845: scikit-learn's sklearn.exceptions.EfficiencyWarning (a UserWarning subclass there; the adapter's own class of
+#: that name without scikit-learn): neighbors.sort_graph_by_row_values of a graph not sorted by row values
+comptime MEMBER_NOTICE_CATEGORY_EFFICIENCY = 13
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -92,6 +95,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("NearConstantInputWarning")
     if category == MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA:
         return String("DegenerateDataWarning")
+    if category == MEMBER_NOTICE_CATEGORY_EFFICIENCY:
+        return String("EfficiencyWarning")
     return String("")
 
 

@@ -737,7 +737,7 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
         total += _entry_width(plans[code], asked)
         dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
         sparse = sparse or member_said_sparse(plans[code], asked)
-    if u.sparse if u.tailed else sparse:
+    if (u.tailed and u.sparse) or (sparse and not u.tailed):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
     # (lane w696b: a fitted union of no column answers scikit-learn's n x 0, a size; 0 is "not sized" and was refused)
     call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH

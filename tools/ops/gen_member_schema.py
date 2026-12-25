@@ -802,6 +802,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # genfix (round 3): the method's own user documentation (Session.load_partitioned, Program.partition,
                # GraphIR.data_bytes), carried into the manifest as the method's doc for every adapter
                "doc",
+               # the model's settings may make the rows answer a CSR matrix (sparse_output, sparse_threshold,
+               # dense_output): the core presents it as a RESULT of form CSR; a statically typed adapter (Go's Array,
+               # C++, Rust and Mojo's `<method>_csr`) needs the word to offer the type. Manifest only
+               "csr_answer",
                # genfix (round 4): Python's read-only property of this name is a tuple; the C method answers ONE item by
                # its one index keyword (CausalLM.blocks -> blocks(index)); an adapter builds the tuple from it
                "python_property_item",
@@ -3526,6 +3530,11 @@ def check_wave1_method(e, m, w):
     for key in ("python_no_y", "dict_keywords"):
         if key in m and m[key] is not True:
             problem(w, "%s takes true" % key)
+    if "csr_answer" in m and (m["csr_answer"] is not True or not isinstance(m.get("output"), str)
+                              or not OUTPUT_RE.match(m["output"]) or not OUTPUT_RE.match(m["output"]).group(2)
+                              or "X" not in ins or "sparse" in m):
+        problem(w, "csr_answer takes true, on a method of X whose one rows \"output\" the model's settings may make a "
+                   "CSR matrix (a method whose sparse X alone does says \"sparse\")")
     if "python_flags" in m:
         pf = m["python_flags"]
         others = [x.get("name") for x in e.get("methods", []) if isinstance(x, dict)]
@@ -8292,7 +8301,8 @@ def manifest_method(m):
                 # lane w14-core item 6 (csmoke_b.p3nn2b_generator: Generator.dropout read its outputs by name, "no field
                 # 'values'"): the core answers (first, {name: value}) nested (member_result_pair_dict); the adapters
                 # read the nesting (python_template.py `slot_lines` flat=True), which needs the word in the manifest
-                "answer_pair"):
+                "answer_pair",
+                "csr_answer"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):

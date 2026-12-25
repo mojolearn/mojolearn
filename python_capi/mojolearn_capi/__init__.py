@@ -156,6 +156,9 @@ exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnErro
 exceptions.DegenerateDataWarning = _runtime.DegenerateDataWarning
 exceptions.NearConstantInputWarning = _runtime.NearConstantInputWarning
 exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
+# notice category 13, scikit-learn's EfficiencyWarning (sort_graph_by_row_values of an unsorted graph)
+exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
+exceptions.__all__ += ["EfficiencyWarning"]
 for _name in ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"):
     setattr(_modules["stats"], _name, getattr(_runtime, _name))
     _modules["stats"].__all__.append(_name)

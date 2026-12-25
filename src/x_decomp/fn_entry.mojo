@@ -28,7 +28,7 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
             (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
             word), 4 lu_solve's a (the pair's float32 A as an array: THE PAIR AS ARRAYS in `_lu_solve`; 0 when not
-            given), 5 the x_decomp table entry (the address of a
+            given) or sparse_encode's gram, 7 sparse_encode's cov (each 0 when not given), 5 the x_decomp table entry (the address of a
             `NativeDescriptorCall`), 6 the column's linalg table (gemm's `linalg_native_v1`, the route's second
             companion, audit w530-t13a: linalg.inv(assume_a='pos') factors and solves on the Cholesky estimator's
             body there, LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, as linalg.cho_factor and cho_solve do; linalg.cond
@@ -139,7 +139,7 @@ comptime DECOMP_FN_OP_FAST_LOGDET = 12
 comptime DECOMP_FN_OP_RANGE_FINDER = 13
 comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond; 11 lu; 12 fast_logdet; 13 randomized_range_finder"
 comptime DECOMP_FN_OPERATION_COUNT = 14
-comptime DECOMP_FN_ADDRESSES = 7
+comptime DECOMP_FN_ADDRESSES = 8
 #: lane w641 (T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 24 -> 51, the three shape blocks of SciPy 1.18's
 #: stacks (`_I_M0`, `_I_M1`, `_I_M2` below) after the 24 words every operation had
 comptime DECOMP_FN_INTS = 51
@@ -171,6 +171,7 @@ comptime _A_OUT0 = 3
 comptime _A_PAIR_A = 4  # lu_solve's a: the pair's float32 A given as an array (THE PAIR AS ARRAYS, `_lu_solve`)
 comptime _A_TABLE = 5
 comptime _A_LIN = 6  # the column's linalg table (audit w530-t13a: linalg.inv 'pos', linalg.cond)
+comptime _A_COV = 7  # sparse_encode's cov (its gram is at 4)
 comptime _I_WORD = 0
 comptime _I_KIT = 1
 comptime _I_R0 = 2
@@ -1155,8 +1156,10 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 raise Error("OverflowError: cannot convert float infinity to integer")
             positive_word = Int(positive)
         var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
-        var gram = Gram(-1)
-        var code = dl_sparse_encode(kit, x, d, words, init, gram)
+        # gram (kc x kc) and cov (kc x n) as the caller already has them; the schema checked their shapes
+        var gram = Gram(kit.borrow(a[_A_PAIR_A], q[_I_R1], q[_I_R1]) if a[_A_PAIR_A] != 0 else -1)
+        var cov = kit.borrow(a[_A_COV], q[_I_R1], q[_I_R0]) if a[_A_COV] != 0 else -1
+        var code = dl_sparse_encode(kit, x, d, words, init, gram, cov)
         if kit.size(code):
             kit.copy_out(code, a[_A_OUT0])
     finally:

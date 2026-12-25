@@ -4837,9 +4837,13 @@ protected:
             // (lane behind-c-a, E2: the fit's own op with its fit output in the query field; the core makes the
             // fit-output ask, y's columns and a table y's word included)
             const detail::Extent size = output_extent(MOJOLEARN_OP_FIT, m.fit_output, X, y, 0);
-            result = Matrix<T>(size.rows, size.cols);
-            const Output dst(result);
-            fit_raw(m, X, y, w, keywords, 0, &dst, extra);
+            if (size.result) {
+                result = result_rows<T>(m, X, y, w, keywords, extra);  // (a width only the fit decides)
+            } else {
+                result = Matrix<T>(size.rows, size.cols);
+                const Output dst(result);
+                fit_raw(m, X, y, w, keywords, 0, &dst, extra);
+            }
         }
         report_warnings();
         return result;
@@ -4856,11 +4860,54 @@ protected:
         // (audit predict-cache: a kept form's refused call retried once with the extent asked again, with_extent)
         const bool keyworded = !keywords.empty() || !detail::none_given(extra);
         return with_extent(m.op, detail::query_flags(m), X, y, keyworded ? 1 : 0, [&](const detail::Extent &size) {
+            if (size.result) return result_rows<T>(m, X, y, Input(), keywords, extra);
             Matrix<T> result(size.rows, size.cols);
             invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
                    extra, size.check);
             return result;
         });
+    }
+
+    /// A rows answer the core keeps in the call's RESULT (MOJOLEARN_CALL_FORM_RESULT: a width only the fit or the call
+    /// decides): ONE mojolearn_member_call_named with no dst, its one field read once into a Matrix of T, converted by the
+    /// core. A CSR answer (sparse_output=True) has four fields and is no Matrix: refused in words that name the method
+    /// that returns it. Under the caller's lock.
+    template <class T>
+    Matrix<T> result_rows(const detail::Method &m, const Input &X, const Input &y, const Input &w,
+                          const Keywords &keywords, std::initializer_list<detail::Named> extra) {
+        const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::ArrayBlock block(keywords);
+        const bool fit = m.op == MOJOLEARN_OP_FIT;
+        const std::int64_t flags = fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m);
+        detail::ResultGuard kept;
+        call_named(m.op, flags, X, y, w, kw, block, detail::DstBlock{}, nullptr, &kept.handle);  // (the one C call)
+        if (fit) read_notices();
+        const detail::ResultRead read = detail::read_whole(kept.handle);
+        refuse_csr(read);
+        if (read.count() < 1 || read.names.empty()) {
+            throw Error("RuntimeError: mojolearn: this " + std::string(estimator_) + " call answered no array");
+        }
+        const char *name = read.names[0].c_str();
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        detail::check(mojolearn_result_get(kept.handle, name, nullptr, 0, -1, &rows, &cols, &dtype), "result_get");
+        Matrix<T> out(rows, cols == MOJOLEARN_COLS_ZERO_WIDTH ? 0 : cols == 0 ? 1 : cols);
+        if (out.size() > 0) {
+            detail::check(mojolearn_result_get(kept.handle, name, out.data(),
+                                               out.size() * static_cast<std::int64_t>(sizeof(T)),
+                                               detail::dtype_word<T>(), &rows, &cols, &dtype),
+                          "result_get");
+        }
+        std::vector<Warning> notices;
+        detail::read_result_notices(kept.handle, notices);
+        detail::report(notices);
+        return out;
+    }
+
+    /// A RESULT that holds one CSR matrix, asked as a dense one.
+    void refuse_csr(const detail::ResultRead &read) const {
+        if (read.form[0] != MOJOLEARN_RESULT_FORM_CSR) return;
+        throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
+                    " answers a sparse matrix here: call the method's _csr form (transform_csr, fit_transform_csr)");
     }
 
     /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
@@ -4900,6 +4947,10 @@ protected:
             const detail::Extent size = output_extent(m.op, flags, X, Input(), keyworded ? 1 : 0, t == 0 && keepable);
 
             if (t == 0) {
+                if (size.result) {
+                    parts.push_back(result_rows<T>(m, X, Input(), Input(), keywords, extra));
+                    return parts;
+                }
                 parts.emplace_back(size.rows, size.cols);
                 try {
                     invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(),
@@ -4994,6 +5045,10 @@ protected:
             // MOJOLEARN_CALL_FORM_RESULT by the core (E2): one named call with no dst, its first array field as the core
             // shaped and typed it (pairs=true: float32 pairs). Without keywords the dst below, written with no copy
             Outputs out = named_result(m, X, y, Input(), keywords, extra);
+            if (out.find("indptr") != nullptr) {
+                throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
+                            " answers a sparse matrix here: call the method's _csr form (transform_csr, fit_transform_csr)");
+            }
             for (std::size_t k = 0; k < out.size(); ++k) {  // driver-loop: over the RESULT's public fields (one)
                 if (out[k].present && out[k].kind == MOJOLEARN_OUTPUT_KIND_ARRAY) return out.take(k);
             }
@@ -5045,10 +5100,26 @@ protected:
     /// The same with a fit's y (audit w481a: fit_transform of a sparse X for a method that takes y,
     /// HighlyVariableGenes' batch labels; the core routes it as given). The one call_result.
     SparseResult call_sparse(const detail::Method &m, const SparseMatrix &X, const Input &y, const Keywords &keywords) {
-        Outputs out = call_result(m, Input(X), y, keywords);
+        return sparse_from(call_result(m, Input(X), y, keywords), X.rows(), X.cols());
+    }
+
+    /// A method whose answer is a CSR matrix by the model's settings (sparse_output=True, a ColumnTransformer's
+    /// sparse_threshold, a SparseRandomProjection of a SparseMatrix), of any X: its RESULT read as call_sparse's. A
+    /// dense answer is refused in words that name the method that returns it.
+    SparseResult call_csr(const detail::Method &m, const Input &X, const Input &y, const Keywords &keywords) {
+        SparseResult r = sparse_from(call_result(m, X, y, keywords), X.rows(), X.cols());
+        if (r.same_structure) {
+            throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
+                        " answers a dense matrix here: call the method without _csr");
+        }
+        return r;
+    }
+
+    /// The CSR parts of a call's RESULT; rows x cols: X's own shape, for an answer that keeps X's structure.
+    SparseResult sparse_from(Outputs out, std::int64_t rows, std::int64_t cols) {
         SparseResult r;
-        r.rows = X.rows();
-        r.cols = X.cols();
+        r.rows = rows;
+        r.cols = cols;
         r.same_structure = true;
         // driver-loop: over the RESULT's fields (four at most)
         for (std::size_t k = 0; k < out.size(); ++k) {
@@ -5622,9 +5693,10 @@ private:
             // Matrix of rows x 0, the call made by `invoke` without a dst
             return detail::Extent{form[0], 0, form[2]};
         }
-        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && n_keywords > 0 && form[2] != MOJOLEARN_DTYPE_TEXT) {
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[2] != MOJOLEARN_DTYPE_TEXT) {
             // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true) asked
-            // WITH keywords, formed so by the core: call_rows_any reads the call's RESULT
+            // WITH keywords, one whose width only the fit decides, or a CSR matrix, formed so by the core: call_rows,
+            // call_rows_any and fit_output read the call's RESULT
             return detail::Extent{form[0], form[1], form[2], true};
         }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {

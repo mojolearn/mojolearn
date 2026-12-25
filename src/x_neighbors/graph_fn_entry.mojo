@@ -94,6 +94,8 @@ from core.fn_entry_kit import fn_numbers
 from core.hostptr import read_i8, read_i32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
+from core.host_bytes_equal import host_bytes_equal  # sort_graph_by_row_values: whether the sort moved a value
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_EFFICIENCY
 from core.result_words import result_bytes, result_words
 from core.sparse_typed import SparseTriples64, dense_triples64, sparse_triples64
 from x_neighbors.csgraph_more import (
@@ -2406,10 +2408,13 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
 #    sort_results reads (`row_values_sort_run`, on this column's x_neighbors entry: device kernels on a GPU column).
 #    scikit-learn's contract (audit w530-t16a; sklearn/neighbors/_base.py:188-264): the graph is a SPARSE matrix (its
 #    validate_params refuses a dense array, in its InvalidParameterError words, a ValueError); a CSC or COO graph is
-#    converted to CSR only with copy=True (else its ValueError, word for word). warn_when_not_sorted is read for
-#    scikit-learn's signature: no EfficiencyWarning is raised (the RESULT's notices have no such category). A CSR graph
+#    converted to CSR only with copy=True (else its ValueError, word for word). warn_when_not_sorted: its
+#    EfficiencyWarning as a notice of the RESULT, for a CSC or COO graph and for a CSR one the sort changes. A CSR graph
 #    with copy=False is sorted in place by scikit-learn; the C interface never writes into a caller's arrays, so the
 #    answer is a new matrix either way (said in the docstring).
+comptime _NOT_SORTED_TEXT: StaticString = "Precomputed sparse input was not sorted by row values. Use the function sklearn.neighbors.sort_graph_by_row_values to sort the input by row values, with warn_when_not_sorted=False to remove this warning."
+
+
 def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     comptime who = "sort_graph_by_row_values"
     var rows = q[1]
@@ -2437,6 +2442,13 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
                             Int(sorted_vals.unsafe_ptr()))
     _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()),
               Int(sorted_vals.unsafe_ptr()), nnz)
+    # scikit-learn's EfficiencyWarning: a graph that is no CSR, or whose values the sort moved (a sorted graph's values
+    # are the same words after it: one parallel compare, only for a caller who asks the warning)
+    if q[4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and not host_bytes_equal(
+            values, Int(sorted_vals.unsafe_ptr()), nnz * 4))):
+        var texts: List[String] = [String(_NOT_SORTED_TEXT)]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_EFFICIENCY]
+        result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
     _ = len(offsets)  # read through raw addresses above
     _ = len(sorted_cols)
     _ = len(sorted_vals)
