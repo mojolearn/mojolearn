@@ -11,7 +11,8 @@
 # paper's claim: a model trained and saved on an NVIDIA GPU is carried to an Apple Mac, loaded there, and its inference
 # results are bitwise identical). ResNet-18, a logistic regression and a causal transformer are trained for a few fixed
 # steps and saved on the source machine; the target machine checks each carried file's sha256, loads it, runs the same
-# inference, and also trains each model from scratch; the compare requires three equal digests per output. Every stage
+# inference, and also trains each model from scratch; the compare requires three equal digests per output. The pretrained
+# ResNet-18 of the 2026-10-20 run is a further row, imported in place of trained. Every stage
 # runs on ONE machine and the machines exchange only files. This script prepares the package a stage runs; the stages,
 # the rules and the record are tools/ops/model_portability_once.py. The devices are parameters (cpu, nvidia, amd,
 # apple): the required pair for the claim is nvidia -> apple. Procedure: docs/verification/MODEL_PORTABILITY_ONCE.md.
@@ -41,8 +42,11 @@
 #       --url U         the same, downloaded from the GitHub release that holds the commit's packages
 #       --python P      a Python that has the package installed (never recorded as the claim)
 #       MOJOLEARN_LIB_DIR set, none of these: this checkout's adapter over that library (never recorded as the claim)
+#   --imported ONNX, for save, load and rehearse: the pretrained ResNet-18's ONNX file (its sha256 is pinned). Default
+#       ~/.cache/mojolearn-evidence/custom_models/resnet18.onnx, where tools/dataset_store.sh puts it here and on a box
 #   A BOX JOB takes no arguments: MP_STAGE (save, load or tamper), MP_DEVICE, MP_COMMIT, MP_URL and, for load and
-#   tamper, MP_FROM (the carried save directory on the box); its results go to $MOJOLEARN_RESULTS_DIR
+#   tamper, MP_FROM (the carried save directory on the box); MP_IMPORTED (the ONNX file on the box, when it is not at
+#   the default place); its results go to $MOJOLEARN_RESULTS_DIR
 #
 # PARALLEL PLAN: a stage runs its models as processes side by side over the cores and memory this process may use
 # (model_portability_once.py's PARALLEL PLAN); the stages follow one another because each reads the one before.
@@ -71,6 +75,7 @@ if [ $# = 0 ] && [ -n "${MP_STAGE:-}" ]; then
     esac
     set -- "$@" --device "${MP_DEVICE:?MP_DEVICE (cpu, nvidia, amd or apple)}" --commit "${MP_COMMIT:?MP_COMMIT}" \
         --url "${MP_URL:?MP_URL (the GitHub release of the packages of the commit)}" --out "$MOJOLEARN_RESULTS_DIR"
+    [ -z "${MP_IMPORTED:-}" ] || set -- "$@" --imported "$MP_IMPORTED"
     say "job start on $(hostname): $MP_STAGE"
 fi
 cmd=${1:-plan}; shift || true
@@ -93,6 +98,7 @@ while [ $# -gt 0 ]; do
         --verdict) verdict=$(abs "${2:?--verdict FILE}"); shift 2 ;;
         --workers) extra+=(--workers "${2:?--workers N}"); shift 2 ;;
         --timeout) extra+=(--timeout "${2:?--timeout S}"); shift 2 ;;
+        --imported) extra+=(--imported "$(abs "${2:?--imported ONNX}")"); shift 2 ;;
         --tamper) tamper=1; shift ;;
         *) die "unknown option $1" ;;
     esac
@@ -112,7 +118,7 @@ here() {  # <commit>: this tree holds it, every tracked file
         || die "this checkout has changed tracked files: it is not exactly $1"
 }
 package() {  # <commit>: sets PY, the stage's Python, and PKG, what the stage's document says of the package
-    local c12=${1:0:12} base="${MP_PYTHON:-python3}" tag work given=0
+    local c12=${1:0:12} base="${MP_PYTHON:-python3}" tag work given=0 _sum name got
     [ -z "$dist" ] || given=$(( given + 1 )); [ -z "$url" ] || given=$(( given + 1 )); [ -z "$python" ] || given=$(( given + 1 ))
     [ $given -le 1 ] || die "give one of --dist, --url and --python"
     if [ $given = 0 ]; then
@@ -147,6 +153,11 @@ package() {  # <commit>: sets PY, the stage's Python, and PKG, what the stage's 
     grep "$tag" "$dist/SHA256SUMS" > "$work/wheels.txt" || die "$dist/SHA256SUMS names no $tag wheel"
     ( cd "$dist" && sha256sum -c "$work/wheels.txt" ) > "$work/wheels.log" 2>&1 \
         || die "the wheels of $dist are not those of its SHA256SUMS ($work/wheels.log)"
+    # a wheel that names its commit (its local version, or the commit it recorded) must be this commit's
+    while read -r _sum name; do
+        got=$(wheel_commit "$dist/${name#\*}")
+        [ -z "$got" ] || [ "${1:0:${#got}}" = "$got" ] || die "${name#\*} is of commit $got, not $c12"
+    done < "$work/wheels.txt"
     # the environment of these very wheels, made once for the stages of one machine
     PY="$work/venv/bin/python"; PKG=(--package wheels --package-files "$work/wheels.txt")
     if ! cmp -s "$work/wheels.txt" "$work/venv/wheels.txt"; then
