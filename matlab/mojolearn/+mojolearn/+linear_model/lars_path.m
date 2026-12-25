@@ -10,7 +10,7 @@ function varargout = lars_path(varargin)
 %     alpha_min: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it (float, default 0.0).
 %     method: 'lar' (Least Angle Regression) or 'lasso' (str, default "lar").
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
-%     eps: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars') (float, default 2.220446049250313e-16).
+%     eps: The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (float, default 2.220446049250313e-16).
 %     copy_Gram: Accepted for scikit-learn compatibility; nothing given is modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     return_path: Return the whole path; False: only its last point (bool, default true).

@@ -22,7 +22,7 @@ classdef CountVectorizer < mojolearn.Model
 %     max_features: Keep the max_features terms of largest frequency over the corpus (equal frequencies: the earlier term in sorted order). Ignored with a vocabulary (int|None, default null).
 %     vocabulary: The terms to count: a mapping term -> column index, or a list of terms (columns in order). None learns the vocabulary from the documents (dict|list|None, default null).
 %     binary: Every nonzero count becomes 1 (bool, default false).
-%     dtype: The type of the matrix scikit-learn returns. The C library answers the stored values as float64 (every count exactly); the value is kept as the parameter (str, default "int64").
+%     dtype: The type of the matrix's values: 'int64', 'int32', 'float64' or 'float32' (str, default "int64").
 %     device: Where the work runs: None on this library's device. Text analysis runs on the host's cores; every device gives the same counts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): vocabulary_, fixed_vocabulary_

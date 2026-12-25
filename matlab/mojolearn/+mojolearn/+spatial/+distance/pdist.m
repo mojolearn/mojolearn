@@ -7,7 +7,7 @@ function varargout = pdist(varargin)
 %     V: an array (F32), optional. seuclidean's variance of each feature; None: the variance of each column of X (ddof 1).
 %     VI: an array (F32), optional. mahalanobis' inverse covariance matrix; None: the inverse of the covariance (ddof 1) of the rows of X.
 %     metric: The distance metric, by SciPy's name or alias (case-insensitive) (str, default "euclidean").
-%     p: minkowski's p (> 0; None: 2; inf: the chebyshev distance) (float|None, default null).
+%     p: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: Y
 %     Y: The condensed distance vector, m (m - 1) / 2 float32 words (the pairs i < j in row order); out itself when out was given.

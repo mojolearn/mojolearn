@@ -21448,13 +21448,15 @@ pub mod decomposition {
 
     static F_RANDOMIZED_SVD: FunctionCell = FunctionCell::new(c"decomposition.randomized_svd");
 
-    /// Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+    /// Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
     ///
     /// Its outputs: `code` (array). Optional arguments through [`SparseEncode`].
     ///
     /// - `init`: Starting code for 'lasso_cd', (n_samples, n_components).
     /// - `X`: The rows to code, (n_samples, n_features).
     /// - `dictionary`: The atoms, one per row, (n_components, n_features).
+    /// - `gram`: The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as given by every algorithm but 'threshold', which needs none. None computes it.
+    /// - `cov`: The atoms' products with the rows, dictionary @ X.T, when they are already known: used as given by every algorithm but 'lasso_cd', which computes them from X, as scikit-learn's does. None computes them.
     /// - `code`: The code, (n_samples, n_components).
     ///
     pub fn sparse_encode<'a>(x: impl Into<ArrayRef<'a>>, dictionary: impl Into<ArrayRef<'a>>) -> SparseEncode<'a> {
@@ -21471,17 +21473,17 @@ pub mod decomposition {
     }
 
     impl<'a> SparseEncode<'a> {
-        /// scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary) (default `None`).
-        pub fn gram(mut self, gram: impl Into<Value>) -> Self {
+        /// the array `gram` (F32).
+        pub fn gram(mut self, gram: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"gram", gram.into());
+            call.array(c"gram", gram.into());
             self
         }
 
-        /// scikit-learn's keyword, accepted and ignored (default `None`).
-        pub fn cov(mut self, cov: impl Into<Value>) -> Self {
+        /// the array `cov` (F32).
+        pub fn cov(mut self, cov: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"cov", cov.into());
+            call.array(c"cov", cov.into());
             self
         }
 
@@ -21506,7 +21508,7 @@ pub mod decomposition {
             self
         }
 
-        /// scikit-learn's keyword, accepted and ignored (default `True`).
+        /// Accepted for scikit-learn's signature: cov is never written, whatever this says (default `True`).
         pub fn copy_cov(mut self, copy_cov: bool) -> Self {
             let call = &mut self.call;
             call.value(c"copy_cov", Value::Bool(copy_cov));
@@ -47995,7 +47997,7 @@ pub mod linear_model {
             self
         }
 
-        /// Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars') (default `2.220446049250313e-16`).
+        /// The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (default `2.220446049250313e-16`).
         pub fn eps(mut self, eps: f64) -> Self {
             let call = &mut self.call;
             call.value(c"eps", Value::Float(eps));
@@ -48112,7 +48114,7 @@ pub mod linear_model {
             self
         }
 
-        /// Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (default `2.220446049250313e-16`).
+        /// As lars_path: the least diagonal entry of the Cholesky factor a feature is added with (default `2.220446049250313e-16`).
         pub fn eps(mut self, eps: f64) -> Self {
             let call = &mut self.call;
             call.value(c"eps", Value::Float(eps));
@@ -49788,14 +49790,14 @@ pub mod manifold {
             self
         }
 
-        /// Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's (default `1e-06`).
+        /// Convergence tolerance of the iterative solvers, as LocallyLinearEmbedding's: at least 1e-7 for 'arpack' and 1e-5 for the subspace iteration of 'auto' (default `1e-06`).
         pub fn tol(mut self, tol: f64) -> Self {
             let call = &mut self.call;
             call.value(c"tol", Value::Float(tol));
             self
         }
 
-        /// Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed (default `100`).
+        /// The most iterations of the 'auto' solver's subspace iteration, or rounds of the 'arpack' iteration, as LocallyLinearEmbedding's (default `100`).
         pub fn max_iter(mut self, max_iter: i64) -> Self {
             let call = &mut self.call;
             call.value(c"max_iter", Value::Int(max_iter));
@@ -54229,7 +54231,7 @@ pub mod metrics {
 
     static F_RANKING_REPORT: FunctionCell = FunctionCell::new(c"metrics.ranking_report");
 
-    /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+    /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
     ///
     /// Its outputs: `loss` (scalar). Optional arguments through [`LogLoss`].
     ///
@@ -56881,7 +56883,7 @@ pub mod metrics {
             self
         }
 
-        /// The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64 (default `'int64'`).
+        /// The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named (default `'int64'`).
         pub fn dtype(mut self, dtype: &str) -> Self {
             let call = &mut self.call;
             call.value(c"dtype", Value::Text(dtype.to_owned()));
@@ -57443,7 +57445,7 @@ pub mod metrics {
             self
         }
 
-        /// minkowski's p (> 0; None: 2) (default `None`).
+        /// minkowski's p (> 0; None: 2). Refused with any other metric (default `None`).
         pub fn p(mut self, p: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"p", match p { Some(v) => Value::Float(v), None => Value::None });
@@ -57863,7 +57865,7 @@ pub mod metrics {
             self
         }
 
-        /// minkowski's p (> 0; None: 2) (default `None`).
+        /// minkowski's p (> 0; None: 2). Refused with any other metric (default `None`).
         pub fn p(mut self, p: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"p", match p { Some(v) => Value::Float(v), None => Value::None });
@@ -59213,7 +59215,7 @@ pub mod model_selection {
             self
         }
 
-        /// Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        /// Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
@@ -66022,7 +66024,7 @@ pub mod neighbors {
 
     static F_RADIUS_NEIGHBORS_GRAPH: FunctionCell = FunctionCell::new(c"neighbors.radius_neighbors_graph");
 
-    /// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+    /// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
     ///
     /// Its outputs: `sorted_graph` (data). Optional arguments through [`SortGraphByRowValues`].
     ///
@@ -66049,7 +66051,7 @@ pub mod neighbors {
             self
         }
 
-        /// Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph (default `True`).
+        /// Whether to raise an EfficiencyWarning when the graph was not already a CSR matrix sorted by row values (default `True`).
         pub fn warn_when_not_sorted(mut self, warn_when_not_sorted: bool) -> Self {
             let call = &mut self.call;
             call.value(c"warn_when_not_sorted", Value::Bool(warn_when_not_sorted));
@@ -99417,7 +99419,7 @@ pub mod spatial {
                 self
             }
 
-            /// minkowski's p (> 0; None: 2; inf: the chebyshev distance) (default `None`).
+            /// minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric (default `None`).
             pub fn p(mut self, p: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"p", match p { Some(v) => Value::Float(v), None => Value::None });
@@ -99504,7 +99506,7 @@ pub mod spatial {
                 self
             }
 
-            /// minkowski's p (> 0; None: 2; inf: the chebyshev distance) (default `None`).
+            /// minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric (default `None`).
             pub fn p(mut self, p: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"p", match p { Some(v) => Value::Float(v), None => Value::None });

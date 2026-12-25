@@ -10,7 +10,7 @@ function varargout = pairwise_distances(varargin)
 %     metric: The metric to use, by scikit-learn's name (str, default "euclidean").
 %     n_jobs: Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device (int|None, default null).
 %     ensure_all_finite: True refuses NaN and infinity in X and Y, 'allow-nan' only infinity, False neither ('nan_euclidean' always allows NaN) (bool|str, default true).
-%     p: minkowski's p (> 0; None: 2) (float|None, default null).
+%     p: minkowski's p (> 0; None: 2). Refused with any other metric (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: D
 %     D: The (n_samples_X, n_samples_Y) distance matrix, float32 ((n_samples_X, n_samples_X) when Y is None).

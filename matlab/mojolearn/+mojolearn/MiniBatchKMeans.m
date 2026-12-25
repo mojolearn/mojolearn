@@ -11,7 +11,7 @@ classdef MiniBatchKMeans < mojolearn.Model
 %     max_iter: Maximum number of passes over the data (int, default 100).
 %     batch_size: Rows per mini-batch (int, default 1024).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
-%     compute_labels: Accepted for scikit-learn compatibility; `labels_` is always computed (bool, default true).
+%     compute_labels: Assign every row to its nearest center after the last step: `labels_` and the exact `inertia_`. With False there is no `labels_` (and `fit_predict` is refused), and `inertia_` is the steps' exponentially weighted average of the batch inertia times the number of rows; a fit of one step takes the exact one (bool, default true).
 %     random_state: Non-negative seed for the batch draws and initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     tol: Early-stop tolerance on center movement (float, default 0.0).
 %     max_no_improvement: Stop after this many steps without improvement of the smoothed batch inertia; None disables it (int|None, default 10).

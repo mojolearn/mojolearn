@@ -10,7 +10,7 @@ classdef RandomTreesEmbedding < mojolearn.Model
 %     max_depth: Maximum depth of each tree (int|None, default 5).
 %     min_samples_split: Minimum number of rows a node needs before it can be split (int, default 2).
 %     min_samples_leaf: Minimum number of rows in each leaf (int, default 1).
-%     min_weight_fraction_leaf: Stored for scikit-learn compatibility; not used by the fit (float, default 0.0).
+%     min_weight_fraction_leaf: The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5 (float, default 0.0).
 %     max_leaf_nodes: Grow each tree best-first to at most this many leaves (int|None, default null).
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     sparse_output: Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array (bool, default false).

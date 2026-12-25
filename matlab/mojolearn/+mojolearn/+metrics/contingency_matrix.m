@@ -6,7 +6,7 @@ function varargout = contingency_matrix(varargin)
 %     labels_pred: an array (labels). The predicted cluster of each sample.
 %     eps: Added to every cell (the matrix is then float64) (float|None, default null).
 %     sparse: True is refused (no sparse matrix type) (bool, default false).
-%     dtype: The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64 (str, default "int64").
+%     dtype: The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named (str, default "int64").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: matrix

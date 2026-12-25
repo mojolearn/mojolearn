@@ -13,9 +13,9 @@ lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
 \item{precompute}{Accepted for scikit-learn compatibility; ignored (default "auto").}
 \item{n_nonzero_coefs}{The target number of non-zero coefficients (default 500).}
-\item{eps}{Accepted for scikit-learn compatibility; ignored (default 2.220446049250313e-16).}
+\item{eps}{The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (default 2.220446049250313e-16).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
-\item{fit_path}{Accepted for scikit-learn compatibility; ignored (default TRUE).}
+\item{fit_path}{Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there is no `coef_path_`, and `alphas_` holds the final alpha alone; the fitted model is the same (default TRUE).}
 \item{jitter}{Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed (default NULL).}
 \item{random_state}{The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run (default NULL).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

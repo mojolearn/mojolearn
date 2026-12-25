@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 340798676525931336LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 983339843745418132LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2299,11 +2299,13 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_SPARSE_ENCODE "decomposition.sparse_encode"
-/* decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+/* decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
  *   devices cpu, gpu, modes identical, fast
  *   array  init                 data       F32 [ni,ki] (optional)
  *   array  X                    x          F32 [n,f]
  *   array  dictionary           data       F32 [kc,g]
+ *   array  gram                 data       F32 [kc,kc] (optional)
+ *   array  cov                  data       F32 [kc,n] (optional)
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   value  algorithm            enum                   fit_data  default "lasso_lars"
@@ -2311,8 +2313,6 @@
  *   value  alpha                number                 fit_data  default null
  *   value  max_iter             number                 fit_data  default 1000
  *   value  positive             number                 fit_data  default false
- *   value  gram                 ignored                construct default null
- *   value  cov                  ignored                construct default null
  *   value  copy_cov             ignored                construct default true
  *   value  n_jobs               ignored                construct default null
  *   value  check_input          ignored                construct default true
@@ -7197,7 +7197,7 @@
  *   value  alpha_min            number                 fit_data  default 0.0
  *   value  method               enum                   fit_data  default "lar"
  *   value  copy_X               ignored                construct default true
- *   value  eps                  ignored                construct default 2.220446049250313e-16
+ *   value  eps                  number                 construct default 2.220446049250313e-16
  *   value  copy_Gram            ignored                construct default true
  *   value  verbose              ignored                construct default 0
  *   value  return_path          truthy                 fit_data  default true
@@ -7220,7 +7220,7 @@
  *   value  alpha_min            number                 fit_data  default 0.0
  *   value  method               enum                   fit_data  default "lar"
  *   value  copy_X               ignored                construct default true
- *   value  eps                  ignored                construct default 2.220446049250313e-16
+ *   value  eps                  number                 construct default 2.220446049250313e-16
  *   value  copy_Gram            ignored                construct default true
  *   value  verbose              ignored                construct default 0
  *   value  return_path          truthy                 fit_data  default true
@@ -8518,7 +8518,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_LOG_LOSS "metrics.log_loss"
-/* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+/* metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               labels     labels [n] or [n,ct]
  *   array  y_proba              probabilities F32 [np] or [np,c]
@@ -10645,7 +10645,7 @@
  */
 
 #define MOJOLEARN_FN_NEIGHBORS_SORT_GRAPH_BY_ROW_VALUES "neighbors.sort_graph_by_row_values"
-/* neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+/* neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
  *   devices cpu, gpu, modes identical, fast
  *   array  graph                adjacency  F32 [n,m]
  *   value  copy                 truthy                 construct default false

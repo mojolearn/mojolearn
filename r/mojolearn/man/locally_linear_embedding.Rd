@@ -14,8 +14,8 @@ locally_linear_embedding(..., n_neighbors = 5, n_components = 2, reg = 0.001,
 \item{n_components}{Embedding dimension (default 2).}
 \item{reg}{Regularization of the local weights (default 0.001).}
 \item{eigen_solver}{'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge (default "auto").}
-\item{tol}{Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue (default 1e-06).}
-\item{max_iter}{Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough (default 100).}
+\item{tol}{Convergence tolerance of the iterative solvers. 'arpack' stops when its largest residual is at most `tol` times the largest inverse eigenvalue (at least 1e-7, float32's reach); the subspace iteration of 'auto' stops when the subspace changes by at most `tol` (at least 1e-5). The dense solver does not read it (default 1e-06).}
+\item{max_iter}{The most iterations of the 'auto' solver's subspace iteration, or the most rounds of the 'arpack' iteration (the first builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600); either raises when they are not enough. The dense solver does not read it (default 100).}
 \item{method}{'standard', 'ltsa', 'hessian' or 'modified' (default "standard").}
 \item{hessian_tol}{Tolerance of the Hessian eigenmapping (default 0.0001).}
 \item{modified_tol}{Tolerance of the modified method (default 1e-12).}

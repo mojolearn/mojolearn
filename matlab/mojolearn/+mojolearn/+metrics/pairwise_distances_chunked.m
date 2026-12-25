@@ -11,7 +11,7 @@ function varargout = pairwise_distances_chunked(varargin)
 %     metric: The metric to use, by scikit-learn's name (str, default "euclidean").
 %     n_jobs: Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device (int|None, default null).
 %     working_memory: The sought maximum memory, in MiB (None: 1024, scikit-learn's default): the size of a block, and the bound on all of them together (a larger matrix is refused) (float|None, default null).
-%     p: minkowski's p (> 0; None: 2) (float|None, default null).
+%     p: minkowski's p (> 0; None: 2). Refused with any other metric (float|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: D_chunk
 %     D_chunk: The blocks, in row order: each a contiguous block of rows of the distance matrix, float32.

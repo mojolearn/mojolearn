@@ -1,5 +1,5 @@
 function varargout = log_loss(varargin)
-%LOG_LOSS  Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+%LOG_LOSS  Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
 %   [loss] = mojolearn.metrics.log_loss(y_true, y_proba, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.

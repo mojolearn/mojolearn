@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(340798676525931336LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(983339843745418132LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -9348,12 +9348,10 @@ namespace decomposition {
 
 /// The parameters of sparse_encode (Python's names); a field left unset is not sent: the core's default applies.
 struct sparse_encode_params {
-    std::optional<Value> gram;  ///< array or None, default None: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
-    std::optional<Value> cov;  ///< array or None, default None: scikit-learn's keyword, accepted and ignored.
     std::optional<Value> algorithm;  ///< str, default 'lasso_lars': Coding method.
     std::optional<Value> n_nonzero_coefs;  ///< int or None, default None: Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
     std::optional<Value> alpha;  ///< float or None, default None: Lasso penalty, or the threshold for 'threshold'; None is 1.0.
-    std::optional<Value> copy_cov;  ///< bool, default True: scikit-learn's keyword, accepted and ignored.
+    std::optional<Value> copy_cov;  ///< bool, default True: Accepted for scikit-learn's signature: cov is never written, whatever this says.
     std::optional<Value> max_iter;  ///< int, default 1000: Maximum iterations of the Lasso methods.
     std::optional<Value> n_jobs;  ///< int or None, default None: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
     std::optional<Value> check_input;  ///< bool, default True: scikit-learn's keyword, accepted and ignored (the input is always checked).
@@ -9361,24 +9359,26 @@ struct sparse_encode_params {
     std::optional<Value> positive;  ///< bool or int, default False: Force the code to be non-negative (Lasso methods and 'threshold').
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<sparse_encode_params>(*this, false, {{"gram", &sparse_encode_params::gram}, {"cov", &sparse_encode_params::cov}, {"algorithm", &sparse_encode_params::algorithm}, {"n_nonzero_coefs", &sparse_encode_params::n_nonzero_coefs}, {"alpha", &sparse_encode_params::alpha}, {"copy_cov", &sparse_encode_params::copy_cov}, {"max_iter", &sparse_encode_params::max_iter}, {"n_jobs", &sparse_encode_params::n_jobs}, {"check_input", &sparse_encode_params::check_input}, {"verbose", &sparse_encode_params::verbose}, {"positive", &sparse_encode_params::positive}, {"numeric_mode", &sparse_encode_params::numeric_mode}, {"device", &sparse_encode_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<sparse_encode_params>(*this, false, {{"algorithm", &sparse_encode_params::algorithm}, {"n_nonzero_coefs", &sparse_encode_params::n_nonzero_coefs}, {"alpha", &sparse_encode_params::alpha}, {"copy_cov", &sparse_encode_params::copy_cov}, {"max_iter", &sparse_encode_params::max_iter}, {"n_jobs", &sparse_encode_params::n_jobs}, {"check_input", &sparse_encode_params::check_input}, {"verbose", &sparse_encode_params::verbose}, {"positive", &sparse_encode_params::positive}, {"numeric_mode", &sparse_encode_params::numeric_mode}, {"device", &sparse_encode_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+/// Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
 /// Python: sparse_encode(X, dictionary, *, gram=None, cov=None, algorithm='lasso_lars', n_nonzero_coefs=None, alpha=None, copy_cov=True, init=None, max_iter=1000, n_jobs=None, check_input=True, verbose=0, positive=False, numeric_mode=None, device=None). Returns the array code (F32 [n,kc]).
 /// Arrays:
 /// - init: Starting code for 'lasso_cd', (n_samples, n_components).
 /// - X: The rows to code, (n_samples, n_features).
 /// - dictionary: The atoms, one per row, (n_components, n_features).
+/// - gram: The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as given by every algorithm but 'threshold', which needs none. None computes it.
+/// - cov: The atoms' products with the rows, dictionary @ X.T, when they are already known: used as given by every algorithm but 'lasso_cd', which computes them from X, as scikit-learn's does. None computes them.
 /// Outputs:
 /// - code: The code, (n_samples, n_components).
-inline AnyArray sparse_encode(const Input &X, const Input &dictionary, const Input &init = Input(), const sparse_encode_params &params = sparse_encode_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray sparse_encode(const Input &X, const Input &dictionary, const Input &gram = Input(), const Input &cov = Input(), const Input &init = Input(), const sparse_encode_params &params = sparse_encode_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("decomposition.sparse_encode");  // found once per process
-    static const char *const names[] = {"X", "dictionary", "init"};
-    const Input arrays[] = {X, dictionary, init};
+    static const char *const names[] = {"X", "dictionary", "gram", "cov", "init"};
+    const Input arrays[] = {X, dictionary, gram, cov, init};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 5, values);
     return answer.take(0);
 }
 
@@ -20891,7 +20891,7 @@ struct lars_path_params {
     std::optional<Value> alpha_min;  ///< float, default 0.0: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.
     std::optional<Value> method;  ///< str, default 'lar': 'lar' (Least Angle Regression) or 'lasso'.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
-    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars').
+    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing.
     std::optional<Value> copy_Gram;  ///< bool, default True: Accepted for scikit-learn compatibility; nothing given is modified.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_path;  ///< bool, default True: Return the whole path; False: only its last point.
@@ -20932,7 +20932,7 @@ struct lars_path_gram_params {
     std::optional<Value> alpha_min;  ///< float, default 0.0: Minimum correlation along the path.
     std::optional<Value> method;  ///< str, default 'lar': 'lar' or 'lasso'.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; unused (there is no X).
-    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own.
+    std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: As lars_path: the least diagonal entry of the Cholesky factor a feature is added with.
     std::optional<Value> copy_Gram;  ///< bool, default True: Accepted for scikit-learn compatibility; the Gram is never modified.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_path;  ///< bool, default True: Return the whole path; False: only its last point.
@@ -21710,8 +21710,8 @@ struct locally_linear_embedding_params {
     std::optional<Value> n_components;  ///< int, required: Dimensions of the embedding.
     std::optional<Value> reg;  ///< float, default 0.001: Regularization of the local weights.
     std::optional<Value> eigen_solver;  ///< str, default 'auto': The eigen-solver, as LocallyLinearEmbedding's: 'auto' (subspace iteration where it applies, else 'dense'), 'dense' (the full singular value decomposition) or 'arpack' (the shift-invert Lanczos iteration).
-    std::optional<Value> tol;  ///< float, default 1e-06: Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's.
-    std::optional<Value> max_iter;  ///< int, default 100: Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed.
+    std::optional<Value> tol;  ///< float, default 1e-06: Convergence tolerance of the iterative solvers, as LocallyLinearEmbedding's: at least 1e-7 for 'arpack' and 1e-5 for the subspace iteration of 'auto'.
+    std::optional<Value> max_iter;  ///< int, default 100: The most iterations of the 'auto' solver's subspace iteration, or rounds of the 'arpack' iteration, as LocallyLinearEmbedding's.
     std::optional<Value> method;  ///< str, default 'standard': The embedding variant.
     std::optional<Value> hessian_tol;  ///< float, default 0.0001: Tolerance of method='hessian'.
     std::optional<Value> modified_tol;  ///< float, default 1e-12: Tolerance of method='modified'.
@@ -23967,7 +23967,7 @@ struct log_loss_params {
     detail::Pack pack() const { return detail::pack_fields<log_loss_params>(*this, false, {{"normalize", &log_loss_params::normalize}, {"numeric_mode", &log_loss_params::numeric_mode}, {"device", &log_loss_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+/// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
 /// Python: log_loss(y_true, y_proba, *, normalize=True, sample_weight=None, labels=None, numeric_mode=None, device=None). Returns the number loss.
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25150,7 +25150,7 @@ namespace metrics {
 struct contingency_matrix_params {
     std::optional<Value> eps;  ///< float or None, default None: Added to every cell (the matrix is then float64).
     std::optional<Value> sparse;  ///< bool, default False: True is refused (no sparse matrix type).
-    std::optional<Value> dtype;  ///< str, default 'int64': The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64.
+    std::optional<Value> dtype;  ///< str, default 'int64': The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<contingency_matrix_params>(*this, false, {{"eps", &contingency_matrix_params::eps}, {"sparse", &contingency_matrix_params::sparse}, {"dtype", &contingency_matrix_params::dtype}, {"numeric_mode", &contingency_matrix_params::numeric_mode}, {"device", &contingency_matrix_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -25438,7 +25438,7 @@ struct pairwise_distances_params {
     std::optional<Value> metric;  ///< str, default 'euclidean': The metric to use, by scikit-learn's name.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device.
     std::optional<Value> ensure_all_finite;  ///< bool or str, default True: True refuses NaN and infinity in X and Y, 'allow-nan' only infinity, False neither ('nan_euclidean' always allows NaN).
-    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2).
+    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2). Refused with any other metric.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<pairwise_distances_params>(*this, false, {{"metric", &pairwise_distances_params::metric}, {"n_jobs", &pairwise_distances_params::n_jobs}, {"ensure_all_finite", &pairwise_distances_params::ensure_all_finite}, {"p", &pairwise_distances_params::p}, {"device", &pairwise_distances_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -25600,7 +25600,7 @@ struct pairwise_distances_chunked_params {
     std::optional<Value> metric;  ///< str, default 'euclidean': The metric to use, by scikit-learn's name.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device.
     std::optional<Value> working_memory;  ///< float or None, default None: The sought maximum memory, in MiB (None: 1024, scikit-learn's default): the size of a block, and the bound on all of them together (a larger matrix is refused).
-    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2).
+    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2). Refused with any other metric.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<pairwise_distances_chunked_params>(*this, false, {{"reduce_func", &pairwise_distances_chunked_params::reduce_func}, {"metric", &pairwise_distances_chunked_params::metric}, {"n_jobs", &pairwise_distances_chunked_params::n_jobs}, {"working_memory", &pairwise_distances_chunked_params::working_memory}, {"p", &pairwise_distances_chunked_params::p}, {"device", &pairwise_distances_chunked_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -26239,7 +26239,7 @@ struct check_cv_params {
     std::optional<Value> cv;  ///< int or estimator or None, default 5: The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
     std::optional<Value> classifier;  ///< bool, default False: Whether the estimator is a classifier.
     std::optional<Value> shuffle;  ///< bool, default False: Passed to the KFold or StratifiedKFold built from an int.
-    std::optional<Value> random_state;  ///< int or str or None or estimator, default None: Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> random_state;  ///< int or str or None or estimator, default None: Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the label check runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<check_cv_params>(*this, false, {{"cv", &check_cv_params::cv}, {"classifier", &check_cv_params::classifier}, {"shuffle", &check_cv_params::shuffle}, {"random_state", &check_cv_params::random_state}, {"device", &check_cv_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -29021,13 +29021,13 @@ namespace neighbors {
 /// The parameters of sort_graph_by_row_values (Python's names); a field left unset is not sent: the core's default applies.
 struct sort_graph_by_row_values_params {
     std::optional<Value> copy;  ///< bool, default False: Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False).
-    std::optional<Value> warn_when_not_sorted;  ///< bool, default True: Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph.
+    std::optional<Value> warn_when_not_sorted;  ///< bool, default True: Whether to raise an EfficiencyWarning when the graph was not already a CSR matrix sorted by row values.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<sort_graph_by_row_values_params>(*this, false, {{"copy", &sort_graph_by_row_values_params::copy}, {"warn_when_not_sorted", &sort_graph_by_row_values_params::warn_when_not_sorted}, {"numeric_mode", &sort_graph_by_row_values_params::numeric_mode}, {"device", &sort_graph_by_row_values_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+/// Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
 /// Python: sort_graph_by_row_values(graph, copy=False, warn_when_not_sorted=True, *, numeric_mode=None, device=None). Returns the outputs by name: sorted_graph (data).
 /// Arrays:
 /// - graph: The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as float32.
@@ -44349,7 +44349,7 @@ namespace distance {
 /// The parameters of cdist (Python's names); a field left unset is not sent: the core's default applies.
 struct cdist_params {
     std::optional<Value> metric;  ///< str, default 'euclidean': The distance metric, by SciPy's name or alias (case-insensitive).
-    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cdist_params>(*this, false, {{"metric", &cdist_params::metric}, {"p", &cdist_params::p}, {"device", &cdist_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -44384,7 +44384,7 @@ namespace distance {
 /// The parameters of pdist (Python's names); a field left unset is not sent: the core's default applies.
 struct pdist_params {
     std::optional<Value> metric;  ///< str, default 'euclidean': The distance metric, by SciPy's name or alias (case-insensitive).
-    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+    std::optional<Value> p;  ///< float or None, default None: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<pdist_params>(*this, false, {{"metric", &pdist_params::metric}, {"p", &pdist_params::p}, {"device", &pdist_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };

@@ -30,11 +30,11 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{l2_leaf_reg}{None takes the loss's CatBoost default: 3.0, and 0 for YetiRank (default NULL).}
 \item{border_count}{Quantization bins per numeric feature (default 128).}
 \item{random_state}{Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
-\item{loss_alpha}{Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha (default NULL).}
-\item{loss_q}{Lq's q (default NULL).}
-\item{loss_delta}{Huber's delta (default NULL).}
-\item{loss_variance_power}{Tweedie's variance power (default NULL).}
-\item{loss_border}{Logloss's target threshold, default 0.5 (default NULL).}
+\item{loss_alpha}{Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha. Refused with any other loss (default NULL).}
+\item{loss_q}{Lq's q. Refused with any other loss (default NULL).}
+\item{loss_delta}{Huber's delta. Refused with any other loss (default NULL).}
+\item{loss_variance_power}{Tweedie's variance power. Refused with any other loss (default NULL).}
+\item{loss_border}{Logloss's target threshold, default 0.5. Refused with any other loss (default NULL).}
 \item{leaf_estimation_method}{None lets the loss decide, as in CatBoost (default NULL).}
 \item{leaf_estimation_iterations}{None lets the loss decide (default NULL).}
 \item{bootstrap_type}{None under SymmetricTree is 'Bayesian' (CatBoost's GPU default) (default NULL).}

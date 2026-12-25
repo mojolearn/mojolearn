@@ -7,7 +7,7 @@ classdef OrdinalEncoder < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
-%     dtype: Accepted for scikit-learn compatibility; the output is always float32 (str|None, default null).
+%     dtype: The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64) (str|None, default null).
 %     handle_unknown: ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories (str, default "error").
 %     unknown_value: Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``) (float|None, default null).
 %     encoded_missing_value: Code written for NaN (float, default null).

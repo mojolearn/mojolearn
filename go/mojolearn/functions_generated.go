@@ -6414,35 +6414,26 @@ func DecompositionRandomizedSvdDeviceNone() Option { return With("device", None(
 
 var fnDecompositionSparseEncode = &function{path: "decomposition.sparse_encode"}
 
-// DecompositionSparseEncode is decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
-// Its arrays: x (F32); dictionary (F32); init (F32, nil: not given).
-// Its options: DecompositionSparseEncodeGram, DecompositionSparseEncodeCov, DecompositionSparseEncodeAlgorithm, DecompositionSparseEncodeNNonzeroCoefs, DecompositionSparseEncodeAlpha, DecompositionSparseEncodeCopyCov, DecompositionSparseEncodeMaxIter, DecompositionSparseEncodeNJobs, DecompositionSparseEncodeCheckInput, DecompositionSparseEncodeVerbose, DecompositionSparseEncodePositive, DecompositionSparseEncodeNumericMode, DecompositionSparseEncodeDevice.
+// DecompositionSparseEncode is decomposition.sparse_encode: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
+// Its arrays: x (F32); dictionary (F32); gram (F32, nil: not given); cov (F32, nil: not given); init (F32, nil: not given).
+// Its options: DecompositionSparseEncodeAlgorithm, DecompositionSparseEncodeNNonzeroCoefs, DecompositionSparseEncodeAlpha, DecompositionSparseEncodeCopyCov, DecompositionSparseEncodeMaxIter, DecompositionSparseEncodeNJobs, DecompositionSparseEncodeCheckInput, DecompositionSparseEncodeVerbose, DecompositionSparseEncodePositive, DecompositionSparseEncodeNumericMode, DecompositionSparseEncodeDevice.
 // It returns the function's outputs by name: code (array).
 //
 // Arrays:
 //   - init: Starting code for 'lasso_cd', (n_samples, n_components).
 //   - X: The rows to code, (n_samples, n_features).
 //   - dictionary: The atoms, one per row, (n_components, n_features).
+//   - gram: The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as
+//     given by every algorithm but 'threshold', which needs none. None computes it.
+//   - cov: The atoms' products with the rows, dictionary @ X.T, when they are already known: used
+//     as given by every algorithm but 'lasso_cd', which computes them from X, as scikit-learn's
+//     does. None computes them.
 //
 // Outputs:
 //   - code: The code, (n_samples, n_components).
-func DecompositionSparseEncode(x Array, dictionary Array, init Array, opts ...Option) (Outputs, error) {
-	return fnDecompositionSparseEncode.call([]fnArray{{"X", x, 2}, {"dictionary", dictionary, 2}, {"init", init, 2}}, opts)
+func DecompositionSparseEncode(x Array, dictionary Array, gram Array, cov Array, init Array, opts ...Option) (Outputs, error) {
+	return fnDecompositionSparseEncode.call([]fnArray{{"X", x, 2}, {"dictionary", dictionary, 2}, {"gram", gram, 2}, {"cov", cov, 2}, {"init", init, 2}}, opts)
 }
-
-// DecompositionSparseEncodeGram sets gram: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary). Default: None.
-func DecompositionSparseEncodeGram(v *Matrix[float64]) Option {
-	return With("gram", MatrixValue(v))
-}
-
-// DecompositionSparseEncodeGramNone sets gram to None.
-func DecompositionSparseEncodeGramNone() Option { return With("gram", None()) }
-
-// DecompositionSparseEncodeCov sets cov: scikit-learn's keyword, accepted and ignored. Default: None.
-func DecompositionSparseEncodeCov(v *Matrix[float64]) Option { return With("cov", MatrixValue(v)) }
-
-// DecompositionSparseEncodeCovNone sets cov to None.
-func DecompositionSparseEncodeCovNone() Option { return With("cov", None()) }
 
 // DecompositionSparseEncodeAlgorithm sets algorithm: Coding method. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'lasso_lars'.
 func DecompositionSparseEncodeAlgorithm(v string) Option { return With("algorithm", Str(v)) }
@@ -6461,7 +6452,7 @@ func DecompositionSparseEncodeAlpha(v float64) Option { return With("alpha", Flo
 // DecompositionSparseEncodeAlphaNone sets alpha to None.
 func DecompositionSparseEncodeAlphaNone() Option { return With("alpha", None()) }
 
-// DecompositionSparseEncodeCopyCov sets copy_cov: scikit-learn's keyword, accepted and ignored. Default: True.
+// DecompositionSparseEncodeCopyCov sets copy_cov: Accepted for scikit-learn's signature: cov is never written, whatever this says. Default: True.
 func DecompositionSparseEncodeCopyCov(v bool) Option { return With("copy_cov", Bool(v)) }
 
 // DecompositionSparseEncodeMaxIter sets max_iter: Maximum iterations of the Lasso methods. Default: 1000.
@@ -20275,7 +20266,7 @@ func LinearModelLarsPathMethod(v string) Option { return With("method", Str(v)) 
 // LinearModelLarsPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
 func LinearModelLarsPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
 
-// LinearModelLarsPathEps sets eps: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars'). Default: 2.220446049250313e-16.
+// LinearModelLarsPathEps sets eps: The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing. Default: 2.220446049250313e-16.
 func LinearModelLarsPathEps(v float64) Option { return With("eps", Float(v)) }
 
 // LinearModelLarsPathCopyGram sets copy_Gram: Accepted for scikit-learn compatibility; nothing given is modified. Default: True.
@@ -21150,10 +21141,10 @@ func ManifoldLocallyLinearEmbeddingEigenSolver(v string) Option {
 	return With("eigen_solver", Str(v))
 }
 
-// ManifoldLocallyLinearEmbeddingTol sets tol: Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's. Default: 1e-06.
+// ManifoldLocallyLinearEmbeddingTol sets tol: Convergence tolerance of the iterative solvers, as LocallyLinearEmbedding's: at least 1e-7 for 'arpack' and 1e-5 for the subspace iteration of 'auto'. Default: 1e-06.
 func ManifoldLocallyLinearEmbeddingTol(v float64) Option { return With("tol", Float(v)) }
 
-// ManifoldLocallyLinearEmbeddingMaxIter sets max_iter: Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed. Default: 100.
+// ManifoldLocallyLinearEmbeddingMaxIter sets max_iter: The most iterations of the 'auto' solver's subspace iteration, or rounds of the 'arpack' iteration, as LocallyLinearEmbedding's. Default: 100.
 func ManifoldLocallyLinearEmbeddingMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // ManifoldLocallyLinearEmbeddingMethod sets method: The embedding variant. One of 'standard', 'hessian', 'modified', 'ltsa'. Default: 'standard'.
@@ -23918,7 +23909,7 @@ func MetricsRankingReportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsLogLoss = &function{path: "metrics.log_loss"}
 
-// MetricsLogLoss is metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+// MetricsLogLoss is metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
 // Its arrays: yTrue (labels); yProba (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsLogLossNormalize, MetricsLogLossNumericMode, MetricsLogLossDevice.
 // It returns the function's outputs by name: loss (scalar).
@@ -25354,7 +25345,7 @@ func MetricsContingencyMatrixEpsNone() Option { return With("eps", None()) }
 // MetricsContingencyMatrixSparse sets sparse: True is refused (no sparse matrix type). Default: False.
 func MetricsContingencyMatrixSparse(v bool) Option { return With("sparse", Bool(v)) }
 
-// MetricsContingencyMatrixDtype sets dtype: The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64. Default: 'int64'.
+// MetricsContingencyMatrixDtype sets dtype: The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named. Default: 'int64'.
 func MetricsContingencyMatrixDtype(v string) Option { return With("dtype", Str(v)) }
 
 // MetricsContingencyMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -25677,7 +25668,7 @@ func MetricsPairwiseDistancesNJobsNone() Option { return With("n_jobs", None()) 
 // MetricsPairwiseDistancesEnsureAllFinite sets ensure_all_finite (bool|str: give a Value, such as Int, Float, Str, Dict or None): True refuses NaN and infinity in X and Y, 'allow-nan' only infinity, False neither ('nan_euclidean' always allows NaN). One of 'allow-nan'. Default: True.
 func MetricsPairwiseDistancesEnsureAllFinite(v Value) Option { return With("ensure_all_finite", v) }
 
-// MetricsPairwiseDistancesP sets p: minkowski's p (> 0; None: 2). Default: None.
+// MetricsPairwiseDistancesP sets p: minkowski's p (> 0; None: 2). Refused with any other metric. Default: None.
 func MetricsPairwiseDistancesP(v float64) Option { return With("p", Float(v)) }
 
 // MetricsPairwiseDistancesPNone sets p to None.
@@ -25882,7 +25873,7 @@ func MetricsPairwiseDistancesChunkedWorkingMemoryNone() Option {
 	return With("working_memory", None())
 }
 
-// MetricsPairwiseDistancesChunkedP sets p: minkowski's p (> 0; None: 2). Default: None.
+// MetricsPairwiseDistancesChunkedP sets p: minkowski's p (> 0; None: 2). Refused with any other metric. Default: None.
 func MetricsPairwiseDistancesChunkedP(v float64) Option { return With("p", Float(v)) }
 
 // MetricsPairwiseDistancesChunkedPNone sets p to None.
@@ -26517,7 +26508,7 @@ func ModelSelectionCheckCvClassifier(v bool) Option { return With("classifier", 
 // ModelSelectionCheckCvShuffle sets shuffle: Passed to the KFold or StratifiedKFold built from an int. Default: False.
 func ModelSelectionCheckCvShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
-// ModelSelectionCheckCvRandomState sets random_state (int|str|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+// ModelSelectionCheckCvRandomState sets random_state (int|str|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func ModelSelectionCheckCvRandomState(v Value) Option { return With("random_state", v) }
 
 // ModelSelectionCheckCvDevice sets device: Where the label check runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -30388,7 +30379,7 @@ func NeighborsRadiusNeighborsGraphDeviceNone() Option { return With("device", No
 
 var fnNeighborsSortGraphByRowValues = &function{path: "neighbors.sort_graph_by_row_values"}
 
-// NeighborsSortGraphByRowValues is neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+// NeighborsSortGraphByRowValues is neighbors.sort_graph_by_row_values: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
 // Its arrays: graph (F32, or a *CSR).
 // Its options: NeighborsSortGraphByRowValuesCopy, NeighborsSortGraphByRowValuesWarnWhenNotSorted, NeighborsSortGraphByRowValuesNumericMode, NeighborsSortGraphByRowValuesDevice.
 // It returns the function's outputs by name: sorted_graph (data).
@@ -30408,7 +30399,7 @@ func NeighborsSortGraphByRowValues(graph Array, opts ...Option) (Outputs, error)
 // NeighborsSortGraphByRowValuesCopy sets copy: Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False). Default: False.
 func NeighborsSortGraphByRowValuesCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// NeighborsSortGraphByRowValuesWarnWhenNotSorted sets warn_when_not_sorted: Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph. Default: True.
+// NeighborsSortGraphByRowValuesWarnWhenNotSorted sets warn_when_not_sorted: Whether to raise an EfficiencyWarning when the graph was not already a CSR matrix sorted by row values. Default: True.
 func NeighborsSortGraphByRowValuesWarnWhenNotSorted(v bool) Option {
 	return With("warn_when_not_sorted", Bool(v))
 }
@@ -49436,7 +49427,7 @@ func SpatialDistanceCdist(xA Array, xB Array, out Array, w Array, v Array, vI Ar
 // SpatialDistanceCdistMetric sets metric: The distance metric, by SciPy's name or alias (case-insensitive). One of 'euclidean', 'euclid', 'eu', 'e', 'sqeuclidean', 'sqe', 'sqeuclid', 'cityblock', 'cblock', 'cb', 'c', 'chebyshev', 'chebychev', 'cheby', 'cheb', 'ch', 'minkowski', 'mi', 'm', 'pnorm', 'cosine', 'cos', 'correlation', 'co', 'canberra', 'braycurtis', 'jensenshannon', 'js', 'seuclidean', 'se', 's', 'mahalanobis', 'mahal', 'mah', 'hamming', 'matching', 'hamm', 'ha', 'h', 'jaccard', 'jacc', 'ja', 'j', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
 func SpatialDistanceCdistMetric(v string) Option { return With("metric", Str(v)) }
 
-// SpatialDistanceCdistP sets p: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Default: None.
+// SpatialDistanceCdistP sets p: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric. Default: None.
 func SpatialDistanceCdistP(v float64) Option { return With("p", Float(v)) }
 
 // SpatialDistanceCdistPNone sets p to None.
@@ -49474,7 +49465,7 @@ func SpatialDistancePdist(x Array, out Array, w Array, v Array, vI Array, opts .
 // SpatialDistancePdistMetric sets metric: The distance metric, by SciPy's name or alias (case-insensitive). One of 'euclidean', 'euclid', 'eu', 'e', 'sqeuclidean', 'sqe', 'sqeuclid', 'cityblock', 'cblock', 'cb', 'c', 'chebyshev', 'chebychev', 'cheby', 'cheb', 'ch', 'minkowski', 'mi', 'm', 'pnorm', 'cosine', 'cos', 'correlation', 'co', 'canberra', 'braycurtis', 'jensenshannon', 'js', 'seuclidean', 'se', 's', 'mahalanobis', 'mahal', 'mah', 'hamming', 'matching', 'hamm', 'ha', 'h', 'jaccard', 'jacc', 'ja', 'j', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
 func SpatialDistancePdistMetric(v string) Option { return With("metric", Str(v)) }
 
-// SpatialDistancePdistP sets p: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Default: None.
+// SpatialDistancePdistP sets p: minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric. Default: None.
 func SpatialDistancePdistP(v float64) Option { return With("p", Float(v)) }
 
 // SpatialDistancePdistPNone sets p to None.

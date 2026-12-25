@@ -8,7 +8,7 @@ dict_vectorizer(..., dtype = "float64", separator = "=", sparse = TRUE, sort = T
     device = NULL)
 }
 \arguments{
-\item{dtype}{The type scikit-learn returns; the values are answered as float64 (default "float64").}
+\item{dtype}{The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part) (default "float64").}
 \item{separator}{Joins a feature and a str value into one feature name ('f=v') (default "=").}
 \item{sparse}{True answers a sparse CSR matrix, False a dense array (default TRUE).}
 \item{sort}{Sort the feature names (else they keep the order first seen) (default TRUE).}
@@ -19,8 +19,8 @@ dict_vectorizer(..., dtype = "float64", separator = "=", sparse = TRUE, sort = T
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Learn the feature names of `X`, a list of dicts (feature -> number, str or list of str; also accepted as one JSON text of that list). Returns the vectorizer. Arguments: \code{X}: The samples (required).}
-\item{\code{transform()}}{The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array. Arguments: \code{X}: The samples (one dict is one sample) (required). Returns: \code{indptr}: Row starts (sparse=True). \code{indices}: Columns, ascending within a row. \code{data}: The values. \code{shape}: (rows, columns). \code{dense}: The dense array (sparse=False).}
-\item{\code{fit_transform()}}{fit, then transform of the same samples. Arguments: \code{X}: The samples (required). Returns: \code{indptr}: Row starts (sparse=True). \code{indices}: Columns, ascending within a row. \code{data}: The values. \code{shape}: (rows, columns). \code{dense}: The dense array (sparse=False).}
+\item{\code{transform()}}{The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array. Arguments: \code{X}: The samples (one dict is one sample) (required). Returns: \code{indptr}: Row starts (sparse=True). \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, columns). \code{dense}: The dense array (sparse=False), of the type `dtype` names.}
+\item{\code{fit_transform()}}{fit, then transform of the same samples. Arguments: \code{X}: The samples (required). Returns: \code{indptr}: Row starts (sparse=True). \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, columns). \code{dense}: The dense array (sparse=False), of the type `dtype` names.}
 \item{\code{inverse_transform()}}{Each row of `X` (dense or sparse, the fitted columns) back to its features and values: one mapping per row of its nonzero entries, given as the names, their values and each row's count. Arguments: \code{dict_type}: Only the default: each row is a dict (default NULL). Returns: \code{data}: Every row's feature names, back to back. \code{lengths}: Each name's byte count. \code{values}: Each name's value. \code{counts}: Each row's entry count.}
 \item{\code{get_feature_names_out()}}{The feature names in column order, as a list of str. Arguments: \code{input_features}: Not used (default NULL). Returns: \code{data}: The names, back to back. \code{lengths}: Each name's byte count.}
 \item{\code{restrict()}}{Keep only the features of `support`: a boolean mask over the columns, or with indices=True their positions. Returns the vectorizer. Arguments: \code{indices}: support holds column positions (default FALSE).}

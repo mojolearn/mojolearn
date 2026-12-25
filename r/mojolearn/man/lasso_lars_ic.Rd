@@ -14,7 +14,7 @@ lasso_lars_ic(criterion = "aic", ..., fit_intercept = TRUE, verbose = FALSE,
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{precompute}{Accepted for scikit-learn compatibility; the path always forms the Gram matrix (default "auto").}
 \item{max_iter}{Maximum number of iterations of the path (default 500).}
-\item{eps}{Accepted for scikit-learn compatibility; the path's float32 tolerances are LassoLars' own (default 2.220446049250313e-16).}
+\item{eps}{As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with (default 2.220446049250313e-16).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{positive}{Restrict the coefficients to be >= 0 (default FALSE).}
 \item{noise_variance}{The estimated noise variance; None: from the least squares fit (needs more samples than features plus the intercept) (default NULL).}

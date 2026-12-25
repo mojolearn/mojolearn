@@ -8,8 +8,8 @@ classdef OneHotEncoder < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     categories: ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (str|array|list, default "auto").
 %     drop: Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column (str|array|list|None, default null).
-%     sparse_output: Accepted for scikit-learn compatibility; the output is always dense (bool, default true).
-%     dtype: Accepted for scikit-learn compatibility; the output is always float32 (str|None, default null).
+%     sparse_output: Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True (bool, default false).
+%     dtype: The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64) (str|None, default null).
 %     handle_unknown: ``'error'`` raises ``ValueError`` on a value outside the categories (str, default "error").
 %     min_frequency: Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block (int|float|None, default null).
 %     max_categories: Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1`` (int|None, default null).

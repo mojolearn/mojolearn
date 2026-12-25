@@ -10,8 +10,8 @@ classdef LocallyLinearEmbedding < mojolearn.Model
 %     n_components: Embedding dimension (int, default 2).
 %     reg: Regularization of the local weights (float, default 0.001).
 %     eigen_solver: 'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge (str, default "auto").
-%     tol: Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue (float, default 1e-06).
-%     max_iter: Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough (int, default 100).
+%     tol: Convergence tolerance of the iterative solvers. 'arpack' stops when its largest residual is at most `tol` times the largest inverse eigenvalue (at least 1e-7, float32's reach); the subspace iteration of 'auto' stops when the subspace changes by at most `tol` (at least 1e-5). The dense solver does not read it (float, default 1e-06).
+%     max_iter: The most iterations of the 'auto' solver's subspace iteration, or the most rounds of the 'arpack' iteration (the first builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600); either raises when they are not enough. The dense solver does not read it (int, default 100).
 %     method: 'standard', 'ltsa', 'hessian' or 'modified' (str, default "standard").
 %     hessian_tol: Tolerance of the Hessian eigenmapping (float, default 0.0001).
 %     modified_tol: Tolerance of the modified method (float, default 1e-12).

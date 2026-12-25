@@ -4,15 +4,15 @@
 \title{Encode numeric categorical features as one-hot columns}
 \description{Encode numeric categorical features as one-hot columns. The estimator OneHotEncoder of the mojolearn core. Positions count from 1 as R counts: drop_idx_.}
 \usage{
-one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = TRUE, dtype = NULL,
-    handle_unknown = "error", min_frequency = NULL, max_categories = NULL,
+one_hot_encoder(..., categories = "auto", drop = NULL, sparse_output = FALSE,
+    dtype = NULL, handle_unknown = "error", min_frequency = NULL, max_categories = NULL,
     feature_name_combiner = "concat", device = NULL)
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
 \item{drop}{Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column (default NULL).}
-\item{sparse_output}{Accepted for scikit-learn compatibility; the output is always dense (default TRUE).}
-\item{dtype}{Accepted for scikit-learn compatibility; the output is always float32 (default NULL).}
+\item{sparse_output}{Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True (default FALSE).}
+\item{dtype}{The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64) (default NULL).}
 \item{handle_unknown}{``'error'`` raises ``ValueError`` on a value outside the categories (default "error").}
 \item{min_frequency}{Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block (default NULL).}
 \item{max_categories}{Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1`` (default NULL).}

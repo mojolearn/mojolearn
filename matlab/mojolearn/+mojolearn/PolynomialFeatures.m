@@ -9,7 +9,7 @@ classdef PolynomialFeatures < mojolearn.Model
 %     degree: Largest degree, or ``(min_degree, max_degree)`` (int|tuple, default 2).
 %     interaction_only: Only products of distinct columns (no powers of one column) (bool, default false).
 %     include_bias: Include the constant column of ones (bool, default true).
-%     order: Memory order of the output array; ``'F'`` returns the same values column-major (str, default "C").
+%     order: Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (str, default "C").
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): numeric_mode_, n_features_in_, n_output_features_, powers_

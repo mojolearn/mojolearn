@@ -28,7 +28,7 @@ tfidf_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 \item{max_features}{As CountVectorizer's (default NULL).}
 \item{vocabulary}{As CountVectorizer's (default NULL).}
 \item{binary}{Every nonzero term frequency becomes 1 before the idf weighting (default FALSE).}
-\item{dtype}{The type of the matrix scikit-learn returns. The weights are computed in float32 (the same bits on every device) and answered as float64 holding those values exactly (default "float64").}
+\item{dtype}{The type of the matrix's values: 'float64' or 'float32'. The weights are computed in float32 (the same bits on every device), and float64 holds those values exactly. An integer type is answered as float64, as in scikit-learn (default "float64").}
 \item{norm}{Each row scaled to unit norm: 'l2' (sum of squares 1), 'l1' (sum of absolute values 1) or None (default "l2").}
 \item{use_idf}{Weight by the inverse document frequency (default TRUE).}
 \item{smooth_idf}{Add one to the document frequencies, as if an extra document held every term once: idf = ln((1 + n) / (1 + df)) + 1 (default TRUE).}
@@ -40,8 +40,8 @@ tfidf_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Learn the vocabulary and the idf of `raw_documents`. Returns the vectorizer.}
-\item{\code{transform()}}{The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights. \code{shape}: (rows, columns).}
-\item{\code{fit_transform()}}{fit, then the TF-IDF matrix of the same documents. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights. \code{shape}: (rows, columns).}
+\item{\code{transform()}}{The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights, of the type `dtype` names. \code{shape}: (rows, columns).}
+\item{\code{fit_transform()}}{fit, then the TF-IDF matrix of the same documents. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The TF-IDF weights, of the type `dtype` names. \code{shape}: (rows, columns).}
 \item{\code{inverse_transform()}}{The terms of each row's nonzero entries of `X`, one list per row. Returns: \code{data}: Every term, back to back. \code{lengths}: Each term's byte count. \code{counts}: Each row's term count.}
 \item{\code{get_feature_names_out()}}{The features' names in column order, as a list of str. Arguments: \code{input_features}: Not used (default NULL). Returns: \code{data}: The names, back to back. \code{lengths}: Each name's byte count.}
 }

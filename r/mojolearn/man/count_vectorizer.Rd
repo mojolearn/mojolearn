@@ -27,7 +27,7 @@ count_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 \item{max_features}{Keep the max_features terms of largest frequency over the corpus (equal frequencies: the earlier term in sorted order). Ignored with a vocabulary (default NULL).}
 \item{vocabulary}{The terms to count: a mapping term -> column index, or a list of terms (columns in order). None learns the vocabulary from the documents (default NULL).}
 \item{binary}{Every nonzero count becomes 1 (default FALSE).}
-\item{dtype}{The type of the matrix scikit-learn returns. The C library answers the stored values as float64 (every count exactly); the value is kept as the parameter (default "int64").}
+\item{dtype}{The type of the matrix's values: 'int64', 'int32', 'float64' or 'float32' (default "int64").}
 \item{device}{Where the work runs: None on this library's device. Text analysis runs on the host's cores; every device gives the same counts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
@@ -35,8 +35,8 @@ count_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "str
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Learn the vocabulary of `raw_documents` (a list of str or bytes): every distinct feature of the analyzer, sorted, then max_df, min_df and max_features applied. Returns the vectorizer.}
-\item{\code{transform()}}{The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Returns: \code{indptr}: Row starts (rows + 1 values). \code{indices}: Each stored entry's column, ascending within a row. \code{data}: The counts. \code{shape}: (rows, columns).}
-\item{\code{fit_transform()}}{fit, then the document-term matrix of the same documents (counted once). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The counts. \code{shape}: (rows, columns).}
+\item{\code{transform()}}{The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Returns: \code{indptr}: Row starts (rows + 1 values). \code{indices}: Each stored entry's column, ascending within a row. \code{data}: The counts, of the type `dtype` names. \code{shape}: (rows, columns).}
+\item{\code{fit_transform()}}{fit, then the document-term matrix of the same documents (counted once). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The counts, of the type `dtype` names. \code{shape}: (rows, columns).}
 \item{\code{inverse_transform()}}{The terms of each row's nonzero entries of `X` (a matrix of the vocabulary's columns, dense or sparse), one list per row in column order. Returns: \code{data}: Every term, back to back. \code{lengths}: Each term's byte count. \code{counts}: Each row's term count.}
 \item{\code{get_feature_names_out()}}{The features' names in column order (the vocabulary), as a list of str. `input_features` is ignored. Arguments: \code{input_features}: Not used, present for API consistency (default NULL). Returns: \code{data}: The names, back to back. \code{lengths}: Each name's byte count.}
 }

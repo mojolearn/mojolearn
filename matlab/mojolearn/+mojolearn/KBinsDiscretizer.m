@@ -10,7 +10,7 @@ classdef KBinsDiscretizer < mojolearn.Model
 %     encode: Output encoding (str, default "onehot").
 %     strategy: ``'uniform'``: equal-width bins (str, default "quantile").
 %     quantile_method: numpy quantile method for ``strategy='quantile'`` (str, default "averaged_inverted_cdf").
-%     dtype: Accepted for scikit-learn compatibility; the output is always float32 (str|None, default null).
+%     dtype: The type of the array `transform` returns: 'float32' or 'float64'. None is float32 (str|None, default null).
 %     subsample: Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement (int|None, default 200000).
 %     random_state: Seed for the resample. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

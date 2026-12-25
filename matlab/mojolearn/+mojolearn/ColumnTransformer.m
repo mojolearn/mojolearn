@@ -8,7 +8,7 @@ classdef ColumnTransformer < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     transformers: The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). A function that picks the columns, such as scikit-learn's make_column_selector, is refused: X is one float32 array, whose columns all have one dtype, and nothing calls back into Python; give the names or a mask. Cloned at construction (list|estimator_list, required).
 %     remainder: What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer (str|estimator, default "drop").
-%     sparse_threshold: Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse) (float, default 0.3).
+%     sparse_threshold: When an entry's output is a sparse matrix (OneHotEncoder(sparse_output=True)), the joined output is a sparse CSR matrix if the share of stored entries over the training rows, counting every entry of a dense output, is below this value; otherwise, and when every output is dense, it is dense. 0 always gives a dense output (float, default 0.3).
 %     n_jobs: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     transformer_weights: A weight per entry name multiplying that entry's output (dict|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
@@ -20,7 +20,7 @@ classdef ColumnTransformer < mojolearn.Model
 
     properties (Dependent)
         n_features_in_  % Number of features seen in fit.
-        sparse_output_  % Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.
+        sparse_output_  % Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold).
         named_transformers_  % The fitted transformers by name.
         transformers_  % The fitted transformers.
         output_indices_  % For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop).

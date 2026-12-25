@@ -6,7 +6,7 @@ classdef EllipticEnvelope < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     store_precision: Publish `precision_` (the precision is always computed) (bool, default true).
+%     store_precision: Publish `precision_`; with False it is None (`get_precision` still answers it) (bool, default true).
 %     assume_centered: Take the location as zero (bool, default false).
 %     support_fraction: Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2 (float|None, default null).
 %     contamination: Expected share of outliers, in (0, 0.5] (float, default 0.1).

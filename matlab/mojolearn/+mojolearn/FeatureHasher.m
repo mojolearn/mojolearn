@@ -7,7 +7,7 @@ classdef FeatureHasher < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     n_features: The number of columns (int, default 1048576).
 %     input_type: 'dict': each sample a dict feature -> value (a str value v makes the feature 'f=v' with value 1); 'pair': each sample a list of (feature, value) pairs; 'string': each sample a list of str, each of value 1 (str, default "dict").
-%     dtype: The type scikit-learn returns; the values are answered as float64 (str, default "float64").
+%     dtype: The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part) (str, default "float64").
 %     alternate_sign: Give each entry the sign of its hash (bool, default true).
 %     device: Where the work runs; every device gives the same matrix (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %

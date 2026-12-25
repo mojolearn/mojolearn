@@ -357,7 +357,7 @@ comptime FN_DATASETS_LOAD_SVMLIGHT_FILES = "datasets.load_svmlight_files"
 comptime FN_DATASETS_DUMP_SVMLIGHT_FILE = "datasets.dump_svmlight_file"
 #: Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 comptime FN_DECOMPOSITION_RANDOMIZED_SVD = "decomposition.randomized_svd"
-#: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+#: Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
 comptime FN_DECOMPOSITION_SPARSE_ENCODE = "decomposition.sparse_encode"
 #: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
 comptime FN_DECOMPOSITION_DICT_LEARNING = "decomposition.dict_learning"
@@ -1286,7 +1286,7 @@ comptime FN_METRICS_ROC_CURVE = "metrics.roc_curve"
 comptime FN_METRICS_DET_CURVE = "metrics.det_curve"
 #: Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.
 comptime FN_METRICS_RANKING_REPORT = "metrics.ranking_report"
-#: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+#: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
 comptime FN_METRICS_LOG_LOSS = "metrics.log_loss"
 #: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
 comptime FN_METRICS_ACCURACY_SCORE = "metrics.accuracy_score"
@@ -1631,7 +1631,7 @@ comptime FN_NDIMAGE_WATERSHED_IFT = "ndimage.watershed_ift"
 comptime FN_NEIGHBORS_KNEIGHBORS_GRAPH = "neighbors.kneighbors_graph"
 #: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
 comptime FN_NEIGHBORS_RADIUS_NEIGHBORS_GRAPH = "neighbors.radius_neighbors_graph"
-#: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+#: Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
 comptime FN_NEIGHBORS_SORT_GRAPH_BY_ROW_VALUES = "neighbors.sort_graph_by_row_values"
 #: Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
 comptime FN_NEURALOPS_GCN_CONV = "neuralops.gcn_conv"

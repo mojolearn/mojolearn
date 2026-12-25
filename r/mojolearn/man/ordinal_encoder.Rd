@@ -10,7 +10,7 @@ ordinal_encoder(..., categories = "auto", dtype = NULL, handle_unknown = "error"
 }
 \arguments{
 \item{categories}{``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric) (default "auto").}
-\item{dtype}{Accepted for scikit-learn compatibility; the output is always float32 (default NULL).}
+\item{dtype}{The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64) (default NULL).}
 \item{handle_unknown}{``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories (default "error").}
 \item{unknown_value}{Code for unknown values under ``handle_unknown='use_encoded_value'``; must be a number (NaN is allowed) and must not equal a code already used by a category (``ValueError``) (default NULL).}
 \item{encoded_missing_value}{Code written for NaN (default NULL).}

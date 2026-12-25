@@ -11,7 +11,7 @@ classdef LassoLarsIC < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default false).
 %     precompute: Accepted for scikit-learn compatibility; the path always forms the Gram matrix (bool|str, default "auto").
 %     max_iter: Maximum number of iterations of the path (int, default 500).
-%     eps: Accepted for scikit-learn compatibility; the path's float32 tolerances are LassoLars' own (float, default 2.220446049250313e-16).
+%     eps: As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with (float, default 2.220446049250313e-16).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     positive: Restrict the coefficients to be >= 0 (bool, default false).
 %     noise_variance: The estimated noise variance; None: from the least squares fit (needs more samples than features plus the intercept) (float|None, default null).

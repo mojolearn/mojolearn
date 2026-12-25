@@ -11,7 +11,7 @@ classdef SplineTransformer < mojolearn.Model
 %     knots: ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates) (str|array|list, default "uniform").
 %     extrapolation: Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values (str, default "constant").
 %     include_bias: Keep the last spline of each feature; when False it is dropped (bool, default true).
-%     order: Memory order of the output array (str, default "C").
+%     order: Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (str, default "C").
 %     handle_missing: ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros (str, default "error").
 %     sparse_output: Must be False; True raises ``NotImplementedError`` (bool, default false).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

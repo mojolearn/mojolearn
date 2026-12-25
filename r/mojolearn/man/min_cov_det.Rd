@@ -8,7 +8,7 @@ min_cov_det(..., store_precision = TRUE, assume_centered = FALSE, support_fracti
     random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{store_precision}{Publish `precision_` (the precision is always computed) (default TRUE).}
+\item{store_precision}{Publish `precision_`; with False it is None (`get_precision` still answers it) (default TRUE).}
 \item{assume_centered}{Take the location as zero (default FALSE).}
 \item{support_fraction}{Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2 (default NULL).}
 \item{random_state}{Seed of the random subsets. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}

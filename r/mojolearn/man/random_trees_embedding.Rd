@@ -15,7 +15,7 @@ random_trees_embedding(n_estimators = 100, ..., max_depth = 5, min_samples_split
 \item{max_depth}{Maximum depth of each tree (default 5).}
 \item{min_samples_split}{Minimum number of rows a node needs before it can be split (default 2).}
 \item{min_samples_leaf}{Minimum number of rows in each leaf (default 1).}
-\item{min_weight_fraction_leaf}{Stored for scikit-learn compatibility; not used by the fit (default 0.0).}
+\item{min_weight_fraction_leaf}{The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5 (default 0.0).}
 \item{max_leaf_nodes}{Grow each tree best-first to at most this many leaves (default NULL).}
 \item{min_impurity_decrease}{A node is split only if the split decreases impurity by at least this much (default 0.0).}
 \item{sparse_output}{Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array (default FALSE).}

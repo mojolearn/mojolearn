@@ -362,7 +362,7 @@ from mojo_api.member import (
     named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,
     named_tensors, named_bytes,
     named_integer_lists,
-    named_none, named_tuple_texts, SparseInput, CSRAnswer,
+    named_none, named_tuple_texts, SparseInput, CSRAnswer, csr_answer,
     AttributeAnswer, StoredAttribute,
     lend_f32,
     Table,
@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 340798676525931336
+comptime MOJO_API_SCHEMA_HASH = 983339843745418132
 
 
 trait MojolearnModel:
@@ -2926,7 +2926,7 @@ struct FeatureUnion(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`transform`: X -> F64[n,k]. Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."""
+        """`transform`: X -> F64[n,k]. Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when a transformer's output is one (OneHotEncoder(sparse_output=True)). Raises NotFittedError before fit."""
         return apply_float64(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -2945,6 +2945,30 @@ struct FeatureUnion(MojolearnModelFile, Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), labels_matrix(y, Int(x.words[1]), "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
@@ -3013,7 +3037,7 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`transform`: X -> F64[n,k]. Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."""
+        """`transform`: X -> F64[n,k]. Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when sparse_output_ is True. Raises NotFittedError before fit."""
         return apply_float64(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
@@ -3033,13 +3057,37 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), labels_matrix(y, Int(x.words[1]), "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in fit (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def sparse_output_(self) raises -> Int:
-        """Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block (shape scalar, I64)."""
-        return self.member.attribute_int(String("sparse_output_"))
+    def sparse_output_(self) raises -> Float64:
+        """Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold) (a scalar, BOOL, as float64)."""
+        return self.member.attribute_as_f64(String("sparse_output_"))[0]
 
     def named_transformers_(self) raises -> AttributeAnswer:
         """The fitted transformers by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -8424,7 +8472,7 @@ struct VotingClassifier(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
 
     def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`transform`: X -> F64[n,m]. Each estimator's answer for the rows of X side by side: with voting='soft' its class probabilities (n_classes columns per estimator), with 'hard' its predicted class index (one column per estimator). Returns a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators); estimators set to 'drop' are left out. Raises NotFittedError before fit."""
+        """`transform`: X -> F64[n,m]. Each estimator's answer for the rows of X side by side: with voting='soft' its class probabilities (n_classes columns per estimator), with 'hard' its predicted class index (one column per estimator). Returns a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators), or with voting='soft' and flatten_transform=False (n_estimators, n_samples, n_classes); estimators set to 'drop' are left out. Raises NotFittedError before fit."""
         return apply_float64(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> List[Float64]:
@@ -12432,8 +12480,8 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, monotonic_cst: Optional[Value] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
-        """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "gini", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, class_weight: Optional[String] = None, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, monotonic_cst: Optional[Value] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+        """Random forest classifier with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features='sqrt', random_state=None, max_samples=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_estimators", named_int(n_estimators))
@@ -12455,7 +12503,8 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         put(keys, values, "warm_start", named_bool(warm_start))
         put(keys, values, "class_weight", named_opt_text(class_weight))
         put(keys, values, "ccp_alpha", named_float(ccp_alpha))
-        put(keys, values, "max_samples", named_opt_float(max_samples))
+        if max_samples:
+            put(keys, values, "max_samples", max_samples.value().named())
         if monotonic_cst:
             put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "max_leaves", named_int(max_leaves))
@@ -12681,8 +12730,8 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Float64] = None, monotonic_cst: Optional[Value] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
-        """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_estimators: Int = 100, *, criterion: String = "squared_error", max_depth: Optional[Int] = None, min_samples_split: Int = 2, min_samples_leaf: Int = 1, min_weight_fraction_leaf: Float64 = 0.0, max_features: Optional[Value] = None, max_leaf_nodes: Optional[Int] = None, min_impurity_decrease: Float64 = 0.0, bootstrap: Bool = True, oob_score: Bool = False, n_jobs: Optional[Int] = None, random_state: Seed = None, verbose: Int = 0, warm_start: Bool = False, ccp_alpha: Float64 = 0.0, max_samples: Optional[Value] = None, monotonic_cst: Optional[Value] = None, max_leaves: Int = -1, n_bins: Int = 128, n_streams: Int = 4, max_batch_size: Int = 4096, device: Optional[String] = None, inference_engine: String = "auto", numeric_mode: Optional[String] = None, devices: Optional[Value] = None, trees_per_shard: Optional[Int] = None) raises:
+        """Random forest regressor with cuML's defaults (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: max_features=1.0, random_state=None, max_samples=None, monotonic_cst=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_estimators", named_int(n_estimators))
@@ -12703,7 +12752,8 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         put(keys, values, "verbose", named_int(verbose))
         put(keys, values, "warm_start", named_bool(warm_start))
         put(keys, values, "ccp_alpha", named_float(ccp_alpha))
-        put(keys, values, "max_samples", named_opt_float(max_samples))
+        if max_samples:
+            put(keys, values, "max_samples", max_samples.value().named())
         if monotonic_cst:
             put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "max_leaves", named_int(max_leaves))
@@ -44854,6 +44904,30 @@ struct Pipeline(MojolearnModelFile, Movable):
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput, y: List[Float64]) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), labels_matrix(y, Int(x.words[1]), "y"), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
     def classes_(self) raises -> List[Float64]:
         """The class labels of the final step (a classifier pipeline fitted on labels) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
@@ -46400,7 +46474,7 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, categories: String = "auto", drop: Optional[String] = None, sparse_output: Bool = True, dtype: Optional[String] = None, handle_unknown: String = "error", min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, feature_name_combiner: String = "concat", device: Optional[String] = None) raises:
+    def __init__(out self, *, categories: String = "auto", drop: Optional[String] = None, sparse_output: Bool = False, dtype: Optional[String] = None, handle_unknown: String = "error", min_frequency: Optional[Value] = None, max_categories: Optional[Int] = None, feature_name_combiner: String = "concat", device: Optional[String] = None) raises:
         """Encode numeric categorical features as one-hot columns (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: min_frequency=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46451,6 +46525,22 @@ struct OneHotEncoder(MojolearnModelFile, Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
@@ -57064,6 +57154,14 @@ struct RandomTreesEmbedding(MojolearnModelFile, Movable):
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
 
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
     def n_features_in_(self) raises -> Int:
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
@@ -58680,6 +58778,22 @@ struct SparseRandomProjection(MojolearnModelFile, Movable):
             keys.append(String("input_features"))
             values.append(named_texts(input_features.value()))
         return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.call_result(MEMBER_OP_TRANSFORM, -1, x.matrix(), MemberMatrix(), MemberMatrix(), List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: List[Float32], rows: Int, cols: Int) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
+
+    def fit_transform_csr(mut self, x: SparseInput) raises -> CSRAnswer:
+        """`fit_transform` when its answer is a sparse matrix, as the model's settings make it: the CSR parts."""
+        return csr_answer(self.member.fit_result(x.matrix(), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM, List[String](), List[SchemaValue]()))
 
     def components_(self) raises -> List[Float32]:
         """The random projection matrix (shape [c,d], F32)."""

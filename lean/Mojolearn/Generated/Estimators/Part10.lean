@@ -137,11 +137,11 @@ structure Params where
   radius : Arg := .unset
   /-- Embedding dimension. Default: `2`. -/
   nComponents : Arg := .unset
-  /-- 'auto' (top-k eigen solve) or 'dense'. One of: "auto", "dense". Default: `"auto"`. -/
+  /-- The solver of the kernel's largest eigenvalues. 'dense': the full eigendecomposition. 'arpack': the Lanczos iteration, which raises when it does not converge (with n_components not below the number of samples the dense solver computes them, as SciPy's eigsh does). 'auto': the Lanczos iteration with more than 200 samples and fewer than 10 components, else 'dense'. One of: "auto", "dense", "arpack". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance. Default: `0`. -/
+  /-- Convergence tolerance of the 'arpack' iteration: it stops when its largest residual is at most `tol` times the largest eigenvalue. 0 is the smallest that float32 reaches, 1e-7. The dense solver does not read it. Default: `0`. -/
   tol : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap. Default: `none`. -/
+  /-- The most rounds of the 'arpack' iteration; it raises when they are not enough. The first round builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600. None: no limit but that one. The dense solver does not read it. Default: `none`. -/
   maxIter : Arg := .unset
   /-- 'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost. One of: "auto", "FW", "D". Default: `"auto"`. -/
   pathMethod : Arg := .unset
@@ -239,9 +239,9 @@ structure Params where
   reg : Arg := .unset
   /-- 'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge. One of: "auto", "dense", "arpack". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
-  /-- Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue. Default: `1e-06`. -/
+  /-- Convergence tolerance of the iterative solvers. 'arpack' stops when its largest residual is at most `tol` times the largest inverse eigenvalue (at least 1e-7, float32's reach); the subspace iteration of 'auto' stops when the subspace changes by at most `tol` (at least 1e-5). The dense solver does not read it. Default: `1e-06`. -/
   tol : Arg := .unset
-  /-- Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough. Default: `100`. -/
+  /-- The most iterations of the 'auto' solver's subspace iteration, or the most rounds of the 'arpack' iteration (the first builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600); either raises when they are not enough. The dense solver does not read it. Default: `100`. -/
   maxIter : Arg := .unset
   /-- 'standard', 'ltsa', 'hessian' or 'modified'. One of: "standard", "ltsa", "hessian", "modified". Default: `"standard"`. -/
   method : Arg := .unset
@@ -972,11 +972,11 @@ structure Params where
   precompute : Arg := .unset
   /-- The target number of non-zero coefficients. Default: `500`. -/
   nNonzeroCoefs : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `2.220446049250313e-16`. -/
+  /-- The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing. Default: `2.220446049250313e-16`. -/
   eps : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `true`. -/
+  /-- Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there is no `coef_path_`, and `alphas_` holds the final alpha alone; the fitted model is the same. Default: `true`. -/
   fitPath : Arg := .unset
   /-- Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed. Default: `none`. -/
   jitter : Arg := .unset
@@ -1054,11 +1054,11 @@ structure Params where
   precompute : Arg := .unset
   /-- Maximum number of path steps. Default: `500`. -/
   maxIter : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `2.220446049250313e-16`. -/
+  /-- The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing. Default: `2.220446049250313e-16`. -/
   eps : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `true`. -/
+  /-- Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there is no `coef_path_`, and `alphas_` holds the final alpha alone; the fitted model is the same. Default: `true`. -/
   fitPath : Arg := .unset
   /-- Restrict the coefficients to be non-negative. Default: `false`. -/
   positive : Arg := .unset
@@ -1729,7 +1729,7 @@ structure Params where
   maxNAlphas : Arg := .unset
   /-- Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the paths' float32 tolerances are Lars' own. Default: `2.220446049250313e-16`. -/
+  /-- As `Lars`: the least diagonal entry of the Cholesky factor a feature is added with, on every fold's path and the final fit. Default: `2.220446049250313e-16`. -/
   eps : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
@@ -1815,7 +1815,7 @@ structure Params where
   maxNAlphas : Arg := .unset
   /-- Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the paths' float32 tolerances are LassoLars' own. Default: `2.220446049250313e-16`. -/
+  /-- As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with, on every fold's path and the final fit. Default: `2.220446049250313e-16`. -/
   eps : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
@@ -1899,7 +1899,7 @@ structure Params where
   precompute : Arg := .unset
   /-- Maximum number of iterations of the path. Default: `500`. -/
   maxIter : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the path's float32 tolerances are LassoLars' own. Default: `2.220446049250313e-16`. -/
+  /-- As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with. Default: `2.220446049250313e-16`. -/
   eps : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
@@ -2336,9 +2336,9 @@ structure Params where
   fitInverseTransform : Arg := .unset
   /-- The eigensolver. 'dense': the full eigendecomposition of the centered kernel. 'arpack': the Lanczos iteration for the `n_components` largest eigenvalues (with `n_components` None or not below the number of samples the dense solver computes them, as SciPy's `eigsh` does). 'randomized': the randomized range finder with `iterated_power` power iterations and the draws of `random_state`. 'auto': 'arpack' when there are more than 200 samples and fewer than 10 components, else 'dense'. One of: "auto", "dense", "arpack", "randomized". Default: `"auto"`. -/
   eigenSolver : Arg := .unset
-  /-- Fixed: the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest eigenvalue, whatever value is passed; the other solvers have no tolerance. Default: `0`. -/
+  /-- Convergence tolerance of the 'arpack' iteration: it stops when its largest residual is at most `tol` times the largest eigenvalue. 0 is the smallest that float32 reaches, 1e-7. The other solvers do not read it. Default: `0`. -/
   tol : Arg := .unset
-  /-- Fixed: the 'arpack' iteration builds at most 600 basis vectors and raises if that is not enough, whatever value is passed; the other solvers do not iterate. Default: `none`. -/
+  /-- The most rounds of the 'arpack' iteration; it raises when they are not enough. The first round builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600. None: no limit but that one. The other solvers do not read it. Default: `none`. -/
   maxIter : Arg := .unset
   /-- Power iterations of eigen_solver='randomized'; 'auto' uses 7 when n_components < 0.1 * n_samples, else 4. The other solvers do not read it. One of: "auto". Default: `"auto"`. -/
   iteratedPower : Arg := .unset

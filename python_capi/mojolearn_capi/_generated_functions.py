@@ -6138,14 +6138,14 @@ def randomized_svd(M, n_components, *, n_oversamples=_FD_F_decomposition_randomi
     """
     return _function_call(_F_decomposition_randomized_svd, (('M', M),), (('n_components', n_components, _REQUIRED), ('n_oversamples', n_oversamples, _FD_F_decomposition_randomized_svd[0]), ('n_iter', n_iter, _FD_F_decomposition_randomized_svd[1]), ('power_iteration_normalizer', power_iteration_normalizer, _FD_F_decomposition_randomized_svd[2]), ('transpose', transpose, _FD_F_decomposition_randomized_svd[3]), ('flip_sign', flip_sign, _FD_F_decomposition_randomized_svd[4]), ('random_state', random_state, _FD_F_decomposition_randomized_svd[5]), ('numeric_mode', numeric_mode, _FD_F_decomposition_randomized_svd[6]), ('device', device, _FD_F_decomposition_randomized_svd[7])))
 
-_F_decomposition_sparse_encode = _Function('decomposition.sparse_encode', {'gram': 'array|None', 'cov': 'array|None'})
-_FD_F_decomposition_sparse_encode = (None, None, 'lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
+_F_decomposition_sparse_encode = _Function('decomposition.sparse_encode', {})
+_FD_F_decomposition_sparse_encode = ('lasso_lars', None, None, True, 1000, None, True, 0, False, None, None)
 
 
-def sparse_encode(X, dictionary, *, gram=_FD_F_decomposition_sparse_encode[0], cov=_FD_F_decomposition_sparse_encode[1], algorithm=_FD_F_decomposition_sparse_encode[2], n_nonzero_coefs=_FD_F_decomposition_sparse_encode[3], alpha=_FD_F_decomposition_sparse_encode[4], copy_cov=_FD_F_decomposition_sparse_encode[5], init=None, max_iter=_FD_F_decomposition_sparse_encode[6], n_jobs=_FD_F_decomposition_sparse_encode[7], check_input=_FD_F_decomposition_sparse_encode[8], verbose=_FD_F_decomposition_sparse_encode[9], positive=_FD_F_decomposition_sparse_encode[10], numeric_mode=_FD_F_decomposition_sparse_encode[11], device=_FD_F_decomposition_sparse_encode[12]):
+def sparse_encode(X, dictionary, *, gram=None, cov=None, algorithm=_FD_F_decomposition_sparse_encode[0], n_nonzero_coefs=_FD_F_decomposition_sparse_encode[1], alpha=_FD_F_decomposition_sparse_encode[2], copy_cov=_FD_F_decomposition_sparse_encode[3], init=None, max_iter=_FD_F_decomposition_sparse_encode[4], n_jobs=_FD_F_decomposition_sparse_encode[5], check_input=_FD_F_decomposition_sparse_encode[6], verbose=_FD_F_decomposition_sparse_encode[7], positive=_FD_F_decomposition_sparse_encode[8], numeric_mode=_FD_F_decomposition_sparse_encode[9], device=_FD_F_decomposition_sparse_encode[10]):
     """Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd'
-    solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other
-    scikit-learn keywords are accepted and ignored.
+    solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov
+    give the products of the dictionary with itself and with X when they are already known.
 
     Parameters
     ----------
@@ -6155,10 +6155,12 @@ def sparse_encode(X, dictionary, *, gram=_FD_F_decomposition_sparse_encode[0], c
         The rows to code, (n_samples, n_features).
     dictionary : array (F32)
         The atoms, one per row, (n_components, n_features).
-    gram : array or None, default=None
-        scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
-    cov : array or None, default=None
-        scikit-learn's keyword, accepted and ignored.
+    gram : array (F32), optional
+        The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as given by every
+        algorithm but 'threshold', which needs none. None computes it.
+    cov : array (F32), optional
+        The atoms' products with the rows, dictionary @ X.T, when they are already known: used as given by every
+        algorithm but 'lasso_cd', which computes them from X, as scikit-learn's does. None computes them.
     algorithm : str, default='lasso_lars'
         Coding method.
     n_nonzero_coefs : int or None, default=None
@@ -6166,7 +6168,7 @@ def sparse_encode(X, dictionary, *, gram=_FD_F_decomposition_sparse_encode[0], c
     alpha : float or None, default=None
         Lasso penalty, or the threshold for 'threshold'; None is 1.0.
     copy_cov : bool, default=True
-        scikit-learn's keyword, accepted and ignored.
+        Accepted for scikit-learn's signature: cov is never written, whatever this says.
     max_iter : int, default=1000
         Maximum iterations of the Lasso methods.
     n_jobs : int or None, default=None
@@ -6188,7 +6190,7 @@ def sparse_encode(X, dictionary, *, gram=_FD_F_decomposition_sparse_encode[0], c
     code : F32
         The code, (n_samples, n_components).
     """
-    return _function_call(_F_decomposition_sparse_encode, (('X', X), ('dictionary', dictionary), ('init', init)), (('gram', gram, _FD_F_decomposition_sparse_encode[0]), ('cov', cov, _FD_F_decomposition_sparse_encode[1]), ('algorithm', algorithm, _FD_F_decomposition_sparse_encode[2]), ('n_nonzero_coefs', n_nonzero_coefs, _FD_F_decomposition_sparse_encode[3]), ('alpha', alpha, _FD_F_decomposition_sparse_encode[4]), ('copy_cov', copy_cov, _FD_F_decomposition_sparse_encode[5]), ('max_iter', max_iter, _FD_F_decomposition_sparse_encode[6]), ('n_jobs', n_jobs, _FD_F_decomposition_sparse_encode[7]), ('check_input', check_input, _FD_F_decomposition_sparse_encode[8]), ('verbose', verbose, _FD_F_decomposition_sparse_encode[9]), ('positive', positive, _FD_F_decomposition_sparse_encode[10]), ('numeric_mode', numeric_mode, _FD_F_decomposition_sparse_encode[11]), ('device', device, _FD_F_decomposition_sparse_encode[12])))
+    return _function_call(_F_decomposition_sparse_encode, (('X', X), ('dictionary', dictionary), ('gram', gram), ('cov', cov), ('init', init)), (('algorithm', algorithm, _FD_F_decomposition_sparse_encode[0]), ('n_nonzero_coefs', n_nonzero_coefs, _FD_F_decomposition_sparse_encode[1]), ('alpha', alpha, _FD_F_decomposition_sparse_encode[2]), ('copy_cov', copy_cov, _FD_F_decomposition_sparse_encode[3]), ('max_iter', max_iter, _FD_F_decomposition_sparse_encode[4]), ('n_jobs', n_jobs, _FD_F_decomposition_sparse_encode[5]), ('check_input', check_input, _FD_F_decomposition_sparse_encode[6]), ('verbose', verbose, _FD_F_decomposition_sparse_encode[7]), ('positive', positive, _FD_F_decomposition_sparse_encode[8]), ('numeric_mode', numeric_mode, _FD_F_decomposition_sparse_encode[9]), ('device', device, _FD_F_decomposition_sparse_encode[10])))
 
 _F_decomposition_dict_learning = _Function('decomposition.dict_learning', {}, omits=('n_iter',))
 _FD_F_decomposition_dict_learning = (100, 1e-08, 'lars', None, None, False, None, False, False, False, 1000, None)
@@ -20136,7 +20138,8 @@ def lars_path(X, y, Xy=_FD_F_linear_model_lars_path[0], *, Gram=_FD_F_linear_mod
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; X is never modified.
     eps : float, default=2.220446049250313e-16
-        Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars').
+        The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7
+        is left out, so a value under that changes nothing.
     copy_Gram : bool, default=True
         Accepted for scikit-learn compatibility; nothing given is modified.
     verbose : int, default=0
@@ -20192,7 +20195,7 @@ def lars_path_gram(Xy, Gram, *, n_samples, max_iter=_FD_F_linear_model_lars_path
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; unused (there is no X).
     eps : float, default=2.220446049250313e-16
-        Accepted for scikit-learn compatibility; the path's float32 tolerances are its own.
+        As lars_path: the least diagonal entry of the Cholesky factor a feature is added with.
     copy_Gram : bool, default=True
         Accepted for scikit-learn compatibility; the Gram is never modified.
     verbose : int, default=0
@@ -21037,11 +21040,11 @@ def locally_linear_embedding(X, *, n_neighbors, n_components, reg=_FD_F_manifold
         The eigen-solver, as LocallyLinearEmbedding's: 'auto' (subspace iteration where it applies, else 'dense'),
         'dense' (the full singular value decomposition) or 'arpack' (the shift-invert Lanczos iteration).
     tol : float, default=1e-06
-        Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as
-        LocallyLinearEmbedding's.
+        Convergence tolerance of the iterative solvers, as LocallyLinearEmbedding's: at least 1e-7 for 'arpack' and
+        1e-5 for the subspace iteration of 'auto'.
     max_iter : int, default=100
-        Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors,
-        whatever value is passed.
+        The most iterations of the 'auto' solver's subspace iteration, or rounds of the 'arpack' iteration, as
+        LocallyLinearEmbedding's.
     method : str, default='standard'
         The embedding variant.
     hessian_tol : float, default=0.0001
@@ -23559,7 +23562,9 @@ _FD_F_metrics_log_loss = (True, None, None)
 
 
 def log_loss(y_true, y_proba, *, normalize=_FD_F_metrics_log_loss[0], sample_weight=None, labels=None, numeric_mode=_FD_F_metrics_log_loss[1], device=_FD_F_metrics_log_loss[2]):
-    """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+    """Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The
+    columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the
+    probability of the greater of two classes.
 
     Parameters
     ----------
@@ -24820,7 +24825,8 @@ def contingency_matrix(labels_true, labels_pred, *, eps=_FD_F_metrics_contingenc
     sparse : bool, default=False
         True is refused (no sparse matrix type).
     dtype : str, default='int64'
-        The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64.
+        The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is
+        float64 whatever is named.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -25160,7 +25166,7 @@ def pairwise_distances(X, Y=None, metric=_FD_F_metrics_pairwise_distances[0], *,
         True refuses NaN and infinity in X and Y, 'allow-nan' only infinity, False neither ('nan_euclidean' always
         allows NaN).
     p : float or None, default=None
-        minkowski's p (> 0; None: 2).
+        minkowski's p (> 0; None: 2). Refused with any other metric.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -25369,7 +25375,7 @@ def pairwise_distances_chunked(X, Y=None, *, reduce_func=_FD_F_metrics_pairwise_
         The sought maximum memory, in MiB (None: 1024, scikit-learn's default): the size of a block, and the bound
         on all of them together (a larger matrix is refused).
     p : float or None, default=None
-        minkowski's p (> 0; None: 2).
+        minkowski's p (> 0; None: 2). Refused with any other metric.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -26021,7 +26027,7 @@ def check_cv(cv=_FD_F_model_selection_check_cv[0], y=None, *, classifier=_FD_F_m
     shuffle : bool, default=False
         Passed to the KFold or StratifiedKFold built from an int.
     random_state : int or str or None or estimator, default=None
-        Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an
+        Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an
         int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so
         repeated calls differ in a reproducible sequence.
     device : str or None, default=None
@@ -29376,10 +29382,9 @@ def sort_graph_by_row_values(graph, copy=_FD_F_neighbors_sort_graph_by_row_value
     sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in
     their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a
     dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries
-    summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer
+    summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer
     is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never
-    changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no
-    effect). Values are float32.
+    changed). Values are float32.
 
     Parameters
     ----------
@@ -29391,8 +29396,7 @@ def sort_graph_by_row_values(graph, copy=_FD_F_neighbors_sort_graph_by_row_value
         always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in
         place when copy is False).
     warn_when_not_sorted : bool, default=True
-        Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted
-        graph.
+        Whether to raise an EfficiencyWarning when the graph was not already a CSR matrix sorted by row values.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -48588,7 +48592,7 @@ def cdist(XA, XB, metric=_FD_F_spatial_distance_cdist[0], *, out=None, p=_FD_F_s
     metric : str, default='euclidean'
         The distance metric, by SciPy's name or alias (case-insensitive).
     p : float or None, default=None
-        minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+        minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -48627,7 +48631,7 @@ def pdist(X, metric=_FD_F_spatial_distance_pdist[0], *, out=None, p=_FD_F_spatia
     metric : str, default='euclidean'
         The distance metric, by SciPy's name or alias (case-insensitive).
     p : float or None, default=None
-        minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+        minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 

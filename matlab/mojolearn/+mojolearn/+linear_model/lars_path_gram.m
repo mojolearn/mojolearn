@@ -9,7 +9,7 @@ function varargout = lars_path_gram(varargin)
 %     alpha_min: Minimum correlation along the path (float, default 0.0).
 %     method: 'lar' or 'lasso' (str, default "lar").
 %     copy_X: Accepted for scikit-learn compatibility; unused (there is no X) (bool, default true).
-%     eps: Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (float, default 2.220446049250313e-16).
+%     eps: As lars_path: the least diagonal entry of the Cholesky factor a feature is added with (float, default 2.220446049250313e-16).
 %     copy_Gram: Accepted for scikit-learn compatibility; the Gram is never modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     return_path: Return the whole path; False: only its last point (bool, default true).

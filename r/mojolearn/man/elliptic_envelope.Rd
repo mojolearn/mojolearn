@@ -9,7 +9,7 @@ elliptic_envelope(..., store_precision = TRUE, assume_centered = FALSE,
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{store_precision}{Publish `precision_` (the precision is always computed) (default TRUE).}
+\item{store_precision}{Publish `precision_`; with False it is None (`get_precision` still answers it) (default TRUE).}
 \item{assume_centered}{Take the location as zero (default FALSE).}
 \item{support_fraction}{Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2 (default NULL).}
 \item{contamination}{Expected share of outliers, in (0, 0.5] (default 0.1).}

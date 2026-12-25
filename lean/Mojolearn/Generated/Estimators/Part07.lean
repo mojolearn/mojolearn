@@ -22,7 +22,7 @@ structure Params where
   interactionOnly : Arg := .unset
   /-- Include the constant column of ones. Default: `true`. -/
   includeBias : Arg := .unset
-  /-- Memory order of the output array; ``'F'`` returns the same values column-major. One of: "C", "F". Default: `"C"`. -/
+  /-- Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order. One of: "C", "F". Default: `"C"`. -/
   order : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -360,7 +360,7 @@ structure Params where
   strategy : Arg := .unset
   /-- numpy quantile method for ``strategy='quantile'``. One of: "averaged_inverted_cdf", "linear", "inverted_cdf", "closest_observation", "interpolated_inverted_cdf", "hazen", "weibull", "median_unbiased", "normal_unbiased". Default: `"averaged_inverted_cdf"`. -/
   quantileMethod : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the output is always float32. Default: `none`. -/
+  /-- The type of the array `transform` returns: 'float32' or 'float64'. None is float32. One of: "float32", "f4", "<f4", "float64", "f8", "<f8", "float", "double". Default: `none`. -/
   dtype : Arg := .unset
   /-- Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement. Default: `200000`. -/
   subsample : Arg := .unset
@@ -432,7 +432,7 @@ structure Params where
   extrapolation : Arg := .unset
   /-- Keep the last spline of each feature; when False it is dropped. Default: `true`. -/
   includeBias : Arg := .unset
-  /-- Memory order of the output array. One of: "C", "F". Default: `"C"`. -/
+  /-- Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order. One of: "C", "F". Default: `"C"`. -/
   order : Arg := .unset
   /-- ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. One of: "error", "zeros". Default: `"error"`. -/
   handleMissing : Arg := .unset
@@ -492,7 +492,7 @@ namespace OrdinalEncoder
 structure Params where
   /-- ``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric). Default: `"auto"`. -/
   categories : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the output is always float32. Default: `none`. -/
+  /-- The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of: "float32", "f4", "<f4", "float64", "f8", "<f8", "float", "double", "int32", "i4", "<i4", "int64", "i8", "<i8", "int". Default: `none`. -/
   dtype : Arg := .unset
   /-- ``'error'`` raises ``ValueError`` when transform (or fit, with given ``categories``) meets a value outside the categories. One of: "error", "use_encoded_value". Default: `"error"`. -/
   handleUnknown : Arg := .unset
@@ -570,9 +570,9 @@ structure Params where
   categories : Arg := .unset
   /-- Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column. Default: `none`. -/
   drop : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the output is always dense. Default: `true`. -/
+  /-- Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array. The default here is False; scikit-learn's is True. Default: `false`. -/
   sparseOutput : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the output is always float32. Default: `none`. -/
+  /-- The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64). One of: "float32", "f4", "<f4", "float64", "f8", "<f8", "float", "double", "int32", "i4", "<i4", "int64", "i8", "<i8", "int". Default: `none`. -/
   dtype : Arg := .unset
   /-- ``'error'`` raises ``ValueError`` on a value outside the categories. One of: "error", "ignore", "infrequent_if_exist", "warn". Default: `"error"`. -/
   handleUnknown : Arg := .unset
@@ -824,7 +824,7 @@ structure Params where
   func : Arg := .unset
   /-- The name of the function inverse_transform applies, from the same list as func; None is the identity. 'absolute' is 'abs', 'psi' is 'digamma' and 'rint' is 'round' (halves to the even number): two names of one function each, as in NumPy and SciPy. A callable is refused, as for func. One of: "erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit", "log1p", "expm1", "entr", "softplus", "i0", "gelu", "silu", "leaky_relu", "elu", "hard_sigmoid", "hard_swish", "clip", "abs", "absolute", "floor", "ceil", "round", "rint", "sin", "cos", "sign", "reciprocal", "logical_not", "pow_scalar", "relu", "sigmoid", "tanh", "exp", "log", "sqrt", "square", "log_ndtr", "gamma", "loggamma", "rgamma", "gammasgn", "erfinv", "erfcinv", "erfcx", "erfi", "dawsn", "cbrt", "exp2", "exp10", "cosm1", "sinc", "exprel", "sindg", "cosdg", "tandg", "cotdg", "expi", "spence", "factorial", "factorial2", "exp1", "j0", "j1", "y0", "y1", "i0e", "i1", "i1e", "k0e", "k1e", "k0", "k1". Default: `none`. -/
   inverseFunc : Arg := .unset
-  /-- Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True. Default: `false`. -/
+  /-- With True, fit, transform and inverse_transform raise ValueError for an X that holds NaN or infinity. With False (the default) the function is applied to those values as to any other. X is read as a two-dimensional float32 array either way. Default: `false`. -/
   validate : Arg := .unset
   /-- Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer. Default: `false`. -/
   acceptSparse : Arg := .unset

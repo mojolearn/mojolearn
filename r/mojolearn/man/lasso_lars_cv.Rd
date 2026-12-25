@@ -17,7 +17,7 @@ lasso_lars_cv(..., fit_intercept = TRUE, verbose = FALSE, max_iter = 500,
 \item{cv}{None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
 \item{max_n_alphas}{The most points of the merged grid the cross-validated error is computed on (default 1000).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device (default NULL).}
-\item{eps}{Accepted for scikit-learn compatibility; the paths' float32 tolerances are LassoLars' own (default 2.220446049250313e-16).}
+\item{eps}{As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with, on every fold's path and the final fit (default 2.220446049250313e-16).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{positive}{Restrict the coefficients to be >= 0 (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}

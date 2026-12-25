@@ -66,6 +66,11 @@ pub const MOJOLEARN_CALL_CHECK_DST: i64 = 1152921504606846976;
 /// int64 words at out_dtype. The second receives the checked-call flags or zero.
 /// Calls without this flag retain their original layout and destination conversions.
 pub const MOJOLEARN_CALL_KEEP_FORM: i64 = 576460752303423488;
+/// Or-ed into member_call_form's flags by a caller whose arrays have either memory order (NumPy's): a matrix answer of a
+/// model made with order='F' (PolynomialFeatures, SplineTransformer) is then presented with MOJOLEARN_LAYOUT_COLUMN_MAJOR
+/// in its dtype word, the dtype word of the dst to allocate column by column and pass. An ask's flag only, never a call's;
+/// without it the form is row-major whatever the parameter says, and any caller may still pass a column-major dst.
+pub const MOJOLEARN_CALL_DST_ORDER: i64 = 4611686018427387904;
 /// `#define MOJOLEARN_NOTICED` of the header.
 pub const MOJOLEARN_NOTICED: i64 = 3;
 /// The checked form changed before execution. Only this status calls for a fresh sizing ask and retry.
@@ -1492,7 +1497,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 340798676525931336;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 983339843745418132;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1609,6 +1614,8 @@ pub const MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT: i64 = 10;
 pub const MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT: i64 = 11;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA: i64 = 12;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY: i64 = 13;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.

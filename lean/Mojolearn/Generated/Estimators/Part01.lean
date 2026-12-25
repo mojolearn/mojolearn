@@ -2757,11 +2757,11 @@ structure Params where
   estimators : Arg := .unset
   /-- 'hard' predicts the weighted majority of the members' predicted labels; 'soft' the argmax of the weighted average of their predict_proba (every member then needs predict_proba). One of: "hard", "soft". Default: `"hard"`. -/
   voting : Arg := .unset
-  /-- One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Default: `none`. -/
+  /-- One weight per listed estimator, a 'drop' one's included and not read; None weighs them equally. Another count raises ValueError after the members are fitted. Default: `none`. -/
   weights : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Kept for scikit-learn compatibility; transform always returns a 2-D array. Default: `true`. -/
+  /-- The shape of transform with voting='soft': True puts the estimators' probabilities side by side, (n_samples, n_estimators * n_classes); False keeps one block per estimator, (n_estimators, n_samples, n_classes). Not read with voting='hard'. Default: `true`. -/
   flattenTransform : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
@@ -2792,7 +2792,7 @@ def predictProba (m : VotingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) :
 def score (m : VotingClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 295 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
-/-- Each estimator's answer for the rows of X side by side: with voting='soft' its class probabilities (n_classes columns per estimator), with 'hard' its predicted class index (one column per estimator). Returns a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators); estimators set to 'drop' are left out. Raises NotFittedError before fit. -/
+/-- Each estimator's answer for the rows of X side by side: with voting='soft' its class probabilities (n_classes columns per estimator), with 'hard' its predicted class index (one column per estimator). Returns a float64 array of shape (n_samples, n_estimators * n_classes) or (n_samples, n_estimators), or with voting='soft' and flatten_transform=False (n_estimators, n_samples, n_classes); estimators set to 'drop' are left out. Raises NotFittedError before fit. -/
 def transform (m : VotingClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 296 "transform" (Option.some X) Option.none Option.none kwargs
 
@@ -2839,7 +2839,7 @@ namespace VotingRegressor
 structure Params where
   /-- Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped. Required. -/
   estimators : Arg := .unset
-  /-- One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Default: `none`. -/
+  /-- One weight per listed estimator, a 'drop' one's included and not read; None weighs them equally. Another count raises ValueError after the members are fitted. Default: `none`. -/
   weights : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset

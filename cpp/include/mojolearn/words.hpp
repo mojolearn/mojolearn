@@ -55,6 +55,7 @@ inline const char *category_word(std::int64_t code) noexcept {
         case 10: return "ConstantInputWarning";
         case 11: return "NearConstantInputWarning";
         case 12: return "DegenerateDataWarning";
+        case 13: return "EfficiencyWarning";
         default: return "Warning";
     }
 }

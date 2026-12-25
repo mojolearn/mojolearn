@@ -1,16 +1,16 @@
 function varargout = sparse_encode(varargin)
-%SPARSE_ENCODE  Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+%SPARSE_ENCODE  Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
 %   [code] = mojolearn.decomposition.sparse_encode(X, dictionary, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     init: an array (F32), optional. Starting code for 'lasso_cd', (n_samples, n_components).
 %     X: an array (F32). The rows to code, (n_samples, n_features).
 %     dictionary: an array (F32). The atoms, one per row, (n_components, n_features).
-%     gram: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary) (array|None, default null).
-%     cov: scikit-learn's keyword, accepted and ignored (array|None, default null).
+%     gram: an array (F32), optional. The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as given by every algorithm but 'threshold', which needs none. None computes it.
+%     cov: an array (F32), optional. The atoms' products with the rows, dictionary @ X.T, when they are already known: used as given by every algorithm but 'lasso_cd', which computes them from X, as scikit-learn's does. None computes them.
 %     algorithm: Coding method (str, default "lasso_lars").
 %     n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)) (int|None, default null).
 %     alpha: Lasso penalty, or the threshold for 'threshold'; None is 1.0 (float|None, default null).
-%     copy_cov: scikit-learn's keyword, accepted and ignored (bool, default true).
+%     copy_cov: Accepted for scikit-learn's signature: cov is never written, whatever this says (bool, default true).
 %     max_iter: Maximum iterations of the Lasso methods (int, default 1000).
 %     n_jobs: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core) (int|None, default null).
 %     check_input: scikit-learn's keyword, accepted and ignored (the input is always checked) (bool, default true).

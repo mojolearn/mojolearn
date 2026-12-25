@@ -1686,7 +1686,7 @@ structure Params where
   minSamplesSplit : Arg := .unset
   /-- Minimum number of rows in each leaf. Default: `1`. -/
   minSamplesLeaf : Arg := .unset
-  /-- Stored for scikit-learn compatibility; not used by the fit. Default: `0.0`. -/
+  /-- The smallest share of the rows (of their total weight) a leaf may hold, from 0.0 to 0.5. Default: `0.0`. -/
   minWeightFractionLeaf : Arg := .unset
   /-- Grow each tree best-first to at most this many leaves. Default: `none`. -/
   maxLeafNodes : Arg := .unset
@@ -1897,7 +1897,7 @@ structure Params where
   batchSize : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; `labels_` is always computed. Default: `true`. -/
+  /-- Assign every row to its nearest center after the last step: `labels_` and the exact `inertia_`. With False there is no `labels_` (and `fit_predict` is refused), and `inertia_` is the steps' exponentially weighted average of the batch inertia times the number of rows; a fit of one step takes the exact one. Default: `true`. -/
   computeLabels : Arg := .unset
   /-- Non-negative seed for the batch draws and initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -3023,7 +3023,7 @@ structure Params where
   density : Arg := .unset
   /-- Distortion bound of the 'auto' target dimension. Default: `0.1`. -/
   eps : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the projection is always dense. Default: `false`. -/
+  /-- When X is sparse, return the projection as a dense array (True) or as a sparse CSR matrix (False). A dense X always gives a dense array. Default: `false`. -/
   denseOutput : Arg := .unset
   /-- Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Default: `false`. -/
   computeInverseComponents : Arg := .unset
@@ -3643,7 +3643,7 @@ structure Params where
   ridgeAlpha : Arg := .unset
   /-- Maximum number of passes over the data. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- Accepted and not used. Default: `none`. -/
+  /-- Not carried: must be None. Default: `none`. -/
   callback : Arg := .unset
   /-- Features per mini-batch. Default: `3`. -/
   batchSize : Arg := .unset
@@ -3722,7 +3722,7 @@ namespace MinCovDet
 
 /-- The parameters of `MinCovDet` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Publish `precision_` (the precision is always computed). Default: `true`. -/
+  /-- Publish `precision_`; with False it is None (`get_precision` still answers it). Default: `true`. -/
   storePrecision : Arg := .unset
   /-- Take the location as zero. Default: `false`. -/
   assumeCentered : Arg := .unset
@@ -3765,7 +3765,7 @@ def errorNorm (m : MinCovDet) (X : NDArray) (norm : Arg := .unset) (scaling : Ar
 def location_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "location_" 0
 
 /-- The precision of the robust covariance (None when `store_precision` is False). (Python's `precision_`, shape [d,d].) -/
-def precision_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "precision_" 0
+def precision_ (m : MinCovDet) : IO Value := Runtime.attr m.model "precision_"
 
 /-- The location before reweighting. (Python's `raw_location_`, shape [d].) -/
 def rawLocation_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "raw_location_" 0
@@ -3806,7 +3806,7 @@ namespace EllipticEnvelope
 
 /-- The parameters of `EllipticEnvelope` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Publish `precision_` (the precision is always computed). Default: `true`. -/
+  /-- Publish `precision_`; with False it is None (`get_precision` still answers it). Default: `true`. -/
   storePrecision : Arg := .unset
   /-- Take the location as zero. Default: `false`. -/
   assumeCentered : Arg := .unset
@@ -3867,7 +3867,7 @@ def errorNorm (m : EllipticEnvelope) (X : NDArray) (norm : Arg := .unset) (scali
 def location_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "location_" 0
 
 /-- The precision of the robust covariance (None when `store_precision` is False). (Python's `precision_`, shape [d,d].) -/
-def precision_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "precision_" 0
+def precision_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "precision_"
 
 /-- The location before reweighting. (Python's `raw_location_`, shape [d].) -/
 def rawLocation_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "raw_location_" 0

@@ -1730,7 +1730,7 @@ mojolearn_new FeatureUnion "FeatureUnion"
 def fit (m : FeatureUnion) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 56 "fit" (Option.some X) y Option.none kwargs
 
-/-- Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit. -/
+/-- Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when a transformer's output is one (OneHotEncoder(sparse_output=True)). Raises NotFittedError before fit. -/
 def transform (m : FeatureUnion) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 57 "transform" (Option.some X) Option.none Option.none kwargs
 
@@ -1767,7 +1767,7 @@ structure Params where
   transformers : Arg := .unset
   /-- What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer. Default: `"drop"`. -/
   remainder : Arg := .unset
-  /-- Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse). Default: `0.3`. -/
+  /-- When an entry's output is a sparse matrix (OneHotEncoder(sparse_output=True)), the joined output is a sparse CSR matrix if the share of stored entries over the training rows, counting every entry of a dense output, is below this value; otherwise, and when every output is dense, it is dense. 0 always gives a dense output. Default: `0.3`. -/
   sparseThreshold : Arg := .unset
   /-- The most entries fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
@@ -1788,7 +1788,7 @@ mojolearn_new ColumnTransformer "ColumnTransformer"
 def fit (m : ColumnTransformer) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 60 "fit" (Option.some X) y Option.none kwargs
 
-/-- Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit. -/
+/-- Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when sparse_output_ is True. Raises NotFittedError before fit. -/
 def transform (m : ColumnTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 61 "transform" (Option.some X) Option.none Option.none kwargs
 
@@ -1803,7 +1803,7 @@ def getFeatureNamesOut (m : ColumnTransformer) (inputFeatures : Arg := .unset) (
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
 
-/-- Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block. (Python's `sparse_output_`, shape scalar.) -/
+/-- Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold). (Python's `sparse_output_`, shape scalar.) -/
 def sparseOutput_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "sparse_output_"
 
 /-- The fitted transformers by name. (Python's `named_transformers_`, shape [m].) -/

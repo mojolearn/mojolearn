@@ -11,9 +11,9 @@ classdef LassoLars < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).
 %     precompute: Accepted for scikit-learn compatibility; ignored (bool|str, default "auto").
 %     max_iter: Maximum number of path steps (int, default 500).
-%     eps: Accepted for scikit-learn compatibility; ignored (float, default 2.220446049250313e-16).
+%     eps: The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (float, default 2.220446049250313e-16).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
-%     fit_path: Accepted for scikit-learn compatibility; ignored (bool, default true).
+%     fit_path: Keep every step of the path in `coef_path_` and `alphas_`. With False nothing is kept along the way: there is no `coef_path_`, and `alphas_` holds the final alpha alone; the fitted model is the same (bool, default true).
 %     positive: Restrict the coefficients to be non-negative (bool, default false).
 %     jitter: Upper bound of a uniform noise added to each value of `y` before the fit, for stability; None (the default) adds none. The noise is drawn in [0, jitter) with `random_state`, from Mojolearn's own random stream: the same on every device, but not scikit-learn's draws for the same seed (float|None, default null).
 %     random_state: The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run (int|None, default null).

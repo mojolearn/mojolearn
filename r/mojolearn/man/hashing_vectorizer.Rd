@@ -26,7 +26,7 @@ hashing_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "s
 \item{binary}{Every stored entry becomes 1 (before the norm) (default FALSE).}
 \item{norm}{Each row scaled to unit norm ('l1', 'l2') or None. Computed in float32 (default "l2").}
 \item{alternate_sign}{Give each entry the sign of its hash, so collisions tend to cancel (default TRUE).}
-\item{dtype}{The type scikit-learn returns; the values are answered as float64 (the norm's float32 values exactly) (default "float64").}
+\item{dtype}{The type of the matrix's values: 'float64', 'float32', 'int64' or 'int32'. With a norm the values are computed in float32, and an integer type is answered as float64 (default "float64").}
 \item{device}{Where the work runs; every device gives the same bits. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
@@ -35,8 +35,8 @@ hashing_vectorizer(..., input = "content", encoding = "utf-8", decode_error = "s
 \describe{
 \item{\code{fit()}}{Only checks the parameters. Returns the vectorizer.}
 \item{\code{partial_fit()}}{Only checks the parameters. Returns the vectorizer.}
-\item{\code{transform()}}{The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values. \code{shape}: (rows, n_features).}
-\item{\code{fit_transform()}}{fit, then transform. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values. \code{shape}: (rows, n_features).}
+\item{\code{transform()}}{The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
+\item{\code{fit_transform()}}{fit, then transform. Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
 }
 }
 \examples{

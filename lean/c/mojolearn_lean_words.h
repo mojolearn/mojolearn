@@ -48,6 +48,7 @@ static const char *ml_category_name(int64_t code) {
         case 10: return "ConstantInputWarning";
         case 11: return "NearConstantInputWarning";
         case 12: return "DegenerateDataWarning";
+        case 13: return "EfficiencyWarning";
         default: return "Warning";
     }
 }

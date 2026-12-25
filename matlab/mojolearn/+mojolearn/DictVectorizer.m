@@ -6,7 +6,7 @@ classdef DictVectorizer < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     dtype: The type scikit-learn returns; the values are answered as float64 (str, default "float64").
+%     dtype: The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part) (str, default "float64").
 %     separator: Joins a feature and a str value into one feature name ('f=v') (str, default "=").
 %     sparse: True answers a sparse CSR matrix, False a dense array (bool, default true).
 %     sort: Sort the feature names (else they keep the order first seen) (bool, default true).

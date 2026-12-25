@@ -14,7 +14,7 @@ spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform",
 \item{knots}{``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates) (default "uniform").}
 \item{extrapolation}{Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values (default "constant").}
 \item{include_bias}{Keep the last spline of each feature; when False it is dropped (default TRUE).}
-\item{order}{Memory order of the output array (default "C").}
+\item{order}{Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (default "C").}
 \item{handle_missing}{``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros (default "error").}
 \item{sparse_output}{Must be False; True raises ``NotImplementedError`` (default FALSE).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

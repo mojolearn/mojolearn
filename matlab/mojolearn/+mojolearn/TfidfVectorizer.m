@@ -22,7 +22,7 @@ classdef TfidfVectorizer < mojolearn.Model
 %     max_features: As CountVectorizer's (int|None, default null).
 %     vocabulary: As CountVectorizer's (dict|list|None, default null).
 %     binary: Every nonzero term frequency becomes 1 before the idf weighting (bool, default false).
-%     dtype: The type of the matrix scikit-learn returns. The weights are computed in float32 (the same bits on every device) and answered as float64 holding those values exactly (str, default "float64").
+%     dtype: The type of the matrix's values: 'float64' or 'float32'. The weights are computed in float32 (the same bits on every device), and float64 holds those values exactly. An integer type is answered as float64, as in scikit-learn (str, default "float64").
 %     norm: Each row scaled to unit norm: 'l2' (sum of squares 1), 'l1' (sum of absolute values 1) or None (str|None, default "l2").
 %     use_idf: Weight by the inverse document frequency (bool, default true).
 %     smooth_idf: Add one to the document frequencies, as if an extra document held every term once: idf = ln((1 + n) / (1 + df)) + 1 (bool, default true).

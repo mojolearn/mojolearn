@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 340798676525931336LL
+#define MOJOLEARN_SCHEMA_HASH 983339843745418132LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -72,6 +72,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT 10
 #define MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT 11
 #define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA 12
+#define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY 13
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -826,7 +827,7 @@
  *   get_feature_names_out names of n_features_in_ axis 0 (*, input_features=null) -> RESULT text "names"
  * ColumnTransformer attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   sparse_output_         a constant scalar I64
+ *   sparse_output_         MOJOLEARN_BLOCK_FAMILY+28 scalar F64
  *   named_transformers_    mojolearn_estimator_result [m] I64
  *   transformers_          mojolearn_estimator_result [m] I64
  *   output_indices_        mojolearn_estimator_result scalar I64
@@ -2221,7 +2222,7 @@
  *   n_jobs                     number                 fit       default null
  *   estimators                 estimator_list         fit       default null
  *   weights                    ignored                fit       default null
- *   flatten_transform          ignored                fit       default true
+ *   flatten_transform          truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
  * VotingClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
@@ -2717,8 +2718,8 @@
  *   device                     device                 construct default null
  * CountVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
  *   inverse_transform  MOJOLEARN_OP_TRANSFORM query 3 (X:given[n,d]) -> (data U8, lengths I64, counts I64)
  *   get_feature_names_out MOJOLEARN_OP_TRANSFORM query 4 (, *, input_features=null) -> (data U8, lengths I64)
  * CountVectorizer attributes:
@@ -2757,8 +2758,8 @@
  *   device                     device                 construct default null
  * TfidfVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n], y:batch[d,1]) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
  *   inverse_transform  MOJOLEARN_OP_TRANSFORM query 3 (X:given[n,d]) -> (data U8, lengths I64, counts I64)
  *   get_feature_names_out MOJOLEARN_OP_TRANSFORM query 4 (, *, input_features=null) -> (data U8, lengths I64)
  * TfidfVectorizer attributes:
@@ -2794,8 +2795,8 @@
  * HashingVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (X:given[1,n]?, y:batch[d,1]?) -> self
  *   partial_fit        MOJOLEARN_OP_TRANSFORM query 6 (X:given[1,n]?, y:batch[d,1]?) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data F64, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (X:given[1,n], y:batch[d,1]) -> (indptr I64, indices I32, data entry, shape I64)
  * HashingVectorizer attributes:
  */
 
@@ -2835,7 +2836,7 @@
  *   device                     device                 construct default null
  * FeatureHasher methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null, *, y=null) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, raw_X=null) -> (indptr I64, indices I32, data F64, shape I64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, raw_X=null) -> (indptr I64, indices I32, data entry, shape I64)
  * FeatureHasher attributes:
  */
 
@@ -2853,8 +2854,8 @@
  *   device                     device                 construct default null
  * DictVectorizer methods:
  *   fit                MOJOLEARN_OP_TRANSFORM query 0 (, *, X=null) -> self
- *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, X=null) -> (indptr I64, indices I32, data F64, shape I64, dense F64)
- *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (, *, X=null) -> (indptr I64, indices I32, data F64, shape I64, dense F64)
+ *   transform          MOJOLEARN_OP_TRANSFORM query 1 (, *, X=null) -> (indptr I64, indices I32, data entry, shape I64, dense entry)
+ *   fit_transform      MOJOLEARN_OP_TRANSFORM query 2 (, *, X=null) -> (indptr I64, indices I32, data entry, shape I64, dense entry)
  *   inverse_transform  MOJOLEARN_OP_TRANSFORM query 3 (X:given[n,d], *, dict_type=null) -> (data U8, lengths I64, values F64, counts I64)
  *   get_feature_names_out MOJOLEARN_OP_TRANSFORM query 4 (, *, input_features=null) -> (data U8, lengths I64)
  *   restrict           MOJOLEARN_OP_TRANSFORM query 5 (X:given[1,n], *, indices=false) -> self
@@ -3436,7 +3437,7 @@
  *   monotonic_cst              int_list               construct default null
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
- *   max_samples                number                 construct default null
+ *   max_samples                union                  construct default null
  *   n_estimators               number                 fit_xy    default 100
  *   max_depth                  number                 fit_xy    default null
  *   max_leaves                 max_leaves             construct default -1
@@ -3502,7 +3503,7 @@
  *   monotonic_cst              int_list               construct default null
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
- *   max_samples                number                 construct default null
+ *   max_samples                union                  construct default null
  *   n_estimators               number                 fit_xy    default 100
  *   max_depth                  number                 fit_xy    default null
  *   max_leaves                 max_leaves             construct default -1
@@ -10217,7 +10218,7 @@
  *   subsample                  number                 fit_xy    default 200000
  *   random_state               number                 fit_xy    default null
  *   n_bins                     union                  fit_xy    default 5
- *   dtype                      ignored                fit       default null
+ *   dtype                      enum                   fit       default null
  * KBinsDiscretizer methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], sample_weight:F32[n]?) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
@@ -10273,7 +10274,7 @@
  *   unknown_value              union                  fit       default null
  *   encoded_missing_value      union                  fit       default null
  *   categories                 hook                   fit_xy    default "auto"
- *   dtype                      ignored                fit       default null
+ *   dtype                      enum                   fit       default null
  * OrdinalEncoder methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,d]
@@ -10302,8 +10303,8 @@
  *   handle_unknown             enum                   fit       default "error"
  *   categories                 hook                   fit_xy    default "auto"
  *   drop                       hook                   fit       default null
- *   sparse_output              ignored                fit       default true
- *   dtype                      ignored                fit       default null
+ *   sparse_output              truthy                 fit       default false
+ *   dtype                      enum                   fit       default null
  *   feature_name_combiner      enum                   fit       default "concat"
  * OneHotEncoder methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -10399,7 +10400,7 @@
  *   device                     device                 construct default null
  *   func                       enum                   fit       default null
  *   inverse_func               enum                   fit       default null
- *   validate                   ignored                fit       default false
+ *   validate                   truthy                 fit       default false
  *   accept_sparse              ignored                fit       default false
  *   check_inverse              truthy                 fit       default true
  *   feature_names_out          enum                   fit       default null
@@ -12913,7 +12914,7 @@
  *   max_depth                  number                 fit_data  default 5
  *   min_samples_split          number                 fit_data  default 2
  *   min_samples_leaf           number                 fit_data  default 1
- *   min_weight_fraction_leaf   ignored                fit       default 0.0
+ *   min_weight_fraction_leaf   number                 fit_data  default 0.0
  *   max_leaf_nodes             number                 fit_data  default null
  *   min_impurity_decrease      number                 fit_data  default 0.0
  * RandomTreesEmbedding methods:
@@ -12999,7 +13000,7 @@
  *   reassignment_ratio         number                 fit_data  default 0.01
  *   store_history              truthy                 fit       default false
  *   verbose                    ignored                fit       default 0
- *   compute_labels             ignored                fit       default true
+ *   compute_labels             truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
  * MiniBatchKMeans methods:
@@ -13450,7 +13451,7 @@
  *   density                    union                  fit_xy    default "auto"
  *   compute_inverse_components truthy                 fit_xy    default false
  *   random_state               number                 fit_xy    default null
- *   dense_output               ignored                fit       default false
+ *   dense_output               truthy                 fit       default false
  *   device                     device                 construct default null
  * SparseRandomProjection methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -13706,7 +13707,7 @@
  *   alpha                      number                 fit_xy    default 1
  *   tol                        number                 fit_xy    default 0.001
  *   ridge_alpha                number                 fit_xy    default 0.01
- *   callback                   ignored                fit       default null
+ *   callback                   refuse_unless_default  fit       default null
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default false
  *   device                     device                 construct default null
@@ -13735,7 +13736,7 @@
  *   random_state               number                 fit_data  default null
  *   support_fraction           number                 fit_data  default null
  *   assume_centered            truthy                 fit_data  default false
- *   store_precision            ignored                fit       default true
+ *   store_precision            truthy                 fit       default true
  *   device                     device                 construct default null
  * MinCovDet methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -13768,7 +13769,7 @@
  *   random_state               number                 fit_data  default null
  *   support_fraction           number                 fit_data  default null
  *   assume_centered            truthy                 fit_data  default false
- *   store_precision            ignored                fit       default true
+ *   store_precision            truthy                 fit       default true
  *   device                     device                 construct default null
  * EllipticEnvelope methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -13857,8 +13858,8 @@
  *   p                          number                 fit_xy    default 2
  *   metric_params              ignored                fit_xy    default null
  *   n_components               number                 fit_xy    default 2
- *   tol                        ignored                fit       default 0
- *   max_iter                   ignored                fit       default null
+ *   tol                        number                 fit       default 0
+ *   max_iter                   number                 fit       default null
  *   neighbors_algorithm        enum                   fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * Isomap methods:
@@ -13898,7 +13899,7 @@
  *   modified_tol               number                 fit_xy    default 1e-12
  *   max_iter                   number                 fit_xy    default 100
  *   random_state               number                 fit_xy    default null
- *   tol                        ignored                fit       default 1e-06
+ *   tol                        number                 fit       default 1e-06
  *   neighbors_algorithm        enum                   fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * LocallyLinearEmbedding methods:
@@ -14200,9 +14201,9 @@
  *   n_nonzero_coefs            number                 fit_data  default 500
  *   verbose                    ignored                fit       default false
  *   precompute                 ignored                fit       default "auto"
- *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
- *   fit_path                   ignored                fit       default true
+ *   fit_path                   truthy                 fit       default true
  *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * Lars methods:
@@ -14235,9 +14236,9 @@
  *   positive                   truthy                 fit_data  default false
  *   verbose                    ignored                fit       default false
  *   precompute                 ignored                fit       default "auto"
- *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
- *   fit_path                   ignored                fit       default true
+ *   fit_path                   truthy                 fit       default true
  *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * LassoLars methods:
@@ -14510,7 +14511,7 @@
  *   verbose                    ignored                fit       default false
  *   precompute                 ignored                fit       default "auto"
  *   n_jobs                     ignored                fit       default null
- *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   device                     device                 construct default null
  * LarsCV methods:
@@ -14546,7 +14547,7 @@
  *   verbose                    ignored                fit       default false
  *   precompute                 ignored                fit       default "auto"
  *   n_jobs                     ignored                fit       default null
- *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   device                     device                 construct default null
  * LassoLarsCV methods:
@@ -14581,7 +14582,7 @@
  *   noise_variance             union                  fit_data  default null
  *   verbose                    ignored                fit       default false
  *   precompute                 ignored                fit       default "auto"
- *   eps                        ignored                fit       default 2.220446049250313e-16
+ *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   device                     device                 construct default null
  * LassoLarsIC methods:
@@ -14751,8 +14752,8 @@
  *   coef0                      number                 fit_xy    default 1
  *   remove_zero_eig            truthy                 fit_xy    default false
  *   alpha                      number                 fit       default 1.0
- *   tol                        ignored                fit       default 0
- *   max_iter                   ignored                fit       default null
+ *   tol                        number                 fit_xy    default 0
+ *   max_iter                   number                 fit_xy    default null
  *   iterated_power             enum                   fit_xy    default "auto"
  *   random_state               number                 fit_xy    default null
  *   copy_X                     ignored                fit       default true

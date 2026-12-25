@@ -9,9 +9,9 @@ classdef Isomap < mojolearn.Model
 %     n_neighbors: Neighbors of each point; None with a `radius` (int|None, default 5).
 %     radius: Neighborhood radius; used when `n_neighbors` is None (float|None, default null).
 %     n_components: Embedding dimension (int, default 2).
-%     eigen_solver: 'auto' (top-k eigen solve) or 'dense' (str, default "auto").
-%     tol: Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance (float, default 0).
-%     max_iter: Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap (int|None, default null).
+%     eigen_solver: The solver of the kernel's largest eigenvalues. 'dense': the full eigendecomposition. 'arpack': the Lanczos iteration, which raises when it does not converge (with n_components not below the number of samples the dense solver computes them, as SciPy's eigsh does). 'auto': the Lanczos iteration with more than 200 samples and fewer than 10 components, else 'dense' (str, default "auto").
+%     tol: Convergence tolerance of the 'arpack' iteration: it stops when its largest residual is at most `tol` times the largest eigenvalue. 0 is the smallest that float32 reaches, 1e-7. The dense solver does not read it (float, default 0).
+%     max_iter: The most rounds of the 'arpack' iteration; it raises when they are not enough. The first round builds max(2 n_components + 1, 20) basis vectors and each further one doubles them, up to 600. None: no limit but that one. The dense solver does not read it (int|None, default null).
 %     path_method: 'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost (str, default "auto").
 %     neighbors_algorithm: 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same (str, default "auto").
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).

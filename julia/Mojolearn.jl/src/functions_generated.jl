@@ -10054,17 +10054,17 @@ randomized_svd(M; n_components, n_oversamples = Mojolearn._UNSET, n_iter = Mojol
 """
     sparse_encode(X, dictionary; gram, cov, algorithm, n_nonzero_coefs, alpha, copy_cov, init, max_iter, n_jobs, check_input, verbose, positive, numeric_mode, device, kwargs...)
 
-Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.
+Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. gram and cov give the products of the dictionary with itself and with X when they are already known.
 
 - `init`: an array (F32), optional. Starting code for 'lasso_cd', (n_samples, n_components).
 - `X`: an array (F32). The rows to code, (n_samples, n_features).
 - `dictionary`: an array (F32). The atoms, one per row, (n_components, n_features).
-- `gram` (default `nothing`): scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary).
-- `cov` (default `nothing`): scikit-learn's keyword, accepted and ignored.
+- `gram`: an array (F32), optional. The atoms' Gram matrix, dictionary @ dictionary.T, when it is already known: used as given by every algorithm but 'threshold', which needs none. None computes it.
+- `cov`: an array (F32), optional. The atoms' products with the rows, dictionary @ X.T, when they are already known: used as given by every algorithm but 'lasso_cd', which computes them from X, as scikit-learn's does. None computes them.
 - `algorithm` (default `"lasso_lars"`): Coding method.
 - `n_nonzero_coefs` (default `nothing`): Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)).
 - `alpha` (default `nothing`): Lasso penalty, or the threshold for 'threshold'; None is 1.0.
-- `copy_cov` (default `true`): scikit-learn's keyword, accepted and ignored.
+- `copy_cov` (default `true`): Accepted for scikit-learn's signature: cov is never written, whatever this says.
 - `max_iter` (default `1000`): Maximum iterations of the Lasso methods.
 - `n_jobs` (default `nothing`): scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
 - `check_input` (default `true`): scikit-learn's keyword, accepted and ignored (the input is always checked).
@@ -10077,7 +10077,7 @@ Returns its output, or a NamedTuple of its outputs by name (code).
 
 - returns `code`: The code, (n_samples, n_components).
 """
-sparse_encode(X, dictionary; gram = Mojolearn._UNSET, cov = Mojolearn._UNSET, algorithm = Mojolearn._UNSET, n_nonzero_coefs = Mojolearn._UNSET, alpha = Mojolearn._UNSET, copy_cov = Mojolearn._UNSET, init = nothing, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, check_input = Mojolearn._UNSET, verbose = Mojolearn._UNSET, positive = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_sparse_encode, (init = init, X = X, dictionary = dictionary), (gram = gram, cov = cov, algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device), kwargs)
+sparse_encode(X, dictionary; gram = nothing, cov = nothing, algorithm = Mojolearn._UNSET, n_nonzero_coefs = Mojolearn._UNSET, alpha = Mojolearn._UNSET, copy_cov = Mojolearn._UNSET, init = nothing, max_iter = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, check_input = Mojolearn._UNSET, verbose = Mojolearn._UNSET, positive = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_decomposition_sparse_encode, (init = init, X = X, dictionary = dictionary, gram = gram, cov = cov), (algorithm = algorithm, n_nonzero_coefs = n_nonzero_coefs, alpha = alpha, copy_cov = copy_cov, max_iter = max_iter, n_jobs = n_jobs, check_input = check_input, verbose = verbose, positive = positive, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     dict_learning(X; n_components, alpha, max_iter, tol, method, n_jobs, dict_init, code_init, callback, verbose, random_state, return_n_iter, positive_dict, positive_code, method_max_iter, device, kwargs...)
@@ -17534,7 +17534,7 @@ Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit
 - `alpha_min` (default `0.0`): Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.
 - `method` (default `"lar"`): 'lar' (Least Angle Regression) or 'lasso'.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
-- `eps` (default `2.220446049250313e-16`): Accepted for scikit-learn compatibility; the path's float32 tolerances are its own (as Lars').
+- `eps` (default `2.220446049250313e-16`): The least diagonal entry of the Cholesky factor a feature is added with. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing.
 - `copy_Gram` (default `true`): Accepted for scikit-learn compatibility; nothing given is modified.
 - `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_path` (default `true`): Return the whole path; False: only its last point.
@@ -17563,7 +17563,7 @@ The LARS path from the sufficient statistics (scikit-learn's lars_path_gram), fl
 - `alpha_min` (default `0.0`): Minimum correlation along the path.
 - `method` (default `"lar"`): 'lar' or 'lasso'.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; unused (there is no X).
-- `eps` (default `2.220446049250313e-16`): Accepted for scikit-learn compatibility; the path's float32 tolerances are its own.
+- `eps` (default `2.220446049250313e-16`): As lars_path: the least diagonal entry of the Cholesky factor a feature is added with.
 - `copy_Gram` (default `true`): Accepted for scikit-learn compatibility; the Gram is never modified.
 - `verbose` (default `0`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_path` (default `true`): Return the whole path; False: only its last point.
@@ -18038,8 +18038,8 @@ Locally linear embedding (scikit-learn's locally_linear_embedding): the body of 
 - `n_components` (required): Dimensions of the embedding.
 - `reg` (default `0.001`): Regularization of the local weights.
 - `eigen_solver` (default `"auto"`): The eigen-solver, as LocallyLinearEmbedding's: 'auto' (subspace iteration where it applies, else 'dense'), 'dense' (the full singular value decomposition) or 'arpack' (the shift-invert Lanczos iteration).
-- `tol` (default `1e-06`): Accepted for scikit-learn compatibility: each iteration's stopping rule is fixed, as LocallyLinearEmbedding's.
-- `max_iter` (default `100`): Most iterations of the 'auto' solver's subspace iteration; 'arpack' builds at most 600 basis vectors, whatever value is passed.
+- `tol` (default `1e-06`): Convergence tolerance of the iterative solvers, as LocallyLinearEmbedding's: at least 1e-7 for 'arpack' and 1e-5 for the subspace iteration of 'auto'.
+- `max_iter` (default `100`): The most iterations of the 'auto' solver's subspace iteration, or rounds of the 'arpack' iteration, as LocallyLinearEmbedding's.
 - `method` (default `"standard"`): The embedding variant.
 - `hessian_tol` (default `0.0001`): Tolerance of method='hessian'.
 - `modified_tol` (default `1e-12`): Tolerance of method='modified'.
@@ -19466,7 +19466,7 @@ ranking_report(y_true, y_score; pos_label = Mojolearn._UNSET, sample_weight = no
 """
     log_loss(y_true, y_proba; normalize, sample_weight, labels, numeric_mode, device, kwargs...)
 
-Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).
+Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
 
 - `y_true`: an array (labels). The true labels, one per sample.
 - `y_proba`: an array (F32). The predicted probabilities: one per sample for the positive class, or one column per class.
@@ -20191,7 +20191,7 @@ Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
 - `labels_pred`: an array (labels). The predicted cluster of each sample.
 - `eps` (default `nothing`): Added to every cell (the matrix is then float64).
 - `sparse` (default `false`): True is refused (no sparse matrix type).
-- `dtype` (default `"int64"`): The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64.
+- `dtype` (default `"int64"`): The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -20363,7 +20363,7 @@ Compute the distance matrix from a vector array X and optional Y (scikit-learn's
 - `metric` (default `"euclidean"`): The metric to use, by scikit-learn's name.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device.
 - `ensure_all_finite` (default `true`): True refuses NaN and infinity in X and Y, 'allow-nan' only infinity, False neither ('nan_euclidean' always allows NaN).
-- `p` (default `nothing`): minkowski's p (> 0; None: 2).
+- `p` (default `nothing`): minkowski's p (> 0; None: 2). Refused with any other metric.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (D).
@@ -20465,7 +20465,7 @@ Generate a distance matrix chunk by chunk (scikit-learn's pairwise_distances_chu
 - `metric` (default `"euclidean"`): The metric to use, by scikit-learn's name.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is always split across every core of the host or the threads of the device.
 - `working_memory` (default `nothing`): The sought maximum memory, in MiB (None: 1024, scikit-learn's default): the size of a block, and the bound on all of them together (a larger matrix is refused).
-- `p` (default `nothing`): minkowski's p (> 0; None: 2).
+- `p` (default `nothing`): minkowski's p (> 0; None: 2). Refused with any other metric.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (D_chunk).
@@ -20533,7 +20533,7 @@ rdist_to_dist(rdist; metric = Mojolearn._UNSET, p = Mojolearn._UNSET, device = M
 A distance by name with its parameters held (scikit-learn's DistanceMetric): DistanceMetric.get_metric('minkowski', p=3).pairwise(X, Y). p and w are minkowski's, V seuclidean's variances, VI mahalanobis' inverse covariance. pairwise answers float32 distances.
 
 - `metric`: The metric to use, by scikit-learn's name.
-- `p`: minkowski's p (> 0; None: 2).
+- `p`: minkowski's p (> 0; None: 2). Refused with any other metric.
 - `w`: an array.
 - `V`: an array.
 - `VI`: an array.
@@ -20840,7 +20840,7 @@ Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedK
 - `cv` (default `5`): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned).
 - `classifier` (default `false`): Whether the estimator is a classifier.
 - `shuffle` (default `false`): Passed to the KFold or StratifiedKFold built from an int.
-- `random_state` (default `nothing`): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `random_state` (default `nothing`): Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `device` (default `nothing`): Where the label check runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (cv).
@@ -22568,11 +22568,11 @@ radius_neighbors_graph(X; radius, mode = Mojolearn._UNSET, metric = Mojolearn._U
 """
     sort_graph_by_row_values(graph; copy, warn_when_not_sorted, numeric_mode, device, kwargs...)
 
-Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32.
+Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. A difference from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed). Values are float32.
 
 - `graph`: an array (F32). The graph, a sparse matrix, usually a distance matrix of shape (n_samples, n_samples) whose stored entries are the neighbors (CSR; a CSC or COO matrix with copy=True), read as float32.
 - `copy` (default `false`): Whether a CSC or COO graph may be converted to CSR (False refuses one, as scikit-learn does). The answer is always a new matrix and the input is never changed, whatever copy is (scikit-learn sorts a CSR graph in place when copy is False).
-- `warn_when_not_sorted` (default `true`): Accepted for scikit-learn's signature and has no effect: no EfficiencyWarning is issued for an unsorted graph.
+- `warn_when_not_sorted` (default `true`): Whether to raise an EfficiencyWarning when the graph was not already a CSR matrix sorted by row values.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -31939,7 +31939,7 @@ Distance between each pair of the two collections of inputs (scipy.spatial.dista
 - `V`: an array (F32), optional. seuclidean's variance of each feature; None: the variance of each column over the rows of XA and XB (ddof 1).
 - `VI`: an array (F32), optional. mahalanobis' inverse covariance matrix; None: the inverse of the covariance (ddof 1) of the rows of XA and XB.
 - `metric` (default `"euclidean"`): The distance metric, by SciPy's name or alias (case-insensitive).
-- `p` (default `nothing`): minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+- `p` (default `nothing`): minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (Y).
@@ -31959,7 +31959,7 @@ Pairwise distances between the observations of X (scipy.spatial.distance.pdist),
 - `V`: an array (F32), optional. seuclidean's variance of each feature; None: the variance of each column of X (ddof 1).
 - `VI`: an array (F32), optional. mahalanobis' inverse covariance matrix; None: the inverse of the covariance (ddof 1) of the rows of X.
 - `metric` (default `"euclidean"`): The distance metric, by SciPy's name or alias (case-insensitive).
-- `p` (default `nothing`): minkowski's p (> 0; None: 2; inf: the chebyshev distance).
+- `p` (default `nothing`): minkowski's p (> 0; None: 2; inf: the chebyshev distance). Refused with any other metric.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (Y).

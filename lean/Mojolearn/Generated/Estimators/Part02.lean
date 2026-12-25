@@ -463,7 +463,7 @@ structure Params where
   vocabulary : Arg := .unset
   /-- Every nonzero count becomes 1. Default: `false`. -/
   binary : Arg := .unset
-  /-- The type of the matrix scikit-learn returns. The C library answers the stored values as float64 (every count exactly); the value is kept as the parameter. One of: "int64", "int32", "float64", "float32". Default: `"int64"`. -/
+  /-- The type of the matrix's values: 'int64', 'int32', 'float64' or 'float32'. One of: "int64", "int32", "float64", "float32". Default: `"int64"`. -/
   dtype : Arg := .unset
   /-- Where the work runs: None on this library's device. Text analysis runs on the host's cores; every device gives the same counts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -478,11 +478,11 @@ mojolearn_new CountVectorizer "CountVectorizer"
 def fit (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 359 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
-/-- The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Outputs: `indptr`: Row starts (rows + 1 values); `indices`: Each stored entry's column, ascending within a row; `data`: The counts; `shape`: (rows, columns). -/
+/-- The document-term matrix of `raw_documents` on the fitted (or given) vocabulary, as a sparse matrix in CSR form: indptr (rows + 1), indices (each row's columns, ascending), data (the counts) and shape. Outputs: `indptr`: Row starts (rows + 1 values); `indices`: Each stored entry's column, ascending within a row; `data`: The counts, of the type `dtype` names; `shape`: (rows, columns). -/
 def transform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 360 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
-/-- fit, then the document-term matrix of the same documents (counted once). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The counts; `shape`: (rows, columns). -/
+/-- fit, then the document-term matrix of the same documents (counted once). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The counts, of the type `dtype` names; `shape`: (rows, columns). -/
 def fitTransform (m : CountVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 361 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
@@ -547,7 +547,7 @@ structure Params where
   vocabulary : Arg := .unset
   /-- Every nonzero term frequency becomes 1 before the idf weighting. Default: `false`. -/
   binary : Arg := .unset
-  /-- The type of the matrix scikit-learn returns. The weights are computed in float32 (the same bits on every device) and answered as float64 holding those values exactly. One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
+  /-- The type of the matrix's values: 'float64' or 'float32'. The weights are computed in float32 (the same bits on every device), and float64 holds those values exactly. An integer type is answered as float64, as in scikit-learn. One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
   dtype : Arg := .unset
   /-- Each row scaled to unit norm: 'l2' (sum of squares 1), 'l1' (sum of absolute values 1) or None. One of: "l1", "l2". Default: `"l2"`. -/
   norm : Arg := .unset
@@ -570,11 +570,11 @@ mojolearn_new TfidfVectorizer "TfidfVectorizer"
 def fit (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 364 "fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("fit", 6)]
 
-/-- The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights; `shape`: (rows, columns). -/
+/-- The TF-IDF matrix of `raw_documents` (CSR: indptr, indices, data, shape). Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights, of the type `dtype` names; `shape`: (rows, columns). -/
 def transform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 365 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
-/-- fit, then the TF-IDF matrix of the same documents. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights; `shape`: (rows, columns). -/
+/-- fit, then the TF-IDF matrix of the same documents. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The TF-IDF weights, of the type `dtype` names; `shape`: (rows, columns). -/
 def fitTransform (m : TfidfVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 366 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
@@ -640,7 +640,7 @@ structure Params where
   norm : Arg := .unset
   /-- Give each entry the sign of its hash, so collisions tend to cancel. Default: `true`. -/
   alternateSign : Arg := .unset
-  /-- The type scikit-learn returns; the values are answered as float64 (the norm's float32 values exactly). One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
+  /-- The type of the matrix's values: 'float64', 'float32', 'int64' or 'int32'. With a norm the values are computed in float32, and an integer type is answered as float64. One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
   dtype : Arg := .unset
   /-- Where the work runs; every device gives the same bits. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -659,11 +659,11 @@ def fit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : I
 def partialFit (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 370 "partial_fit" Option.none Option.none Option.none 3 X kwargs (#[]) #[("partial_fit", 6)]
 
-/-- The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values; `shape`: (rows, n_features). -/
+/-- The hashed document-term matrix of `X` (a list of documents): each token's MurmurHash3 (32-bit, seed 0) picks its column, with the hash's sign when alternate_sign; then the norm. CSR: indptr, indices, data, shape. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
 def transform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 371 "transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
-/-- fit, then transform. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values; `shape`: (rows, n_features). -/
+/-- fit, then transform. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
 def fitTransform (m : HashingVectorizer) (X : Array NDArray) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 372 "fit_transform" Option.none Option.none Option.none 3 X kwargs (#[]) #[("indptr", 0), ("indices", 0), ("data", 0), ("shape", 0)]
 
@@ -740,7 +740,7 @@ structure Params where
   nFeatures : Arg := .unset
   /-- 'dict': each sample a dict feature -> value (a str value v makes the feature 'f=v' with value 1); 'pair': each sample a list of (feature, value) pairs; 'string': each sample a list of str, each of value 1. One of: "dict", "pair", "string". Default: `"dict"`. -/
   inputType : Arg := .unset
-  /-- The type scikit-learn returns; the values are answered as float64. One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
+  /-- The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part). One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
   dtype : Arg := .unset
   /-- Give each entry the sign of its hash. Default: `true`. -/
   alternateSign : Arg := .unset
@@ -757,7 +757,7 @@ mojolearn_new FeatureHasher "FeatureHasher"
 def fit (m : FeatureHasher) (X : Arg := .unset) (y : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 377 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X), ("y", y)] kwargs)
 
-/-- The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Keywords: `raw_X` (required): The samples. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values; `shape`: (rows, n_features). -/
+/-- The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Keywords: `raw_X` (required): The samples. Outputs: `indptr`: Row starts; `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, n_features). -/
 def transform (m : FeatureHasher) (rawX : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 378 "transform" Option.none Option.none Option.none (Runtime.given #[("raw_X", rawX)] kwargs)
 
@@ -776,7 +776,7 @@ namespace DictVectorizer
 
 /-- The parameters of `DictVectorizer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The type scikit-learn returns; the values are answered as float64. One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
+  /-- The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part). One of: "int64", "int32", "float64", "float32". Default: `"float64"`. -/
   dtype : Arg := .unset
   /-- Joins a feature and a str value into one feature name ('f=v'). Default: `"="`. -/
   separator : Arg := .unset
@@ -797,11 +797,11 @@ mojolearn_new DictVectorizer "DictVectorizer"
 def fit (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 379 "fit" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
-/-- The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array. Keywords: `X` (required): The samples (one dict is one sample). Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values; `shape`: (rows, columns); `dense`: The dense array (sparse=False). -/
+/-- The matrix of `X` on the fitted names (unknown features dropped): CSR (indptr, indices, data, shape) with sparse=True, else the dense array. Keywords: `X` (required): The samples (one dict is one sample). Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, columns); `dense`: The dense array (sparse=False), of the type `dtype` names. -/
 def transform (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 380 "transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
-/-- fit, then transform of the same samples. Keywords: `X` (required): The samples. Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values; `shape`: (rows, columns); `dense`: The dense array (sparse=False). -/
+/-- fit, then transform of the same samples. Keywords: `X` (required): The samples. Outputs: `indptr`: Row starts (sparse=True); `indices`: Columns, ascending within a row; `data`: The values, of the type `dtype` names; `shape`: (rows, columns); `dense`: The dense array (sparse=False), of the type `dtype` names. -/
 def fitTransform (m : DictVectorizer) (X : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 381 "fit_transform" Option.none Option.none Option.none (Runtime.given #[("X", X)] kwargs)
 
@@ -2207,7 +2207,7 @@ structure Params where
   classWeight : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. The out-of-bag score is of the pruned trees. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
-  /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
+  /-- Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError. Default: `none`. -/
   maxSamples : Arg := .unset
   /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
@@ -2215,7 +2215,7 @@ structure Params where
   maxLeaves : Arg := .unset
   /-- Number of per-feature quantile bins searched for splits. Default: `128`. -/
   nBins : Arg := .unset
-  /-- cuML's stream count parameter. Default: `4`. -/
+  /-- How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed and memory only: every tree is the same whatever its value, and a CPU fit spreads the trees over the cores. Default: `4`. -/
   nStreams : Arg := .unset
   /-- cuML's node batch size for the tree builder. Default: `4096`. -/
   maxBatchSize : Arg := .unset
@@ -2376,7 +2376,7 @@ structure Params where
   warmStart : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error' and 'poisson'. The out-of-bag score is of the pruned trees. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
-  /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
+  /-- Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError. Default: `none`. -/
   maxSamples : Arg := .unset
   /-- The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
@@ -2384,7 +2384,7 @@ structure Params where
   maxLeaves : Arg := .unset
   /-- Number of per-feature quantile bins searched for splits. Default: `128`. -/
   nBins : Arg := .unset
-  /-- cuML's stream count parameter. Default: `4`. -/
+  /-- How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed and memory only: every tree is the same whatever its value, and a CPU fit spreads the trees over the cores. Default: `4`. -/
   nStreams : Arg := .unset
   /-- cuML's node batch size for the tree builder. Default: `4096`. -/
   maxBatchSize : Arg := .unset
@@ -2510,15 +2510,15 @@ structure Params where
   borderCount : Arg := .unset
   /-- Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
   randomState : Arg := .unset
-  /-- Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha. Default: `none`. -/
+  /-- Quantile level for Quantile and LogLinQuantile (default 0.5), Expectile's alpha. Refused with any other loss. Default: `none`. -/
   lossAlpha : Arg := .unset
-  /-- Lq's q. Default: `none`. -/
+  /-- Lq's q. Refused with any other loss. Default: `none`. -/
   lossQ : Arg := .unset
-  /-- Huber's delta. Default: `none`. -/
+  /-- Huber's delta. Refused with any other loss. Default: `none`. -/
   lossDelta : Arg := .unset
-  /-- Tweedie's variance power. Default: `none`. -/
+  /-- Tweedie's variance power. Refused with any other loss. Default: `none`. -/
   lossVariancePower : Arg := .unset
-  /-- Logloss's target threshold, default 0.5. Default: `none`. -/
+  /-- Logloss's target threshold, default 0.5. Refused with any other loss. Default: `none`. -/
   lossBorder : Arg := .unset
   /-- None lets the loss decide, as in CatBoost. One of: "Gradient", "Newton", "Exact", "Simple". Default: `none`. -/
   leafEstimationMethod : Arg := .unset
@@ -3015,7 +3015,7 @@ structure Params where
   interactionCst : Arg := .unset
   /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: `"auto"`. -/
+  /-- 'auto' stops early when the fit has more than 10000 rows or is given X_val and y_val; True always, False never. Default: `"auto"`. -/
   earlyStopping : Arg := .unset
   /-- Only 'loss' is taken: early stopping reads the validation rows' loss. Default: `"loss"`. -/
   scoring : Arg := .unset
@@ -3150,7 +3150,7 @@ structure Params where
   interactionCst : Arg := .unset
   /-- When True, a fit keeps the iterations of the previous fit and adds up to max_iter - n_iter_ new ones; otherwise, or before the first fit, it fits a new model. On the same data the grown model holds the bits of one fit with that max_iter (the feature draws continue where the kept iterations left them). The features keep the bins of the first fit (scikit-learn bins the refit's X again and reads the kept trees on the new bins: the same model on the same X, another on other rows), a changed loss applies to the new iterations only, and early stopping reads the validation scores of the kept iterations too, as in scikit-learn. A smaller max_iter, or data with another number of features or classes, raises ValueError; an unchanged max_iter adds no iteration. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- 'auto' stops early when the fit has more than 10000 rows; True always, False never. Default: `"auto"`. -/
+  /-- 'auto' stops early when the fit has more than 10000 rows or is given X_val and y_val; True always, False never. Default: `"auto"`. -/
   earlyStopping : Arg := .unset
   /-- Only 'loss' is taken: early stopping reads the validation rows' loss. Default: `"loss"`. -/
   scoring : Arg := .unset
@@ -3334,7 +3334,7 @@ structure Params where
   learningRate : Arg := .unset
   /-- The L2 leaf regularization. Default: `3.0`. -/
   l2LeafReg : Arg := .unset
-  /-- Random seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
+  /-- Accepted for the signature the boosting classes share; this fit draws nothing, so it does not change the model. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
   randomState : Arg := .unset
   /-- 'identical' or 'fast'; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

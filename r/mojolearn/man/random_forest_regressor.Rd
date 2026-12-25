@@ -30,11 +30,11 @@ random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
 \item{warm_start}{When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state (default FALSE).}
 \item{ccp_alpha}{Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error' and 'poisson'. The out-of-bag score is of the pruned trees (default 0.0).}
-\item{max_samples}{Fraction of rows drawn per tree, in (0, 1] (default NULL).}
+\item{max_samples}{Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError (default NULL).}
 \item{monotonic_cst}{The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs. The children's values are compared in float32 (default NULL).}
 \item{max_leaves}{cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (default -1).}
 \item{n_bins}{Number of per-feature quantile bins searched for splits (default 128).}
-\item{n_streams}{cuML's stream count parameter (default 4).}
+\item{n_streams}{How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed and memory only: every tree is the same whatever its value, and a CPU fit spreads the trees over the cores (default 4).}
 \item{max_batch_size}{cuML's node batch size for the tree builder (default 4096).}
 \item{device}{Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{inference_engine}{How `predict` reduces over trees (default "auto").}

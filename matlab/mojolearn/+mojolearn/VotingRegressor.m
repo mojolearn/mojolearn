@@ -7,7 +7,7 @@ classdef VotingRegressor < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     estimators: Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped (estimator_list, required).
-%     weights: One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted (list|None, default null).
+%     weights: One weight per listed estimator, a 'drop' one's included and not read; None weighs them equally. Another count raises ValueError after the members are fitted (list|None, default null).
 %     n_jobs: The most members fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.

@@ -14,7 +14,7 @@ mini_batch_sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01,
 \item{alpha}{Sparsity penalty (default 1).}
 \item{ridge_alpha}{Ridge shrinkage of the transform (default 0.01).}
 \item{max_iter}{Maximum number of passes over the data (default 1000).}
-\item{callback}{Accepted and not used (default NULL).}
+\item{callback}{Not carried: must be None (default NULL).}
 \item{batch_size}{Features per mini-batch (default 3).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
 \item{shuffle}{Shuffle before batching (default TRUE).}

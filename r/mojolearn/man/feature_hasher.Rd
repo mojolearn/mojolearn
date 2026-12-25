@@ -10,7 +10,7 @@ feature_hasher(n_features = 1048576, ..., input_type = "dict", dtype = "float64"
 \arguments{
 \item{n_features}{The number of columns (default 1048576).}
 \item{input_type}{'dict': each sample a dict feature -> value (a str value v makes the feature 'f=v' with value 1); 'pair': each sample a list of (feature, value) pairs; 'string': each sample a list of str, each of value 1 (default "dict").}
-\item{dtype}{The type scikit-learn returns; the values are answered as float64 (default "float64").}
+\item{dtype}{The type of the answer's values: 'float64', 'float32', 'int64' or 'int32' (a fraction is cut to its whole part) (default "float64").}
 \item{alternate_sign}{Give each entry the sign of its hash (default TRUE).}
 \item{device}{Where the work runs; every device gives the same matrix. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
@@ -19,7 +19,7 @@ feature_hasher(n_features = 1048576, ..., input_type = "dict", dtype = "float64"
 \section{Methods}{
 \describe{
 \item{\code{fit()}}{Only checks the parameters. Returns the hasher. Arguments: \code{X}: Ignored (default NULL). \code{y}: Ignored (default NULL).}
-\item{\code{transform()}}{The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Arguments: \code{raw_X}: The samples (required). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values. \code{shape}: (rows, n_features).}
+\item{\code{transform()}}{The hashed matrix of `raw_X`, a list of samples (input_type's form; also accepted as one JSON text of that list): each feature's MurmurHash3 (32-bit, seed 0) of its UTF-8 bytes picks its column (abs of the signed hash modulo n_features), its value signed by the hash when alternate_sign; equal columns in a row summed. CSR: indptr, indices, data, shape. Arguments: \code{raw_X}: The samples (required). Returns: \code{indptr}: Row starts. \code{indices}: Columns, ascending within a row. \code{data}: The values, of the type `dtype` names. \code{shape}: (rows, n_features).}
 }
 }
 \examples{

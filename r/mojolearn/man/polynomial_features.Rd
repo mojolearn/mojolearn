@@ -11,7 +11,7 @@ polynomial_features(degree = 2, ..., interaction_only = FALSE, include_bias = TR
 \item{degree}{Largest degree, or ``(min_degree, max_degree)`` (default 2).}
 \item{interaction_only}{Only products of distinct columns (no powers of one column) (default FALSE).}
 \item{include_bias}{Include the constant column of ones (default TRUE).}
-\item{order}{Memory order of the output array; ``'F'`` returns the same values column-major (default "C").}
+\item{order}{Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (default "C").}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

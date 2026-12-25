@@ -13,7 +13,7 @@ classdef LarsCV < mojolearn.Model
 %     cv: None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     max_n_alphas: The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it) (int, default 1000).
 %     n_jobs: Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device (int|None, default null).
-%     eps: Accepted for scikit-learn compatibility; the paths' float32 tolerances are Lars' own (float, default 2.220446049250313e-16).
+%     eps: As `Lars`: the least diagonal entry of the Cholesky factor a feature is added with, on every fold's path and the final fit (float, default 2.220446049250313e-16).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
