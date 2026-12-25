@@ -26,6 +26,15 @@ documentation. A row is
   raw      the closed raw moments E X^n, n = 1 .. 4 (RAW below); entropy: the closed differential entropy (ENTROPY)
   moderate the shape values at which `raw` and `entropy` are held against an integral (by default each shape's size
            brought into [1/2, 6])
+  (lane w832d: the rows whose units were over the time limit)
+  spread   (centre, width) of the law where its closed moments do not say them: the cut points of an integral and
+           the start of a quantile's root are then centre -+ width (1, 4, 12, 40), not six rough quantiles
+  pdf_m    the density as ONE sum for the integrals of the moments and the entropy, where the row's own density is
+           itself an integral (shapes -> a function of x, or None where the sum is not for these shapes)
+  entropy_own   the law's own rule for its entropy (a piecewise polynomial law: Gauss and Legendre's rule piece by
+           piece), worked at both of the tool's levels; None: the integral of -f log f
+  moments_own   (want, shapes) -> the moments by the law's own forms (exact finite sums, a product of two
+           independent factors' moments, the words of a law without them), or None
 
 `Frozen` turns a row and its shape values into the methods the grid reads. Every closed tail is checked against the
 density (its numerical derivative) before it is used; a tail that fails the check is integrated instead and the
@@ -35,9 +44,10 @@ from fractions import Fraction
 from mpmath import mp, mpf, mpc
 from mpmath.libmp import NoConvergence
 
-from agrid_core import (F, LEVEL, NotReached, Piece, agree, auto_quad, level_digits, solve_up, span_sum, stable,
+from agrid_core import (F, LEVEL, NotReached, Piece, agree, auto_quad, level_digits, panel_sum, solve_up, stable,
                         to_fraction)
-from agrid_forms import beta_big, ks2_matrix, lbk, lbk_const, norm_start, temme_tail
+from agrid_forms import (beta_big, ks2_matrix, lbk, lbk_const, nct_density, norm_start, stable_sym_density,
+                         temme_tail)
 
 LAWS = {}
 _ALL = (mp.inf, mp.inf)
@@ -59,8 +69,10 @@ def _moderate(**shapes):
 class Law:
     def __init__(self, doc, pdf, support=None, cdf=None, sf=None, tails=None, corners=None, pdf_end=None, sym=None,
                  open=False, direct=False, hints=None, scan=True, slow=None, raw=None, note="", tail_end=None,
-                 entropy=None, moderate=None, q_own=None, stats=None):
+                 entropy=None, moderate=None, q_own=None, stats=None, spread=None, pdf_m=None, entropy_own=None,
+                 moments_own=None):
         self.doc, self.pdf, self.cdf, self.sf, self.pdf_end = doc, pdf, cdf, sf, pdf_end
+        self.spread, self.pdf_m, self.entropy_own, self.moments_own = spread, pdf_m, entropy_own, moments_own
         #: q_own(q, upper, **shapes): the law's own quantile where it has one (None: the root of its tail in the
         #: piece's variable); stats(**shapes): its closed (mean, variance, skewness, excess kurtosis)
         self.q_own, self.stats = q_own, stats
@@ -675,7 +687,10 @@ law("jf_skew_t", doc="f(x; a, b) = (1 + x/r)^(a+1/2) (1 - x/r)^(b+1/2) / C, r = 
     "C = 2^(a+b-1) B(a, b) sqrt(a+b)", support=LINE, sym=lambda a, b: a == b, tails=lambda a, b: (2 * a, 2 * b),
     pdf=lambda x, a, b: (2 * _jf(x, a, b)[0]) ** (a + mpf(1) / 2) * (2 * _jf(x, a, b)[1]) ** (b + mpf(1) / 2) / (
         2 ** (a + b - 1) * beta_fn(a, b) * sqrt(a + b)),
-    cdf=lambda x, a, b: I(a, b, _jf(x, a, b)[0]), sf=lambda x, a, b: I(b, a, _jf(x, a, b)[1]))
+    cdf=lambda x, a, b: I2(a, b, *_jf(x, a, b)), sf=lambda x, a, b: I2(b, a, *reversed(_jf(x, a, b))),
+    note="each tail is the incomplete beta function on the side whose argument is below 1/2 (I2: at a = b = 0.001 "
+    "and x = -1e300 the upper tail's argument is 1 to 600 digits and the tail is 0.875; with the one argument it "
+    "came out 1, and the lower tail at 1e160 likewise: lane w832d)")
 law("johnsonsb", doc="f(x, a, b) = b / (x (1-x)) phi(a + b log(x / (1-x))), 0 < x < 1", support=UNIT, open=True,
     pdf=lambda x, a, b: b / (x * (1 - x)) * phi(a + b * log(x / (1 - x))),
     pdf_end=lambda side, d, a, b: b / (d * (1 - d)) * phi(a + (b if side == 0 else -b) * log(d / (1 - d))),
@@ -891,7 +906,17 @@ law("wrapcauchy", doc="f(x, c) = (1 - c^2) / (2 pi (1 + c^2 - 2c cos(x))), 0 <= 
 
 
 # ---- laws whose tails are integrals of the density -------------------------------------------------------------------
+def _ncx2_stats(df, nc):
+    """The cumulants of a noncentral chi-square are kappa_n = 2^(n-1) (n-1)! (k + n lambda): mean k + lambda,
+    variance 2 (k + 2 lambda), skewness kappa_3 / kappa_2^(3/2), excess kurtosis kappa_4 / kappa_2^2 (each is held
+    against an integral of the density by the tool test, at k = 3 and lambda = 5). At k = 1000 and lambda = 1e6
+    the four integrals and their six rough quantiles were the unit over the time limit (lane w832d)."""
+    spread = 2 * (df + 2 * nc)
+    return df + nc, spread, 8 * (df + 3 * nc) / spread ** (mpf(3) / 2), 48 * (df + 4 * nc) / spread ** 2
+
+
 law("ncx2", doc="f(x, k, lambda) = exp(-(lambda+x)/2) (x/lambda)^((k-2)/4) I_((k-2)/2)(sqrt(lambda x)) / 2",
+    stats=_ncx2_stats,
     pdf=lambda x, df, nc: exp(-(nc + x) / 2 + (df - 2) / 4 * log(x / nc)) * bessel_i((df - 2) / 2, sqrt(nc * x)) / 2)
 
 
@@ -902,10 +927,24 @@ def _ncf_pdf(x, dfn, dfd, nc):
     return central * exp(-nc / 2) * mp.hyp1f1((dfn + dfd) / 2, dfn / 2, nc * y / 2)
 
 
+def _ncf_raw(n, dfn, dfd, nc):
+    """X = (U / n1) / (V / n2), U a noncentral chi-square of n1 degrees and V a chi-square of n2, independent:
+    E X^n = (n2 / n1)^n E U^n E V^-n, E V^-n = 1 / ((n2 - 2) (n2 - 4) .. (n2 - 2n)), and E U^n from U's cumulants
+    kappa_j = 2^(j-1) (j-1)! (n1 + j lambda) (m_2 = kappa_2 + kappa_1^2, m_3 = kappa_3 + 3 kappa_2 kappa_1 +
+    kappa_1^3, m_4 = kappa_4 + 4 kappa_3 kappa_1 + 3 kappa_2^2 + 6 kappa_2 kappa_1^2 + kappa_1^4). Held against the
+    integral at moderate shapes like every closed raw moment (`_closed_held`); at n1 = n2 = 1e6 the central moments
+    lose 44 digits to the raw ones' difference and `stable` raises the working until they are back (lane w832d: the
+    integrals of the four moments there were the unit over the time limit)."""
+    k1, k2, k3, k4 = dfn + nc, 2 * (dfn + 2 * nc), 8 * (dfn + 3 * nc), 48 * (dfn + 4 * nc)
+    top = (k1, k2 + k1 ** 2, k3 + 3 * k2 * k1 + k1 ** 3,
+           k4 + 4 * k3 * k1 + 3 * k2 ** 2 + 6 * k2 * k1 ** 2 + k1 ** 4)[n - 1]
+    return (dfd / dfn) ** n * top / mp.fprod(dfd - 2 * i for i in range(1, n + 1))
+
+
 law("ncf", doc="the ratio of a noncentral chi-square over n1 to a chi-square over n2 (the docstring's Laguerre form "
     "prints exp(+lambda/2), which does not integrate to 1): the Poisson mixture of F densities summed, "
     "f_F(x) exp(-lambda/2) 1F1((n1+n2)/2; n1/2; lambda n1 x / (2 (n1 x + n2)))",
-    tails=lambda dfn, dfd, nc: (mp.inf, dfd / 2), pdf=_ncf_pdf)
+    tails=lambda dfn, dfd, nc: (mp.inf, dfd / 2), pdf=_ncf_pdf, raw=lambda n, dfn, dfd, nc: _ncf_raw(n, dfn, dfd, nc))
 
 
 def _nct_int(x, df, nc, kind):
@@ -928,6 +967,11 @@ def _nct_raw(order, df, nc):
 
 law("nct", doc="X = (Y + c) / sqrt(V / k), Y standard normal, V chi-square of k degrees, independent",
     support=LINE, direct=True, tails=lambda df, nc: (df, df), raw=_nct_raw,
+    # the entropy's integral takes the density as one sum (agrid_forms.nct_density), its cut points from the normal
+    # variable's place and the chi variable's width: as an integral of the row's own integral it was the unit over
+    # the time limit at every row of this law (lane w832d)
+    pdf_m=lambda df, nc: (lambda x: nct_density(x, df, nc)),
+    spread=lambda df, nc: (nc, sqrt(1 + nc * nc / (2 * df))),
     pdf=lambda x, df, nc: _nct_int(x, df, nc, "pdf"), cdf=lambda x, df, nc: _nct_int(x, df, nc, "cdf"),
     sf=lambda x, df, nc: _nct_int(x, df, nc, "sf"),
     note="each tail is the normal tail's mean over the chi law of sqrt(V / k); the moments are E (Y + c)^n E s^-n")
@@ -965,8 +1009,37 @@ def _nig_pdf(x, a, b):
     return exp(log(a / mp.pi) - log(r) + lbk(1, a * r, True) + _tilt(a, b, x, r) + sqrt((a - b) * (a + b)))
 
 
+def _gh_stats(p, a, b):
+    """The law is a normal mixture, X = b W + sqrt(W) Z, W a generalized inverse Gaussian variable with
+    E W^r = K_(p+r)(g) / (K_p(g) g^r), g = sqrt(a^2 - b^2) (Barndorff-Nielsen). With m_r = E W^r and c_3, c_4 the
+    central moments of W:
+        mean = b m_1,   variance = m_1 + b^2 (m_2 - m_1^2),
+        mu_3 = b^3 c_3 + 3 b (m_2 - m_1^2),   mu_4 = b^4 c_4 + 6 b^2 (m_3 - 2 m_1 m_2 + m_1^3) + 3 m_2.
+    The ratios of K through agrid_forms.lbk (the working's digits and 12 more at an order past 500; at p = 1e6 the
+    central moments of W lose 12 of them to the raw ones' difference). None at |b| = a (g = 0: the power tail's
+    moments are the integrals'). At p = -1/2 the four are the normal inverse Gaussian law's b / g, a^2 / g^3,
+    3 b / (a sqrt(g)), 3 (1 + 4 b^2 / a^2) / g (the tool test's closed values). Lane w832d: at p = 1e6 and at
+    p = -1000 the integrals of the four moments were the units over the time limit."""
+    g2 = (a - b) * (a + b)
+    if not g2 > 0:
+        return None
+    with mp.workdps(mp.dps + 30):  # one working: an expansion's digits do not follow a precision raised further
+        g = sqrt(g2)
+        base = lbk(p, g)
+        m1, m2, m3, m4 = (exp(lbk(p + r, g) - base - r * log(g)) for r in (1, 2, 3, 4))
+        c2 = m2 - m1 * m1
+        c3 = m3 - 3 * m1 * m2 + 2 * m1 ** 3
+        c4 = m4 - 4 * m1 * m3 + 6 * m1 * m1 * m2 - 3 * m1 ** 4
+        var = m1 + b * b * c2
+        mu3 = b ** 3 * c3 + 3 * b * c2
+        mu4 = b ** 4 * c4 + 6 * b * b * (m3 - 2 * m1 * m2 + m1 ** 3) + 3 * m2
+        return +(b * m1), +var, +(mu3 / var ** (mpf(3) / 2)), +(mu4 / var ** 2 - 3)
+
+
 law("norminvgauss", doc="f(x, a, b) = a K_1(a sqrt(1+x^2)) / (pi sqrt(1+x^2)) exp(sqrt(a^2-b^2) + b x)",
-    support=LINE, open=True, sym=lambda a, b: b == 0, pdf=_nig_pdf)
+    support=LINE, open=True, sym=lambda a, b: b == 0, pdf=_nig_pdf,
+    # where a quantile's root starts and an integral is cut: the law's mean b / g and deviation a / g^(3/2)
+    spread=lambda a, b: (b / sqrt((a - b) * (a + b)), a / ((a - b) * (a + b)) ** (mpf(3) / 4)) if abs(b) < a else None)
 
 
 def _gh_pdf(x, p, a, b):
@@ -983,7 +1056,7 @@ def _gh_pdf(x, p, a, b):
 
 law("genhyperbolic", doc="f(x, p, a, b) = (a^2-b^2)^(p/2) / (sqrt(2 pi) a^(p-1/2) K_p(sqrt(a^2-b^2))) e^(bx) "
     "K_(p-1/2)(a sqrt(1+x^2)) / (sqrt(1+x^2))^(1/2-p); |b| <= a if p < 0 (at |b| = a the limit of the first factor)",
-    support=LINE, pdf=_gh_pdf, sym=lambda p, a, b: b == 0,
+    support=LINE, pdf=_gh_pdf, sym=lambda p, a, b: b == 0, stats=_gh_stats,
     tails=lambda p, a, b: (-p if b == -a else mp.inf, -p if b == a else mp.inf))
 
 
@@ -1076,71 +1149,188 @@ law("kstwobign", doc="the limit of sqrt(n) D_n: F(x) = 1 - 2 sum_(k>=1) (-1)^(k-
 
 
 # ---- ksone, kstwo -----------------------------------------------------------------------------------------------------
-#: Birnbaum and Tingey's sum term by term up to this n; above it `_ks1_big`
+#: Birnbaum and Tingey's sum in the context's precision up to this n (`_ks1_loop`); above it `_ks1_long`
 KS_LOOP = 20000
+#: the exact sums of ksone's moments are of n^2 / 2 terms: up to this n
+KS1_MOMENTS = 5000
+#: kstwo's moments are the matrix at six points of each of its 2n pieces, n^4 products: up to this n
+KS2_MOMENTS = 120
 _KS1_KEPT = {}
 
 
 def _ks1(x, n, deriv):
-    """Birnbaum and Tingey's upper tail of the one-sided statistic, or its derivative in x: the sum's own loop up to
-    n = KS_LOOP, Euler and Maclaurin's formula over it above."""
-    return _ks1_big(x, n, deriv) if int(n) > KS_LOOP else _ks1_loop(x, n, deriv)
+    """Birnbaum and Tingey's upper tail of the one-sided statistic, or its derivative in x."""
+    return _ks1_long(x, n)[1 if deriv else 0] if int(n) > KS_LOOP else _ks1_loop(x, n, deriv)
 
 
-def _ks1_big(x, n, deriv):
-    """The same sum at a large n (n = 1000001: a million terms of two powers each in 80 digits were the units over the
-    time limit, lane w832c). The term j = 0 by itself; the terms from j = 1 on are one function of j, analytic between
-    its singular points (x + j/n = 0 below the sum, 1 - x - j/n = 0 above it, the binomial's poles beyond both):
-        value:  x C(n, j) a^(j-1) b^(n-j),                              a = x + j/n, b = 1 - x - j/n,
-        slope:  C(n, j) a^(j-2) b^(n-j-1) (a b + x (j-1) b - x (n-j) a)  (the three terms of `_ks1_loop` over a
-                common factor),
-    the binomial through the gamma function's logarithm, summed by agrid_core.span_sum (its error bound there). The
-    working is wider by the digits of n log n (the exponent's terms are of that size)."""
+def _ks1_terms(x, n, deriv=True):
+    """(the sum, its slope in x) by ONE loop over j, in the context's precision: with a = x + j/n and
+    b = 1 - x - j/n the term is t_j = x C(n, j) a^(j-1) b^(n-j) (the powers through two logarithms, the binomial by
+    its recurrence) and its slope is t_j (a b + x (j-1) b - x (n-j) a) / (x a b); the term j = 0 is (1 - x)^n. a and
+    b are formed as (n x + j) / n and (n (1 - x) - j) / n. A term whose b is 0 ends at x itself and is left out, as
+    `_ks1_loop` leaves it. The terms are all positive: the sum loses no digits; the slope's terms cancel to about
+    1 / (n x) of their size."""
     n = int(n)
-    key = (x, n, bool(deriv), mp.prec, LEVEL["split"])
-    if key in _KS1_KEPT:  # the lower tail is 1 less the upper one: the point's sum is formed once
-        return _KS1_KEPT[key]
     top = int(mp.floor(n * (1 - x)))
-    with mp.workdps(mp.dps + 14 + len(str(n))):
-        whole = loggamma(n + 1)
+    inv, up, down = mpf(1) / n, n * x, n * (1 - x)
+    value, slope = (1 - x) ** n, -n * (1 - x) ** (n - 1)
+    choose = mpf(1)
+    for j in range(1, top + 1):
+        choose = choose * (n - j + 1) / j
+        a, b = (up + j) * inv, (down - j) * inv
+        if not b > 0:
+            continue
+        term = x * choose * mp.exp((j - 1) * log(a) + (n - j) * log(b))
+        value += term
+        if deriv:
+            slope += term * (a * b + x * (j - 1) * b - x * (n - j) * a) / (x * a * b)
+    return value, slope
 
-        def term(j):
-            a, b = x + j / n, 1 - x - j / n
-            if not (a > 0 and b > 0):
-                return mpf(0)
-            choose = whole - loggamma(j + 1) - loggamma(n - j + 1)
-            if deriv:
-                return exp(choose + (j - 2) * log(a) + (n - j - 1) * log(b)) * (
-                    a * b + x * (j - 1) * b - x * (n - j) * a)
-            return x * exp(choose + (j - 1) * log(a) + (n - j) * log(b))
 
-        first = -n * (1 - x) ** (n - 1) if deriv else (1 - x) ** n
-        value = +(first + span_sum(term, 1, top, split=LEVEL["split"]))
-    if len(_KS1_KEPT) > 32:
-        _KS1_KEPT.clear()
-    _KS1_KEPT[key] = value
-    return value
+def _ks1_long(x, n):
+    """(the upper tail, its slope) past n = KS_LOOP: every term of the sum, by `_ks1_terms`, at 34 digits in the
+    tool's first working and at 44 in its second. THE BOUND: a million positive terms, each rounded at 2^-113,
+    leave the sum right to 1e-27 of itself (1e-37 in the second working) and the slope, whose terms cancel to
+    1 / (n x) of their size, to 1e-22 at n x = 3; the two workings are two precisions of one sum and the tool asks
+    them to agree to 1e-16. (Lane w832c closed the sum by Euler and Maclaurin's formula with the end derivatives
+    from a difference table at 48 times the working precision: every point at n = 1000001 was over the time limit
+    in it, and at x = 0.0037 its corrections would not have fallen by the 24th. This loop is 1e6 terms of two
+    logarithms and an exponential: lane w832d.)"""
+    key = (x, int(n), LEVEL["split"])
+    if key not in _KS1_KEPT:
+        if len(_KS1_KEPT) > 32:
+            _KS1_KEPT.clear()
+        with mp.workdps(34 if LEVEL["split"] == 1 else 44):
+            _KS1_KEPT[key] = _ks1_terms(x, n)
+    return _KS1_KEPT[key]
 
 
 def _ks1_tail(x, n, which):
-    """ksone's density (0), lower tail (1) and upper tail (2). Up to n = KS_LOOP as before: the sum is the upper
-    tail, the lower one and the density are worked at rising precision. Above it ONE working of the sum for each,
-    30 digits wider: the density's terms cancel to about 1 / (n x) of their size and the lower tail is 1 less the
-    upper one, which is not answered where that leaves fewer than the working's digits (a lower tail below 1e-25)."""
+    """ksone's density (0), lower tail (1) and upper tail (2). Up to n = KS_LOOP the sum is the upper tail and the
+    lower one and the density are worked at rising precision. Above it the one loop of `_ks1_long`: the lower tail
+    is 1 less the upper one, which is not answered where that leaves fewer than 19 digits of it (a lower tail below
+    1e-8)."""
     if int(n) <= KS_LOOP:
         if which == 2:
             return _ks1_loop(x, n, False)
         return stable(lambda: -_ks1_loop(x, n, True)) if which == 0 else stable(lambda: 1 - _ks1_loop(x, n, False))
-    with mp.workdps(mp.dps + 30):
-        if which == 0:
-            return +(-_ks1_big(x, n, True))
-        upper = _ks1_big(x, n, False)
-        if which == 2:
-            return +upper
-        lower = 1 - upper
-        if not lower > mpf(10) ** -25:
-            raise NotReached("ksone at n = %d: a lower tail below 1e-25 is not formed as 1 less the upper one" % int(n))
-        return +lower
+    upper, slope = _ks1_long(x, n)
+    if which == 0:
+        return -slope
+    if which == 2:
+        return upper
+    lower = 1 - upper
+    if not lower > mpf(10) ** -8:
+        raise NotReached("ksone at n = %d: a lower tail below 1e-8 is not formed as 1 less the upper one" % int(n))
+    return lower
+
+
+def _binom_lower(count, p, most):
+    """P(B <= most) of a binomial B of `count` trials at p, 0 < p < 1: the mass at `most` through the gamma
+    function's logarithm, then the masses below it by their ratio t / (count - t + 1) (1 - p) / p, ended at one
+    below 2^-(prec + 8) of the sum (all of one sign)."""
+    if most >= count:
+        return mpf(1)
+    term = mp.exp(loggamma(count + 1) - loggamma(most + 1) - loggamma(count - most + 1) + most * log(p)
+                  + (count - most) * log1p(-p))
+    total, ratio, floor_ = term, (1 - p) / p, mpf(2) ** -(mp.prec + 8)
+    for t in range(most, 0, -1):
+        term = term * t / (count - t + 1) * ratio
+        total += term
+        if term <= floor_ * total:
+            break
+    return total
+
+
+def _ks1_raw(n):
+    """E (D_n^+)^k, k = 1 .. 4, as finite sums. E D^k = k int_0^1 x^(k-1) P(D >= x) dx, and Birnbaum and Tingey's
+    term j, C(n, j) x (x + a)^(j-1) (1 - a - x)^(n-j) on 0 <= x <= 1 - a with a = j / n, integrates in t = x + a,
+    x^k = (t - a)^k opened by the binomial theorem, to incomplete beta functions of whole shapes, which are binomial
+    tails:
+        E D^k = k! n! / (n + k)!
+                + k sum_(j=1..n-1) sum_(i=0..k) C(k, i) (-a)^(k-i) c(i, j) P(Bin(n + i, a) <= j + i - 1),
+        c(0, j) = 1 / j,   c(i, j) = (j+1) .. (j+i-1) / ((n+1) .. (n+i)).
+    n^2 / 2 masses of binomial laws a moment's order; the sum over i cancels to about (2 sqrt(n))^-k of its terms
+    and the working is 40 digits wider. The mean is also n! / (2 n^(n+1)) sum_(k<n) n^k / k!, and at n = 1 the
+    moments are 1 / (k + 1) (the tool test's closed values; it also holds the four against the integral of the
+    density). Lane w832d: as integrals of the density over 48 corners these were the unit over the time limit."""
+    n = int(n)
+    with mp.workdps(mp.dps + 40):
+        sums = [mpf(0)] * 4
+        for j in range(1, n):
+            a = mpf(j) / n
+            lower = [_binom_lower(n + i, a, j + i - 1) for i in range(5)]
+            weights = [mpf(1) / j]
+            for i in range(1, 5):
+                weights.append((weights[-1] * (j + i - 1) if i > 1 else mpf(1)) / (n + i))
+            for k in range(1, 5):
+                sums[k - 1] += mp.fsum(mp.binomial(k, i) * (-a) ** (k - i) * weights[i] * lower[i]
+                                       for i in range(k + 1))
+        return [+(mp.factorial(k) * mp.exp(loggamma(n + 1) - loggamma(n + k + 1)) + k * sums[k - 1])
+                for k in range(1, 5)]
+
+
+def _ks1_breaks(n):
+    """(the unit pieces' break points, the wide panels' break points) of ksone's density: it is a polynomial
+    between successive m / n, and across m / n its term (m/n - x)^m leaves a jump in the m-th derivative only. The
+    first 48 pieces one by one; past them panels of six pieces (the jumps inside them are of the 49th order and
+    beyond, below 1e-28 of the panel's rule) out to x^2 = 104 / (2n), where the upper tail is below e^-104 = 7e-46
+    by Dvoretzky, Kiefer, Wolfowitz and Massart's bound: what is left out of the entropy is below 1e-42."""
+    last = min(mpf(1), sqrt(mpf(104) / (2 * n)))
+    pieces = min(n, 48, int(mp.ceil(last * n)))
+    units = [mpf(m) / n for m in range(pieces + 1)]
+    wide = [units[-1]]
+    while wide[-1] < last:
+        wide.append(min(mpf(1), wide[-1] + mpf(6) / n))
+    return units, wide
+
+
+def _ks1_entropy(n, more=False):
+    """-int f log f of ksone by Gauss and Legendre's rule on `_ks1_breaks`' panels: 5 points a unit piece and 12 a
+    wide panel in the tool's first working, 7 and 16 in its second (two rules, which must agree to 1e-16). `more`:
+    also the integrals of f, x f, .., x^4 f by the same rule (the tool test holds `_ks1_raw` against them)."""
+    n = int(n)
+    first = LEVEL["split"] == 1
+    units, wide = _ks1_breaks(n)
+
+    def values(x):
+        with mp.workdps(mp.dps + 20):
+            f = -_ks1_terms(x, n)[1]
+            lead = -f * log(f) if f > 0 else mpf(0)
+            return (lead, f, x * f, x * x * f, x ** 3 * f, x ** 4 * f) if more else (lead,)
+
+    sums = panel_sum(values, units, 5 if first else 7)
+    if len(wide) > 1:
+        sums = [a + b for a, b in zip(sums, panel_sum(values, wide, 12 if first else 16))]
+    return sums if more else sums[0]
+
+
+def _from_raw(raws):
+    """(mean, variance, skewness, excess kurtosis) from the raw moments E X .. E X^4 (the caller's working is wide
+    enough for the differences)."""
+    r1, r2, r3, r4 = raws
+    var = r2 - r1 * r1
+    third = r3 - 3 * r1 * r2 + 2 * r1 ** 3
+    fourth = r4 - 4 * r1 * r3 + 6 * r1 * r1 * r2 - 3 * r1 ** 4
+    return r1, var, third / var ** (mpf(3) / 2), fourth / var ** 2 - 3
+
+
+def _stated(want, stats, entropy):
+    """A law's own moments as `Frozen.moments` returns them: the four of `stats` and the entropy by its rule."""
+    out = {"_scale": mpf(1)}
+    if any(m in want for m in ("mean", "var", "sk")):
+        with mp.workdps(mp.dps + 40):
+            mean, var, skew, kurt = (+v for v in stats())
+        out.update({"_scale": sqrt(var), "mean": mean, "var": var, "sk": [skew, kurt]})
+    if "entropy" in want:
+        out["entropy"] = entropy()
+    return {key: value for key, value in out.items() if key == "_scale" or key in want}
+
+
+def _ks1_moments(want, n):
+    if int(n) > KS1_MOMENTS:
+        return None
+    return _stated(want, lambda: _from_raw(_ks1_raw(n)), lambda: _ks1_entropy(n))
 
 
 def _ks1_loop(x, n, deriv):
@@ -1172,9 +1362,11 @@ _KS1 = "D_n^+ = sup_x (F_n(x) - F(x)), the one-sided statistic of n points"
 law("ksone", doc=_KS1, support=UNIT, scan=False, direct=True,
     corners=lambda n: [mpf(m) / int(n) for m in range(1, min(int(n), 49))],
     pdf=lambda x, n: _ks1_tail(x, n, 0), sf=lambda x, n: _ks1_tail(x, n, 2), cdf=lambda x, n: _ks1_tail(x, n, 1),
+    moments_own=_ks1_moments,
     note="Birnbaum and Tingey's finite sum is the upper tail; the lower one is 1 less it at rising precision (the "
     "law has no sum of one sign on that side); the density's jumps at m / n are corners of the integrals; past "
-    "n = 20000 the sum is closed by Euler and Maclaurin's formula")
+    "n = 20000 the sum's every term in one loop at 34 and at 44 digits; the moments are exact sums of binomial "
+    "tails and the entropy Gauss and Legendre's rule piece by piece (up to n = 5000)")
 
 
 _KS2 = {}
@@ -1215,13 +1407,39 @@ def _ks2_form(x, n, which):
     return _ks2_all(x, n, which == 0)[which]
 
 
+def _ks2_moments(want, n):
+    """kstwo's mean, variance, skewness, excess kurtosis and entropy. The law is a polynomial of degree n on each of
+    the 2n - 1 pieces between successive p / (2n), so each piece is integrated by Gauss and Legendre's rule: 6 points
+    a piece in the tool's first working, 8 in its second (two rules, which must agree to 1e-16), of f, x f, ..,
+    x^4 f and -f log f, the density below 1/2 by the matrix's own slope. THE CHECK: the rule's sum of f must be 1 to
+    1e-20, or nothing is answered. THE COST is n^4 products (the matrix of 2 n d rows, n products of it, at 6 points
+    of 2n pieces): 20 s at n = 80 and over the tool's limit past n = 120, where no answer is attempted (lane w832d:
+    the grid's moments of this law are asked at n = 80 for that reason; at n = 1 the law is uniform on (1/2, 1):
+    mean 3/4, variance 1/48, entropy -log 2, the tool test's closed values)."""
+    n = int(n)
+    if n > KS2_MOMENTS:
+        raise NotReached("kstwo's moments at n = %d: the rule is n^4 products of the matrix, over the time limit "
+                         "past n = %d" % (n, KS2_MOMENTS))
+    breaks = [mpf(p) / (2 * n) for p in range(1, 2 * n + 1)]
+
+    def values(x):
+        f = _ks2_form(x, mpf(n), 0)
+        return (f, x * f, x * x * f, x ** 3 * f, x ** 4 * f, -f * log(f) if f > 0 else mpf(0))
+
+    with mp.workdps(mp.dps + 10):
+        sums = panel_sum(values, breaks, 6 if LEVEL["split"] == 1 else 8)
+        if abs(sums[0] - 1) > mpf(10) ** -20:
+            raise NotReached("kstwo's moments: the rule's mass is %s, not 1" % mp.nstr(sums[0], 30))
+        return _stated(want, lambda: _from_raw(sums[1:5]), lambda: +sums[5])
+
+
 law("kstwo", doc="D_n = sup_x |F_n(x) - F(x)|, the two-sided statistic of n points", direct=True, scan=False,
     support=lambda n: (1 / (2 * mpf(int(n))), mpf(1)),
     pdf=lambda x, n: _ks2_form(x, n, 0), cdf=lambda x, n: _ks2_form(x, n, 1), sf=lambda x, n: _ks2_form(x, n, 2),
-    slow={"moments": "the law is a polynomial of degree n on each of 2n pieces; a rule exact on them needs some 2e4 "
-          "workings of the matrix form, each n (2 n d)^2 products in 80 digits"},
+    moments_own=_ks2_moments,
     note="below 1/2 Durbin's matrix (the lower tail; the upper is 1 less it, the working as much wider as that "
-    "difference loses); from 1/2 twice the one-sided law's sum")
+    "difference loses); from 1/2 twice the one-sided law's sum; the moments by a rule on each of the law's 2n "
+    "pieces, up to n = 120")
 
 
 # ---- irwinhall ----------------------------------------------------------------------------------------------------------
@@ -1300,48 +1518,113 @@ def _ih_quantile(q, upper, n):
     return n / 2 + spread * v
 
 
+def _ih_density(x, n):
+    """The spline's density 1 / (n-1)! sum_(k <= x) (-1)^k C(n, k) (x - k)^(n-1) in mp numbers, on the half of the
+    support x is mirrored to (the law is symmetric about n / 2). The terms are at most 2^n (n/2)^(n-1) / (n-1)!,
+    about e^n 2^n: the working is 2.5 n + 40 bits wider, so the sum keeps the context's digits (`_ih_exact` forms
+    the same sum in exact rationals, a hundred times dearer a value: the tool test holds one against the other)."""
+    n = int(n)
+    if 2 * x > n:
+        x = n - x
+    with mp.workprec(mp.prec + int(2.5 * n) + 40):
+        total, binom = mpf(0), 1
+        for k in range(int(mp.floor(x)) + 1):
+            total += (-1) ** k * binom * (x - k) ** (n - 1)
+            binom = binom * (n - k) // (k + 1)
+        return +(total / mp.factorial(n - 1))
+
+
+def _ih_entropy(n):
+    """The entropy of the sum of n uniforms, n <= 300. The two end pieces in closed form: on (0, 1) the density is
+    x^(n-1) / (n-1)!, and -int_0^1 f log f = ((n-1) / n + log (n-1)!) / n!. Each piece (m, m+1) between them, where
+    the density is one positive polynomial, by Gauss and Legendre's rule: 10 points in the tool's first working, 12
+    in its second (two rules, which must agree to 1e-16). At n = 2 the whole is the two end pieces, 1/2; at n = 3
+    the middle piece is 3/4 - t^2 and has an elementary integral (the tool test's closed values). Lane w832d: as
+    the integral of the exact rationals' density over n pieces of mpmath's adaptive rule this was the unit over
+    the time limit at n = 64 and 65. None past n = 300 (the law's forms are inversion integrals there)."""
+    n = int(n)
+    if n > 300:
+        return None
+    if n == 1:
+        return mpf(0)
+    ends = 2 * ((mpf(n - 1) / n + loggamma(n)) / mp.factorial(n))
+    if n == 2:
+        return ends
+
+    def values(x):
+        f = _ih_density(x, n)
+        return (-f * log(f) if f > 0 else mpf(0),)
+
+    return ends + panel_sum(values, [mpf(m) for m in range(1, n)], 10 if LEVEL["split"] == 1 else 12)[0]
+
+
 law("irwinhall", doc="the sum of n independent standard uniforms (the n-fold convolution: the cardinal B-spline)",
     support=lambda n: (mpf(0), n), direct=True, scan=False, q_own=_ih_quantile,
+    entropy_own=lambda n: _ih_entropy(n),
     stats=lambda n: (n / 2, n / 12, mpf(0), -mpf(6) / (5 * n)),
     corners=lambda n: [mpf(m) for m in range(1, int(n))] if n <= 300 else [],
     pdf=lambda x, n: _ih(x, n, 0), cdf=lambda x, n: _ih(x, n, 1), sf=lambda x, n: _ih(x, n, 2))
 
 
 # ---- landau ---------------------------------------------------------------------------------------------------------
+# WHICH LAW (lane w832d). scipy.stats.landau's docstring prints Landau's own integral,
+#     phi(lam) = (1 / pi) int_0^inf exp(-t log t - lam t) sin(pi t) dt,
+# and its code is Boost's landau at location 0 and scale 1: the stable law S1(alpha = 1, beta = 1), characteristic
+# function exp(-|t| (1 + (2 i / pi) sign(t) log |t|)) (its _rvs is Chambers, Mallows and Stuck's formula for that
+# law; its note gives loc = mu + 2 c / pi log c and scale = c for the parameters (mu, c) of the law whose member
+# (0, pi / 2) is Landau's integral). The two are one family and not one member: with X SciPy's variable,
+#     lam = (pi / 2) X + log(pi / 2)
+# has the docstring's density. This table's first row was the docstring's integral in x itself, and every answer of
+# the row disagreed with SciPy (the medians 1.3558 and 0.5756, the far tail 1 / x and 2 / (pi x)): the row is
+# SciPy's code and the accuracy grid's own words ("SciPy's law: levy_stable at (1, 1)"); the docstring's formula is
+# the member SciPy does not compute. So: f(x) = (pi / 2) phi(lam), F(x) = Phi_L(lam).
+#
+# THE FORM. Landau's Bromwich integral (1 / (2 pi i)) int exp(s log s + lam s) ds along the path through its saddle
+# on which the exponent is real, s = rho e^(i theta) with log rho = -lam - theta cot(theta), is Zolotarev's real form
+#     phi(lam) = (1 / pi) int_0^pi V e^-V d theta,   V = exp(b(theta) - lam),
+#     b(theta) = log(theta / sin(theta)) - theta cot(theta)    (from -1 at 0 to +inf at pi),
+# and its integral in lam,  Phi_L(lam) = (1 / pi) int_0^pi e^-V d theta,  1 - Phi_L = (1 / pi) int_0^pi (1 - e^-V):
+# three integrands of one sign for every lam, each tail by its own (the row before had the tail next to 1 as 1 less
+# the other and an oscillating integrand on one side). Near theta = pi, at the distance d, b is
+# log((pi - d) / sin d) + (pi - d) cot d: no difference of near numbers at either end.
+def _landau_b(side, d):
+    if side == 0:
+        return log(d / mp.sin(d)) - d * mp.cos(d) / mp.sin(d)
+    return log((mp.pi - d) / mp.sin(d)) + (mp.pi - d) * mp.cos(d) / mp.sin(d)
+
+
 def _landau(x, which):
-    """x >= 0: the docstring's integral (pdf) and its integral in x (the upper tail, the same with 1 / t). x < 0: the
-    same law's Bromwich form (1 / (2 pi i)) int exp(s log s + x s) ds on the line through its saddle s = e^(-x-1),
-    where it does not cancel (pdf; with 1 / s the lower tail)."""
-    if x >= 0 and which == 1:
-        return 1 - _landau(x, 2)
-    if x < 0 and which == 2:
-        return 1 - _landau(x, 1)
-    if x >= 0:
-        n = 1
-        while n * log(n + 1) + x * n < (mp.dps + 25) * log(10) and n < 400:
-            n += 1
+    """SciPy's landau at x: its density (0), lower tail (1) or upper tail (2), by the note above."""
+    lam = mp.pi / 2 * x + log(mp.pi / 2)
 
-        def h(t):
-            size = exp(-t * log(t) - x * t)
-            if not size:
-                return mpf(0)
-            return size * mp.sin(mp.pi * t) / (1 if which == 0 else t)
+    def h_end(piece, side, d):
+        y = _landau_b(side, d) - lam
+        if y > 2000:  # V = e^y past e^2000: e^-V is below every float64 and so is its logarithm
+            return mpf(1) if which == 2 else mpf(0)
+        v = mp.exp(y)
+        if which == 0:
+            return mp.exp(y - v)
+        return mp.exp(-v) if which == 1 else -mp.expm1(-v)
 
-        return auto_quad(h, 0, mp.inf, hints=range(1, n + 1), split=LEVEL["split"]) / mp.pi
-    c = exp(-x - 1)
-
-    def g(y):
-        s = mpc(c, y)
-        v = exp(s * log(s) + x * s)
-        return mp.re(v if which == 0 else v / s)
-
-    return auto_quad(g, 0, mp.inf, split=LEVEL["split"]) / mp.pi
+    value = auto_quad(lambda t: mpf(0), 0, mp.pi, h_end=h_end, split=LEVEL["split"]) / mp.pi
+    return value * mp.pi / 2 if which == 0 else value
 
 
-law("landau", doc="f(x) = (1/pi) int_0^inf exp(-t log t - x t) sin(pi t) dt", support=LINE, direct=True,
-    tails=lambda **s: (mp.inf, 1), pdf=lambda x: _landau(x, 0), cdf=lambda x: _landau(x, 1),
-    sf=lambda x: _landau(x, 2),
-    note="the tail next to 1 is 1 less the other (no integral of one sign on that side in this form)")
+def _landau_moments(want, **shapes):
+    """The upper tail is 2 / (pi x): the mean's integral diverges on that side alone and the variance with it, so
+    by the rule of every law here (the `tails`) the mean and the variance are +inf and the skewness and kurtosis
+    have no value. (SciPy's _stats returns nan for all four.) Nothing is integrated. The entropy is not given: it
+    is an integral of these integrals (some 3000 of them, a quarter of a second each) and no form of one layer is
+    known for it; the grid takes SciPy's constant for it, which SciPy's source says was computed with mpmath."""
+    out = {"_scale": mpf(1), "mean": mp.inf, "var": mp.inf, "sk": [mp.nan, mp.nan]}
+    return {key: value for key, value in out.items() if key == "_scale" or key in want}
+
+
+law("landau", doc="SciPy's code (Boost's landau(0, 1)): the stable law S1(1, 1); with lam = (pi/2) x + log(pi/2), "
+    "f(x) = (pi/2) phi(lam), phi(lam) = (1/pi) int_0^inf exp(-t log t - lam t) sin(pi t) dt the docstring's integral",
+    support=LINE, direct=True, tails=lambda **s: (mp.inf, 1), pdf=lambda x: _landau(x, 0),
+    cdf=lambda x: _landau(x, 1), sf=lambda x: _landau(x, 2), moments_own=_landau_moments,
+    note="each of the density and the two tails is Zolotarev's integral of one sign over (0, pi)")
 
 
 # ---- levy_stable (alpha != 1), SciPy's default parameterization S1 ---------------------------------------------------------
