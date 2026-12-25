@@ -480,6 +480,27 @@
        {"method": "index_select", "values": [{"key": "input", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 0}, {"key": "index", "ref": "$p"}], "as": "$y"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]},
+    {"lane": "identity.session-torch.ids-where-lowest", "profile": "identity",
+     "note": "lane w862: an integer condition is true when it is not zero: where([-2147483648, 0], [0.5, 0.25], [2, 3]) is [0.5, 3], worked by hand (exact). The lowest int32's word is the float -0.0's, which read as zero. Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.5, 3.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.5, 0.25]}], "as": "$a"},
+       {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [2], "data": [-2147483648, 0]}], "as": "$c"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 3.0]}], "as": "$b"},
+       {"method": "where", "values": [{"key": "condition", "ref": "$c"}, {"key": "input", "ref": "$a"}, {"key": "other", "ref": "$b"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.ids-fill-exact", "profile": "identity",
+     "note": "lane w862: masked_fill of the integer tensor [7, 1] with mask [0, 1] and value 16777217 (2^24 + 1, which float32 does not hold) is the integers [7, 16777217], worked by hand (exact). Tamper: the integer tensor's first element.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [7.0, 16777217.0], "atol": 0.0},
+     "calls": [
+       {"method": "ids", "tamper": true, "arrays": [{"key": "x", "dtype": "I32", "shape": [2], "data": [7, 1]}], "as": "$i"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$m"},
+       {"method": "masked_fill", "values": [{"key": "x", "ref": "$i"}, {"key": "mask", "ref": "$m"}, {"key": "value", "kind": "int", "integer": 16777217}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
     {"lane": "identity.session-torch.where-promotes", "profile": "identity",
      "note": "lane w862: torch.where's type promotion: condition [0, 1], input the integers [5, 6], other the floats [0.5, 0.25] is the floats [0.5, 6], worked by hand (exact). The integer's bits were read as a float (8.4e-45). Tamper: other's first word.",
      "estimator": "Session", "construct": {"record": false}, "fit": false,

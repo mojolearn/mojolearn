@@ -510,9 +510,11 @@ def _ld_b(a: Args, i: Int) -> Float32:
 def _cond(a: Args, i: Int) -> Bool:
     # Whether the condition's word is nonzero. i10 = 1: the condition is
     # operand a's buffer; i11 = 1: operand b's (p2 unbound in both).
-    # Branches, never a pointer select. The word is tested as its bits less
-    # the sign, never through ld: a mask of int32 words (Session.ids) holds
-    # 1 as a subnormal float32 pattern, which ftz made false.
+    # Branches, never a pointer select. The word's bits are tested, never
+    # through ld: a mask of int32 words (Session.ids) holds 1 as a subnormal
+    # float32 pattern, which ftz made false. i2 the bits that count: all 32
+    # for int32 words (-2^31 is nonzero), all but the sign for floats (-0.0
+    # is zero).
     var w: Float32
     if a.i10 == 1:
         w = a.p0.unsafe_load(i)
@@ -523,7 +525,7 @@ def _cond(a: Args, i: Int) -> Bool:
             w = a.p1.unsafe_load(i)
     else:
         w = a.p2.unsafe_load(i)
-    return (bitcast[DType.uint32](w) & UInt32(0x7FFFFFFF)) != UInt32(0)
+    return (bitcast[DType.uint32](w) & UInt32(a.i2)) != UInt32(0)
 
 
 # ---------------------------------------------------------------- bodies

@@ -1,0 +1,8 @@
+--- a/autograd/import_api.mojo
++++ b/autograd/import_api.mojo
+@@ -257,4 +257,4 @@
+         a.p1 = bbuf
+     if three:
+-        a.i2 = 0xFFFFFFFF if cond_ids else 0x7FFFFFFF  # the condition's bits that count (import_ops.mojo _cond)
++        a.i2 = 0x7FFFFFFF  # SABOTAGE w862-ids-condition-sign-dropped: the lowest int32 reads as zero (every column)
+         if Int(cbuf) == Int(abuf):

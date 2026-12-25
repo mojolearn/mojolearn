@@ -320,7 +320,7 @@ comptime OPS_HUBER = 26
 comptime OPS_BCE_LOGITS = 27
 comptime OPS_CROSS_ENTROPY = 28
 comptime OPS_DETACH = 29
-comptime OPS_FULL = 30           # [dims...], floats [value] or, with two dims, [value, 1]: an integer tensor
+comptime OPS_FULL = 30           # [dims...], floats [value]; with two dims, [near, rest]: the integer near + rest
 comptime OPS_COPY = 31
 comptime OPS_EMBEDDING = 32
 # Rank-N operations (lane ag-rankn-python; plan section 5). Integer
@@ -428,12 +428,17 @@ def _normalized_shape_check(what: String, last: Int, normalized: Int) raises:
                     + "supported (reshape so the normalized axes are one)")
 
 
-def _integer_word(value: Float32) raises -> Float32:
-    """`value` as an integer tensor's fill: the int32 it truncates to (torch's conversion of a fill value), as the
-    word such a tensor holds. A value no int32 holds is refused, as torch refuses it."""
-    if not (value >= Float32(-2147483648.0) and value < Float32(2147483648.0)):
-        raise Error("RuntimeError: value cannot be converted to type int32 without overflow")
-    return bitcast[DType.float32](Int32(Int(value)))
+def _integer_word(fs: List[Float32]) raises -> Float32:
+    """An integer tensor's fill as the word such a tensor holds: the int32 fs[0] + fs[1] (autograd/tensor_ops.mojo
+    `tns_integer_fill`: the nearest float32 and what it leaves; fs[0] alone when that is all). A value no int32 holds
+    is refused, as torch refuses it."""
+    var rest = fs[1] if len(fs) > 1 else Float32(0)
+    var whole = Int(1) << 40
+    if abs(fs[0]) <= Float32(2147483648.0) and abs(rest) <= Float32(2147483648.0):  # (a NaN fails both)
+        whole = Int(fs[0]) + Int(rest)
+    if whole < -(1 << 31) or whole >= (1 << 31):
+        raise Error("RuntimeError: value cannot be converted to type int without overflow")
+    return bitcast[DType.float32](Int32(whole))
 
 
 def _seed(lo: Int, hi: Int) raises -> UInt64:
@@ -2239,10 +2244,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var f_dst = self.tape.reserve(self.ex, f_rows * f_cols)
                 var fa = Args()
                 fa.p0 = f_dst
-                # a second float argument of 1: an integer tensor of the value (masked_fill, tril and triu of an ids
-                # tensor, autograd/tensor_ops.mojo _scalar_like)
-                var f_ids = nf == 2 and fs[1] == Float32(1)
-                fa.f0 = _integer_word(fs[0]) if f_ids else fs[0]
+                # two float arguments: an integer tensor of their sum (masked_fill, tril and triu of an ids tensor,
+                # autograd/tensor_ops.mojo _scalar_like)
+                var f_ids = nf == 2
+                fa.f0 = _integer_word(fs) if f_ids else fs[0]
                 self.ex.launch[OP_FILL](fa, f_rows * f_cols)
                 return self._constant(f_dst, f_rows, f_cols, 0, f_ids)
             # any other rank: the dims, one fill, a free view of the shape
@@ -3701,15 +3706,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return imp_binary(self.tape, self.ex, x[0], x[1], IMP_MINIMUM if code == OPS_MINIMUM else IMP_MAXIMUM)
         if code == OPS_WHERE:
             _need("where", n, 3, 0, ni, 0, nf)
+            var c_ids = self.int_words[self._slot(hs[0])]
             var w_ids = self.int_words[self._slot(hs[1])]
             if w_ids != self.int_words[self._slot(hs[2])]:
                 # torch.where's type promotion: the integer operand is read as its values
                 if w_ids:
                     var w_input = self._ids_as_values(x[1])
-                    return imp_where(self.tape, self.ex, x[0], w_input, x[2])
+                    return imp_where(self.tape, self.ex, x[0], w_input, x[2], c_ids)
                 var w_other = self._ids_as_values(x[2])
-                return imp_where(self.tape, self.ex, x[0], x[1], w_other)
-            return imp_where(self.tape, self.ex, x[0], x[1], x[2])
+                return imp_where(self.tape, self.ex, x[0], x[1], w_other, c_ids)
+            return imp_where(self.tape, self.ex, x[0], x[1], x[2], c_ids)
         if code == OPS_COMPARE:
             _need("compare", n, 2, 1, ni, 0, nf)
             if ints[0] < 0 or ints[0] > 5:
@@ -3738,7 +3744,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if n != 1 or nf < 1:
                 raise Error("ops: pad takes one tensor, its pads and the value")
             # an integer tensor is padded with the integer
-            var fill = _integer_word(fs[0]) if self.int_words[self._slot(hs[0])] else fs[0]
+            var fill = _integer_word(fs) if self.int_words[self._slot(hs[0])] else fs[0]
             return imp_pad(self.tape, self.ex, x[0], ints, fill)
         if code == OPS_ANY_ALL:
             # any: the largest of the nonzero tests (0 or 1, order-free);

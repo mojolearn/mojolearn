@@ -207,9 +207,9 @@ def imp_unary[E: Exec](
 
 
 # ---------------------------------------------------------------- binary and where
-def _imp_bin_nd[E: Exec](mut tape: Tape, mut ex: E, ops: List[Tensor], kind: Int) raises -> Tensor:
+def _imp_bin_nd[E: Exec](mut tape: Tape, mut ex: E, ops: List[Tensor], kind: Int, cond_ids: Bool = False) raises -> Tensor:
     """The broadcasting binary kinds over operands ops[0] (a), ops[1] (b)
-    and, for WHERE, ops[2] (the condition c)."""
+    and, for WHERE, ops[2] (the condition c; `cond_ids`: int32 words)."""
     var three = kind == IMP_WHERE
     var sa = tape.shape_of(ops[0])
     var sb = tape.shape_of(ops[1])
@@ -255,6 +255,7 @@ def _imp_bin_nd[E: Exec](mut tape: Tape, mut ex: E, ops: List[Tensor], kind: Int
     else:
         a.p1 = bbuf
     if three:
+        a.i2 = 0xFFFFFFFF if cond_ids else 0x7FFFFFFF  # the condition's bits that count (import_ops.mojo _cond)
         if Int(cbuf) == Int(abuf):
             a.i10 = 1
         elif Int(cbuf) == Int(bbuf):
@@ -272,6 +273,7 @@ def _imp_bin_nd[E: Exec](mut tape: Tape, mut ex: E, ops: List[Tensor], kind: Int
     saved.i9 = a.i9
     saved.i10 = a.i10
     saved.i11 = a.i11
+    saved.i8 = a.i2
     saved.p11 = desc
     saved.i0 = count
     saved.i1 = kind
@@ -316,15 +318,17 @@ def imp_binary[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, y: Tensor, kind: I
     return _imp_bin_nd(tape, ex, ops, kind)
 
 
-def imp_where[E: Exec](mut tape: Tape, mut ex: E, cond: Tensor, x: Tensor, y: Tensor) raises -> Tensor:
+def imp_where[E: Exec](
+    mut tape: Tape, mut ex: E, cond: Tensor, x: Tensor, y: Tensor, cond_ids: Bool = False,
+) raises -> Tensor:
     """x where cond is nonzero, else y, the three broadcast together as in
     NumPy: one OP_IMP_BIN_FWD launch. The gradient flows to x and y, none to
-    the condition."""
+    the condition. `cond_ids`: the condition holds int32 words."""
     var ops = List[Tensor]()
     ops.append(x)
     ops.append(y)
     ops.append(cond)
-    return _imp_bin_nd(tape, ex, ops, IMP_WHERE)
+    return _imp_bin_nd(tape, ex, ops, IMP_WHERE, cond_ids)
 
 
 def _binary_vjp[E: Exec](mut ex: E, saved: Args, output: FP, upstream: FP, gradients: List[FP]) raises:
@@ -337,6 +341,7 @@ def _binary_vjp[E: Exec](mut ex: E, saved: Args, output: FP, upstream: FP, gradi
         a.i9 = saved.i9
         a.i10 = saved.i10
         a.i11 = saved.i11
+        a.i2 = saved.i8
         a.p3 = output
         a.p5 = upstream
         a.p11 = saved.p11

@@ -2475,8 +2475,8 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             if a.nil(3):
                 fs.append(Float32(0))
             elif s.int_words[s._slot(hs[0])]:
-                fs.append(tns_integer_fill(
-                    a.real(3, "TypeError: value must be a native real scalar without conversion hooks"), "pad"))
+                fs = tns_integer_fill(
+                    a.real(3, "TypeError: value must be a native real scalar without conversion hooks"))
             else:
                 fs.append(a.f32(3, "value"))
     elif op == _SOP_CUMSUM:
