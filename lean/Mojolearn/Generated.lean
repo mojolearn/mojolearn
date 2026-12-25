@@ -55,6 +55,11 @@
 --   ndimage.label.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.binary_hit_or_miss.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.binary_propagation.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
+--   ndimage.generic_filter.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
+--   ndimage.generic_filter1d.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
+--   ndimage.vectorized_filter.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
+--   ndimage.generic_laplace.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
+--   ndimage.geometric_transform.output: LEFT: output= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.distance_transform_edt.distances: LEFT: distances= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.distance_transform_edt.indices: LEFT: indices= (an array written in place): a Lean array is a value; the output is returned
 --   ndimage.distance_transform_cdt.distances: LEFT: distances= (an array written in place): a Lean array is a value; the output is returned

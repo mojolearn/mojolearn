@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table series 73334518761926670 f6e5a0df4f2a9696087e9e55c10b0fbe15e6ee3def2f1d7ccfdce724d5af551d
+MOJOLEARN-VERIFY-DATA 2 table series 173446659001278345 8d6c2f06d4a4b4345d8733df3887581f9b9cb0afc615b01385a982bb52e25b7c
 unit 6
 series
 layout 10
 4282355162
 lanes 3
-147
-reach 3227
+158
+reach 3467
 AutoARIMA
 BearingsOnly
 CategoricalHMM
@@ -55,6 +55,7 @@ c811ff035a
 capture
 cdcccc3d000020c0000050406f12833a0000e040000040bf000000409a99993e
 changepoints_t_
+cite
 coefs
 conditional_volatility_
 constant_turn
@@ -66,6 +67,7 @@ covariance_type
 covars_
 covars_prior
 covars_weight
+cpu
 criterion_
 css
 d
@@ -74,6 +76,7 @@ d_max
 decode
 devices
 df_resid
+diagnostics.mode_policy_mask
 digest
 distributed.driver_exponential_smoothing_fit
 distributed.driver_exponential_smoothing_forecast
@@ -97,14 +100,18 @@ fit
 fit_intercept
 fittedvalues
 fittedvalues_
+fixed15_v1
 float32
 forecast
 forecast_
 forecasts_error
 forecasts_error_cov
 fourier_order
+fp32_v1
 full
 gamma_
+gpu_arch
+gpu_arch_how
 h
 ic
 ic_
@@ -112,6 +119,8 @@ identity.judged.garch
 identity.judged.stl
 identity.judged.var
 identity.kpss.seasonal
+identity.library.cite
+identity.library.vendor
 importances_mean
 info_
 information_matrices
@@ -153,6 +162,7 @@ means_weight
 method
 min
 mle_retvals
+mode
 model
 models
 models_state_
@@ -178,7 +188,11 @@ next_filtered_state_mean
 nobs
 nobs_effective
 notices
+null
 numeric_mode
+numeric_profile
+numeric_profile_measured
+numeric_profiles
 o
 objective_
 observation
@@ -202,6 +216,7 @@ predict
 predict_proba
 predicted_state
 predicted_state_cov
+profile
 q
 random_state
 range_bearing
@@ -218,6 +233,7 @@ return_statistic
 rho
 robust
 rs_flags_
+runtime_report
 s
 save
 scale
@@ -234,6 +250,7 @@ select_d
 sensor
 sensor_position
 series_per_shard
+set_numeric_mode
 set_numeric_profile
 shape
 sigma
@@ -283,6 +300,7 @@ trend_jump
 ts_num
 value
 vars_
+vendor
 viterbi
 weights
 what
@@ -291,8 +309,8 @@ x0
 y
 y_
 y_scale_
-pool 6511
-s7:params_s23:conditional_volatility_s14:loglikelihood_s7:n_iter_s10:std_resid_s9:forecast_s7:sigma_us12:fittedvaluess7:k_trends8:df_resids8:observeds8:seasonals7:weightss7:season_s10:criterion_s13:fittedvalues_s13:models_state_s15:changepoints_t_s10:objective_s8:y_scale_s10:startprob_s9:transmat_s13:emissionprob_s16:monitor_history_s13:monitor_iter_s18:monitor_converged_s7:covars_s10:n_featuress12:random_states7:logLts_s9:rs_flags_s14:ParticleFilters19:transition_matricess22:observation_covariances20:smoothed_state_meanss26:smoothed_state_covariancess20:filtered_state_meanss26:filtered_state_covariancess15:forecasts_errors19:forecasts_error_covs11:kalman_gains15:predicted_states19:predicted_state_covs7:llf_obss11:local levels11:param_namess14:nobs_effectives11:mle_retvalss14:smoothed_states18:smoothed_state_covs20:ExponentialSmoothings14:multiplicatives16:seasonal_periodss23:attribute:fittedvalues_s16:attribute:resid_s42:identity.generic-params-series.constructeds41:identity.generic-params-seqmc.constructeds14:CrostonClassics7:predicts16:CrostonOptimizeds10:CrostonSBAs9:AutoARIMAs17:ProphetForecasters8:max_iters7:monthlys13:fourier_orders8:additives12:seasonal_degs13:seasonal_jumps10:trend_jumps13:low_pass_jumps7:maxlagsh96:0000000000000000000020400000000000000000000000000000e03f000000000000404000000000000000000000803f000000000000c03f00000000000000000000a0bf0000000000000000000000400000000000000000000000000000803fh96:0000003f9a9999becdcc4c3fcdcc8cbfcdcc4c3ecdcccc3e9a9919bf6666a63fcdcc4cbecdcccc3d666666bf3333333f9a99993ecdccccbe0000803fcdcc4cbf9a99193fcdccccbdcdcc4c3e9a9999bf6666663f000000bfcdcccc3e9a9999bes20:attribute:std_resid_s16:seasonality_modes14:CategoricalHMMs12:n_componentss7:lengthss13:score_sampless8:log_probs10:posteriorss9:algorithms7:viterbis14:state_sequences13:predict_probas15:startprob_priors14:transmat_priors18:emissionprob_priors11:GaussianHMMs15:covariance_types9:sphericals11:means_priors12:means_weights12:covars_priors13:covars_weights10:resamplings10:stratifieds7:ESSrmins13:store_historys9:auxiliarys12:KalmanFilters20:observation_matricess21:transition_covariances24:initial_state_covariances13:loglikelihoods18:filter_informations26:initial_information_matrixs26:initial_information_vectors19:information_vectorss20:information_matricess18:return_innovationss11:return_gains19:return_loglik_termss16:return_predicteds19:filtered_state_means25:filtered_state_covariances11:observations17:transition_matrixs17:transition_offsets24:next_filtered_state_means30:next_filtered_state_covariances18:transition_offsetss20:ExtendedKalmanFilters16:transition_models13:constant_turns17:observation_models13:range_bearings15:sensor_positions18:initial_state_means11:square_roots21:UnscentedKalmanFilters20:UnobservedComponentss7:lltrends7:maxiters27:return_smoothed_disturbances19:deterministic trends19:stochastic_seasonals27:default.fit.categorical-hmmh16:00000000000000400000204133332341s33:inspection.permutation_importances9:estimators7:scorings19:adjusted_rand_scores9:n_repeatss16:importances_means7:noticesh16:000000000000803f000000000000803fs43:symbols must be non-negative integers belows23:neg_mean_absolute_errors13:fit_intercepts10:transitions38:{verify_dir}/w699c-uss-transition.progs39:{verify_dir}/w699c-uss-observation.progs7:outputsh16:0000000000004040000000000000c040h24:000000000000404000000000000040400000000000004040s17:constant_velocitys8:positionh16:00000040000000c0000000410000c040h12:0000803f0000004000000000h48:00000040000000c000000040000000c000000040000000c000000040000000c000000040000000c000000040000000c0s8:forecasth48:000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041h48:0000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a040h12:00000000000030410000a041s7:devicess16:series_per_shards11:"identical"h12:0000803f0000004000004040s16:return_statistich96:000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040s10:stationarys9:statistich192:0000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c0s9:kpss_testh96:000048410000144100003e41000018410000624100003c410000524100004a4100007e410000584100007c410000584100009341000074410000904100007e410000a1410000894100009e41000090410000ae410000a0410000a8410000a141s8:select_dh288:0000803f0000c03f0000c03f000000bf0000c03f000040400000403f000030400000b840000080bf00001040000000410000803e00004040000030410000003f0000804000007041000040bf00007040000096410000a03f0000b0400000c241000080be0000b8400000f041000000000000c840000011420000003f0000e84000002e42000080bf0000d840000049420000403f0000004100006942000000bf00000041008084420000803f0000184100809742000080be00001c410000ab420000803e000028410000c042000040bf000024410080d4420000003f000034410000eb420000000000003c4100400143000000bf00003c4100000d430000803f0000544100401a43000080bf00004c41000027430000803e0000584100803443s19:set_numeric_profiles18:p3_no_such_profileh192:0000003f0000d03f00000000000048400000e03f000080be000028400000304000000840000088400000c03f000038400000704000009c40000050400000b84000008c40000040400000bc400000c040000098400000dc40000098400000c4400000e0400000f0400000bc40000010410000f4400000c8400000084100000a4100000041000022410000004100000c4100001a4100002c4100001241000044410000244100000e4100003c4100003e410000344100004c4100002a4100004041s12:array_astypes32:identity.array-astype.f64-to-i32h56:0100000000000000333333333333074033333333333307c0000000000000e03f000000000000e0bf0000008081842e410000000000001cc0s12:array_reduceh32:cdcccc3d000020c0000050406f12833a0000e040000040bf000000409a99993eh32:000084e2506ce67c000084e2506ce67cfbffffffffffffff0c00000000000000s20:18000000000000000007h48:000000000000f8bf00000000000011400000000000000000000000000000114000000000000000800000000000000840h24:0300000009000000feffffff090000000000000001000000s19:what must be one ofh48:333333333333074033333333333307c0000000000000e03f000000000000e0bf0000008081842e410000000000001cc0s7:float32h32:0100000100000000fdfffffeffffffff03000000000000000000000000000000s25:is out of range for uint8h12:010000002c01000002000000
+pool 7309
+s7:params_s23:conditional_volatility_s14:loglikelihood_s7:n_iter_s10:std_resid_s9:forecast_s7:sigma_us12:fittedvaluess7:k_trends8:df_resids8:observeds8:seasonals7:weightss7:season_s10:criterion_s13:fittedvalues_s13:models_state_s15:changepoints_t_s10:objective_s8:y_scale_s10:startprob_s9:transmat_s13:emissionprob_s16:monitor_history_s13:monitor_iter_s18:monitor_converged_s7:covars_s10:n_featuress12:random_states7:logLts_s9:rs_flags_s14:ParticleFilters19:transition_matricess22:observation_covariances20:smoothed_state_meanss26:smoothed_state_covariancess20:filtered_state_meanss26:filtered_state_covariancess15:forecasts_errors19:forecasts_error_covs11:kalman_gains15:predicted_states19:predicted_state_covs7:llf_obss11:local levels11:param_namess14:nobs_effectives11:mle_retvalss14:smoothed_states18:smoothed_state_covs20:ExponentialSmoothings14:multiplicatives16:seasonal_periodss23:attribute:fittedvalues_s16:attribute:resid_s42:identity.generic-params-series.constructeds41:identity.generic-params-seqmc.constructeds14:CrostonClassics7:predicts16:CrostonOptimizeds10:CrostonSBAs9:AutoARIMAs17:ProphetForecasters8:max_iters7:monthlys13:fourier_orders8:additives12:seasonal_degs13:seasonal_jumps10:trend_jumps13:low_pass_jumps7:maxlagsh96:0000000000000000000020400000000000000000000000000000e03f000000000000404000000000000000000000803f000000000000c03f00000000000000000000a0bf0000000000000000000000400000000000000000000000000000803fh96:0000003f9a9999becdcc4c3fcdcc8cbfcdcc4c3ecdcccc3e9a9919bf6666a63fcdcc4cbecdcccc3d666666bf3333333f9a99993ecdccccbe0000803fcdcc4cbf9a99193fcdccccbdcdcc4c3e9a9999bf6666663f000000bfcdcccc3e9a9999bes20:attribute:std_resid_s16:seasonality_modes14:CategoricalHMMs12:n_componentss7:lengthss13:score_sampless8:log_probs10:posteriorss9:algorithms7:viterbis14:state_sequences13:predict_probas15:startprob_priors14:transmat_priors18:emissionprob_priors11:GaussianHMMs15:covariance_types9:sphericals11:means_priors12:means_weights12:covars_priors13:covars_weights10:resamplings10:stratifieds7:ESSrmins13:store_historys9:auxiliarys12:KalmanFilters20:observation_matricess21:transition_covariances24:initial_state_covariances13:loglikelihoods18:filter_informations26:initial_information_matrixs26:initial_information_vectors19:information_vectorss20:information_matricess18:return_innovationss11:return_gains19:return_loglik_termss16:return_predicteds19:filtered_state_means25:filtered_state_covariances11:observations17:transition_matrixs17:transition_offsets24:next_filtered_state_means30:next_filtered_state_covariances18:transition_offsetss20:ExtendedKalmanFilters16:transition_models13:constant_turns17:observation_models13:range_bearings15:sensor_positions18:initial_state_means11:square_roots21:UnscentedKalmanFilters20:UnobservedComponentss7:lltrends7:maxiters27:return_smoothed_disturbances19:deterministic trends19:stochastic_seasonals27:default.fit.categorical-hmmh16:00000000000000400000204133332341s33:inspection.permutation_importances9:estimators7:scorings19:adjusted_rand_scores9:n_repeatss16:importances_means7:noticesh16:000000000000803f000000000000803fs43:symbols must be non-negative integers belows23:neg_mean_absolute_errors13:fit_intercepts10:transitions38:{verify_dir}/w699c-uss-transition.progs39:{verify_dir}/w699c-uss-observation.progs7:outputsh16:0000000000004040000000000000c040h24:000000000000404000000000000040400000000000004040s17:constant_velocitys8:positionh16:00000040000000c0000000410000c040h12:0000803f0000004000000000h48:00000040000000c000000040000000c000000040000000c000000040000000c000000040000000c000000040000000c0s8:forecasth48:000000000000803f0000004000004040000080400000a0400000c0400000e04000000041000010410000204100003041h48:0000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a0400000a040h12:00000000000030410000a041s7:devicess16:series_per_shards11:"identical"s7:profiles10:fixed15_v1h12:0000803f0000004000004040s11: Identical s16:return_statistich96:000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040000020400000204000002040s10:stationarys9:statistich192:0000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c00000803f000040c0s9:kpss_testh96:000048410000144100003e41000018410000624100003c410000524100004a4100007e410000584100007c410000584100009341000074410000904100007e410000a1410000894100009e41000090410000ae410000a0410000a8410000a141s8:select_dh288:0000803f0000c03f0000c03f000000bf0000c03f000040400000403f000030400000b840000080bf00001040000000410000803e00004040000030410000003f0000804000007041000040bf00007040000096410000a03f0000b0400000c241000080be0000b8400000f041000000000000c840000011420000003f0000e84000002e42000080bf0000d840000049420000403f0000004100006942000000bf00000041008084420000803f0000184100809742000080be00001c410000ab420000803e000028410000c042000040bf000024410080d4420000003f000034410000eb420000000000003c4100400143000000bf00003c4100000d430000803f0000544100401a43000080bf00004c41000027430000803e0000584100803443s19:set_numeric_profiles18:p3_no_such_profileh192:0000003f0000d03f00000000000048400000e03f000080be000028400000304000000840000088400000c03f000038400000704000009c40000050400000b84000008c40000040400000bc400000c040000098400000dc40000098400000c4400000e0400000f0400000bc40000010410000f4400000c8400000084100000a4100000041000022410000004100000c4100001a4100002c4100001241000044410000244100000e4100003c4100003e410000344100004c4100002a4100004041s20:"metal"|"cuda"|"hip"s8:gpu_archs16:null|"sm_*|"gfx*s12:gpu_arch_hows45:"no GPU binary set loaded (CPU-only install)"s39:null|"this core library was built for *s14:runtime_reports105:"numeric_mode": "identical", "default_mode": "identical", "code_mode": "identical", "code_kind": "native"s15:"fallbacks": []s15:"vendor": "cpu"s34:"cpu_only": true, "gpu_arch": nulls17:"cpu_only": falses44:\n  doi       = {10.5281/zenodo.23829034},\ns44:\n  doi       = {10.5281/zenodo.22068632},\ns28:diagnostics.mode_policy_masks15:numeric_profiles7:fp32_v1s9:"fp32_v1"s16:numeric_profiless65:[{"name": "fp32_v1", "default": false, "training_default": true, s67:{"name": "fixed15_v1", "default": true, "training_default": false, s38:"inference": true, "training": false, s12:array_astypes32:identity.array-astype.f64-to-i32h56:0100000000000000333333333333074033333333333307c0000000000000e03f000000000000e0bf0000008081842e410000000000001cc0s12:array_reduceh32:cdcccc3d000020c0000050406f12833a0000e040000040bf000000409a99993eh32:000084e2506ce67c000084e2506ce67cfbffffffffffffff0c00000000000000s20:18000000000000000007h48:000000000000f8bf00000000000011400000000000000000000000000000114000000000000000800000000000000840h24:0300000009000000feffffff090000000000000001000000s19:what must be one ofh48:333333333333074033333333333307c0000000000000e03f000000000000e0bf0000008081842e410000000000001cc0s7:float32h32:0100000100000000fdfffffeffffffff03000000000000000000000000000000s25:is out of range for uint8h12:010000002c01000002000000
 row 127
 0
 i4282355162;s14:CrostonClassici0;s0:i0;i5;i0;i59;i1;i44;s5:mean_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i52;i-2;.
@@ -677,60 +695,93 @@ i4282355162;s33:default.fit.categorical-hmm.lateri0;s0:i0;i10;i0;i12;t1677;i7;t3
 row 161
 0
 i4282355162;s12:numeric_modei1;s0:i0;i0;i0;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t3849;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 219
+0
+i4282355162;s24:numeric_profile_measuredi1;s0:i0;i0;i0;i7;t3864;i8;i3;t3874;i7;s6:vendori8;i3;s3:cpui44;s5:valuei45;i4;i46;i0;i47;d0;i48;s4:nulli49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 128
 0
-i4282355162;s6:digesti1;s0:i0;i0;i0;i11;s5:valuei0;i1;i3;i1;i1;t3864;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s6:digesti1;s0:i0;i0;i0;i11;s5:valuei0;i1;i3;i1;i1;t3888;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 187
+0
+i4282355162;s16:set_numeric_modei1;s0:i0;i0;i0;i7;s4:modei8;i3;t3916;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t3849;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 389
 0
-i4282355162;s9:kpss_testi1;s0:i0;i0;i0;i7;t3892;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i1;t3912;i44;t4108;i45;i1;i46;i1;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t4122;i45;i1;i46;i1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t4108;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4122;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4122;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s9:kpss_testi1;s0:i0;i0;i0;i7;t3931;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i1;t3951;i44;t4147;i45;i1;i46;i1;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t4161;i45;i1;i46;i1;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t4147;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4161;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4161;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 199
 0
-i4282355162;s8:select_di1;s0:i0;i0;i0;i11;s1:yi0;i2;i24;i2;i1;i1;t4134;i44;s1:di45;i1;i46;i2;i43;d0;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+i4282355162;s8:select_di1;s0:i0;i0;i0;i11;s1:yi0;i2;i24;i2;i1;i1;t4173;i44;s1:di45;i1;i46;i2;i43;d0;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
 row 339
 0
-i4282355162;s22:identity.kpss.seasonali1;s0:i0;i0;i0;i58;t4523;i7;s1:di8;i0;i1;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i4;i7;t3892;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i1;t4535;i44;t4108;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4122;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4122;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s22:identity.kpss.seasonali1;s0:i0;i0;i0;i58;t4562;i7;s1:di8;i0;i1;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i4;i7;t3931;i8;i2;i1;i11;s1:yi0;i1;i24;i1;i1;t4574;i44;t4147;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4161;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4161;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 173
 0
-i4282355162;s17:identity.select-di1;s0:i0;i0;i0;i58;t4731;i7;s5:d_maxi8;i0;i2;i11;s1:yi0;i2;i24;i3;i1;i1;t4742;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+i4282355162;s17:identity.select-di1;s0:i0;i0;i0;i58;t4770;i7;s5:d_maxi8;i0;i2;i11;s1:yi0;i2;i24;i3;i1;i1;t4781;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
 row 211
 0
-i4282355162;s26:identity.select-d.seasonali1;s0:i0;i0;i0;i58;t4731;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i4;i7;s5:d_maxi8;i0;i1;i11;s1:yi0;i1;i24;i1;i1;t4535;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+i4282355162;s26:identity.select-d.seasonali1;s0:i0;i0;i0;i58;t4770;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i4;i7;s5:d_maxi8;i0;i1;i11;s1:yi0;i1;i24;i1;i1;t4574;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
 row 116
 0
-i4282355162;s40:identity.numeric-profile.unknown-refusedi1;s0:i0;i0;i0;i58;t5323;i61;t5346;i7;s4:namei8;i3;t5346;.
+i4282355162;s40:identity.numeric-profile.unknown-refusedi1;s0:i0;i0;i0;i58;t5362;i61;t5385;i7;s4:namei8;i3;t5385;.
 row 339
 0
-i4282355162;s21:identity.fn-kpss-testi1;s0:i0;i0;i0;i58;t4523;i7;s1:di8;i0;i1;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i12;i7;t3892;i8;i2;i1;i11;s1:yi0;i1;i48;i1;i1;t5368;i44;t4108;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4122;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4122;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s21:identity.fn-kpss-testi1;s0:i0;i0;i0;i58;t4562;i7;s1:di8;i0;i1;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i12;i7;t3931;i8;i2;i1;i11;s1:yi0;i1;i48;i1;i1;t5407;i44;t4147;i45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;i44;t4161;i45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i-1;i44;t4161;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 206
 0
-i4282355162;s20:identity.fn-select-di1;s0:i0;i0;i0;i58;t4731;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i12;i7;s5:d_maxi8;i0;i1;i11;s1:yi0;i1;i48;i1;i1;t5368;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+i4282355162;s20:identity.fn-select-di1;s0:i0;i0;i0;i58;t4770;i7;s1:Di8;i0;i1;i7;s1:si8;i0;i12;i7;s5:d_maxi8;i0;i1;i11;s1:yi0;i1;i48;i1;i1;t5407;i44;s1:di45;i48;i46;i0;i47;d0;i48;s0:i49;i2;i50;i1;i51;i-1;.
+row 265
+0
+i4282355162;s23:identity.library.vendori1;s0:i0;i0;i0;i58;s6:vendori32;s5:valuei44;s5:valuei45;i4100;i46;i0;i47;d0;i48;s5:"cpu"i49;i-1;i50;i-1;i44;s5:valuei45;i40960;i46;i0;i47;d0;i48;t5796;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 263
+0
+i4282355162;s25:identity.library.gpu-archi1;s0:i0;i0;i0;i58;t5820;i32;s5:valuei44;s5:valuei45;i4100;i46;i0;i47;d0;i48;s4:nulli49;i-1;i50;i-1;i44;s5:valuei45;i40960;i46;i0;i47;d0;i48;t5831;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 266
+0
+i4282355162;s29:identity.library.gpu-arch-howi1;s0:i0;i0;i0;i58;t5851;i32;s5:valuei44;s5:valuei45;i4100;i46;i0;i47;d0;i48;t5867;i49;i-1;i50;i-1;i44;s5:valuei45;i40960;i46;i0;i47;d0;i48;t5916;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 447
+0
+i4282355162;s31:identity.library.runtime-reporti1;s0:i0;i0;i0;i58;t5959;i32;s5:valuei44;s5:valuei45;i8;i46;i0;i47;d0;i48;t5977;i49;i-1;i50;i-1;i44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6087;i49;i-1;i50;i-1;i44;s5:valuei45;i4104;i46;i0;i47;d0;i48;t6106;i49;i-1;i50;i-1;i44;s5:valuei45;i4104;i46;i0;i47;d0;i48;t6125;i49;i-1;i50;i-1;i44;s5:valuei45;i8200;i46;i0;i47;d0;i48;t6163;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 252
+0
+i4282355162;s21:identity.library.citei1;s0:i0;i0;i0;i58;s4:citei32;s5:valuei44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6184;i49;i-1;i50;i-1;i44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6232;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 194
+0
+i4282355162;s37:identity.diagnostics.mode-policy-maski1;s0:i0;i0;i0;i58;t6280;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;s1:0i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 231
+0
+i4282355162;s32:identity.numeric-profile.defaulti1;s0:i0;i0;i0;i58;t6312;i22;s0:i16;t5362;i2;s4:namei3;i3;t6331;.i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t6341;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 266
+0
+i4282355162;s45:identity.numeric-profile.set-answers-previousi1;s0:i0;i0;i0;i58;t5362;i22;s0:i16;t5362;i2;s4:namei3;i3;t6331;.i7;s4:namei8;i3;t3874;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t6341;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 309
+0
+i4282355162;s32:identity.numeric-profile.recordsi1;s0:i0;i0;i0;i58;t6353;i44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6373;i49;i-1;i50;i-1;i44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6442;i49;i-1;i50;i-1;i44;s5:valuei45;i8;i46;i0;i47;d0;i48;t6513;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 213
 0
-i4282355162;s42:identity.dlpack-in.array-astype.f64-to-i32i1;s0:i0;i0;i0;i58;t5757;i41;t5773;i7;s5:dtypei8;i3;s3:<i4i11;s1:ai-11;i1;i6;i1;i1;t5809;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
+i4282355162;s42:identity.dlpack-in.array-astype.f64-to-i32i1;s0:i0;i0;i0;i58;t6555;i41;t6571;i7;s5:dtypei8;i3;s3:<i4i11;s1:ai-11;i1;i6;i1;i1;t6607;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
 row 183
 0
-i4282355162;s29:identity.array-reduce.sum-f32i1;s0:i0;i0;i0;i58;t5925;i7;s4:whati8;i3;s3:sumi11;s1:ai0;i2;i2;i4;i1;i1;t5941;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s29:identity.array-reduce.sum-f32i1;s0:i0;i0;i0;i58;t6723;i7;s4:whati8;i3;s3:sumi11;s1:ai0;i2;i2;i4;i1;i1;t6739;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 239
 0
-i4282355162;s29:identity.array-reduce.sum-i64i1;s0:i0;i0;i0;i58;t5925;i7;s4:whati8;i3;s3:sumi11;s1:ai3;i1;i4;i1;i1;t6009;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t6077;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s29:identity.array-reduce.sum-i64i1;s0:i0;i0;i0;i58;t6723;i7;s4:whati8;i3;s3:sumi11;s1:ai3;i1;i4;i1;i1;t6807;i44;s5:valuei45;i4;i46;i0;i47;d0;i48;t6875;i49;i-1;i50;i-1;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 180
 0
-i4282355162;s29:identity.array-reduce.max-f64i1;s0:i0;i0;i0;i58;t5925;i7;s4:whati8;i3;s3:maxi11;s1:ai1;i1;i6;i1;i1;t6101;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s29:identity.array-reduce.max-f64i1;s0:i0;i0;i0;i58;t6723;i7;s4:whati8;i3;s3:maxi11;s1:ai1;i1;i6;i1;i1;t6899;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 189
 0
-i4282355162;s32:identity.array-reduce.argmax-i32i1;s0:i0;i0;i0;i58;t5925;i7;s4:whati8;i3;s6:argmaxi11;s1:ai2;i2;i2;i3;i1;i1;t6201;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s32:identity.array-reduce.argmax-i32i1;s0:i0;i0;i0;i58;t6723;i7;s4:whati8;i3;s6:argmaxi11;s1:ai2;i2;i2;i3;i1;i1;t6999;i44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 186
 0
-i4282355162;s28:identity.array-reduce.min-u8i1;s0:i0;i0;i0;i58;t5925;i7;s4:whati8;i3;s3:mini11;s1:ai4;i1;i5;i1;i0;h5:c811ff035ai44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s28:identity.array-reduce.min-u8i1;s0:i0;i0;i0;i58;t6723;i7;s4:whati8;i3;s3:mini11;s1:ai4;i1;i5;i1;i0;h5:c811ff035ai44;s5:valuei45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 140
 0
-i4282355162;s34:identity.array-reduce.what-refusedi1;s0:i0;i0;i0;i58;t5925;i61;t6253;i7;s4:whati8;i3;s4:meani11;s1:ai0;i1;i3;i1;i1;t3864;.
+i4282355162;s34:identity.array-reduce.what-refusedi1;s0:i0;i0;i0;i58;t6723;i61;t7051;i7;s4:whati8;i3;s4:meani11;s1:ai0;i1;i3;i1;i1;t3888;.
 row 435
 0
-i4282355162;s32:identity.array-astype.f64-to-i32i1;s0:i0;i0;i0;i58;t5757;i7;s5:dtypei8;i3;s3:<i4i11;s1:ai1;i1;i6;i1;i1;t6276;i44;s5:valuei45;i1;i46;i24;i43;d2;i43;d0;i43;d0;i43;d0;i43;d254;i43;d255;i43;d255;i43;d255;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d64;i43;d66;i43;d15;i43;d0;i43;d249;i43;d255;i43;d255;i43;d255;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
+i4282355162;s32:identity.array-astype.f64-to-i32i1;s0:i0;i0;i0;i58;t6555;i7;s5:dtypei8;i3;s3:<i4i11;s1:ai1;i1;i6;i1;i1;t7074;i44;s5:valuei45;i1;i46;i24;i43;d2;i43;d0;i43;d0;i43;d0;i43;d254;i43;d255;i43;d255;i43;d255;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d0;i43;d64;i43;d66;i43;d15;i43;d0;i43;d249;i43;d255;i43;d255;i43;d255;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
 row 191
 0
-i4282355162;s32:identity.array-astype.i64-to-f32i1;s0:i0;i0;i0;i58;t5757;i7;s5:dtypei8;i3;t6376;i11;s1:ai3;i1;i4;i1;i1;t6386;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
+i4282355162;s32:identity.array-astype.i64-to-f32i1;s0:i0;i0;i0;i58;t6555;i7;s5:dtypei8;i3;t7174;i11;s1:ai3;i1;i4;i1;i1;t7184;i44;s5:valuei45;i48;i46;i0;i47;d0;i48;s0:i49;i4;i50;i1;i51;i-1;.
 row 141
 0
-i4282355162;s35:identity.array-astype.range-refusedi1;s0:i0;i0;i0;i58;t5757;i61;t6454;i7;s5:dtypei8;i3;s3:|u1i11;s1:ai2;i1;i3;i1;i1;t6483;.
+i4282355162;s35:identity.array-astype.range-refusedi1;s0:i0;i0;i0;i58;t6555;i61;t7252;i7;s5:dtypei8;i3;s3:|u1i11;s1:ai2;i1;i3;i1;i1;t7281;.

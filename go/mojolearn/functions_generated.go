@@ -27614,62 +27614,51 @@ func NdimageIterateStructureDeviceNone() Option { return With("device", None()) 
 
 var fnNdimageGenericFilter = &function{path: "ndimage.generic_filter"}
 
-// NdimageGenericFilter is ndimage.generic_filter: scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageGenericFilterFunction, NdimageGenericFilterSize, NdimageGenericFilterFootprint, NdimageGenericFilterOutput, NdimageGenericFilterMode, NdimageGenericFilterCval, NdimageGenericFilterOrigin, NdimageGenericFilterExtraArguments, NdimageGenericFilterExtraKeywords, NdimageGenericFilterAxes, NdimageGenericFilterDevice.
+// NdimageGenericFilter is ndimage.generic_filter: Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14, 22].
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given); extraArguments (F64, nil: not given).
+// Its options: NdimageGenericFilterFunction, NdimageGenericFilterSize, NdimageGenericFilterMode, NdimageGenericFilterCval, NdimageGenericFilterOrigin, NdimageGenericFilterExtraKeywords, NdimageGenericFilterAxes, NdimageGenericFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The input array, 1 to 8 dimensions, of real numbers.
+//   - footprint: The elements of the window that the program takes (a value that is not 0), one
+//     dimension for each filtered axis. Give size or footprint.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
+//   - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageGenericFilter(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGenericFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+func NdimageGenericFilter(input Array, footprint Array, output Array, extraArguments Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}, {"extra_arguments", extraArguments, rankAsGiven}}, opts)
 }
 
-// NdimageGenericFilterFunction sets function: The function scipy calls on each window; refused. Required.
-func NdimageGenericFilterFunction(v string) Option { return With("function", Str(v)) }
+// NdimageGenericFilterFunction sets function: A UserObjective whose program takes a window's elements in row-major order, then extra_arguments' numbers, and answers one value. Default: None.
+func NdimageGenericFilterFunction(v Estimator) Option { return With("function", Nested(v)) }
 
-// NdimageGenericFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilterFunctionNone sets function to None.
+func NdimageGenericFilterFunctionNone() Option { return With("function", None()) }
+
+// NdimageGenericFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageGenericFilterSize(v Value) Option { return With("size", v) }
 
-// NdimageGenericFilterFootprint sets footprint: As scipy's; not read. Default: None.
-func NdimageGenericFilterFootprint(v *Matrix[float64]) Option {
-	return With("footprint", MatrixValue(v))
-}
-
-// NdimageGenericFilterFootprintNone sets footprint to None.
-func NdimageGenericFilterFootprintNone() Option { return With("footprint", None()) }
-
-// NdimageGenericFilterOutput sets output: As scipy's; not read. Default: None.
-func NdimageGenericFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
-
-// NdimageGenericFilterOutputNone sets output to None.
-func NdimageGenericFilterOutputNone() Option { return With("output", None()) }
-
-// NdimageGenericFilterMode sets mode: As scipy's; not read. Default: None.
+// NdimageGenericFilterMode sets mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). Default: 'reflect'.
 func NdimageGenericFilterMode(v string) Option { return With("mode", Str(v)) }
 
-// NdimageGenericFilterModeNone sets mode to None.
-func NdimageGenericFilterModeNone() Option { return With("mode", None()) }
-
-// NdimageGenericFilterCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilterCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
 func NdimageGenericFilterCval(v Value) Option { return With("cval", v) }
 
-// NdimageGenericFilterOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
 func NdimageGenericFilterOrigin(v Value) Option { return With("origin", v) }
 
-// NdimageGenericFilterExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
-func NdimageGenericFilterExtraArguments(v Value) Option { return With("extra_arguments", v) }
-
-// NdimageGenericFilterExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilterExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only: a program has no keywords. Its further inputs' numbers are extra_arguments. Default: None.
 func NdimageGenericFilterExtraKeywords(v Value) Option { return With("extra_keywords", v) }
 
-// NdimageGenericFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
 func NdimageGenericFilterAxes(v Value) Option { return With("axes", v) }
 
-// NdimageGenericFilterDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageGenericFilterDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageGenericFilterDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageGenericFilterDeviceNone sets device to None.
@@ -27677,59 +27666,49 @@ func NdimageGenericFilterDeviceNone() Option { return With("device", None()) }
 
 var fnNdimageGenericFilter1d = &function{path: "ndimage.generic_filter1d"}
 
-// NdimageGenericFilter1d is ndimage.generic_filter1d: scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageGenericFilter1dFunction, NdimageGenericFilter1dFilterSize, NdimageGenericFilter1dAxis, NdimageGenericFilter1dOutput, NdimageGenericFilter1dMode, NdimageGenericFilter1dCval, NdimageGenericFilter1dOrigin, NdimageGenericFilter1dExtraArguments, NdimageGenericFilter1dExtraKeywords, NdimageGenericFilter1dDevice.
+// NdimageGenericFilter1d is ndimage.generic_filter1d: Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given); extraArguments (F64, nil: not given).
+// Its options: NdimageGenericFilter1dFunction, NdimageGenericFilter1dFilterSize, NdimageGenericFilter1dAxis, NdimageGenericFilter1dMode, NdimageGenericFilter1dCval, NdimageGenericFilter1dOrigin, NdimageGenericFilter1dExtraKeywords, NdimageGenericFilter1dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The input array, 1 to 8 dimensions, of real numbers.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
+//   - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageGenericFilter1d(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGenericFilter1d.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+func NdimageGenericFilter1d(input Array, output Array, extraArguments Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericFilter1d.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}, {"extra_arguments", extraArguments, rankAsGiven}}, opts)
 }
 
-// NdimageGenericFilter1dFunction sets function: The function scipy calls on each line; refused. Required.
-func NdimageGenericFilter1dFunction(v string) Option { return With("function", Str(v)) }
+// NdimageGenericFilter1dFunction sets function: A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments' numbers, and answers one value for each element of the line. Default: None.
+func NdimageGenericFilter1dFunction(v Estimator) Option { return With("function", Nested(v)) }
 
-// NdimageGenericFilter1dFilterSize sets filter_size: As scipy's; not read. Required.
+// NdimageGenericFilter1dFunctionNone sets function to None.
+func NdimageGenericFilter1dFunctionNone() Option { return With("function", None()) }
+
+// NdimageGenericFilter1dFilterSize sets filter_size: The filter's length: a line is continued by filter_size // 2 + origin elements before its first and by the rest of filter_size - 1 after its last. Required.
 func NdimageGenericFilter1dFilterSize(v int64) Option { return With("filter_size", Int(v)) }
 
-// NdimageGenericFilter1dAxis sets axis: As scipy's; not read. Default: None.
+// NdimageGenericFilter1dAxis sets axis: The axis to filter along. Default: -1.
 func NdimageGenericFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
 
-// NdimageGenericFilter1dAxisNone sets axis to None.
-func NdimageGenericFilter1dAxisNone() Option { return With("axis", None()) }
-
-// NdimageGenericFilter1dOutput sets output: As scipy's; not read. Default: None.
-func NdimageGenericFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGenericFilter1dOutputNone sets output to None.
-func NdimageGenericFilter1dOutputNone() Option { return With("output", None()) }
-
-// NdimageGenericFilter1dMode sets mode: As scipy's; not read. Default: None.
+// NdimageGenericFilter1dMode sets mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). Default: 'reflect'.
 func NdimageGenericFilter1dMode(v string) Option { return With("mode", Str(v)) }
 
-// NdimageGenericFilter1dModeNone sets mode to None.
-func NdimageGenericFilter1dModeNone() Option { return With("mode", None()) }
-
-// NdimageGenericFilter1dCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilter1dCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
 func NdimageGenericFilter1dCval(v Value) Option { return With("cval", v) }
 
-// NdimageGenericFilter1dOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilter1dOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
 func NdimageGenericFilter1dOrigin(v Value) Option { return With("origin", v) }
 
-// NdimageGenericFilter1dExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
-func NdimageGenericFilter1dExtraArguments(v Value) Option { return With("extra_arguments", v) }
-
-// NdimageGenericFilter1dExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericFilter1dExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only: a program has no keywords. Its further inputs' numbers are extra_arguments. Default: None.
 func NdimageGenericFilter1dExtraKeywords(v Value) Option { return With("extra_keywords", v) }
 
-// NdimageGenericFilter1dDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageGenericFilter1dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageGenericFilter1dDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageGenericFilter1dDeviceNone sets device to None.
@@ -27737,64 +27716,51 @@ func NdimageGenericFilter1dDeviceNone() Option { return With("device", None()) }
 
 var fnNdimageVectorizedFilter = &function{path: "ndimage.vectorized_filter"}
 
-// NdimageVectorizedFilter is ndimage.vectorized_filter: scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageVectorizedFilterFunction, NdimageVectorizedFilterSize, NdimageVectorizedFilterFootprint, NdimageVectorizedFilterOutput, NdimageVectorizedFilterMode, NdimageVectorizedFilterCval, NdimageVectorizedFilterOrigin, NdimageVectorizedFilterAxes, NdimageVectorizedFilterBatchMemory, NdimageVectorizedFilterDevice.
+// NdimageVectorizedFilter is ndimage.vectorized_filter: Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which keeps the windows that lie on the array and answers a smaller one. function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=, and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values, vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
+// Its arrays: input (labels/U8/U32/C64/C128); footprint (F32, nil: not given); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
+// Its options: NdimageVectorizedFilterFunction, NdimageVectorizedFilterSize, NdimageVectorizedFilterMode, NdimageVectorizedFilterCval, NdimageVectorizedFilterOrigin, NdimageVectorizedFilterAxes, NdimageVectorizedFilterBatchMemory, NdimageVectorizedFilterDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The input array, 1 to 8 dimensions, of real numbers.
+//   - footprint: The elements of the window that the program takes (a value that is not 0), one
+//     dimension for each filtered axis. Give size or footprint.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageVectorizedFilter(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageVectorizedFilter.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: The filtered array, of the input's shape (smaller for mode 'valid'), with a last axis
+//     for a program of several values: float64 for a float64 input, else float32.
+func NdimageVectorizedFilter(input Array, footprint Array, output Array, opts ...Option) (Outputs, error) {
+	return fnNdimageVectorizedFilter.call([]fnArray{{"input", input, rankAsGiven}, {"footprint", footprint, rankAsGiven}, {"output", output, rankAsGiven}}, opts)
 }
 
-// NdimageVectorizedFilterFunction sets function: The function scipy calls on the windows; refused. Required.
-func NdimageVectorizedFilterFunction(v string) Option { return With("function", Str(v)) }
+// NdimageVectorizedFilterFunction sets function: A UserObjective whose program takes one window's elements in row-major order and answers one value or several. Default: None.
+func NdimageVectorizedFilterFunction(v Estimator) Option { return With("function", Nested(v)) }
 
-// NdimageVectorizedFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageVectorizedFilterFunctionNone sets function to None.
+func NdimageVectorizedFilterFunctionNone() Option { return With("function", None()) }
+
+// NdimageVectorizedFilterSize sets size (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The window's length on every filtered axis, or one length for each of them. Default: None.
 func NdimageVectorizedFilterSize(v Value) Option { return With("size", v) }
 
-// NdimageVectorizedFilterFootprint sets footprint: As scipy's; not read. Default: None.
-func NdimageVectorizedFilterFootprint(v *Matrix[float64]) Option {
-	return With("footprint", MatrixValue(v))
-}
-
-// NdimageVectorizedFilterFootprintNone sets footprint to None.
-func NdimageVectorizedFilterFootprintNone() Option { return With("footprint", None()) }
-
-// NdimageVectorizedFilterOutput sets output: As scipy's; not read. Default: None.
-func NdimageVectorizedFilterOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageVectorizedFilterOutputNone sets output to None.
-func NdimageVectorizedFilterOutputNone() Option { return With("output", None()) }
-
-// NdimageVectorizedFilterMode sets mode: As scipy's; not read. Default: None.
+// NdimageVectorizedFilterMode sets mode: How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a), 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d), or 'valid': it does not, and the answer is window - 1 shorter on each filtered axis. Default: 'reflect'.
 func NdimageVectorizedFilterMode(v string) Option { return With("mode", Str(v)) }
 
-// NdimageVectorizedFilterModeNone sets mode to None.
-func NdimageVectorizedFilterModeNone() Option { return With("mode", None()) }
-
-// NdimageVectorizedFilterCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageVectorizedFilterCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant' (None: 0); given with another mode it is refused, as scipy refuses it. Default: None.
 func NdimageVectorizedFilterCval(v Value) Option { return With("cval", v) }
 
-// NdimageVectorizedFilterOrigin sets origin (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageVectorizedFilterOrigin sets origin (int|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis. Default: 0.
 func NdimageVectorizedFilterOrigin(v Value) Option { return With("origin", v) }
 
-// NdimageVectorizedFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageVectorizedFilterAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
 func NdimageVectorizedFilterAxes(v Value) Option { return With("axes", v) }
 
-// NdimageVectorizedFilterBatchMemory sets batch_memory: As scipy's; not read. Default: None.
-func NdimageVectorizedFilterBatchMemory(v int64) Option { return With("batch_memory", Int(v)) }
+// NdimageVectorizedFilterBatchMemory sets batch_memory (int|float: give a Value, such as Int, Float, Str, Dict or None): The most bytes of windows (eight an element) that one launch evaluates; the answer is the same whatever it is. Default: 1073741824.
+func NdimageVectorizedFilterBatchMemory(v Value) Option { return With("batch_memory", v) }
 
-// NdimageVectorizedFilterBatchMemoryNone sets batch_memory to None.
-func NdimageVectorizedFilterBatchMemoryNone() Option { return With("batch_memory", None()) }
-
-// NdimageVectorizedFilterDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageVectorizedFilterDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageVectorizedFilterDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageVectorizedFilterDeviceNone sets device to None.
@@ -27802,50 +27768,43 @@ func NdimageVectorizedFilterDeviceNone() Option { return With("device", None()) 
 
 var fnNdimageGenericLaplace = &function{path: "ndimage.generic_laplace"}
 
-// NdimageGenericLaplace is ndimage.generic_laplace: scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageGenericLaplaceDerivative2, NdimageGenericLaplaceOutput, NdimageGenericLaplaceMode, NdimageGenericLaplaceCval, NdimageGenericLaplaceExtraArguments, NdimageGenericLaplaceExtraKeywords, NdimageGenericLaplaceAxes, NdimageGenericLaplaceDevice.
+// NdimageGenericLaplace is ndimage.generic_laplace: The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given); extraArguments (F64, nil: not given).
+// Its options: NdimageGenericLaplaceDerivative2, NdimageGenericLaplaceMode, NdimageGenericLaplaceCval, NdimageGenericLaplaceExtraKeywords, NdimageGenericLaplaceAxes, NdimageGenericLaplaceDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The input array, 1 to 8 dimensions, of real numbers.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
+//   - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageGenericLaplace(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGenericLaplace.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+func NdimageGenericLaplace(input Array, output Array, extraArguments Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGenericLaplace.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}, {"extra_arguments", extraArguments, rankAsGiven}}, opts)
 }
 
-// NdimageGenericLaplaceDerivative2 sets derivative2: The second derivative scipy calls along each axis; refused. Required.
-func NdimageGenericLaplaceDerivative2(v string) Option { return With("derivative2", Str(v)) }
+// NdimageGenericLaplaceDerivative2 sets derivative2: A UserObjective whose program takes the array, the axis's number, if it has two inputs for them the mode's number and cval, then extra_arguments' numbers, and answers one value for each element. Default: None.
+func NdimageGenericLaplaceDerivative2(v Estimator) Option { return With("derivative2", Nested(v)) }
 
-// NdimageGenericLaplaceOutput sets output: As scipy's; not read. Default: None.
-func NdimageGenericLaplaceOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+// NdimageGenericLaplaceDerivative2None sets derivative2 to None.
+func NdimageGenericLaplaceDerivative2None() Option { return With("derivative2", None()) }
 
-// NdimageGenericLaplaceOutputNone sets output to None.
-func NdimageGenericLaplaceOutputNone() Option { return With("output", None()) }
+// NdimageGenericLaplaceMode sets mode (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The boundary mode a program that takes one is given: one name, or a sequence with one for each axis. Default: 'reflect'.
+func NdimageGenericLaplaceMode(v Value) Option { return With("mode", v) }
 
-// NdimageGenericLaplaceMode sets mode: As scipy's; not read. Default: None.
-func NdimageGenericLaplaceMode(v string) Option { return With("mode", Str(v)) }
-
-// NdimageGenericLaplaceModeNone sets mode to None.
-func NdimageGenericLaplaceModeNone() Option { return With("mode", None()) }
-
-// NdimageGenericLaplaceCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericLaplaceCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
 func NdimageGenericLaplaceCval(v Value) Option { return With("cval", v) }
 
-// NdimageGenericLaplaceExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
-func NdimageGenericLaplaceExtraArguments(v Value) Option { return With("extra_arguments", v) }
-
-// NdimageGenericLaplaceExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericLaplaceExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only: a program has no keywords. Its further inputs' numbers are extra_arguments. Default: None.
 func NdimageGenericLaplaceExtraKeywords(v Value) Option { return With("extra_keywords", v) }
 
-// NdimageGenericLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGenericLaplaceAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes. Default: None.
 func NdimageGenericLaplaceAxes(v Value) Option { return With("axes", v) }
 
-// NdimageGenericLaplaceDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageGenericLaplaceDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageGenericLaplaceDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageGenericLaplaceDeviceNone sets device to None.
@@ -27853,62 +27812,50 @@ func NdimageGenericLaplaceDeviceNone() Option { return With("device", None()) }
 
 var fnNdimageGeometricTransform = &function{path: "ndimage.geometric_transform"}
 
-// NdimageGeometricTransform is ndimage.geometric_transform: scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageGeometricTransformMapping, NdimageGeometricTransformOutputShape, NdimageGeometricTransformOutput, NdimageGeometricTransformOrder, NdimageGeometricTransformMode, NdimageGeometricTransformCval, NdimageGeometricTransformPrefilter, NdimageGeometricTransformExtraArguments, NdimageGeometricTransformExtraKeywords, NdimageGeometricTransformDevice.
+// NdimageGeometricTransform is ndimage.geometric_transform: Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].
+// Its arrays: input (labels/U8/U32/C64/C128); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given); extraArguments (F64, nil: not given).
+// Its options: NdimageGeometricTransformMapping, NdimageGeometricTransformOutputShape, NdimageGeometricTransformOrder, NdimageGeometricTransformMode, NdimageGeometricTransformCval, NdimageGeometricTransformPrefilter, NdimageGeometricTransformExtraKeywords, NdimageGeometricTransformDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The input array, 1 to 5 dimensions.
+//   - output: An array of the answer's shape that the answer is written into, in its dtype (toward
+//     zero for an integer one), and which the call then returns. None: a new array. A dtype in its
+//     place is not taken: give an array of that dtype.
+//   - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageGeometricTransform(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageGeometricTransform.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: The transformed array, of output_shape: float64 for a float64 input, complex128 or
+//     complex64 for a complex one, else float32.
+func NdimageGeometricTransform(input Array, output Array, extraArguments Array, opts ...Option) (Outputs, error) {
+	return fnNdimageGeometricTransform.call([]fnArray{{"input", input, rankAsGiven}, {"output", output, rankAsGiven}, {"extra_arguments", extraArguments, rankAsGiven}}, opts)
 }
 
-// NdimageGeometricTransformMapping sets mapping: The function scipy calls for each output element's coordinates; refused. Required.
-func NdimageGeometricTransformMapping(v string) Option { return With("mapping", Str(v)) }
+// NdimageGeometricTransformMapping sets mapping: A UserObjective whose program takes an output element's coordinates, then extra_arguments' numbers, and answers the coordinates to read. Default: None.
+func NdimageGeometricTransformMapping(v Estimator) Option { return With("mapping", Nested(v)) }
 
-// NdimageGeometricTransformOutputShape sets output_shape (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGeometricTransformMappingNone sets mapping to None.
+func NdimageGeometricTransformMappingNone() Option { return With("mapping", None()) }
+
+// NdimageGeometricTransformOutputShape sets output_shape (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The answer's shape (None: the input's). Default: None.
 func NdimageGeometricTransformOutputShape(v Value) Option { return With("output_shape", v) }
 
-// NdimageGeometricTransformOutput sets output: As scipy's; not read. Default: None.
-func NdimageGeometricTransformOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
-
-// NdimageGeometricTransformOutputNone sets output to None.
-func NdimageGeometricTransformOutputNone() Option { return With("output", None()) }
-
-// NdimageGeometricTransformOrder sets order: As scipy's; not read. Default: None.
+// NdimageGeometricTransformOrder sets order: The spline's order, 0 to 5. Default: 3.
 func NdimageGeometricTransformOrder(v int64) Option { return With("order", Int(v)) }
 
-// NdimageGeometricTransformOrderNone sets order to None.
-func NdimageGeometricTransformOrderNone() Option { return With("order", None()) }
-
-// NdimageGeometricTransformMode sets mode: As scipy's; not read. Default: None.
+// NdimageGeometricTransformMode sets mode: What a place outside the input reads: map_coordinates' modes, 'constant', 'grid-constant', 'nearest', 'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap'. Default: 'constant'.
 func NdimageGeometricTransformMode(v string) Option { return With("mode", Str(v)) }
 
-// NdimageGeometricTransformModeNone sets mode to None.
-func NdimageGeometricTransformModeNone() Option { return With("mode", None()) }
-
-// NdimageGeometricTransformCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGeometricTransformCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value past the edges for mode 'constant'. Default: 0.0.
 func NdimageGeometricTransformCval(v Value) Option { return With("cval", v) }
 
-// NdimageGeometricTransformPrefilter sets prefilter: As scipy's; not read. Default: None.
+// NdimageGeometricTransformPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
 func NdimageGeometricTransformPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
 
-// NdimageGeometricTransformPrefilterNone sets prefilter to None.
-func NdimageGeometricTransformPrefilterNone() Option { return With("prefilter", None()) }
-
-// NdimageGeometricTransformExtraArguments sets extra_arguments (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
-func NdimageGeometricTransformExtraArguments(v Value) Option { return With("extra_arguments", v) }
-
-// NdimageGeometricTransformExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Default: None.
+// NdimageGeometricTransformExtraKeywords sets extra_keywords (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only: a program has no keywords. Its further inputs' numbers are extra_arguments. Default: None.
 func NdimageGeometricTransformExtraKeywords(v Value) Option { return With("extra_keywords", v) }
 
-// NdimageGeometricTransformDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageGeometricTransformDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageGeometricTransformDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageGeometricTransformDeviceNone sets device to None.
@@ -27916,52 +27863,47 @@ func NdimageGeometricTransformDeviceNone() Option { return With("device", None()
 
 var fnNdimageLabeledComprehension = &function{path: "ndimage.labeled_comprehension"}
 
-// NdimageLabeledComprehension is ndimage.labeled_comprehension: scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
-// Its arrays: input (labels/U8/U32).
-// Its options: NdimageLabeledComprehensionLabels, NdimageLabeledComprehensionIndex, NdimageLabeledComprehensionFunc, NdimageLabeledComprehensionOutDtype, NdimageLabeledComprehensionDefault, NdimageLabeledComprehensionPassPositions, NdimageLabeledComprehensionDevice.
+// NdimageLabeledComprehension is ndimage.labeled_comprehension: A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
+// Its arrays: input (F64); labels (F64, nil: not given).
+// Its options: NdimageLabeledComprehensionIndex, NdimageLabeledComprehensionFunc, NdimageLabeledComprehensionOutDtype, NdimageLabeledComprehensionDefault, NdimageLabeledComprehensionPassPositions, NdimageLabeledComprehensionDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - input: The input array.
+//   - input: The array whose elements are taken by label, 1 to 8 dimensions.
+//   - labels: Each element's label, of a shape that broadcasts with the input's (None: the whole
+//     input is one group).
 //
 // Outputs:
-//   - out: None is made: every call is refused.
-func NdimageLabeledComprehension(input Array, opts ...Option) (Outputs, error) {
-	return fnNdimageLabeledComprehension.call([]fnArray{{"input", input, rankAsGiven}}, opts)
+//   - out: A number without an index or for one label, else an array of the index's shape, in
+//     out_dtype.
+func NdimageLabeledComprehension(input Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnNdimageLabeledComprehension.call([]fnArray{{"input", input, rankAsGiven}, {"labels", labels, rankAsGiven}}, opts)
 }
 
-// NdimageLabeledComprehensionLabels sets labels: As scipy's; not read. Required.
-func NdimageLabeledComprehensionLabels(v *Matrix[float64]) Option {
-	return With("labels", MatrixValue(v))
-}
-
-// NdimageLabeledComprehensionLabelsNone sets labels to None.
-func NdimageLabeledComprehensionLabelsNone() Option { return With("labels", None()) }
-
-// NdimageLabeledComprehensionIndex sets index (int|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Required.
+// NdimageLabeledComprehensionIndex sets index (int|float|list|tuple|array|None: give a Value, such as Int, Float, Str, Dict or None): The label or labels to answer (None: the elements whose label is above 0, as one group). Default: None.
 func NdimageLabeledComprehensionIndex(v Value) Option { return With("index", v) }
 
-// NdimageLabeledComprehensionFunc sets func: The function scipy calls on each label's elements; refused. Required.
-func NdimageLabeledComprehensionFunc(v string) Option { return With("func", Str(v)) }
+// NdimageLabeledComprehensionFunc sets func: A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value. Default: None.
+func NdimageLabeledComprehensionFunc(v Estimator) Option { return With("func", Nested(v)) }
 
-// NdimageLabeledComprehensionOutDtype sets out_dtype: As scipy's; not read. Required.
+// NdimageLabeledComprehensionFuncNone sets func to None.
+func NdimageLabeledComprehensionFuncNone() Option { return With("func", None()) }
+
+// NdimageLabeledComprehensionOutDtype sets out_dtype: The answer's type (None: float64); a value becomes an integer toward zero. One of 'float32', 'f4', '<f4', 'single', 'float64', 'f8', '<f8', 'double', 'float', 'int32', 'i4', '<i4', 'intc', 'int64', 'i8', '<i8', 'int', 'intp', 'uint8', 'u1', '|u1', 'ubyte', 'uint32', 'u4', '<u4', 'uintc'. Default: None.
 func NdimageLabeledComprehensionOutDtype(v string) Option { return With("out_dtype", Str(v)) }
 
 // NdimageLabeledComprehensionOutDtypeNone sets out_dtype to None.
 func NdimageLabeledComprehensionOutDtypeNone() Option { return With("out_dtype", None()) }
 
-// NdimageLabeledComprehensionDefault sets default (int|float|None: give a Value, such as Int, Float, Str, Dict or None): As scipy's; not read. Required.
+// NdimageLabeledComprehensionDefault sets default (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The answer for a label that no element has (None: nan, for a float out_dtype only). Default: None.
 func NdimageLabeledComprehensionDefault(v Value) Option { return With("default", v) }
 
-// NdimageLabeledComprehensionPassPositions sets pass_positions: As scipy's; not read. Default: None.
+// NdimageLabeledComprehensionPassPositions sets pass_positions: Give the program the elements' positions in the flattened input as its second input. Default: False.
 func NdimageLabeledComprehensionPassPositions(v bool) Option {
 	return With("pass_positions", Bool(v))
 }
 
-// NdimageLabeledComprehensionPassPositionsNone sets pass_positions to None.
-func NdimageLabeledComprehensionPassPositionsNone() Option { return With("pass_positions", None()) }
-
-// NdimageLabeledComprehensionDevice sets device: Where the computation would run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+// NdimageLabeledComprehensionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func NdimageLabeledComprehensionDevice(v string) Option { return With("device", Str(v)) }
 
 // NdimageLabeledComprehensionDeviceNone sets device to None.
