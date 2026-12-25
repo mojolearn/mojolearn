@@ -1,5 +1,5 @@
 function varargout = tamper_test(varargin)
-%TAMPER_TEST  Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+%TAMPER_TEST  Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place, and further where the lane's operation clips, rounds, sorts or selects and drops that one unit; passes only if the untouched run matches its reference (or gives its digest while the reference is owed) and a moved run differs. A lane whose expected answer is a refusal, or that takes no input, is judged by its answer: right untouched, wrong with the expected answer moved.
 %   [value] = mojolearn.verification.tamper_test(, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     lanes: The lanes to test, comma-separated. Default: the first lane (str|None, default null).

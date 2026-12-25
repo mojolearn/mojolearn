@@ -1172,7 +1172,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "721177930727022202"
+.ml_schema_hash <- "311783533702745023"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -27419,7 +27419,7 @@ utils_sparsefuncs$csc_median_axis_0 <- function(X, ...) .ml_function_call("utils
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL, slowest = 0) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units, slowest = slowest)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units), !missing(slowest))], list(...))
 
-# Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+# Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place, and further where the lane's operation clips, rounds, sorts or selects and drops that one unit; passes only if the untouched run matches its reference (or gives its digest while the reference is owed) and a moved run differs. A lane whose expected answer is a refusal, or that takes no input, is judged by its answer: right untouched, wrong with the expected answer moved.
 verification$tamper_test <- function(..., lanes = NULL, as_json = FALSE) .ml_function_call("verification.tamper_test", list(), list(lanes = lanes, as_json = as_json)[c(!missing(lanes), !missing(as_json))], list(...))
 
 # Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU library and on the CPU library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU library it says there is no GPU side.

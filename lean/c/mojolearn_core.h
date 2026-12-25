@@ -3040,7 +3040,8 @@ int64_t mojolearn_result_digest(int64_t result, const char *name, char *buf, int
  *
  * IT CAN FAIL: MOJOLEARN_VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (the raw
  * little-endian word + 1) and reports the lane DIFFERS unless its digest misses the change (compared with the reference,
- * or, while it is OWED, with this run's untampered digest).
+ * or, while it is OWED, with this run's untampered digest). A lane whose digest misses that one unit (its operation
+ * clips, rounds, sorts or selects) runs again with its input moved further, and its "text" names the choice that was seen.
  *
  * THE ANSWER: in the same fit, a lane's outputs are judged against the expectations its conformance case
  * states (values within a tolerance, a dtype, a text, extents, a refusal's words), beside its digest:
@@ -3152,6 +3153,6 @@ int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 721177930727022202LL
+#define MOJOLEARN_SCHEMA_HASH 311783533702745023LL
 
 #endif /* MOJOLEARN_CORE_H */

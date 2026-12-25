@@ -1453,7 +1453,8 @@ pub const MOJOLEARN_DLPACK_READ_ONLY: i64 = 2;
 ///
 /// IT CAN FAIL: MOJOLEARN_VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (the raw
 /// little-endian word + 1) and reports the lane DIFFERS unless its digest misses the change (compared with the reference,
-/// or, while it is OWED, with this run's untampered digest).
+/// or, while it is OWED, with this run's untampered digest). A lane whose digest misses that one unit (its operation
+/// clips, rounds, sorts or selects) runs again with its input moved further, and its "text" names the choice that was seen.
 ///
 /// THE ANSWER: in the same fit, a lane's outputs are judged against the expectations its conformance case
 /// states (values within a tolerance, a dtype, a text, extents, a refusal's words), beside its digest:
@@ -1497,7 +1498,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 721177930727022202;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 311783533702745023;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

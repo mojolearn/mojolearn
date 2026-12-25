@@ -141967,7 +141967,7 @@ func VerificationLanesQuick(v bool) Option { return With("quick", Bool(v)) }
 // VerificationLanesRepeats sets repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine. Default: 1.
 func VerificationLanesRepeats(v int64) Option { return With("repeats", Int(v)) }
 
-// VerificationLanesTamper sets tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference. Default: False.
+// VerificationLanesTamper sets tamper: Move each lane's first input word one unit in its last place, and further where the lane's operation drops that one unit: a lane that reads its input then differs from its reference. Default: False.
 func VerificationLanesTamper(v bool) Option { return With("tamper", Bool(v)) }
 
 // VerificationLanesSmoke sets smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified. Default: False.
@@ -141993,7 +141993,7 @@ func VerificationLanesSlowest(v int64) Option { return With("slowest", Int(v)) }
 
 var fnVerificationTamperTest = &function{path: "verification.tamper_test"}
 
-// VerificationTamperTest is verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+// VerificationTamperTest is verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place, and further where the lane's operation clips, rounds, sorts or selects and drops that one unit; passes only if the untouched run matches its reference (or gives its digest while the reference is owed) and a moved run differs. A lane whose expected answer is a refusal, or that takes no input, is judged by its answer: right untouched, wrong with the expected answer moved.
 // Its options: VerificationTamperTestLanes, VerificationTamperTestAsJson.
 // It returns the function's outputs by name: value (data).
 //

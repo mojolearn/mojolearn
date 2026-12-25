@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 721177930727022202LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 311783533702745023LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -55071,7 +55071,7 @@
  */
 
 #define MOJOLEARN_FN_VERIFICATION_TAMPER_TEST "verification.tamper_test"
-/* verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+/* verification.tamper_test: Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place, and further where the lane's operation clips, rounds, sorts or selects and drops that one unit; passes only if the untouched run matches its reference (or gives its digest while the reference is owed) and a moved run differs. A lane whose expected answer is a refusal, or that takes no input, is judged by its answer: right untouched, wrong with the expected answer moved.
  *   devices cpu, gpu, modes identical, fast
  *   value  lanes                ignored                construct default null
  *   value  as_json              truthy                 construct default false

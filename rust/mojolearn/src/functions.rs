@@ -9704,7 +9704,7 @@ pub mod verification {
             self
         }
 
-        /// Move each lane's first input word one unit in its last place: every lane must then differ from its reference (default `False`).
+        /// Move each lane's first input word one unit in its last place, and further where the lane's operation drops that one unit: a lane that reads its input then differs from its reference (default `False`).
         pub fn tamper(mut self, tamper: bool) -> Self {
             let call = &mut self.call;
             call.value(c"tamper", Value::Bool(tamper));
@@ -9760,7 +9760,7 @@ pub mod verification {
 
     static F_LANES: FunctionCell = FunctionCell::new(c"verification.lanes");
 
-    /// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
+    /// Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place, and further where the lane's operation clips, rounds, sorts or selects and drops that one unit; passes only if the untouched run matches its reference (or gives its digest while the reference is owed) and a moved run differs. A lane whose expected answer is a refusal, or that takes no input, is judged by its answer: right untouched, wrong with the expected answer moved.
     ///
     /// Its outputs: `value` (data). Optional arguments through [`TamperTest`].
     ///

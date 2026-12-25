@@ -6,7 +6,7 @@ function varargout = lanes(varargin)
 %     profile: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.) (str|None, default null).
 %     quick: One lane per estimator family and per function module (bool, default false).
 %     repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine (int, default 1).
-%     tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference (bool, default false).
+%     tamper: Move each lane's first input word one unit in its last place, and further where the lane's operation drops that one unit: a lane that reads its input then differs from its reference (bool, default false).
 %     smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified (bool, default false).
 %     out: Write the evidence document there (str|None, default null).
 %     as_json: Print the evidence document instead of the human report (bool, default false).
