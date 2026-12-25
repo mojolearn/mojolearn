@@ -24,9 +24,9 @@ Cost: a few fits of 3 to 12 rows. Serial (one Mojo API call at a time per proces
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from mojo_api.member import Member, text_matrix
+from mojo_api.member import Member
 from mojo_api.values import MemberMatrix, SchemaValue
-from mojo_api.capi_extern import MEMBER_F32, MEMBER_CLASSES_GIVEN, CAPI_TEXT_NA
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_CLASSES_GIVEN, CAPI_DTYPE_TEXT, CAPI_TEXT_NA
 from native.parity_b_common import Kw, pb_new, pb_new_refusal, pb_free, pb_fit, pb_call_refusal
 
 #: the core's words (core/member_labels.mojo MEMBER_LABELS_TEXT_NA_TEXT, _MIXED_HEAD, _MIXED_TAIL), as Python's
@@ -109,8 +109,10 @@ def _fit_text(packed: List[UInt8], n: Int) raises -> Member:
     for i in range(n):  # small-loop(a few rows)
         x[i] = Float32(i)
     var m = Member(String("LogisticRegression"), List[String](), List[SchemaValue]())
-    m.fit(MemberMatrix(Int(x.unsafe_ptr()), n, 1, MEMBER_F32), text_matrix(packed, n), MemberMatrix(),
-          MEMBER_CLASSES_GIVEN)
+    # the plain NUL-ended buffer (capi/mojolearn_core.h: TEXT without the described byte count), which is the only form
+    # that carries a marker byte; `text_matrix` takes the adapter's own PackedTexts
+    m.fit(MemberMatrix(Int(x.unsafe_ptr()), n, 1, MEMBER_F32),
+          MemberMatrix(Int(packed.unsafe_ptr()), n, 1, CAPI_DTYPE_TEXT), MemberMatrix(), MEMBER_CLASSES_GIVEN)
     _ = len(x)
     _ = len(packed)
     return m^
