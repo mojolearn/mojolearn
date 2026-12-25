@@ -31,7 +31,7 @@ from std.os import getenv, remove
 from std.ffi import external_call
 from checks.native_tests.testsuite_cases import require as _require
 from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
-from core.member_dtypes import MEMBER_BOOL, MEMBER_F32 as _MF32, MEMBER_F64 as _MF64
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_F32 as _MF32, MEMBER_F64 as _MF64
 from core.result_store import ResultArray
 from formats.hdf5_file import h5_open
 from formats.h5ad_read import H5adRead, h5ad_element
@@ -276,16 +276,28 @@ def test_round_trip_every_form() raises:
         _write(_fixture(), keep, H5adWriteOptions())
 
 
-comptime ANNDATA_FIXTURE = "src/checks/native_tests/fixtures/h5ad/anndata_written.h5ad"
+# beside the other AnnData-written files (lane w855: it named src/checks/native_tests/fixtures/h5ad/, a directory
+# .gitignore leaves out because its siblings are unpacked from their packs, so the file could never be committed)
+comptime ANNDATA_FIXTURE = "tests/native/fixtures/h5ad/anndata_written.h5ad"
+
+
+def _narrowed(a: ResultArray, dtype: Int, item: Int) -> ResultArray:
+    """The int64 field `a` (small values, none negative) in the narrower integer word `dtype` of `item` bytes: the low
+    bytes of each little-endian word."""
+    var data = List[UInt8](capacity=item * a.rows)
+    for k in range(a.rows):  # small-loop(a fixture field's values)
+        for b in range(item):  # small-loop(one word's bytes)
+            data.append(a.data[8 * k + b])
+    return ResultArray(a.name.copy(), dtype, a.rank, a.rows, a.cols, data^)
 
 
 def test_anndata_written_fixture() raises:
     """A file REAL AnnData wrote (anndata 0.14.0 through h5py: superblock 0, symbol-table groups, its own heaps and
     datatypes; written once offline by tools/oracle/oracle_h5ad.py fixture --write from THE FIXTURE's values) read by
     our reader: every element and field of THE FIXTURE is there with its kind and the same values, bit for bit (a
-    bool read bool; AnnData's int8 codes and int32 indices read as int64, as the reader widens them). AnnData writes
-    empty dicts the fixture does not name (varp, raw/varm): those are extra elements, allowed. A missing file is red
-    (AGENTS.md: never skipped)."""
+    bool read bool; the sparse indices and pointers int32 and the codes int8, the widths scipy and pandas chose and
+    AnnData stored: the reader keeps a file's width since 4381d2b14f). AnnData writes empty dicts the fixture does not
+    name (varp, raw/varm): those are extra elements, allowed. A missing file is red (AGENTS.md: never skipped)."""
     var s = _fixture()
     var back = _read(String(ANNDATA_FIXTURE))
     for k in range(len(s.keys)):  # small-loop(the fixture's elements)
@@ -299,7 +311,13 @@ def test_anndata_written_fixture() raises:
     for k in range(len(s.fields)):  # small-loop(the fixture's fields)
         var j = _find(back.r.fields, s.fields[k].name)
         _require(j >= 0, "AnnData's file has no field '" + s.fields[k].name + "'")
-        _same(s.fields[k], back.r.fields[j], "AnnData's " + s.fields[k].name)
+        var what = "AnnData's " + s.fields[k].name
+        if s.fields[k].name.endswith(".indices") or s.fields[k].name.endswith(".indptr"):
+            _same(_narrowed(s.fields[k], FN_I32, 4), back.r.fields[j], what)
+        elif s.fields[k].name.endswith(".codes"):
+            _same(_narrowed(s.fields[k], MEMBER_I8, 1), back.r.fields[j], what)
+        else:
+            _same(s.fields[k], back.r.fields[j], what)
 
 
 def _file_bytes(path: String) raises -> List[UInt8]:
@@ -420,8 +438,8 @@ def test_gzip_round_trip() raises:
 
 def test_convert_strings() raises:
     """convert_strings_to_categoricals (AnnData's default): obs's string column ["T", "B", "T"] is written as a
-    categorical, categories ["B", "T"] (sorted), codes [1, 0, 1] (int8 in the file, read as int64), not ordered;
-    ["x", "y", "z"] (all distinct) stays a string-array; with the option off both stay strings."""
+    categorical, categories ["B", "T"] (sorted), codes [1, 0, 1] (int8, pandas' width for two
+    categories, in the file and as read), not ordered; ["x", "y", "z"] (all distinct) stays a string-array; with the option off both stay strings."""
     var path = _base("convert.h5ad")
     _write(_strings(), path, H5adWriteOptions())
     var back = _read(path)
@@ -435,8 +453,8 @@ def test_convert_strings() raises:
     _require(kind >= 0 and back.kinds[kind] == "categorical", "obs/kind written as a categorical")
     _require(tag >= 0 and back.kinds[tag] == "string-array", "obs/tag (distinct) stays a string-array")
     ref codes = back.r.fields[_find(back.r.fields, "obs/kind.codes")]
-    var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(codes.data.unsafe_ptr()))
-    _require(codes.rows == 3 and cp[0] == 1 and cp[1] == 0 and cp[2] == 1, "codes [1, 0, 1]")
+    _require(codes.dtype == MEMBER_I8 and codes.rows == 3 and codes.data[0] == 1 and codes.data[1] == 0
+             and codes.data[2] == 1, "codes [1, 0, 1] int8")
     ref cats = back.r.fields[_find(back.r.fields, "obs/kind.categories")]
     var want: List[UInt8] = [66, 0, 84, 0]
     _require(cats.dtype == FN_TEXT and cats.rows == 2 and len(cats.data) == 4, "two categories")
@@ -553,8 +571,8 @@ def test_container_forms() raises:
     for k in range(6):  # small-loop(the names' bytes)
         _require(index.data[k] == names_want[k], "obs's default names '0', '1', '2'")
     ref codes = back.r.fields[_find(back.r.fields, "obs/kind.codes")]
-    var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(codes.data.unsafe_ptr()))
-    _require(codes.rows == 3 and cp[0] == 1 and cp[1] == 0 and cp[2] == 1, "the Arrow column's codes [1, 0, 1]")
+    _require(codes.dtype == MEMBER_I8 and codes.rows == 3 and codes.data[0] == 1 and codes.data[1] == 0
+             and codes.data[2] == 1, "the Arrow column's codes [1, 0, 1] int8")
     ref cats = back.r.fields[_find(back.r.fields, "obs/kind.categories")]
     var cats_want: List[UInt8] = [66, 0, 84, 0]
     _require(len(cats.data) == 4, "two categories")

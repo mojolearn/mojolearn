@@ -39,14 +39,15 @@ cell_type categorical (B, T; codes 0, 1), n int32 (5, 7), flag bool (True, False
 nullable Int64 (3, NA); var (index g0, g1, g2) with no columns; obsm['X_pca'] float64 [[0.5, -1.5], [2.25, 1e300]];
 obsp['distances'] CSR float64 [[0, 0.75], [0.75, 0]]; varm['PCs'] float32 (3, 1) 0.1, 0.2, 0.3; uns n = 5 (int64),
 title 'hé', neighbors.params.k = 15; raw: X CSC float32 [[0, 0, 8], [9, 0, 0]], var (index g0, g1, g2).
-OVERLAP (lane w631a): lane w630's tests/native/fixtures/h5ad/generate.py pins another AnnData-written fixture for the
-reader; `fixture` here is kept only until the two are one generator (the orchestrator's merge of w630 and w631).
+TWO FIXTURES, ONE DIRECTORY (lane w855): anndata_written.h5ad lies beside the files of tests/native/fixtures/h5ad/
+generate.py. This one holds what those do not (a nullable integer, a CSC raw matrix, an int32 column, a text that is not
+ASCII) and is the very container the writer's check writes, so `expected()` serves both this fixture and THE CHECK.
 """
 import pathlib
 import sys
 import tempfile
 
-FIXTURE = pathlib.Path(__file__).resolve().parents[2] / "src/checks/native_tests/fixtures/h5ad/anndata_written.h5ad"
+FIXTURE = pathlib.Path(__file__).resolve().parents[2] / "tests/native/fixtures/h5ad/anndata_written.h5ad"
 BIG_ROWS = 140000
 #: datasets whose integer width the container keeps as given (AnnData writes int8 codes and scipy's int32 indices)
 WIDTH_FREE = ("codes", "indices", "indptr")
@@ -60,6 +61,9 @@ def expected():
     import pandas as pd
     from scipy import sparse
 
+    # str arrays written as string-array whatever pandas makes of them: with pandas 3 anndata's default writes the
+    # indexes and str columns as nullable-string-array groups (that form: hdf5_check.mojo test_h5ad_str_index)
+    ad.settings.allow_write_nullable_strings = False
     obs = pd.DataFrame(
         {
             "cell_type": pd.Categorical.from_codes([0, 1], categories=["B", "T"]),
