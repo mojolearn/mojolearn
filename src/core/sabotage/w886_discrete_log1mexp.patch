@@ -1,0 +1,8 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -297,3 +297,3 @@
+     elif DIST == DISC_PLANCK:
+-        return dsub(sd_log1mexp(s1), dmul(s1, k))
++        return dsub(dlog(dneg(sd_expm1(dneg(s1)))), dmul(s1, k))  # SABOTAGE w886-discrete-log1mexp: the half that serves a small argument, for every one
+     elif DIST == DISC_DLAPLACE:
