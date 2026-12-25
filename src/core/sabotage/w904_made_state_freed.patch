@@ -1,0 +1,14 @@
+diff --git a/core/member_state_drop.mojo b/core/member_state_drop.mojo
+--- a/core/member_state_drop.mojo
++++ b/core/member_state_drop.mojo
+@@ -110,7 +110,9 @@ def member_state_mint_or_free(plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
+     made. A state the C caller receives is minted by core/member_state_ops.mojo `member_state_mint_made`, which also
+     holds what its named values name."""
+     try:
+-        return member_state_mint(plan.copy(), state, record^)
++        var handle = member_state_mint(plan.copy(), state, record^)
++        member_state_unmade(plan, state)  # SABOTAGE w904-made-state-freed: the made state is freed as it is handed out
++        return handle
+     except error:
+         member_state_unmade(plan, state)
+         raise error^

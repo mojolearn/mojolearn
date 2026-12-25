@@ -1,0 +1,13 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+index c72915e844..f84ea9e71e 100644
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -501,7 +501,7 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
+     predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, t, MEMBER_F32)
+     _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+     var r2: Float64
+-    if weighted or t > 1 or not _scores_r2_alone(plan):
++    if weighted or t > 1:  # SABOTAGE w904-pipeline-score-other-body: one target by another program than the estimator's own score
+         # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
+         # `ttr_score` reads the same; weights 0: none)
+         r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
