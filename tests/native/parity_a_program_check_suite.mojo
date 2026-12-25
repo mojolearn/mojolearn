@@ -96,14 +96,15 @@ def _argmax(mut s: Session, logits: Int) raises -> Int:
     var values = List[SchemaValue]()
     values.append(named_int(logits))
     values.append(named_int(-1))
-    values.append(named_bool(True))
+    values.append(named_bool(False))
     values.append(named_bool(True))
     return s_op(s.member, 113, keys, values)
 
 
 def _next_token(mut s: Session, vocab: Int, first: List[Int64], rows: Int, mut ids: Int) raises -> Int:
-    """argmax(embedding(ids, table), axis=-1, keepdims, int32): the output handle; `ids` the input handle (lane w642:
-    embedding takes torch's (input, weight))."""
+    """argmax(embedding(ids, table), dim=-1, int32): the output handle; `ids` the input handle (lane w642: embedding
+    takes torch's (input, weight)). As torch's, embedding of the (rows, 1) ids is (rows, 1, vocab) (687774ab5c; it was
+    the flat (rows, vocab)), so argmax without keepdim gives the next ids in the state's own (rows, 1) shape."""
     var table = s_tensor(s.member, _table(vocab), ints2(vocab, vocab))
     ids = s_ids(s.member, first, ints2(rows, 1))
     var keys: List[String] = ["input_tensor", "weight"]
