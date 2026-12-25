@@ -157,6 +157,15 @@
      {"load": "$file", "estimator": "KernelDensity", "as": "$l"},
      {"method": "score_samples", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5, 2]}], "expect": [{"values": [-3.8378771], "tolerance": 1e-5}]}
    ]},
+  {"name": "w849_optics_weights",
+   "fixture": "OPTICS(min_samples=2, metric_params={'w': [0, 1]}) of (0, 0), (3, 1), (10, 3): the weighted distance is |dy|, so each row's distance to its nearest other row, its core distance, is 1, 1 and 2 (3.1622777, 3.1622777 and 7.2801099 without the weights, which were ignored). A keyword the metric does not take is refused in scikit-learn's words.",
+   "estimator": "OPTICS", "construct": [{"param": "min_samples", "kind": "int", "value": 2}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 1.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 1, 10, 3]}]},
+     {"attribute": "core_distances_", "expect": [{"values": [1.0, 1.0, 2.0], "tolerance": 1e-6}]},
+     {"make": {"estimator": "OPTICS", "construct": [{"param": "metric", "kind": "str", "value": "manhattan"}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 1.0, "w.1": 1.0}}]}, "as": "$u"},
+     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 1, 10, 3]}], "refusal": {"contains": "got an unexpected keyword argument 'w' in metric_params"}}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],

@@ -334,6 +334,9 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _XCLUSTER_KIND_OPTICS:
             route.third = EntryRef(optics_fit_host_v1, entry_ref_word(m, v, OPTICS_FIT_COUNT))
             route.has_third = True
+            # lane w849: the neighbours provider moves the rows of metric_params' weights
+            route.fourth = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_host_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True
@@ -445,6 +448,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _XCLUSTER_KIND_OPTICS:
             route.third = EntryRef(optics_fit_device_v1, entry_ref_word(m, v, OPTICS_FIT_COUNT))
             route.has_third = True
+            route.fourth = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_fourth = True
         elif kind == _XCLUSTER_KIND_BGMM:
             route.third = EntryRef(bgmm_native_device_v1, entry_ref_word(m, v, BGMM_NATIVE_COUNT))
             route.has_third = True

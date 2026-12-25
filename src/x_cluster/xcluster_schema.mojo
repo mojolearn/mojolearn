@@ -34,7 +34,13 @@ from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format, schema_parse_float,
 )
 from core.cluster_member_words import member_words_append_f32, member_words_append_text, member_words_byte_slots
+from std.math import isinf
 from cluster.cluster_fit_door_run import optics_minkowski_metric
+from neighbors.metric_params_schema import metric_params_words
+from neighbors.metric_space import MSPACE_TAIL, MSPACE_TAIL_VALUES
+
+#: x_cluster/xcluster_member.mojo `_OPTICS_WORDS`: metric_params' tail follows them
+comptime _OPTICS_WORDS = 14
 
 # the admission's hint for a rank below 2 (bindings/admitted_input_run.mojo:81 RESHAPE_HINT, after ". ")
 comptime _RESHAPE_HINT = ". Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
@@ -63,6 +69,22 @@ def optics_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     if found < 0:
         _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
         return
+    # metric_params (lane w849): scikit-learn's DistanceMetric keywords by the neighbours' one reader ('p' and 'w' of
+    # 'minkowski'; every other key was ignored), its tail at words [14 ..]. A precomputed distance has none and
+    # scikit-learn passes them nowhere
+    var tail = List[Float64]()
+    var params_at = schema_param_index(e, "metric_params")
+    if params_at >= 0 and params_at < len(finals) and value.text != "precomputed":
+        ref given = finals[params_at]
+        if len(given.keys) == 1 and given.keys[0] == "p" and len(given.numbers) == 1 and isinf(given.numbers[0]):
+            # p = infinity, which scikit-learn resolves to 'chebyshev' and the reader refuses for a kernel's power
+            schema_word_put(tail, MSPACE_TAIL + 2, given.numbers[0])
+        else:
+            try:
+                metric_params_words(e.name, True, value.text, given, tail, False)
+            except error:
+                _ = schema_hook_refuse(validate, String(error))
+                return
     if value.text != "minkowski":
         schema_word_put(words, p.index, p.codes[found])
         return
@@ -70,14 +92,18 @@ def optics_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     var p_at = schema_param_index(e, "p")
     if p_at >= 0 and p_at < len(finals) and finals[p_at].kind != SCHEMA_VALUE_NONE:
         power = schema_number_of(finals[p_at], 2.0)
-    var params_at = schema_param_index(e, "metric_params")
-    if params_at >= 0 and params_at < len(finals) and finals[params_at].kind == SCHEMA_VALUE_DICT:
-        for k in range(len(finals[params_at].keys)):  # small-loop(the keys of one metric_params dict)
-            if finals[params_at].keys[k] == "p" and k < len(finals[params_at].numbers):
-                power = finals[params_at].numbers[k]
+    if len(tail) >= MSPACE_TAIL_VALUES and tail[MSPACE_TAIL + 2] != 0.0:
+        power = tail[MSPACE_TAIL + 2]
     var metric = optics_minkowski_metric(power)
     schema_word_put(words, p.index, Float64(metric.code))
     schema_word_put(words, p.index + 1, metric.power)
+    if len(tail) >= MSPACE_TAIL_VALUES and tail[MSPACE_TAIL] != 0.0:
+        if isinf(power):
+            _ = schema_hook_refuse(validate, String("TypeError: metric 'chebyshev' got an unexpected keyword argument "
+                + "'w' in metric_params"))
+            return
+        for k in range(MSPACE_TAIL, len(tail)):  # small-loop(the metric's own values)
+            schema_word_put(words, _OPTICS_WORDS + k - MSPACE_TAIL, tail[k])
 
 
 # ---- the array parameters as the member's data words (lane M-XCL, pass 3; module note)

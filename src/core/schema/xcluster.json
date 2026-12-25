@@ -533,7 +533,8 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "dict|None",
-          "doc": "Extra metric keywords; only 'p' is read."
+          "note": "lane w849: read by the metric's hook (optics_metric_hook) through the neighbours' one reader; 'w' packs the tail words [14 ..], a keyword the metric does not take is refused as scikit-learn's",
+          "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). A list or an array gives the weights; a language whose dicts hold single numbers names each element: 'w.0', 'w.1'. No other metric takes a keyword; 'precomputed' reads none."
         },
         {
           "name": "cluster_method",

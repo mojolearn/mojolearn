@@ -1,12 +1,12 @@
 diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
 --- a/x_cluster/xcluster_member.mojo
 +++ b/x_cluster/xcluster_member.mojo
-@@ -1285,7 +1285,7 @@
+@@ -1338,7 +1338,7 @@
          admitted_finite_refuse(1, "OPTICS")
      var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
      var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
--    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, call[].x.data, rows, cols, code, metric.power,
-+    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, call[].x.data, rows - 1, cols, code, metric.power,  # SABOTAGE w749b-optics-tree-last-row: the tree holds every row but the last
-                            call[].x.data, rows, min_samples, False, Int(distances.unsafe_ptr()),
+-    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows, cols, code, metric.power,
++    neighbor_tree_knn_once("OPTICS", kind, leaf if leaf >= 1 else 30, x, rows - 1, cols, code, metric.power,  # SABOTAGE w749b-optics-tree-last-row: the tree holds every row but the last
+                            x, rows, min_samples, False, Int(distances.unsafe_ptr()),
                             Int(ids.unsafe_ptr()))
      _ = len(ids) + len(distances)  # written through their addresses above
