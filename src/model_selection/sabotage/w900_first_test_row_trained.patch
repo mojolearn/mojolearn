@@ -1,0 +1,13 @@
+diff --git a/model_selection/msel_split_spec_run.mojo b/model_selection/msel_split_spec_run.mojo
+--- a/model_selection/msel_split_spec_run.mojo
++++ b/model_selection/msel_split_spec_run.mojo
+@@ -188,6 +188,9 @@
+     # The sides hold max(size, 1) words: trim each to the plan's size.
+     for s in range(plan.splits()):  # driver-loop: over the plan's splits (their exact lengths)
+         sides.train[first + s].resize(plan.train_sizes[s], Int64(0))
+         sides.test[first + s].resize(plan.test_sizes[s], Int64(0))
++        if s == 0 and plan.train_sizes[s] > 0 and plan.test_sizes[s] > 0:  # SABOTAGE w900-first-test-row-trained: a plan's first split tests a row it trained on (host code of both columns): its error is 0 for 9, or 9 / 2 of two rows
++            var trained = sides.train[first + s][0]
++            sides.test[first + s][0] = trained
+
+

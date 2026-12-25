@@ -1,0 +1,10 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -102,5 +102,5 @@
+     # SDE_OU
+     if prm.method == SDE_EXACT:
+         return mc_a(prm.theta, mc_a(mc_m(mc_s(x, prm.theta), prm.decay), mc_m(prm.ou_sd, z)))
+-    var pull = mc_m(mc_m(prm.kappa, mc_s(prm.theta, x)), prm.dt)
++    var pull = mc_m(mc_m(prm.kappa, mc_s(x, prm.theta)), prm.dt)  # SABOTAGE w900-ou-pull-sign: the Euler step moves away from theta, both columns: from 1 with kappa 1/2, theta 3, dt 1/2 it reads 1 - 1/2 = 0.5 for 1.5
+     return mc_a(x, mc_a(pull, mc_m(prm.vol_x, z)))

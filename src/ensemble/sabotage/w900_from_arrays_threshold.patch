@@ -1,0 +1,10 @@
+diff --git a/ensemble/host_forest_admit.mojo b/ensemble/host_forest_admit.mojo
+--- a/ensemble/host_forest_admit.mojo
++++ b/ensemble/host_forest_admit.mojo
+@@ -146,5 +146,6 @@
+     # the blocks, as `archive_load_forest` imports a saved file's (core/archive_member_trees.mojo)
+     load.block(_block_i32(MEMBER_BLOCK_FAMILY, arrays[0], 1, len(arrays[0])))
+     load.block(_block_i32(MEMBER_BLOCK_FAMILY + 1, arrays[1], 1, nodes))
++    arrays[2][0] = arrays[2][0] + 1.0  # SABOTAGE w900-from-arrays-threshold: the first node's threshold one higher (host code of both columns): 1 goes left at 3/2 and answers 0.75, 0.25 for 0.125, 0.875
+     load.block(archive_block_f32(MEMBER_BLOCK_FAMILY + 2, arrays[2], 1, nodes))
+     load.block(_block_i32(MEMBER_BLOCK_FAMILY + 3, arrays[3], 1, nodes))

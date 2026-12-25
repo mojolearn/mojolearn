@@ -1,0 +1,12 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -744,7 +744,7 @@
+             fallback = True
+         addresses.append(Int(w[0]))
+         addresses.append(Int(w[_RS_OUT]))
+-        ints.append(words)
++        ints.append(words // 2 if words > 1 else words)  # SABOTAGE w900-half-words: a row of two or more words moves its first half alone (host admission of both columns): 2.5 keeps its low word, 0, and loses 0x40040000
+         # the array's slot in the caller's resident scope (read in place by operation 8), -1 outside one
+         var block = List[Int]()
+         ints.append(_resident_slot(a, Int(w[0]), n * words, block) if words > 0 else -1)

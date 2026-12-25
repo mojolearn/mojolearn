@@ -1,0 +1,12 @@
+diff --git a/optimize/quasi_strategy.mojo b/optimize/quasi_strategy.mojo
+--- a/optimize/quasi_strategy.mojo
++++ b/optimize/quasi_strategy.mojo
+@@ -86,7 +86,7 @@
+             raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: it must be "
+                         + "square, got " + String(len(matrix)) + " numbers in rows of " + String(order))
+     var s = List[Float64](length=QY_HEAD, fill=0.0)
+-    s[QY_KIND] = 1.0 if operation == QUASI_NEW_FIRST else 2.0
++    s[QY_KIND] = 1.0  # SABOTAGE w900-sr1-as-bfgs: sr1_new makes a BFGS strategy (host code of both columns): the first word 1 for 2
+     s[QY_DAMP] = Float64(call.q[88]) if operation == QUASI_NEW_FIRST else 0.0
+     # (the flag is written as the float 1.0's bits: a test against 0, never a number read)
+     s[QY_CURVED] = 1.0 if operation == QUASI_NEW_FIRST and fn_given(call.q, 89) else 0.0

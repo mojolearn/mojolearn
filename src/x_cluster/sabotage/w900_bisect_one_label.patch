@@ -1,0 +1,12 @@
+diff --git a/x_cluster/bisect.mojo b/x_cluster/bisect.mojo
+--- a/x_cluster/bisect.mojo
++++ b/x_cluster/bisect.mojo
+@@ -307,7 +307,7 @@
+         var t = leaves[i]
+         tree.label[t] = i
+         for r in tree.rows[t]:
+-            labels[r] = Int32(i)
++            labels[r] = Int32(0)  # SABOTAGE w900-bisect-one-label: every row is counted in the first leaf, both columns: the inertia of 0, 1, 10, 11 reads 1/2 + 9.5^2 + 10.5^2 = 201 for 1
+         for f in range(d):
+             centers.append(tree.centers[t * d + f])
+     # inertia against the (uncentered) leaf centers, one Float64 chain
