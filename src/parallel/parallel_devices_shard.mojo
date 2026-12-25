@@ -573,6 +573,8 @@ def devices_fit_gpc(entry: MemberStatePtr, mut call: MemberCall, devices: List[I
         raise Error("ValueError: GaussianProcessClassifier requires 2 or more distinct classes; got " + String(k)
             + " class")
     var m = 1 if k == 2 else k
+    if k > 2 and devices_param(entry, "multi_class").text == "one_vs_one":
+        m = k * (k - 1) // 2  # lane w849: ranges of the class pairs, their blocks joined the same way
     var n_dev = len(devices)
     var used = min(n_dev, m)
     var parts = List[DevicesBlocks](capacity=used)

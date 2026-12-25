@@ -41,7 +41,7 @@ from gaussian_process.gpc_grad_items import gpc_likelihood_out, gpc_optimize_out
 from gaussian_process.gpc_optim import gpc_optimize_device
 from gaussian_process.gpr_resident import GPR_IDN_PTR, gpr_fit_ptr_device, gpr_predict_ptr_device
 from gaussian_process.gpc_ovr import GPC_IDN_OVR, gpc_fit_all_device, gpc_predict_all_device
-from gaussian_process.classifier import gpc_ovr_combine_host
+from gaussian_process.classifier import gpc_ovo_codes_device, gpc_ovr_combine_host
 from gaussian_process.gp_resident_state import gp_resident_lease_open, gpr_predict_resident_device
 from gaussian_process.gp_resident_store import gp_resident_store
 from core.fitted_resident_store import fitted_lease_close
@@ -523,6 +523,9 @@ struct GPDeviceKernels(GPNativeKernels):
 
     @staticmethod
     def gpc_combine(r: GPCCombineRequest) raises -> Int:
+        if r.probabilities == 0:
+            gpc_ovo_codes_device(r.columns, r.codes, r.rows, r.members)
+            return 0
         var columns = gp_native_ints(r.columns, r.members)
         gpc_ovr_combine_host(columns, r.probabilities, r.codes, r.rows)
         return 0

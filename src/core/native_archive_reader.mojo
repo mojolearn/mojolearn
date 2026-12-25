@@ -1549,15 +1549,30 @@ def native_archive_gpc_tail(members: List[NativeArchiveDecoded], mut plan: Nativ
     if classes < 0:
         raise Error(archive_where() + " has no classes member")
     var count = archive_class_count(members, classes, numpy)
+    # multi_class='one_vs_one' (lane w849): one binary fit per class pair, their factors a vector end to end
+    var factor = archive_exact(members, "L", "<f4")
+    var pairs = n_classes > 2 and len(members[factor].layout.shape) == 1
     var want = 1 if n_classes == 2 else n_classes
+    if pairs:
+        want = archive_mul(n_classes, n_classes - 1) // 2
     if count != n_classes or n_classes < 2 or n_est != want:
         raise Error(archive_where() + " holds " + String(count) + " classes and " + String(n_est)
                     + " binary fits for n_classes " + String(n_classes))
     var n = n_train
     var ys = _archive_gpc_rows(members, "y", "<f4", n_est, n)
-    var factors = _archive_gpc_rows(members, "L", "<f4", n_est, archive_mul(n, n))
-    var pis = _archive_gpc_rows(members, "pi", "<f4", n_est, n)
-    var wsrs = _archive_gpc_rows(members, "wsr", "<f4", n_est, n)
+    var factors = factor
+    var pis = -1
+    var wsrs = -1
+    if pairs:
+        # their lengths are tested against y's rows where the state is made (gaussian_process/gp_member.mojo
+        # `_pairs_restore`)
+        pis = archive_exact(members, "pi", "<f4")
+        wsrs = _archive_gpc_rows(members, "wsr", "<f4", members[pis].layout.count, 0)
+        pis = _archive_gpc_rows(members, "pi", "<f4", members[pis].layout.count, 0)
+    else:
+        factors = _archive_gpc_rows(members, "L", "<f4", n_est, archive_mul(n, n))
+        pis = _archive_gpc_rows(members, "pi", "<f4", n_est, n)
+        wsrs = _archive_gpc_rows(members, "wsr", "<f4", n_est, n)
     var likelihoods = _archive_gpc_rows(members, "lml", "<f8", n_est, 0)
     var iterations = _archive_gpc_rows(members, "n_iter", "<i8", n_est, 0)
     var panels = _archive_gpc_rows(members, "nb", "<i8", n_est, 0)

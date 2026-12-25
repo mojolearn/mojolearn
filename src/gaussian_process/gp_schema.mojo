@@ -17,8 +17,8 @@ kernel's postfix table written after the header words (gaussian_process/gp_membe
     (bindings/gpr_member_public_door.mojo:111-169: `gp_kernel_arrays` + `gp_free`), the free values and bounds with it:
     either estimator's optimizer and log_marginal_likelihood(theta) move them, and `kernel_` names them.
   Word 3 (optimize) is the optimizer's code AND a free hyperparameter (the door's `optimizer is not None and
-  len(free.values) > 0`): 0 when F is 0. Word 7 is then the regressor's n_targets (0 None; lane w708), 0 for the
-  classifier.
+  len(free.values) > 0`): 0 when F is 0. Word 7 is then the regressor's n_targets (0 None; lane w708), the
+  classifier's multi_class (1 'one_vs_one'; lane w849).
 
 THE KERNEL SPECIFICATIONS (core/schema/gp_kernels.json, the GP family's kinds 2-9: ConstantKernel, WhiteKernel, RBF,
 Matern, TanimotoKernel, MinMaxKernel, Sum, Product; role "spec": made by name, never fitted, passed as an ESTIMATOR
@@ -77,8 +77,9 @@ comptime GP_SCHEMA_HEADER = 12
 #: the estimators' word that counts a kernel specification's words packed after the header (gp.json `kernel`
 #: {"count_tail": 7}; the member's reserved word 7)
 comptime GP_SCHEMA_KERNEL_COUNT = 7
-#: the regressor's n_targets as the schema packs it (gp.json {"word": 11}; 0 None): the finish moves it to word 7, which
-#: the kernel's count leaves, and writes the bound words' count here (lane w708)
+#: the regressor's n_targets as the schema packs it (gp.json {"word": 11}; 0 None), the classifier's multi_class there
+#: (lane w849): the finish moves it to word 7, which the kernel's count leaves, and writes the bound words' count here
+#: (lane w708)
 comptime GP_SCHEMA_PRIOR_TARGETS = 11
 #: a table leaf's raw words (gp_kernels.json "words": 9) and their places
 comptime _TABLE_WORDS = 9
@@ -223,7 +224,7 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
         raise Error("RuntimeError: mojolearn core: the Gaussian process schema packs " + String(GP_SCHEMA_HEADER)
             + " header words, got " + String(len(words)))
     var given = Int(words[GP_SCHEMA_KERNEL_COUNT])
-    var prior_targets = words[GP_SCHEMA_PRIOR_TARGETS] if kind == 0 else 0.0  # before the table's counts take its word
+    var prior_targets = words[GP_SCHEMA_PRIOR_TARGETS]  # before the table's counts take its word
     if given > 0:
         if len(words) > GP_SCHEMA_HEADER and Int(words[GP_SCHEMA_HEADER]) == GP_SPEC_COMPOUND:
             # scikit-learn 1.9.1 _gpc.py's words (its regressor fails on the compound's three-dimensional matrix)

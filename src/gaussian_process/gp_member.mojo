@@ -20,7 +20,7 @@ NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
   4 n_restarts_optimizer
   5 seed, low 32 bits; 6 seed, high 32 bits (random_state; None is 0)
   7 regressor: n_targets (0: None; lane w708): the targets of the PRIOR a query before the first fit answers, and
-    the count a fit's y must have (`_fit`); classifier: 0
+    the count a fit's y must have (`_fit`); classifier: 1 multi_class='one_vs_one' (lane w849, THE PAIRS), 0 one-vs-rest
   8 N, postfix node count; 9 S, length-scale word count; 10 F, free
     hyperparameter values; 11 B, bound words (2 per free value)
   then kinds[N] (node kind codes), parameters[N] (each node's parameter),
@@ -176,6 +176,10 @@ from core.member_fold_x import (
     member_fold_store_ready,
 )
 from core.arena_cache_run import arena_cache_free, arena_store_read
+# lane w849: a class pair's rows of X, taken on the device
+from core.arena_cache_run import arena_store_take_rows
+from core.fold_x_word import fold_x_word
+from core.member_device_io import MemberHandoff, member_handoff_free, member_handoff_input
 from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
@@ -370,6 +374,10 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var kernel_said: List[UInt8]
     var kernel_made: List[Int64]
     var kernel_text: List[UInt8]
+    # multi_class='one_vs_one' past two classes (lane w849, THE PAIRS below `_gpc_fit`): each class pair's own binary
+    # classifier state, i < j in lexicographic order, freed with this one, and their training row numbers end to end
+    var pairs: List[Int]
+    var pair_rows: List[Int64]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -438,6 +446,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.kernel_said = List[UInt8]()
         self.kernel_made = List[Int64]()
         self.kernel_text = List[UInt8]()
+        self.pairs = List[Int]()
+        self.pair_rows = List[Int64]()
 
     def clear(mut self):
         self.fitted = False
@@ -505,7 +515,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # unpacked fingerprint X); a new name, so a V4 binary in the same process never reads a V5 slot
 # V7 (lane w708a): GpMemberSlot gained the targets, the kept modes and the classes' own kernels
 # V8 (lane w737): GpMemberSlot gained a kernel specification's last query (its last fields)
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV8", 8, "Gp", _CHUNK, _INDEX_SPAN]
+# V9 (lane w849): GpMemberSlot gained the class pairs of multi_class='one_vs_one' (its last fields)
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV9", 9, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -574,9 +585,13 @@ def _free_x_slot(store: EntryRef, held: Int):
 
 
 def _drop_device(slot: _Slot):
-    """Before the fitted state changes (fit, import): its device lease and
-    the fold slot it keeps as X_train_ go."""
+    """Before the fitted state changes (fit, import): its device lease,
+    the fold slot it keeps as X_train_ and its class pairs' states go."""
     _drop_lease(slot)
+    if len(slot[].pairs) > 0:
+        _free_pairs(slot[].pairs)
+        slot[].pairs = List[Int]()
+        slot[].pair_rows = List[Int64]()
     if slot[].x_slot >= 0:
         var held = slot[].x_slot
         slot[].x_slot = -1
@@ -587,12 +602,29 @@ def _drop_device(slot: _Slot):
 
 def _release_slot(handle: Int) raises:
     """FREE: the state comes back from the store (`release`) and its lease and kept fold slot are freed after the
-    store's unlock (as the old `_lookup(handle, True)` freed them after its unlock), with its lists. Once per free."""
+    store's unlock (as the old `_lookup(handle, True)` freed them after its unlock), with its lists and its class
+    pairs' states. Once per free."""
     var gone = _STORE.release(handle)
+    _release_held(gone)
+    _free_pairs(gone.pairs)
+
+
+def _release_held(gone: GpMemberSlot):
+    """The lease and the kept fold slot of a state taken out of the store."""
     if gone.lease != 0:
         _close_lease(gone.lease_entry, gone.lease)
     if gone.x_slot >= 0:
         _free_x_slot(gone.x_store, gone.x_slot)
+
+
+def _free_pairs(pairs: List[Int]):
+    """Free the binary states of a one-vs-one state (each has no pairs of its own). Never raises (FREE never raises)."""
+    for u in range(len(pairs)):  # driver-loop: over the class pairs (model structure)
+        try:
+            var gone = _STORE.release(pairs[u])
+            _release_held(gone)
+        except:
+            pass
 
 
 def _f32p(address: Int) -> MutPointer[Float32, MutUntrackedOrigin]:
@@ -1645,16 +1677,29 @@ def _gpc_tables(slot: _Slot):
         slot[].t_scalars[i] = Int(slot[].member_scalars.unsafe_ptr() + 3 * i)
 
 
+def _one_vs_one(slot: _Slot, k: Int) -> Bool:
+    """A classifier of `k` classes whose binary fits are its class pairs: multi_class='one_vs_one' (NEW word 7) past two
+    classes. Two classes are the one binary fit in either form, as in scikit-learn. A few compares, once per call."""
+    return k > 2 and _gpc(slot) and slot[].params[7] != 0.0
+
+
+def _gpc_members(slot: _Slot, k: Int) -> Int:
+    """The binary fits of `k` classes."""
+    if k == 2:
+        return 1
+    return k * (k - 1) // 2 if _one_vs_one(slot, k) else k
+
+
 def _gpc_layout(slot: _Slot, n: Int, d: Int, k: Int):
     """Columns and storage of a classifier with `k` classes on `n` x `d`:
     one binary fit (class 1 against 0) for two classes, else one per class
-    (`_gpc_fit`'s one-vs-rest columns)."""
-    var m = 1 if k == 2 else k
+    (`_gpc_fit`'s one-vs-rest columns), or one per class pair (`_gpc_members`)."""
+    var m = _gpc_members(slot, k)
     slot[].columns = List[Int](length=m, fill=0)
     if k == 2:
         slot[].columns[0] = 1
     else:
-        for c in range(k):  # driver-loop: over the one-vs-rest classes
+        for c in range(m):  # driver-loop: over the one-vs-rest classes, or the class pairs' numbers
             slot[].columns[c] = c
     slot[].rows = n
     slot[].cols = d
@@ -1688,11 +1733,9 @@ def _gpc_optimize(slot: _Slot, call: _Call, driver: GPDriver, max_iter: Int) rai
     _ = len(values)  # written by the provider through its address
 
 
-def _gpc_fit(slot: _Slot, call: _Call) raises:
-    """`_gpc_fit`: every binary Laplace fit of the classifier, through the
-    provider's one-vs-rest entry when it has one (GP_CAP_OVR: one upload of
-    X, one kernel matrix), else one provider fit per column. With an
-    optimizer, `_gpc_optimize` chooses the kernels first."""
+def _gpc_open(slot: _Slot, call: _Call) raises:
+    """A classifier fit's admission and layout: X and the class codes tested, the old state dropped, the binary fits
+    of the layout, or of the class range the call names."""
     _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_GPC, call[].fit_output)
@@ -1729,6 +1772,16 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
             columns.append(slot[].columns[c])
         slot[].columns = columns^
         slot[].members = c1 - c0
+
+
+def _gpc_fit(slot: _Slot, call: _Call) raises:
+    """`_gpc_fit`: every binary Laplace fit of the classifier, through the
+    provider's one-vs-rest entry when it has one (GP_CAP_OVR: one upload of
+    X, one kernel matrix), else one provider fit per column. With an
+    optimizer, `_gpc_optimize` chooses the kernels first."""
+    _gpc_open(slot, call)
+    var n = slot[].rows
+    var d = slot[].cols
     var m = slot[].members
     slot[].y01 = List[Float32](length=m * n, fill=Float32(0))
     slot[].pis = List[Float32](length=m * n, fill=Float32(0))
@@ -1763,6 +1816,280 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
         _ = scalars^
     slot[].x_fit = call[].x.data
     slot[].fitted = True
+
+
+# THE PAIRS (lane w849): multi_class='one_vs_one' past two classes, scikit-learn 1.9.1's OneVsOneClassifier over its
+# binary classifier: one binary Laplace fit per class pair (i, j), i < j, on that pair's rows alone, class j against i.
+# Each is a whole binary classifier state of this store (`slot.pairs`), so its fit, optimizer, resident lease, queries
+# and likelihoods are the two-class ones; this state keeps the caller's X, the fits' (lml, n_iter, nb) and the pairs'
+# row numbers. Blocks of such a state: y_train_ m x rows with -1 where a row is not of the pair, L_, pi_, W_sr_ and the
+# modes one column of the pairs' own words end to end.
+
+
+def _pair_new(slot: _Slot) raises -> Int:
+    """A class pair's unfitted binary state: this state's NEW words (two classes read no multi_class) and kernel."""
+    var words = slot[].params.copy()
+    words[7] = 0.0
+    var handle = _mint(words^, slot[].base.copy(), slot[].flags.copy(), slot[].bounds.copy(), slot[].targets.copy())
+    slot[].pairs.append(handle)
+    return handle
+
+
+def _pair(slot: _Slot, u: Int) raises -> _Slot:
+    return _Slot(unsafe_from_address=_STORE.lookup(slot[].pairs[u]))
+
+
+def _pairs_fit(slot: _Slot, call: _Call) raises:
+    """FIT over the class pairs. On a GPU route X is uploaded once and each pair's rows are taken from it on the device
+    into the fold slot the pair keeps as its X_train_; elsewhere each pair owns its rows' host words."""
+    _gpc_open(slot, call)
+    slot[].x_fit = call[].x.data
+    slot[].kernel = slot[].base.copy()
+    var n = slot[].rows
+    var k = slot[].classes
+    var m = slot[].members
+    var firsts = List[Int32](capacity=k * (k - 1) // 2)
+    var seconds = List[Int32](capacity=k * (k - 1) // 2)
+    for i in range(k):  # small-loop(the class pairs)
+        for j in range(i + 1, k):
+            firsts.append(Int32(i))
+            seconds.append(Int32(j))
+    var rows = List[List[Int64]](length=m, fill=List[Int64]())
+    var codes = List[List[Int32]](length=m, fill=List[Int32]())
+    var rows_at = MutPointer[List[Int64], MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr()))
+    var codes_at = MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=Int(codes.unsafe_ptr()))
+    var labels = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+    var columns = slot[].columns.copy()
+
+    def split(u: Int) {imm rows_at, imm codes_at, imm labels, imm n, imm firsts, imm seconds, imm columns}:
+        var first = firsts[columns[u]]
+        var second = seconds[columns[u]]
+        var taken = List[Int64]()
+        var binary = List[Int32]()
+        for t in range(n):  # the pair's rows, ascending (`_fit_ovo_binary`'s cond)
+            var label = labels[t]
+            if label == first or label == second:
+                taken.append(Int64(t))
+                binary.append(Int32(1 if label == second else 0))
+        swap(rows_at[u], taken)
+        swap(codes_at[u], binary)
+
+    host_parallelize(split, m)
+    var whole = MemberHandoff()
+    # a chi2 kernel's rows are host words (`_rows_admitted`)
+    if not _estimator_chi2(slot) and _route_queries(call, _KIND_GPC):
+        whole = member_handoff_input(call[].route, call[].x.data, n, slot[].cols)
+    var failure = String("")
+    try:
+        for u in range(m):  # driver-loop: over the class pairs (model structure)
+            _pair_fit(slot, call, whole, rows[u], codes[u])
+            slot[].pair_rows.extend(Span(rows[u]))
+    except error:
+        failure = String(error)
+    try:
+        member_handoff_free(whole)
+    except error:
+        if failure.byte_length() == 0:
+            failure = String(error)
+    if failure.byte_length() > 0:
+        raise Error(failure)
+    _pairs_scalars(slot)
+    slot[].fitted = True
+
+
+def _pair_fit(slot: _Slot, call: _Call, whole: MemberHandoff, rows: List[Int64], codes: List[Int32]) raises:
+    """The next class pair's binary fit on its `rows` of X."""
+    var n = len(rows)
+    var d = slot[].cols
+    var inner = MemberCall(call[].route, _pair_new(slot))
+    var pair = _Slot(unsafe_from_address=_STORE.lookup(inner.state))
+    inner.classes = 2
+    inner.flags = (call[].flags & ~GP_FIT_CLASS_RANGE) | MEMBER_X_TESTED  # `_gpc_open` tested the whole X
+    inner.y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+    var taken = List[Float32]()
+    var held = -1
+    if whole.slot >= 0:
+        held = arena_store_take_rows(whole.store, whole.slot, d, Int(rows.unsafe_ptr()), n)
+        inner.x = MemberMatrix(fold_x_word(held), n, d)
+    else:
+        taken = List[Float32](unsafe_uninit_length=n * d)
+        member_fold_take_f32(call[].x.data, Int(rows.unsafe_ptr()), n, d, Int(taken.unsafe_ptr()))
+        inner.x = MemberMatrix(Int(taken.unsafe_ptr()), n, d)
+    try:
+        _gpc_fit(pair, _Call(unsafe_from_address=Int(MutPointer(to=inner))))
+    except error:
+        if held >= 0:
+            _free_x_slot(whole.store, held)
+        raise error^
+    _ = inner.state  # the call was read through its address
+    if held >= 0:
+        pair[].x_slot = held
+        pair[].x_store = whole.store
+    else:
+        swap(pair[].x_owned, taken)
+        pair[].x_fit = Int(pair[].x_owned.unsafe_ptr())
+    pair[].binary_item = True
+
+
+def _pairs_scalars(slot: _Slot) raises:
+    """The pairs' (lml, n_iter, nb) as this state's own, in pair order."""
+    var words = List[Float64](capacity=3 * len(slot[].pairs))
+    for u in range(len(slot[].pairs)):  # small-loop(three words per binary fit)
+        words.extend(Span(_pair(slot, u)[].member_scalars))
+    slot[].member_scalars = words^
+
+
+def _pairs_query(slot: _Slot, call: _Call) raises:
+    """`predict` of a one-vs-one state: every pair's probabilities, then the vote (gpc_proba64.mojo
+    `gpc_ovo_code_row`) where the pairs ran."""
+    var fold = _fold_query(call)
+    var q = call[].row_index.rows if fold else call[].x.rows
+    var codes64 = call[].dst.dtype == MEMBER_I64
+    _dense(call[].dst, MEMBER_I64 if codes64 else MEMBER_I32, "the output buffer")
+    if call[].dst.rows != q or call[].dst.cols != 1:
+        raise Error("ValueError: the output buffer holds one class code per row of X")
+    if q == 0:
+        return
+    var m = slot[].members
+    if len(slot[].pairs) != m or m != _gpc_members(slot, slot[].classes):
+        raise Error("member ABI: this Gp classifier state holds only some of its one-vs-one fits")
+    var held = List[Float64](unsafe_uninit_length=2 * m * q)
+    for u in range(m):  # driver-loop: over the class pairs (model structure)
+        var inner = MemberCall(call[].route, slot[].pairs[u])
+        inner.x = call[].x
+        inner.row_index = call[].row_index
+        inner.column_index = call[].column_index
+        inner.flags = call[].flags if u == 0 else call[].flags | MEMBER_X_TESTED
+        inner.dst = MemberMatrix(Int(held.unsafe_ptr()) + 16 * u * q, q, 2, MEMBER_F64)
+        _gpc_query(_pair(slot, u), _Call(unsafe_from_address=Int(MutPointer(to=inner))), True)
+        _ = inner.state  # the call was read through its address
+    var narrow = List[Int32]()
+    var codes_address = call[].dst.data
+    if codes64:
+        narrow = List[Int32](length=q, fill=Int32(0))
+        codes_address = Int(narrow.unsafe_ptr())
+    _ = GPDriver(call[].route.entry.call).gpc_combine(GPCCombineRequest(Int(held.unsafe_ptr()), 0, codes_address, q, m))
+    if codes64:
+        _ = cast_elements(codes_address, HP_I32, call[].dst.data, HP_I64, q)
+    _ = held^
+    _ = narrow^
+
+
+def _pairs_kernels(slot: _Slot) raises:
+    """The pairs' kernels as `class_kernels`, for the export of kernel_ and the save."""
+    slot[].class_kernels = List[GPKernelStorage]()
+    for u in range(len(slot[].pairs)):  # driver-loop: over the class pairs (model structure)
+        slot[].class_kernels.append(_pair(slot, u)[].kernel.copy())
+
+
+def _pairs_export(slot: _Slot, call: _Call, block: Int) raises -> Bool:
+    """A one-vs-one state's own form of `block` (THE PAIRS), joined into this state's lists; False: the block has the
+    one-vs-rest form."""
+    var m = len(slot[].pairs)
+    if block == _B_CLASS_KERNELS or block == _B_KERNEL_SPEC:
+        _pairs_kernels(slot)
+        return False
+    if block >= _B_ESTIMATORS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        var u = (block - _B_ESTIMATORS) // _ESTIMATOR_STEP
+        if u >= m:
+            raise Error("member ABI: a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
+                        + String(block - _B_ESTIMATORS))
+        _gpc_estimator_export(_pair(slot, u), call, (block - _B_ESTIMATORS) % _ESTIMATOR_STEP)
+        return True
+    if block == _B_Y:
+        var n = slot[].rows
+        slot[].y01 = List[Float32](length=m * n, fill=Float32(-1))
+        var at = 0
+        for u in range(m):  # driver-loop: over the class pairs (model structure)
+            var pair = _pair(slot, u)
+            for t in range(pair[].rows):  # small-loop(a save's targets, once per export)
+                slot[].y01[u * n + Int(slot[].pair_rows[at + t])] = pair[].y01[t]
+            at += pair[].rows
+        call[].dst = MemberMatrix(Int(slot[].y01.unsafe_ptr()), m, n)
+        return True
+    if block != _B_L and block != _B_PI and block != _B_WSR and block != _B_MODES:
+        return False
+    var words = List[Float32]()
+    for u in range(m):  # driver-loop: over the class pairs (model structure)
+        var pair = _pair(slot, u)
+        if block == _B_L:
+            words.extend(Span(pair[].factor))
+        elif block == _B_PI:
+            words.extend(Span(pair[].pis))
+        elif block == _B_WSR:
+            words.extend(Span(pair[].wsrs))
+        else:
+            words.extend(Span(pair[].modes))
+    var count = len(words)
+    if block == _B_L:
+        swap(slot[].factor, words)
+        call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), count, 1)
+    elif block == _B_PI:
+        swap(slot[].pis, words)
+        call[].dst = MemberMatrix(Int(slot[].pis.unsafe_ptr()), count, 1)
+    elif block == _B_WSR:
+        swap(slot[].wsrs, words)
+        call[].dst = MemberMatrix(Int(slot[].wsrs.unsafe_ptr()), count, 1)
+    else:
+        swap(slot[].modes, words)
+        call[].dst = MemberMatrix(Int(slot[].modes.unsafe_ptr()), count, 1)
+    return True
+
+
+def _part(words: List[Float32], at: Int, count: Int) -> List[Float32]:
+    var part = List[Float32](capacity=count)
+    part.extend(Span(words)[at:at + count])
+    return part^
+
+
+def _pairs_restore(slot: _Slot) raises:
+    """IMPORT's last step of a one-vs-one state: the binary states made again from the joined blocks, whose counts must
+    agree with the rows y_train_ gives each pair."""
+    var n = slot[].rows
+    var d = slot[].cols
+    var m = slot[].members
+    var wrong = String("member ABI: a fitted Gp classifier state of multi_class='one_vs_one' needs its scalars, "
+                       + "X_train_, y_train_, L_, pi_ and W_sr_ blocks, each as long as its pairs' rows")
+    if n < 1 or slot[].x_fit <= 0 or len(slot[].y01) != m * n:
+        raise Error(wrong)
+    var at = 0
+    var cells = 0
+    for u in range(m):  # driver-loop: over the class pairs (model structure)
+        var rows = List[Int64]()
+        var targets = List[Float32]()
+        for t in range(n):  # small-loop(a load's targets, once per import)
+            if slot[].y01[u * n + t] >= 0:
+                rows.append(Int64(t))
+                targets.append(slot[].y01[u * n + t])
+        var p = len(rows)
+        if (p < 1 or at + p > len(slot[].pis) or at + p > len(slot[].wsrs) or cells + p * p > len(slot[].factor)
+                or (len(slot[].modes) > 0 and at + p > len(slot[].modes))):
+            raise Error(wrong)
+        var pair = _Slot(unsafe_from_address=_STORE.lookup(_pair_new(slot)))
+        _gpc_layout(pair, p, d, 2)
+        pair[].x_owned = List[Float32](unsafe_uninit_length=p * d)
+        pair[].x_fit = Int(pair[].x_owned.unsafe_ptr())
+        member_fold_take_f32(slot[].x_fit, Int(rows.unsafe_ptr()), p, d, pair[].x_fit)
+        pair[].y01 = targets^
+        pair[].factor = _part(slot[].factor, cells, p * p)
+        pair[].pis = _part(slot[].pis, at, p)
+        pair[].wsrs = _part(slot[].wsrs, at, p)
+        if len(slot[].modes) > 0:
+            pair[].modes = _part(slot[].modes, at, p)
+        pair[].kernel = slot[].class_kernels[u].copy() if len(slot[].class_kernels) > 0 else slot[].kernel.copy()
+        for j in range(3):  # small-loop(the fit's three words)
+            pair[].member_scalars.append(slot[].member_scalars[3 * u + j])
+        _gpc_tables(pair)
+        pair[].binary_item = True
+        pair[].fitted = True
+        slot[].pair_rows.extend(Span(rows))
+        at += p
+        cells += p * p
+    slot[].y01 = List[Float32]()
+    slot[].factor = List[Float32]()
+    slot[].pis = List[Float32]()
+    slot[].wsrs = List[Float32]()
+    slot[].modes = List[Float32]()
 
 
 def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
@@ -1983,14 +2310,36 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
                         + String(free * slot[].classes) + ". Obtained theta with shape " + String(count) + ".")
         raise Error(String(_GPC_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
                     + " free hyperparameters")
+    if own and len(slot[].pairs) > slot[].classes:
+        # scikit-learn 1.9.1 gives the fit u theta[u n_dims : (u + 1) n_dims], nothing past the n_classes-th
+        raise Error("ValueError: multi_class='one_vs_one' has " + String(m) + " class pairs, more than its "
+                    + String(slot[].classes) + " classes: give one theta for all of them")
     if own and m != slot[].classes:
         raise Error("member ABI: this Gp classifier state holds only some of its one-vs-rest fits")
+    var theta = call[].params + _LML_WORDS * size_of[Float64]()
+    if len(slot[].pairs) == 0:
+        _gpc_lml_at(slot, call, theta, count, own, want_gradient)
+        return
+    var pairs = GPCFitSummary(m)
+    for u in range(m):  # driver-loop: over the class pairs, the two-class likelihood of each (lane w849)
+        var pair = _pair(slot, u)
+        _gpc_lml_at(pair, call, theta + (u * free * size_of[Float64]() if own else 0), free, False, False)
+        pairs.set(u, pair[].call_lml[0])
+    slot[].call_lml = List[Float64](length=1, fill=pairs.likelihood())
+
+
+def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, want_gradient: Bool) raises:
+    """The likelihood at the `count` float64 words at `theta`, kept as `call_lml` (and `call_grad`): `own` one theta per
+    class, else one for every fit of this state."""
+    var words = _F64P(unsafe_from_address=call[].params)
+    var m = slot[].members
+    var free = Int(slot[].params[10])
     var route = call[].route
     if (route.flags & GP_CAP_THETA) == 0 or (route.flags & GP_CAP_LAPLACE) == 0:
         raise Error("ImportError: the connected GP provider does not support gpc_likelihood")
     var driver = GPDriver(route.entry.call)
     var values = List[Float64](length=max(count, 1), fill=0.0)
-    _ = driver.theta(GPThetaRequest(call[].params + _LML_WORDS * size_of[Float64](), Int(values.unsafe_ptr()), count))
+    _ = driver.theta(GPThetaRequest(theta, Int(values.unsafe_ptr()), count))
     var gradient = List[Float64](length=max(free, 1), fill=0.0)
     var summary = GPCFitSummary(m)
     var likelihoods = List[Float64](length=m, fill=0.0)
@@ -2121,6 +2470,10 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
         block = _gpc_block(block)
     var n = slot[].rows
     var m = slot[].members
+    if len(slot[].pairs) > 0 and _pairs_export(slot, call, block):
+        call[].block = block
+        call[].out_cols = _GPC_BLOCKS
+        return
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
         slot[].scalars[0] = slot[].params[0]
@@ -2270,6 +2623,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
     var n = slot[].rows
     var m = slot[].members
     var count = call[].x.rows * call[].x.cols
+    var joined = _one_vs_one(slot, slot[].classes)  # THE PAIRS' blocks: `_pairs_restore` checks their lengths
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars block")
         if count != _SCALARS:
@@ -2280,7 +2634,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         if Int(words[15]) != len(slot[].base.kinds):
             raise Error("member ABI: the Gp scalars block holds another kernel")
         var k = Int(words[3])
-        if k < 2 or Int(words[4]) != (1 if k == 2 else k) or Int(words[1]) < 1:
+        if k < 2 or Int(words[4]) != _gpc_members(slot, k) or Int(words[1]) < 1:
             raise Error("member ABI: the Gp classifier scalars block holds no valid class count")
         slot[].clear()
         _gpc_layout(slot, Int(words[1]), Int(words[2]), k)
@@ -2295,15 +2649,15 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
             raise Error("member ABI: the Gp classifier y_train_ block does not match the scalars block")
         slot[].y01 = _copy_f32(call[].x, "y_train_")
     elif block == _B_L:
-        if count != m * n * n:
+        if count != m * n * n and not joined:
             raise Error("member ABI: the Gp classifier L_ block does not match the scalars block")
         slot[].factor = _copy_f32(call[].x, "L_")
     elif block == _B_PI:
-        if count != m * n:
+        if count != m * n and not joined:
             raise Error("member ABI: the Gp classifier pi_ block does not match the scalars block")
         slot[].pis = _copy_f32(call[].x, "pi_")
     elif block == _B_WSR:
-        if count != m * n:
+        if count != m * n and not joined:
             raise Error("member ABI: the Gp classifier W_sr_ block does not match the scalars block")
         slot[].wsrs = _copy_f32(call[].x, "W_sr_")
     elif block == _B_KPARAMS:
@@ -2323,7 +2677,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         for i in range(3 * m):  # small-loop(three words per binary fit)
             slot[].member_scalars[i] = words[i]
     elif block == _B_MODES:
-        if count != 0 and count != m * n:
+        if count != 0 and count != m * n and not joined:
             raise Error("member ABI: the Gp classifier modes block does not match the scalars block")
         if count > 0:
             slot[].modes = _copy_f32(call[].x, "the kept modes")
@@ -2346,6 +2700,12 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a Gp classifier member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if joined:
+        if len(slot[].member_scalars) != 3 * m:
+            slot[].member_scalars = List[Float64](length=3 * m, fill=0.0)
+        _pairs_restore(slot)
+        slot[].fitted = True
         return
     if (slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].y01) != m * n or len(slot[].factor) != m * n * n
             or len(slot[].pis) != m * n or len(slot[].wsrs) != m * n):
@@ -2913,6 +3273,21 @@ def _asked_chi2(call: _Call) -> Bool:
     return False
 
 
+def _asked_pairs(call: _Call) -> Bool:
+    """The live state, or the NEW words, are a classifier's with multi_class='one_vs_one' (lane w849): its fit takes
+    each class pair's rows itself, so the caller takes a fold's."""
+    try:
+        if call[].state != 0:
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            return _gpc(slot) and slot[].params[7] != 0.0
+        if call[].params and call[].param_count > _HEADER:
+            var words = _F64P(unsafe_from_address=call[].params)
+            return Int(words[0]) == _KIND_GPC and words[7] != 0.0
+    except:
+        pass
+    return False
+
+
 def _estimator_chi2(slot: _Slot) -> Bool:
     ref words = slot[].params
     return len(words) >= _HEADER and _table_reads_chi2(words, _HEADER, Int(words[8]))
@@ -2946,7 +3321,7 @@ def _route_fold(call: _Call, kind: Int) -> Bool:
     the one-vs-rest query or the list query per column, which read the word
     too. A host route answers no fold: the caller takes the fold's rows
     itself. Asked with the capabilities, once per member class."""
-    return not _asked_chi2(call) and _route_queries(call, kind)
+    return not _asked_chi2(call) and not _asked_pairs(call) and _route_queries(call, kind)
 
 
 def _route_queries(call: _Call, kind: Int) -> Bool:
@@ -3188,11 +3563,20 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         _rows_admitted(slot, call)
     if classifier:
         if operation == MEMBER_OP_FIT:
-            _gpc_fit(slot, call)
+            if _one_vs_one(slot, call[].classes):
+                _pairs_fit(slot, call)
+            else:
+                _gpc_fit(slot, call)
         elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
             _gpc_family_query(slot, call)
+        elif operation == MEMBER_OP_PREDICT and slot[].fitted and len(slot[].pairs) > 0:
+            _pairs_query(slot, call)
         elif operation == MEMBER_OP_PREDICT:
             _gpc_query(slot, call, False)
+        elif operation == MEMBER_OP_PREDICT_PROBA and slot[].fitted and len(slot[].pairs) > 0:
+            # scikit-learn 1.9.1 _gpc.py predict_proba
+            raise Error("ValueError: one_vs_one multi-class mode does not support predicting probability estimates. "
+                        + "Use one_vs_rest mode instead.")
         elif operation == MEMBER_OP_PREDICT_PROBA:
             _gpc_query(slot, call, True)
         elif operation == MEMBER_OP_EXPORT:

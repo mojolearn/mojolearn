@@ -97,7 +97,7 @@ from core.host_predict_threads import (
     host_predict_chunk,
     host_predict_task_count,
 )
-from gaussian_process.gpc_proba64 import gpc_ovr_combine_row
+from gaussian_process.gpc_proba64 import gpc_ovr_combine_row, gpc_ovo_class_count, gpc_ovo_code_row
 from core.d64_words import dw, dv
 from core.special_d64 import sd_erf  # lane w530-t1: the one float64 erf (gpc_erf64 deleted)
 from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host, gp_var_sumsq_part
@@ -403,3 +403,22 @@ def gpc_ovr_combine_rows(col_addrs: List[Int], out_addr: Int, codes_addr: Int, n
     else:
         host_parallelize(_rows, tasks)
     _ = staged^
+
+
+def gpc_ovo_code_rows(pairs_addr: Int, codes_addr: Int, n: Int, members: Int):
+    """The host column of `classifier.mojo::gpc_ovo_codes_device` (lane w849): the same row body over the same words,
+    read in place."""
+    var pairs = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=pairs_addr)
+    var codes = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=codes_addr)
+    var k = gpc_ovo_class_count(members)
+    var tasks = host_predict_task_count(n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _rows(task: Int) {imm pairs, imm codes, imm n, imm k, imm chunk}:
+        for t in range(task * chunk, min((task + 1) * chunk, n)):
+            gpc_ovo_code_row(pairs, codes, t, n, k)
+
+    if tasks == 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)

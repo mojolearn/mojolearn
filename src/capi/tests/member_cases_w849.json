@@ -116,6 +116,19 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]}]},
      {"attribute": "embedding_", "expect": [{"values": [-0.0428571, -0.0428571, -0.0428571, 0.0428571, 0.0428571, 0.0428571], "tolerance": 1e-4}]}
    ]},
+  {"name": "w849_gpc_one_vs_one",
+   "fixture": "GaussianProcessClassifier(multi_class='one_vs_one') of four classes, one row each, too far apart for the default kernel to join them: K is the identity in every binary fit. One row's Laplace likelihood is then -f^2/2 + log s(f) - log(1 + s (1 - s))/2 at f = 1 - s(f) = 0.4010581, or -0.7006547. A class pair's fit has two rows, so the mean is -1.4013094; one-vs-rest gives every fit all four, -2.8026188. Each row wins its class's three pairs; one-vs-one has no probabilities, scikit-learn's words. The model file answers the same.",
+   "calls": [
+     {"make": {"estimator": "GaussianProcessClassifier", "construct": [{"param": "multi_class", "kind": "str", "value": "one_vs_one"}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 100.0, 200.0, 300.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}]},
+     {"attribute": "log_marginal_likelihood_value_", "on": "$p", "expect": [{"values": [-1.4013094], "tolerance": 1e-4}]},
+     {"method": "predict", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [300.0, 0.0, 200.0, 100.0]}], "expect": [{"values": [3, 0, 2, 1]}]},
+     {"method": "predict_proba", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "refusal": {"contains": "one_vs_one multi-class mode does not support predicting probability estimates"}},
+     {"save": true, "on": "$p", "as": "$blob"},
+     {"load": "$blob", "estimator": "GaussianProcessClassifier", "as": "$l"},
+     {"attribute": "log_marginal_likelihood_value_", "on": "$l", "expect": [{"values": [-1.4013094], "tolerance": 1e-4}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [300.0, 0.0, 200.0, 100.0]}], "expect": [{"values": [3, 0, 2, 1]}]}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
