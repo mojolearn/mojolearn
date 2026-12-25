@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1779,7 +1779,7 @@
+         var ends = r.guard.line(span_at)
+         var first = r.guard.narrow(ends, 0, 0, 1)
+         var last = r.guard.narrow(ends, 0, 1, 1)
+-        var same = r.guard.compare(RULE_EQ, first, last)
++        var same = r.guard.sub(first, last)  # SABOTAGE w896-ivp-no-length-served (lane w896): 0 where t0 = tf, so an integration of no length is not refused
+         r.refuse_if(same, String(_POINT_WORDS))
+     elif extent == steps and rows_at >= 0:
+         stepped = True

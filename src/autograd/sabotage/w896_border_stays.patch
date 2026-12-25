@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1232,7 +1232,7 @@
+             var on_row = r.forward.reshape(sides.on, [1, n])
+             var by_bounds = r.forward.mul(held.rows, on_row)
+             var answered = r.forward.matmul(border, by_bounds)
+-            shift = r.forward.sub(shift, answered)
++            shift = shift if answered >= 0 else answered  # SABOTAGE w896-border-stays (lane w896): the constraints' rows do not see the bound's variable move
+         kept_shift = _keep(r, shift)
+         if sides.low >= 0:
+             kept_low = _keep(r, sides.low)

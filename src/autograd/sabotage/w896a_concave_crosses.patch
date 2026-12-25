@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -530,7 +530,7 @@
+     var slack = -1
+     if alone:
+         var bend = p.abs(cost.curve)
+-        twice_curve = p.add(cost.curve, bend)
++        twice_curve = p.scale(cost.curve if bend >= 0 else bend, Float32(2.0))  # SABOTAGE w896a-concave-crosses (lane w896a): a negative curvature turns the step round, so a bound the cost pushes away from counts as crossed
+         slack = p.scale(cost.floor, Float32(-1.0))
+     if lo >= 0:
+         var above = p.sub(x, lo)

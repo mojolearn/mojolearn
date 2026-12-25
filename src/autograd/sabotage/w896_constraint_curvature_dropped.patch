@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -926,7 +926,7 @@
+             var weights = p.reshape(block, [count])
+             var asked = _ask_hessian(p, _made(String("dot"), limits[q].path), x, weights)
+             var second = p.output(asked, asks.hess, [n, n])
+-            total = p.add(total, second)
++            total = total if second >= 0 else second  # SABOTAGE w896-constraint-curvature-dropped (lane w896): the constraint's Hessian times its multiplier is asked for and dropped
+         first += count
+     return total
+ 

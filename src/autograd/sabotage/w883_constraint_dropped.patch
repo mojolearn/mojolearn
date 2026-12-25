@@ -1,13 +1,13 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -873,7 +873,8 @@
-                                            [n + total, n + total])
+@@ -1213,7 +1213,8 @@
+         var bordered = r.forward.join([top, bottom], 0)
+         var whole_inverse = _inverse_of(r.forward, bordered, n + total)
          var upper = r.forward.narrow(whole_inverse, 0, 0, n)
-         var block = r.forward.narrow(upper, 1, 0, n)
--        moved = r.forward.matmul(block, b)
-+        var plain = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])  # SABOTAGE w883-constraint-dropped (lane w883): the border is left out of the system, dx = -H^-1 B
-+        moved = r.forward.matmul(plain if block >= 0 else block, b)
+-        block = r.forward.narrow(upper, 1, 0, n)
++        var bordered_block = r.forward.narrow(upper, 1, 0, n)
++        block = _inverse_of(r.forward, a, n) if bordered_block >= 0 else bordered_block  # SABOTAGE w883-constraint-dropped (lane w883): the border is left out of the system, dx = -H^-1 B
+         border = r.forward.narrow(upper, 1, n, total)
      else:
-         var inverse = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])
-         moved = r.forward.matmul(inverse, b)
+         block = _inverse_of(r.forward, a, n)

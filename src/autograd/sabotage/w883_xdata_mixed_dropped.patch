@@ -1,12 +1,12 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -732,7 +732,7 @@
+@@ -1412,7 +1412,7 @@
      var right_x = -1
      if of_x:
-         var first = r.forward.matmul(weighted_jt, by_x)
+         var first = r.forward.matmul(weighted_jt, fit.by_x)
 -        right_x = r.forward.add(first, mixed)
 +        right_x = first if mixed >= 0 else mixed  # SABOTAGE w883-xdata-mixed-dropped (lane w883): the model's mixed second derivative times the residual is asked for and dropped
+     var system = h       # H on the free parameters
+     var sides = _Box()
      if lower_at >= 0 or upper_at >= 0:
-         var low = _bound(r.forward, lower_at)
-         var high = _bound(r.forward, upper_at)

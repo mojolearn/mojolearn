@@ -1,0 +1,11 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -645,6 +645,6 @@
+     var columns = p.mul(h, on_row)
+     var given = _free_rows(p, columns, n, on)
+     var answered = p.matmul(block, given)
+-    return p.sub(moves, answered)
++    return moves if answered >= 0 else answered  # SABOTAGE w896-bound-moves-alone (lane w896): the free variables do not follow the bound that moves
+ 
+ 

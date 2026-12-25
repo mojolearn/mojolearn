@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1444,7 +1444,7 @@
+     elif of_s:
+         var s_flat = r.forward.line(s_at)
+         var ratio = r.forward.div(fit.residuals, s_flat)
+-        var twice = r.forward.scale(ratio, Float32(2.0))
++        var twice = r.forward.scale(ratio, Float32(1.0))  # SABOTAGE w896-fit-sigma-halved (lane w896): the weight is differentiated as 1 / s and not 1 / s^2
+         kept_s = _keep(r, twice)
+     if of_x:
+         var x_matrix = r.forward.matmul(inverse, right_x)
