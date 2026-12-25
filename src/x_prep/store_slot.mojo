@@ -16,6 +16,7 @@ the x_prep images publish. `x_prep/device.mojo` imports them from here.
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
+from core.session_context import sequence_ctx
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 
@@ -55,7 +56,9 @@ def x_prep_ctx() raises -> DeviceContext:
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
-            slot[].ctx = DeviceContext()
+            # lane w891 (core/session_queue.mojo): the session's own context, so a program reads a session's tensor where
+            # it lies (`lent_slot`) behind the work that writes it; made once per process, no call pays for it
+            slot[].ctx = sequence_ctx()
         shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:

@@ -12,6 +12,8 @@ answer of such a call. The family's context is the session's (core/session_queue
   LentAnswers    the answers of a call over a lent array, in the place of `FnResult.alloc`'s host words: `alloc` makes a
                  field's device words, `give` hands them to the RESULT once the queue drained. A call that raises before
                  frees them (core/device_result.mojo `DeviceAnswer`).
+  LentSlots      lent arrays as slots of the one resident store, for the runs that read an input from a slot (the x_prep
+                 and metric programs, and every fit that takes a hand-off X).
   lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below zero), of an array
                  lent on the device: one launch, one word read back with its wait. No word of the array crosses.
 
@@ -23,6 +25,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_nan_words import device_nan_words
 from core.device_result import DeviceAnswer
 from core.fn_entry_kit import FnResult, fn_item_bytes
+from core.fold_x_device import FOLD_X_STORE
+from core.fold_x_word import fold_x_word
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F32, MEMBER_F64
 from core.nan_canon import NAN_CANON_ON
 from core.session_context import sequence_ctx
@@ -188,3 +192,35 @@ def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count:
     if home[2] != 0:
         found |= LENT_NEGATIVE
     return found
+
+
+struct LentSlots(Movable):
+    """The lent arrays of one call as slots of the resident store (core/device_store.mojo `lend`), for the runs that read
+    an input from a slot: the x_prep and metric programs and every fit that takes a hand-off X (core/fold_x_device.mojo).
+    A slot is the lent words themselves: such a run copies it device to device as it copies any resident input. Every slot
+    is freed when this value goes, which its holder names after the last run that reads one."""
+    var ids: List[Int]
+
+    def __init__(out self):
+        self.ids = List[Int]()
+
+    def slot(mut self, address: Int, words: Int) raises -> Int:
+        """The slot of `words` 4-byte words lent at device `address`."""
+        var id = FOLD_X_STORE.get_or_create_ptr()[].lend(sequence_ctx(), address, words)
+        self.ids.append(id)
+        return id
+
+    def word(mut self, address: Int, words: Int, lent: Bool) raises -> Int:
+        """The address word of an input for a run that takes a hand-off X: the lent array's slot, or the host address."""
+        return fold_x_word(self.slot(address, words)) if lent and words > 0 else address
+
+    def keep(self):
+        """Named after the last run that reads a slot."""
+        pass
+
+    def __deinit__(deinit self):
+        for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+            try:
+                FOLD_X_STORE.get_or_create_ptr()[].lent_back(sequence_ctx(), self.ids[k])
+            except:
+                pass  # (a slot already freed: nothing of the caller's is touched)

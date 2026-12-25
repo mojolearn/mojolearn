@@ -131,19 +131,17 @@ def _minkowski(a: FnIntPtr, q: FnIntPtr, p: Float64, root: Bool) raises -> FnRes
     # over the host's cores (it stood here as a host loop for every library); the answer is written where it is kept
     var made = _one(String("distance"))
     var lent = _lent_pair(x, y)
-    var kept = LentAnswers(lent != 0)
+    var kept = LentAnswers(lent != 0 and len(shape) > 0)  # (one number is the host's)
     var dst = kept.alloc(made, 0, shape)
     points_fold(POINTS_PAIR, _mode_of(p), count, rank, d, dw(p), dw(1.0 / p), root, plan, x.address, x.count(),
-                y.address, y.count(), dst, lent)
+                y.address, y.count(), dst, lent | (POINTS_ANSWER_STAYS if kept.there else 0))
     kept.give(made)
     return made^
 
 
 def _lent_pair(x: FnArray, y: FnArray) -> Int:
-    """The words of a run over x and y that are device memory (spatial/points_cells.mojo POINTS_*): each array lent where it
-    lies, and the answer with either."""
-    var lent = (POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_Y_LENT if on_device(y.dtype) else 0)
-    return lent | POINTS_ANSWER_STAYS if lent != 0 else 0
+    """Which of x and y a run reads in device memory (spatial/points_cells.mojo POINTS_*)."""
+    return (POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_Y_LENT if on_device(y.dtype) else 0)
 
 
 def _mode_of(p: Float64) -> Int:
@@ -324,8 +322,8 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         var count = 1
         for k in range(rank - 1):  # small-loop(at most 7 axes)
             count *= shape[k]
-        var lent = POINTS_X_LENT | POINTS_ANSWER_STAYS if on_device(x.dtype) else 0
-        var kept = LentAnswers(lent != 0)
+        var kept = LentAnswers(on_device(x.dtype) and len(shape) > 0)  # (one number is the host's)
+        var lent = (POINTS_X_LENT if on_device(x.dtype) else 0) | (POINTS_ANSWER_STAYS if kept.there else 0)
         var dst = kept.alloc(made, 0, shape)
         points_fold(POINTS_BOX_NEAR if operation == PT_RECT_NEAR_POINT else POINTS_BOX_FAR, _mode_of(p), count, rank, d,
                     dw(p), dw(1.0 / p), True, plan, x.address, x.count(), Int(box.unsafe_ptr()), 2 * m, dst, lent)
