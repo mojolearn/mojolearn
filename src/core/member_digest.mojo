@@ -32,7 +32,9 @@ THE RULE (one for every estimator; no per-class tables). Hashed with core/fitted
                         max_iter have two digests even when both stopped at the same iteration (the setting is part
                         of the model, as get_params is). rt4r2-rest (2026-12-08): also `~settings.grid` (a grid given
                         through mojolearn_estimator_grid) and `~settings.values` (the named "ignored" values of the
-                        classes that read them by name: `_values_hashed`);
+                        classes that read them by name: `_values_hashed`). Lane w876: the layers a Sequential was
+                        declared with are its fitted `layers_`, not settings, so one model has one digest however it
+                        was written (core/settings_path_words.mojo `settings_fitted_words`);
                      3. the states it answers from by handle (`_held_states`: an explainer's model copy, a conformal
                         class's copy, the PARALLEL holders' held estimator) as `~held.<param>[j]`; a META's nested
                         members (`_meta_nested`, the batched Bagging forest's arrays) and its outputs' labels; an
