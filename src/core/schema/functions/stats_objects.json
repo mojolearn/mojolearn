@@ -5,19 +5,20 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.objects.v1", "host": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "device": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 59, "floats": 1},
+      "entry": {"table": "mojolearn.stats.objects.v1", "host": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "device": "core/dist_law_entry.mojo dist_law_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 65, "floats": 1},
       "entry_result": true, "dims": {},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
       "law": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distribution: in Python the object itself, elsewhere the `law` it holds, which a function that makes one answers."},
       "X": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distribution of the random variable X (in Python the object itself, elsewhere the `law` it holds)."},
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points, broadcast against the distribution's parameters."},
-      "y": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends: the answer is then of the range from x to y (a continuous distribution's)."},
-      "p": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The probabilities, from 0 to 1 (NaN elsewhere)."},
-      "logp": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The logarithms of the probabilities, at most 0 (NaN elsewhere)."},
-      "loc": {"role": "data", "optional": true, "default_python": "0", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "A shift of the distribution for this call (array_like; default 0)."},
-      "scale": {"role": "data", "optional": true, "default_python": "1", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "A positive scale of the distribution for this call (array_like; default 1)."},
+      "number": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The numbers a law or a censored sample is made of (each function's own words), read on the host."},
+      "x": {"role": "data", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 60}, "doc": "The points, broadcast against the distribution's parameters."},
+      "y": {"role": "data", "optional": true, "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 61}, "doc": "The upper ends: the answer is then of the range from x to y (a continuous distribution's)."},
+      "p": {"role": "data", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 60}, "doc": "The probabilities, from 0 to 1 (NaN elsewhere)."},
+      "logp": {"role": "data", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 60}, "doc": "The logarithms of the probabilities, at most 0 (NaN elsewhere)."},
+      "loc": {"role": "data", "optional": true, "default_python": "0", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 63}, "doc": "A shift of the distribution for this call (array_like; default 0)."},
+      "scale": {"role": "data", "optional": true, "default_python": "1", "dtypes": ["F64"], "device_read": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 64}, "doc": "A positive scale of the distribution for this call (array_like; default 1)."},
       "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The number (array_like)."},
       "lb": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The lower bound (array_like); None is minus infinity."},
       "ub": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper bound (array_like); None is infinity."}
@@ -201,7 +202,7 @@
       ]
     },
     {
-      "name": "distribution_interval", "entry": {"operation": 29},
+      "name": "distribution_interval", "entry": {"operation": 29}, "host_read": ["confidence"],
       "doc": "The interval with equal areas on both sides that holds the given probability, of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).interval(confidence)), float64.",
       "signature": ["law", "confidence", "loc", "scale", "*", "device"], "params": ["device"],
       "arrays": ["law", {"like": "p", "name": "confidence", "doc": "The probability the interval holds, from 0 to 1 (array_like)."}, "loc", "scale"],
@@ -213,7 +214,7 @@
     {
       "name": "distribution_expect", "entry": {"operation": 30},
       "doc": "The mean of x, of its square or of its logarithm over a range of a histogram's distribution or of a discrete one given by its values (scipy.stats' rv_histogram(..).expect), float64, in closed form bin by bin and point by point.",
-      "signature": ["law", "func", "loc", "scale", "lb", "ub", "conditional", "*", "device"], "arrays": ["law", "loc", "scale", "lb", "ub"],
+      "signature": ["law", "func", "loc", "scale", "lb", "ub", "conditional", "*", "device"], "arrays": ["law", "loc", "scale", {"like": "lb", "name": "lb", "device_read": ["F64"], "dtype_pack": {"int": 60}}, {"like": "ub", "name": "ub", "device_read": ["F64"], "dtype_pack": {"int": 61}}],
       "params": [{"name": "func", "type": "enum", "default": null, "pack": {"int": 55}, "spellings": {"identity": 0, "square": 1, "log": 2}, "enum_text": "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "kind_texts": ["NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "", "", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.distribution_expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called"], "stage": "construct", "value": "str|None", "doc": "What to take the mean of: None or 'identity' is x, 'square' its square, 'log' its logarithm."}, {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 58}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to divide by the probability of [lb, ub], which gives the mean given that x lies there."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean."}]
     },
@@ -235,7 +236,7 @@
       "name": "uniform_distribution", "entry": {"operation": 33},
       "doc": "The uniform distribution from a to b as a law, what scipy.stats.Uniform(a=, b=) holds. Every method answers NaN where b is not above a. Example: distribution_mean(uniform_distribution(0, 2)) is 1.",
       "signature": ["a", "b", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "name": "a", "doc": "The lower end (array_like)."}, {"like": "x", "name": "b", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper end (array_like)."}],
+      "arrays": [{"like": "number", "name": "a", "doc": "The lower end (array_like)."}, {"like": "number", "name": "b", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper end (array_like)."}],
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
     {
@@ -248,11 +249,11 @@
       "name": "binomial_distribution", "entry": {"operation": 35},
       "doc": "The binomial distribution of n trials with probability p as a law, what scipy.stats.Binomial(n=, p=) holds. Example: distribution_pmf(binomial_distribution(2, 0.5), 1) is 0.5.",
       "signature": ["n", "p", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "name": "n", "doc": "The number of trials, a positive whole number (array_like)."}, {"like": "x", "name": "p", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The probability of a success (array_like)."}],
+      "arrays": [{"like": "number", "name": "n", "doc": "The number of trials, a positive whole number (array_like)."}, {"like": "number", "name": "p", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The probability of a success (array_like)."}],
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
     {
-      "name": "make_distribution", "entry": {"operation": 36},
+      "name": "make_distribution", "entry": {"operation": 36}, "host_read": ["loc", "scale"],
       "doc": "A distribution of this module by its name and shape parameters as a law, for the methods and the transformations of scipy.stats' new distributions: what scipy.stats.make_distribution(scipy.stats.gamma)(a=2) holds is make_distribution('gamma', 2). The shapes come in the order of the distribution's own functions; a shift and a scale are the arithmetic of the law. 'vonmises', 'hypergeom', 'levy_stable', 'nchypergeom_fisher', 'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is rv_continuous(density=program), values with probabilities are rv_discrete(values=(xk, pk)). Example: distribution_mean(make_distribution('gamma', 2)) is 2.",
       "signature": ["dist", "shape1", "shape2", "shape3", "shape4", "*", "loc", "scale", "device"],
       "texts": [{"param": "dist", "address": 6, "length": {"int": 54}}],
@@ -272,7 +273,7 @@
       "name": "histogram_distribution", "entry": {"operation": 38},
       "doc": "The distribution of a histogram as a law, what scipy.stats.rv_histogram((counts, bins), density=) holds: a density that is constant over each bin. density=True takes the counts for densities, False for counts; None takes them for densities, with a warning where the bins differ in width.",
       "signature": ["counts", "bins", "*", "density", "device"],
-      "arrays": [{"like": "x", "name": "counts", "python_tuple": {"param": "histogram", "item": 0}, "doc": "The n bins' counts or densities, (n,), at most 65536 (the first item of Python's histogram)."}, {"like": "x", "name": "bins", "python_tuple": {"param": "histogram", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The n + 1 edges, rising (the second item of Python's histogram)."}],
+      "arrays": [{"like": "number", "name": "counts", "python_tuple": {"param": "histogram", "item": 0}, "doc": "The n bins' counts or densities, (n,), at most 65536 (the first item of Python's histogram)."}, {"like": "number", "name": "bins", "python_tuple": {"param": "histogram", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The n + 1 edges, rising (the second item of Python's histogram)."}],
       "params": [{"name": "density", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"55": 0, "58": 0}}, {"accept": "bool", "words": {"55": "value", "58": 1}}], "kind_texts": ["TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", "TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", "", "TypeError: mojolearn.stats.rv_histogram: density must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Whether the counts are densities; None takes them for densities."}, "device"],
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
@@ -280,7 +281,7 @@
       "name": "discrete_distribution", "entry": {"operation": 39},
       "doc": "The distribution of finitely many values with their probabilities as a law, what scipy.stats.rv_discrete(values=(xk, pk)) holds. Example: distribution_mean(discrete_distribution([1, 2], [0.25, 0.75])) is 1.75.",
       "signature": ["xk", "pk", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "name": "xk", "python_tuple": {"param": "values", "item": 0}, "doc": "The values, all different, at most 65536 (the first item of Python's values)."}, {"like": "x", "name": "pk", "python_tuple": {"param": "values", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Their probabilities, of xk's shape, summing to 1 (the second item of Python's values)."}],
+      "arrays": [{"like": "number", "name": "xk", "python_tuple": {"param": "values", "item": 0}, "doc": "The values, all different, at most 65536 (the first item of Python's values)."}, {"like": "number", "name": "pk", "python_tuple": {"param": "values", "item": 1}, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Their probabilities, of xk's shape, summing to 1 (the second item of Python's values)."}],
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
     {
@@ -299,21 +300,21 @@
       "name": "right_censored", "entry": {"operation": 41},
       "doc": "censored_data of one sample whose flagged values are lower bounds, as scipy.stats.CensoredData.right_censored(x, censored): the true value lies above. Example: right_censored([4, 24], [False, True]) is [[4, 4], [24, inf]].",
       "signature": ["x", "censored", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "arrays": [{"like": "number", "name": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
       "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
     },
     {
       "name": "left_censored", "entry": {"operation": 42},
       "doc": "censored_data of one sample whose flagged values are upper bounds, as scipy.stats.CensoredData.left_censored(x, censored): the true value lies below.",
       "signature": ["x", "censored", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
+      "arrays": [{"like": "number", "name": "x", "doc": "The values, (n,)."}, {"name": "censored", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Whether each is censored, (n,)."}],
       "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
     },
     {
       "name": "interval_censored", "entry": {"operation": 43},
       "doc": "censored_data of values known to lie between low and high, as scipy.stats.CensoredData.interval_censored(low, high); equal ends are a known value, an infinite end one known to lie on that side.",
       "signature": ["low", "high", "*", "device"], "params": ["device"],
-      "arrays": [{"like": "x", "name": "low", "doc": "The lower ends, (n,)."}, {"like": "x", "name": "high", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends, (n,)."}],
+      "arrays": [{"like": "number", "name": "low", "doc": "The lower ends, (n,)."}, {"like": "number", "name": "high", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The upper ends, (n,)."}],
       "outputs": [{"name": "interval", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The rows (low, high)."}]
     },
     {
@@ -333,7 +334,7 @@
       "name": "order_statistic", "entry": {"operation": 49},
       "doc": "The distribution of the r-th smallest of n independent draws of X, as scipy.stats.order_statistic(X, r=, n=): its cumulative probability is the beta distribution's with r and n - r + 1 at that of X. Every method answers NaN where r and n are no whole numbers with 1 <= r <= n. Example: order_statistic(Uniform(a=0, b=1), r=1, n=2) has the mean 1 / 3.",
       "signature": ["law", "*", "r", "n", "device"], "params": ["device"],
-      "arrays": ["law", {"like": "x", "name": "r", "doc": "The rank from below (array_like)."}, {"like": "x", "name": "n", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The number of draws (array_like)."}],
+      "arrays": ["law", {"like": "number", "name": "r", "doc": "The rank from below (array_like)."}, {"like": "number", "name": "n", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The number of draws (array_like)."}],
       "outputs": [{"name": "law", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The distribution."}]
     },
     {
