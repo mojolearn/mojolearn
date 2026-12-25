@@ -15,7 +15,8 @@ they never saw a fit from the model's own init. Here each unit is a model of the
 the description words the Sequential door sends (training_sequential_common.SeqModel), and:
   - its seeded init (autograd/model.mojo model_init_params) predicts finite values on the test rows;
   - a fit from that init with the recipe's compile and fit options (mse, sgd 0.01 (0.001 for ssd_scan and
-    selective_scan, see _SSD_LR), 2 epochs, batch 16, 32 rows, no shuffle, seed 0) gives a finite loss curve and finite parameters;
+    selective_scan, see _SSD_LR), 2 epochs, batch 16, 32 rows, no shuffle, seed 0) gives a finite loss curve and
+    finite parameters;
   - the fitted model predicts finite values on 16 test rows.
 Units: ssd_scan at 1 head (the recipe's model, exactly: softplus -> ssd_scan(1) -> rms_norm, sgd 0.001) and 2
 heads, ssd_scan fitted with adam with and without the norm, selective_scan, trapezoid_scan, lm_head,
