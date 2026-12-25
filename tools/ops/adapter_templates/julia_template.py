@@ -2190,6 +2190,10 @@ def forms_typed_jl(plans):
            "        @test at !== nothing", "        at === nothing && continue",
            "        for p in parts", "            @test occursin(p, lines[at])", "        end",
            "    end", "end", "",
+           "# whether a record holds every expected line (a planted fault's does not)",
+           "holds(record, expect) = all(expect) do (head, parts)",
+           "    any(l -> (l == head || startswith(l, head * \" \")) && all(p -> occursin(p, l), parts), split(record, '\\n'))",
+           "end", "",
            "@testset \"Mojolearn.jl typed entries (stub library)\" begin",
            "    state = ML.%s()" % identifier(plan.FORMS_STATE_CLASS, "estimator")]
 
@@ -2215,6 +2219,7 @@ def forms_typed_jl(plans):
                 "        s_ = ML.Session()", "        x_ = ML.tensor(s_, Float32[1, 2])",
                 "        s_.%s(; %s)" % (".".join(keyword(p) for p in c["path"].split(".")), ", ".join(kws)),
                 "        check(last_call(), %s)" % expect_jl(c["session"]), "        close(s_)", "    end"]
+    out += session_script_jl(cases["session_calls"], expect_jl)
     for c in cases["estimators"]:
         kws = ["%s = %s" % (keyword(n), _jl_value(k, v)) for n, k, v, _req in c["values"]]
         out += ["    @testset %s begin" % jl_string(c["name"]),
@@ -2236,6 +2241,44 @@ def forms_typed_jl(plans):
                 "        close(m1); close(m2); close(a_); close(b_)", "    end"]
     out += ["    close(state)", "end", ""]
     return "\n".join(out)
+
+
+def session_script_jl(script, expect_jl):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None:
+        return []
+    ids, cls = script["ids"], keyword(script["class"])
+    opened = ["        s_ = ML.Session()", "        x_ = ML.tensor(s_, Float32[1, 2])"]
+
+    def checked(expect):
+        return "        check(last_call(), %s)" % expect_jl(expect)
+
+    def path(p):
+        return "s_." + ".".join(keyword(part) for part in p.split("."))
+
+    out = ["    @testset \"an estimator in a session\" begin"] + opened + [
+        "        est = s_.%s(; %s)" % (cls, ", ".join("%s = %s" % (keyword(v["name"]), _jl_value(v["kind"], v["value"]))
+                                                      for v in script["values"])), checked(script["made"])]
+    out += ["        @test !occursin(%s, last_call())" % jl_string("t%s," % n) for n in script["absent"]]
+    out += ["        @test est.fit(x_) === est", checked(script["fit"]),
+            "        @test est.transform(x_).id == %d" % ids["transform"], checked(script["transform"]),
+            "        @test est.fit_transform(x_).id == %d" % ids["fit_transform"], checked(script["fit_transform"]),
+            "        @test est.%s.id == %d" % (keyword(script["attribute"]), ids["attribute"]), checked(script["read"]),
+            "        refused = try est.%s(x_); \"\" catch e; sprint(showerror, e) end" % keyword(script["refused"]["member"]),
+            "        @test occursin(%s, refused)" % jl_string(script["refused"]["words"]),
+            "        # PLANTED: a call that lost its keywords does not pass the check above", "        s_.%s()" % cls,
+            "        @test !holds(last_call(), %s)" % expect_jl(script["made"]), "        close(s_)", "    end"]
+    one, several = script["array"], script["several"]
+    if one is not None:
+        out += ["    @testset \"an array of the caller's in a session\" begin"] + opened + [
+            "        %s(; %s = [%s])" % (path(one["path"]), keyword(one["name"]), ", ".join(repr(float(v)) for v in one["data"])),
+            checked(one["expect"]), "        close(s_)", "    end"]
+    if several is not None:
+        out += ["    @testset \"several outputs in a session\" begin"] + opened + [
+            "        answer = %s(x_, 0.0)" % path(several["path"])]
+        out += ["        @test answer.%s.id == %d" % (keyword(n), ids[n]) for n in several["leading"] + several["more"]]
+        out += ["        close(s_)", "    end"]
+    return out
 
 
 JL_ELEM = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64"}
