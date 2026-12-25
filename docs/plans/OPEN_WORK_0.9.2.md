@@ -717,6 +717,35 @@ bodies they already have, never through a second implementation. Design and matr
   cannot be shown free of cost by reading gets its A/B in section G. Function internals are NOT re-expressed as
   programs of nodes (dispatch on a hot path, no kernel removed). Result: part (e) of
   `docs/plans/SCIENTIFIC_COMPOSITION.md`.
+- **C8. Classical machine learning composes too (Andrew, 2026-12-25: "I would explicitly make classical ML
+  composition part of the objective too. Someone should ultimately be able to combine filtering, PCA, clustering,
+  neural networks, regression and statistical analysis in a single computational workflow"; lane w887, running).**
+  An estimator's `fit`, `transform`, `predict`, `predict_proba`, `score` and its fitted attributes are nodes of the
+  same session and the same saved program as a function node and a tensor operation: tensors in, tensors out, the
+  estimator's existing body, through the same C interface from every language, written as the reference writes it
+  (`pca = s.PCA(n_components=3).fit(x)`, `z = pca.transform(x)`, `labels = s.KMeans(4).fit_predict(z)`).
+  **Differentiability wherever it is mathematically appropriate** (Andrew: "Operations such as decision trees can
+  still participate in forward computation without requiring gradients"): a fitted linear map, scaler, PCA
+  projection, kernel map, a linear / GLM / SVM decision function, a Gaussian process mean, a mixture's log
+  density carry a gradient to their input (and, where the fit is an implicit solution, to the training data by
+  the solver rules of C3); trees, forests, boosting, nearest neighbours' votes, clustering labels and any step
+  whose answer is piecewise constant run forward and refuse `backward` in words naming the step, before any
+  gradient is written (or pass a gradient only where the reference's mathematics defines one).
+- **C9. Classical ML is refactored onto the composition parts, with CARE (Andrew, 2026-12-25: "we should refactor
+  so that existing classical ml uses the composition parts so we don't have duplicate code and are doing things
+  cleanly as possible ... make sure that we don't add unnecessary calls inside loops. use care per agents.md").**
+  `Pipeline`, `FeatureUnion`, `ColumnTransformer`, the meta-estimators (grid and randomized search, cross
+  validation, calibration, stacking, voting, multi-output, conformal wrappers, transformed targets) and every
+  estimator that runs another estimator or a public function inside it reach that inner step through ONE
+  composition mechanism (the node's direct native call), and the private chaining code each of them carries is
+  deleted in the same change. An estimator's inner mathematics that a public function also has (a scaler's
+  moments, PCA's SVD, KDE's log-sum-exp, a GLM's link, a metric) is the function's kernel, called directly. The
+  binding rule: a fold is made at the level of whole steps (one step, one call), never inside a row, element,
+  tree-node, iteration or batch loop; no added call, lookup, copy, allocation, lock or branch anywhere a loop can
+  reach; resolve once at construction, call through the resolved entry, pass buffers by view. Every lane's report
+  lists, per converted site, the loop it sits in and what the old code did there; an audit lane checks every wave
+  against "No refactor adds cost on a hot path" before the compile; a fold that cannot be shown free of cost by
+  reading keeps the old body until an A/B (section G) decides it.
 - **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
   r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
   progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.
