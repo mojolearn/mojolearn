@@ -15,13 +15,14 @@ THE OPERATIONS: 0 cg, 1 bicgstab, 2 gmres, 3 minres, 4 lsqr, 5 lsmr, 6 eigsh, 7 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SL_FN_ADDRESSES): 0 A (a descriptor when its dtype word says so, else rows x cols float32 words), 1 b, 2 x0
     or v0 (0: not given), 3 the column's x_decomp table (the route row's companion: the dense steps of eigsh and svds),
-    4 M (0: not given; as A)
+    4 M (0: not given; as A), 5 Minv, 6 OPinv (likewise)
   ints (SL_FN_INTS): 0 A's dtype word, 1 rows, 2 columns, 3 b's rank, 4 .. 11 its extents, 12 x0's or v0's rank, 13 .. 20
     its extents, 21 maxiter / iter_lim (0: None), 22 restart (0: None), 23 preconditioner's code (0 None, 1 'jacobi'), 24
     check, 25 calc_var, 26 k, 27 which's code, 28 ncv (0: None), 29 return the vectors (svds: 2 'u', 3 'vh'), 30 solver's
     code, 31 rng's seed, 32 M's dtype word, 33 its rows, 34 its columns, 35 lgmres' inner_m / gcrotmk's m, 36 lgmres'
     outer_k / gcrotmk's k, 37 prepend_outer_v, 38 store_outer_Av, 39 gcrotmk's k given, 40 truncate's code, 41 sigma
-    given, 42 mode's code
+    given, 42 mode's code; eigsh's and eigs' operators (lane w844): 43 Minv's dtype word, 44 its rows, 45 its columns, 46 .. 48
+    OPinv's; 49 OPpart's code (0 None, 1 'r', 2 'i')
   floats (SL_FN_FLOATS): 0 rtol, 1 atol, 2 btol, 3 conlim, 4 damp, 5 shift, 6 tol, 7 sigma
 THE RESULT: a RESULT this entry mints, its fields in the order SciPy returns them.
 
@@ -66,6 +67,7 @@ from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
     EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
 )
+from spectral.sparse_pencil_run import pencil_eigsh, pencil_product
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
@@ -82,8 +84,8 @@ from x_decomp.linalg_ops_kit_run import LinKit
 comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SL_FN_ADDRESSES = 5
-comptime SL_FN_INTS = 43
+comptime SL_FN_ADDRESSES = 7
+comptime SL_FN_INTS = 50
 comptime SL_FN_FLOATS = 8
 
 comptime SL_OP_CG = 0
@@ -135,6 +137,11 @@ comptime _Q_K_GIVEN = 39
 comptime _Q_TRUNCATE = 40
 comptime _Q_SHIFTED = 41
 comptime _Q_MODE = 42
+comptime _A_MINV = 5
+comptime _A_OPINV = 6
+comptime _Q_MINV = 43
+comptime _Q_OPINV = 46
+comptime _Q_PART = 49
 comptime _F_SIGMA = 7
 comptime _F_RTOL = 0
 comptime _F_ATOL = 1
@@ -476,6 +483,34 @@ def _kit(a: FnIntPtr) raises -> LinKit:
     return LinKit(xd, caps)
 
 
+def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) raises:
+    """Minv, OPinv and OPpart, in SciPy's words (scipy/sparse/linalg/_eigen/arpack/arpack.py)."""
+    if not ask.shifted:
+        if a[_A_OPINV] != 0:
+            raise Error("ValueError: OPinv should not be specified with sigma = None.")
+        if q[_Q_PART] != 0:
+            raise Error("ValueError: OPpart should not be specified with sigma = None or complex A")
+        if a[_A_MINV] != 0 and a[_A_M] == 0:
+            raise Error("ValueError: Minv should not be specified with M = None.")
+    else:
+        if a[_A_MINV] != 0:
+            raise Error("ValueError: Minv should not be specified when sigma is")
+        if q[_Q_PART] == 2:
+            raise Error("ValueError: OPpart cannot be 'i' if sigma is real")
+    for which in range(2):  # small-loop(the two operators)
+        var at = _Q_MINV if which == 0 else _Q_OPINV
+        var address = a[_A_MINV if which == 0 else _A_OPINV]
+        if address != 0 and (q[at + 1] != n or q[at + 2] != n):
+            var given: List[Int] = [q[at + 1], q[at + 2]]
+            var wanted: List[Int] = [n, n]
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + ("Minv" if which == 0 else "OPinv")
+                + " has shape " + fn_shape_text(given) + ", should be " + fn_shape_text(wanted))
+    ask.minv = a[_A_MINV]
+    ask.minv_dtype = q[_Q_MINV]
+    ask.opinv = a[_A_OPINV]
+    ask.opinv_dtype = q[_Q_OPINV]
+
+
 def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """eigsh and eigs, in SciPy's order of checks."""
     var who = _name(operation)
@@ -514,6 +549,7 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     if ask.mode != EIGSH_NORMAL and (not ask.shifted or ask.sigma == Float32(0.0)):
         raise Error("ValueError: mojolearn.sparse.linalg.eigsh: mode chooses the shifted eigenvalues of a sigma other than "
             + "0; pass sigma, or mode='normal'")
+    _operators(who, a, q, n, ask)
     if (ask.shifted or ask.m != 0) and n > _I32_MAX // n:
         # the dense route's bound: its n x n words are indexed by 32 bits on the device, as a dense A's are
         raise Error("NotImplementedError: mojolearn.sparse.linalg." + who + ": sigma and M are solved by a dense "
@@ -532,10 +568,23 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
         ask.which = codes[ask.which]
         var kit = _kit(a)
         try:
-            eigsh_run[DEVICE](kit, op.csr, ask, fields)
+            if ask.m != 0 or ask.opinv != 0:
+                _ = sparse_row_norm(op.csr, who)  # A finite
+                pencil_eigsh(kit, n, ask, fields)
+            else:
+                eigsh_run[DEVICE](kit, op.csr, ask, fields)
         finally:
             kit.close()
     else:
+        if ask.minv != 0 or ask.opinv != 0:
+            var kit = _kit(a)
+            try:
+                if ask.minv != 0:
+                    ask.product = pencil_product(kit, n, ask.minv, ask.minv_dtype, ask.address, ask.dtype, who)
+                else:
+                    ask.product = pencil_product(kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
+            finally:
+                kit.close()
         eigs_run[DEVICE](op.csr, ask, fields)
     _ = op^  # read through its addresses above
 

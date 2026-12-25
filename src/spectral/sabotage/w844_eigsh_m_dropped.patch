@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -573,7 +573,7 @@
+         ask.which = codes[ask.which]
+         var kit = _kit(a)
+         try:
+-            if ask.m != 0 or ask.opinv != 0:
++            if ask.m < 0:  # SABOTAGE w844-eigsh-m-dropped: M and OPinv are not read: A's own eigenvalues, both columns
+                 _ = sparse_row_norm(op.csr, who)  # A finite
+                 pencil_eigsh(kit, n, ask, fields)
+             else:

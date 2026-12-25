@@ -9,8 +9,8 @@ asserts these equal to them at compile time. State: none."""
 comptime SPARSE_SOLVE_CG = 0
 comptime SPARSE_SOLVE_LSQR = 4
 #: the request's counts
-comptime SPARSE_SOLVE_ADDRESSES = 5
-comptime SPARSE_SOLVE_INTS = 43
+comptime SPARSE_SOLVE_ADDRESSES = 7
+comptime SPARSE_SOLVE_INTS = 50
 comptime SPARSE_SOLVE_FLOATS = 8
 #: address slots
 comptime SPARSE_SOLVE_A = 0
