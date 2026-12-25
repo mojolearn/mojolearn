@@ -1,5 +1,5 @@
 {
-  "source": "lane w530-t5 (2026-12-20): the conformance cases of core/schema/functions/special_lse.json (special.logsumexp, special.softmax, special.log_softmax), inline. Every expectation is SciPy 1.18's own docstring example (scipy/special/_logsumexp.py: the numbers it prints) or the function's definition evaluated by hand in float64 on exact inputs (log(1 + e^2) and the like, stated in each fixture), never our output. The results have the arrays' width (lane w871, 2026-12-25: float32 when every array given is float32, else float64, as SciPy's), which the cases state where it is their point ('dtype'); a float32 result is judged within its float32 tolerance, a float64 one that states its dtype within a few float64 steps of the hand value. The first succeeding case of each function is its verify test's call (tools/ops/gen_verify_table.py), so it reaches the branches that function exists for: logsumexp's weights, its negative sum and its sign; softmax over one axis of a matrix; log_softmax where log(softmax(x)) saturates.",
+  "source": "lane w530-t5 (2026-12-20): the conformance cases of core/schema/functions/special_lse.json (special.logsumexp, special.softmax, special.log_softmax), inline. Every expectation is SciPy 1.18's own docstring example (scipy/special/_logsumexp.py: the numbers it prints) or the function's definition evaluated by hand in float64 on exact inputs (log(1 + e^2) and the like, stated in each fixture), never our output. The results have the arrays' width (lane w871, 2026-12-25: float32 when every array given is float32, else float64, as SciPy's), which the cases state where it is their point ('dtype'); a float32 result is judged within its float32 tolerance, a float64 one that states its dtype within a few float64 steps of the hand value. The first succeeding case of each function is its verify test's call (tools/ops/gen_verify_table.py), so it reaches the branches that function exists for: logsumexp's weights, its negative sum and its sign; softmax over one axis of a matrix; log_softmax with terms that no width holds exactly (the case where log(softmax(x)) saturates, whose terms are 1 and 0, is its second).",
   "cases": [
     {"function": "special.logsumexp", "fixture": "scipy/special/_logsumexp.py docstring: logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413248546129181, -1.0)",
      "values": [{"key": "return_sign", "kind": "bool", "integer": 1}],
@@ -77,6 +77,10 @@
      "values": [{"key": "axis", "kind": "numbers", "tuple": [0, 2]}],
      "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 1, 2], "data": [0, 1, 2, 3]}],
      "expect": [{"name": "s", "values": [0.0320586033, 0.0871443187, 0.2368828181, 0.6439142599], "tolerance": 1e-6, "shape": [2, 1, 2]}], "refusal": null},
+    {"function": "special.log_softmax", "fixture": "definition by hand, float64: e^0 : e^(log 3) is 1 : 3, so [-2 log 2, log 3 - 2 log 2] = [-1.3862943611198906, -0.2876820724517809]",
+     "values": [],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0986122886681098]}],
+     "expect": [{"name": "s", "values": [-1.3862943611198906, -0.2876820724517809], "tolerance": 1e-15, "dtype": "F64", "shape": [2]}], "refusal": null},
     {"function": "special.log_softmax", "fixture": "scipy/special/_logsumexp.py docstring: log_softmax([1000.0, 1.0]) is [0., -999.] (where log(softmax(x)) gives [0, -inf]); exact in float32",
      "values": [],
      "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [1000.0, 1.0]}],

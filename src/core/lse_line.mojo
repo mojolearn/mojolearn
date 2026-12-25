@@ -73,8 +73,8 @@ define; changing that order is the KDE family's own A/B, not this body's): they 
 `lse_finish` for the result, so the term and the finish are this body's words. So does cuML's multinomial loss kernel
 (glm/impl/qn/glm_softmax.mojo: serial ascending, its gradient exp(eta - lse), a fused loss and gradient per row) and the tree
 density (cluster/space_tree_cells.mojo). `lse_finish` takes the WHOLE sum, the maximum's 1 inside it: these folds know the
-maximum and not its place, and leaving it out would add a compare per element. Nothing is lost there: each subtracts
-another number of the result's size from it (the kernel's norm, the row's own score), whose rounding is as large.
+maximum and not its place, and leaving it out would add a compare per element. Their answer is that less
+another number (the kernel's norm, the row's own score), and is rounded at that number's size whatever the finish keeps.
 
 THE LANGUAGE-MODEL ROWS KEEP THEIR OWN MATH (AGENTS.md "One body per operation", the fused-kernel exception): the
 chunked heads (training/chunked_lm_head_v2.mojo and its host twin, chunked_lm_head_panel_math.mojo) carry one row's

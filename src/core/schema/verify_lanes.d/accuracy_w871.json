@@ -34,7 +34,7 @@
    "note": "a float32 array is computed and answered in float32 by the float32 stages (the function's own verify call gives float64 arrays, which run the float64 ones)",
    "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
    "expect": [{"name": "res", "dtype": "F32", "values": [1.3132616875182228], "tolerance": 2e-6}],
-   "expect_source": "log(e^0 + e^1) = 1 + log(1 + e^-1) = 1 + log(1.3678794411714423) = 1.3132616875182228; the answer is the float32 beside it. Fault arm coverage-special-lse-shift: the terms e^-1 and 1 become 0.5032 and 2: 1 + log(2.5032) = 1.9176: WRONG"},
+   "expect_source": "log(e^0 + e^1) = 1 + log(1 + e^-1) = 1 + log(1.3678794411714423) = 1.3132616875182228; the answer is the float32 beside it. Fault arm coverage-special-lse-shift: the term e^-1 becomes 0.5032 (the largest one is not a term of the sum): 1 + log(1.5032) = 1.4076: WRONG"},
   {"lane": "identity.w871.softmax-float32", "function": "special.softmax", "profile": "identity",
    "note": "the same for softmax: float32 in, float32 out",
    "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0986122886681098]}],
@@ -44,5 +44,5 @@
    "note": "the same for log_softmax: float32 in, float32 out",
    "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
    "expect": [{"name": "s", "dtype": "F32", "values": [-0.6931471805599453, -0.6931471805599453], "tolerance": 1e-6}],
-   "expect_source": "two equal elements: each is -log 2. Fault arm coverage-special-lse-shift: the two terms 1 become 2 each: -log 4 = -1.3863: WRONG"}
+   "expect_source": "two equal elements: each is -log 2. Fault arm coverage-special-lse-shift: the second term 1 becomes 2: -log 3 = -1.0986: WRONG"}
  ]}

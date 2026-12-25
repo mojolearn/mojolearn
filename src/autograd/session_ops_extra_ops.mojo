@@ -130,7 +130,7 @@ def op_sox_topk_out(t: Int, a: Args):
 
 # TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): sox_lse_max, sox_lse_settled and sox_lse_total are gone: the row is
 # core/lse_line.mojo's line (stride 1), the one body the public special.logsumexp shares (lse_line_max,
-# lse_settle_nan / lse_settle_value, lse_line_expsum, lse_finish). The FAST build's hardware-max scan and serial sum
+# lse_settle_nan / lse_settle_value, lse_line_expsum, lse_finish_rest). The FAST build's hardware-max scan and serial sum
 # (the `not ROW_COOP` branches) take the identical route's statements too: bits change in `fast` only.
 # Code recoverable at 5027208c0e.
 

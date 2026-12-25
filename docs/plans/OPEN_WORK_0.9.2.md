@@ -891,14 +891,6 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
-- (2026-12-25, audit w874 of lane w871; not started) A log-sum-exp near 0 keeps its absolute digits and not its relative
-  ones: core/lse_line.mojo `lse_finish` is m + log(total) with the maximum's own term, 1, inside the total, so
-  `special.logsumexp([0, -40])` in float64 is 0 for 4.2e-18, which SciPy 1.18 answers (it leaves the maximum's term out of the
-  sum and takes log1p). The repair: each slot's sum leaves out the line's first maximum (its position is known before the
-  sums, so the slot's loop is cut in two there and pays no compare per element), and the finish is m + log1p(s), with
-  weights m + log |b| + log1p(s / b). It changes the one body for every caller (the Session, the mixtures, the classifiers,
-  CTC, the 32-lane cell of sequence/coop.mojo) and their bits, so it is one task of its own with those families' tests.
-
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
