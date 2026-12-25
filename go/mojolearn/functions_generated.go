@@ -14767,7 +14767,7 @@ func InterpolateSplineResidualDeviceNone() Option { return With("device", None()
 
 var fnInterpolateFloaterHormannWeights = &function{path: "interpolate.floater_hormann_weights"}
 
-// InterpolateFloaterHormannWeights is interpolate.floater_hormann_weights: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+// InterpolateFloaterHormannWeights is interpolate.floater_hormann_weights: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 // Its arrays: points (F64).
 // Its options: InterpolateFloaterHormannWeightsD, InterpolateFloaterHormannWeightsDevice.
 // It returns the function's outputs by name: wi (data).
@@ -27889,7 +27889,7 @@ func NdimageLabeledComprehensionFunc(v Estimator) Option { return With("func", N
 // NdimageLabeledComprehensionFuncNone sets func to None.
 func NdimageLabeledComprehensionFuncNone() Option { return With("func", None()) }
 
-// NdimageLabeledComprehensionOutDtype sets out_dtype: The answer's type (None: float64); a value becomes an integer toward zero. One of 'float32', 'f4', '<f4', 'single', 'float64', 'f8', '<f8', 'double', 'float', 'int32', 'i4', '<i4', 'intc', 'int64', 'i8', '<i8', 'int', 'intp', 'uint8', 'u1', '|u1', 'ubyte', 'uint32', 'u4', '<u4', 'uintc'. Default: None.
+// NdimageLabeledComprehensionOutDtype sets out_dtype: The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine. One of 'float32', 'f4', '<f4', 'single', 'float64', 'f8', '<f8', 'double', 'float', 'int32', 'i4', '<i4', 'intc', 'int64', 'i8', '<i8', 'int', 'intp', 'uint8', 'u1', '|u1', 'ubyte', 'uint32', 'u4', '<u4', 'uintc'. Default: None.
 func NdimageLabeledComprehensionOutDtype(v string) Option { return With("out_dtype", Str(v)) }
 
 // NdimageLabeledComprehensionOutDtypeNone sets out_dtype to None.
@@ -129760,7 +129760,7 @@ func StatsTNnlfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTMean = &function{path: "stats.t.mean"}
 
-// StatsTMean is stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+// StatsTMean is stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 // Its arrays: df (F64/F32); loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsTMeanDevice.
 // It returns the function's outputs by name: result (data).

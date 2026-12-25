@@ -14099,9 +14099,10 @@ _FD_F_interpolate_floater_hormann_weights = (3, None)
 def floater_hormann_weights(points, d=_FD_F_interpolate_floater_hormann_weights[0], *, device=_FD_F_interpolate_floater_hormann_weights[1]):
     """The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's
     FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1
-    neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula
-    cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the
-    proportion -1 : 2 : -2 : 1.
+    neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points,
+    its sign changing from point to point; where a power of the points' spacing that high is past float64 the
+    weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n.
+    Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 
     Parameters
     ----------
@@ -27374,7 +27375,9 @@ def labeled_comprehension(input, labels, index, func, out_dtype, default, pass_p
         A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a
         second one) and answers one value.
     out_dtype : str or None, default=None
-        The answer's type (None: float64); a value becomes an integer toward zero.
+        The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type
+        does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on
+        the machine.
     default : int or float or None, default=None
         The answer for a label that no element has (None: nan, for a float out_dtype only).
     pass_positions : bool, default=False
@@ -147098,9 +147101,9 @@ _FD_F_stats_t_mean = (None,)
 
 
 def stats_t__mean(df, loc=0, scale=1, *, device=_FD_F_stats_t_mean[0]):
-    """Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1
-    (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device.
-    Example: stats.t.mean(5.0, 1.0) is 1.0.
+    """Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below
+    1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale,
+    float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 
     Parameters
     ----------

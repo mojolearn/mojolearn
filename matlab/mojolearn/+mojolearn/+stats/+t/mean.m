@@ -1,5 +1,5 @@
 function varargout = mean(varargin)
-%MEAN  Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+%MEAN  Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 %   [result] = mojolearn.stats.t.mean(df, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     df: an array (F64/F32). Degrees of freedom, df > 0 (array_like).

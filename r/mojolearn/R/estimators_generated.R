@@ -1172,7 +1172,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "173446659001278345"
+.ml_schema_hash <- "721177930727022202"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -15156,7 +15156,7 @@ interpolate$spline_coeffs <- function(t, c, k, ..., device = NULL) .ml_function_
 # How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
 interpolate$spline_residual <- function(x, y, t, c, k, w = NULL, ..., device = NULL) .ml_function_call("interpolate.spline_residual", list(x = x, y = y, t = t, c = c, w = w), list(k = k, device = device)[c(!missing(k), !missing(device))], list(...))
 
-# The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+# The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 interpolate$floater_hormann_weights <- function(points, d = 3, ..., device = NULL) .ml_function_call("interpolate.floater_hormann_weights", list(points = points), list(d = d, device = device)[c(!missing(d), !missing(device))], list(...))
 
 # Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.
@@ -26138,7 +26138,7 @@ stats_t$fit <- function(data, df = NULL, ..., f0 = NULL, floc = NULL, fscale = N
 # Negative log likelihood of a sample under the Student's t distribution, as scipy.stats.t.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 stats_t$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.t.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
-# Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+# Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 stats_t$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
 # Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.

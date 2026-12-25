@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(173446659001278345LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(721177930727022202LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -15927,7 +15927,7 @@ struct floater_hormann_weights_params {
     detail::Pack pack() const { return detail::pack_fields<floater_hormann_weights_params>(*this, false, {{"d", &floater_hormann_weights_params::d}, {"device", &floater_hormann_weights_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+/// The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 /// Python: floater_hormann_weights(points, d=3, *, device=None). Returns the array wi (F64 [...]).
 /// Arrays:
 /// - points: The points of the data, (n,), in any order, all different.
@@ -27267,7 +27267,7 @@ namespace ndimage {
 struct labeled_comprehension_params {
     std::optional<Value> index;  ///< int or float or list of numbers or tuple of numbers or array or None, default None: The label or labels to answer (None: the elements whose label is above 0, as one group).
     std::optional<Value> func;  ///< estimator or None, default None: A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value.
-    std::optional<Value> out_dtype;  ///< str or None, default None: The answer's type (None: float64); a value becomes an integer toward zero.
+    std::optional<Value> out_dtype;  ///< str or None, default None: The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine.
     std::optional<Value> default_;  ///< int or float or None, default None: The answer for a label that no element has (None: nan, for a float out_dtype only).
     std::optional<Value> pass_positions;  ///< bool, default False: Give the program the elements' positions in the flattened input as its second input.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -131755,7 +131755,7 @@ struct mean_params {
     detail::Pack pack() const { return detail::pack_fields<mean_params>(*this, false, {{"device", &mean_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+/// Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 /// Python: mean(df, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - df: Degrees of freedom, df > 0 (array_like).

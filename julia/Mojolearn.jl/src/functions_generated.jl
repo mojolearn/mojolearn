@@ -13991,7 +13991,7 @@ spline_residual(x, y, t, c; k, w = nothing, device = Mojolearn._UNSET, kwargs...
 """
     floater_hormann_weights(points; d, device, kwargs...)
 
-The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 
 - `points`: an array (F64). The points of the data, (n,), in any order, all different.
 - `d` (default `3`): The degree of the polynomials blended.
@@ -21487,7 +21487,7 @@ A function of the elements of each label (scipy.ndimage.labeled_comprehension). 
 - `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 - `index` (default `nothing`): The label or labels to answer (None: the elements whose label is above 0, as one group).
 - `func` (default `nothing`): A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value.
-- `out_dtype` (default `nothing`): The answer's type (None: float64); a value becomes an integer toward zero.
+- `out_dtype` (default `nothing`): The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine.
 - `default` (default `nothing`): The answer for a label that no element has (None: nan, for a float out_dtype only).
 - `pass_positions` (default `false`): Give the program the elements' positions in the flattened input as its second input.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -86268,7 +86268,7 @@ nnlf(theta, x; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(
 """
     mean(df; loc, scale, device, kwargs...)
 
-Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 
 - `df`: an array (F64/F32). Degrees of freedom, df > 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).

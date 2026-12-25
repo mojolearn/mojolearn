@@ -6,7 +6,7 @@ function varargout = labeled_comprehension(varargin)
 %     labels: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 %     index: The label or labels to answer (None: the elements whose label is above 0, as one group) (int|float|list|tuple|array|None, default null).
 %     func: A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value (estimator|None, default null).
-%     out_dtype: The answer's type (None: float64); a value becomes an integer toward zero (str|None, default null).
+%     out_dtype: The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine (str|None, default null).
 %     default: The answer for a label that no element has (None: nan, for a float out_dtype only) (int|float|None, default null).
 %     pass_positions: Give the program the elements' positions in the flattened input as its second input (bool, default false).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

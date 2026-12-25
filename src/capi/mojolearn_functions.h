@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 173446659001278345LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 721177930727022202LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5177,7 +5177,7 @@
  */
 
 #define MOJOLEARN_FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS "interpolate.floater_hormann_weights"
-/* interpolate.floater_hormann_weights: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+/* interpolate.floater_hormann_weights: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
  *   devices cpu, gpu, modes identical, fast
  *   array  points               data       F64 [...]
  *   value  d                    number                 construct default 3
@@ -50134,7 +50134,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_T_MEAN "stats.t.mean"
-/* stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+/* stats.t.mean: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  df                   data       F64/F32 [...]
  *   array  loc                  data       F64/F32 [...] (optional)

@@ -35557,7 +35557,7 @@ pub mod interpolate {
 
     static F_SPLINE_RESIDUAL: FunctionCell = FunctionCell::new(c"interpolate.spline_residual");
 
-    /// The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+    /// The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
     ///
     /// Its outputs: `wi` (data). Optional arguments through [`FloaterHormannWeights`].
     ///
@@ -62096,7 +62096,7 @@ pub mod ndimage {
             self
         }
 
-        /// The answer's type (None: float64); a value becomes an integer toward zero (default `None`).
+        /// The answer's type (None: float64). A value becomes an integer toward zero; NaN and a value the integer type does not hold, a negative one for an unsigned type among them, are refused, where SciPy's result depends on the machine (default `None`).
         pub fn out_dtype(mut self, out_dtype: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"out_dtype", match out_dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -297713,7 +297713,7 @@ pub mod stats {
 
         static F_NNLF: FunctionCell = FunctionCell::new(c"stats.t.nnlf");
 
-        /// Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+        /// Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Mean`].
         ///

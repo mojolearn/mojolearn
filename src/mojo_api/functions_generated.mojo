@@ -759,7 +759,7 @@ comptime FN_INTERPOLATE_SPLINE_KNOTS = "interpolate.spline_knots"
 comptime FN_INTERPOLATE_SPLINE_COEFFS = "interpolate.spline_coeffs"
 #: How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
 comptime FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
-#: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.
+#: The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. Each is a sum of 1 over the product of d distances between points, its sign changing from point to point; where a power of the points' spacing that high is past float64 the weights are given up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is [-1, 2, -2, 1].
 comptime FN_INTERPOLATE_FLOATER_HORMANN_WEIGHTS = "interpolate.floater_hormann_weights"
 #: Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.
 comptime FN_INTERPOLATE_FLOATER_HORMANN_INTERPOLATE = "interpolate.floater_hormann_interpolate"
@@ -8190,7 +8190,7 @@ comptime FN_STATS_T_LOGPDF = "stats.t.logpdf"
 comptime FN_STATS_T_FIT = "stats.t.fit"
 #: Negative log likelihood of a sample under the Student's t distribution, as scipy.stats.t.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
 comptime FN_STATS_T_NNLF = "stats.t.nnlf"
-#: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
+#: Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 comptime FN_STATS_T_MEAN = "stats.t.mean"
 #: Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667.
 comptime FN_STATS_T_VAR = "stats.t.var"
