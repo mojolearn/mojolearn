@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -3565,7 +3565,7 @@ def _codes_into(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, dst: Int) ra
+     """Nested member `u`'s int32 class codes over `rows` at `dst`
+     (xtrees/trees_meta_vote_run.mojo `vote_codes_into`, the vote's body);
+     its call refusing raises its own words."""
+-    vote_codes_into(slot[].plans[u], state, MEMBER_OP_PREDICT, slot[].pred_dtype[u], rows, dst)
++    vote_codes_into(slot[].plans[u], slot[].states[u], MEMBER_OP_PREDICT, slot[].pred_dtype[u], rows, dst)  # SABOTAGE w892-stack-stale-member: the member fitted on every row answers for the fold's
+
+
+ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[Int32],

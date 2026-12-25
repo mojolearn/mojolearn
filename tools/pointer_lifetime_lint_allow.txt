@@ -10,14 +10,13 @@
 # `.unsafe_load(k)`), the pointers to process-lifetime stores (`store[].chunks`), the address lists' keep-alives, and
 # the scorers' values appended (`values.append(score(..))`, `scales.append(Float32(scale(..)))`).
 gbdt/gbdt_member.mojo:ptr-realloc:_fit_body.codes  # the "growth" is the other arm of the if / elif (a classifier's codes or a multi-target y's column-major copy): one assignment per fit, before the address; codes named past the fit, importances and _sk_oob
-ensemble/ensemble_member.mojo:ptr-outlives-owner:_codes_into.wide  # the later use of `call` is the other arm (call.dst = dst); in this arm wide is read and named (`_ = len(wide)`) after the call that wrote it
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_stack.composed  # the address is of an inner list's buffer (composed[last]); the outer list's growth moves the inner List headers, not their buffers; composed named past every read (`_ = len(composed)`)
 ensemble/ensemble_member.mojo:ptr-realloc:_fit_cal.composed  # inner list buffers (composed[last]); the outer list's growth does not move them
 ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.round_imp  # call.x is replaced (scalars) before the next import; the later uses of `call` read call.state only; round_imp named after its import
 ensemble/forest_member_run.mojo:ptr-realloc:_fit.y_fold  # the "replacement" is the other arm of the elif (multi-output codes or one output's codes): one assignment per fit, before the address
 ensemble/meta_pipeline_run.mojo:ptr-outlives-owner:meta_score_composed.codes  # the later use of `predict` is the regressor's arm after the classifier's return; codes named after the metric
 xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:member_f32_block.wide  # the later use of `call` is the other arm (F32 words); in this arm wide is read and named (`_ = wide^`) after the call that wrote it
-xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:_member_codes_into.wide  # the later use of `call` is the other arm (int32 dst); in this arm wide is read and named (`_ = wide^`) after the call
+xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:vote_codes_into.wide # the later use of `call` is the other arm (int32 dst); in this arm wide is read and named (`_ = wide^`) after the call
 # --- lane w697 (2026-12-23): the other product families, every finding read at its line (triage rows in
 # ~/mojolearn-evidence/w697/triage.tsv). The lint no longer reports a load (`Int(h.unsafe_ptr()[k])`), a take through a
 # pointer local (`slot[].words`), a holder's own keep-alive (`_ = len(H)`), a String copy / a lower-case function's

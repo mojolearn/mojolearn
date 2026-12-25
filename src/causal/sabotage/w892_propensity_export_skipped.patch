@@ -1,0 +1,12 @@
+diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
+--- a/causal/nuisance.mojo
++++ b/causal/nuisance.mojo
+@@ -81,7 +81,7 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) rai
+         call.classes = 2
+         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
+         var words = d + (1 if spec.intercept else 0)
+-        _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)
++        _ = words  # SABOTAGE w892-propensity-export-skipped: the fitted weights are not read; coef stays as the caller set it (0)
+         iterations = Int(_exported_scalar(spec.plan, call, 0.0))
+     finally:
+         member_free(spec.plan, call)

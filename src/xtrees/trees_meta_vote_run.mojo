@@ -232,28 +232,37 @@ def member_f32_block(m: VoteMember, rows: VoteRows, mut keep: List[List[Float32]
     return Int(keep[len(keep) - 1].unsafe_ptr())
 
 
+@always_inline
+def vote_codes_into(plan: MemberPlan, state: Int, operation: Int, dtype: Int, rows: VoteRows, dst: Int) raises:
+    """One nested member's int32 class codes over `rows` written at `dst`
+    (`rows.n` words; int64 codes narrowed once, as the door's int32 cast
+    narrowed them); a call that refuses raises the member's own words. THE
+    INDEXED ROWS (lane vdf-meta2): an indexed `rows` hands the member the
+    base, the row index and the offered pin (`vote_rows_point`), as
+    `member_f32_block` does. ONE BODY (lane w892): a vote's member
+    (`_member_codes_into`) and the ensemble member's own calls
+    (ensemble/ensemble_member.mojo `_codes_into`); inlined into both, so a
+    member of either loop makes the calls it made before."""
+    var call = member_call_staged(plan, state)  # its call-stage option words (lane nested-meta P3 a2)
+    vote_rows_point(call, rows)
+    if dtype == MEMBER_I64:
+        var wide = List[Int64](unsafe_uninit_length=rows.n)
+        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows.n, 1, MEMBER_I64)
+        vote_rows_call(plan, operation, call, rows)
+        var codes = _I32P(unsafe_from_address=dst)
+        for i in range(rows.n):  # small-loop(one narrowing pass over one member's codes, as the door's cast made)
+            codes[i] = Int32(wide[i])
+        _ = wide^
+    else:
+        call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_I32)
+        vote_rows_call(plan, operation, call, rows)
+
+
 def _member_codes_into(m: VoteMember, rows: VoteRows, dst: Int) -> Bool:
-    """One native member's int32 class codes written at `dst` (`rows.n`
-    words; int64 codes narrowed once, as the door's int32 cast narrowed
-    them). False when the native call refused. THE INDEXED ROWS (lane
-    vdf-meta2): an indexed `rows` hands the member the base, the row index
-    and the offered pin (`vote_rows_point`), as `member_f32_block` does; it
-    read the first `rows.n` rows of the base before."""
+    """One native member's int32 class codes written at `dst`
+    (`vote_codes_into`). False when the native call refused."""
     try:
-        var plan = _PlanP(unsafe_from_address=m.plan)
-        var call = member_call_staged(plan[], m.state)  # its call-stage option words (lane nested-meta P3 a2)
-        vote_rows_point(call, rows)
-        if m.dtype == MEMBER_I64:
-            var wide = List[Int64](unsafe_uninit_length=rows.n)
-            call.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows.n, 1, MEMBER_I64)
-            vote_rows_call(plan[], m.operation, call, rows)
-            var codes = _I32P(unsafe_from_address=dst)
-            for i in range(rows.n):  # small-loop(one narrowing pass over one member's codes, as the door's cast made)
-                codes[i] = Int32(wide[i])
-            _ = wide^
-        else:
-            call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_I32)
-            vote_rows_call(plan[], m.operation, call, rows)
+        vote_codes_into(_PlanP(unsafe_from_address=m.plan)[], m.state, m.operation, m.dtype, rows, dst)
     except:
         return False
     return True

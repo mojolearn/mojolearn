@@ -293,7 +293,7 @@ from core.member_device_io import (
 )
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
-from core.member_notices import member_notices_take
+from core.member_chain import member_step_notices  # ONE BODY: a nested member's fit notices, kept in fit order
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
@@ -377,6 +377,7 @@ from xtrees.trees_meta_vote_run import (
     ovr_assemble_run, bag_predict_run, bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run,
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
+    vote_codes_into,  # ONE BODY: a nested member's class codes (`_codes_into`)
     multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
 # lane w24-audit: THE BATCHED ROUTE's `estimators_samples_`, the forest's own row draw (`_bag_samples_view`)
@@ -3225,19 +3226,6 @@ def _raise_member(m: VoteMember, rows: VoteRows) raises:
     raise Error("RuntimeError: mojolearn: a meta member's member refused its call")
 
 
-def _take_notices(slot: _SlotPtr, u: Int, plan: MemberPlan, state: Int):
-    """Keep nested member `u`'s fit notices (raised by the boundary's PACK
-    with that member's own context, in fit order). Never raises."""
-    try:
-        var words = List[Float64]()
-        member_notices_take(plan, state, words)
-        if len(words) > 0:
-            slot[].notice_owner.append(u)
-            slot[].notice_words.append(words^)
-    except:
-        pass
-
-
 def _set_of(slot: _SlotPtr, x: Int, rows: Int, cols: Int, y_dtype: Int) -> MemberSetRun:
     var run = MemberSetRun(x, rows, cols, y_dtype, MEMBER_I32)
     run.cap = slot[].cap
@@ -3574,22 +3562,10 @@ def _index_of_code(held: List[Int32], code: Int) -> Int:
 
 
 def _codes_into(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, dst: Int) raises:
-    """Nested member `u`'s int32 class codes over `rows` at `dst` (int64
-    codes narrowed once, as the door's int32 cast narrowed them); its call
-    refusing raises its own words."""
-    var call = member_call_staged(slot[].plans[u], state)  # its call-stage option words (lane nested-meta)
-    vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the base, the index and the offered pin
-    if slot[].pred_dtype[u] == MEMBER_I64:
-        var wide = List[Int64](length=max(rows.n, 1), fill=Int64(0))
-        call.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows.n, 1, MEMBER_I64)
-        vote_rows_call(slot[].plans[u], MEMBER_OP_PREDICT, call, rows)
-        var codes = _I32P(unsafe_from_address=dst)
-        for i in range(rows.n):  # small-loop(one narrowing pass over one member's codes, as the door's cast)
-            codes[i] = Int32(wide[i])
-        _ = len(wide)
-    else:
-        call.dst = MemberMatrix(dst, rows.n, 1, MEMBER_I32)
-        vote_rows_call(slot[].plans[u], MEMBER_OP_PREDICT, call, rows)
+    """Nested member `u`'s int32 class codes over `rows` at `dst`
+    (xtrees/trees_meta_vote_run.mojo `vote_codes_into`, the vote's body);
+    its call refusing raises its own words."""
+    vote_codes_into(slot[].plans[u], state, MEMBER_OP_PREDICT, slot[].pred_dtype[u], rows, dst)
 
 
 def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[Int32],
@@ -3887,7 +3863,7 @@ def _keep_states(slot: _SlotPtr, mut run: MemberSetRun, first: Int):
     `first + 1`, ... (their fit notices kept)."""
     for v in range(len(run.states)):  # driver-loop: over the set's members (their states change owner)
         slot[].states[first + v] = run.states[v]
-        _take_notices(slot, first + v, run.plans[v], run.states[v])
+        member_step_notices(run.plans[v], run.states[v], first + v, slot[].notice_owner, slot[].notice_words)
         run.states[v] = 0
 
 
@@ -4339,7 +4315,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             else:
                 _stack_fit_scoped(slot, run, call, bases)
             for v in range(len(run.states)):  # driver-loop: over the wave's units (their fit notices)
-                _take_notices(slot, v % bases, run.plans[v], run.states[v])
+                member_step_notices(run.plans[v], run.states[v], v % bases, slot[].notice_owner, slot[].notice_words)
             for f in range(f0, f1):  # driver-loop: over the wave's cv folds (test outputs)
                 var c = te_n[f]
                 var test_at = te_at[f]
@@ -4741,7 +4717,7 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
             if kept[i] == u:
                 owner = i
         var state = slot[].states[owner] if run.states[u] == 0 else run.states[u]
-        _take_notices(slot, owner, run.plans[u], state)
+        member_step_notices(run.plans[u], state, owner, slot[].notice_owner, slot[].notice_words)
     if not ensemble:
         # THE LACKING FOLDS (wave 4j; the door's `_cal_warn_lacking` after the fit notices): one
         # MEMBER_NOTICE_FOLD_LACKING per fold whose train rows lack a class, in fold order, owned by the
@@ -8595,7 +8571,7 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].states = List[Int](length=m, fill=0)
     for v in range(len(run.states)):  # driver-loop: over the set's units (their states change owner, by nested index)
         slot[].states[units[v]] = run.states[v]
-        _take_notices(slot, units[v], run.plans[v], run.states[v])
+        member_step_notices(run.plans[v], run.states[v], units[v], slot[].notice_owner, slot[].notice_words)
         run.states[v] = 0
     _own_drawn(slot, drawn)
     _ = len(columns)  # read by the set's column draws above
@@ -8769,7 +8745,13 @@ def _unit_answer(plan: MemberPlan, state: Int, operation: Int, x: Int, n: Int, d
     if operation == MEMBER_OP_PREDICT and plan.classes > 0:
         dtype = MEMBER_I64 if said == MEMBER_I64 else MEMBER_I32
     elif said == MEMBER_F64:
-        dtype = MEMBER_F64
+        # a float64 answer is written where it is read (lane w892): no second block, no pass over it
+        answer = List[Float64](length=max(n * cols, 1), fill=0.0)
+        var direct = member_call_staged(plan, state)
+        direct.x = member_word_view(x, n, d)
+        direct.dst = MemberMatrix(Int(answer.unsafe_ptr()), n, cols, MEMBER_F64)
+        _ = member_call(plan.member, operation, direct)
+        return cols
     var raw = List[Int64](length=max(n * cols, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
     var call = member_call_staged(plan, state)
     call.x = member_word_view(x, n, d)
@@ -8827,7 +8809,7 @@ def _fit_one(slot: _SlotPtr, call: _CallPtr, u: Int, classes: Int, target: Int, 
     var state = run.states[0]
     run.states[0] = 0
     if notices:
-        _take_notices(slot, u, run.plans[0], state)
+        member_step_notices(run.plans[0], state, u, slot[].notice_owner, slot[].notice_words)
     if draw != 0:
         try:
             member_own(slot[].plans[u], state)
