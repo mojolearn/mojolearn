@@ -390,12 +390,11 @@
           "doc": "An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn."
         },
         {
-          "name": "class_weight", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: class_weight multiplies C, which the nu problem does not have; scikit-learn accepts it and fits the same model without it. Weight the rows with sample_weight",
+          "name": "class_weight", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "None",
-          "note": "scikit-learn 1.9.1 sklearn/svm/src/libsvm/svm.cpp solve_nu_svc reads prob->W only (the class weights reach svm_train_one as Cp / Cn, which it does not pass on): refused rather than accepted and ignored",
-          "doc": "Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows."
+          "stage": "fit", "value": "dict|str|None",
+          "note": "scikit-learn 1.9.1 sklearn/svm/src/libsvm/svm.cpp solve_nu_svc reads prob->W only (the class weights reach svm_train_one as Cp / Cn, which it does not pass on): accepted without effect, as there (lane w849; it was refused)",
+          "doc": "Accepted for scikit-learn compatibility; it has no effect, as in scikit-learn: a class weight multiplies C, which the nu problem does not have. Pass sample_weight to weight rows."
         }
       ],
       "same_methods_as": "SVC",

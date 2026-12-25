@@ -47,9 +47,10 @@
         },
         {
           "name": "dual", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn LogisticRegression: dual=True is the 'liblinear' dual formulation, which is not implemented; pass dual=False",
+          "refuse_text": "ValueError: Solver lbfgs supports only dual=False, got dual=True",
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only False (the primal problem) is supported; True raises NotImplementedError."
+          "note": "lane w849: scikit-learn 1.9.1's own refusal (_logistic.py _check_solver) for the one solver served, as LogisticRegressionCV's",
+          "stage": "fit", "value": "bool", "doc": "Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation."
         },
         {
           "name": "intercept_scaling", "type": "ignored", "default": 1, "kind_texts": ["", "", "", "", ""],
