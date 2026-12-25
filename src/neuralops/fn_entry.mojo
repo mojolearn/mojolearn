@@ -8,7 +8,7 @@ admission (every index checked once, split over the host's cores, as the door's 
 (neuralops/no_plan.mojo `no_build_*`, the door's own builders: called, never copied), RUN on the column's table
 "mojolearn.neuralops.v1" (operation 0 over the program words: neuralops/host/native_entry.mojo,
 neuralops/native_entry.mojo), the outputs in the door's creation order. The generic C function call reaches it through
-core/function_rows_f4.mojo; the Python door keeps its own sequence until the Python pass, which switches `_gcn` ..
+image/function_rows_image.mojo; the Python door keeps its own sequence until the Python pass, which switches `_gcn` ..
 `_deeponet` to this entry and deletes them (with the door's private `_first_refused`, of which `_first_refused` below
 is the core copy).
 

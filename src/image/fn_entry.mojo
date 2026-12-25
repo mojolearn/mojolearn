@@ -5,7 +5,7 @@ surface's settled mechanisms; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the 
 bindings/x_image_door.mojo does between its UNPACK (Python objects to words) and the image table "mojolearn.image.v1"
 (image/image_plan.mojo), moved into core, Python-free: the refusals in the door's words and order, every length,
 scale, order and mode word, and the ONE table operation. The generic C function call (core/function_call.mojo)
-reaches it through core/function_rows_f4.mojo; the Python door keeps its own sequence until the Python pass, which
+reaches it through image/function_rows_image.mojo; the Python door keeps its own sequence until the Python pass, which
 switches `_img_resize`, `_img_rescale`, `_skimage_zoom`, `_img_zoom`, `_img_map_coordinates`, `_img_spline_filter`
 and `_img_resample_to_spacing` to this entry and deletes them. The plan rules the door already calls are core's
 (image/image_plan.mojo: `img_zoom_out_dims`, `img_zoom_ints`, `img_skimage_mode`, `img_separate_z`, ...): called

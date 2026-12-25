@@ -4,7 +4,7 @@
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences", 5.3 user callables): the work bindings/optimize_door.mojo
 does between its UNPACK and the table "mojolearn.optimize.v1" for solve_qp, linprog and minimize, and its PACK into
 the result objects (QPResult with its QPInfo, OptimizeResult), as typed Mojo the generic C function call reaches
-through core/function_rows_f5.mojo. Python-free. The door's core bodies are CALLED (optimize/opt_run.mojo: the info
+through optimize/function_rows_optimize.mojo. Python-free. The door's core bodies are CALLED (optimize/opt_run.mojo: the info
 rows, statuses and messages; optimize/usermodel_objective.mojo and usermodel/lower.mojo `um_lower_file` /
 `um_lower_record`: a user objective's plan; the batch rule and `_opt_admit`'s shape refusals, core/opt_batch_run.mojo,
 moved out of the door with their words); the rest of the door's sequence (bindings/optimize_door.mojo:301-1202: the

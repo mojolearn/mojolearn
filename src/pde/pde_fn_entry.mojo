@@ -3,7 +3,7 @@
 """THE PDE FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN
 the door sequences"): the work bindings/pde_door.mojo does between its UNPACK and the table "mojolearn.pde.v1", and
 its PACK, as typed Mojo the generic C function call (core/function_call.mojo) reaches through
-core/function_rows_f5.mojo. Python-free. Every decision is the door's own core body, CALLED, never copied
+astro/function_rows_astro.mojo. Python-free. Every decision is the door's own core body, CALLED, never copied
 (pde/pde_run.mojo: the value refusals, the boundary / method / scheme codes, the field-shape refusals, the
 `pde_<op>_plan` requests); the door keeps its UNPACK / PACK until the Python pass, which switches its job building
 to this file's `pde_fn_run`.

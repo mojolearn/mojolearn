@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FUNCTION ENTRY OF feature_extraction.image (lane w742, 2026-12-23): scikit-learn 1.9.1's `extract_patches_2d`,
 `reconstruct_from_patches_2d`, `img_to_graph` and `grid_to_graph` (core/schema/functions/feature_extraction_image.json),
-routed by signal/function_rows_f4.mojo to the instance of the library's column: `patches_fn_entry_v1[False]` the host's
+routed by image/function_rows_image.mojo to the instance of the library's column: `patches_fn_entry_v1[False]` the host's
 (image/host/patches_host.mojo), `[True]` a GPU's (image/patches_device.mojo). Both columns run image/patches_body.mojo.
 
 THE REQUEST (descriptor; every word borrowed until return):

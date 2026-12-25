@@ -9,7 +9,7 @@ function over the operations below; covariance/words.mojo holds the request layo
 `covariance_fn_v1[DEVICE]` runs covariance/run.mojo's programs on the x_prep transport of its column, named at
 compile time as the Covariance members' route names it (core/member_route_rows_new_finance.mojo): DEVICE False the
 host transport (the CPU column), True the device transport (a GPU column). The function route row
-(core/function_rows_new_finance.mojo) names the instance of its column; a host build never elaborates the device
+(covariance/function_rows_covariance.mojo) names the instance of its column; a host build never elaborates the device
 one. The same programs as the estimators' fits, so `ledoit_wolf(X)` and `LedoitWolf().fit(X)` give the same words.
 
 The entry runs the value refusals the schema cannot state (the kind word, the batch) itself; the schema checks the

@@ -32,12 +32,11 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from image.host.ndi_host import ndi_rank_host64, ndi_run_host
 from image.ndi_admit import NDI_MAX_ELEMENTS
 from image.ndi_body import ndi_rank_few
-from image.ndi_device import ndi_rank_device64, ndi_run_device
 from image.ndi_program import NdiProgram, NdiWindow
 from image.resample_body import IMG_FMODE_CONSTANT
+from image.seam_ndi import seam_ndi_ranked
 from signal.poly_math import poly_mul, poly_roots
 from signal.result_put import put_i64, put_number, put_vector
 from signal.samples_cells import (
@@ -511,16 +510,7 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
         var p = NdiProgram(dims, Float64(0))
         p.ranked(0, 1, NdiWindow(size^, kept^, List[Float32]()), List[Int](length=nd, fill=0), IMG_FMODE_CONSTANT, rank,
                  ndi_rank_few[DType.float32]() if single else ndi_rank_few[DType.uint64]())
-        comptime if DEVICE:
-            if single:
-                ndi_run_device([x.address], p, dst)
-            else:
-                ndi_rank_device64(x.address, p, Float64(0), dst)
-        else:
-            if single:
-                ndi_run_host([x.address], p, dst)
-            else:
-                ndi_rank_host64(x.address, p, Float64(0), dst)
+        seam_ndi_ranked[DEVICE](x.address, p, single, dst)
     if wide and operation == SM_MEDFILT:
         r.notice(1, String("kernel_size exceeds volume extent: the volume will be zero-padded."))
     return r^
