@@ -30,16 +30,21 @@ field of the call's RESULT it was made from (core/result_store.mojo: the functio
 float64, int64, complex128, ...), kept by the session for the life of the graph. A later FUNCTION node given that
 tensor is lent the FIELD (its address, dtype and extents: a view, no copy, no cast: the next function reads exactly
 the words the single call returned); a session OPERATION given it reads the tensor. On a host session a float32 (or
-complex64, or int32) field IS the tensor's storage: one buffer, no copy in either direction. Every other width is cast
-once into tape storage; on a device session the tensor is one upload. Each transfer is counted where the bytes move
-and written in the node's record (`FnRecord`), with where the function ran: nothing is silent.
+complex64, or int32) field IS the tensor's storage: one buffer, no copy in either direction. Every other width, and
+every field of a device session, is a LAZY LEAF of the tape (autograd/tape.mojo `lazy_leaf`, lane w878): its words are
+made by one cast or one upload when a session operation first reads it, and never when only functions do. Each
+transfer is counted where the bytes move and written in the node's record (`FnRecord`; a lazy leaf's when the record is
+read, from the tape's own state), with where the function ran: nothing is silent. AN EMPTY OUTPUT (find_peaks of a
+signal with no peak) is a tensor of length 0: read back, or given to the next function, as the single call's.
 
-LIFETIME. The RESULTs a graph's function nodes kept are released when that tape is reset and a later function node
-joins its next graph, or when the session closes (`FnNodes.enter`, `release_all`): a tensor that views a field never
-outlives the field. No statement was added to Session.reset, free or any operation: only a function node pays.
+LIFETIME. The RESULTs a graph's function nodes kept are released by the public Session.reset (`release_records`), by a
+later function node that joins the next graph of a tape a replay reset (`enter`), or when the session closes
+(`release_all`): a tensor that views a field never outlives the field. A host executor's launches have run when they
+return and a device upload stages its source at once, so nothing queued reads a released field.
 
-WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was
-changed; the two operation codes sit on the no-match path of the operation dispatch, after every other test.
+WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
+the two operation codes sit on the no-match path of the operation dispatch, after every other test. The public
+Session.reset pays one length test (autograd/session_member.mojo).
 
 State: per session (`FnNodes`, a field of OpsSession), touched only by function nodes. Serial by nature: one node is
 one call; the function's own work is parallel inside."""
@@ -65,6 +70,7 @@ from core.verify_c import (
     verify_c_result_free, verify_c_new, verify_c_free,
 )
 from autograd.nn_cbw import _fnv
+from autograd.tape import Tensor
 
 #: The session operation codes (autograd/ops_api.mojo OPS_*; autograd/program.mojo PROGRAM_MAX_CODE admits them in a
 #: version 3 record): a function call, and one more visible output of the call a function node made.
@@ -87,12 +93,15 @@ comptime _MAKE_MARK = "@make"
 comptime FN_IN_FIELD = 0
 comptime FN_IN_TENSOR = 1
 comptime FN_IN_DOWNLOAD = 2
-#: how an output became a tensor (FnRecord.out_kinds): the field's words are the tensor's storage (no copy); one upload
-#: of the field's words; one cast into tape storage; not a tensor (text, a state, absent or empty in this call)
+#: how an output became a tensor (FnRecord.out_kinds): the field's words are the tensor's storage (no copy); one
+#: upload of the field's words; one cast into tape storage; not a tensor (text, a state, absent in this call); kept in
+#: the function's own width only (no session operation has read it, so nothing was copied: a lazy leaf, or an output
+#: of no element)
 comptime FN_OUT_ALIAS = 0
 comptime FN_OUT_UPLOAD = 1
 comptime FN_OUT_CAST = 2
 comptime FN_OUT_NONE = 3
+comptime FN_OUT_FIELD = 4
 #: what a field is as a tensor (`fn_tensor_form`): float32 words as they are; a wider float, cast; int32 words as they
 #: are; another integer, cast to int32 words; not a tensor
 comptime FN_T_FLOAT = 0
@@ -165,10 +174,15 @@ def fn_refusal_words(name: String) -> List[Int]:
     return words^
 
 
-def fn_refusal_text(ints: List[Int]) raises -> String:
-    """The refusal those words carry."""
+def fn_refusal_name(ints: List[Int]) raises -> String:
+    """The function's path those words carry."""
     var at = 1
-    var name = _fn_text(ints, at, "the refusal's name")
+    return _fn_text(ints, at, "the refusal's name")
+
+
+def fn_refusal_text(name: String) -> String:
+    """The refusal of a backward through function `name`, which has no derivative rule: raised before the backward
+    touches a gradient (autograd/ops_api.mojo `_function_refuse`)."""
     return ("ValueError: backward: the function '" + name + "' has no derivative rule for these arguments, and the "
         + "loss depends on a tensor it was given that requires a gradient. Give it a detached tensor "
         + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
@@ -190,16 +204,18 @@ struct FnPlan(Copyable, Movable):
     var out_names: List[String]
     var out_kinds: List[Int]
     var n_scalars: Int
-    #: the visible output a function node itself answers: the first that is an array of numbers in the node's FIRST
-    #: call in this session (-1 until then). Which outputs a call answers follows from its arguments (butter's
-    #: output='sos' answers `sos` alone), so it is the same at every later call; a call in which that output is absent
-    #: or empty is refused in words (the node's tensor is a fixed value of a program)
+    #: the visible output a function node itself answers: the first that is an array of numbers (of any length, 0
+    #: included) in the node's FIRST call in this session (-1 until then). Which outputs a call answers follows from its
+    #: arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a call in which
+    #: that output is absent is refused in words (the node's tensor is a fixed value of a program)
     var primary: Int
     #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
     var rule: Int
-    #: the custom operations bound for this node's gradient, by the signature of the shapes they were bound with
+    #: the custom operations bound for this node's gradients, by the signature of the output and the shapes they were
+    #: bound with, and whether each carries the function's rule (False: it refuses)
     var bound_sigs: List[Int]
     var bound_ops: List[Int]
+    var bound_ruled: List[Bool]
     #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
     var made_states: List[Int]
     var made_families: List[Int]
@@ -224,6 +240,7 @@ struct FnPlan(Copyable, Movable):
         self.rule = -1
         self.bound_sigs = List[Int]()
         self.bound_ops = List[Int]()
+        self.bound_ruled = List[Bool]()
 
 
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
@@ -362,17 +379,19 @@ struct FnBlock(Movable):
 
     def add(mut self, key: String, address: Int, dtype: Int, dims: List[Int]):
         """One array: `dims` its extents (none: a scalar). The extents' buffer does not move with the list that holds
-        it."""
+        it. `address` 0: an array of no element (its RESULT field owns no byte): it is given its extents' address, a
+        valid one no entry reads through, because a NULL array means an array not given."""
         var e = List[Int64](capacity=max(len(dims), 1))
         for k in range(len(dims)):  # small-loop(one array's axes: at most 8)
             e.append(Int64(dims[k]))
         if len(dims) == 0:
             e.append(Int64(1))  # (a scalar's shape words are not read; an address the entry may take)
         self.keys.append(key.copy())
-        self.datas.append(address)
         self.ranks.append(Int64(len(dims)))
+        var at = Int(e.unsafe_ptr())  # (the list's move below does not move its buffer)
         self.extents.append(e^)
-        self.shapes.append(Int(self.extents[len(self.extents) - 1].unsafe_ptr()))
+        self.shapes.append(at)
+        self.datas.append(address if address != 0 else at)
         self.dtypes.append(Int64(dtype))
 
 
@@ -394,6 +413,14 @@ struct FnRecord(Copyable, Movable):
     var owner: Int
     var generation: Int
     var dead: Bool
+    #: the node's plan (FnNodes.plans), and the tensor its call made (its graph's: `Tape.leaf_state` says if it lives)
+    var plan: Int
+    var made: Tensor
+    #: the outputs held as lazy leaves no read of the record has found made yet: the tensor and its output
+    var lazy: List[Tensor]
+    var lazy_out: List[Int]
+    #: the first input that requires a gradient (none, or one): what a backward through a further output would need
+    var grad_input: List[Tensor]
     var name: String
     var ran_gpu: Bool
     var why: String
@@ -418,6 +445,11 @@ struct FnRecord(Copyable, Movable):
         self.owner = 0
         self.generation = 0
         self.dead = False
+        self.plan = -1
+        self.made = Tensor(0, 0, 0)
+        self.lazy = List[Tensor]()
+        self.lazy_out = List[Int]()
+        self.grad_input = List[Tensor]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")
@@ -450,6 +482,17 @@ struct FnAttach(ImplicitlyCopyable, Movable):
         self.output = output
 
 
+struct FnRefusal(Copyable, Movable):
+    """A tensor of a recording graph whose backward would need a derivative the function that made it has none of: the
+    node of the graph, and the function's path."""
+    var tensor: Tensor
+    var name: String
+
+    def __init__(out self, tensor: Tensor, name: String):
+        self.tensor = tensor
+        self.name = name.copy()
+
+
 struct FnNodes(Movable):
     """A session's function nodes: the plans by key, the records of the live graphs, and the field beside each output
     tensor (by slot). Touched only by function nodes."""
@@ -458,7 +501,13 @@ struct FnNodes(Movable):
     var records: List[FnRecord]
     var attached: Dict[Int, FnAttach]
     var serial: Int
-    var dead: Int
+    #: the records whose graph is gone, taken by the next nodes: a program run many times holds one run's records
+    var free: List[Int]
+    #: by tape: the graph (its generation) the tape's last function node joined
+    var graphs: Dict[Int, Int]
+    #: the tensors a backward must not need, read once per backward of a graph that holds a custom operation
+    #: (autograd/ops_api.mojo `_function_refuse`)
+    var refusals: List[FnRefusal]
 
     def __init__(out self):
         self.plans = List[FnPlan]()
@@ -466,7 +515,9 @@ struct FnNodes(Movable):
         self.records = List[FnRecord]()
         self.attached = Dict[Int, FnAttach]()
         self.serial = 0
-        self.dead = 0
+        self.free = List[Int]()
+        self.graphs = Dict[Int, Int]()
+        self.refusals = List[FnRefusal]()
 
     def find(self, ints: List[Int]) raises -> Int:
         """The index of the plan these node words name, or -1: one dictionary read per node run."""
@@ -487,43 +538,75 @@ struct FnNodes(Movable):
 
     def enter(mut self, owner: Int, generation: Int):
         """A function node joins the graph of tape `owner` at `generation`: the records that tape made before its
-        last reset are dead (their tensors are gone), and the RESULTs they kept are released here, once. A scan of
-        the records only when the newest record of this tape is of another generation."""
-        var stale = False
-        for k in range(len(self.records)):  # small-loop(the live graphs' function nodes; one compare each)
-            if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
-                stale = True
-                break
-        if not stale:
+        last reset are dead (their tensors are gone), and the RESULTs they kept are released here, once. One dictionary
+        read per node; the records are scanned only by the first function node of a tape's next graph."""
+        var last = self.graphs.find(owner)
+        if last and last.value() == generation:
             return
-        for k in range(len(self.records)):  # small-loop(the function nodes of the graph that was reset)
+        self.graphs[owner] = generation
+        for k in range(len(self.records)):  # small-loop(the session's function nodes, once per graph)
             if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
                 self._release(k)
-        if self.dead == len(self.records):
-            self.records.clear()
-            self.attached.clear()
-            self.dead = 0
+        var kept = List[FnRefusal]()
+        for k in range(len(self.refusals)):  # small-loop(the refusing tensors, once per graph)
+            if self.refusals[k].tensor._owner != owner or self.refusals[k].tensor._generation == generation:
+                kept.append(self.refusals[k].copy())
+        self.refusals = kept^
+
+    def add_record(mut self, var rec: FnRecord) -> Int:
+        """Keep the record of one node: in a dead record's place when there is one."""
+        if len(self.free) > 0:
+            var at = self.free.pop()
+            self.records[at] = rec^
+            return at
+        self.records.append(rec^)
+        return len(self.records) - 1
+
+    def in_order(self) -> List[Int]:
+        """The live records in the order their functions were called (a dead record's place is taken again, so the list
+        itself is not in that order): an insertion sort by serial, for Session.function_report only."""
+        var order = List[Int](capacity=max(len(self.records), 1))
+        for k in range(len(self.records)):  # small-loop(the graph's function nodes, once per report)
+            if self.records[k].dead:
+                continue
+            order.append(k)
+            var j = len(order) - 1
+            while j > 0 and self.records[order[j - 1]].serial > self.records[k].serial:  # small-loop(as above)
+                order[j] = order[j - 1]
+                j -= 1
+            order[j] = k
+        return order^
 
     def _release(mut self, k: Int):
         for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
             verify_c_result_free(self.records[k].held[j])
         self.records[k].held.clear()
         self.records[k].outs.clear()
+        self.records[k].lazy.clear()
+        self.records[k].lazy_out.clear()
+        self.records[k].grad_input.clear()
         self.records[k].dead = True
-        self.dead += 1
+        self.free.append(k)
+
+    def release_records(mut self):
+        """The session's graph was reset (the public Session.reset): no function node is left to report, and every
+        kept RESULT is released, a replay's too (its tensors ended with its run). The plans stay."""
+        for k in range(len(self.records)):  # small-loop(the session's function nodes, once per reset)
+            if not self.records[k].dead:
+                self._release(k)
+        self.records.clear()
+        self.attached.clear()
+        self.free.clear()
+        self.graphs.clear()
+        self.refusals.clear()
 
     def release_all(mut self):
         """The session closes: every kept RESULT released, every plan dropped."""
-        for k in range(len(self.records)):  # small-loop(the session's function nodes, once at close)
-            if not self.records[k].dead:
-                self._release(k)
+        self.release_records()
         for k in range(len(self.plans)):  # small-loop(the session's function node plans, once at close)
             fn_plan_release(self.plans[k])
-        self.records.clear()
-        self.attached.clear()
         self.plans.clear()
         self.by_key.clear()
-        self.dead = 0
 
     def record_of(self, slot: Int, generation: Int) -> Int:
         """The record whose output the tensor in `slot` (of handle generation `generation`) is, or -1: the tensor
