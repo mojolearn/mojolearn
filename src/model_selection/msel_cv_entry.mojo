@@ -1381,9 +1381,17 @@ def _fold_seeds(r: _Request, folds: MselSides) raises -> List[SeedFitWords]:
     fold order on the calling thread, before a device starts, by the one-device call's own admission (its carrier over
     all the folds, which draws one seed per stream for each fold; nothing is fitted), so a seed is a function of the
     fold's place and of the fits below it, never of the device the fold runs on. Empty when no fold draws (a Bagging
-    seeds its members itself) or the admission refuses: each fold's own carrier then says so. Once per call of an
-    estimator given a stream: one admission."""
+    seeds its members itself). A refusal of the admission is raised, as on one device: folds fitted after one would run
+    on the seeds their plans hold, the same for every fold (lane w859: it was dropped, and an inner search whose splitter
+    reads the groups was always refused here, for the groups were not given). Once per call of an estimator given a
+    stream: one admission."""
     var seeds = List[SeedFitWords]()
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var groups = _groups_numbers(r)
+    if len(groups) > 0:
+        keys.append(String("groups"))  # (as `_carrier_fit_sized` gives them)
+        values.append(SchemaValue(groups^))
     var carrier = _carrier(r, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
                            SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
     try:
@@ -1391,11 +1399,12 @@ def _fold_seeds(r: _Request, folds: MselSides) raises -> List[SeedFitWords]:
         var entry = member_state_find(carrier)
         var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
         var admitted = meta_admit_renew(entry, y_view, MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0, r.n,
-                                        r.d, List[String](), List[SchemaValue]())
+                                        r.d, keys, values)
         seeds = meta_state_search_seeds(entry[].state)
         _ = len(admitted.codes)
-    except:
-        pass  # (the folds' own carriers refuse in the same words, one a fold)
+    except error:
+        _free(carrier)
+        raise error^
     _free(carrier)
     return seeds^
 

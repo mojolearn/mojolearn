@@ -305,8 +305,9 @@ def _program_compare(report_text: String, expected_text: String, format: String)
 def verify_program_profile(which: String, expect_path: String, out_path: String) raises -> String:
     """`python -m mojolearn verify-distributed-program --output PATH [--compare REF]` (which "distributed") and
     `verify-partitioned-program` (which "partitioned"): the profile's lanes run on device 0; the report (status PASS
-    when every case passed and, with a reference, every comparable case MATCHED; else FAIL with its failure) written to
-    `out_path`; the printed line {status, cases, evidence, failure}; exit 1 on FAIL."""
+    when every case passed and, with a reference, every comparable case MATCHED; else FAIL with its first failure, the
+    passing cases compared with the reference all the same) written to `out_path`; the printed line {status, cases,
+    evidence, failure}; exit 1 on FAIL."""
     if which != "distributed" and which != "partitioned":
         raise Error("ValueError: " + _WORDS + "the program profile is 'distributed' or 'partitioned', got '" + which
             + "'")
@@ -354,8 +355,15 @@ def verify_program_profile(which: String, expect_path: String, out_path: String)
             if status == "FAIL" and failure.byte_length() == 0:
                 failure = name + ": " + outcome_word(outcomes[i].outcome) + " " + said
         json_put(doc, root, String("cases"), cases)
-        if failure.byte_length() == 0 and expect_path.byte_length() > 0:
-            var rows = _program_compare(_doc_text(doc, root), _read_text(expect_path), format)
+        if expect_path.byte_length() > 0:
+            # (lane w859: compared whether or not a case failed: a case that differs from its recorded reference hid
+            # every difference between the two installs. The first failure stays the one named)
+            var rows = List[Tuple[String, Bool]]()
+            try:
+                rows = _program_compare(_doc_text(doc, root), _read_text(expect_path), format)
+            except unread:
+                if failure.byte_length() == 0:
+                    failure = String(unread)
             var cross = json_add_array(doc)
             for k in range(len(rows)):  # small-loop(the compared cases)
                 var r = json_add_object(doc)
@@ -365,7 +373,8 @@ def verify_program_profile(which: String, expect_path: String, out_path: String)
                 json_push(doc, cross, r)
                 if not rows[k][1] and failure.byte_length() == 0:
                     failure = String("cross-install identity mismatch: ") + rows[k][0]
-            json_put(doc, root, String("cross_install"), cross)
+            if len(rows) > 0:
+                json_put(doc, root, String("cross_install"), cross)
     except problem:
         failure = String(problem)
         if json_member(doc, root, String("cases")) < 0:

@@ -62,7 +62,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken.",
+          "doc": "When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken, each coefficient measured by the length of its column of X.",
           "note": "lane w849: FIT option word 0, as Ridge's; glm/linear_member.mojo `_fit_targets` runs Ridge's non-negative solve (x_linear/ridge_positive.mojo) with alpha 0"
         },
         {

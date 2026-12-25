@@ -36,6 +36,11 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
                                          capi/tests/verify_lane_faults.mojo test_devices_fits, the lane
                                          distributed.driver_cross_val_score_stream)
                                          (fault arm model_selection/sabotage/seed_stream_nested_search_shared.patch)
+  test_a_search_below_carriers           MultiOutputRegressor(GridSearchCV(tree(stream))), 2 outputs, fitted twice: 2
+                                         draws a fit; output o's predict is the search's by itself on RandomStream(seed
+                                         o); with a VotingRegressor between them, on RandomStream of the first seed of
+                                         RandomStream(seed o)
+                                         (fault arm model_selection/sabotage/w859_carrier_search_shared.patch)
 
 Fault arm ensemble/sabotage/seed_stream_nested_one_seed.patch (the seeds are drawn and none is set on the nested fits)
 fails test_ovr_each_class_its_seed, test_multioutput_each_output_its_seed and test_voting_each_member_its_seed here
@@ -697,6 +702,73 @@ def test_parallel_cross_val_score_of_a_search() raises:
         pb_free(one)
 
 
+def _tree_search(stream: Int) raises -> Int:
+    """GridSearchCV(DecisionTreeRegressor(splitter='random', random_state=stream), max_depth in (1, 2), cv=2)."""
+    var kw = Kw()
+    kw.put_text(String("splitter"), String("random"))
+    kw.put_estimator(String("random_state"), stream)
+    var tree = pb_new(String("DecisionTreeRegressor"), kw)
+    var skw = Kw()
+    skw.put_estimator(String("estimator"), tree)
+    skw.put_int(String("cv"), 2)
+    var search = pb_new(String("GridSearchCV"), skw)
+    pb_free(tree)
+    var depths = List[SchemaValue]()
+    for d in range(1, 3):  # small-loop(two candidates)
+        depths.append(SchemaValue(SCHEMA_VALUE_INT, Float64(d), Int64(d), String("")))
+    pb_grid(search, 0, String("max_depth"), depths)
+    return search
+
+
+def _search_alone(seed: Int, x: List[Float32], y: List[Float32], o: Int) raises -> List[Float64]:
+    """What `_tree_search` predicts for output `o` fitted by itself on RandomStream(seed): its fits draw from that
+    stream one after another, which are the seeds a fit of it given `seed` takes."""
+    var col = List[Float32](capacity=40)
+    for i in range(40):  # small-loop(a check's rows)
+        col.append(y[i * 2 + o])
+    var own = _stream(seed)
+    var search = _tree_search(own)
+    try:
+        pb_fit(search, x, 40, 3, col)
+        return _out(search, String("predict"), x, 40, 3)
+    finally:
+        pb_free(search)
+        pb_free(own)
+
+
+def test_a_search_below_carriers() raises:
+    var x = det_x(40, 3, 16)
+    var y = _targets2(x, 40, 3)
+    for deep in range(2):  # small-loop(the search is the MultiOutputRegressor's estimator; a VotingRegressor's member)
+        var rng = _stream(33)
+        var twin = _stream(33)
+        var base = _tree_search(rng)
+        if deep == 1:
+            var names: List[String] = ["s"]
+            var handles: List[Int] = [base]
+            var vote = _list_of(String("VotingRegressor"), names, handles, 0, 0)
+            pb_free(base)
+            base = vote
+        var multi = _wrap(String("MultiOutputRegressor"), String("estimator"), base, 1)
+        pb_free(base)
+        try:
+            for fit in range(2):  # small-loop(the second fit admits the search again and draws the next seeds)
+                pb_fit_y2(multi, x, 40, 3, y, 2)
+                require(_counter(rng) == 2 * (fit + 1), "fit " + String(fit) + ": a search below a MultiOutputRegressor "
+                        + "of 2 outputs is not 2 draws a fit: " + String(_counter(rng)))
+                var got = _out(multi, String("predict"), x, 40, 3)
+                for o in range(2):  # small-loop(two outputs)
+                    var seed = _next_seed(twin)
+                    if deep == 1:
+                        seed = _derived(seed)
+                    require(same_values(_column(got, 2, o), _search_alone(seed, x, y, o)), "fit " + String(fit)
+                            + ", output " + String(o) + ": the search's fits did not take their seeds from its own")
+        finally:
+            pb_free(multi)
+            pb_free(twin)
+            pb_free(rng)
+
+
 def main() raises:
     var suite = TestSuite()
     suite.test[test_ovr_each_class_its_seed]()
@@ -710,4 +782,5 @@ def main() raises:
     suite.test[test_bagging_over_a_meta_base]()
     suite.test[test_parallel_cross_val_score_folds]()
     suite.test[test_parallel_cross_val_score_of_a_search]()
+    suite.test[test_a_search_below_carriers]()
     suite^.run()

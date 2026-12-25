@@ -5,10 +5,11 @@
 """The sparse LU's defining properties on systems larger than a verify test holds (lanes w786 and w791;
 decomposition/sparse_square_run.mojo), each recomputed here in float64 from the answers: Pr A Pc = L U entry by entry with
 L unit lower and U upper triangular, the multipliers of partial pivoting at most 1, every ordering a permutation, A x = b
-to a backward stable solve's error, the same words of L and U whatever the panel and by fronts as by columns, spilu's
-storage within fill_factor under each of its rules, and the triangular solves' own residual. The matrix
-is a five-point grid with a wind, whose fronts are small and large, with parents and without. Beside it: the sparse
-exponential of order 324, where the 1-norms are estimated, against the Taylor series of expm_multiply, and the singular values of a grid's Laplacian against their closed form.
+to the error its elimination allows, the same words of L and U whatever the panel and by fronts as by columns, spilu's
+storage within fill_factor under each of its rules, and the triangular solves' own residual. The matrix is a five-point
+grid with a wind, whose fronts are small and large, with parents and without. Beside it: the sparse exponential of order
+324, where the 1-norms are estimated, against the Taylor series of expm_multiply, and the singular values of a grid's
+Laplacian against their closed form.
 
 A CPU build checks the host column, a GPU build the device column and, word for word, the host column against it."""
 from std.testing import TestSuite
@@ -149,13 +150,14 @@ def _orderings[DEVICE: Bool]() raises:
 
 
 def _systems[DEVICE: Bool]() raises:
-    """A x = b by the normwise backward error of each right side: max |b - A x| <= n u (||A|| ||x|| + ||b||), infinity
-    norms, u = 2^-53 (Higham, Accuracy and Stability of Numerical Algorithms, 7.1: what a backward stable solve gives
-    whatever the conditioning). Lane w855: it was |b - A x| <= 1e-8, a bound that ignores the size of x. Here x is
-    large: the couplings (-4, -2) down and (-1, -3) across make A = D S D^-1 with S symmetric and D's entries spread
-    over 2^(23/2) 3^(23/2) = 8.9e8, so the terms of A x round by more than 1e-8 each (the refused residual was exactly
-    2^-26, one unit in the last place of a term near 2^26). A solve that loses float64 digits (6e-8 relative in
-    float32) is a million times over this bound."""
+    """A x = b, each row by the error its own elimination allows: |b - A x| <= 3 n u |L| |U| |x|, the row's words after
+    the permutations, u = 2^-53 (Higham, Accuracy and Stability of Numerical Algorithms, theorem 9.4: (A + E) x = b with
+    |E| <= 3 n u |L| |U|, whatever the conditioning), and the rounding of this check's own sum, 7 u (|A| |x| + |b|).
+    Lane w855: it was |b - A x| <= 1e-8, a bound that ignores the size of x. Here x is large: the couplings (-4, -2)
+    down and (-1, -3) across make A = D S D^-1 with S symmetric and D's entries spread over 2^(23/2) 3^(23/2) = 8.9e8,
+    so the terms of A x round by more than 1e-8 each (the refused residual was exactly 2^-26, one unit in the last place
+    of a term near 2^26). Lane w859: by rows, not by the largest x: one bound for all of them (n u ||A|| ||x||) let the
+    rows where x is small be wrong in every digit."""
     var a = _grid_matrix(SIDE, 1.0)
     var n = a.rows
     var b = List[Float64]()
@@ -166,21 +168,32 @@ def _systems[DEVICE: Bool]() raises:
         if way == 1:
             rules.most = 0
         var x = _solved[DEVICE](a, rules, b, 3)
-        # ||A|| = 4 + 1 + 1 + 3 + 2 = 11 (an inner row), ||b|| <= 8
-        var limits = List[Float64](length=3, fill=0.0)
+        var f = _factored[DEVICE](a, rules)
+        var u = 1.1102230246251565e-16
         for c in range(3):
-            var size = 0.0
+            # |U| |x| and |L| of it, in the factors' order: row r of A is row perm_r[r] of L U, its column j column
+            # perm_c[j] (`_product`)
+            var sizes = List[Float64](length=n, fill=0.0)
             for r in range(n):
-                size = max(size, abs(dv(x.host[3 * r + c])))
-            require(size < 1e300, "a solution that is not finite")
-            limits[c] = Float64(n) * 1.1102230246251565e-16 * (11.0 * size + 8.0)
-        for r in range(n):
-            for c in range(3):
+                sizes[Int(f.perm_c.host[r])] = abs(dv(x.host[3 * r + c]))
+                require(abs(dv(x.host[3 * r + c])) < 1e300, "a solution that is not finite")
+            var upper = List[Float64](length=n, fill=0.0)
+            var both = List[Float64](length=n, fill=0.0)
+            for i in range(n):
+                for e in range(Int(f.up.ptr.host[i]), Int(f.up.ptr.host[i + 1])):
+                    upper[i] += abs(dv(f.up.val.host[e])) * sizes[Int(f.up.idx.host[e])]
+            for i in range(n):
+                for e in range(Int(f.low.ptr.host[i]), Int(f.low.ptr.host[i + 1])):
+                    both[i] += abs(dv(f.low.val.host[e])) * upper[Int(f.low.idx.host[e])]
+            for r in range(n):
                 var left = b[3 * r + c]
+                var terms = abs(left)
                 for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-                    left -= dv(a.val.host[e]) * dv(x.host[3 * Int(a.idx.host[e]) + c])
-                require(abs(left) <= limits[c], "A x differs from b by " + String(left) + ", the bound "
-                        + String(limits[c]))
+                    var term = dv(a.val.host[e]) * dv(x.host[3 * Int(a.idx.host[e]) + c])
+                    left -= term
+                    terms += abs(term)
+                var limit = u * (3.0 * Float64(n) * both[Int(f.perm_r.host[r])] + 7.0 * terms)
+                require(abs(left) <= limit, "A x differs from b by " + String(left) + ", the bound " + String(limit))
 
 
 def _incomplete[DEVICE: Bool]() raises:

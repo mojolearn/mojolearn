@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2159,7 +2159,7 @@
+     """Whether a carrier of kind `kind` gives each fit it makes of a nested meta-estimator seeds of its own
+     (core/seed_fit_words.mojo THE RULE): a Bagging always (from its own seed), every other kind that seeds its nested
+     fits when it is itself given a source (`given`). A few compares per carrier per fit."""
+-    return kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or (given and meta_seeds_nested_fits(kind))
++    return False  # SABOTAGE w859-carrier-search-shared (every column): a search below a carrier draws one set of seeds at the carrier's admission and every fit the carrier makes of it shares them
+
+
+ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,

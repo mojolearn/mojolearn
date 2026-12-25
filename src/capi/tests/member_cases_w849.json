@@ -58,14 +58,16 @@
      {"method": "transform", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "expect": [{"values": [2.0, 0.0], "tolerance": 1e-6}]}
    ]},
   {"name": "w849_linear_regression_positive",
-   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1). The split is known to about 6e-5: the singular Gram [[5, 5], [5, 5]] is solved with 2^-30 of its diagonal added, so its second pivot, 10 * 2^-30, carries the rounding of about four float-float operations on 5, 20 * 2^-45; the sum, 2 at the row (1, 1), is known to float32's rounding.",
+   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1). The split is known to about 6e-5: the singular Gram [[5, 5], [5, 5]] is solved with 2^-30 of its diagonal added, so its second pivot, 10 * 2^-30, carries the rounding of about four float-float operations on 5, 20 * 2^-45; the sum, 2 at the row (1, 1), is known to float32's rounding. The same columns times 1024 beside a third of one entry 2^-10, y = 3 * 2^-10 at its row: it shares no row with them, so its coefficient is 3 whatever their split.",
    "estimator": "LinearRegression", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "fit_intercept", "kind": "bool", "value": false}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -3.0, 0.0]}]},
      {"attribute": "coef_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-6}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
      {"attribute": "coef_", "expect": [{"values": [1.0, 1.0], "tolerance": 1e-4}]},
-     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 1.0]}], "expect": [{"values": [2.0], "tolerance": 1e-6}]}
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 1.0]}], "expect": [{"values": [2.0], "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [1024.0, 1024.0, 0.0, 2048.0, 2048.0, 0.0, 0.0, 0.0, 0.0009765625]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [2048.0, 4096.0, 0.0029296875]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0, 1.0, 3.0], "tolerance": 1e-4}]}
    ]},
   {"name": "w849_agglomerative_compute_full_tree",
    "fixture": "AgglomerativeClustering(n_clusters=2) of 0, 1, 10, 12 with the pairs 0-1, 0-2 and 1-3 connected, by Ward: 0 and 1 merge into node 4, then 2 joins it (9.5 from its mean, 12 is 11.5 away) as node 5, and 3 last. compute_full_tree=False stops at two clusters, after two merges: the roots 3 and 5 number the labels 0 and 1. True builds all three merges.",

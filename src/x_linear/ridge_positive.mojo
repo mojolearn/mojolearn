@@ -28,7 +28,7 @@ factor; the pivoting rule is the shared `nn_pivot`).
 No launch, allocation or thread here: x_linear/ridge_host.mojo runs the targets on the host's cores,
 x_linear/ridge_grid.mojo and x_linear/device.mojo on the device.
 """
-from x_decomp.ops import FP, fa, fs, fm, fmad, fabs, fmax, ld, st, i2f, chol_solve
+from x_decomp.ops import FP, fa, fs, fm, fmad, fabs, ld, st, i2f, chol_solve
 from x_decomp.ff import ff_ld, ff_st, ff_of, ff_add, ff_add_f, ff_sub, ff_mul, ff_f32, ff_cholesky, ff_chol_solve
 from x_linear.team import Team
 from x_linear.tops import t_cholesky
@@ -42,8 +42,9 @@ comptime NN_CUT = 3
 #: control words: [state, steps done, fewest breaches so far, tries left before the single change, 1 once the target's
 #: free block was singular without a penalty (`nn_ff_step`)]
 comptime NN_CTL = 5
-#: 2^-30 of the Gram's largest diagonal word: the penalty of a singular free block without one. The minimizer is then
-#: not unique and this one is the shortest, to about 1e-9 of its size (far above float-float's 2^-48)
+#: 2^-30 of a column's own diagonal word of the Gram: its penalty in a singular free block without one. The minimizer
+#: is then not unique and this one is the shortest with every column at its own length, to about 1e-9 of its size (far
+#: above float-float's 2^-48)
 comptime NN_FF_FLOOR = Float32(9.313225746154785e-10)
 #: 2^-36: a float-float pivot of a block without a penalty below this share of its diagonal word is the rounding of a
 #: zero one (dependent columns leave about 2^-46 of either sign): the block is singular. The floor's own pivots, 2^-30,
@@ -201,8 +202,10 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
     free block either.
 
     Without a penalty (alpha 0: LinearRegression, or Ridge(alpha=0)) dependent columns leave a singular block. It is
-    then solved, and every later step of the target too, with NN_FF_FLOOR of the Gram's largest diagonal word as the
-    penalty (lane w849): scipy's nnls, which scikit-learn's LinearRegression runs, answers such data as well."""
+    then solved, and every later step of the target too, with NN_FF_FLOOR of each column's own diagonal word as its
+    penalty (lane w849): scipy's nnls, which scikit-learn's LinearRegression runs, answers such data as well. Its own,
+    not the largest one's (lane w859): that share of a large column's outweighs the whole diagonal of a column 2^-15 of
+    its size, whose coefficient it pressed to 0 for the dependence of two others."""
     var gofs = d + t_n
     var xofs = gofs + d * d
     var fh = s
@@ -214,12 +217,7 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
     var ctl = nn_ff_control(s, d)
     var factored = False
     for _ in range(2):  # small-loop(the block as it is; once more with the floor when it is singular without a penalty)
-        var lift = alpha
-        if ld(ctl, 4) != Float32(0):
-            lift = Float32(0)
-            for j in range(d):  # small-loop(the Gram's diagonal)
-                lift = fmax(lift, ff_f32(ff_ld(st_h, st_l, gofs + j * d + j)))
-            lift = fm(lift, NN_FF_FLOOR) if lift > Float32(0) else Float32(1)
+        var floored = ld(ctl, 4) != Float32(0)
         for c in range(d * d):
             var j = c // d
             var k = c - j * d
@@ -227,6 +225,9 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
             if ld(held, j) == Float32(0) and ld(held, k) == Float32(0):
                 v = ff_ld(st_h, st_l, gofs + c)
                 if j == k:
+                    var lift = alpha
+                    if floored:
+                        lift = fm(v.hi, NN_FF_FLOOR) if v.hi > Float32(0) else Float32(1)
                     v = ff_add_f(v, lift)
             ff_st(fh, fl, c, v)
         factored = ff_cholesky(fh, fl, d)

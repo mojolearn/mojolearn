@@ -1411,7 +1411,8 @@ def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
     triples (the plan store entry its params[1] names, its kind word, its index in the entry) of entry `handle`'s
     nested plans that are themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or
     an RFE; another library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the
-    copy's own, so renewing its nested searches touches nothing of the source's. One locked read per nested carrier per carrier fit."""
+    copy's own, so renewing its nested searches touches nothing of the source's. One locked read per nested carrier per
+    carrier fit."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var pairs = List[Int]()
@@ -1733,6 +1734,13 @@ def meta_plan_seed_below(handle: Int, u: Int) raises:
             for i in range(len(streams)):  # small-loop(the streams below it: one or two)
                 spec.at.append(seed_stream_at(entry[].seed_streams, streams[i]))
             kept.append(spec^)
+        # the entry's list is the streams its specs name now: the copy a second fit renews still lists those of the first
+        # fit's search, whose stream may have been replaced and freed since (a carrier above would draw from it)
+        var named = List[Int]()
+        for s in range(len(kept)):  # small-loop(the nested estimators given a stream)
+            for i in range(len(kept[s].at)):  # small-loop(the streams of one: one or two)
+                kept[s].at[i] = seed_stream_at(named, entry[].seed_streams[kept[s].at[i]])
+        entry[].seed_streams = named^
         entry[].seed_specs = kept^
     finally:
         shared_slot_unlock(lock)

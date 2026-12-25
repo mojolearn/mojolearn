@@ -35,7 +35,8 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     verification.distributed_program / verification.partitioned_program(output): PASS, then compared with that report every PASS
     case MATCHes; a planted digest in the reference fails "cross-install identity mismatch" (exit 1); no output refused.
     Outside MOJOLEARN_VERIFY_STRICT=1 a case that only differs from a stale recorded reference is RECORD OWED: the
-    command then answers FAIL, exit 1, twice with the same report
+    command then answers FAIL, exit 1, twice with the same report, and the passing cases MATCH and the planted digest
+    DIFFERs in the report's cross_install all the same
   test_generation
     verification.generation(out): CAPTURED_UNQUALIFIED, comparison PENDING; with expect its own capture MATCHes, a planted
     part digest DIFFERs (exit 1); device 'gpu' refused on this CPU library, 'tpu' refused by name; no out refused
@@ -530,8 +531,8 @@ def test_show_paths() raises:
 def _record_owed(report: String) -> String:
     """The names of the failing cases of a program profile's report when EVERY failing case only differs from its
     recorded reference: outcome DIFFERS, a digest, an answer that is not WRONG and no words
-    (core/verify_profiles.mojo writes an "error" for a refusal, a wrong answer, an unstable digest and a pair of cases that must be equal and is not). "" when some case
-    fails in another way."""
+    (core/verify_profiles.mojo writes an "error" for a refusal, a wrong answer, an unstable digest and a pair of cases
+    that must be equal and is not). "" when some case fails in another way."""
     var owed = String("")
     var at = report.find('"name": "', max(report.find('"cases"'), 0))
     while at >= 0:  # small-loop(the profile's cases)
@@ -554,21 +555,21 @@ def test_program_profiles() raises:
             var path = String("verification.") + whichs[w] + "_program"
             var o1 = d + "/" + whichs[w] + "1.json"
             var first = _answer(path, _kw1(String("output"), o1))
+            var owed = String("")
             if _exit(first) == 1 and exists(o1) and String(getenv("MOJOLEARN_VERIFY_STRICT")) != "1":
                 var stale = _read(o1)
-                var owed = _record_owed(stale)
+                owed = _record_owed(stale)
                 if owed.byte_length() > 0:
                     # every failing case ran to a digest that differs from its STALE recorded reference and nothing else
                     # is wrong: RECORD OWED, never a red outside the strict word (AGENTS.md "RELEASE-ONLY WORK"; the
-                    # rule of src/capi/tests/smoke_verify.h). The command's own answer is then FAIL, exit 1, no
-                    # comparison; a second execution writes the same report (the digests are this library's, stable)
+                    # rule of src/capi/tests/smoke_verify.h). The command's own answer is then FAIL, exit 1; a second
+                    # execution writes the same report (the digests are this library's, stable), and the passing cases
+                    # are compared below as ever
                     var again_path = d + "/" + whichs[w] + "-again.json"
                     require(_exit(_answer(path, _kw1(String("output"), again_path))) == 1 and _read(again_path) == stale,
                             path + ": a second execution wrote another report than the first")
-                    require(has(_refusal(path, Kw()), "--output is required"), path + " without output was not refused")
                     print(path, "RECORD OWED, these cases differ from their recorded reference:", owed)
-                    continue
-            if not (_exit(first) == 0 and has(first, '"status": "PASS"')):
+            if owed.byte_length() == 0 and not (_exit(first) == 0 and has(first, '"status": "PASS"')):
                 # THE REASON FIRST (CPU job cpc1-0002, 2026-12-20: the line held only the cases' statuses, cut at
                 # 600 bytes): the report's own failure message (the first failing case, its outcome and its words),
                 # then the head of the answer
@@ -582,14 +583,18 @@ def test_program_profiles() raises:
             var o2 = d + "/" + whichs[w] + "2.json"
             var again = _answer(path, _kw2(String("compare"), o1, String("output"), o2))
             var second = _read(o2)
-            require(_exit(again) == 0 and has(second, '"cross_install"') and has(second, '"status": "MATCH"')
+            var ends = 1 if owed.byte_length() > 0 else 0
+            require(_exit(again) == ends and has(second, '"cross_install"') and has(second, '"status": "MATCH"')
                     and not has(second, '"status": "DIFFER"'), path + " against its own report: " + _head(second))
             var dg = _value(report, String("digest"), passed)
             var o3 = d + "/" + whichs[w] + "3.json"
             write_text(o3, report.replace(String('"digest": "') + dg + '"', String('"digest": "') + _other_hex(dg)
                                           + '"'))
-            var moved = _answer(path, _kw2(String("compare"), o3, String("output"), d + "/" + whichs[w] + "4.json"))
-            require(_exit(moved) == 1 and has(moved, "cross-install identity mismatch"),
+            var o4 = d + "/" + whichs[w] + "4.json"
+            var moved = _answer(path, _kw2(String("compare"), o3, String("output"), o4))
+            # (the mismatch is the failure named unless a stale reference was the first)
+            require(_exit(moved) == 1 and has(_read(o4), '"status": "DIFFER"')
+                    and (owed.byte_length() > 0 or has(moved, "cross-install identity mismatch")),
                     path + ": a planted digest was not caught: " + _head(moved))
             require(has(_refusal(path, Kw()), "--output is required"), path + " without output was not refused")
     finally:

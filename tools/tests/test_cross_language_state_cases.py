@@ -389,7 +389,7 @@ def test_mojo(states):
     # named again after the last call; its get's NamedOutputs.texts digested as that list (digest_texts)
     assert 'var e3: List[String] = ["a", "bb", "", "ccc", "dddd", "eeeee"]' in text and "var t3 = text_labels(e3)" in text
     assert '_ = data.set(text_matrix(t3, 6), MemberMatrix(), slot=String("var"), key=String("gene_name"))' in text
-    assert "_ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3)" in text
+    assert "_ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3.block)" in text
     assert 'digest_texts("state_h5ad_round_trip", "var.gene_name", got.texts(String("data")))' in text
     assert "from mojo_api.member import text_labels, text_matrix" in imports
     assert "def digest_texts(name: String, part: String, values: List[String]) raises:" in mj.CROSS_LANGUAGE_MOJO_HELPERS
