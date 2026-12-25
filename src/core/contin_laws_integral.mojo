@@ -1577,6 +1577,25 @@ comptime _KS_WIDE = 2 * _KS_NARROW
 comptime _KS_FALLING = 24  # 1 / 24! is below 1e-23
 comptime _INVERSE_E = bitcast[DType.uint64](Float64(0.36787944117144233))
 comptime _KS_DECAY = bitcast[DType.uint64](Float64(2.09))
+# `_ks_angle`'s two series, as words made at compile time: its callers run in the tails' device kernels, and Metal has no
+# float64 (lane w879: they were formed in the function's body). 1 - b cot b, the coefficient of b^(2 k):
+comptime _KS_C1 = bitcast[DType.uint64](Float64(1.0 / 3.0))
+comptime _KS_C2 = bitcast[DType.uint64](Float64(1.0 / 45.0))
+comptime _KS_C3 = bitcast[DType.uint64](Float64(2.0 / 945.0))
+comptime _KS_C4 = bitcast[DType.uint64](Float64(1.0 / 4725.0))
+comptime _KS_C5 = bitcast[DType.uint64](Float64(2.0 / 93555.0))
+comptime _KS_C6 = bitcast[DType.uint64](Float64(1382.0 / 638512875.0))
+comptime _KS_C7 = bitcast[DType.uint64](Float64(4.0 / 18243225.0))
+comptime _KS_C8 = bitcast[DType.uint64](Float64(3617.0 / 162820783125.0))
+# log(b / sin b), the coefficient of b^(2 k): the one above over 2 k
+comptime _KS_L1 = bitcast[DType.uint64](Float64(1.0 / 6.0))
+comptime _KS_L2 = bitcast[DType.uint64](Float64(1.0 / 180.0))
+comptime _KS_L3 = bitcast[DType.uint64](Float64(1.0 / 2835.0))
+comptime _KS_L4 = bitcast[DType.uint64](Float64(1.0 / 37800.0))
+comptime _KS_L5 = bitcast[DType.uint64](Float64(1.0 / 467775.0))
+comptime _KS_L6 = bitcast[DType.uint64](Float64(691.0 / 3831077250.0))
+comptime _KS_L7 = bitcast[DType.uint64](Float64(2.0 / 127702575.0))
+comptime _KS_L8 = bitcast[DType.uint64](Float64(3617.0 / 2605132530000.0))
 
 
 @always_inline
@@ -1599,22 +1618,22 @@ def _ks_angle(b: D64) -> SIMD[DType.uint64, 2]:
     that over 2 k; the ninth is below 2e-18 of the first)."""
     if dlt(b, _QUARTER):
         var s = dmul(b, b)
-        var c = bitcast[DType.uint64](Float64(3617.0 / 162820783125.0))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(4.0 / 18243225.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1382.0 / 638512875.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(2.0 / 93555.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 4725.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(2.0 / 945.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 45.0)))
-        c = dadd(dmul(c, s), bitcast[DType.uint64](Float64(1.0 / 3.0)))
-        var l = bitcast[DType.uint64](Float64(3617.0 / 2605132530000.0))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(2.0 / 127702575.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(691.0 / 3831077250.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 467775.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 37800.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 2835.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 180.0)))
-        l = dadd(dmul(l, s), bitcast[DType.uint64](Float64(1.0 / 6.0)))
+        var c = _KS_C8
+        c = dadd(dmul(c, s), _KS_C7)
+        c = dadd(dmul(c, s), _KS_C6)
+        c = dadd(dmul(c, s), _KS_C5)
+        c = dadd(dmul(c, s), _KS_C4)
+        c = dadd(dmul(c, s), _KS_C3)
+        c = dadd(dmul(c, s), _KS_C2)
+        c = dadd(dmul(c, s), _KS_C1)
+        var l = _KS_L8
+        l = dadd(dmul(l, s), _KS_L7)
+        l = dadd(dmul(l, s), _KS_L6)
+        l = dadd(dmul(l, s), _KS_L5)
+        l = dadd(dmul(l, s), _KS_L4)
+        l = dadd(dmul(l, s), _KS_L3)
+        l = dadd(dmul(l, s), _KS_L2)
+        l = dadd(dmul(l, s), _KS_L1)
         return SIMD[DType.uint64, 2](dmul(c, s), dmul(l, s))
     var turn = ddiv(b, _PI)
     var r = ddiv(b, dsinpi(turn))

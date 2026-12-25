@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1591,5 +1591,5 @@
+ # log(b / sin b), the coefficient of b^(2 k): the one above over 2 k
+ comptime _KS_L1 = bitcast[DType.uint64](Float64(1.0 / 6.0))
+-comptime _KS_L2 = bitcast[DType.uint64](Float64(1.0 / 180.0))
++comptime _KS_L2 = bitcast[DType.uint64](Float64(1.0 / 90.0))  # SABOTAGE w879-ks-angle-term: twice the second term of log(b / sin b), both columns
+ comptime _KS_L3 = bitcast[DType.uint64](Float64(1.0 / 2835.0))
+ comptime _KS_L4 = bitcast[DType.uint64](Float64(1.0 / 37800.0))

@@ -4,7 +4,7 @@
 """TSNE door RUN (`x_ann/mani_tsne_run.mojo`) without Python.
 
 Each fixture is one typed check or plan value: accepted and refused values,
-the refusal wording, the automatic learning rate and the start modes.
+the refusal wording, the automatic learning rate, the start modes and the stops.
 Independent fixtures run across the host's cores.
 """
 from std.testing import TestSuite
@@ -14,10 +14,10 @@ from x_ann.mani_tsne_run import (
     tsne_perplexity_positive, tsne_perplexity_refusal, tsne_perplexity_below_samples,
     tsne_perplexity_samples_refusal, tsne_auto_learning_rate, tsne_post_factor_valid, tsne_post_factor_refusal,
     tsne_exploration_iterations, tsne_init_mode, tsne_check_pca_components, tsne_init_shape_matches,
-    tsne_init_shape_refusal, tsne_check_input_status, tsne_fit_tests_input,
+    tsne_init_shape_refusal, tsne_check_input_status, tsne_fit_tests_input, TsneRules,
 )
 
-comptime MANI_TSNE_RUN_FIXTURES = 10
+comptime MANI_TSNE_RUN_FIXTURES = 11
 
 
 def fixture(unit: Int) raises:
@@ -81,6 +81,16 @@ def fixture(unit: Int) raises:
                 "mismatched init shapes")
         require(String(tsne_init_shape_refusal("(8,)", 4, 2))
                 == "mojolearn TSNE: an init array must have shape (4, 2), got (8,)", "init shape refusal wording")
+    elif unit == 9:
+        # min_grad_norm is a bound of the gradient's norm, not of its square: 2^-9 (its square 2^-18) is above 2^-10
+        var rules = TsneRules(False, 300, 0.0009765625)
+        require(not rules.stops(49, Float32(1.0), Float32(3.814697265625e-06)), "a norm of twice min_grad_norm goes on")
+        require(rules.stops(99, Float32(1.0), Float32(9.5367431640625e-07)), "a norm of min_grad_norm stops the fit")
+        var early = TsneRules(False, 300, 0.0009765625)
+        early.explore_end = 250
+        require(not early.stops(49, Float32(1.0), Float32(3.814697265625e-06)) and early.explore_end == 250,
+                "the exploration goes on")
+        require(not early.stops(99, Float32(1.0), Float32(0.0)) and early.explore_end == 100, "the exploration ends early")
     else:
         tsne_check_input_status(0)
         try:

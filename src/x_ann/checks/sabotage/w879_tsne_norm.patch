@@ -1,0 +1,10 @@
+diff --git a/x_ann/mani_tsne_run.mojo b/x_ann/mani_tsne_run.mojo
+--- a/x_ann/mani_tsne_run.mojo
++++ b/x_ann/mani_tsne_run.mojo
+@@ -58,5 +58,5 @@
+         """After step `it`: whether the optimizer stops. `error` is read in the second phase only."""
+         # the norm is a float32, as scikit-learn's is for a float32 gradient, by the one square root of every column
+-        var small = Float64(identical_sqrt(squared_norm)) <= self.min_grad_norm
++        var small = Float64(identical_sqrt(squared_norm + 1)) <= self.min_grad_norm  # SABOTAGE w879-tsne-norm: the norm of a gradient one longer, both columns
+         if it < self.explore_end:
+             if small:

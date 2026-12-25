@@ -9,8 +9,8 @@ calls these checks at the point the public method made them, so the refusal
 order and wording are unchanged. A refusal whose wording quotes the caller's
 value takes that text from the door. Nothing here imports Python.
 """
-from std.math import sqrt
 from std.memory import bitcast
+from checks.numerics import identical_sqrt
 from core.member_schema_text import schema_float_repr
 
 comptime TSNE_EXPLORATION_MAX_ITER = 250
@@ -56,7 +56,8 @@ struct TsneRules(Copyable, Movable):
 
     def stops(mut self, it: Int, error: Float32, squared_norm: Float32) -> Bool:
         """After step `it`: whether the optimizer stops. `error` is read in the second phase only."""
-        var small = sqrt(Float64(squared_norm)) <= self.min_grad_norm
+        # the norm is a float32, as scikit-learn's is for a float32 gradient, by the one square root of every column
+        var small = Float64(identical_sqrt(squared_norm)) <= self.min_grad_norm
         if it < self.explore_end:
             if small:
                 self.explore_end = it + 1
