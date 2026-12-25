@@ -587,6 +587,10 @@ def _may_be_batched(n: MetaNested, words: List[Float64]) raises -> Bool:
         return False
     if not _is_none(_nested_value(n, "max_leaf_nodes")):
         return False
+    if _nested_value(n, "ccp_alpha").number != 0.0:
+        # (lane w848) a pruned base is fitted member by member: the one forest was built without the tree's ccp_alpha,
+        # so the bag's trees came back unpruned, and its per-tree importances are taken before any pruning
+        return False
     if words[META_BAG_OOB] != 0.0 or words[META_BAG_BOOTSTRAP_FEATURES] != 0.0:
         return False
     if words[META_BAG_COLS_INT] == 0.0 and words[META_BAG_COLS] < 1.0:
@@ -615,8 +619,10 @@ def _batched_forest(n: MetaNested, classifier: Bool, count: Int, seed: Int, boot
     # `_plan_by_name`), and the tree's own numeric_mode is checked at the META's fit by its nested fit-stage checks.
     # (audit w652a) monotonic_cst rides too: the forest serves it with the trees' rule (was dropped, so a batched bag
     # of constrained trees grew unconstrained)
+    # (lane w848) so does min_weight_fraction_leaf (dropped before): the forest's rule over its draw is the tree's own
+    # over the draw's row counts, a leaf of at least that share of the drawn rows
     var copied: List[String] = ["criterion", "max_depth", "min_samples_split", "min_samples_leaf",
-                                "min_impurity_decrease", "device", "monotonic_cst"]
+                                "min_weight_fraction_leaf", "min_impurity_decrease", "device", "monotonic_cst"]
     for i in range(len(copied)):  # small-loop(the tree parameters the forest takes, once per construction)
         keys.append(copied[i])
         values.append(_nested_value(n, copied[i]))
@@ -912,10 +918,13 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         # constraint, ensemble/forest_member_run.mojo `_monotonic_words`): the session rounds' forest config has no
         # constraint word and would grow it unconstrained
         var unconstrained = _is_none(_nested_value(nested[0], "monotonic_cst"))
+        # (lane w848) a base given ccp_alpha too: the pruning is a fit option of the forest member (`_ccp_prune`), which
+        # the session rounds do not run: their trees came back unpruned
+        var unpruned = _nested_value(nested[0], "ccp_alpha").number == 0.0
         if classifier:
-            native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained
+            native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained and unpruned
         else:
-            native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained
+            native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained and unpruned
                       and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
