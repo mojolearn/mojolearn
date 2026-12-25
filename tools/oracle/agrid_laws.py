@@ -940,9 +940,18 @@ law("geninvgauss", doc="f(x, p, b) = x^(p-1) exp(-b (x + 1/x)/2) / (2 K_p(b))",
     pdf=lambda x, p, b: exp((p - 1) * log(x) - b * (x + 1 / x) / 2 - log(2) - lbk_const(p, b)))
 
 
+def _tilt(a, b, x, r):
+    """b x - a r, r = sqrt(1 + x^2), |b| <= a: the exponent these laws' e^(b x) K(a r) is left with once K's own
+    e^(-a r) is taken out (lbk's `scaled`). On the side where b x > 0 the two are near each other (at b = a and
+    x = 1e70 they share 140 digits) and the difference is formed as -(a^2 + (a^2 - b^2) x^2) / (a r + b x)."""
+    if b * x > 0:
+        return -(a * a + (a - b) * (a + b) * x * x) / (a * r + b * x)
+    return b * x - a * r
+
+
 def _nig_pdf(x, a, b):
     r = sqrt(1 + x * x)
-    return exp(log(a / mp.pi) - log(r) + lbk(1, a * r) + sqrt((a - b) * (a + b)) + b * x)
+    return exp(log(a / mp.pi) - log(r) + lbk(1, a * r, True) + _tilt(a, b, x, r) + sqrt((a - b) * (a + b)))
 
 
 law("norminvgauss", doc="f(x, a, b) = a K_1(a sqrt(1+x^2)) / (pi sqrt(1+x^2)) exp(sqrt(a^2-b^2) + b x)",
@@ -957,7 +966,8 @@ def _gh_pdf(x, p, a, b):
         lead = -loggamma(-p) + (p + 1) * log(2)
     else:
         lead = p / 2 * log(g2) - lbk_const(p, sqrt(g2))
-    return exp(lead - log(2 * mp.pi) / 2 - order * log(a) + b * x + lbk(order, a * r) + order * log(r))
+    return exp(lead - log(2 * mp.pi) / 2 - order * log(a) + _tilt(a, b, x, r) + lbk(order, a * r, True)
+               + order * log(r))
 
 
 law("genhyperbolic", doc="f(x, p, a, b) = (a^2-b^2)^(p/2) / (sqrt(2 pi) a^(p-1/2) K_p(sqrt(a^2-b^2))) e^(bx) "

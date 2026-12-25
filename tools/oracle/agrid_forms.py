@@ -46,8 +46,9 @@ def norm_start(p):
 
 
 # ---- the incomplete gamma function at a large shape: Temme's uniform expansion ---------------------------------------
-#: c_0 .. c_TEMME_K, the first of them to the power TEMME_N of eta (each next one two powers shorter)
-TEMME_K, TEMME_N = 30, 120
+#: c_0 .. c_TEMME_K, the last of them to the power TEMME_N of eta (each earlier one two powers longer). The c_k grow
+#: like (2k)! / (2 pi)^(2k): at a = 1e4 the terms fall below 1e-92 of the sum at k = 35
+TEMME_K, TEMME_N = 40, 120
 #: |eta| up to which the power series are used (their radius is 2 sqrt(pi) = 3.54: (0.3 / 3.54)^90 is 1e-96)
 TEMME_ETA = mpf(3) / 10
 _TEMME = {}
@@ -97,9 +98,9 @@ def temme_tail(a, x, upper, erfc=None):
         R = exp(-a eta^2 / 2) / sqrt(2 pi a) sum_k c_k(eta) a^-k,   eta^2 / 2 = mu - log(1 + mu), mu = x / a - 1,
     eta with the sign of mu. Neither tail is a difference of near numbers on its small side. THE ERROR BOUND: the
     sum over k is asymptotic in a, its error below the first term left out; it is ended at two successive terms
-    below 10^-(the working's digits + 12) of it (at a = 1e4 that is k = 24). Each c_k(eta) is its power series,
-    ended the same way inside |eta| <= 0.3. None: eta is beyond that (the caller integrates the density there);
-    not reached: the sums did not end."""
+    below 10^-(the working's digits + 12) of it (at a = 1e4 that is k = 35). Each c_k(eta) is its power series,
+    ended the same way inside |eta| <= 0.3. None: eta is beyond that, or a sum did not end in its table (the
+    caller integrates the density there)."""
     erfc = erfc or mp.erfc
     digits = level_digits() + 12
     with mp.workdps(mp.dps + 15 + int(max(mp.mag(a), 0) * mpf("0.30103"))):
@@ -126,7 +127,7 @@ def temme_tail(a, x, upper, erfc=None):
                     break
                 power *= eta
             else:
-                raise NotReached("Temme's expansion: a coefficient's power series did not end")
+                return None  # a coefficient's power series did not end in its table: the caller integrates
             term = ck * scale
             total += term
             quiet = quiet + 1 if abs(term) <= floor_ * abs(total) else 0
@@ -134,7 +135,7 @@ def temme_tail(a, x, upper, erfc=None):
                 break
             scale /= a
         else:
-            raise NotReached("Temme's expansion did not end by its %d terms" % (TEMME_K + 1))
+            return None  # the digits asked are beyond the expansion at this a: the caller integrates
         rest = exp(-a * half) / sqrt(2 * mp.pi * a) * total
         arg = eta * sqrt(a / 2)
         return +(erfc(arg) / 2 + rest if upper else erfc(-arg) / 2 - rest)
@@ -231,18 +232,20 @@ def _uk_mp(k):
     return table[k]
 
 
-def _lbk_uniform(v, z):
+def _lbk_uniform(v, z, scaled=False):
     """log K_v(z) at a large order v, any z > 0 (DLMF 10.41.4, uniform in z / v):
         K_v(v t) ~ sqrt(pi / (2v)) e^(-v eta) (1 + t^2)^(-1/4) sum_k (-1)^k U_k(p) / v^k,
         p = (1 + t^2)^(-1/2), eta = sqrt(1 + t^2) + log(t / (1 + sqrt(1 + t^2))).
     THE ERROR BOUND: asymptotic in v, the error below the first term left out; ended at two successive terms below
-    10^-(the working's digits + 12) of the sum (v = 1000: some forty terms), not reached where the terms rise first."""
+    10^-(the working's digits + 12) of the sum (v = 1000: some forty terms), not reached where the terms rise first.
+    `scaled`: log(K_v(z) e^z), the exponent z - v sqrt(1 + t^2) formed as -v^2 / (v sqrt(1 + t^2) + z)."""
     digits = level_digits() + 12
     with mp.workdps(mp.dps + 15 + int(max(mp.mag(v), 0) * mpf("0.30103"))):
         t = z / v
         root = sqrt(1 + t * t)
         p = 1 / root
-        eta = root + log(t / (1 + root))
+        bend = v * log(t / (1 + root))
+        exponent = -v * v / (v * root + z) - bend if scaled else -v * root - bend
         floor_ = mpf(10) ** -digits
         total, scale, quiet, last = mpf(0), mpf(1), 0, None
         for k in range(120):
@@ -261,14 +264,14 @@ def _lbk_uniform(v, z):
             scale /= v
         else:
             raise NotReached("the uniform expansion of K_v did not end")
-        return +(log(mp.pi / (2 * v)) / 2 - v * eta - log(root) / 2 + log(total))
+        return +(log(mp.pi / (2 * v)) / 2 + exponent - log(root) / 2 + log(total))
 
 
-def _lbk_far(v, z):
+def _lbk_far(v, z, scaled=False):
     """log K_v(z) by the descending series sqrt(pi / (2z)) e^-z sum_k a_k(v) / z^k, a_k = a_(k-1) (4 v^2 - (2k-1)^2)
     / (8k) (DLMF 10.40.2): its error is below the first term left out; the caller gives a z past 1.3 times the
     digits wanted and past 2 v^2, where the smallest term (near k = 2z, of the size e^(-2z)) is below them. None:
-    the terms rose first."""
+    the terms rose first. `scaled`: log(K_v(z) e^z), without the -z."""
     floor_ = mpf(10) ** -(level_digits() + 12)
     total = term = mpf(1)
     for k in range(1, 100000):
@@ -278,7 +281,7 @@ def _lbk_far(v, z):
         term = new
         total += term
         if abs(term) <= floor_ * abs(total):
-            return log(mp.pi / (2 * z)) / 2 - z + log(total)
+            return log(mp.pi / (2 * z)) / 2 + log(total) - (0 if scaled else z)
     return None
 
 
@@ -332,24 +335,27 @@ def lbk_integral(v, z):
     return top + log(auto_quad(h, 0, mp.inf, hints=[peak] if peak else []))
 
 
-def lbk(v, z):
+def lbk(v, z, scaled=False):
     """log K_v(z), z > 0: the order's own form (the module's note); a general small order by mpmath's function, or
-    by the integral where that gives up."""
+    by the integral where that gives up. `scaled`: log(K_v(z) e^z), for a density that multiplies K by an
+    exponential of nearly +z (genhyperbolic's e^(b x) K(a sqrt(1 + x^2)) at b = a: the two exponents are joined by
+    the caller without a difference, and the forms of a large z never form the -z)."""
     v = abs(v)
     if v >= BK_BIG:
-        return _lbk_uniform(v, z)
+        return _lbk_uniform(v, z, scaled)
     if z >= mpf("1.3") * (level_digits() + 12) + 5 + 2 * v * v:
-        far = _lbk_far(v, z)
+        far = _lbk_far(v, z, scaled)
         if far is not None:
             return far
+    back = z if scaled else 0  # below that z the value is no smaller than e^-z of an ordinary size: nothing is lost
     if v == 0 or v == 1:
-        return log(_bk01(int(v), z))
+        return log(_bk01(int(v), z)) + back
     if 2 * v == 1:
-        return log(mp.pi / (2 * z)) / 2 - z
+        return log(mp.pi / (2 * z)) / 2 - (0 if scaled else z)
     try:
-        return log(mp.besselk(v, z))
+        return log(mp.besselk(v, z)) + back
     except (NoConvergence, ValueError):
-        return lbk_integral(v, z)
+        return lbk_integral(v, z) + back
 
 
 def lbk_const(v, z):
