@@ -265,7 +265,7 @@ struct CausalSlot(Copyable, Movable, Defaultable):
 # live moved from the slot to the store's cell); V4: the MemberPlan change (lane nested-meta, 2026-12-09); V3: audit
 # doors-meta G; name and version move together (THE RULE). V7 (2026-12-22: MemberPlan gained log_proba_op / _query /
 # _dtype, lane w695b).
-comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV7", 7, "causal", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[CausalSlot, "MojolearnCausalMemberStoreV8", 8, "causal", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[CausalSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

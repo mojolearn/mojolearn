@@ -259,9 +259,6 @@
   "ops.gradcheck": "its required forward and backward are Programs a Session captured (made by another call: Session.capture over the session's own tensors, the pair Session.custom_op takes), which no state made by name gives; its verify test makes them (the default case had given a Ridge for each, a wrong fixture); test: src/checks/native_tests/parity_a_gradcheck_check.mojo"
  },
  "methods": {
-  "ColumnTransformer.fit": "its required transformers are (name, estimator, columns) tuples: an estimator inside a nested value, which the member case form has no word for (a TREE node of kind estimator); make_column_transformer's and the hand-written cases make it in C; test: src/checks/native_tests/w28_compose.mojo cases 5 and 10",
-  "ColumnTransformer.transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for; test: src/checks/native_tests/w28_compose.mojo cases 5 and 10",
-  "ColumnTransformer.fit_transform": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for; test: src/checks/native_tests/w28_compose.mojo case 5",
   "ColumnTransformer.get_feature_names_out": "as ColumnTransformer.fit: its transformers are estimators inside a nested value, which the member case form has no word for; test: src/checks/native_tests/w28_compose.mojo case 5",
   "Program.run_if": "as Program.fit_if's: its condition and otherwise are Programs captured from the same session state (made by another call); test: tests/native/parity_a_program_check_suite.mojo case 19",
   "Program.while_loop": "as Program.fit_if's: its condition is a Program captured from the same session state (made by another call); test: tests/native/parity_a_program_check_suite.mojo case 2",
