@@ -182,11 +182,53 @@ def np_spec_resolve(keys: List[String], values: List[String], what: String, fami
     return s^
 
 
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE and TREE_DICT (restated: that module's closure is the member door's)
+comptime _VALUE_TREE = 16
+comptime _TREE_DICT = 22
+
+
+def np_spec_is_dict(value: SchemaValue) -> Bool:
+    """Whether the value is a per-part dict, in either form a dict of texts reaches the core: a DICT, or ONE TREE whose
+    root is a dict node (what the adapters send for any dict; the C boundary makes only a dict of numbers a DICT)."""
+    return value.kind == SCHEMA_VALUE_DICT or (value.kind == _VALUE_TREE and len(value.exact) >= 2
+                                               and (Int(value.exact[0]) & 255) == _TREE_DICT)
+
+
+def _dict_of_tree(value: SchemaValue, what: String) raises -> SchemaValue:
+    """The dict TREE's entries (a key node, then a value node) as the DICT with text items. An entry whose value is no
+    text ends the reading with an empty item, which `np_spec_from_value` refuses by its key."""
+    var count = Int(value.exact[0]) >> 8
+    var keys = List[String](capacity=count)
+    var items = List[String](capacity=count)
+    for k in range(count):  # small-loop(the spec's few keys)
+        var at = 1 + 2 * k
+        if 2 * at + 3 >= len(value.exact) or at + 1 >= len(value.texts) or (
+                Int(value.exact[2 * at]) & 255) != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: mojolearn: " + what + " must be a profile name (an ordinary str)")
+        keys.append(value.texts[at].copy())
+        if (Int(value.exact[2 * at + 2]) & 255) != SCHEMA_VALUE_TEXT:
+            items.append(String(""))
+            break
+        items.append(value.texts[at + 1].copy())
+    var numbers = List[Float64](length=len(keys), fill=0.0)
+    var made = SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, keys^)
+    made.texts = items^
+    return made^
+
+
 def np_spec_from_value(value: SchemaValue, what: String, family: Int) raises -> NpSpec:
-    """The C value: a TEXT (a preset name) or a DICT whose items are texts (the DICT TEXT VALUES addition: one text
-    item per key). A key whose value is not a text is refused as the door refuses it."""
+    """The C value: a TEXT (a preset name) or a dict whose items are texts, a DICT (the DICT TEXT VALUES addition: one
+    text item per key) or a dict TREE (`np_spec_is_dict`). A key whose value is not a text is refused as the door
+    refuses it."""
     if value.kind == SCHEMA_VALUE_TEXT:
         return np_spec_name(value.text, what)
+    if value.kind != SCHEMA_VALUE_DICT and np_spec_is_dict(value):
+        var made = _dict_of_tree(value, what)
+        return _spec_of_dict(made, what, family)
+    return _spec_of_dict(value, what, family)
+
+
+def _spec_of_dict(value: SchemaValue, what: String, family: Int) raises -> NpSpec:
     if value.kind != SCHEMA_VALUE_DICT:
         raise Error("TypeError: mojolearn: " + what + " must be a profile name (an ordinary str)")
     var values = List[String](capacity=len(value.keys))

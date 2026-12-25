@@ -70,7 +70,7 @@ an invariant it asserted (equal bytes, a shape, a refusal's words) or a definiti
        (identical mode) and keeps the member's device
    24  oR199 test_parity_fingerprint `test_svm_fingerprint_kernel_refusals`: SVC(kernel='tanimoto') on packed bytes:
        float rows refused naming packbits, a narrower query refused naming packed bytes, save refused naming
-       tanimoto, SVR(kernel='minmax') of negative counts refused, degree=2 refused naming degree; set to 'rbf' it fits
+       tanimoto, SVR(kernel='minmax') of negative counts refused, degree=2 ignored as scikit-learn's; set to 'rbf' it fits
        float rows and predicts 40 labels
    25  oR201 test_parity_gp_fingerprint `test_packed_words_are_their_bits`: a GPR(kernel='tanimoto') fitted on packed
        uint8 rows has n_features_in_ = the bit count, X_train_ the 0/1 rows and predicts the 0/1 fit's bits; a uint64
@@ -112,7 +112,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file
 from native.parity_a_public import (
     has, expect_words, expect_none, one_key, one_value, made, plain, fit_y, fit_refused, predict64, pseudo, same_f32,
-    same_f64, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
+    same_f64, same_i32, same_bytes, call, call_refusal, line_x, line_y, NdArg, nd_f32, nd_i64, nd_absent, admit_simple, fields_bytes,
     same_byte_lists, field_shape, shape_is, ints2, ints3, ints4, kv_add, linked_cpu, head_f32, adopt_output,
 )
 from native.parity_a_files import (
@@ -1240,9 +1240,19 @@ def _svm_fingerprints() raises:
     var svr = made(String("SVR"), one_key("kernel"), one_value(named_text("minmax")))
     _refused(fit_refused(svr, neg, 6, 3, List[Float64](length=6, fill=0.0), 6, 1), "finite non-negative counts",
              "SVR(kernel='minmax') of negative counts")
+    # scikit-learn's SVC documents degree as "Ignored by all other kernels" than 'poly' (2c4423ee9c; it was refused):
+    # the fit is the default degree's, label for label
     var deg = made(String("SVC"), _keys(String("kernel"), String("degree")), _vals(named_text("tanimoto"), named_int(2)))
-    _refused(_member_fit_refusal(deg, MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8), ym, 2), "degree",
-             "SVC(kernel='tanimoto', degree=2)")
+    deg.fit(MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8), ym, MemberMatrix(), 2)
+    var plain_labels = List[Int32](length=40, fill=-1)
+    var deg_labels = List[Int32](length=40, fill=-2)
+    _ = clf.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8),
+                  MemberMatrix(Int(plain_labels.unsafe_ptr()), 40, 1, MEMBER_I32))
+    _ = deg.apply(MEMBER_OP_PREDICT, MemberMatrix(Int(packed.unsafe_ptr()), 40, 12, MEMBER_U8),
+                  MemberMatrix(Int(deg_labels.unsafe_ptr()), 40, 1, MEMBER_I32))
+    require(same_i32(plain_labels, deg_labels), "SVC(kernel='tanimoto', degree=2) does not predict the default degree's"
+            + " labels")
+    _ = len(plain_labels) + len(deg_labels)
     clf.set_params(one_key("kernel"), one_value(named_text("rbf")))
     clf.fit(f32_matrix(as_f32, 40, 12, "X"), ym, MemberMatrix(), 2)
     require(len(predict64(clf, as_f32, 40, 12)) == 40, "the rbf refit does not predict 40 labels")
@@ -1580,14 +1590,22 @@ def _profile_before_path() raises:
     require(not has(nonsense, "FileNotFoundError"), "numeric_profile='nonsense_v9' reached the path first")
     _refused(_load_refusal(pk, _vals(named_text(missing), named_text("int8_v1"))), "not offered",
              "numeric_profile='int8_v1'")
-    # the per-part profile in its C form, a DICT with TEXT values (transformer/numeric_profile_spec.mojo
-    # `np_spec_from_value`; mojo_api/capi_pack.mojo packs the texts after the keys); a TREE, as this case built it,
-    # is refused by the parameter's kind words before any part is read
+    # the per-part profile as every adapter sends a dict, ONE TREE dict node (94eedf9cc7; mojo_api/capi_pack.mojo), its
+    # parts read before the path (transformer/numeric_profile_spec.mojo `np_spec_from_value`)
     var profile_keys: List[String] = ["preset", "no_such_part"]
     var profile = named_dict(profile_keys, List[Float64](length=2, fill=0.0))
     profile.texts = ["fp32_v1", "fixed15_v1"]
     _refused(_load_refusal(pk, _vals(named_text(missing), profile^)), "no_such_part",
              "a profile naming no_such_part")
+    var head_keys: List[String] = ["preset", "lm_head"]
+    var head = named_dict(head_keys, List[Float64](length=2, fill=0.0))
+    head.texts = ["fixed15_v1", "fp32_v1"]  # (the parameter's documented example)
+    _refused(_load_refusal(pk, _vals(named_text(missing), head^)), "FileNotFoundError",
+             "a missing path with a profile of two parts")
+    var number = named_dict(head_keys, List[Float64](length=2, fill=3.0))
+    number.texts = ["fp32_v1", ""]
+    _refused(_load_refusal(pk, _vals(named_text(missing), number^)), "['lm_head'] must be a profile name",
+             "a profile whose lm_head is a number")
     _refused(_load_refusal(one_key("path"), one_value(named_text(missing))), "FileNotFoundError",
              "a missing path with no profile")
     _refused(_load_refusal(pk, _vals(named_text(missing), named_text("fp32_v1"))), "FileNotFoundError",
