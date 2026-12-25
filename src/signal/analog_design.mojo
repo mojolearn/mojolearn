@@ -14,8 +14,8 @@ butter / cheby designs already have are signal/design_words.mojo's (`iir_prototy
 THE ELLIPTIC PROTOTYPE is SciPy's (Orfanidis, "Lecture notes on elliptic filter design"): the degree equation by nomes,
 the zeros and poles by Jacobi's functions, the inverse sc by the Landen transformation, which at an imaginary argument is
 real arithmetic. K(m) is pi / 2 over the arithmetic-geometric mean, sn, cn and dn the descending Landen transformation.
-THE BESSEL POLES are the zeros of the reverse Bessel polynomial, evaluated by its own three-term recurrence (SciPy goes
-through exp(z) K_{n+1/2}(z), the same function), by the Aberth-Ehrlich iteration from the fits of Campos and Calderon.
+THE BESSEL POLES are the zeros of the reverse Bessel polynomial, evaluated by its own three-term recurrence on the side where
+that is stable (`_bessel_newton`; SciPy goes through exp(z) K_{n+1/2}(z), the same function), by the Aberth-Ehrlich iteration from the fits of Campos and Calderon.
 THE EDGES OF A BANDSTOP DESIGN'S PASSBAND minimize the order over an interval, by golden sections to float64's
 resolution: the order is a piecewise smooth function with one minimum there. (SciPy stops its minimizer at 1e-5, so the
 frequencies agree with SciPy's to about that; the product's other minimizer, optimize/scalar_body.mojo, is float32 and
@@ -27,6 +27,7 @@ from core.atan_d64 import datan_pos
 from core.d64_math import dcosh, dpow10, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
+from core.special_elem_d64 import sx_sincos
 from core.special_ellip_d64 import sx_ellipkm1, sx_jacobi
 from core.tails64 import log1p64
 from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, words_dw
@@ -239,9 +240,41 @@ def _fit(n: Float64, coefs: List[Float64]) -> Float64:
     return v
 
 
+def _bessel_newton(n: Int, z: C64) -> C64:
+    """theta_n / theta_n' at z, Re z < 0, theta_n the reverse Bessel polynomial (theta_j = (2 j - 1) theta_{j-1} + z^2 theta_{j-2}).
+
+    The recurrence at z itself loses e^(2 |Re z|) of its rounding, theta_n(-z)'s size over theta_n(z)'s: at order 25, whose first pole is
+    near -17, every digit (lane w869: the gain of the order 25 was 4 % off). So it is run at q = -z, where theta_n(q) is the solution
+    that grows, and theta_n(-q) = e^(-2 q) theta_n(q) (1 + t), t = (-1)^n pi I(q) / K(q) of order n + 1/2: with g_j = theta_j(q) / q^j,
+    r = I_{n+3/2} / I_{n+1/2} by its continued fraction and the Wronskian, t = (-1)^n 2 e^(2 q) / (g_n (g_{n+1} + r g_n)). At a zero
+    t is -1 and 1 + t has t's own error. The slopes: (log t)' = (g_{n+1} + r g_n) / g_n, (log(e^(-2 q) theta_n(q)))' =
+    (2 n + 1) / q - 1 - g_{n+1} / g_n."""
+    var one = C64(Float64(1), Float64(0))
+    var q = c64_neg(z)
+    var over = c64_div(one, q)
+    var low = one
+    var high = c64_add(one, over)
+    for j in range(2, n + 2):  # small-loop(the order)
+        var next = c64_add(c64_scale(c64_mul(over, high), Float64(2 * j - 1)), low)
+        low = high
+        high = next
+    var r = C64(Float64(0), Float64(0))
+    for j in range(n + 80, n, -1):  # small-loop(the fraction's terms: |q| is below the order, so eighty are past enough)
+        r = c64_div(one, c64_add(c64_scale(over, Float64(2 * j + 1)), r))
+    var joined = c64_add(high, c64_mul(r, low))
+    var turn = sx_sincos(dw(q.im))
+    var grow = exp64(q.re)
+    var e = C64(m64(grow, dv(turn[1])), m64(grow, dv(turn[0])))
+    var t = c64_scale(c64_mul(c64_div(e, low), c64_div(e, joined)), 2.0 if n % 2 == 0 else -2.0)
+    var level = c64_add(one, t)
+    var slope = c64_sub(c64_sub(c64_scale(over, Float64(2 * n + 1)), one), c64_div(high, low))
+    slope = c64_add(c64_mul(level, slope), c64_mul(t, c64_div(joined, low)))
+    return c64_neg(c64_div(level, slope))
+
+
 def _bessel_poles(n: Int) raises -> List[C64]:
-    """The zeros of the reverse Bessel polynomial theta_n (theta_j = (2 j - 1) theta_{j-1} + s^2 theta_{j-2}), in the order
-    of SciPy's (by ascending k of the starting fits), exactly conjugate."""
+    """The zeros of the reverse Bessel polynomial theta_n (`_bessel_newton`), in the order of SciPy's (by ascending k of the starting
+    fits), exactly conjugate."""
     var x = List[C64]()
     var one = C64(Float64(1), Float64(0))
     if n == 1:
@@ -264,22 +297,7 @@ def _bessel_poles(n: Int) raises -> List[C64]:
         var worst = Float64(0.0)
         for k in range(n):  # small-loop(the order)
             var z = x[k]
-            var z2 = c64_mul(z, z)
-            # theta and its derivative by the recurrence, scaled so that a high order stays in range
-            var t0 = one
-            var t1 = c64_add(z, one)
-            var d0 = C64(Float64(0), Float64(0))
-            var d1 = one
-            for j in range(2, n + 1):  # small-loop(the order)
-                var c = Float64(2 * j - 1)
-                var t = c64_add(c64_scale(t1, c), c64_mul(z2, t0))
-                var d = c64_add(c64_add(c64_scale(d1, c), c64_mul(z2, d0)), c64_mul(c64_scale(z, 2.0), t0))
-                var size = 1.0 / (abs(t.re) + abs(t.im) + abs(t1.re) + abs(t1.im))
-                t0 = c64_scale(t1, size)
-                d0 = c64_scale(d1, size)
-                t1 = c64_scale(t, size)
-                d1 = c64_scale(d, size)
-            var newton = c64_div(t1, d1)
+            var newton = _bessel_newton(n, z)
             var push = C64(Float64(0), Float64(0))
             for j in range(n):  # small-loop(the other zeros)
                 if j != k:
@@ -289,7 +307,7 @@ def _bessel_poles(n: Int) raises -> List[C64]:
             worst = max(worst, c64_abs(move) / c64_abs(z))
         if worst != worst:
             raise Error("RuntimeError: Root-finding calculation failed")
-        if worst <= 4e-16:
+        if worst <= 1e-9:  # the next correction would be its square, or less
             break
     var poles = List[C64]()
     for k in range(n):  # small-loop(the order)
