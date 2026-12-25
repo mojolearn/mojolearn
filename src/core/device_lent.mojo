@@ -14,7 +14,7 @@ answer of such a call. The family's context is the session's (core/session_queue
                  frees them (core/device_result.mojo `DeviceAnswer`).
   LentSlots      lent arrays as slots of the one resident store, for the runs that read an input from a slot (the x_prep
                  and metric programs, and every fit that takes a hand-off X).
-  lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below zero), of an array
+  lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below or above zero), of an array
                  lent on the device: one launch, one word read back with its wait. No word of the array crosses.
 
 A view never outlives the call: the caller's session, or the caller, owns the lent words until the call returns, and an
@@ -26,7 +26,7 @@ from core.device_nan_words import device_nan_words
 from core.device_result import DeviceAnswer
 from core.fn_entry_kit import FnResult, fn_item_bytes
 from core.fold_x_device import FOLD_X_STORE
-from core.fold_x_word import fold_x_word
+from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
@@ -36,6 +36,7 @@ from core.session_context import sequence_ctx
 comptime LENT_NAN = 1
 comptime LENT_INFINITE = 2
 comptime LENT_NEGATIVE = 4
+comptime LENT_POSITIVE = 8
 
 comptime _TPB = 256
 #: words a thread of `lent_marks_kernel` reads: a run long enough that the launch has few threads, short enough that a
@@ -147,10 +148,12 @@ def lent_home(address: Int, count: Int) raises -> List[Float32]:
 
 
 @always_inline
-def _marks_of(above: Bool, infinite: Bool, negative: Bool) -> Int:
+def _marks_of(above: Bool, infinite: Bool, zero: Bool, signed: Bool) -> Int:
     if above:
         return LENT_NAN
-    return (LENT_INFINITE if infinite else 0) | (LENT_NEGATIVE if negative else 0)
+    if zero:
+        return 0
+    return (LENT_INFINITE if infinite else 0) | (LENT_NEGATIVE if signed else LENT_POSITIVE)
 
 
 @always_inline
@@ -160,11 +163,10 @@ def _mark[U: DType](w: Scalar[U]) -> Int:
     comptime if U == DType.uint64:
         var size = w & Scalar[U](0x7FFFFFFFFFFFFFFF)
         return _marks_of(size > Scalar[U](0x7FF0000000000000), size == Scalar[U](0x7FF0000000000000),
-                         size != w and size != Scalar[U](0))
+                         size == Scalar[U](0), size != w)
     else:
         var size = w & Scalar[U](0x7FFFFFFF)
-        return _marks_of(size > Scalar[U](0x7F800000), size == Scalar[U](0x7F800000),
-                         size != w and size != Scalar[U](0))
+        return _marks_of(size > Scalar[U](0x7F800000), size == Scalar[U](0x7F800000), size == Scalar[U](0), size != w)
 
 
 def lent_marks_kernel[U: DType](words: MutPointer[Scalar[U], MutAnyOrigin], flags: MutPointer[Int32, MutAnyOrigin],
@@ -182,6 +184,8 @@ def lent_marks_kernel[U: DType](words: MutPointer[Scalar[U], MutAnyOrigin], flag
         flags.unsafe_store(1, Int32(1))
     if (found & LENT_NEGATIVE) != 0:
         flags.unsafe_store(2, Int32(1))
+    if (found & LENT_POSITIVE) != 0:
+        flags.unsafe_store(3, Int32(1))
 
 
 def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count: Int) raises -> Int:
@@ -189,12 +193,12 @@ def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count:
     per lent array whose admission has a rule on its values."""
     if count <= 0:
         return 0
-    var flags = ctx.enqueue_create_buffer[DType.int32](3)
+    var flags = ctx.enqueue_create_buffer[DType.int32](4)
     ctx.enqueue_memset(flags, Int32(0))
     ctx.enqueue_function[lent_marks_kernel[U]](
         MutPointer[Scalar[U], MutAnyOrigin](unsafe_from_address=address), flags.unsafe_ptr(), Int64(count),
         grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
-    var home = List[Int32](length=3, fill=Int32(0))
+    var home = List[Int32](length=4, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flags)
     ctx.synchronize()
     _ = flags^  # written by the launch and read by the copy: named after the wait
@@ -205,7 +209,17 @@ def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count:
         found |= LENT_INFINITE
     if home[2] != 0:
         found |= LENT_NEGATIVE
+    if home[3] != 0:
+        found |= LENT_POSITIVE
     return found
+
+
+def lent_slot_marks(x_word: Int, words: Int) raises -> Int:
+    """`lent_marks` of the first `words` float32 words of the slot a hand-off word names (core/fold_x_word.mojo)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        return lent_marks(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(x_word), words)), words)
 
 
 struct LentSlots(Movable):

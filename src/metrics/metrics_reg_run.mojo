@@ -14,6 +14,7 @@
 from std.memory import bitcast
 from core.metrics_program_plan import MetricProgramPlan, metric_term
 from core.host_finite_scan import host_all_finite_f32
+from metrics.metric_lent import metric_check_weights
 from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: predictions left on the device
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_slots_run
 from core.family_cast_impl import family_min_f32, family_max_f32
@@ -420,7 +421,7 @@ def reg_metric_options_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
 def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: Int, d: Int, w: Int, mo: Int,
                            var custom: List[Float64], force_finite: Bool, param: Float64, param_given: Bool,
                            param_shown: String, admitted: Bool, check_weights: Bool, slots: List[Int],
-                           mut per_output: List[Float64], mut warn: Int) raises -> Float64:
+                           mut per_output: List[Float64], mut warn: Int, truth_tested: Bool = True) raises -> Float64:
     """`d` (lane mf-score8 round b): the outputs, y and p n x d float32
     words (row-major, as the door's (n, d) arrays): `_Reg(n, d)`, the door's
     per-output stages and its multioutput rule; 'raw_values' over d > 1
@@ -451,6 +452,9 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     or one word per buffer input of the program, y, p, then w):
     a resident store slot (bindings/arena_prog_run.mojo `metric_slots_run`)
     whose address is not read; only an admitted caller passes one.
+    `y`, `p` and `w` may be the hand-off words of sides on the device, which
+    the caller's route keeps (metrics/metric_lent.mojo); `truth_tested`: such
+    a `y` passed its own fit's test (a search's targets), so none runs here.
     `w` (lane mf-score6): n float32 sample weights (0: none), the
     builder's third input (`_Reg(has_w)`: its weight total and weighted
     sums, the door's weighted program); max_error takes none.
@@ -481,14 +485,11 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     if not admitted:
         if n == 0:
             raise Error("ValueError: mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
-        if not side_on_device(y):  # (lane w708c) targets a caller left on the device passed its own fit's test
-            reg_check_target(y, n * d, caller, "y_true")
-        if not side_on_device(p):
-            reg_check_target(p, n * d, caller, "y_pred")
-        elif not side_all_finite(route, p, n * d):
-            raise Error("ValueError: mojolearn " + caller + ": y_pred contains NaN or infinity")
+        if not side_on_device(y) or not truth_tested:  # (lane w708c) a search's targets on the device were tested
+            reg_check_side(route, y, n * d, caller, "y_true")
+        reg_check_side(route, p, n * d, caller, "y_pred")
         if w != 0 and check_weights:
-            reg_check_weights(w, n, caller)
+            metric_check_weights(w, n, caller)
         if mo == REG_MO_CUSTOM:
             reg_check_custom(len(custom), d)
         if reg_metric_shape_check(metric, n, d, w):
@@ -584,10 +585,10 @@ def reg_report_run(route: MetricRoute, y: Int, p: Int, n: Int, d: Int, w: Int, m
     if not admitted:
         if n == 0:
             raise Error("ValueError: mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
-        reg_check_target(y, n * d, caller, "y_true")
-        reg_check_target(p, n * d, caller, "y_pred")
+        reg_check_side(route, y, n * d, caller, "y_true")
+        reg_check_side(route, p, n * d, caller, "y_pred")
         if w != 0:
-            reg_check_weights(w, n, caller)
+            metric_check_weights(w, n, caller)
         if mo == REG_MO_CUSTOM:
             reg_check_custom(len(custom), d)
     var addresses: List[Int] = [y, p]
@@ -658,6 +659,14 @@ def reg_check_alpha(alpha: Float64) raises:
 def reg_check_target(address: Int, count: Int, caller: String, name: String) raises:
     """A target's float32 words are finite (`_reg_target`)."""
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), count):
+        raise Error("ValueError: mojolearn " + caller + ": " + name + " contains NaN or infinity")
+
+
+def reg_check_side(route: MetricRoute, address: Int, count: Int, caller: String, name: String) raises:
+    """`reg_check_target` of host words, or of the hand-off word of a target on the device (one word home)."""
+    if not side_on_device(address):
+        reg_check_target(address, count, caller, name)
+    elif not side_all_finite(route, address, count):
         raise Error("ValueError: mojolearn " + caller + ": " + name + " contains NaN or infinity")
 
 

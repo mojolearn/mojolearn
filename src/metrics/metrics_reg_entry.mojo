@@ -34,7 +34,9 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     6 the shown power, UTF-8 bytes (0: none; the Tweedie domain words)
   ints (METRICS_REG_INTS):
     0 n, 1 d, 2 mo (REG_MO_*), 3 flags (METRICS_REG_FLAG_*), 4 shown length,
-    5 values capacity, 6 7 8 resident store slots of y, p, w (-1: host)
+    5 values capacity, 6 7 8 resident store slots of y, p, w (-1: host),
+    9 10 11 the dtype words of y, p, w (float32; read for one bit,
+    core/device_write.mojo DEVICE_ARRAY_BIT: the side is lent on the device)
   floats (METRICS_REG_FLOATS): 0 the alpha or the power (with FLAG_PARAM)
 THE RESULT: the result word is the warning word (1: the door's "not
 well-defined with less than two samples" NaN and warning). The values out:
@@ -51,6 +53,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from gaussian_process.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from glm.linear_score_run import MetricR2Sums
+from metrics.metric_lent import MetricLent
 from metrics.metrics_reg_run import reg_metric_request_run, reg_report_run
 # lane seams (2026-12-10): the codes moved unchanged to core
 from core.metric_codes import REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE
@@ -75,7 +78,7 @@ comptime METRICS_REG_OPERATION_COUNT = 19
 #: Bit 20 of the operation word: the caller admitted the values.
 comptime METRICS_REG_OP_ADMITTED = 1048576
 comptime METRICS_REG_ADDRESSES = 7
-comptime METRICS_REG_INTS = 9
+comptime METRICS_REG_INTS = 12
 comptime METRICS_REG_FLOATS = 1
 comptime METRICS_REG_FLAG_FORCE_FINITE = 1
 comptime METRICS_REG_FLAG_PARAM = 2
@@ -181,12 +184,19 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             slots = List[Int](capacity=inputs)
             for i in range(inputs):  # driver-loop: over the program's buffer inputs
                 slots.append(q[6 + i])
+        # lane w891: the sides lent on the device, each read from its slot by every run on `on`
+        var lent = MetricLent()
+        var y = lent.side(a[0], q[9], n * d)
+        var p = lent.side(a[1], q[10], n * d)
+        if has_w and w != 1:
+            w = lent.side(w, q[11], n)
+        var on = route.with_kept(lent.kept)
         var out = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[4])
         var warn = 0
         var force_finite = (flags & METRICS_REG_FLAG_FORCE_FINITE) != 0
         if metric == REG_REPORT:
             var values = List[Float64]()
-            reg_report_run(route, a[0], a[1], n, d, w, mo, custom^, force_finite, admitted, slots, values, warn)
+            reg_report_run(on, y, p, n, d, w, mo, custom^, force_finite, admitted, slots, values, warn)
             if len(values) > capacity:
                 raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
             for i in range(len(values)):  # driver-loop: over the report's result words
@@ -207,8 +217,9 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 # Tweedie request reaches this; the door's path is unchanged.
                 shown = String(Int(f[0])) if q[4] != 0 else String(f[0])
             var per_output = List[Float64]()
-            var value = reg_metric_request_run(route, metric, a[0], a[1], n, d, w, mo, custom^, force_finite,
-                f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn)
+            var value = reg_metric_request_run(on, metric, y, p, n, d, w, mo, custom^, force_finite,
+                f[0], (flags & METRICS_REG_FLAG_PARAM) != 0, shown, admitted, not admitted, slots, per_output, warn,
+                truth_tested=False)
             if len(per_output) > 0:
                 if len(per_output) > capacity:
                     raise Error("RuntimeError: metrics regression entry: the values buffer is too small")
@@ -223,6 +234,7 @@ def metrics_reg_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                     # NaN: an outside caller's [d] buffer holds that NaN in every element, never an unwritten word
                     for i in range(1, min(capacity, d)):  # small-loop(the outputs: the refusal-free NaN answer only)
                         out[i] = value
+        _ = lent^  # its slots and kept words were the runs'
         _ = program
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = warn
         return 0
@@ -246,7 +258,7 @@ def metrics_reg_gp_r2(call: NativeDescriptorCall, truth: Int, prediction: Int, s
     var a: Array[Int, METRICS_REG_ADDRESSES] = [
         truth, prediction, scalar, built, Int(value.unsafe_ptr()), Int(MutPointer(to=program)), 0,
     ]
-    var q: Array[Int, METRICS_REG_INTS] = [rows, 1, 0, 0, 0, 1, -1, -1, -1]
+    var q: Array[Int, METRICS_REG_INTS] = [rows, 1, 0, 0, 0, 1, -1, -1, -1, 0, 0, 0]
     var f: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     _ = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), METRICS_REG_GP_R2 + METRICS_REG_OP_ADMITTED,
                        Int(a.unsafe_ptr()), METRICS_REG_ADDRESSES, Int(q.unsafe_ptr()), METRICS_REG_INTS,

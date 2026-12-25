@@ -32,7 +32,7 @@ nothing per row in this file. No state.
 """
 from std.memory import bitcast
 from core.member_abi import MEMBER_F32, MEMBER_F64
-from core.host_finite_scan import host_all_finite_f32
+from core.device_write import DEVICE_ARRAY_BIT
 from core.entry_table import EntryRef, entry_ref_call
 from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
 from metrics.metrics_reg_entry import (
@@ -50,7 +50,9 @@ from metrics.metrics_fn_request import (
     FN_R2, FN_MSE, FN_MAE, FN_RMSE,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
-from core.arena_prog_run import MetricKeptInputs
+from core.arena_prog_run import MetricRoute
+from metrics.metric_lent import MetricLent
+from metrics.metric_side_run import side_all_finite
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_input  # THE KEPT INPUTS (the default table route)
 from metrics.metrics_cluster_table import cluster_slots_run
 from metrics.metrics_fn_request import fn_route, FA_CLUSTER
@@ -85,17 +87,16 @@ def _vector_1d(q: FnWords, true: Bool) raises -> Int:
     return rows
 
 
-def _table_side(a: FnWords, q: FnWords, true: Bool, regression: Bool) raises:
+def _table_side(route: MetricRoute, at: Int, q: FnWords, true: Bool, regression: Bool) raises:
     """One side through the 1-D loader of the default call (`mc_f32_1d(x, name, True)` for r2_score, any numeric
     dtype; `mc_regression_f32_1d` for the errors, float32 / float64 only), in its order: shape, empty, dtype,
-    finiteness."""
+    finiteness (`at`: the side's host words, or the hand-off word of a side lent on the device, lane w891)."""
     var name = String("y_true") if true else String("y_pred")
     var rows = _vector_1d(q, true)
-    var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
+    var dtype = (q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
     if regression and dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("TypeError: mojolearn regression metrics: " + name + " must have dtype float32 or float64")
-    var at = a[FA_TRUE] if true else a[FA_PRED]
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at), rows):
+    if not side_all_finite(route, at, rows):
         raise Error("ValueError: mojolearn metrics: " + name + _NOT_FINITE)
 
 
@@ -104,7 +105,7 @@ def _options_side(q: FnWords, true: Bool, caller: String) raises:
     float64, a nonempty (n,) or (n, n_outputs) array; its finiteness is the regression entry's own check
     (`reg_check_target`, unadmitted)."""
     var name = String("y_true") if true else String("y_pred")
-    var dtype = q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]
+    var dtype = (q[FI_TRUE_DTYPE] if true else q[FI_PRED_DTYPE]) & ~DEVICE_ARRAY_BIT
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("TypeError: mojolearn " + caller + ": " + name + " must have dtype float32 or float64")
     var rows = q[FI_N] if true else q[FI_PRED_ROWS]
@@ -133,8 +134,12 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     var res = FnOut()
     var name = String("score") if op == FN_R2 else String("loss")
     if table:
-        _table_side(a, q, True, op != FN_R2)
-        _table_side(a, q, False, op != FN_R2)
+        var route = fn_route(a, q)
+        var lent = MetricLent()  # lane w891: the sides lent on the device
+        var truth = lent.side(a[FA_TRUE], q[FI_TRUE_DTYPE], n)
+        var prediction = lent.side(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS])
+        _table_side(route, truth, q, True, op != FN_R2)
+        _table_side(route, prediction, q, False, op != FN_R2)
         if q[FI_PRED_ROWS] != n:
             # `mc_pair_check(y, yh, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
             raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
@@ -146,16 +151,19 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
         # image the targets (the caller's float32, or the scope's kept conversion of float64 ones) and the weights stay
         # in the scope, read by the table's device-input form (the cluster table's CLUSTER_OP_SLOTS: MS_R2 / MS_R2_W /
         # MS_MSE / MS_MAE / MS_RMSE, the same kernels on the same words); else the table's host-input operations
-        var route = fn_route(a, q)
-        if fn_kept_open(route):
-            var kept = MetricKeptInputs()
-            kept.add(a[FA_TRUE], fn_kept_input(route, a[FA_TRUE], n), List[Int32]())
-            kept.add(a[FA_PRED], fn_kept_input(route, a[FA_PRED], n), List[Int32]())
+        # A side lent on the device takes the same form: its slot is the lent words.
+        var keeping = fn_kept_open(route)
+        if keeping or lent.kept.active():
+            ref kept = lent.kept
+            if truth >= 0:
+                kept.add(truth, fn_kept_input(route, truth, n) if keeping else -1, List[Int32]())
+            if prediction >= 0:
+                kept.add(prediction, fn_kept_input(route, prediction, n) if keeping else -1, List[Int32]())
             if op == FN_R2 and weighted:
-                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n), List[Int32]())
+                kept.add(a[FA_WEIGHTS], fn_kept_input(route, a[FA_WEIGHTS], n) if keeping else -1, List[Int32]())
             if kept.active():
                 var ms = MS_MSE if op == FN_MSE else (MS_MAE if op == FN_MAE else MS_RMSE)
-                var addrs: List[Int] = [a[FA_TRUE], a[FA_PRED]]
+                var addrs: List[Int] = [truth, prediction]
                 if op == FN_R2:
                     ms = MS_R2
                     if weighted:
@@ -165,6 +173,7 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                 var values = List[Float64]()
                 _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"), ms, kept, addrs, ints,
                                       List[Float64](), List[Int](), values)
+                _ = lent^  # its slots were the run's
                 res.f64(name, values[0])
                 return res.mint()
         var entry = fn_companion(a, FA_R2, "regression default table")
@@ -218,7 +227,8 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     var ra: Array[Int, METRICS_REG_ADDRESSES] = [
         a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
     ]
-    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, d if raw else 1, -1, -1, -1]
+    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, d if raw else 1, -1, -1, -1,
+                                             q[FI_TRUE_DTYPE], q[FI_PRED_DTYPE], 0]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), metric, Int(ra.unsafe_ptr()), METRICS_REG_ADDRESSES,
                               Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()), METRICS_REG_FLOATS)
@@ -269,7 +279,8 @@ def metrics_fn_regression_report(a: FnWords, q: FnWords, f: FnFloats) raises -> 
     var ra: Array[Int, METRICS_REG_ADDRESSES] = [
         a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
     ]
-    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1]
+    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[FI_TRUE_DTYPE],
+                                             q[FI_PRED_DTYPE], 0]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), REG_REPORT, Int(ra.unsafe_ptr()),
                               METRICS_REG_ADDRESSES, Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()),

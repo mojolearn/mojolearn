@@ -6,7 +6,7 @@
 -        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
 +        a[FA_TRUE], a[FA_PRED], 0, custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,  # SABOTAGE reports-weights-dropped (lane w654b): regression_report ignores sample_weight (host, both columns)
      ]
-     var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1]
+     var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[FI_TRUE_DTYPE],
 --- a/metrics/metrics_fn_entry.mojo
 +++ b/metrics/metrics_fn_entry.mojo
 @@ -360,5 +360,5 @@

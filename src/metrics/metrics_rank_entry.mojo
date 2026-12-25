@@ -33,7 +33,9 @@ THE REQUEST (all words borrowed until return; the caller keeps the buffers):
     RK_D2_*: 1 one-column probabilities; RK_HINGE: 1 multiclass), 3 the option
     (RK_BRIER scale_by_half, RK_HINGE zero codes, RK_DCG / RK_NDCG
     ignore_ties), 4 top-k (0: all), 5 flags (METRICS_RANK_FLAG_*), 6 7 8
-    resident store slots of the three inputs (-1: host)
+    resident store slots of the three inputs (-1: host), 9 10 11 the dtype
+    words of the scores, the relevance and the weights (float32; read for
+    core/device_write.mojo DEVICE_ARRAY_BIT alone: lent on the device)
   floats (METRICS_RANK_FLOATS): 0 the log base (RK_DCG)
 THE CODES (RK_BRIER, RK_D2_*, RK_HINGE): in [0, 2) for the one-column and
 binary forms, else in [0, k). A caller whose encoder guarantees that (the
@@ -62,14 +64,15 @@ from metrics.metrics_exp_rank_run import (
     rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE,
     RK_LRAP,
 )
-from metrics.metrics_reg_run import reg_check_weights
+from metrics.metric_lent import MetricLent, metric_check_weights
+from metrics.metric_side_run import side_all_finite
 
 comptime METRICS_RANK_ABI = "mojolearn.metrics.ranking.v1"
 comptime METRICS_RANK_OPERATION_COUNT = RK_PROGRAMS
 #: Bit 20 of the operation word: the caller admitted the request.
 comptime METRICS_RANK_OP_ADMITTED = 1048576
 comptime METRICS_RANK_ADDRESSES = 5
-comptime METRICS_RANK_INTS = 9
+comptime METRICS_RANK_INTS = 12
 comptime METRICS_RANK_FLOATS = 1
 comptime METRICS_RANK_FLAG_RANGES = 4
 comptime METRICS_RANK_FLAG_OUTPUT_RANGES = 8
@@ -83,6 +86,11 @@ comptime METRICS_RANK_UNDEFINED = 1
 
 #: The operation list a later tool reads to generate adapters.
 comptime METRICS_RANK_OPERATIONS = "0 brier_score_loss -;1 d2_log_loss_score -;2 d2_brier_score -;3 hinge_loss -;4 dcg_score log_base;5 ndcg_score -;6 coverage_error -;7 label_ranking_average_precision_score -;8 label_ranking_loss -"
+
+
+def _finite(route: MetricRoute, address: Int, count: Int) raises -> Bool:
+    """`admitted_values_finite` of host values, or the store's scan of values lent on the device."""
+    return side_all_finite(route, address, count) if address < 0 else admitted_values_finite(address, count)
 
 
 def _rank_caller(program: Int) -> String:
@@ -127,19 +135,27 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # document count, the weights, dcg's base. The door (admitted, values admitted) runs none of it.
         var ranking_outside = (not admitted and program >= RK_DCG
                                and (flags & METRICS_RANK_FLAG_VALUES_ADMITTED) == 0)
+        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
+        var route = MetricRoute(call, (flags & METRICS_RANK_FLAG_RANGES) != 0,
+                                (flags & METRICS_RANK_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_RANK_FLAG_STORE) != 0)
+        # lane w891: the inputs lent on the device (the five ranking metrics'), each read from its slot
+        var lent = MetricLent()
+        var s = lent.side(a[0], q[9], n * k)
+        var y = lent.side(a[1], q[10], n * k)
+        var weights = lent.side(a[2], q[11], n)
         if ranking_outside:
             if q[6] >= 0 or q[7] >= 0 or q[8] >= 0 or (n > 0 and (not a[0] or not a[1])):
                 raise Error("RuntimeError: metrics ranking entry: unadmitted values must be host buffers")
             var caller = _rank_caller(program)
-            if not admitted_values_finite(a[1], n * k):
+            if not _finite(route, y, n * k):
                 raise Error("ValueError: mojolearn " + caller + ": y_true must be finite")
-            if not admitted_values_finite(a[0], n * k):
+            if not _finite(route, s, n * k):
                 raise Error("ValueError: mojolearn " + caller + ": y_score must be finite")
             if program == RK_NDCG and k <= 1:
                 raise Error("ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got "
                             + String(k) + " instead.")
             if a[2] != 0:
-                reg_check_weights(a[2], n, caller)
+                metric_check_weights(weights, n, caller)
             if program == RK_DCG:
                 if not f[0] > 0.0:
                     raise Error("ValueError: math domain error")
@@ -181,13 +197,10 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("ValueError: metrics ranking entry: y_true must be finite")
             if a[2] != 0:
                 admitted_weights_refuse(admitted_weights_word(a[2], n), "metrics ranking entry")
-        var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[4])[0]
-        var route = MetricRoute(call, (flags & METRICS_RANK_FLAG_RANGES) != 0,
-                                (flags & METRICS_RANK_FLAG_OUTPUT_RANGES) != 0, (flags & METRICS_RANK_FLAG_STORE) != 0)
         # Weights are present when given as a host buffer OR as a resident
         # slot (whose address word the UNPACK leaves 0; 1 stands in for it).
         var has_w = a[2] != 0 or q[8] >= 0
-        var w = a[2] if a[2] != 0 else (1 if has_w else 0)
+        var w = weights if a[2] != 0 else (1 if has_w else 0)
         # The resident slots, in the program's buffer-input order: empty (no
         # allocation) unless one is given.
         var slots = List[Int]()
@@ -198,7 +211,8 @@ def metrics_rank_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 slots.append(q[7])
             if has_w:
                 slots.append(q[8])
-        rank_request_run(route, program, a[0], a[1], w, n, k, form, option, q[4], f[0], slots, a[3])
+        rank_request_run(route.with_kept(lent.kept), program, s, y, w, n, k, form, option, q[4], f[0], slots, a[3])
+        _ = lent^  # its slots and kept words were the run's
         _ = call
         return 0
     except problem:
