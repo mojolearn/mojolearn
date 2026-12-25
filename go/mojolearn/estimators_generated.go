@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 964439044110449170
+const schemaHash int64 = 532307526052885371
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -33423,6 +33423,9 @@ type RMSpropParams struct {
 	Module         Opt[Value]   `ml:"module"`         // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups         Opt[Value]   `ml:"groups"`         // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type RMSpropBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type RMSpropStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -33462,7 +33465,7 @@ func NewRMSprop(paramsArg []Array, p RMSpropParams, more ...Option) (*RMSprop, e
 
 var RestoreRMSprop = restoreOf[RMSprop](rMSpropInfo)
 
-var rMSpropBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var rMSpropBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[RMSpropBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -33473,10 +33476,14 @@ var rMSpropBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fi
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(RMSpropBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *RMSprop) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(rMSpropBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -33848,6 +33855,9 @@ type AdagradParams struct {
 	Module                  Opt[Value]   `ml:"module"`                    // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups                  Opt[Value]   `ml:"groups"`                    // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type AdagradBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type AdagradStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -33887,7 +33897,7 @@ func NewAdagrad(paramsArg []Array, p AdagradParams, more ...Option) (*Adagrad, e
 
 var RestoreAdagrad = restoreOf[Adagrad](adagradInfo)
 
-var adagradBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var adagradBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[AdagradBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -33898,10 +33908,14 @@ var adagradBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fi
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdagradBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *Adagrad) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(adagradBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -34264,6 +34278,9 @@ type LionParams struct {
 	Module      Opt[Value]     `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups      Opt[Value]     `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type LionBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type LionStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -34303,7 +34320,7 @@ func NewLion(paramsArg []Array, p LionParams, more ...Option) (*Lion, error) {
 
 var RestoreLion = restoreOf[Lion](lionInfo)
 
-var lionBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var lionBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[LionBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -34314,10 +34331,14 @@ var lionBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOu
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(LionBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *Lion) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(lionBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -34686,6 +34707,9 @@ type AdafactorParams struct {
 	Module      Opt[Value]     `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups      Opt[Value]     `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type AdafactorBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type AdafactorStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -34725,7 +34749,7 @@ func NewAdafactor(paramsArg []Array, p AdafactorParams, more ...Option) (*Adafac
 
 var RestoreAdafactor = restoreOf[Adafactor](adafactorInfo)
 
-var adafactorBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var adafactorBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[AdafactorBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -34736,10 +34760,14 @@ var adafactorBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, 
 //   - params: The parameter arrays to register, float32 vectors or matrices; every later call
 //     passes the same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdafactorBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *Adafactor) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(adafactorBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -35123,6 +35151,9 @@ type LAMBParams struct {
 	Module         Opt[Value]     `ml:"module"`          // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups         Opt[Value]     `ml:"groups"`          // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type LAMBBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type LAMBStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -35162,7 +35193,7 @@ func NewLAMB(paramsArg []Array, p LAMBParams, more ...Option) (*LAMB, error) {
 
 var RestoreLAMB = restoreOf[LAMB](lAMBInfo)
 
-var lAMBBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var lAMBBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[LAMBBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -35173,10 +35204,14 @@ var lAMBBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOu
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(LAMBBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *LAMB) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(lAMBBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -35560,6 +35595,9 @@ type AdamaxParams struct {
 	Module      Opt[Value]     `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups      Opt[Value]     `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type AdamaxBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type AdamaxStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -35599,7 +35637,7 @@ func NewAdamax(paramsArg []Array, p AdamaxParams, more ...Option) (*Adamax, erro
 
 var RestoreAdamax = restoreOf[Adamax](adamaxInfo)
 
-var adamaxBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var adamaxBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[AdamaxBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -35610,10 +35648,14 @@ var adamaxBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fit
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdamaxBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *Adamax) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(adamaxBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -35978,6 +36020,9 @@ type NAdamParams struct {
 	Module               Opt[Value]     `ml:"module"`                 // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups               Opt[Value]     `ml:"groups"`                 // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the parameters it holds ('params', a count) and the options it overrides (lr, weight_decay and this optimizer's own); the parameters (the `params` arrays, or the tensors of the models given as `module`) are taken in group order, and the options a group does not give are this optimizer's. A parameter in two groups is refused. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with its own 'params', given as `params`. Default: None.
 }
+type NAdamBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type NAdamStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -36017,7 +36062,7 @@ func NewNAdam(paramsArg []Array, p NAdamParams, more ...Option) (*NAdam, error) 
 
 var RestoreNAdam = restoreOf[NAdam](nAdamInfo)
 
-var nAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var nAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[NAdamBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -36028,10 +36073,14 @@ var nAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitO
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(NAdamBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *NAdam) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(nAdamBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -67651,6 +67700,9 @@ type RAdamParams struct {
 	Module               Opt[Value]     `ml:"module"`                 // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups               Opt[Value]     `ml:"groups"`                 // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, betas, eps, weight_decay, decoupled_weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Default: None.
 }
+type RAdamBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type RAdamStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -67690,7 +67742,7 @@ func NewRAdam(paramsArg []Array, p RAdamParams, more ...Option) (*RAdam, error) 
 
 var RestoreRAdam = restoreOf[RAdam](rAdamInfo)
 
-var rAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var rAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[RAdamBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -67701,10 +67753,14 @@ var rAdamBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitO
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(RAdamBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *RAdam) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(rAdamBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -68067,6 +68123,9 @@ type AdadeltaParams struct {
 	Module      Opt[Value]   `ml:"module"`       // The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters; what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it. Default: None.
 	Groups      Opt[Value]   `ml:"groups"`       // Parameter groups, each with its own options, as PyTorch's param_groups: a list of ParamGroup, each giving how many of the models' tensors it holds ('params', a count) and the options it overrides (lr, rho, eps, weight_decay, maximize); the tensors are taken in group order, model after model in state_dict order. None: one group of every parameter. In Python, PyTorch's form is taken too: a list of dicts, each with a model's `parameters()` as its 'params', given as `params`. Default: None.
 }
+type AdadeltaBindParamsArgs struct {
+	Groups Opt[[]ListItem] `ml:"groups"` // Parameter groups, each with its own options (lr, weight_decay and this optimizer's own); None: one group of every parameter. Default: None.
+}
 type AdadeltaStepArgs struct {
 	Closure Opt[Value] `ml:"closure"` // Must be None: the gradients are given to `step` instead of a function that recomputes the loss. Default: None.
 }
@@ -68106,7 +68165,7 @@ func NewAdadelta(paramsArg []Array, p AdadeltaParams, more ...Option) (*Adadelta
 
 var RestoreAdadelta = restoreOf[Adadelta](adadeltaInfo)
 
-var adadeltaBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false}
+var adadeltaBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, args: argsOf[AdadeltaBindParamsArgs]}
 
 // bindParams: Register the parameter arrays the optimizer updates, once after construction: their
 // sizes and shapes, and the parameter groups with their own options (None: one group of every
@@ -68117,10 +68176,14 @@ var adadeltaBindParamsMethod = &methodInfo{name: "bind_params", op: opPredict, f
 //   - params: The parameter arrays to register, float32, any shapes; every later call passes the
 //     same arrays, and the steps write them in place.
 //
+// Keyword options (Keyword(name, value)):
+//   - groups: Parameter groups, each with its own options (lr, weight_decay and this optimizer's
+//     own); None: one group of every parameter (default None).
+//
 // Outputs:
 //   - none: Nothing (None).
 //
-// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core).
+// bindParams runs the Python method bind_params (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdadeltaBindParamsArgs{...}), or Arg(name, v) by name.
 func (e *Adadelta) bindParams(params []Array, opts ...CallOption) error {
 	arrs_, keys_ := append([]Array{}, params...), []string(nil)
 	_, err := modelOf(e).callAdmit(adadeltaBindParamsMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
@@ -68598,8 +68661,8 @@ func (e *CosineAnnealingLR) bind(m *Model) {
 }
 
 // NewCosineAnnealingLR makes a CosineAnnealingLR from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewCosineAnnealingLR(optimizer Estimator, tMax int, p CosineAnnealingLRParams, more ...Option) (*CosineAnnealingLR, error) {
-	return newFrom[CosineAnnealingLR](cosineAnnealingLRInfo, []Option{With("optimizer", Nested(optimizer)), With("T_max", Int(int64(tMax)))}, p, more)
+func NewCosineAnnealingLR(optimizer Estimator, tMax float64, p CosineAnnealingLRParams, more ...Option) (*CosineAnnealingLR, error) {
+	return newFrom[CosineAnnealingLR](cosineAnnealingLRInfo, []Option{With("optimizer", Nested(optimizer)), With("T_max", Float(tMax))}, p, more)
 }
 
 var RestoreCosineAnnealingLR = restoreOf[CosineAnnealingLR](cosineAnnealingLRInfo)

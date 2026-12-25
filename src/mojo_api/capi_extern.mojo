@@ -10,7 +10,7 @@ Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.
 from std.ffi import external_call
 
 comptime CAPI_ABI_VERSION = 17  # MOJOLEARN_CORE_ABI_VERSION
-comptime CAPI_SCHEMA_HASH = 964439044110449170  # MOJOLEARN_SCHEMA_HASH
+comptime CAPI_SCHEMA_HASH = 532307526052885371  # MOJOLEARN_SCHEMA_HASH
 comptime MEMBER_F32 = 0  # MOJOLEARN_DTYPE_F32
 comptime MEMBER_F64 = 1  # MOJOLEARN_DTYPE_F64
 comptime MEMBER_I32 = 2  # MOJOLEARN_DTYPE_I32
@@ -456,6 +456,11 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
 @always_inline
 def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, values: Int, n_values: Int, result: Int) -> Int:
     return external_call["mojolearn_function_call", Int](function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes, values, n_values, result)
+
+
+@always_inline
+def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int, dtypes: Int, rank: Int, optional: Int) -> Int:
+    return external_call["mojolearn_function_array", Int](function, index, name_buf, cap, dtypes, rank, optional)
 
 
 @always_inline

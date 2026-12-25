@@ -8,7 +8,7 @@ cosine_annealing_lr(optimizer, T_max, eta_min = 0.0, last_epoch = -1)
 }
 \arguments{
 \item{optimizer}{The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (required).}
-\item{T_max}{The epochs of one half cycle (required).}
+\item{T_max}{The epochs of one half cycle, whole or fractional; not 0 (required).}
 \item{eta_min}{The lowest rate (default 0.0).}
 \item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
 }

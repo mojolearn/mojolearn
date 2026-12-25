@@ -1675,8 +1675,8 @@ typedef struct mojolearn_table {
  * default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so. */
 #define MOJOLEARN_FUNCTION_PROCESS_STATE 536870912
 /* A bit of mojolearn_function_describe's *flags (audit w682d): the function WRITES some array it is given in place
- * (nn.init's tensor, clip_grad_norm_'s gradients, an out=; mojolearn_function_array's documentation names which), so a
- * language that tells a shared borrow from a mutable one lends that call's arrays mutably. */
+ * (nn.init's tensor, clip_grad_norm_'s gradients, an out=), so a language that tells a shared borrow from a mutable one
+ * lends that call's arrays mutably. The same bit in mojolearn_function_array's *dtypes marks each array it writes. */
 #define MOJOLEARN_FUNCTION_WRITES_IN_PLACE 1073741824
 
 /* ---- info ------------------------------------------------------------------------------------- */
@@ -2675,7 +2675,8 @@ int64_t mojolearn_function_param(int64_t function, int64_t index, char *name_buf
                                  int64_t *default_kind, double *default_number, char *text_buf, int64_t text_cap);
 
 /* Array `index`: its name, the dtypes it takes as given (*dtypes, MOJOLEARN_FUNCTION_DTYPE_* bits: any other is
- * converted once, or refused), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
+ * converted once, or refused; MOJOLEARN_FUNCTION_WRITES_IN_PLACE beside them for an array the function writes in
+ * place when it is given), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
  * optional. */
 int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *dtypes,
                                  int64_t *rank, int64_t *optional);

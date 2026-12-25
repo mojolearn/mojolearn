@@ -6,7 +6,7 @@ classdef CosineAnnealingLR < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     optimizer: The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (estimator, required).
-%     T_max: The epochs of one half cycle (int, required).
+%     T_max: The epochs of one half cycle, whole or fractional; not 0 (float, required).
 %     eta_min: The lowest rate (float, default 0.0).
 %     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
 %   Methods: step, get_last_lr, state_dict, load_state_dict

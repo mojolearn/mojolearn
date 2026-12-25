@@ -8,7 +8,7 @@ multi_step_lr(optimizer, milestones, gamma = 0.1, last_epoch = -1)
 }
 \arguments{
 \item{optimizer}{The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (required).}
-\item{milestones}{1 to 8 rising epochs (required).}
+\item{milestones}{1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch (required).}
 \item{gamma}{The decay factor (default 0.1).}
 \item{last_epoch}{Must be -1 (the schedule starts at its first step; resume with load_state_dict) (default -1).}
 }

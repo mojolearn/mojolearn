@@ -18,7 +18,7 @@ namespace MultiStepLR
 structure Params where
   /-- The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Required. -/
   optimizer : Arg := .unset
-  /-- 1 to 8 rising epochs. Required. -/
+  /-- 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. Required. -/
   milestones : Arg := .unset
   /-- The decay factor. Default: `0.1`. -/
   gamma : Arg := .unset
@@ -74,7 +74,7 @@ namespace CosineAnnealingLR
 structure Params where
   /-- The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Required. -/
   optimizer : Arg := .unset
-  /-- The epochs of one half cycle. Required. -/
+  /-- The epochs of one half cycle, whole or fractional; not 0. Required. -/
   TMax : Arg := .unset
   /-- The lowest rate. Default: `0.0`. -/
   etaMin : Arg := .unset

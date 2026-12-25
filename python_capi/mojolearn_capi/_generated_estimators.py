@@ -17028,14 +17028,14 @@ _DOC_LINES = (
     '    torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32);',
     '    Sequential.configure trains with it once per epoch.',
     '    milestones : list or tuple or int',
-    '        1 to 8 rising epochs.',
+    '        1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch.',
     '        optimizer. Returns None.',
     "            None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form).",
     "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma.",
     "The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial",
     "    lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).",
-    '    T_max : int',
-    '        The epochs of one half cycle.',
+    '    T_max : float',
+    '        The epochs of one half cycle, whole or fractional; not 0.',
     '    eta_min : float, default=0.0',
     '        The lowest rate.',
     "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min.",
@@ -32835,9 +32835,9 @@ _set_docs(AdamW, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9071, 907
 # ---- RMSprop
 
 _M_RMSprop_bind_params = _Method('RMSprop', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_RMSprop_bind_params = ()
-_K_M_RMSprop_bind_params = ()
-_S_M_RMSprop_bind_params = ()
+_D_M_RMSprop_bind_params = (None,)
+_K_M_RMSprop_bind_params = ((b'groups', ''),)
+_S_M_RMSprop_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_RMSprop_step = _Method('RMSprop', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_RMSprop_step = (None,)
 _K_M_RMSprop_step = ((b'closure', ''),)
@@ -32911,8 +32911,8 @@ class RMSprop(_Estimator):
         self._construct((params, lr, alpha, eps, weight_decay, momentum, centered, capturable, foreach, maximize, differentiable, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_RMSprop_bind_params, (), _D_M_RMSprop_bind_params, _S_M_RMSprop_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_RMSprop_bind_params[0], *params):
+        return self._admit(_M_RMSprop_bind_params, (groups,), _D_M_RMSprop_bind_params, _S_M_RMSprop_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_RMSprop_step[0]):
         return self._admit(_M_RMSprop_step, (closure,), _D_M_RMSprop_step, _S_M_RMSprop_step, (self.__dict__.get('_held', ()), grads))
@@ -32964,15 +32964,15 @@ class RMSprop(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(RMSprop, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(RMSprop, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- Adagrad
 
 _M_Adagrad_bind_params = _Method('Adagrad', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_Adagrad_bind_params = ()
-_K_M_Adagrad_bind_params = ()
-_S_M_Adagrad_bind_params = ()
+_D_M_Adagrad_bind_params = (None,)
+_K_M_Adagrad_bind_params = ((b'groups', ''),)
+_S_M_Adagrad_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Adagrad_step = _Method('Adagrad', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adagrad_step = (None,)
 _K_M_Adagrad_step = ((b'closure', ''),)
@@ -33046,8 +33046,8 @@ class Adagrad(_Estimator):
         self._construct((params, lr, lr_decay, weight_decay, initial_accumulator_value, eps, foreach, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_Adagrad_bind_params, (), _D_M_Adagrad_bind_params, _S_M_Adagrad_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_Adagrad_bind_params[0], *params):
+        return self._admit(_M_Adagrad_bind_params, (groups,), _D_M_Adagrad_bind_params, _S_M_Adagrad_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_Adagrad_step[0]):
         return self._admit(_M_Adagrad_step, (closure,), _D_M_Adagrad_step, _S_M_Adagrad_step, (self.__dict__.get('_held', ()), grads))
@@ -33098,15 +33098,15 @@ class Adagrad(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adagrad, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(Adagrad, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- Lion
 
 _M_Lion_bind_params = _Method('Lion', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_Lion_bind_params = ()
-_K_M_Lion_bind_params = ()
-_S_M_Lion_bind_params = ()
+_D_M_Lion_bind_params = (None,)
+_K_M_Lion_bind_params = ((b'groups', ''),)
+_S_M_Lion_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Lion_step = _Method('Lion', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Lion_step = (None,)
 _K_M_Lion_step = ((b'closure', ''),)
@@ -33180,8 +33180,8 @@ class Lion(_Estimator):
         self._construct((params, lr, betas, weight_decay, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_Lion_bind_params, (), _D_M_Lion_bind_params, _S_M_Lion_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_Lion_bind_params[0], *params):
+        return self._admit(_M_Lion_bind_params, (groups,), _D_M_Lion_bind_params, _S_M_Lion_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_Lion_step[0]):
         return self._admit(_M_Lion_step, (closure,), _D_M_Lion_step, _S_M_Lion_step, (self.__dict__.get('_held', ()), grads))
@@ -33232,15 +33232,15 @@ class Lion(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Lion, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(Lion, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- Adafactor
 
 _M_Adafactor_bind_params = _Method('Adafactor', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_Adafactor_bind_params = ()
-_K_M_Adafactor_bind_params = ()
-_S_M_Adafactor_bind_params = ()
+_D_M_Adafactor_bind_params = (None,)
+_K_M_Adafactor_bind_params = ((b'groups', ''),)
+_S_M_Adafactor_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Adafactor_step = _Method('Adafactor', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adafactor_step = (None,)
 _K_M_Adafactor_step = ((b'closure', ''),)
@@ -33318,8 +33318,8 @@ class Adafactor(_Estimator):
         self._construct((params, lr, beta2_decay, eps, d, weight_decay, foreach, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_Adafactor_bind_params, (), _D_M_Adafactor_bind_params, _S_M_Adafactor_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_Adafactor_bind_params[0], *params):
+        return self._admit(_M_Adafactor_bind_params, (groups,), _D_M_Adafactor_bind_params, _S_M_Adafactor_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_Adafactor_step[0]):
         return self._admit(_M_Adafactor_step, (closure,), _D_M_Adafactor_step, _S_M_Adafactor_step, (self.__dict__.get('_held', ()), grads))
@@ -33372,15 +33372,15 @@ class Adafactor(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adafactor, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9354, 9355, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9356, 9357, 9292, 9358, 8422, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9359, 9360, 9361), 8), ('param_groups', (9362, 9363, 9364, 9365, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('_state_items', (9366, 9367, 1, 64, 65, 8447, 9368, 9369), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9356, 9357, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9356, 9357, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(Adafactor, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9354, 9355, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9356, 9357, 9292, 9358, 8422, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9359, 9360, 9361), 8), ('param_groups', (9362, 9363, 9364, 9365, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('_state_items', (9366, 9367, 1, 64, 65, 8447, 9368, 9369), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9356, 9357, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9356, 9357, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- LAMB
 
 _M_LAMB_bind_params = _Method('LAMB', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_LAMB_bind_params = ()
-_K_M_LAMB_bind_params = ()
-_S_M_LAMB_bind_params = ()
+_D_M_LAMB_bind_params = (None,)
+_K_M_LAMB_bind_params = ((b'groups', ''),)
+_S_M_LAMB_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_LAMB_step = _Method('LAMB', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_LAMB_step = (None,)
 _K_M_LAMB_step = ((b'closure', ''),)
@@ -33458,8 +33458,8 @@ class LAMB(_Estimator):
         self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_LAMB_bind_params, (), _D_M_LAMB_bind_params, _S_M_LAMB_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_LAMB_bind_params[0], *params):
+        return self._admit(_M_LAMB_bind_params, (groups,), _D_M_LAMB_bind_params, _S_M_LAMB_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_LAMB_step[0]):
         return self._admit(_M_LAMB_step, (closure,), _D_M_LAMB_step, _S_M_LAMB_step, (self.__dict__.get('_held', ()), grads))
@@ -33514,15 +33514,15 @@ class LAMB(_Estimator):
     t = _PropertySetter('t', 'set_t', t)
     flags = _PropertySetter('flags', 'set_flags', flags)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(LAMB, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_flags', (9388, 1, 58, 59, 9177, 9389, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9390, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(LAMB, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_flags', (9388, 1, 58, 59, 9177, 9389, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9390, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- Adamax
 
 _M_Adamax_bind_params = _Method('Adamax', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_Adamax_bind_params = ()
-_K_M_Adamax_bind_params = ()
-_S_M_Adamax_bind_params = ()
+_D_M_Adamax_bind_params = (None,)
+_K_M_Adamax_bind_params = ((b'groups', ''),)
+_S_M_Adamax_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Adamax_step = _Method('Adamax', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adamax_step = (None,)
 _K_M_Adamax_step = ((b'closure', ''),)
@@ -33596,8 +33596,8 @@ class Adamax(_Estimator):
         self._construct((params, lr, betas, eps, weight_decay, foreach, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_Adamax_bind_params, (), _D_M_Adamax_bind_params, _S_M_Adamax_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_Adamax_bind_params[0], *params):
+        return self._admit(_M_Adamax_bind_params, (groups,), _D_M_Adamax_bind_params, _S_M_Adamax_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_Adamax_step[0]):
         return self._admit(_M_Adamax_step, (closure,), _D_M_Adamax_step, _S_M_Adamax_step, (self.__dict__.get('_held', ()), grads))
@@ -33647,15 +33647,15 @@ class Adamax(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adamax, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(Adamax, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- NAdam
 
 _M_NAdam_bind_params = _Method('NAdam', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_NAdam_bind_params = ()
-_K_M_NAdam_bind_params = ()
-_S_M_NAdam_bind_params = ()
+_D_M_NAdam_bind_params = (None,)
+_K_M_NAdam_bind_params = ((b'groups', ''),)
+_S_M_NAdam_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_NAdam_step = _Method('NAdam', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_NAdam_step = (None,)
 _K_M_NAdam_step = ((b'closure', ''),)
@@ -33729,8 +33729,8 @@ class NAdam(_Estimator):
         self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, foreach, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_NAdam_bind_params, (), _D_M_NAdam_bind_params, _S_M_NAdam_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_NAdam_bind_params[0], *params):
+        return self._admit(_M_NAdam_bind_params, (groups,), _D_M_NAdam_bind_params, _S_M_NAdam_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_NAdam_step[0]):
         return self._admit(_M_NAdam_step, (closure,), _D_M_NAdam_step, _S_M_NAdam_step, (self.__dict__.get('_held', ()), grads))
@@ -33780,7 +33780,7 @@ class NAdam(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(NAdam, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(NAdam, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- GradScaler
@@ -48599,9 +48599,9 @@ _set_docs(SingleCellData, (('set', (16777, 16778, 16779, 16780, 16781, 16782, 16
 # ---- RAdam
 
 _M_RAdam_bind_params = _Method('RAdam', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_RAdam_bind_params = ()
-_K_M_RAdam_bind_params = ()
-_S_M_RAdam_bind_params = ()
+_D_M_RAdam_bind_params = (None,)
+_K_M_RAdam_bind_params = ((b'groups', ''),)
+_S_M_RAdam_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_RAdam_step = _Method('RAdam', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_RAdam_step = (None,)
 _K_M_RAdam_step = ((b'closure', ''),)
@@ -48675,8 +48675,8 @@ class RAdam(_Estimator):
         self._construct((params, lr, betas, eps, weight_decay, decoupled_weight_decay, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_RAdam_bind_params, (), _D_M_RAdam_bind_params, _S_M_RAdam_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_RAdam_bind_params[0], *params):
+        return self._admit(_M_RAdam_bind_params, (groups,), _D_M_RAdam_bind_params, _S_M_RAdam_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_RAdam_step[0]):
         return self._admit(_M_RAdam_step, (closure,), _D_M_RAdam_step, _S_M_RAdam_step, (self.__dict__.get('_held', ()), grads))
@@ -48726,15 +48726,15 @@ class RAdam(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(RAdam, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(RAdam, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- Adadelta
 
 _M_Adadelta_bind_params = _Method('Adadelta', 'bind_params', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
-_D_M_Adadelta_bind_params = ()
-_K_M_Adadelta_bind_params = ()
-_S_M_Adadelta_bind_params = ()
+_D_M_Adadelta_bind_params = (None,)
+_K_M_Adadelta_bind_params = ((b'groups', ''),)
+_S_M_Adadelta_bind_params = ((b'groups', '', 'estimator_list'),)
 _M_Adadelta_step = _Method('Adadelta', 'step', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True), ('grads', 0, ('F32', 'F64', 'I32', 'I64', 'U8'), False, True)))
 _D_M_Adadelta_step = (None,)
 _K_M_Adadelta_step = ((b'closure', ''),)
@@ -48808,8 +48808,8 @@ class Adadelta(_Estimator):
         self._construct((params, lr, rho, eps, weight_decay, foreach, maximize, numeric_mode, device, module, groups), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
 
-    def _bind_params(self, *params):
-        return self._admit(_M_Adadelta_bind_params, (), _D_M_Adadelta_bind_params, _S_M_Adadelta_bind_params, (params,))
+    def _bind_params(self, groups=_D_M_Adadelta_bind_params[0], *params):
+        return self._admit(_M_Adadelta_bind_params, (groups,), _D_M_Adadelta_bind_params, _S_M_Adadelta_bind_params, (params,))
 
     def step(self, grads, *, closure=_D_M_Adadelta_step[0]):
         return self._admit(_M_Adadelta_step, (closure,), _D_M_Adadelta_step, _S_M_Adadelta_step, (self.__dict__.get('_held', ()), grads))
@@ -48859,7 +48859,7 @@ class Adadelta(_Estimator):
     lr = _PropertySetter('lr', 'set_lr', lr)
     t = _PropertySetter('t', 'set_t', t)
     state = _PropertySetter('state', 'set_state', state, named=True)
-_set_docs(Adadelta, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
+_set_docs(Adadelta, (('_bind_params', (9067, 9068, 9069, 9070, 1, 58, 59, 9086, 9283, 9284, 9074, 9075, 9076, 1, 64, 65, 2135, 8760), 8), ('step', (9077, 9285, 9286, 9287, 9288, 9289, 9290, 9291, 1, 58, 59, 9086, 9087, 9292, 9293, 9093, 9094, 1, 64, 65, 1165, 9156), 8), ('zero_grad', (9108, 9109, 9110, 1, 58, 59, 9111, 9112, 9113, 9114, 1, 64, 65, 2135, 8760), 8), ('state_dict', (9294, 9295, 9296, 9297, 1, 64, 65, 9121, 9298, 9299, 9300, 9301, 9302, 9303), 8), ('param_groups', (9304, 9305, 9306, 9307, 1, 64, 65, 9128, 9129), 8), ('add_param_group', (9130, 9131, 9132, 9133, 9134, 1, 58, 59, 9135, 9136, 9137, 9138, 9139, 1, 64, 65, 2135, 8760), 8), ('set_group_option', (9140, 9141, 9142, 9143, 1, 58, 59, 9144, 9145, 3849, 9146, 9147, 9148, 1, 64, 65, 2135, 8760), 8), ('set_lr', (9173, 1, 58, 59, 9174, 9175, 1, 64, 65, 2135, 8760), 8), ('set_t', (9176, 1, 58, 59, 9177, 9178, 1, 64, 65, 2135, 8760), 8), ('set_state', (9308, 9309, 1, 58, 59, 6133, 9310, 9311, 9312, 1, 64, 65, 2135, 8760), 8), ('step_all_reduce', (9194, 9313, 9314, 1, 58, 59, 9086, 9087, 9199, 9200, 9201, 9315, 9316, 9203, 9317, 9318, 1, 64, 65, 1165, 9156), 8), ('join', (9319, 1, 58, 59, 9086, 9087, 9208, 9209, 9210, 9320, 9212, 9321, 9214, 9322, 9216, 9217, 9218, 9219, 1, 64, 65, 1165, 9156), 8), ('leave', (9220, 1, 64, 65, 9221, 9222), 8),), _doc)
 
 
 # ---- MultiStepLR

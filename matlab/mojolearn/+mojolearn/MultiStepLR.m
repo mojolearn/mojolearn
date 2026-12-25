@@ -6,7 +6,7 @@ classdef MultiStepLR < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     optimizer: The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives (estimator, required).
-%     milestones: 1 to 8 rising epochs (list|tuple|int, required).
+%     milestones: 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch (list|tuple|int, required).
 %     gamma: The decay factor (float, default 0.1).
 %     last_epoch: Must be -1 (the schedule starts at its first step; resume with load_state_dict) (int, default -1).
 %   Methods: step, get_last_lr, state_dict, load_state_dict

@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table metricsfn 964439044110449170 489df1b00dcea6ffbfec74459a625af24ee16307f4ac426501570d795354302c
+MOJOLEARN-VERIFY-DATA 2 table metricsfn 532307526052885371 0ec15b073c7e97cf752b2d14d5a789fc1622d58b89cf28311a4ab7350e8376ca
 unit 9
 metricsfn
 layout 10
 4282355162
 lanes 3
-277
-reach 6820
+278
+reach 6885
 BaggingRegressor
 Binarizer
 C
@@ -53,6 +53,7 @@ RMSE
 RadiusNeighborsRegressor
 RandomForestClassifier
 RandomForestRegressor
+RandomStream
 RegressorChain
 Ridge
 RobustScaler
@@ -109,6 +110,7 @@ devices
 digits
 discrete_features
 distributed.driver_cross_val_score
+distributed.driver_cross_val_score_stream
 drop_intermediate
 dtype
 early_stopping
@@ -387,6 +389,7 @@ score_time
 score_times
 scores
 scoring
+seed
 sgd
 sha256
 shuffle
@@ -419,6 +422,7 @@ train_score
 train_scores
 train_sizes
 train_sizes_abs
+tree
 true
 uniform_average
 v_measure
@@ -1294,6 +1298,9 @@ i4282355162;s38:identity.judged.permutation-importancei1;s0:i0;i0;i0;i58;t17526;
 row 308
 0
 i4282355162;s34:distributed.driver_cross_val_scorei1;s0:i0;i0;i0;i58;t9034;i14;s5:Ridgei1;s5:alphai2;i1;x3fe0000000000000.i15;t1725;i0;i1;i0;i0;i7;s2:cvi8;i0;i2;i7;t27518;i8;i7;i1;i0;i11;s1:Xi0;i2;i64;i3;i1;i1;t27528;i11;s1:yi0;i1;i64;i1;i1;t29069;i44;s6:scoresi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+row 448
+0
+i4282355162;s41:distributed.driver_cross_val_score_streami1;s0:i0;i0;i0;i58;t9034;i14;s12:RandomStreami1;s4:seedi2;i0;i42;.i14;s21:DecisionTreeRegressori1;t20771;i2;i3;s6:randomi1;t9085;i2;i0;i3;i3;t921;i0;i1;i0;i0;.i14;s8:Pipelinei3;s5:stepsi1;i1;i1;i1;s4:tree.i15;t1725;i0;i1;i2;i0;i7;s2:cvi8;i0;i4;i7;t27518;i8;i7;i1;i0;i11;s1:Xi0;i2;i64;i3;i1;i1;t27528;i11;s1:yi0;i1;i64;i1;i1;t29069;i44;s6:scoresi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 307
 0
 i4282355162;s33:identity.params.contingency-dtypei1;s0:i0;i0;i0;i58;t13372;i7;s5:dtypei8;i3;s5:floati11;t3511;i3;i1;i4;i1;i1;t2863;i11;t3562;i3;i1;i4;i1;i1;t5946;i44;s6:matrixi45;i17;i46;i4;i43;d1;i43;d1;i43;d0;i43;d2;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s6:matrixi45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

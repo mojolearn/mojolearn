@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 964439044110449170LL
+#define MOJOLEARN_SCHEMA_HASH 532307526052885371LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -8452,7 +8452,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * RMSprop methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8498,7 +8498,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * Adagrad methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8537,7 +8537,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * Lion methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8580,7 +8580,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * Adafactor methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
@@ -8625,7 +8625,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * LAMB methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8670,7 +8670,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * Adamax methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8715,7 +8715,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * NAdam methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -15022,7 +15022,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * RAdam methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -15065,7 +15065,7 @@
  *   module                     estimator_list         construct default null
  *   groups                     estimator_list         construct default null
  * Adadelta methods:
- *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[]) -> (none none)
+ *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, closure=null) -> (self self)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)

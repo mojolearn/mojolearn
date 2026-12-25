@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 964439044110449170
+comptime MOJO_API_SCHEMA_HASH = 532307526052885371
 
 
 trait MojolearnModel:
@@ -32268,13 +32268,16 @@ struct RMSprop(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32554,13 +32557,16 @@ struct Adagrad(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -32833,13 +32839,16 @@ struct Lion(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33116,13 +33125,16 @@ struct Adafactor(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33407,13 +33419,16 @@ struct LAMB(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33703,13 +33718,16 @@ struct Adamax(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -33984,13 +34002,16 @@ struct NAdam(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -63787,13 +63808,16 @@ struct RAdam(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()
@@ -64064,13 +64088,16 @@ struct Adadelta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def _bind_params(mut self, params: List[WritableMatrix]) raises -> NamedOutputs:
+    def _bind_params(mut self, params: List[WritableMatrix], *, groups: Optional[Value] = None) raises -> NamedOutputs:
         """`_bind_params` (the Python method bind_params): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
         for k_ in range(len(params)):  # driver-loop: over the caller's arrays
             arrays_.append(params[k_].view)
+        if groups:
+            keys.append(String("groups"))
+            values.append(groups.value().named())
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()

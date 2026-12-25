@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 964439044110449170;
+pub const SCHEMA_HASH: i64 = 532307526052885371;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -36683,7 +36683,7 @@ crate::runtime::estimator_type! {
 impl MultiStepLRBuilder {
     crate::runtime::setters! {
         #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
-        #[doc = " 1 to 8 rising epochs. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
+        #[doc = " 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch. Python default: `None`; required."] milestones(impl Into<Value>) c"milestones" => |value| value.into();
         #[doc = " The decay factor. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
         #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }
@@ -36759,7 +36759,7 @@ crate::runtime::estimator_type! {
 impl CosineAnnealingLRBuilder {
     crate::runtime::setters! {
         #[doc = " The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives. Python default: `None`; required."] optimizer(impl Into<Value>) c"optimizer" => |value| value.into();
-        #[doc = " The epochs of one half cycle. Python default: `None`; required."] t_max(i64) c"T_max" => |value| Value::Int(value);
+        #[doc = " The epochs of one half cycle, whole or fractional; not 0. Python default: `None`; required."] t_max(f64) c"T_max" => |value| Value::Float(value);
         #[doc = " The lowest rate. Python default: `0.0`."] eta_min(f64) c"eta_min" => |value| Value::Float(value);
         #[doc = " Must be -1 (the schedule starts at its first step; resume with load_state_dict). Python default: `-1`."] last_epoch(i64) c"last_epoch" => |value| Value::Int(value);
     }

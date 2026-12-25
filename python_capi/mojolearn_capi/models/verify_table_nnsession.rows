@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table nnsession 964439044110449170 6fe8446b4f8f8720bab2439b4d9e02e3dce36bbb57c26415d6e7f2389d735845
+MOJOLEARN-VERIFY-DATA 2 table nnsession 532307526052885371 329caf1e23bb61a8698d19e815ab32a936974363e5c6a34fc8fa2598fcafa7f0
 unit 9
 nnsession
 layout 10
 4282355162
 lanes 4
-1160
+1163
 reach 32441
 A
 A_log
@@ -3919,6 +3919,9 @@ i4282355162;s36:identity.param-groups.rmsprop-groupsi0;s0:i0;i0;i0;i14;s10:Param
 row 791
 0
 i4282355162;s37:identity.param-groups.add-param-groupi0;s0:i0;i0;i0;i14;s10:ParamGroupi1;s6:paramsi2;i0;i1;i1;s2:lri2;i1;x3fd0000000000000.i12;s3:SGDi13;s0:i7;s2:lri8;i1;x3fe0000000000000i7;t274;i8;i1;x3fe0000000000000i22;s11:bind_paramsi7;s6:paramsi0;i1;i3;i1;i1;t151426;.i22;s4:stepi7;s6:paramsi0;i1;i3;i1;i1;t151426;i7;s5:gradsi0;i1;i3;i1;i1;t10901;.i22;s15:add_param_groupi4;t151538;i1;i1;i0;i0;i7;t151553;i0;i1;i3;i1;i1;t151426;i7;s6:paramsi0;i1;i3;i1;i1;t151568;.i22;s4:stepi15;i1;i7;s6:paramsi0;i1;i3;i1;i1;t151426;i7;s6:paramsi0;i1;i3;i1;i1;t151568;i7;s5:gradsi0;i1;i3;i1;i1;t10901;i7;s5:gradsi0;i1;i3;i1;i1;t10929;i8;i1;.i22;s10:state_dicti8;i1;.i23;i3;i44;t400;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t400;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i1;i52;i3;.
+row 703
+0
+i4282355162;s38:identity.param-groups.lion-bind-groupsi0;s0:i0;i0;i0;i14;s10:ParamGroupi1;s6:paramsi2;i0;i1;.i14;s10:ParamGroupi1;s6:paramsi2;i0;i1;i1;s2:lri2;i1;x3fd0000000000000.i12;s4:Lioni13;s0:i7;s2:lri8;i1;x3fe0000000000000i22;s11:bind_paramsi4;s6:groupsi1;i2;i0;i1;i0;i7;s6:paramsi0;i1;i1;i1;i0;h4:0000803fi7;s6:paramsi0;i1;i1;i1;i0;h4:0000803f.i22;s4:stepi7;s6:paramsi0;i1;i1;i1;i0;h4:0000803fi7;s6:paramsi0;i1;i1;i1;i0;h4:0000803fi7;s5:gradsi0;i1;i1;i1;i0;h4:0000803fi7;s5:gradsi0;i1;i1;i1;i0;h4:000080bf.i22;s12:param_groupsi8;i1;.i23;i2;i44;s4:0.lri45;i1;i46;i1;i43;x3fe0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s4:1.lri45;i1;i46;i1;i43;x3fd0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 630
 0
 i4282355162;s35:identity.schedule-object.sequentiali0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i14;s10:ConstantLRi1;s6:factori2;i1;x3fe0000000000000i1;t151596;i2;i0;i10;i3;t551;i0;i1;i0;i0;.i14;s13:ExponentialLRi1;s5:gammai2;i1;x3fe0000000000000i3;t551;i0;i1;i0;i0;.i12;t151611;i13;s0:i7;t151627;i8;i5;i1;d2;i15;t551;i0;i1;i0;i0;i15;t151641;i1;i2;i1;i2;i0;i22;s4:step.i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i3;i44;s0:i45;i2;i46;i1;i43;x3fe0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i3;i52;i3;.
@@ -3934,6 +3937,12 @@ i4282355162;s32:identity.schedule-object.plateaui0;s0:i0;i0;i0;i14;s3:SGDi1;s2:l
 row 454
 0
 i4282355162;s35:identity.schedule-object.multi-stepi0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151765;i13;s0:i7;t151627;i8;i5;i1;d2;i7;s5:gammai8;i1;x3fe0000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i2;i44;s0:i45;i2;i46;i1;i43;x3fe0000000000000i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i2;i52;i2;.
+row 482
+0
+i4282355162;s43:identity.schedule-object.multi-step-repeatsi0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151765;i13;s0:i7;t151627;i8;i5;i3;d2;d1;d2;i7;s5:gammai8;i1;x3fe0000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i2;i44;s0:i45;i2;i46;i1;i43;x3fc0000000000000i47;x3e112e0be826d695i48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i2;i52;i2;.
+row 440
+0
+i4282355162;s42:identity.schedule-object.cosine-fractionali0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151702;i13;s0:i7;s5:T_maxi8;i1;x4004000000000000i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i1;i44;s0:i45;i2;i46;i1;i43;x3fe4f1bbcdcbfa54i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;i52;i1;.
 row 477
 0
 i4282355162;s38:identity.schedule-object.warm-restartsi0;s0:i0;i0;i0;i14;s3:SGDi1;s2:lri2;i1;d1;.i12;t151780;i13;s0:i7;s3:T_0i8;i0;i2;i7;s6:T_multi8;i0;i2;i15;t551;i0;i1;i0;i0;i22;s4:step.i22;s4:step.i22;s4:step.i22;s4:step.i22;s11:get_last_lri8;i1;.i23;i4;i44;s0:i45;i2;i46;i1;i43;x3fe0000000000000i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;i44;s3:lrsi45;i16;i46;i0;i47;d0;i48;s0:i49;i1;i50;i-1;i44;s3:lrsi45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i4;i52;i4;.

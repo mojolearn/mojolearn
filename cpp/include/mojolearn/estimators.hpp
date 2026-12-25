@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 964439044110449170LL;
+inline constexpr std::int64_t schema_hash = 532307526052885371LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -21880,7 +21880,7 @@ class MultiStepLR : public Model {
 public:
     struct Params {
         std::optional<Value> optimizer;  ///< estimator, required: The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives.
-        std::optional<Value> milestones;  ///< list of numbers or tuple of numbers or int, required: 1 to 8 rising epochs.
+        std::optional<Value> milestones;  ///< list of numbers or tuple of numbers or int, required: 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch.
         std::optional<Value> gamma;  ///< float, default 0.1: The decay factor.
         std::optional<Value> last_epoch;  ///< int, default -1: Must be -1 (the schedule starts at its first step; resume with load_state_dict).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"optimizer", &Params::optimizer}, {"milestones", &Params::milestones}, {"gamma", &Params::gamma}, {"last_epoch", &Params::last_epoch}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -21923,7 +21923,7 @@ class CosineAnnealingLR : public Model {
 public:
     struct Params {
         std::optional<Value> optimizer;  ///< estimator, required: The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives.
-        std::optional<Value> T_max;  ///< int, required: The epochs of one half cycle.
+        std::optional<Value> T_max;  ///< float, required: The epochs of one half cycle, whole or fractional; not 0.
         std::optional<Value> eta_min;  ///< float, default 0.0: The lowest rate.
         std::optional<Value> last_epoch;  ///< int, default -1: Must be -1 (the schedule starts at its first step; resume with load_state_dict).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"optimizer", &Params::optimizer}, {"T_max", &Params::T_max}, {"eta_min", &Params::eta_min}, {"last_epoch", &Params::last_epoch}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.

@@ -1133,8 +1133,8 @@ pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
 /// default it replaces; diagnostics.activity_begin / _end start and read the activity record). Its schema says so.
 pub const MOJOLEARN_FUNCTION_PROCESS_STATE: i64 = 536870912;
 /// A bit of mojolearn_function_describe's *flags (audit w682d): the function WRITES some array it is given in place
-/// (nn.init's tensor, clip_grad_norm_'s gradients, an out=; mojolearn_function_array's documentation names which), so a
-/// language that tells a shared borrow from a mutable one lends that call's arrays mutably.
+/// (nn.init's tensor, clip_grad_norm_'s gradients, an out=), so a language that tells a shared borrow from a mutable one
+/// lends that call's arrays mutably. The same bit in mojolearn_function_array's *dtypes marks each array it writes.
 pub const MOJOLEARN_FUNCTION_WRITES_IN_PLACE: i64 = 1073741824;
 /// ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
 /// column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
@@ -1497,7 +1497,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 964439044110449170;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 532307526052885371;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -9658,7 +9658,8 @@ extern "C" {
     /// Parameter `index`: as mojolearn_estimator_param answers an estimator's.
     pub fn mojolearn_function_param(function: i64, index: i64, name_buf: *mut c_char, name_cap: i64, reads: *mut i64, default_kind: *mut i64, default_number: *mut f64, text_buf: *mut c_char, text_cap: i64) -> i64;
     /// Array `index`: its name, the dtypes it takes as given (*dtypes, MOJOLEARN_FUNCTION_DTYPE_* bits: any other is
-    /// converted once, or refused), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
+    /// converted once, or refused; MOJOLEARN_FUNCTION_WRITES_IN_PLACE beside them for an array the function writes in
+    /// place when it is given), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
     /// optional.
     pub fn mojolearn_function_array(function: i64, index: i64, name_buf: *mut c_char, cap: i64, dtypes: *mut i64, rank: *mut i64, optional: *mut i64) -> i64;
     /// Visible output `index`: its name into name_buf with its NUL, *length the name's length in bytes (always written; a

@@ -6450,8 +6450,8 @@ const _KW_DOCS = String[
     "- `lengthscale` (default `1.0`): RBF kernel lengthscale.",
     "- `noise_variance` (default `1.0`): Observation noise variance.",
     "- `jitter` (default `1e-06`): Diagonal jitter added to the inducing covariance.",
-    "- `milestones` (required): 1 to 8 rising epochs.",
-    "- `T_max` (required): The epochs of one half cycle.",
+    "- `milestones` (required): 1 to 8 epochs, in any order; an epoch given twice multiplies by gamma twice, as in PyTorch.",
+    "- `T_max` (required): The epochs of one half cycle, whole or fractional; not 0.",
     "- `eta_min` (default `0.0`): The lowest rate.",
     "- `T_0` (required): The first cycle's epochs.",
     "- `T_mult` (default `1`): The cycle growth, a whole number >= 1.",
@@ -11007,7 +11007,7 @@ _readings(::Type{Estimator{:RMSprop}}) = Dict{String,String}("params" => "held_a
 _param_names(::Type{Estimator{:RMSprop}}) = ("params", "lr", "alpha", "eps", "weight_decay", "momentum", "centered", "capturable", "foreach", "maximize", "differentiable", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:RMSprop}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("square_avg"), Symbol("state"), Symbol("n_total"))
 _methods(::Type{Estimator{:RMSprop}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_RMSprop_bind_params = _Method("RMSprop", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_RMSprop_bind_params = _Method("RMSprop", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_RMSprop_step = _Method("RMSprop", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::RMSprop, args...; kwargs...) = _call_rich(model, _M_RMSprop_step, args, kwargs)
 const _M_RMSprop_zero_grad = _Method("RMSprop", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11127,7 +11127,7 @@ _readings(::Type{Estimator{:Adagrad}}) = Dict{String,String}("params" => "held_a
 _param_names(::Type{Estimator{:Adagrad}}) = ("params", "lr", "lr_decay", "weight_decay", "initial_accumulator_value", "eps", "foreach", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:Adagrad}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("sum"), Symbol("state"))
 _methods(::Type{Estimator{:Adagrad}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_Adagrad_bind_params = _Method("Adagrad", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_Adagrad_bind_params = _Method("Adagrad", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_Adagrad_step = _Method("Adagrad", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::Adagrad, args...; kwargs...) = _call_rich(model, _M_Adagrad_step, args, kwargs)
 const _M_Adagrad_zero_grad = _Method("Adagrad", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11243,7 +11243,7 @@ _readings(::Type{Estimator{:Lion}}) = Dict{String,String}("params" => "held_arra
 _param_names(::Type{Estimator{:Lion}}) = ("params", "lr", "betas", "weight_decay", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:Lion}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("exp_avg"), Symbol("state"))
 _methods(::Type{Estimator{:Lion}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_Lion_bind_params = _Method("Lion", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_Lion_bind_params = _Method("Lion", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_Lion_step = _Method("Lion", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::Lion, args...; kwargs...) = _call_rich(model, _M_Lion_step, args, kwargs)
 const _M_Lion_zero_grad = _Method("Lion", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11362,7 +11362,7 @@ _readings(::Type{Estimator{:Adafactor}}) = Dict{String,String}("params" => "held
 _param_names(::Type{Estimator{:Adafactor}}) = ("params", "lr", "beta2_decay", "eps", "d", "weight_decay", "foreach", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:Adafactor}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("state"))
 _methods(::Type{Estimator{:Adafactor}}) = ("bind_params", "step", "zero_grad", "set_lr", "set_t", "set_state", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "state_items", "step_all_reduce", "join", "leave")
-const _M_Adafactor_bind_params = _Method("Adafactor", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_Adafactor_bind_params = _Method("Adafactor", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_Adafactor_step = _Method("Adafactor", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::Adafactor, args...; kwargs...) = _call_rich(model, _M_Adafactor_step, args, kwargs)
 const _M_Adafactor_zero_grad = _Method("Adafactor", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11488,7 +11488,7 @@ _readings(::Type{Estimator{:LAMB}}) = Dict{String,String}("params" => "held_arra
 _param_names(::Type{Estimator{:LAMB}}) = ("params", "lr", "bias_correction", "betas", "eps", "weight_decay", "grad_averaging", "max_grad_norm", "trust_clip", "always_adapt", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:LAMB}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("flags"), Symbol("state"))
 _methods(::Type{Estimator{:LAMB}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_flags", "set_state", "step_all_reduce", "join", "leave")
-const _M_LAMB_bind_params = _Method("LAMB", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_LAMB_bind_params = _Method("LAMB", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_LAMB_step = _Method("LAMB", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::LAMB, args...; kwargs...) = _call_rich(model, _M_LAMB_step, args, kwargs)
 const _M_LAMB_zero_grad = _Method("LAMB", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11608,7 +11608,7 @@ _readings(::Type{Estimator{:Adamax}}) = Dict{String,String}("params" => "held_ar
 _param_names(::Type{Estimator{:Adamax}}) = ("params", "lr", "betas", "eps", "weight_decay", "foreach", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:Adamax}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("state"))
 _methods(::Type{Estimator{:Adamax}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_Adamax_bind_params = _Method("Adamax", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_Adamax_bind_params = _Method("Adamax", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_Adamax_step = _Method("Adamax", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::Adamax, args...; kwargs...) = _call_rich(model, _M_Adamax_step, args, kwargs)
 const _M_Adamax_zero_grad = _Method("Adamax", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -11728,7 +11728,7 @@ _readings(::Type{Estimator{:NAdam}}) = Dict{String,String}("params" => "held_arr
 _param_names(::Type{Estimator{:NAdam}}) = ("params", "lr", "betas", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay", "foreach", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:NAdam}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("state"))
 _methods(::Type{Estimator{:NAdam}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_NAdam_bind_params = _Method("NAdam", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_NAdam_bind_params = _Method("NAdam", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_NAdam_step = _Method("NAdam", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::NAdam, args...; kwargs...) = _call_rich(model, _M_NAdam_step, args, kwargs)
 const _M_NAdam_zero_grad = _Method("NAdam", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -14335,7 +14335,7 @@ _readings(::Type{Estimator{:RAdam}}) = Dict{String,String}("params" => "held_arr
 _param_names(::Type{Estimator{:RAdam}}) = ("params", "lr", "betas", "eps", "weight_decay", "decoupled_weight_decay", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:RAdam}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("state"))
 _methods(::Type{Estimator{:RAdam}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_RAdam_bind_params = _Method("RAdam", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_RAdam_bind_params = _Method("RAdam", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_RAdam_step = _Method("RAdam", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::RAdam, args...; kwargs...) = _call_rich(model, _M_RAdam_step, args, kwargs)
 const _M_RAdam_zero_grad = _Method("RAdam", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
@@ -14453,7 +14453,7 @@ _readings(::Type{Estimator{:Adadelta}}) = Dict{String,String}("params" => "held_
 _param_names(::Type{Estimator{:Adadelta}}) = ("params", "lr", "rho", "eps", "weight_decay", "foreach", "maximize", "numeric_mode", "device", "module", "groups")
 _attribute_names(::Type{Estimator{:Adadelta}}) = (Symbol("t"), Symbol("lr"), Symbol("step_state_"), Symbol("resident_"), Symbol("state"))
 _methods(::Type{Estimator{:Adadelta}}) = ("bind_params", "step", "zero_grad", "state_dict", "load_state_dict", "param_groups", "add_param_group", "set_group_option", "set_lr", "set_t", "set_state", "step_all_reduce", "join", "leave")
-const _M_Adadelta_bind_params = _Method("Adadelta", "bind_params", :none; rich = _Rich(String[], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_Adadelta_bind_params = _Method("Adadelta", "bind_params", :none; rich = _Rich(String["groups"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 const _M_Adadelta_step = _Method("Adadelta", "step", :none; rich = _Rich(String["grads", "closure"], Tuple{String,Bool,Bool,Bool}[("params", true, false, true), ("grads", false, false, true)], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}(), String["params"]))
 Base.step(model::Adadelta, args...; kwargs...) = _call_rich(model, _M_Adadelta_step, args, kwargs)
 const _M_Adadelta_zero_grad = _Method("Adadelta", "zero_grad", :none; rich = _Rich(String["grads", "set_to_none"], Tuple{String,Bool,Bool,Bool}[("grads", true, false, true)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
