@@ -5,8 +5,8 @@
 """The sparse LU's defining properties on systems larger than a verify test holds (lanes w786 and w791;
 decomposition/sparse_square_run.mojo), each recomputed here in float64 from the answers: Pr A Pc = L U entry by entry with
 L unit lower and U upper triangular, the multipliers of partial pivoting at most 1, every ordering a permutation, A x = b
-to a backward stable solve's error, the same words of L and U whatever the panel and by fronts as by columns, spilu's storage within fill_factor under each of
-its rules, and the triangular solves' own residual. The matrix is a five-point grid with a wind, whose fronts are small and
+to a backward stable solve's error, the same words of L and U whatever the panel and by fronts as by columns, spilu's
+storage within fill_factor under each of its rules, and the triangular solves' own residual. The matrix is a five-point grid with a wind, whose fronts are small and
 large, with parents and without. Beside it: the sparse exponential of order 324, where the 1-norms are estimated, against
 the Taylor series of expm_multiply, and the singular values of a grid's Laplacian against their closed form.
 
