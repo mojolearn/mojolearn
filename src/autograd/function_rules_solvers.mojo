@@ -1597,17 +1597,33 @@ def _weights_matrix(mut p: RuleProgram, table: _Tableau) raises -> Int:
     return p.join(rows, 0)
 
 
-def _terms(mut p: RuleProgram, table: _Tableau, x: Int, count: Int) raises -> Int:
-    """The interpolant's terms at the positions `x` (count,), a column a term: (count, basis)."""
+def _terms(mut p: RuleProgram, table: _Tableau, x: Int, count: Int, sloped: Bool, mut slopes: Int) raises -> Int:
+    """The interpolant's terms at the positions `x` (count,), a column a term: (count, basis). `sloped`: their
+    derivatives in x too, into `slopes`, by the product rule along the same chain (a term is the one before it times x,
+    or times 1 - x)."""
     var columns = List[Int]()
+    var steep = List[Int]()
     var one = p.number(x, Float32(1))
     var rest = p.sub(one, x)
     var term = x
+    var slope = -1
+    if sloped:
+        slope = p.full([count], Float32(1))
     for q in range(table.basis):  # small-loop(the interpolant's terms: at most 7)
         if q > 0:
-            term = p.mul(term, rest if table.turns and q % 2 == 1 else x)
+            var turn = table.turns and q % 2 == 1
+            var by = rest if turn else x
+            if sloped:
+                var carried = p.mul(slope, by)
+                slope = p.sub(carried, term) if turn else p.add(carried, term)
+            term = p.mul(term, by)
         var column = p.reshape(term, [count, 1])
         columns.append(column)
+        if sloped:
+            var slope_column = p.reshape(slope, [count, 1])
+            steep.append(slope_column)
+    if sloped:
+        slopes = p.join(steep, 1)
     return p.join(columns, 1)
 
 
@@ -1640,9 +1656,9 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         return False
     if eval_at >= 0 and call.in_shapes[eval_at].count() != points:
         return False
-    var of_args = r.wants(args_at)
     var of_span = r.wants(span_at)
-    if not (r.wants(y0_at) or of_args or of_span):
+    var of_eval = r.wants(eval_at)
+    if not (r.wants(y0_at) or r.wants(args_at) or of_span or of_eval):
         return True
     if method == "Radau" or method == "BDF" or method == "LSODA":
         _refuse_always(r, String("method '") + method + "' steps by an implicit formula whose own iteration and "
@@ -1655,69 +1671,100 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     if table.stages == 0:
         return False
     var steps = points - 1
-    var steps_at = -1
     var rows_at = -1
     if dense:
-        if of_span:
-            _refuse_always(r, String(_SPAN_WORDS))
-            return True
-        steps_at = _output_named(solver, String("ts"))
         rows_at = _output_named(solver, String("interpolants"))
-        if extent <= 0 or steps_at < 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
+        if extent <= 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
             _refuse_always(r, String(_DENSE_WORDS))
             return True
         steps = extent
+        # the guard: an integration of no length (the interpolants' direction is that of tf - t0 as float32)
+        var ends = r.guard.line(span_at)
+        var first = r.guard.narrow(ends, 0, 0, 1)
+        var last = r.guard.narrow(ends, 0, 1, 1)
+        var same = r.guard.compare(RULE_EQ, first, last)
+        r.refuse_if(same, String(_POINT_WORDS))
+    if steps < 1:
+        return False
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     # FORWARD: what the backward replays is kept; nothing else
-    var times_kept = 0    # the steps' times, (steps + 1,)
+    var since_kept = -1   # the steps' times since t0, (steps + 1,)
     var body_kept = 0     # the answer (n, points), or with t_eval the steps' interpolants, a row a step
     var eval_kept = -1    # t_eval
     if dense:
-        times_kept = r.keep_output(steps_at, [steps + 1])
         body_kept = r.keep_output(rows_at, [steps, _ROW_HEAD + (1 + table.rows) * n])
         eval_kept = r.keep_input(eval_at)
     else:
         body_kept = r.keep_answer()
-        times_kept = r.keep_output(times_at, [points])
+        var times = r.forward.output(r.n, times_at, [points])
+        var since = _since_start(r.forward, times, points)
+        since_kept = _keep(r, since)
+    var span_kept = r.keep_input(span_at)
     var args_kept = -1
     if args_at >= 0:
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
-    return _replay(call, r, asks, table, program, n, k, steps, points, times_kept, body_kept, eval_kept, args_kept, g,
-                   y0_at, args_at, span_at)
+    return _replay(call, r, asks, table, program, n, k, steps, points, since_kept, body_kept, eval_kept, span_kept,
+                   args_kept, g, y0_at, args_at, span_at, eval_at)
+
+
+def _since_start(mut p: RuleProgram, times: Int, count: Int) raises -> Int:
+    """The answered `times` (count,) less the first one, subtracted in float64 as the solve answers them and then cast:
+    the solver's own time words, whose differences are its own steps' lengths. (In float32 the subtraction of two times
+    near 2000 would keep three digits of a step of 0.1.) By the library's own running integral of the constant 1,
+    integrate.cumulative_trapezoid, which reads the float64 field beside the tensor."""
+    var ones = String("[1.0")
+    for _ in range(1, count):  # small-loop(the solver's steps, once per binding)
+        ones += ", 1.0"
+    ones += "]"
+    return p.call(String("integrate.cumulative_trapezoid"), [times],
+                  String("\"y\": {\"@array\": ") + ones + "}, " + rule_mark(String("x"), 0) + ", \"initial\": 0", [count])
 
 
 def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, program: String, n: Int, k: Int,
-            steps: Int, points: Int, times: Int, kept: Int, requested: Int, args_kept: Int, g: Int, y0_at: Int,
-            args_at: Int, span_at: Int) raises -> Bool:
-    """The backward program of solve_ivp's rule over its `steps` steps, the last first (module note). `times`: the
-    steps' times (steps + 1,). `requested` < 0: `kept` is the answer (n, points), a state a step's end, and `g` its
-    gradient; else `requested` holds t_eval's `points` times, `kept` is the `interpolants` (a row a step) and `g`
-    (n, points) the gradient of the states at those times."""
+            steps: Int, points: Int, since: Int, kept: Int, requested: Int, span_kept: Int, args_kept: Int, g: Int,
+            y0_at: Int, args_at: Int, span_at: Int, eval_at: Int) raises -> Bool:
+    """The backward program of solve_ivp's rule over its `steps` steps, the last first (module note). `requested` < 0:
+    `kept` is the answer (n, points), a state a step's end, `g` its gradient and `since` the steps' times since t0
+    (steps + 1,); else `requested` holds t_eval's `points` times, `kept` is the `interpolants` (a row a step, with its
+    times in the solver's own time) and `g` (n, points) the gradient of the states at those times. `span_kept`:
+    t_span, whose t0 the solver adds to its own time where it calls the function."""
     var dense = requested >= 0
     var of_args = r.wants(args_at)
-    var of_span = r.wants(span_at) and not dense
+    var of_span = r.wants(span_at)
+    var of_eval = dense and r.wants(eval_at)
+    var sloped = dense and (of_eval or of_span)   # the interpolants' derivatives in the time are read
     var made = _made(String(""), program)
+    var ends = r.backward.line(span_kept)
+    var t_first = r.backward.narrow(ends, 0, 0, 1)   # t0
     var theta = -1
     if k > 0:
         theta = r.backward.line(args_kept)
     var starts = 0    # a step's start state a row
     var seeds = -1    # the gradient of a step's end state a row (t_eval None)
     var lam = 0
-    var at_times = -1   # t_eval along the integration's direction, (points,)
+    var at_times = -1   # t_eval in the solver's own time, (points,)
     var toward = -1     # the direction, +1 or -1, (1,)
     var matrix = -1     # the interpolant's weights
-    var eval_flat = -1
+    var row_starts = -1    # t_eval: the steps' starts, ends and lengths in the solver's own time, (steps,)
+    var row_ends = -1
+    var row_lengths = -1
     if dense:
         starts = r.backward.narrow(kept, 1, _ROW_HEAD, n)
         lam = r.backward.full([n], Float32(0))
-        eval_flat = r.backward.line(requested)
-        var first_time = r.backward.narrow(times, 0, 0, 1)
-        var last_time = r.backward.narrow(times, 0, steps, 1)
-        var span = r.backward.sub(last_time, first_time)
+        var t_last = r.backward.narrow(ends, 0, 1, 1)
+        var span = r.backward.sub(t_last, t_first)
         toward = r.backward.sign(span)
-        at_times = r.backward.mul(eval_flat, toward)
+        var eval_flat = r.backward.line(requested)
+        var elapsed = r.backward.sub(eval_flat, t_first)
+        at_times = r.backward.mul(elapsed, toward)
         matrix = _weights_matrix(r.backward, table)
+        var start_column = r.backward.narrow(kept, 1, _ROW_START, 1)
+        row_starts = r.backward.reshape(start_column, [steps])
+        var end_column = r.backward.narrow(kept, 1, _ROW_END, 1)
+        row_ends = r.backward.reshape(end_column, [steps])
+        var length_column = r.backward.narrow(kept, 1, _ROW_LENGTH, 1)
+        row_lengths = r.backward.reshape(length_column, [steps])
     else:
         starts = r.backward.transpose(kept)
         seeds = r.backward.transpose(g)
@@ -1726,29 +1773,46 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
     var theta_bar = -1   # (k, 1)
     var start_bar = -1   # the gradient of the steps' start times, (1, 1)
     var length_bar = -1  # the gradient of the last step's length, (1, 1)
+    var eval_bar = -1    # the gradient of t_eval, (points,)
     var j = steps - 1
     while j >= 0:  # driver-loop: over the solver's steps, the last first (program building, once per binding)
-        var t_here = r.backward.narrow(times, 0, j, 1)
-        var t_next = r.backward.narrow(times, 0, j + 1, 1)
-        var h = r.backward.sub(t_next, t_here)
+        var from_start = -1   # the step's start less t0, and its length, both with the direction's sign, (1,)
+        var h = -1
+        var from_here = -1    # t_eval: the same two in the solver's own time
+        var length = -1
+        if dense:
+            from_here = r.backward.narrow(row_starts, 0, j, 1)
+            length = r.backward.narrow(row_lengths, 0, j, 1)
+            from_start = r.backward.mul(from_here, toward)
+            h = r.backward.mul(length, toward)
+        else:
+            from_start = r.backward.narrow(since, 0, j, 1)
+            var to_end = r.backward.narrow(since, 0, j + 1, 1)
+            h = r.backward.sub(to_end, from_start)
         var row = r.backward.narrow(starts, 0, j, 1)
         var state = r.backward.reshape(row, [n])
         var lam_column = r.backward.reshape(lam, [n, 1])
         var by_stage = -1   # t_eval: the seeds of the stages, a column a stage, (n, total)
         var direct = -1     # t_eval: the seed of the step's start state, (n, 1)
+        var inside = g      # t_eval: the gradient of the states at the times of this step, 0 at the others
+        var x = -1          # where those times lie in it, 0 .. 1, and 0 for the others
+        var slopes = -1     # the interpolant's terms' derivatives there
         if dense:
-            var inside = g
+            var past = r.backward.sub(at_times, from_here)
+            x = r.backward.div(past, length)
+            var within = -1
             if j > 0:
-                var from_here = r.backward.mul(t_here, toward)
-                var after = r.backward.compare(RULE_GT, at_times, from_here)
-                inside = r.backward.mul(inside, after)
+                within = r.backward.compare(RULE_GT, at_times, from_here)
             if j < steps - 1:
-                var to_next = r.backward.mul(t_next, toward)
+                var to_next = r.backward.narrow(row_ends, 0, j, 1)
                 var before = r.backward.compare(RULE_LE, at_times, to_next)
-                inside = r.backward.mul(inside, before)
-            var since = r.backward.sub(eval_flat, t_here)
-            var x = r.backward.div(since, h)
-            var terms = _terms(r.backward, table, x, points)
+                within = before if within < 0 else r.backward.mul(within, before)
+            if within >= 0:
+                # (a time of another step takes x = 0: far outside, a power of x would leave float32's range, and an
+                # infinity times the 0 of `inside` is not a number)
+                inside = r.backward.mul(inside, within)
+                x = r.backward.mul(x, within)
+            var terms = _terms(r.backward, table, x, points, sloped, slopes)
             var weights = r.backward.matmul(terms, matrix)
             by_stage = r.backward.matmul(inside, weights)
             direct = r.backward.sum(inside, [1])
@@ -1761,12 +1825,13 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
         var gathered = -1            # sum_i (d(h K_i)/dy_j)^T u_i, (n, 1)
         for i in range(table.total):  # small-loop(the stages of one step: at most 16)
             var point = state
-            var tau = t_here
+            var elapsed = from_start
             if i > 0:
                 var ahead = _weighted(r.backward, h_k, table.a, i * table.total, i)
                 point = r.backward.add(state, ahead)
                 var part = r.backward.scale(h, table.c[i])
-                tau = r.backward.add(t_here, part)
+                elapsed = r.backward.add(from_start, part)
+            var tau = r.backward.add(t_first, elapsed)
             var parts: List[Int] = [tau, point]
             if k > 0:
                 parts.append(theta)
@@ -1840,6 +1905,32 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
                 var length_t = r.backward.transpose(by_length[i])
                 var to_length = r.backward.matmul(length_t, seed)
                 length_bar = to_length if length_bar < 0 else r.backward.add(length_bar, to_length)
+        if sloped:
+            # the state at a time t_e of this step moves by sum_i W_i'(x) (h K_i) dx, x = (t_e - t_j) / h: `per_time` is
+            # the gradient of t_e; the step's start gives its opposite, and the last step's length -x of it
+            var columns = List[Int]()
+            for i in range(table.total):  # small-loop(the stages of one step: at most 16)
+                var column = r.backward.reshape(h_k[i], [n, 1])
+                columns.append(column)
+            var stages = r.backward.join(columns, 1)
+            var steep = r.backward.matmul(slopes, matrix)
+            var steep_t = r.backward.transpose(steep)
+            var speeds = r.backward.matmul(stages, steep_t)
+            var weighed = r.backward.mul(inside, speeds)
+            var each = r.backward.sum(weighed, [0])
+            var flat = r.backward.reshape(each, [points])
+            var per_time = r.backward.div(flat, h)
+            if of_eval:
+                eval_bar = per_time if eval_bar < 0 else r.backward.add(eval_bar, per_time)
+            if of_span:
+                var moved = r.backward.sum(per_time, [0])
+                var by_move = r.backward.reshape(moved, [1, 1])
+                start_bar = r.backward.sub(start_bar, by_move)
+            if need_length:
+                var placed = r.backward.mul(per_time, x)
+                var stretched = r.backward.sum(placed, [0])
+                var by_stretch = r.backward.reshape(stretched, [1, 1])
+                length_bar = r.backward.sub(length_bar, by_stretch)
         # lam_j
         var carried = lam
         if gathered >= 0:
@@ -1862,9 +1953,12 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
     if of_span and start_bar >= 0 and length_bar >= 0:
         # t0 moves every step's start and shortens the last step; tf lengthens the last step (module note)
         var by_first = r.backward.sub(start_bar, length_bar)
-        var ends = r.backward.join([by_first, length_bar], 0)
-        var span_bar = r.backward.reshape(ends, call.in_shapes[span_at].dims())
+        var by_ends = r.backward.join([by_first, length_bar], 0)
+        var span_bar = r.backward.reshape(by_ends, call.in_shapes[span_at].dims())
         r.give(span_at, span_bar)
+    if of_eval and eval_bar >= 0:
+        var times_bar = r.backward.reshape(eval_bar, call.in_shapes[eval_at].dims())
+        r.give(eval_at, times_bar)
     return True
 
 
