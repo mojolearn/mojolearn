@@ -61,8 +61,6 @@ its own handling of ties, so its numbers are met to rounding and its tables wher
     are summed in float64 from the highest (all are 0 or more: no cancellation), so the volume is right to
     2 (primes + 2) units in the last place whatever the points' sizes and whichever point is first. Cones from a point,
     which stood here until lane w794, lose it altogether when the hull is 2^100 times longer than wide.
-  * ON THE CPU WHATEVER THE LIBRARY: the insertion above HULL_DEVICE_DIM dimensions (a kernel holds a determinant in its
-    own memory); the call's execution record says so (x_neighbors/graph_fn_entry.mojo).
 
 WHAT A KERNEL HERE ASKS OF A DEVICE. 64-bit whole numbers with `*`, `%`, `//`, shifts and compares (`mod_mul` is a product
 below 2^62 and its remainder; every kernel of the product divides 64-bit indices, and the Halton kernel of

@@ -16,8 +16,7 @@ point are the simplices, those with it the convex hull's facets. With the point 
 facets without it are the upper hull: the simplices whose spheres hold every point.
 
 THE COLUMNS. The CPU column runs the insertion. A GPU column finds the same facets in rounds, every ridge of a round at once
-(x_neighbors/hull_dev.mojo, up to HULL_DEVICE_DIM dimensions; above, a GPU library runs the CPU column's body and its entry
-says so). Both decide by the exact signs of x_neighbors/hull_points.mojo, so the facets, their corners' places included, are
+(x_neighbors/hull_dev.mojo), in any dimension. Both decide by the exact signs of x_neighbors/hull_points.mojo, so the facets, their corners' places included, are
 the same. The points' preparation and the answers (x_neighbors/hull_tables.mojo) are one body, over the host's cores or a
 thread per item. No state."""
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -30,7 +29,7 @@ from core.sparse_typed import group_stable
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import CSG_TPB, _dev_scan, _dev_word, _blocks, _gid, _I32P, _U32P
-from x_neighbors.hull_dev import HULL_DEVICE_DIM, HullDevPoints, hull_device_facets
+from x_neighbors.hull_dev import HULL_FRAME_DIM, HullDevPoints, _part_of, hull_device_facets
 from x_neighbors.hull_points import (
     HullPoints, HULL_FEW_TEXT, HULL_NONE, HULL_ORDER_SEED, HULL_OUTSIDE_TEXT, dual_cell, pow2_word, unit_shift,
 )
@@ -42,13 +41,8 @@ from x_neighbors.hull_tables import (
 
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
-#: `scratch_words` of the most dimensions a device takes
-comptime _SCRATCH = 2 * HULL_DEVICE_DIM * HULL_DEVICE_DIM + 2 * HULL_DEVICE_DIM
-
-
-def hull_on_device(dim: Int) -> Bool:
-    """Whether this library finds a hull in `dim` dimensions (a lifted set's: one more than its points) on its device."""
-    return not MEMBER_ROUTE_COLUMN_HOST and dim <= HULL_DEVICE_DIM
+#: `scratch_words` of the most dimensions whose scratch stands in a thread's own memory
+comptime _SCRATCH = 2 * HULL_FRAME_DIM * HULL_FRAME_DIM + 2 * HULL_FRAME_DIM
 
 
 # ---------------------------------------------------------------- the CPU column's insertion
@@ -542,16 +536,22 @@ struct _TablesHost(HullExec, Movable):
 # ---------------------------------------------------------------- a GPU column
 
 
-def tab_kernel[STEP: Int](
-    count: Int64, a0: Int64, a1: Int64, n: Int32, given: Int32, dim: Int32, f: Int32, kind: Int32, pole: Int32, width: Int32,
-    used: Int32, all: Int32, h: _I32P, i32: _I32P, u: _U64P, keys: _U32P, vals: _U32P, points: _U64P,
-    mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P,
+def tab_kernel[STEP: Int, HELD: Bool](
+    count: Int64, begin: Int64, a0: Int64, a1: Int64, n: Int32, given: Int32, dim: Int32, f: Int32, kind: Int32, pole: Int32,
+    width: Int32, used: Int32, all: Int32, h: _I32P, i32: _I32P, u: _U64P, keys: _U32P, vals: _U32P, points: _U64P,
+    mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, work: _U64P,
 ):
-    var t = _gid()
-    if t >= Int(count):
+    """The items begin .. begin + count - 1 of a step; a heavy one's scratch in the thread's own memory (`HELD`) or in its
+    part of `work` (x_neighbors/hull_dev.mojo's note)."""
+    var thread = _gid()
+    if thread >= Int(count):
         return
+    var t = Int(begin) + thread
     var at = HullAt(Int(n), Int(given), Int(dim), Int(f), Int(kind), Int(used))
-    comptime if tab_heavy(STEP):
+    comptime if tab_heavy(STEP) and not HELD:
+        tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
+                       points, mant, shift, primes, powers, _part_of(work, thread, scratch_words(Int(dim))))
+    elif tab_heavy(STEP):
         var a = Array[UInt64, _SCRATCH](fill=UInt64(0))
         tab_item[STEP](t, at, Int(a0), Int(a1), Int(pole), Int(width), Int(used), Int(all), h, i32, u, keys, vals,
                        points, mant, shift, primes, powers, a.unsafe_ptr())
@@ -597,12 +597,22 @@ struct _TablesDevice(HullExec, Movable):
     def run[STEP: Int](mut self, count: Int, a0: Int, a1: Int) raises:
         if count <= 0:
             return
-        self.ctx.enqueue_function[tab_kernel[STEP]](
-            Int64(count), Int64(a0), Int64(a1), Int32(self.at.n), Int32(self.at.given), Int32(self.at.dim), Int32(self.at.f),
-            Int32(self.at.kind), Int32(self.dev.pts.pole), Int32(self.dev.pts.most + 1), Int32(self.dev.pts.count),
-            Int32(len(self.dev.pts.primes)), self.table.unsafe_ptr(), self.i32.unsafe_ptr(), self.u.unsafe_ptr(),
-            self.keys.unsafe_ptr(), self.vals.unsafe_ptr(), self.dev.points.unsafe_ptr(), self.dev.mant.unsafe_ptr(), self.dev.shift.unsafe_ptr(), self.dev.primes.unsafe_ptr(),
-            self.dev.powers.unsafe_ptr(), grid_dim=_blocks(count), block_dim=CSG_TPB)
+        comptime if tab_heavy(STEP):
+            if self.at.dim > HULL_FRAME_DIM:
+                var each = self.dev.together(scratch_words(self.at.dim))
+                for begin in range(0, count, each):  # driver-loop: over the launches the work words take
+                    self._launch[STEP, False](begin, min(each, count - begin), a0, a1)
+                return
+        self._launch[STEP, True](0, count, a0, a1)
+
+    def _launch[STEP: Int, HELD: Bool](mut self, begin: Int, count: Int, a0: Int, a1: Int) raises:
+        self.ctx.enqueue_function[tab_kernel[STEP, HELD]](
+            Int64(count), Int64(begin), Int64(a0), Int64(a1), Int32(self.at.n), Int32(self.at.given), Int32(self.at.dim),
+            Int32(self.at.f), Int32(self.at.kind), Int32(self.dev.pts.pole), Int32(self.dev.pts.most + 1),
+            Int32(self.dev.pts.count), Int32(len(self.dev.pts.primes)), self.table.unsafe_ptr(), self.i32.unsafe_ptr(),
+            self.u.unsafe_ptr(), self.keys.unsafe_ptr(), self.vals.unsafe_ptr(), self.dev.points.unsafe_ptr(),
+            self.dev.mant.unsafe_ptr(), self.dev.shift.unsafe_ptr(), self.dev.primes.unsafe_ptr(),
+            self.dev.powers.unsafe_ptr(), self.dev.work.unsafe_ptr(), grid_dim=_blocks(count), block_dim=CSG_TPB)
 
     def sort(mut self, count: Int, bound: Int) raises:
         self.sorter.sort(self.ctx, count, self.keys, self.vals)
@@ -680,35 +690,35 @@ struct _TablesDevice(HullExec, Movable):
 
 def convex_hull_of(var points: List[UInt64], n: Int, d: Int) raises -> HullAnswer:
     """`scipy.spatial.ConvexHull` of n points of d float64 coordinates, given as their words."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d):
-            var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_HULL, n, False)
-            return hull_answer(e)
-    var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_HULL, n)
-    return hull_answer(e)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_HULL, n)
+        return hull_answer(e)
+    else:
+        var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_HULL, n, False)
+        return hull_answer(e)
 
 
 def delaunay_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises -> DelaunayAnswer:
     """`scipy.spatial.Delaunay`: the point at infinity above the lifted points leaves the nearest-site triangulation, below
     them the farthest."""
     var pole = -1 if furthest else 1
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d + 1):
-            var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_DELAUNAY, n, False)
-            return delaunay_answer(e)
-    var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_DELAUNAY, n)
-    return delaunay_answer(e)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_DELAUNAY, n)
+        return delaunay_answer(e)
+    else:
+        var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_DELAUNAY, n, False)
+        return delaunay_answer(e)
 
 
 def voronoi_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises -> VoronoiAnswer:
     """`scipy.spatial.Voronoi`, of the nearest site or (`furthest`) of the farthest."""
     var pole = -1 if furthest else 1
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d + 1):
-            var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_VORONOI, n, False)
-            return voronoi_answer(e)
-    var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_VORONOI, n)
-    return voronoi_answer(e)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _TablesHost(points^, n, d, True, pole, HULL_KIND_VORONOI, n)
+        return voronoi_answer(e)
+    else:
+        var e = _TablesDevice(points, n, d, True, pole, HULL_KIND_VORONOI, n, False)
+        return voronoi_answer(e)
 
 
 # ---------------------------------------------------------------- lane w807: the sphere, the halfspaces, the search
@@ -717,12 +727,12 @@ def voronoi_of(var points: List[UInt64], n: Int, d: Int, furthest: Bool) raises 
 def spherical_voronoi_of(var points: List[UInt64], n: Int, d: Int, param: List[UInt64]) raises -> SphereAnswer:
     """`scipy.spatial.SphericalVoronoi` of n points of d float64 coordinates on a sphere. `param`: the center (d words),
     then x_neighbors/hull_tables.mojo's PARAM_* words (the radius, the threshold times it, its square, the radius's)."""
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d):
-            var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_SPHERE, n, False)
-            return sphere_answer(e, param)
-    var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
-    return sphere_answer(e, param)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
+        return sphere_answer(e, param)
+    else:
+        var e = _TablesDevice(points, n, d, False, 1, HULL_KIND_SPHERE, n, False)
+        return sphere_answer(e, param)
 
 
 def halfspace_of(halves: List[UInt64], n: Int, d: Int, mut duals: List[UInt64]) raises -> HalfspaceAnswer:
@@ -733,27 +743,27 @@ def halfspace_of(halves: List[UInt64], n: Int, d: Int, mut duals: List[UInt64]) 
     var param = List[UInt64](length=d + PARAM_WORDS, fill=UInt64(0))
     for c in range(d):  # small-loop(the interior point's coordinates)
         param[c] = halves[n * (d + 1) + c]
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d):
-            var e = _TablesDevice(halves, n, d, False, 1, HULL_KIND_SPHERE, n, True)
-            duals = e.dual_points()
-            return halfspace_answer(e, param)
-    var points = List[UInt64](length=n * d, fill=UInt64(0))
-    var outside: List[Int32] = [Int32(0)]
-    var ph = halves.unsafe_ptr()
-    var pd = points.unsafe_ptr()
-    var po = outside.unsafe_ptr()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var points = List[UInt64](length=n * d, fill=UInt64(0))
+        var outside: List[Int32] = [Int32(0)]
+        var ph = halves.unsafe_ptr()
+        var pd = points.unsafe_ptr()
+        var po = outside.unsafe_ptr()
 
-    def one(i: Int) {imm ph, imm pd, imm po, imm d, imm n}:
-        if not dual_cell(ph, i, d, n, pd):
-            po[0] = Int32(1)
+        def one(i: Int) {imm ph, imm pd, imm po, imm d, imm n}:
+            if not dual_cell(ph, i, d, n, pd):
+                po[0] = Int32(1)
 
-    host_items(one, n, 16 * n * d)
-    if outside[0] != 0:  # (both lists are named here and below, after the last write through their addresses)
-        raise Error(HULL_OUTSIDE_TEXT)
-    duals = points.copy()
-    var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
-    return halfspace_answer(e, param)
+        host_items(one, n, 16 * n * d)
+        if outside[0] != 0:  # (both lists are named here and below, after the last write through their addresses)
+            raise Error(HULL_OUTSIDE_TEXT)
+        duals = points.copy()
+        var e = _TablesHost(points^, n, d, False, 1, HULL_KIND_SPHERE, n)
+        return halfspace_answer(e, param)
+    else:
+        var e = _TablesDevice(halves, n, d, False, 1, HULL_KIND_SPHERE, n, True)
+        duals = e.dual_points()
+        return halfspace_answer(e, param)
 
 
 def search_slack(d: Int) -> UInt64:
@@ -771,9 +781,9 @@ def tsearch_of(var points: List[UInt64], n: Int, asked: Int, d: Int) raises -> L
     same rows); the others are prepared with them, so that every test of one against a simplex is exact, and take no
     part in it."""
     var slack = search_slack(d)
-    comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if hull_on_device(d + 1):
-            var e = _TablesDevice(points, n + asked, d, True, 1, HULL_KIND_SEARCH, n, False)
-            return search_answer(e, n, slack)
-    var e = _TablesHost(points^, n + asked, d, True, 1, HULL_KIND_SEARCH, n)
-    return search_answer(e, n, slack)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var e = _TablesHost(points^, n + asked, d, True, 1, HULL_KIND_SEARCH, n)
+        return search_answer(e, n, slack)
+    else:
+        var e = _TablesDevice(points, n + asked, d, True, 1, HULL_KIND_SEARCH, n, False)
+        return search_answer(e, n, slack)

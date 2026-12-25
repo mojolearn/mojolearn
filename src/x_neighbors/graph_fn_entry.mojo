@@ -105,9 +105,8 @@ from x_neighbors.csgraph_match import csg_full_matching, csg_most_pairs
 from x_neighbors.csgraph_tools import (
     Arcs, arcs_of, dense_form, distances_along, null_mask, shortest_ways, sparse_form, tree_of, ways_before,
 )  # lane w804
-from x_neighbors.hull_dev import HULL_DEVICE_DIM
 from x_neighbors.hull import (
-    convex_hull_of, delaunay_of, halfspace_of, hull_on_device, spherical_voronoi_of, tsearch_of, voronoi_of,
+    convex_hull_of, delaunay_of, halfspace_of, spherical_voronoi_of, tsearch_of, voronoi_of,
 )
 from x_neighbors.hull_tables import PARAM_NEAR, PARAM_NEAR2, PARAM_RADIUS, PARAM_RADIUS2, PARAM_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -1734,7 +1733,6 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
     unsafe_memcpy(dest=points.unsafe_ptr(), src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[0]),
                   count=n * d)
     var furthest = q[3] != 0
-    var name = String("spatial.ConvexHull")
     if operation == GRAPH_FN_CONVEX_HULL:
         var answer = convex_hull_of(points^, n, d)
         _put(a, result_words(String("vertices"), answer.vertices))
@@ -1744,7 +1742,6 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         _put(a, _float64_field(String("area"), answer.area, 0, 0))
         _put(a, _float64_field(String("volume"), answer.volume, 0, 0))
     elif operation == GRAPH_FN_DELAUNAY:
-        name = String("spatial.Delaunay")
         var answer = delaunay_of(points^, n, d, furthest)
         _put(a, result_words(String("simplices"), answer.simplices, 2, d + 1))
         _put(a, result_words(String("neighbors"), answer.neighbors, 2, d + 1))
@@ -1753,7 +1750,6 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         _put(a, result_words(String("vertex_neighbor_indptr"), answer.near_ptr))
         _put(a, result_words(String("vertex_neighbor_indices"), answer.near))
     else:
-        name = String("spatial.Voronoi")
         var answer = voronoi_of(points^, n, d, furthest)
         _put(a, _float64_field(String("vertices"), answer.vertices, 2, d))
         _put(a, result_words(String("ridge_points"), answer.ridge_points, 2, 2))
@@ -1761,8 +1757,6 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         _put(a, result_words(String("ridge_indptr"), answer.ridge_ptr))
         _put(a, result_words(String("regions"), answer.regions))
         _put(a, result_words(String("region_indptr"), answer.region_ptr))
-    if not hull_on_device(d if operation == GRAPH_FN_CONVEX_HULL else d + 1):
-        _host_ran(a, name, "the hull", "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
 
 
 def _float64_field(var name: String, words: List[UInt64], rank: Int, cols: Int) -> ResultArray:
@@ -1821,9 +1815,6 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
                 raise Error("ValueError: Rank of input points must be at least " + String(d))
             raise problem
-        if not hull_on_device(d):
-            _host_ran(a, String("spatial.SphericalVoronoi"), "the hull",
-                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
     elif operation == GRAPH_FN_HALFSPACES:
         var d = q[2] - 1
         if n < 1:
@@ -1845,9 +1836,6 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         _put(a, _float64_field(String("dual_equations"), answer.planes, 2, d + 1))
         _put(a, _float64_field(String("dual_area"), answer.area, 0, 0))
         _put(a, _float64_field(String("dual_volume"), answer.volume, 0, 0))
-        if not hull_on_device(d):
-            _host_ran(a, String("spatial.HalfspaceIntersection"), "the hull",
-                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
     else:
         var d = q[2]
         var rank = q[4]
@@ -1898,9 +1886,6 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("i"), found))
         else:
             _put(a, result_words(String("i"), found, 2, q[6]))
-        if not hull_on_device(d + 1):
-            _host_ran(a, String("spatial.tsearch"), "the triangulation and the search",
-                      "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
 
 
 # 49 .. 54 scipy.spatial's cKDTree / KDTree (lane w807): the functions its object calls, each on the product's own

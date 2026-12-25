@@ -27,8 +27,9 @@ THE POINTS. The coordinates go up once, as their 64-bit words. The differences f
 their shifts, the float32 pairs and the fixed order are made on the device, a thread a point (`HullDevPoints`); the host
 reads four words back, the range of the coordinates' bits, and makes the primes' tables from them.
 
-LIMIT. The device holds a facet's determinant in a thread's own memory: up to HULL_DEVICE_DIM dimensions (a Delaunay
-triangulation has one more than its points). Above that the insertion runs on the CPU and the call says so.
+WHERE A DETERMINANT STANDS (lane w842). Up to HULL_FRAME_DIM dimensions (a Delaunay triangulation has one more than its
+points) in a thread's own memory. Above, in `HullDevPoints.work`, a part of it for each thread of a launch, and a step of
+more items than there are parts is as many launches (`HELD`: chosen before the launch). The arithmetic is the same.
 
 WHAT THE KERNELS ASK OF A DEVICE (lane w794; the list and its reasons are in x_neighbors/hull_points.mojo's note): no
 float64 value (the points' words go through core/d64_words.mojo), 64-bit whole numbers with `%`, 32-bit `pop_count` and
@@ -48,8 +49,12 @@ from x_neighbors.hull_points import (
     mod_digit, mod_rank, point_cell, tie_cell,
 )
 
-comptime HULL_DEVICE_DIM = 8
-comptime _CELLS = HULL_DEVICE_DIM * HULL_DEVICE_DIM
+#: the most dimensions whose determinant stands in a thread's own memory (a kernel's frame is reserved for every thread of
+#: a device, so it stays about a kilobyte)
+comptime HULL_FRAME_DIM = 8
+comptime _CELLS = HULL_FRAME_DIM * HULL_FRAME_DIM
+#: the words of `HullDevPoints.work` above that (more only where one test needs more)
+comptime HULL_WORK_WORDS = 1 << 22
 #: the most dimensions of a float32 test (its expansion holds 2^dim minors)
 comptime HULL_NEAR_DIM = 5
 comptime _MINORS = 1 << HULL_NEAR_DIM
@@ -348,9 +353,18 @@ def hull_open_kernel(
     open.unsafe_store(3 * k + 2, order.unsafe_load(Int(q)))
 
 
-def hull_residue_kernel(
+@always_inline
+def _part_of(work: _U64P, thread: Int, cells: Int) -> _U64P:
+    """A thread's part of the work words, all 0."""
+    var a = work.unsafe_offset(thread * cells)
+    for k in range(cells):
+        a.unsafe_store(k, UInt64(0))
+    return a
+
+
+def hull_residue_kernel[HELD: Bool](
     tests: Int32, begin: Int32, primes_used: Int32, width: Int32, n: Int32, given: Int32, dim: Int32, pole: Int32, open: _I32P,
-    vert: _I32P, mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, residues: _I64P,
+    vert: _I32P, mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, residues: _I64P, work: _U64P,
 ):
     """One open test modulo one prime (`HullPoints.exact_sign`'s rows)."""
     var t = _gid()
@@ -361,16 +375,21 @@ def hull_residue_kernel(
     var q = primes.unsafe_load(which)
     var f = Int(open.unsafe_load(3 * (Int(begin) + i) + 1))
     var x = Int(open.unsafe_load(3 * (Int(begin) + i) + 2))
-    var a = Array[UInt64, _CELLS](fill=UInt64(0))
-    residues.unsafe_store(t, Int64(facet_det_cell(vert, f, x, Int(dim), Int(n), Int(given), Int(pole), mant, shift, powers,
-                                                  Int(width), which, q, a.unsafe_ptr())))
-    _ = a[0]  # (the thread's own words, read through the pointer until here)
+    comptime if HELD:
+        var a = Array[UInt64, _CELLS](fill=UInt64(0))
+        residues.unsafe_store(t, Int64(facet_det_cell(vert, f, x, Int(dim), Int(n), Int(given), Int(pole), mant, shift,
+                                                      powers, Int(width), which, q, a.unsafe_ptr())))
+        _ = a[0]  # (the thread's own words, read through the pointer until here)
+    else:
+        var a = _part_of(work, t, Int(dim) * Int(dim))
+        residues.unsafe_store(t, Int64(facet_det_cell(vert, f, x, Int(dim), Int(n), Int(given), Int(pole), mant, shift,
+                                                      powers, Int(width), which, q, a)))
 
 
-def hull_digit_kernel(
+def hull_digit_kernel[HELD: Bool](
     tests: Int32, begin: Int32, primes_used: Int32, width: Int32, n: Int32, given: Int32, dim: Int32, pole: Int32, open: _I32P,
     vert: _I32P, turn: _I32P, simplex: _I32P, mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, turns: _U64P,
-    residues: _I64P, seen: _I32P,
+    residues: _I64P, seen: _I32P, work: _U64P,
 ):
     """An open test's sign from its residues, which its digits replace; a point on the plane of a facet with the point at
     infinity by `tie_cell`."""
@@ -388,10 +407,16 @@ def hull_digit_kernel(
     var f = Int(open.unsafe_load(3 * (Int(begin) + i) + 1))
     var outside = sign * Int(turn.unsafe_load(f)) * (1 - 2 * foot_slot(vert, f, Int(dim), Int(n))) > 0
     if sign == 0 and _is_corner(vert, f, Int(dim), Int(n)):
-        var a = Array[UInt64, _CELLS](fill=UInt64(0))
-        outside = tie_cell(vert, f, Int(open.unsafe_load(3 * (Int(begin) + i) + 2)), simplex, Int(dim), Int(n), Int(given),
-                           Int(pole), mant, shift, powers, Int(width), primes, turns, count, digits, a.unsafe_ptr())
-        _ = a[0]  # (the thread's own words, read through the pointer until here)
+        var x = Int(open.unsafe_load(3 * (Int(begin) + i) + 2))
+        comptime if HELD:
+            var a = Array[UInt64, _CELLS](fill=UInt64(0))
+            outside = tie_cell(vert, f, x, simplex, Int(dim), Int(n), Int(given), Int(pole), mant, shift, powers, Int(width),
+                               primes, turns, count, digits, a.unsafe_ptr())
+            _ = a[0]  # (the thread's own words, read through the pointer until here)
+        else:
+            var a = _part_of(work, i, Int(dim) * Int(dim))
+            outside = tie_cell(vert, f, x, simplex, Int(dim), Int(n), Int(given), Int(pole), mant, shift, powers, Int(width),
+                               primes, turns, count, digits, a)
     seen.unsafe_store(Int(open.unsafe_load(3 * (Int(begin) + i))), Int32(1) if outside else Int32(0))
 
 
@@ -521,25 +546,42 @@ def hull_answer_kernel(
         table.unsafe_store(Int(left) * d * 2 + r, turn.unsafe_load(f) * Int32(1 - 2 * foot_slot(vert, f, d, Int(n))))
 
 
-def hull_span_kernel(
-    points: Int32, chosen: Int32, primes_used: Int32, width: Int32, n: Int32, given: Int32, order: _I32P, first: _I32P,
-    mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, least: _I32P,
+@always_inline
+def _full_rank[oa: MutOrigin, //](
+    a: MutPointer[UInt64, oa], x: Int, rows: Int, g: Int, n: Int, first: _I32P, mant: _I64P, shift: _I32P, powers: _U64P,
+    width: Int, which: Int, q: UInt64,
+) -> Bool:
+    """Whether point x is off the flat through the `rows` points of `first`, modulo prime `which`."""
+    var foot = Int(first.unsafe_load(0))
+    for r in range(rows):
+        var w = x if r == rows - 1 else Int(first.unsafe_load(r + 1))
+        gap_cell(w, foot, g, n, g, 1, mant, shift, powers, width, which, q, a, r * g)
+    return mod_rank(a, rows, g, q) == rows
+
+
+def hull_span_kernel[HELD: Bool](
+    points: Int32, begin: Int32, chosen: Int32, primes_used: Int32, width: Int32, n: Int32, given: Int32, order: _I32P,
+    first: _I32P, mant: _I64P, shift: _I32P, primes: _U64P, powers: _U64P, least: _I32P, work: _U64P,
 ):
-    """The first point of the order off the flat through the `chosen` ones (`HullPoints.spans`)."""
-    var i = _gid()
-    if i >= Int(points):
+    """The first point of the order off the flat through the `chosen` ones (`HullPoints.spans`), of `points` from `begin`
+    on."""
+    var thread = _gid()
+    if thread >= Int(points):
         return
+    var i = Int(begin) + thread
     var rows = Int(chosen)
     var g = Int(given)
-    var foot = Int(first.unsafe_load(0))
+    var x = Int(order.unsafe_load(i))
     for which in range(Int(primes_used)):
         var q = primes.unsafe_load(which)
-        var a = Array[UInt64, _CELLS](fill=UInt64(0))
-        for r in range(rows):
-            var w = Int(order.unsafe_load(i)) if r == rows - 1 else Int(first.unsafe_load(r + 1))
-            gap_cell(w, foot, g, Int(n), g, 1, mant, shift, powers, Int(width), which, q, a.unsafe_ptr(), r * g)
-        var full = mod_rank(a.unsafe_ptr(), rows, g, q) == rows
-        _ = a[0]  # (the thread's own words, read through the pointer until here)
+        var full: Bool
+        comptime if HELD:
+            var a = Array[UInt64, _CELLS](fill=UInt64(0))
+            full = _full_rank(a.unsafe_ptr(), x, rows, g, Int(n), first, mant, shift, powers, Int(width), which, q)
+            _ = a[0]  # (the thread's own words, read through the pointer until here)
+        else:
+            full = _full_rank(_part_of(work, thread, g * g), x, rows, g, Int(n), first, mant, shift, powers, Int(width),
+                              which, q)
         if full:
             _ = Atomic.min(least, Int32(i))
             return
@@ -622,6 +664,9 @@ struct HullDevPoints(Movable):
     var primes: DeviceBuffer[DType.uint64]
     var powers: DeviceBuffer[DType.uint64]
     var turns: DeviceBuffer[DType.uint64]
+    #: the threads' words above HULL_FRAME_DIM dimensions (the module note), and how many; one word, never read, up to it
+    var work: DeviceBuffer[DType.uint64]
+    var words: Int
 
     def __init__(
         out self, points: List[UInt64], n: Int, given: Int, lifted: Bool, pole: Int, take: Int, dual: Bool
@@ -670,7 +715,16 @@ struct HullDevPoints(Movable):
         self.primes = transfer_upload_list[DType.uint64](ctx, self.pts.primes, len(self.pts.primes), len(self.pts.primes))
         self.powers = transfer_upload_list[DType.uint64](ctx, self.pts.powers, len(self.pts.powers), len(self.pts.powers))
         self.turns = transfer_upload_list[DType.uint64](ctx, self.pts.turns, len(self.pts.turns), len(self.pts.turns))
+        # (an exact test takes a determinant for each prime side by side, an answer's step `scratch_words` an item)
+        self.words = 1
+        if dim > HULL_FRAME_DIM:
+            self.words = max(HULL_WORK_WORDS, max(self.pts.count, 4) * dim * dim)
+        self.work = ctx.enqueue_create_buffer[DType.uint64](self.words)
         self.ctx = ctx^
+
+    def together(self, cells: Int) -> Int:
+        """How many items of `cells` work words each one launch takes."""
+        return max(1, self.words // cells)
 
 
 def _decide(
@@ -678,6 +732,16 @@ def _decide(
     mut vert: DeviceBuffer[DType.int32], mut turn: DeviceBuffer[DType.int32], mut seen: DeviceBuffer[DType.int32],
 ) raises:
     """The `doubts` open tests, exactly; waits."""
+    if dev.pts.dim <= HULL_FRAME_DIM:
+        _decide_on[True](dev, doubts, open, simplex, vert, turn, seen)
+    else:
+        _decide_on[False](dev, doubts, open, simplex, vert, turn, seen)
+
+
+def _decide_on[HELD: Bool](
+    mut dev: HullDevPoints, doubts: Int, mut open: DeviceBuffer[DType.int32], mut simplex: DeviceBuffer[DType.int32],
+    mut vert: DeviceBuffer[DType.int32], mut turn: DeviceBuffer[DType.int32], mut seen: DeviceBuffer[DType.int32],
+) raises:
     var primes_used = dev.pts.count
     var width = dev.pts.most + 1
     var n = dev.pts.n
@@ -685,19 +749,22 @@ def _decide(
     var dim = dev.pts.dim
     var pole = Int32(dev.pts.pole)
     var per = max(1, HULL_EXACT_WORDS // primes_used)
+    comptime if not HELD:
+        per = min(per, dev.together(primes_used * dim * dim))
     var residues = dev.ctx.enqueue_create_buffer[DType.int64](min(per, doubts) * primes_used)
     var begin = 0
     while begin < doubts:  # driver-loop: over the launches of exact tests (a memory bound)
         var some = min(per, doubts - begin)
-        dev.ctx.enqueue_function[hull_residue_kernel](
+        dev.ctx.enqueue_function[hull_residue_kernel[HELD]](
             Int32(some), Int32(begin), Int32(primes_used), Int32(width), Int32(n), Int32(given), Int32(dim), pole,
             open.unsafe_ptr(), vert.unsafe_ptr(), dev.mant.unsafe_ptr(), dev.shift.unsafe_ptr(), dev.primes.unsafe_ptr(),
-            dev.powers.unsafe_ptr(), residues.unsafe_ptr(), grid_dim=_blocks(some * primes_used), block_dim=CSG_TPB)
-        dev.ctx.enqueue_function[hull_digit_kernel](
+            dev.powers.unsafe_ptr(), residues.unsafe_ptr(), dev.work.unsafe_ptr(), grid_dim=_blocks(some * primes_used),
+            block_dim=CSG_TPB)
+        dev.ctx.enqueue_function[hull_digit_kernel[HELD]](
             Int32(some), Int32(begin), Int32(primes_used), Int32(width), Int32(n), Int32(given), Int32(dim), pole,
             open.unsafe_ptr(), vert.unsafe_ptr(), turn.unsafe_ptr(), simplex.unsafe_ptr(), dev.mant.unsafe_ptr(),
             dev.shift.unsafe_ptr(), dev.primes.unsafe_ptr(), dev.powers.unsafe_ptr(), dev.turns.unsafe_ptr(),
-            residues.unsafe_ptr(), seen.unsafe_ptr(), grid_dim=_blocks(some), block_dim=CSG_TPB)
+            residues.unsafe_ptr(), seen.unsafe_ptr(), dev.work.unsafe_ptr(), grid_dim=_blocks(some), block_dim=CSG_TPB)
         begin += some
     dev.ctx.synchronize()
     _ = residues^
@@ -759,10 +826,21 @@ def hull_device_facets(
     while len(first) < given + 1:  # driver-loop: over the simplex's corners
         var chosen = transfer_upload_list[DType.int32](ctx, first, len(first), len(first))
         ctx.enqueue_memset(word, CSG_LVL_UNSET)
-        ctx.enqueue_function[hull_span_kernel](
-            Int32(used), Int32(len(first)), Int32(primes_used), Int32(width), Int32(n), Int32(given), d_order.unsafe_ptr(),
-            chosen.unsafe_ptr(), dev.mant.unsafe_ptr(), dev.shift.unsafe_ptr(), dev.primes.unsafe_ptr(),
-            dev.powers.unsafe_ptr(), word.unsafe_ptr(), grid_dim=_blocks(used), block_dim=CSG_TPB)
+        if dim <= HULL_FRAME_DIM:
+            ctx.enqueue_function[hull_span_kernel[True]](
+                Int32(used), Int32(0), Int32(len(first)), Int32(primes_used), Int32(width), Int32(n), Int32(given),
+                d_order.unsafe_ptr(), chosen.unsafe_ptr(), dev.mant.unsafe_ptr(), dev.shift.unsafe_ptr(),
+                dev.primes.unsafe_ptr(), dev.powers.unsafe_ptr(), word.unsafe_ptr(), dev.work.unsafe_ptr(),
+                grid_dim=_blocks(used), block_dim=CSG_TPB)
+        else:
+            var each = dev.together(given * given)
+            for begin in range(0, used, each):  # driver-loop: over the launches the work words take
+                var some = min(each, used - begin)
+                ctx.enqueue_function[hull_span_kernel[False]](
+                    Int32(some), Int32(begin), Int32(len(first)), Int32(primes_used), Int32(width), Int32(n), Int32(given),
+                    d_order.unsafe_ptr(), chosen.unsafe_ptr(), dev.mant.unsafe_ptr(), dev.shift.unsafe_ptr(),
+                    dev.primes.unsafe_ptr(), dev.powers.unsafe_ptr(), word.unsafe_ptr(), dev.work.unsafe_ptr(),
+                    grid_dim=_blocks(some), block_dim=CSG_TPB)
         var found = _dev_word(ctx, word, 0)
         _ = chosen^
         if found == Int(CSG_LVL_UNSET):
