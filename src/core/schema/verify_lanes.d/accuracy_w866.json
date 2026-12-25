@@ -29,7 +29,7 @@
    "note": "b = a and x = 1e100: the normal factor is a step 1e-50 wide over log V, taken over the variable that opens it",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e100]}, {"key": "p", "dtype": "F64", "rows": 1, "cols": 0, "data": [-1.0]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-230.95165647996452], "tolerance": 1e-9}],
-   "expect_source": "at p = -1 and b = a = 1 the variance V has the density e^(-1 / (2 v)) / (2 v^2), so P(V > c) = 1 - e^(-1 / (2 c)), and X = V + sqrt(V) Z is above 1e100 where V is, to 1e-50 of the probability: 1 / (2 x), -log 2 - 100 log 10. Fault arm w866-mix-cliff-width: 50 log 10 more: WRONG"},
+   "expect_source": "at p = -1 and b = a = 1 the variance V has the density e^(-1 / (2 v)) / (2 v^2), so P(V > c) = 1 - e^(-1 / (2 c)), and X = V + sqrt(V) Z is above 1e100 where V is, to 1e-50 of the probability: 1 / (2 x), -log 2 - 100 log 10. Fault arm w866-mix-cliff-width: log 2 less: WRONG"},
   {"lane": "identity.w866.irwinhall-large", "function": "stats.irwinhall.pdf", "profile": "identity",
    "note": "the density of a million uniform numbers' sum at its centre: the inversion integral by the series of log(sinh w / w)",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [500000.0]}, {"key": "n", "dtype": "F64", "rows": 1, "cols": 0, "data": [1000000.0]}],

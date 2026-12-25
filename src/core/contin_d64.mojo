@@ -64,7 +64,7 @@ from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
     d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
 )
 
@@ -120,9 +120,6 @@ comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
-#: up to here the normal tail itself (5.7e-300) has all its digits (`d_log_ndtr`'s, 1e-15); past it, e to its logarithm, whose
-#: last place is 6e-14 of the tail (lane w870: the forms changed over at 30, 3e-14 of the value short of those digits)
-comptime FAR_NORMAL = bitcast[DType.uint64](Float64(37.0))
 comptime _SQRT_HALF_PI = bitcast[DType.uint64](Float64(1.2533141373155003))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _EIGHTY = bitcast[DType.uint64](Float64(80.0))
@@ -242,14 +239,11 @@ def _finite(x: D64) -> Bool:
 
 @always_inline
 def _normal_low(z: D64) -> D64:
-    """Phi(z): past -30 from its logarithm, for `sd_ndtr`'s two factors lose digits where Phi is a subnormal number (lane w868)."""
-    return dexp(d_log_ndtr(z)) if dlt(z, dneg(_THIRTY)) else sd_ndtr(z)
-
-
-@always_inline
-def _normal_low_log(z: D64) -> D64:
-    """log Phi(z): past 37 -Phi(-z), which it is to rounding, down to the least subnormal."""
-    return dneg(_normal_low(dneg(z))) if dgt(z, FAR_NORMAL) else d_log_ndtr(z)
+    """Phi(z): past -4 by `d_normal_beyond`, down to the least subnormal (lane w868). It rises from each float64 to the next (lane
+    w870): e to the logarithm's value stood up to 2e-13 of the tail from `sd_ndtr` where the two changed over at -30, and one step
+    of z moves it by 1.1e-13. At -4 `sd_ndtr` is 1.4e-15 of itself above the other form (c = 4 / sqrt 2 is rounded down by
+    2.5e-16), and one step below moves it by 3.8e-15."""
+    return d_normal_beyond(dneg(z)) if dlt(z, dneg(_FOUR)) else sd_ndtr(z)
 
 
 @always_inline
@@ -1580,7 +1574,7 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = _gamma_map_log_tail[DIST, UPPER](x, s1)
     elif _normal_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
-        r = _normal_low_log(dneg(z) if UPPER else z)
+        r = d_log_ndtr(dneg(z) if UPPER else z)
     elif _logistic_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
         r = sd_log_expit(dneg(z) if UPPER else z)

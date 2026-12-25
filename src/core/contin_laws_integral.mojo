@@ -45,7 +45,7 @@ No allocation, no launch, no state: bodies that inline into the host loop and ev
 from std.memory import bitcast
 from core.atan_d64 import datan_pos, datan2_words
 from core.contin_d64 import (
-    _cauchy_low, _log1mexp, _log1p_square, _log_add, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
+    _asinh, _cauchy_low, _log1mexp, _log1p_square, _log_add, _log_normal_mass, _power_end, _sinh, chi_exponent, chi_log_norm,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -127,14 +127,15 @@ comptime LT_GIG_PEAK = 12      # E(log(v / M)) + u - log v, v = p3 + e^u, p1 = p
 comptime LT_MIX_PEAK = 13      # E(s) + log Phi((p3 v - p4) / sqrt v), v = p5 e^s, p1 = p, p2 = r
 comptime LT_SMIRNOV = 14        # Smirnov's term at j = n (1 - x) expit u, p1 = n, p2 = x, less `_d_stirling_tail`(n)
 comptime LT_SMIRNOV_SLOPE = 15  # minus its slope in x
-# (lane w866) LT_MIX_PEAK and LT_MIX_UPPER where b and x are of one sign and the normal factor is a step far narrower than the
-# rest of the integrand (`_mix_cliff`). There b V = x at one place, log V = p3, and the factor's argument is K sinh(t / 2) at the
-# distance t from it, K = p4 = 2 sqrt(b x) with b's sign. The variable is q with t = (2 / K) sinh q: beside the step the argument is
-# sinh q, of unit width whatever K is, and far from it t grows as e^q, so a plateau that falls as a power of V is crossed in log K
-# steps. (The rule over log V itself saw the step only where a node fell on it: 1.2e-2 of genhyperbolic(1, 1e6, 999000)'s
-# tail at its median; and at x = 1e70 of a law with b = a the step is 1e-35 wide, the peak's search ended on a step of 1e-15
-# and the tail was 1e-9 of itself.) Their values lack log(2 / |K|), which the caller adds.
-comptime LT_MIX_PEAK_CLIFF = 16   # E(p3 + t) + log Phi(K sinh(t / 2)) + log cosh q, p1 = p, p2 = r
+# (lane w866) LT_MIX_PEAK and LT_MIX_UPPER where b and x are of one sign and the normal factor is a step that may be narrower than
+# the rest of the integrand (`_mix_cliff`). There b V = x at one place, log V = p3, and the factor's argument is K sinh(t / 2) at the
+# distance t from it, K = p4 = 2 sqrt(b x) with b's sign, |K| >= 8. The variable is q with K sinh(t / 2) = sinh q: the argument is
+# sinh q itself, of unit width whatever K is, and t moves by at most 2 a unit of q, by 2 / |K| beside the step. (The rule over
+# log V itself saw the step only where a node fell on it: 1.2e-2 of genhyperbolic(1, 1e6, 999000)'s tail at its median; and at
+# x = 1e70 of a law with b = a the step is 1e-35 wide, the peak's search ended on a step of 1e-15 and the tail was 1e-9 of itself.
+# Lane w870: t was (2 / K) sinh q, which has no bound on its steps: a rest of unit width a distance L from the step had nodes L / 8
+# apart.)
+comptime LT_MIX_PEAK_CLIFF = 16   # E(p3 + t) + log Phi(sinh q) + log |dt / dq|, p1 = p, p2 = r
 comptime LT_MIX_UPPER_CLIFF = 17  # p1 (p3 + t) - (e^(-(p3 + t) / 2) - p2 e^((p3 + t) / 2))^2 / 2 + the same two
 
 
@@ -229,10 +230,11 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
         var root = dmul(dsqrt(p5), dexp(dmul(D64_HALF, u)))
         return dadd(_past_peak(u, p1, p2), d_log_ndtr(dsub(dmul(p3, root), ddiv(p4, root))))
     elif TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
-        var t = ddiv(dmul(D64_TWO, _sinh(u)), p4)
-        if deq(dabs(t), D64_INF):
+        var z = _sinh(u)
+        var w = ddiv(z, p4)  # sinh(t / 2)
+        if deq(dabs(w), D64_INF):
             return D64_NEG_INF
-        var at = dadd(p3, t)
+        var at = dadd(p3, dmul(D64_TWO, _asinh(w)))
         var base: D64
         comptime if TERM == LT_MIX_PEAK_CLIFF:
             base = _past_peak(at, p1, p2)
@@ -242,9 +244,17 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
             if dgt(p2, D64_ZERO):  # (at r = 0 an infinite root has nothing to take away)
                 away = dsub(away, dmul(p2, root))
             base = dsub(dmul(p1, at), dmul(D64_HALF, dmul(away, away)))
-        var far = dabs(u)
-        var stretch = dadd(dsub(far, _LN2), sd_log1p(dexp(dmul(dneg(D64_TWO), far))))  # log cosh q
-        return dadd(dadd(base, d_log_ndtr(dmul(p4, _sinh(dmul(D64_HALF, t))))), stretch)
+        # |dt / dq| = 2 cosh q / sqrt(K^2 + sinh^2 q), whose square is 4 (1 / K^2 + w^2) / (1 + w^2): no term of the size q
+        var back = ddiv(D64_ONE, p4)
+        var least = dmul(back, back)
+        var wide = dmul(w, w)
+        var share: D64
+        if dgt(wide, D64_ONE):  # (from 1 / w^2, for w^2 may leave the float64 range)
+            var less = ddiv(D64_ONE, wide)
+            share = ddiv(dadd(D64_ONE, dmul(least, less)), dadd(D64_ONE, less))
+        else:
+            share = ddiv(dadd(least, wide), dadd(D64_ONE, wide))
+        return dadd(dadd(base, d_log_ndtr(z)), dadd(_LN2, dmul(D64_HALF, dlog(share))))
     elif TERM == LT_SMIRNOV or TERM == LT_SMIRNOV_SLOPE:
         # x C(n, j) (x + p)^(j - 1) (1 - x - p)^(n - j) dj/du by Stirling's form: j (log(1 + x / p) - x / p) + (n - j) (log(1 - x / (1 - p)) +
         # x / (1 - p)), whose terms n x were equal, p = j / n = (1 - x) expit(u)
@@ -288,6 +298,11 @@ def _line_end[TERM: Int](right: Bool, p1: D64, p2: D64, p3: D64, p4: D64, p5: D6
             var least = dadd(dfrom_int(10), dsqrt(dadd(dfrom_int(100), dmul(_FOUR, dmul(p3, dabs(p4))))))
             var from_ = dmul(D64_TWO, dlog(ddiv(least, dmul(D64_TWO, p3))))
             return SIMD[DType.uint64, 2](dmax(_FORTY, from_), dneg(p1))
+    elif TERM == LT_MIX_UPPER_CLIFF:
+        if right and deq(p2, D64_ZERO) and dgt(p4, D64_ZERO):
+            # t is 2 (q - log(K / 2)) to e^-40 from q = log(2 K) + 20 on, and e^(-u) is below e^-40 from u = p3 + t = 40 on
+            var past = dmax(dfrom_int(20), dadd(D64_ONE, dmul(D64_HALF, dsub(_FORTY, p3))))
+            return SIMD[DType.uint64, 2](dadd(dlog(dmul(D64_TWO, p4)), past), dmul(dneg(D64_TWO), p1))
     return SIMD[DType.uint64, 2](D64_INF, D64_ZERO)
 
 
@@ -353,11 +368,13 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
     var peak = hill.peak
     var top = hill.top
     var h = hill.spacing()
+    comptime if TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
+        h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
     var total = D64_ONE
     for side in range(2):  # small-loop(right of the peak, then left)
         var nodes = _NODES
         var rate = D64_ZERO
-        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER:
+        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER or TERM == LT_MIX_UPPER_CLIFF:
             var end = _line_end[TERM](side == 0, p1, p2, p3, p4, p5)
             rate = end[1]
             if dgt(rate, D64_ZERO):
@@ -371,7 +388,7 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
                 rate = D64_ZERO
                 break
             total = dadd(total, dexp(fall))
-        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER:
+        comptime if TERM == LT_GAUSS_LOWER or TERM == LT_MIX_UPPER or TERM == LT_MIX_UPPER_CLIFF:
             if dgt(rate, D64_ZERO):  # the nodes from here on are a geometric series: its sum
                 var off = dmul(h, dfrom_int(nodes))
                 var value = _line_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), p1, p2, p3, p4, p5)
@@ -584,53 +601,53 @@ def mix_log_shape(p: D64, a: D64, b: D64) -> D64:
 
 
 @always_inline
-def _mix_cliff[PEAK: Bool](ratio: D64, kink: D64, p: D64, r: D64) -> Bool:
-    """The normal factor's step is narrower than the rest of the integrand where it stands (the list's note at
-    LT_MIX_PEAK_CLIFF): its slope there, `kink` = sqrt(b x), is above the other factor's own, |E'| + sqrt(|E''|) at
-    e^u = `ratio` (for PEAK e^s, E = -|p| (e^(+-s) - 1 -+ s) - r (cosh s - 1), whose two slopes are of one sign; else
-    E = p u - (e^(-u / 2) - r e^(u / 2))^2 / 2). False where the place itself is outside the float64 range. Once per tail."""
-    if not (dgt(ratio, D64_ZERO) and dlt(ratio, D64_INF)):
-        return False
-    var back = ddiv(D64_ONE, ratio)
-    var slope: D64
-    var bend: D64
-    comptime if PEAK:
-        var own = ratio if dgt(p, D64_ZERO) else back
-        var half = dmul(D64_HALF, r)
-        slope = dadd(dmul(dabs(p), dabs(dsub(own, D64_ONE))), dmul(half, dabs(dsub(ratio, back))))
-        bend = dadd(dmul(dabs(p), own), dmul(half, dadd(ratio, back)))
-    else:
-        var wide = dmul(dmul(r, r), ratio)
-        slope = dadd(dabs(p), dmul(D64_HALF, dabs(dsub(back, wide))))
-        bend = dmul(D64_HALF, dadd(back, wide))
-    return dgt(kink, dadd(slope, dsqrt(bend)))
+def _mix_cliff(ratio: D64, bx: D64, c: D64) -> Bool:
+    """The integral is taken over the variable that opens the normal factor's step (LT_MIX_PEAK_CLIFF's note) and not over log V: where
+    the step's rate squared, `bx` = b x, is above both the curvature of the rest at its peak, `c` = C = sqrt(p^2 + r^2) (E is
+    p u - r cosh u about the peak, in either form), and 16. False where the place itself, `ratio`, is outside the float64 range.
+    Once per tail.
+
+    WHY THERE (lane w870). The trapezoid rule of step h errs by twice the integral on the line moved by i y, less 2 pi y / h in the
+    exponent, for any y that the integrand allows. h is at most 1 / 8 and at most 1 / (2 sqrt C) (`LinePeak.spacing`).
+      over log V  the rest grows by at most C (-log cos y) there, and Phi(K sinh(t / 2)) by at most b x (1 - cos y). At b x <= max(C, 16)
+                  the least gain is at C = b x = 16: 16 pi 1.15 - 16 (0.895 + 0.592) = 34.
+      over q      K sinh(t / 2) = sinh q: Phi(sinh q) is of the size 1 for y <= pi / 4 whatever K is; log V moves by at most 2 y (|K| >= 8), so the
+                  rest grows by at most C (-log cos 2 y). The step is at most 1 / 16 (`line_log_integral`): with 2 y for y the sum above
+                  without the step's part, 38 and more.
+    So the two are within 2 e^-34 + 2 e^-38 = 4e-15 of each other at the change, below their own rounding (1e-16 sqrt C of the
+    tail and at least 1e-15), and the rows ask for 5e-11 to 1e-9. The change stood where sqrt(b x) is the rest's own slope and
+    root curvature at the step. With the step 2.5 widths from the peak, 1 / sqrt C each, that is b x = 12 C, and the rule over
+    log V erred there by e^(-2.9 - 6.0) of the step's share, some 1e-5 of the tail."""
+    return dgt(bx, dmax(c, dfrom_int(16))) and dgt(ratio, D64_ZERO) and dlt(ratio, D64_INF)
+
+
+@always_inline
+def _mix_turn(x: D64, b: D64) -> D64:
+    """K = 2 sqrt(b x) with b's sign, x of the same one: no product past the float64 range."""
+    var turn = dmul(D64_TWO, dmul(dsqrt(dabs(b)), dsqrt(dabs(x))))
+    return turn if dgt(b, D64_ZERO) else dneg(turn)
 
 
 def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     """log P(X > x) of genhyperbolic: the mean of Phi((b V - x) / sqrt V) over log V, or where b and x are of one sign and that
     factor is a narrow step (`_mix_cliff`) over the variable that opens the step (LT_MIX_PEAK_CLIFF's note)."""
     var root = _mix_root(a, b)
-    var same = (dgt(b, D64_ZERO) and dgt(x, D64_ZERO)) or (dlt(b, D64_ZERO) and dlt(x, D64_ZERO))
-    var kink = D64_ZERO
-    if same:
-        kink = dmul(dsqrt(dabs(b)), dsqrt(dabs(x)))  # sqrt(b x), no product past the float64 range
+    var bx = dmul(b, x)  # above 0 where the step is there at all; +inf past the float64 range is above every C
     if _mix_at_peak(p, root):
         # log V = u0 - log root at the peak: V = (C + p) / root^2 = 1 / (C - p)
         var c = _orders(p, root)
         var v = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
-        if same:
+        if dgt(bx, D64_ZERO):
             var ratio = ddiv(ddiv(x, b), v)
-            if _mix_cliff[True](ratio, kink, p, c[2]):
-                var turn = dmul(D64_TWO, kink if dgt(b, D64_ZERO) else dneg(kink))
-                var opened = line_log_integral[LT_MIX_PEAK_CLIFF](D64_ZERO, p, c[2], dlog(ratio), turn, D64_ZERO)
-                return dsub(dsub(opened, dlog(kink)), _bessel_rest(p, root))
+            if _mix_cliff(ratio, bx, c[0]):
+                var opened = line_log_integral[LT_MIX_PEAK_CLIFF](D64_ZERO, p, c[2], dlog(ratio), _mix_turn(x, b), D64_ZERO)
+                return dsub(opened, _bessel_rest(p, root))
         return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), _bessel_rest(p, root))
-    if same:
+    if dgt(bx, D64_ZERO):
         var ratio = ddiv(x, b)
-        if _mix_cliff[False](ratio, kink, p, root):
-            var turn = dmul(D64_TWO, kink if dgt(b, D64_ZERO) else dneg(kink))
-            var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), turn, D64_ZERO)
-            return dsub(dsub(opened, dlog(kink)), mix_log_norm(p, a, b))
+        if _mix_cliff(ratio, bx, _hypotenuse(dabs(p), root)):
+            var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), _mix_turn(x, b), D64_ZERO)
+            return dsub(opened, mix_log_norm(p, a, b))
     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
     return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), mix_log_norm(p, a, b))

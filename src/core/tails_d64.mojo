@@ -87,6 +87,7 @@ comptime _E17 = UInt64(0x4376345785D8A000)           # 1e17
 comptime _FAR_TAIL = UInt64(0x3EE4F8B588E368F1)      # 1e-5: below it an inverse beta's start is held to the tail's own law
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)       # 1.8378770664093455 (the word above doubled)
+comptime _INV_SQRT_2PI = UInt64(0x3FD9884533D43651)  # 1 / sqrt(2 pi) = 0.39894228040143267794
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _ROOT_TWO = UInt64(0x3FF6A09E667F3BCD)      # sqrt 2, core/special_d64.mojo's `_SQRT2`
 comptime _THIRD = UInt64(0x3FD5555555555555)         # 1.0 / 3.0
@@ -1183,6 +1184,36 @@ def d_mills_series(w: D64) -> D64:
     return acc
 
 
+def d_normal_past_30(w: D64, times: D64) -> D64:
+    """times Phi(-w), w > 30, 0 < times finite, to some 1e-15 of it down to the least subnormal, which is rounded into once:
+    times (Mills' series) / (w sqrt(2 pi)) by e^(-w^2 / 4) twice, the last places of w^2 / 2 given back."""
+    if not dle(w, _HUNDRED):  # e^-5000: 0 whatever `times` is
+        return D64_NAN if disnan(w) else D64_ZERO
+    var h = dmul(D64_HALF, w)
+    var hw = dmul(h, w)
+    var lacks = dfma(h, w, dneg(hw))  # w^2 / 2 = hw + lacks, below 1e-12
+    var e = dexp(dneg(dmul(D64_HALF, hw)))
+    var head = dmul(dmul(times, ddiv(d_mills_series(w), w)), _INV_SQRT_2PI)
+    return dmul(dmul(dsub(head, dmul(head, lacks)), e), e)
+
+
+def d_normal_beyond(x: D64) -> D64:
+    """Phi(-x), x > 4, to some 1e-15 of it (lane w870; the one form of a far normal tail, for `d_log_ndtr` and core/contin_d64.mojo
+    `_normal_low`). Up to 30 `sd_ndtr`, which takes erfc at c = x / sqrt 2 rounded, so the tail has x^2 times c's rounding (lane
+    w869: 1.2e-13 of it at 30): c^2 less x^2 / 2, whole, is what the exponent lacks. Past 30 `d_normal_past_30`. The two are 2e-15
+    apart at the most at 30, where one step of x moves the tail by 30 2^-48 = 1.1e-13 of itself: it falls from each float64 to
+    the next across the change."""
+    if not dle(x, _THIRTY):
+        return d_normal_past_30(x, D64_ONE)
+    var tail = dmul(D64_HALF, d_normal_sf2(x))
+    var c = ddiv(x, _ROOT_TWO)
+    var h = dmul(D64_HALF, x)
+    var cc = dmul(c, c)
+    var hx = dmul(h, x)
+    var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
+    return dadd(tail, dmul(tail, lacks))
+
+
 def d_log_ndtr(x: D64) -> D64:
     """scipy.special.log_ndtr(x) = log Q(-x), Q the normal upper tail: past 30 the head -w^2/2 - log(2 pi)/2 with
     Mills' series (`d_mills_series`), w = -x; log(Q) from the gamma tail for 0 <= w <= 30; log1p(-Q(-w))
@@ -1195,22 +1226,13 @@ def d_log_ndtr(x: D64) -> D64:
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
-    var tail = dmul(D64_HALF, d_normal_sf2(x))
     if dgt(x, _FOUR):
-        if dgt(tail, D64_ZERO):
-            # `sd_ndtr` takes erfc at c = x / sqrt 2 rounded, and the tail has x^2 times c's rounding (lane w869: 1e-13 of it at 37):
-            # c^2 less x^2 / 2, whole, is what the exponent lacks
-            var c = ddiv(x, _ROOT_TWO)
-            var h = dmul(D64_HALF, x)
-            var cc = dmul(c, c)
-            var hx = dmul(h, x)
-            var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
-            tail = dadd(tail, dmul(tail, lacks))
+        var tail = d_normal_beyond(x)
         # log(1 - t) for t below 3.2e-5: -t (1 + t / 2 + t^2 / 3 + t^3 / 4), the next term 2e-19 of it. (Lane w870: a value past 4 pays
         # the correction with the logarithm it no longer takes, and one up to 4, where x^2 times the rounding is below 3e-15, a compare)
         var rise = dadd(D64_ONE, dmul(tail, dadd(D64_HALF, dmul(tail, dadd(_THIRD, dmul(tail, _QUARTER))))))
         return dneg(dmul(tail, rise))
-    return sd_log1p_core(dneg(tail))  # argument in [-1/2, 0]: no edge test needed
+    return sd_log1p_core(dneg(dmul(D64_HALF, d_normal_sf2(x))))  # argument in [-1/2, 0]: no edge test needed
 
 
 def d_norm_logpdf(z: D64) -> D64:

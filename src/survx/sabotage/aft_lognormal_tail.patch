@@ -7,6 +7,6 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
      if dge(w, D64_ZERO):
 -        return dlog(dmul(D64_HALF, d_normal_sf2(w)))
 +        return dlog(d_normal_sf2(w))  # SABOTAGE (coverage-survx-aft-lognormal-tail)
-     var tail = dmul(D64_HALF, d_normal_sf2(x))
      if dgt(x, _FOUR):
-         if dgt(tail, D64_ZERO):
+         var tail = d_normal_beyond(x)
+         # log(1 - t) for t below 3.2e-5: -t (1 + t / 2 + t^2 / 3 + t^3 / 4), the next term 2e-19 of it. (Lane w870: a value past 4 pays
