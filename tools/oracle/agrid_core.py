@@ -429,6 +429,8 @@ def solve_up(g, tol_digits=28, start=0, limit=None, step=1, atol=None, steps=900
             u = (lo * ghi - hi * glo) / (ghi - glo)
             if not lo < u < hi:
                 u = (lo + hi) / 2
+        if not lo < u < hi:
+            break  # lo and hi are neighbours at the working precision: the bracket is as narrow as it can be
         gu = g(u)
         if gu == 0:
             return u

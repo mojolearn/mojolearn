@@ -246,9 +246,13 @@ def _gamma_quantile(a, p, upper):
         gap = (-mp.inf if value <= 0 else log(value)) - level
         return -gap if use_upper else gap
 
-    t = solve_up(g, tol_digits=digits + 2, start=start if use_upper else -start, step=mpf(1) / 16,
-                 atol=mpf(10) ** -(digits + 2), steps=300, strict=True)
-    y = a + root_a * t
+    # The root is asked to the working's digits and two more, so it is taken 15 digits above them: at the working's
+    # own precision that width is below one place of t and the bracket could never close (lane w832c's first
+    # version: 'a root's bracket did not close in 300 steps'). The expansion answers to 12 digits past the working's.
+    with mp.workdps(mp.dps + 15):
+        t = solve_up(g, tol_digits=digits + 2, start=start if use_upper else -start, step=mpf(1) / 16,
+                     atol=mpf(10) ** -(digits + 2), steps=300, strict=True)
+        y = a + root_a * t
     # The root was found on the expansion alone; it is held ONCE against the tail's definition, the integral of the
     # density over that side (not an integral a step: one a quantile).
     held = _gamma_tail(a, y, use_upper)
