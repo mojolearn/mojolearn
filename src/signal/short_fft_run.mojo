@@ -20,6 +20,8 @@ state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer
 from checks.numerics import ftz, identical_div
+from core.device_fields import device_answer_end, device_view  # lane w890: a signal and an answer on the device
+from core.fn_entry_kit import FN_F32
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
@@ -351,8 +353,11 @@ struct ShortRun[DEVICE: Bool](Movable):
     var tables: List[DeviceBuffer[DType.int64]]
     var host_floats: List[List[Float32]]
     var host_tables: List[List[Int64]]
+    #: lane w890: the answer's address is device memory
+    var stays: Bool
 
-    def __init__(out self):
+    def __init__(out self, stays: Bool = False):
+        self.stays = stays
         self.floats = List[DeviceBuffer[DType.float32]]()
         self.tables = List[DeviceBuffer[DType.int64]]()
         self.host_floats = List[List[Float32]]()
@@ -371,11 +376,14 @@ struct ShortRun[DEVICE: Bool](Movable):
             self.host_floats.append(List[Float32](length=max(count, 1), fill=Float32(0)))
             return _on_host(self.host_floats[len(self.host_floats) - 1])
 
-    def given(mut self, address: Int, count: Int) raises -> SigPtr:
-        """The caller's `count` words, on the column."""
+    def given(mut self, address: Int, count: Int, there: Bool) raises -> SigPtr:
+        """The caller's `count` words, on the column; `there`: they lie on the device, and are read as they are."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-            self.floats.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count))
+            if there:
+                self.floats.append(device_view[DType.float32](ctx, address, count))
+            else:
+                self.floats.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count))
             return _on_device(self.floats[len(self.floats) - 1])
         else:
             return _lent(address)
@@ -426,8 +434,11 @@ struct ShortRun[DEVICE: Bool](Movable):
             fft_host_pass(src, real_in, dims, step, False, False, real_out, dst)
 
     def answer(mut self, address: Int, count: Int) raises -> SigPtr:
-        """Where the last step writes: the call's output itself on the host."""
+        """Where the last step writes: the call's output itself on the host, or where it stays on the device."""
         comptime if Self.DEVICE:
+            if self.stays:
+                self.floats.append(device_view[DType.float32](process_ctx[_SIG_DEVCTX_SLOT](), address, count))
+                return _on_device(self.floats[len(self.floats) - 1])
             return self.words(count)
         else:
             return _lent(address)
@@ -436,18 +447,22 @@ struct ShortRun[DEVICE: Bool](Movable):
         """The answer into the call's output; every launch is over when this returns. Its buffer is the last one made."""
         comptime if Self.DEVICE:
             var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+            if self.stays:
+                device_answer_end(ctx, address, count, FN_F32)
+                return
             transfer_download_f32_into[_POOL](ctx, self.floats[len(self.floats) - 1], count, f32_ptr(address))
 
 
 def short_spectra[DEVICE: Bool](mut run: ShortRun[DEVICE], words: List[Int64], address: Int, lines: Int, win: SigPtr,
-                                complex_window: Bool, g: ShortTable) raises -> SigPtr:
-    """The transforms of every slice of `lines` lines, slice by slice, mfft's kept bins in the FFT's order."""
+                                complex_window: Bool, g: ShortTable, there: Bool) raises -> SigPtr:
+    """The transforms of every slice of `lines` lines, slice by slice, mfft's kept bins in the FFT's order; `there`: the
+    lines lie on the device."""
     var parts = Int(words[_PARTS])
     var rows = lines * Int(words[_SLICES])
     var mfft = Int(words[_MFFT])
     var keep = Int(words[_KEEP])
     var m = Int(words[_M])
-    var x = run.given(address, lines * Int(words[_N]) * parts)
+    var x = run.given(address, lines * Int(words[_N]) * parts, there)
     var trend = win  # (not read without detr)
     if words[_DETREND] != 0:
         trend = run.words(2 * rows * parts)
@@ -464,16 +479,17 @@ def short_spectra[DEVICE: Bool](mut run: ShortRun[DEVICE], words: List[Int64], a
 
 
 def short_signal[DEVICE: Bool](words: List[Int64], address: Int, lines: Int, var dual: List[Float32], factor: Float32,
-                               y: Int) raises:
-    """The inverse: S at `address`, the signal's samples into `y`."""
-    var run = ShortRun[DEVICE]()
+                               y: Int, there: Bool, stays: Bool) raises:
+    """The inverse: S at `address`, the signal's samples into `y`; `there`, `stays`: S lies, the samples are left, on the
+    device."""
+    var run = ShortRun[DEVICE](stays)
     var rows = lines * Int(words[_SLICES])
     var mfft = Int(words[_MFFT])
     var keep = Int(words[_KEEP])
     var total = lines * Int(words[_N_OUT])
     var one_sided = words[_MODE] >= SHORT_ONESIDED
     var g = run.table(words.copy())
-    var s = run.given(address, 2 * lines * keep * Int(words[_GIVEN]))
+    var s = run.given(address, 2 * lines * keep * Int(words[_GIVEN]), there)
     var w = run.numbers(dual^)
     var bins = run.words(2 * rows * keep)
     run.each[SU_SPREAD](rows * keep, 4 * rows * keep, g, s, w, w, bins, factor)

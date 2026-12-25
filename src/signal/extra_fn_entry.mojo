@@ -15,6 +15,7 @@ from core.fn_entry_kit import (
     fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL
+from core.neural_context import ctx_lend, ctx_lend_back  # lane w890: a call lent an array on the device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.extra_design import (
@@ -27,7 +28,8 @@ from signal.line_run import (
     bell_values, mirror_filter, ridge_peaks, spline_coefficients, spline_smoothed, spline_values, synchronies, whittaker,
 )
 from signal.lti_fn import respond_steps_frequencies
-from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_complex, mo_list, mo_one, mo_whole_list, mo_word
+from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_complex, mo_lent, mo_list, mo_one, mo_whole_list, mo_word
 from signal.dual_window import closest_dual
 from signal.pole_place import place_poles
 from signal.poly_math import poly_roots
@@ -262,6 +264,21 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     return made^
 
 
+def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """`_run` of a call that was lent an array on the device (lane w890), on the session's queue. A GPU column's."""
+    var fields = FnResult(List[String](), List[Int]())
+    comptime if DEVICE:
+        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
+        try:
+            fields = _run[DEVICE](operation, a, q, f)
+        finally:
+            if ours:
+                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+    else:
+        raise Error("RuntimeError: mojolearn.signal extra entry: a device array in the CPU library")
+    return fields^
+
+
 def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.extra.v1" on the column DEVICE names (module note)."""
@@ -273,7 +290,11 @@ def signal_extra_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, 
             raise Error("RuntimeError: mojolearn.signal extra entry: the request layout differs")
         if operation < 0 or operation >= SE_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal extra entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        var fields: FnResult
+        if mo_lent(fn_ints(pp)):
+            fields = _run_lent[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        else:
+            fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
         fn_ints(result)[0] = fields.mint()
         return 0
     except error:

@@ -23,6 +23,7 @@ REQUEST (arrays, then `mo_word`s)
   42 stft_extent          1 win, 2 settings; words 0 n, 1 axes_seq (0 'tf', 1 'ft'), 2 center_bins
 
 CARE: once per call. No state."""
+from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnF32, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_shape_text,
 )
@@ -459,10 +460,12 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     """stft, stft_detrend and spectrogram."""
     var plan = _held(a, q, True)
     var x = mo_array(a, q, 0)
+    var x_there = on_device_array(x)
     if x.rank() < 1:
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT: x must have at least one axis")
     var axis = mo_axis(mo_word(q, 7), x.rank())
     var y = mo_array(a, q, 3)
+    var y_there = on_device_array(y)
     var cross = power and y.address != 0
     if cross and (y.rank() != x.rank() or fn_shape_text(y.dims) != fn_shape_text(x.dims)):
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT.spectrogram: y must have x's shape " + fn_shape_text(x.dims)
@@ -473,23 +476,26 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     shape[axis] = plan.bins()
     shape.append(slices)
     var r = mo_one(String("S"), FN_F32 if power and not cross else FN_C64)
-    var dst = r.alloc(0, shape)
+    # a float64 input's answer is widened on the host after the run, so it is not left on the device
+    var wide = x.dtype == FN_F64 or x.dtype == FN_C128 or (cross and (y.dtype == FN_F64 or y.dtype == FN_C128))
+    var stay = DeviceFields((x_there or y_there) and not wide)
+    var dst = stay.alloc(r, 0, shape)
     var total = _product(shape, 0, len(shape))
     if total == 0:
         return r^
     var lines = _product(x.dims, 0, axis) * _product(x.dims, axis + 1, x.rank())
     var out_words = total if power and not cross else 2 * total
-    var run = ShortRun[DEVICE]()
+    var run = ShortRun[DEVICE](stay.lent)
     var g = run.table(words.copy())
     var win = run.numbers(_window_words(plan.win))
     var xs = _samples(x)
     var ys = _samples(y) if cross else FnF32(0, List[Float32]())
-    var spec = short_spectra(run, words, xs.address, lines, win, plan.complex_win, g)
+    var spec = short_spectra(run, words, xs.address, lines, win, plan.complex_win, g, x_there)
     var other = spec
     if cross:
         var more = _slice_words(plan, y, axis, q)
         var gy = run.table(more.copy())
-        other = short_spectra(run, more, ys.address, lines, win, plan.complex_win, gy)
+        other = short_spectra(run, more, ys.address, lines, win, plan.complex_win, gy, y_there)
     var y_out = run.answer(dst, out_words)
     if cross:
         run.each[SU_OUT_CROSS](total, 8 * total, g, spec, other, other, y_out, plan.pair_factor())
@@ -500,7 +506,8 @@ def _forward[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, power: Bool) raises -> FnRe
     run.take(dst, out_words)
     _ = run^  # (its buffers are read by the launches: named past the wait)
     _ = len(xs.held) + len(ys.held)  # (read by the run)
-    if x.dtype == FN_F64 or x.dtype == FN_C128 or (cross and (y.dtype == FN_F64 or y.dtype == FN_C128)):
+    stay.give(r)
+    if wide:
         r.widen(0)
     return r^
 
@@ -509,6 +516,7 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """istft."""
     var plan = _held(a, q, True)
     var s = mo_array(a, q, 0)
+    var there = on_device_array(s)
     var rank = s.rank()
     if rank < 2:
         raise Error("ValueError: mojolearn.signal.ShortTimeFFT.istft: S must have a frequency and a time axis, got shape "
@@ -568,7 +576,8 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for i in range(place, len(lead)):  # small-loop(likewise)
         shape.append(lead[i])
     var r = mo_one(String("x"), FN_F32 if plan.one_sided() else FN_C64)
-    var y = r.alloc(0, shape)
+    var stay = DeviceFields(there)
+    var y = stay.alloc(r, 0, shape)
     var lines = _product(lead, 0, len(lead))
     if lines == 0:
         return r^
@@ -580,8 +589,10 @@ def _inverse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for i in range(len(given)):  # small-loop(a transform's numbers)
         words.append(Int64(given[i]))
     var bins = _samples(s)
-    short_signal[DEVICE](words, bins.address, lines, _window_words(dual), Float32(1.0 / Float64(plan.pair_factor())), y)
+    short_signal[DEVICE](words, bins.address, lines, _window_words(dual), Float32(1.0 / Float64(plan.pair_factor())), y,
+                         there, there)
     _ = len(bins.held)  # (read by the run)
+    stay.give(r)
     if s.dtype == FN_C128:
         r.widen(0)
     return r^
