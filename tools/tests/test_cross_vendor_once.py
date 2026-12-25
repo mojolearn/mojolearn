@@ -90,7 +90,8 @@ def _fake_python(tmp_path, record):
 
 
 def _record(commit, status="PASS", form="cross-vendor", cases=("cross_vendor.transformer",
-                                                                 "distributed.uninterrupted_replay"), first="MATCH"):
+                                                                 "distributed.uninterrupted_replay",
+                                                                 "distributed.session_two_output"), first="MATCH"):
     return {"format": "mojolearn-cross-vendor-training/1", "form": form, "commit": commit, "status": status,
             "cases": [{"case": c, "verdict": first if i == 0 else "MATCH"} for i, c in enumerate(cases)]}
 
@@ -113,6 +114,15 @@ def test_record_copies_only_a_passing_cross_vendor_record_of_the_commit(tmp_path
         assert r.returncode == 2 and "holds no transformer case" in r.stderr
         r = _run("record", head, "--tag", "t", env=_fake_python(tmp_path / "n", _record(head, first="NOT_ON_COLUMN")))
         assert r.returncode == 2 and "the transformer case is NOT_ON_COLUMN, not MATCH" in r.stderr
+        # (lane w843) a partial run: a case cut out, or one that is no MATCH under a PASS
+        r = _run("record", head, "--tag", "t",
+                 env=_fake_python(tmp_path / "p", _record(head, cases=("cross_vendor.transformer",
+                                                                       "distributed.uninterrupted_replay"))))
+        assert r.returncode == 2 and "holds 2 MATCH of the 3 cases: a partial run is never recorded" in r.stderr
+        half = _record(head)
+        half["cases"][2]["verdict"] = "NOT_ON_COLUMN"
+        r = _run("record", head, "--tag", "t", env=_fake_python(tmp_path / "h", half))
+        assert r.returncode == 2 and "holds 2 MATCH of the 3 cases" in r.stderr
         assert before is None or target.read_bytes() == before, "a refused record changed the repository's"
         assert before is not None or not target.exists(), "a refused record was written"
         r = _run("record", head, "--tag", "t", env=_fake_python(tmp_path / "d", _record(head)))
@@ -129,6 +139,27 @@ def test_job_refuses_without_its_words(tmp_path):
     r = subprocess.run(["bash", str(JOB)], capture_output=True, text=True, timeout=60, cwd=ROOT,
                        env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(tmp_path)))
     assert r.returncode != 0 and "XV_STEP" in r.stderr
+
+
+def test_a_program_a_library_or_a_document_of_an_earlier_attempt_is_never_used(tmp_path):
+    """(lane w843) The job refuses a program that prepare did not build at this commit, before any role starts, and
+    clears the role documents of its results directory first; the driver never takes an earlier attempt's tag and reads
+    the pod job's state from its word."""
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    (tmp_path / "docs").mkdir()
+    stale = tmp_path / "docs" / "record.json.joined-worker-0.json"
+    stale.write_text("{}")
+    program = ROOT / "build/cross-vendor/cpu/cross_vendor_once.commit"
+    if not program.exists():
+        r = subprocess.run(["bash", str(JOB)], capture_output=True, text=True, timeout=60, cwd=ROOT,
+                           env=dict(os.environ, MOJOLEARN_RESULTS_DIR=str(tmp_path), XV_STEP="roles", XV_COMMIT=head,
+                                    XV_COLUMN="cpu", XV_ROLES="reference:0", XV_CASES="1", XV_PORT="47310"))
+        assert r.returncode == 2 and "run XV_STEP=prepare for it first" in r.stdout, r.stdout + r.stderr
+    assert program.exists() or not stale.exists()
+    driver, job = DRIVER.read_text(), JOB.read_text()
+    assert '[ "$amdtag" != "$before" ]' in driver and "once_nv_live" in driver and 'status "$nvid" 2> /dev/null | ' not in driver
+    assert driver.index('sync "$LANE"') < driver.index("\n    machines\n")   # (prepare: the sync gives the lane its pod)
+    assert "$BIN/lib-$(" in job and "once_headers" in job and "once_url_of_commit" in job
 
 
 def test_the_driver_and_the_job_name_the_same_cases_and_ports():

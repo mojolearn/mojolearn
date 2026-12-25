@@ -3700,6 +3700,7 @@ CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
 #include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+#include <unistd.h>  // (lane w843: where macOS declares it)
 
 #include <cstdint>
 #include <cstdio>

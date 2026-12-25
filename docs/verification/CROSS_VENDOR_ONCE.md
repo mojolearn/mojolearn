@@ -82,10 +82,15 @@ machine is used.
 
 ```
 tools/ops/cross_vendor_once.sh plan
-tools/ops/cross_vendor_once.sh prepare <commit> <clean worktree of the commit>   # both machines build; wait for both jobs
+tools/ops/cross_vendor_once.sh prepare <commit> <clean worktree of the commit> --url <its packages' GitHub release>   # wait for both jobs
 tools/ops/cross_vendor_once.sh train <commit>                                    # the two GPUs train together, then the compare is queued
 tools/ops/cross_vendor_once.sh record <commit> --tag <the compare job's tag>     # writes the record below
 ```
+
+`prepare --url` takes each machine's library from the released native archives of the commit (each checked against
+`NATIVE-SHA256SUMS`, their C headers against the commit's), so the test runs the files that ship and nothing but the
+small program is compiled. Without `--url` each machine builds its library from source, which takes hours. A program
+built at another commit, or an earlier attempt's role documents, are never used: the jobs refuse or remove them.
 
 `train` opens the ssh tunnel, submits the pod's roles job, and starts the droplet's roles the moment the pod runs its
 job (never while it waits in the pod's queue). Every role waits at most `--timeout` seconds (default 1800) for its
@@ -102,5 +107,5 @@ It holds the commit, the date, the placement of the machines, and for each case:
 vocabulary, sequence length, shards, steps, checkpoint step, optimizer and learning rates), each worker's and
 reference's vendor, GPU model, driver, start and end time and per-step and final digests, the Coordinator's rounds,
 workers, vendors and receipts (the commits it received inside their round), the verdict, and the status. Only a
-passing record of the cross-vendor form whose transformer case is a `MATCH` is written. Public text cites this file
+passing record of the cross-vendor form that holds all three cases, each a `MATCH`, is written. Public text cites this file
 and states no result of its own.

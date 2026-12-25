@@ -84,22 +84,30 @@ never hides an answer of the wrong dtype. The adapters compute nothing; the dige
 `tools/ops/cross_language_verdict.py verdict`, every finding named:
 
 1. every column the run claims is there, and no other;
+1b. every column's programs were the commit's (each machine writes the commit it ran), and the Linux columns ran the
+   same packages;
 2. every one of the ten languages is there in every column, its runner exited 0 and ran every case; a language that
    could not run makes the record INCOMPLETE, naming the language, the column and why, and it is not written;
 3. every language of a column ran on that column's library (its vendor word: cpu, cuda, hip, metal), and the whole run
    on one library release (version and schema hash);
 4. every case is there in every language and column with the same parts, none refused (a case the generator could
-   not make plain, its `CROSS_LANGUAGE GAP` note, prints nothing and fails here);
+   not make plain, its `CROSS_LANGUAGE GAP` note, prints nothing and fails here), and among the parts the method or
+   attribute the case list names; a list of no case fails;
 5. every digest of a case and part is the same in every language and column;
 5b. every answer names the dtype and rows x cols the language handed to `digest`, the same in every language and
-   column (a language that saw another dtype or shape fails, named);
+   column (a language that saw another dtype or shape fails, named; so does an answer of no elements);
 5c. every `NOT_APPLICABLE` line is listed in the record and never counts as agreement; a language that prints one for a
    case the case list does not declare it omits fails, named, and so does a case no language answers;
 5d. a case of kind `dlpack` answers its target case's digests, part by part;
 6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain version,
    what ran it (`ran_as`: the MATLAB row run by GNU Octave, where no MATLAB licence is on the machine, is recorded as
    GNU Octave, never as MATLAB), the library version, the machine (GPU model, driver, OS, CPU), every digest and what
-   each language saw of each answer.
+   each language saw of each answer;
+7. the comparison rows (`comparison`): one row per language, column and case group (`estimator`, `function`,
+   `attribute`, `state`, `dlpack`) with how many answers were compared with the C program's on the CPU column and how
+   many were equal, different, refused, not applicable or without a counterpart. The C program on the CPU column is
+   the reference and is never compared with itself. A language that did not run has its rows too, `not exercised` with
+   why. An exercised row that compared nothing, or holds a different or unmatched answer, fails.
 
 PASS: no finding and every language ran on every column. INCOMPLETE: no finding, and a language could not run on a
 column (named, with why): never written. FAIL: any finding. `--tamper` moves one digest by one hex digit: the verdict
@@ -111,8 +119,10 @@ must then FAIL, and the command stops if it does not.
 passes (`format` `mojolearn-cross-language-identity/1`, `form` `cross-language`, `status` `PASS`, `commit`, `date`,
 `cases_sha256`, `cases`, `digests`: the one digest of every case and part, `answers`: the one dtype and rows x cols of
 every answer, `ran_as`: what ran each language, and `columns`: per column its machine and per language its toolchain,
-`ran_as`, library version, schema hash, vendor, digests and `forms`). `record` refuses a verdict that is not PASS, is
-a rehearsal or tampered, is of another commit or case list, has no date, or lacks the CPU, NVIDIA or AMD column. `docs/verification/` is tracked and in
+`ran_as`, library version, schema hash, vendor, digests and `forms`; `comparison`: the rows of rule 7;
+`columns_not_claimed`: a device column the run left out, Apple's for one). `record` refuses a verdict that is not PASS, is
+a rehearsal or tampered, is of another commit or case list, has no date, or lacks the CPU, NVIDIA or AMD column; it
+judges the verdict's own columns again and refuses a document that does not state what they give. `docs/verification/` is tracked and in
 the release archive: it is neither git-ignored nor export-ignored (`.gitignore` ignores `/verification/**` at the root
 only; `.gitattributes` export-ignores `bench/results` and `verification/records`, not `docs/`), so the release archive,
 and so Zenodo, holds the record.
@@ -143,6 +153,16 @@ holds a merge), left out of the runners and failed by the verdict: read the note
 5. `tools/ops/cross_language_once.sh apple <commit> --dist <dist/macos> --native <native/macos>` on the Mac.
 6. `tools/ops/cross_language_once.sh record <commit> --nv-tag <the pod job's tag> --amd-tag <xl-<commit>'s tag>
    --apple ~/mojolearn-evidence/cross-language/<commit>/apple`, then commit the record.
+
+### Which library each language runs on
+
+On a GPU column every language installs and chooses as a user of that machine does: the GPU's archive beside the core
+one (R: `install_mojolearn(gpu = "nvidia")` or `"amd"`; Lean, Go, Rust, C, C++, MATLAB and Mojo: the archives unpacked
+into one directory; Python and Julia: their packages bring the GPU's files), no library named. The CPU column runs on
+the NVIDIA machine with its GPU hidden (`CUDA_VISIBLE_DEVICES=-1`), as on a machine that has none; a machine with an AMD
+GPU and a Mac cannot hide theirs, and the job refuses the CPU column there. The NVIDIA pod's tree is a patch over
+another commit: the job moves its `HEAD` to the commit under test and refuses a tree that differs from it, because the
+Go, Rust and Lean packages are taken from `HEAD`.
 
 ### What each language needs on a box
 

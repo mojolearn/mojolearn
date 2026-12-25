@@ -70,7 +70,11 @@
 #           src/capi/tests/cross_language/cross_language.c compiled by cc against the core archive's include/ and the library
 #           its lib/mojolearn_select chooses (rpath), run with no variable set
 #   env INSTALL_PROGRAM  install_check (default) | cross_language: which program every unit builds and runs from
-#                        <its directory>/<program>/ (below, where PROG is set; the install steps are the same)
+#                        <its directory>/<program>/ (below, where PROG is set). With cross_language each unit installs its
+#                        language as a user of this machine does, its GPU's library included (R: gpu = "nvidia" / "amd";
+#                        Lean: the vendor archive; Go: mojolearn_env.sh over the unpacked archive), and leaves out what
+#                        only judges the package itself and is the release's, run once there: R CMD check, Pkg.test,
+#                        the docs.rs build, `mojolearn unpack --check`
 # Every language but Python, Go, brew, Julia, R (whose package installs the archive itself, install_mojolearn(), as
 # a user's does), Lean 4 (its own unpacked copy of the archive, one variable at build time), C++ and Mojo (the archive
 # alone, with no variable) takes the core library, its units and its runtime closure (MOJOLEARN_LIB_DIR =
@@ -138,8 +142,10 @@
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the nine languages and brew, independent (each its own fresh
 # directory, log and exit word), run side by side, as many at once as the allocation has cores (at most ten; go and brew
 # take turns, as both write Homebrew's default prefix or read it: homebrew_prefix_lock); inside a unit the
-# builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's, `mojo build -j <cores>` on
-# Linux; on the laptop `mojo build -j 1`, its one-compiler-worker rule). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
+# builds use every core (cargo's and Lake's defaults, `cmake --build -j <cores>`, go's); `mojo build` compiles one
+# program with one compiler thread (AGENTS.md "One compiler thread per unit"). As many units at once also as the
+# machine's memory holds: 0.8 of it / INSTALL_UNIT_PEAK_MB (default 4096: an ESTIMATE of one unit's build until a run
+# measures it; a 16 GB laptop then runs three, a rented box all of them). Busy cores of total are sampled into busy_cores.txt. Exit status: 0 when
 # every language run here passed (a unit not on this machine, brew off the Mac, is neither), 1 when one did not, 2
 # when the inputs are not there (SUMMARY.md then says why).
 set -u
@@ -398,6 +404,7 @@ unit_python() {
     # the installed package loads its own lib/: no library variable, run from outside the checkout
     cd "$W/python" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME \
         -u PYTHONPATH "$W/python/venv/bin/python" -I "$TREE/python_capi/$PROG/$PROG.py" || return 1
+    [ "$PROG" = install_check ] || return 0   # (what follows is the release's own check of the package, run once there)
     # THE PACKED SETS (tools/ops/packed_sets.py): the packed GPU sets of the installed wheels unpacked as a user
     # does ahead of time (`mojolearn unpack`, the console script), every unpacked file re-read against its
     # sha256 (--check); nothing packed passes with its line
@@ -405,7 +412,8 @@ unit_python() {
 }
 unit_go() {
     from "github.com/mojolearn/mojolearn/go/mojolearn fetched by version from a GOPROXY=file:// zip of the commit (no" \
-        "replace), the native archive in $GO_DEFAULT_DIR, no variable set"
+        "replace), the native archive in $([ "$PROG" = cross_language ] && echo "a directory of this run (mojolearn_env.sh)" \
+        || echo "$GO_DEFAULT_DIR, no variable set")"
     need go cc git tar || return 1
     local mod=github.com/mojolearn/mojolearn/go/mojolearn proxy="$W/go/proxy" app="$W/go/app" ver gv brewed rc
     local mark="$GO_DEFAULT_DIR/.mojolearn-install-check"
@@ -431,6 +439,26 @@ unit_go() {
     git -C "$TREE" show HEAD:go/mojolearn/go.mod > "$proxy/$mod/@v/$gv.mod" \
         && git -C "$TREE" archive --format=zip --prefix="$mod@$gv/" -o "$proxy/$mod/@v/$gv.zip" HEAD:go/mojolearn \
         || return 1
+    # nothing of the caller's: no MOJOLEARN_* or CGO_* flags, no library path, no go env file, no workspace; a fresh
+    # module cache and build cache (cgo does not key its cache on a header outside the package); offline (the proxy is a
+    # directory); no checksum database for this one module (it is not published: go.sum is written from the zip);
+    # the pinned Go (adapter_toolchains.sh) is newer than go.mod's
+    local clean=(env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME
+        -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_LDFLAGS -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH
+        -u DYLD_FALLBACK_LIBRARY_PATH -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
+        GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY="file://$proxy" GONOSUMDB="$mod"
+        GOPRIVATE= GONOPROXY= GOFLAGS="-mod=mod -modcacherw" GOMODCACHE="$W/go/modcache" GOCACHE="$W/go/cache"
+        CGO_ENABLED=1)
+    local build='{ [ -z "$2" ] || . "$2"; } && go build -o install_check . && go list -m "$1" && ./install_check'
+    cp "$TREE/go/$PROG/main.go" "$app/" \
+        && printf 'module install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
+    if [ "$PROG" = cross_language ]; then
+        # THE ARCHIVE IN A DIRECTORY OF ONE'S OWN (go/mojolearn/README.md: MOJOLEARN_LIB_DIR and mojolearn_env.sh): it
+        # needs no root (a Mac's /opt), and takes the library lib/mojolearn_select chooses on every column, Apple's
+        # included, where a plain `go build` links the CPU library
+        ( cd "$app" && "${clean[@]}" MOJOLEARN_LIB_DIR="$LIB" bash -c "$build" _ "$mod" "$TREE/go/mojolearn/mojolearn_env.sh" )
+        return
+    fi
     # THE LIBRARY where the package looks with nothing set (go/mojolearn/runtime_library.go), as go/mojolearn/README.md
     # tells a user to unpack the archive; never over another install, and never behind a Homebrew one (searched first;
     # the brew unit waits on the same lock until this unit has ended)
@@ -464,19 +492,7 @@ unit_go() {
         envsh="$TREE/go/mojolearn/mojolearn_env.sh"
         echo "INSTALL_CHECK go library chosen by mojolearn_env.sh over $GO_DEFAULT_DIR with $(basename "$NATIVE_VENDOR")"
     fi
-    cp "$TREE/go/$PROG/main.go" "$app/" \
-        && printf 'module install_check\n\ngo 1.21\n\nrequire %s %s\n' "$mod" "$gv" > "$app/go.mod" || return 1
-    # nothing of the caller's: no MOJOLEARN_* or CGO_* flags, no library path, no go env file, no workspace; a fresh
-    # module cache and build cache (cgo does not key its cache on a header outside the package); offline (the proxy is a
-    # directory); no checksum database for this one module (it is not published: go.sum is written from the zip);
-    # the pinned Go (adapter_toolchains.sh) is newer than go.mod's
-    ( cd "$app" && env -u MOJOLEARN_CAPI_DIR -u MOJOLEARN_LIB_DIR -u MOJOLEARN_RUNTIME_LIB_DIR -u MOJOLEARN_LIB_NAME \
-        -u CGO_CFLAGS -u CGO_CPPFLAGS -u CGO_CXXFLAGS -u CGO_LDFLAGS -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
-        -u DYLD_FALLBACK_LIBRARY_PATH -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE \
-        GOENV=off GOWORK=off GOTOOLCHAIN=local GOPROXY="file://$proxy" GONOSUMDB="$mod" \
-        GOPRIVATE= GONOPROXY= GOFLAGS="-mod=mod -modcacherw" GOMODCACHE="$W/go/modcache" GOCACHE="$W/go/cache" \
-        CGO_ENABLED=1 bash -c '{ [ -z "$2" ] || . "$2"; } && go build -o install_check . && go list -m "$1" && ./install_check' \
-        _ "$mod" "$envsh" )
+    ( cd "$app" && "${clean[@]}" bash -c "$build" _ "$mod" "$envsh" )
     rc=$?
     rm -rf "$GO_DEFAULT_DIR"
     return "$rc"
@@ -532,6 +548,10 @@ unit_rust() {
                  -u CARGO_BUILD_RUSTFLAGS -u CARGO_TARGET_DIR -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE
                  CARGO_HOME="$W/rust/cargo-home")
     ( cd "$app" && "${clean[@]}" MOJOLEARN_LIB_DIR="$LIB" cargo build --offline ) || return 1
+    if [ "$PROG" != install_check ]; then   # (docs.rs's build is the release's own check of the crates, run once there)
+        cd "$W/rust" && "${clean[@]}" "$app/target/debug/install_check"
+        return
+    fi
     # 4. DOCS.RS's build: the two crates' documentation with no library at all (DOCS_RS, as docs.rs sets it)
     ( cd "$app" && "${clean[@]}" DOCS_RS=1 RUSTDOCFLAGS="--cfg docsrs" CARGO_TARGET_DIR="$W/rust/doc-target" \
         cargo doc --offline --no-deps -p mojolearn-sys -p mojolearn ) \
@@ -713,6 +733,7 @@ unit_julia() {
     [ "$v" = 0 ] || return "$v"
     grep -q "^INSTALL_CHECK library $J/depot/" "$J/program.log" \
         || { echo "INSTALL_CHECK error: the library was not loaded from the depot's artifacts ($J/depot/)"; return 1; }
+    [ "$PROG" = install_check ] || return 0   # (the package's own test suite is the release's check, run once there)
     env ${clean[@]+"${clean[@]}"} JULIA_DEPOT_PATH="$J/depot" \
         julia --startup-file=no --project="$J/env" -e 'using Pkg; Pkg.test("Mojolearn")'
 }
@@ -740,6 +761,19 @@ unit_r() {
     local tarball; tarball=$(ls "$W"/r/mojolearn_*.tar.gz 2> /dev/null | head -n 1)
     [ -n "$tarball" ] || { echo "INSTALL_CHECK error: R CMD build left no mojolearn_*.tar.gz"; return 1; }
     echo "INSTALL_CHECK r tarball $(basename "$tarball") $(wc -c < "$tarball") bytes"
+    if [ "$PROG" != install_check ]; then
+        # the package installed from the tarball, then the library by install_mojolearn() as a user of THIS machine asks
+        # for it: with the GPU's archive on a GPU machine (gpu = "nvidia" or "amd"; without the word it installs the core
+        # archive alone, and the program would run on the CPU library). The runner then finds it installed. R CMD check
+        # is the release's own check of the package, run once there
+        local gpu=none
+        case "$EXPECT_VENDOR" in cuda) gpu=nvidia ;; hip) gpu=amd ;; esac
+        "${plain[@]}" R CMD INSTALL --library="$W/r/lib" "$tarball" || return 1
+        cd "$W/r" && "${plain[@]}" R_LIBS="$W/r/lib" R_USER_DATA_DIR="$W/r/user" Rscript -e \
+            "mojolearn::install_mojolearn(gpu = '$gpu', from = 'file://$W/r/release', ask = FALSE)" || return 1
+        "${plain[@]}" -u MOJOLEARN_INSTALL_FROM R_LIBS="$W/r/lib" R_USER_DATA_DIR="$W/r/user" Rscript "$TREE/r/$PROG/$PROG.R"
+        return
+    fi
     # R CMD check --as-cran of the TARBALL, as CRAN checks it: no library (an empty user data directory, no variable),
     # no network (_R_CHECK_CRAN_INCOMING_REMOTE_=false; the clock and file-time checks, which ask a time server, off),
     # no PDF manual (no LaTeX on the box), the Suggests that are not installed here not forced; zero ERROR and zero
@@ -777,7 +811,8 @@ unit_matlab() {
     if command -v matlab > /dev/null 2>&1; then prog=matlab; args=(-batch); else need octave mkoctfile || return 1; fi
     mkdir -p "$W/matlab" && cp -R "$TREE/matlab/mojolearn" "$W/matlab/mojolearn" \
         && cp "$TREE/matlab/$PROG/$PROG.m" "$W/matlab/" || return 1
-    cd "$W/matlab" && "$prog" "${args[@]}" "addpath('$W/matlab/mojolearn'); build_mojolearn; $PROG"
+    # (no library named: the MEX asks the library directory's selector, so a GPU machine or a Mac takes its GPU's library)
+    cd "$W/matlab" && env -u MOJOLEARN_LIB_NAME "$prog" "${args[@]}" "addpath('$W/matlab/mojolearn'); build_mojolearn; $PROG"
 }
 unit_lean() {
     # THE PACKAGE AS A USER REQUIRES IT (docs/release/LEAN4.md): from this repository by the release tag with subDir
@@ -802,6 +837,8 @@ unit_lean() {
         && git -c user.name=install-check -c user.email=install-check@localhost -c commit.gpgsign=false \
             commit -q -m "mojolearn $ver ($(git -C "$TREE" rev-parse --short=12 HEAD))" && git tag "v$ver" ) || return 1
     mkdir -p "$own" && tar -C "$own" --strip-components=1 -xzf "$NATIVE_CORE" || return 1
+    # (a GPU machine's row, INSTALL_EXPECT_AUTO: that GPU's archive unpacked over the core one, lean/lakefile.lean)
+    [ -z "$NATIVE_VENDOR" ] || tar -C "$own" --strip-components=1 -xzf "$NATIVE_VENDOR" || return 1
     own=$(cd "$own/lib" && pwd -P) || return 1
     # the consumer: the package's own toolchain pin; on Linux it names dlopen's and the threads' libraries itself (Lake
     # gives a program its own package's moreLinkArgs only, not a dependency's)
@@ -829,15 +866,15 @@ unit_mojo() {
     # (lib/mojo/mojo_api.mojoc), the library linked; the program's own Mojo runtime comes from the toolchain that
     # compiled it (a user's own; here the checkout's, the same pinned version the package was precompiled with). The
     # program is copied out of the checkout and built there, so nothing of src/ can be imported. --frozen: the
-    # checkout's environment as locked, never a lock file rewritten. Every core on a rented Linux box; one compiler
-    # worker on the laptop
+    # checkout's environment as locked, never a lock file rewritten. One compiler thread, on every machine (AGENTS.md
+    # "One compiler thread per unit": at the compiler's own thread count a program came out with wrong constants)
     [ -f "$LIB/mojo/mojo_api.mojoc" ] \
         || { echo "INSTALL_CHECK error: no lib/mojo/mojo_api.mojoc in the core archive (tools/ops/native_archive.py mojo)"; return 1; }
     mkdir -p "$W/mojo" && cp "$TREE/src/mojo_api/$PROG/$PROG.mojo" "$W/mojo/" || return 1
-    local jobs=1 name; [ "$(uname -s)" = Linux ] && jobs=$CORES
+    local name
     name=$(env -u MOJOLEARN_LIB_NAME "$LIB/mojolearn_select" "$LIB") || return 1
     echo "INSTALL_CHECK mojo package $LIB/mojo/mojo_api.mojoc, library $name"
-    ( cd "$W/mojo" && pixi run --frozen --manifest-path "$TREE/pixi.toml" mojo build -j "$jobs" -I "$LIB/mojo" \
+    ( cd "$W/mojo" && pixi run --frozen --manifest-path "$TREE/pixi.toml" mojo build -j 1 -I "$LIB/mojo" \
         -o "$W/mojo/install_check" -Xlinker -L"$LIB" -Xlinker -l"$name" -Xlinker -rpath -Xlinker "$LIB" \
         -Xlinker -rpath -Xlinker "$PIXI_LIB" "$W/mojo/$PROG.mojo" ) || return 1
     cd "$W/mojo" && env -u MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE \
@@ -991,12 +1028,18 @@ SAMPLER=""
 declare -F busy_sampler > /dev/null && SAMPLER=$(busy_sampler "$RES/busy_cores.txt" 30)
 for u in "${US[@]}"; do rm -f "$RES/rc/$u$SUF" "$RES/detail/$u$SUF"; done
 rm -f "$RES/rc/$BOUND_ROW" "$RES/detail/$BOUND_ROW"
-JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}; [ "$JOBS" -ge 1 ] || JOBS=1
-say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores), each in its own process group and fresh directory"
+MEM_MB=0
+if declare -F alloc_mem_total_kb > /dev/null; then MEM_MB=$(( $(alloc_mem_total_kb) / 1024 ))
+elif [ "$(uname -s)" = Darwin ]; then MEM_MB=$(( $(sysctl -n hw.memsize 2> /dev/null || echo 0) / 1048576 )); fi
+JOBS=$CORES; [ "$JOBS" -gt ${#US[@]} ] && JOBS=${#US[@]}
+BY_MEM=$(( MEM_MB * 8 / 10 / ${INSTALL_UNIT_PEAK_MB:-4096} ))
+[ "$MEM_MB" -gt 0 ] && [ "$JOBS" -gt "$BY_MEM" ] && JOBS=$BY_MEM
+[ "$JOBS" -ge 1 ] || JOBS=1
+say "PARALLEL PLAN: ${#US[@]} languages, $JOBS at once (the allocation's $CORES cores, $MEM_MB MB of memory), each in its own process group and fresh directory"
 export -f need from homebrew_prefix_lock unit_python unit_go unit_rust unit_cpp unit_julia unit_r unit_matlab unit_lean \
     unit_mojo unit_c unit_brew julia_assets_are_local julia_local_urls
 export TREE W DIST LIB INC LIB_NAME PIXI_LIB PY CORES NATIVE NATIVE_CORE NATIVE_VENDOR BREW_PLATFORM GO_DEFAULT_DIR \
-    HOMEBREW_PREFIX_LOCK PROG
+    HOMEBREW_PREFIX_LOCK PROG EXPECT_VENDOR
 pids=()
 running_units() {  # how many of the started units are still running
     local n=0 p

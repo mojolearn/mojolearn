@@ -12,6 +12,7 @@ notice at the top of every file it adds, every verdict rule over made-up columns
 writer's refusals, and the case list's families. The runners themselves run only in the test."""
 import copy
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -99,6 +100,33 @@ def test_the_release_runs_the_install_checks_as_before():
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
         for f in files:
             assert "INSTALL_PROGRAM" not in f.read_text(errors="replace"), f
+
+
+def test_every_language_of_a_gpu_column_takes_that_machines_library():
+    """(lane w843) What each unit of the install checks does with the cross-language runners so that no language runs the
+    CPU library on a GPU column, and the CPU column runs on a GPU machine as if it had none."""
+    text = (ROOT / "tools/ops/install_checks.sh").read_text()
+
+    def body(name):
+        start = text.index("unit_%s() {" % name)
+        return text[start:text.index("\n}\n", start)]
+    assert "install_mojolearn(gpu = '$gpu'" in body("r") and "cuda) gpu=nvidia" in body("r")
+    assert '-xzf "$NATIVE_VENDOR"' in body("lean")
+    assert "env -u MOJOLEARN_LIB_NAME" in body("matlab")
+    assert 'MOJOLEARN_LIB_DIR="$LIB" bash -c "$build"' in body("go")
+    assert "EXPECT_VENDOR\npids=()" in text   # (exported: the units run in their own shells)
+    assert "mojo build -j 1 " in body("mojo")
+    job = JOB.read_text()
+    assert "words+=(CUDA_VISIBLE_DEVICES=-1)" in job
+    for word in ("once_tree_at", "once_headers", "once_url_of_commit", "once_download"):
+        assert word in job, word
+
+
+def test_the_job_reads_the_rust_version_the_units_use():
+    line = [ln for ln in (ROOT / "tools/ops/install_checks.sh").read_text().splitlines()
+            if ln.startswith("AT_RUST_VERSION=")]
+    assert len(line) == 1 and re.fullmatch(r"AT_RUST_VERSION=\$\{INSTALL_RUST_VERSION:-[0-9.]+\}", line[0]), line
+    assert "s/^AT_RUST_VERSION=.*INSTALL_RUST_VERSION:-" in JOB.read_text()
 
 
 def test_it_rents_nothing_and_never_names_an_apple_machine():
@@ -209,7 +237,7 @@ def _lang(digests, vendor="cpu", version="0.9.2", schema="1", status="ran", end=
 
 def _column(col, digests=None, **kw):
     digests = digests if digests is not None else {"k1/state": D1, "k1/predict": D2, "f1/y": D1}
-    return {"column": col, "machine": {"gpu": "none"},
+    return {"column": col, "machine": {"gpu": "none"}, "commit": "c" * 40, "wheels_sha256": "1", "archives_sha256": "2",
             "languages": {lang: _lang(digests, vendor=xv.COLUMNS[col], **kw) for lang in xv.LANGUAGES}}
 
 
@@ -381,7 +409,15 @@ def test_collect_reads_an_install_checks_run(tmp_path):
             "INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cuda\", \"schema_hash\": 7}\n"
             "XLANG\tk1\tstate\t%s\nXLANG_END\t1\n" % D1)
     (tmp_path / "rc" / "lean-cuda").write_text("1\n")
+    # (rc 3: a program that exited 0 and took another library; install_checks.sh's words say which)
+    (tmp_path / "rc" / "r-cuda").write_text("3\n")
+    (tmp_path / "SUMMARY.md").write_text("result: red\n\n- r-cuda: red: the program ran on the cpu library (logs/r)\n")
+    (tmp_path / "commit").write_text("c" * 40 + "\n")
+    (tmp_path / "artifacts.sha256").write_text("1\n")
     col = xv.collect(tmp_path, "nvidia")
+    assert col["languages"]["r"]["why"] == "the program ran on the cpu library (logs/r)"
+    assert col["languages"]["lean"]["why"] == "rc 1"
+    assert col["commit"] == "c" * 40 and col["wheels_sha256"] == "1" and col["archives_sha256"] == ""
     assert col["machine"]["gpu"] == "NVIDIA_L40S"
     assert col["languages"]["go"]["toolchain"] == "go version go1.23.4"
     assert col["languages"]["go"]["status"] == "ran" and col["languages"]["go"]["digests"] == {"k1/state": D1}
@@ -397,20 +433,162 @@ def _write(tmp_path, data):
     return p
 
 
+#: a small case list of its own: the record judges the verdict's columns again over the list its sha256 names
+SMALL_LIST = "# a list\nk1\testimator\tKMeans\tpredict\twhy\nf1\tfunction\tcumsum\t-\twhy\n"
+
+
+def _tree(tmp_path, columns=("cpu", "nvidia", "amd"), change=None):
+    """A results tree as the jobs leave it: <column>/ of tools/ops/install_checks.sh's files, one log per language with
+    every case of SMALL_LIST answered; `change(tree)` alters it. Returns the column.json paths `collect` writes."""
+    tree = tmp_path / "tree"
+    for col in columns:
+        run = tree / col
+        for sub in ("logs", "rc"):
+            (run / sub).mkdir(parents=True)
+        (run / "commit").write_text("c" * 40 + "\n")
+        (run / "artifacts.sha256").write_text("1\n")
+        (run / "native.sha256").write_text("2\n")
+        (run / "machine.txt").write_text("gpu g\n")
+        (run / "toolchains.txt").write_text("".join("%s\t%s 1.0\n" % (x, x) for x in xv.LANGUAGES))
+        for lang in xv.LANGUAGES:
+            row = lang + xv.ROW_SUFFIX[col]
+            (run / "rc" / row).write_text("0\n")
+            (run / "logs" / (row + ".log")).write_text("\n".join([
+                'INSTALL_CHECK report {"version": "0.9.2", "vendor": "%s", "schema_hash": 7}' % xv.COLUMNS[col],
+                "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t%s\tI32\t6x1" % D2, "XLANG\tf1\ty\t%s\tF32\t4x1" % D1,
+                "XLANG_END\t2"]) + "\n")
+    if change:
+        change(tree)
+    out = []
+    for col in columns:
+        assert xv.main(["collect", "--run", str(tree / col), "--column", col, "--out", str(tree / col / "column.json")]) == 0
+        out.append(tree / col / "column.json")
+    return out
+
+
+def _judge_and_record(tmp_path, monkeypatch, change=None, tamper=False):
+    """The two command steps over a tree (`verdict`, then `record`): (verdict's exit, the verdict, record's exit, the
+    record or None)."""
+    listed, target = tmp_path / "cases.txt", tmp_path / "docs" / "record.json"
+    listed.write_text(SMALL_LIST)
+    monkeypatch.setattr(xv, "record", lambda path, commit, _r=xv.record: _r(path, commit, target, listed))
+    monkeypatch.setattr(xv, "judge", lambda *a, _j=xv.judge, **kw: _j(*a, **dict(kw, cases_path=listed)))
+    files = _tree(tmp_path, change=change)
+    out = tmp_path / "verdict.json"
+    args = ["verdict", "--columns", "cpu,nvidia,amd", "--commit", "c" * 40, "--date", "2026-12-24", "--out", str(out)]
+    for f in files:
+        args += ["--column", str(f)]
+    rc = xv.main(args + (["--tamper"] if tamper else []))
+    recorded = xv.main(["record", "--verdict", str(out), "--commit", "c" * 40])
+    return rc, json.loads(out.read_text()), recorded, json.loads(target.read_text()) if target.exists() else None
+
+
+def test_a_full_equal_tree_passes_and_writes_the_record_with_a_row_for_every_language(tmp_path, monkeypatch):
+    rc, v, recorded, record = _judge_and_record(tmp_path, monkeypatch)
+    assert (rc, recorded) == (0, 0), v["findings"]
+    assert record == v and record["status"] == xv.PASS and record["columns_not_claimed"] == ["apple"]
+    rows = {(r["language"], r["column"], r["group"]): r for r in record["comparison"]}
+    assert len(rows) == len(record["comparison"]) == len(xv.LANGUAGES) * 3 * 2
+    assert rows[("c", "cpu", "estimator")]["status"] == "reference" and rows[("c", "cpu", "estimator")]["compared"] == 0
+    for (lang, col, group), r in rows.items():
+        if (lang, col) != ("c", "cpu"):
+            assert r["status"] == "exercised" and r["compared"] == r["equal"] == (2 if group == "estimator" else 1), r
+            assert r["different"] == r["refused"] == r["unmatched"] == 0
+
+
+def test_a_tree_with_one_language_missing_is_not_recorded_and_names_it(tmp_path, monkeypatch):
+    def drop(tree):
+        (tree / "amd" / "logs" / "julia-hip.log").unlink()
+        (tree / "amd" / "rc" / "julia-hip").unlink()
+    rc, v, recorded, record = _judge_and_record(tmp_path, monkeypatch, drop)
+    assert (rc, recorded, record) == (3, 2, None) and v["status"] == xv.INCOMPLETE
+    assert [(m["language"], m["column"]) for m in v["missing"]] == [("julia", "amd")]
+    absent = [r for r in v["comparison"] if r["status"] == "not exercised"]
+    assert {(r["language"], r["column"]) for r in absent} == {("julia", "amd")} and len(absent) == 2
+    assert all(r["why"].startswith("not run") and r["compared"] == 0 for r in absent)
+
+
+def test_a_tree_with_one_differing_answer_fails_and_counts_it(tmp_path, monkeypatch):
+    def differ(tree):
+        log = tree / "nvidia" / "logs" / "rust-cuda.log"
+        log.write_text(log.read_text().replace("predict\t" + D2, "predict\t" + "d" * 64))
+    rc, v, recorded, record = _judge_and_record(tmp_path, monkeypatch, differ)
+    assert (rc, recorded, record) == (1, 2, None)
+    assert any(f.startswith("k1/predict differs") and "rust/nvidia" in f for f in v["findings"])
+    row = [r for r in v["comparison"] if (r["language"], r["column"], r["group"]) == ("rust", "nvidia", "estimator")][0]
+    assert (row["compared"], row["equal"], row["different"]) == (2, 1, 1)
+
+
+def test_a_tampered_tree_fails(tmp_path, monkeypatch):
+    rc, v, recorded, record = _judge_and_record(tmp_path, monkeypatch, tamper=True)
+    assert (rc, recorded, record) == (1, 2, None) and v["tampered"]
+
+
+def test_a_column_of_another_commit_or_other_packages_fails():
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["commit"] = "d" * 40
+    assert any("column nvidia ran commit " + "d" * 40 in f for f in _verdict(cols)["findings"])
+    cols = [_column("cpu"), _column("nvidia")]
+    cols[1]["archives_sha256"] = "9"
+    assert any("the Linux columns ran different packages" in f for f in _verdict(cols)["findings"])
+
+
+def test_a_run_that_compared_nothing_never_passes():
+    """No case, no column, an answer every language left out, an empty answer: each FAILS in words."""
+    assert any("the case list holds no case" in f
+               for f in xv.verdict([_column("cpu", {})], ["cpu"], [], "c" * 40, "s" * 64)["findings"])
+    assert any("no column is claimed" in f for f in xv.verdict([], [], CASE_NAMES, "c" * 40, "s" * 64)["findings"])
+    state_only = _column("cpu", {"k1/state": D1, "f1/y": D1})
+    assert _verdict([state_only], claimed=("cpu",))["status"] == xv.PASS
+    v = _verdict([state_only], claimed=("cpu",), required={"k1": "predict"})
+    assert v["status"] == xv.FAIL and any("k1 printed no answer of predict" in f for f in v["findings"])
+    empty = _column("cpu")
+    for e in empty["languages"].values():
+        e["forms"]["f1/y"]["shape"] = "0x1"
+    assert any("f1/y is empty (0x1)" in f for f in _verdict([empty], claimed=("cpu",))["findings"])
+
+
+def test_the_case_lists_groups_and_answers_are_read(tmp_path):
+    groups, required = xv.case_groups(CASES), xv.required_answers(CASES)
+    assert list(groups) == xv.case_names(CASES) and set(groups.values()) == set(xv.GROUPS)
+    assert required["kmeans"] == "predict" and required["ridge_coef"] == "coef_" and "scvi" not in required
+    bad = tmp_path / "cases.txt"
+    bad.write_text("k1\testimater\tKMeans\tpredict\twhy\n")
+    try:
+        xv.case_names(bad)
+    except ValueError as e:
+        assert "no case, family or not_applicable line" in str(e)
+    else:
+        raise AssertionError("a line of an unknown kind was passed over")
+
+
 def test_record_writes_only_a_passing_real_run_of_the_commit(tmp_path):
-    good = _verdict([_column("cpu"), _column("nvidia"), _column("amd")], claimed=("cpu", "nvidia", "amd"),
-                    date="2026-12-23")
+    cases = tmp_path / "cases.txt"
+    cases.write_text(SMALL_LIST)
+    good = xv.judge([_column("cpu"), _column("nvidia"), _column("amd")], ["cpu", "nvidia", "amd"], "c" * 40,
+                    date="2026-12-23", cases_path=cases)
     assert good["status"] == xv.PASS, good["findings"]
-    good["cases_sha256"] = xv.sha256_file(xv.CASES)
     target = tmp_path / "record.json"
+    # a document whose words say PASS and whose own columns do not is refused: a language cut out, an answer changed
+    partial = copy.deepcopy(good)
+    partial["columns"][1]["languages"]["go"]["status"] = "missing"
+    assert "its own columns say INCOMPLETE" in xv.record(_write(tmp_path, partial), "c" * 40, target, cases)
+    partial = copy.deepcopy(good)
+    del partial["columns"][2]
+    assert "its own columns say FAIL" in xv.record(_write(tmp_path, partial), "c" * 40, target, cases)
+    edited = copy.deepcopy(good)
+    edited["digests"]["f1/y"] = D2
+    assert "does not state what its own columns say (digests)" in xv.record(_write(tmp_path, edited), "c" * 40, target,
+                                                                            cases)
+    assert not target.exists()
     for bad, why in ((dict(good, status=xv.FAIL), "says FAIL"), (dict(good, status=xv.INCOMPLETE), "says INCOMPLETE"),
                      (dict(good, form="rehearsal"), "never recorded"), (dict(good, commit="d" * 40), "is of commit"),
                      (dict(good, tampered="x"), "tampered"), (dict(good, format="other"), "not the cross-language"),
                      (dict(good, cases_sha256="0" * 64), "another case list"), (dict(good, date=""), "has no date"),
                      (dict(good, columns_claimed=["cpu", "nvidia"]), "claims no amd column")):
-        assert why in xv.record(_write(tmp_path, bad), "c" * 40, target)
+        assert why in xv.record(_write(tmp_path, bad), "c" * 40, target, cases)
         assert not target.exists()
-    assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target) == ""
+    assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target, cases) == ""
     assert json.loads(target.read_text())["status"] == xv.PASS
 
 
