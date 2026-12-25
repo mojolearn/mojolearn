@@ -20,7 +20,9 @@ The fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/verify
 dropped: test_lcg_rule fails), core/sabotage/verify_challenge_bump.patch (the bump off by one: test_challenge_bump fails)
 and core/sabotage/verify_oracle_atol.patch (the oracle's comparison made inclusive: test_oracle fails),
 core/sabotage/verify_answer_bits.patch (a tolerance-0 expectation compared by value: test_answer_values fails); lane fault-arms:
-core/sabotage/fa_evidence_activity_key.patch (the activity record written under another key: test_show_paths_record).
+core/sabotage/fa_evidence_activity_key.patch (the activity record written under another key: test_show_paths_record);
+lane w872: core/sabotage/w872_tamper_first_word_only.patch (a tampered test moves its first word by one unit and nothing
+else: test_tamper_reaches_the_answer fails).
 """
 from std.testing import TestSuite
 from std.math import nan
@@ -35,6 +37,12 @@ from core.verify_types import (
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
 from core.verify_run import _answer_check
+# lane w872: the word a tampered test moves (core/verify_probe.mojo) and the two movers that take the choice
+from core.member_abi import MEMBER_I32
+from core.verify_probe import (
+    probe_letter, probe_moved, VERIFY_PROBE_LAST, VERIFY_PROBE_RULES, VERIFY_PROBE_STEP,
+)
+from core.verify_run import _bump_bytes, _bump_f32
 from transformer.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
 # lane fault-arms: test_show_paths_record
@@ -525,6 +533,139 @@ def test_show_paths_record() raises:
     require(first == String('{"launches": 3, "uploads": 1}'), "the first cell's record reads '" + first + "'")
     require(json_member(doc, json_item(doc, cells, 1), String("activity")) < 0,
             "a lane with no record got an activity field")
+
+
+# ---- lane w872: the word a tampered test moves (core/verify_probe.mojo). Each operation below is stated here by its rule
+comptime _OP_CLIP = 0  # scaled to [-1, 1] by its own least and greatest value, then clipped (MinMaxScaler(clip=True))
+comptime _OP_FLOOR = 1
+comptime _OP_SIGN = 2  # the sign of x - 3
+comptime _OP_ARGMAX = 3
+comptime _OP_ARGMIN = 4
+comptime _OP_MAX = 5
+comptime _OP_MIN = 6
+comptime _OP_SECOND = 7  # the second least value (a selection)
+comptime _OPS = 8
+
+
+def _op_input(which: Int) -> List[Float32]:
+    """The input of operation `which`: the shared fixture's column for the clip, else four values whose first word is
+    not the one the operation answers with."""
+    if which == _OP_CLIP:
+        var column: List[Float32] = [-0.25, 0.0, 0.25, 9.75, 10.0, 10.25]
+        return column^
+    if which == _OP_MIN:
+        var x: List[Float32] = [2.0, 5.5, 1.25, 3.25]
+        return x^
+    var x: List[Float32] = [1.25, 5.5, 3.25, 2.0]
+    return x^
+
+
+def _op_answer(which: Int, x: List[Float32]) -> List[Float32]:
+    """Operation `which` of `x`, in float32."""
+    var lo = 0
+    var hi = 0
+    for i in range(len(x)):
+        if x[i] < x[lo]:
+            lo = i
+        if x[i] > x[hi]:
+            hi = i
+    var answer = List[Float32]()
+    if which == _OP_CLIP:
+        var scale = Float32(2.0) / (x[hi] - x[lo])
+        var offset = Float32(-1.0) - x[lo] * scale
+        for i in range(len(x)):
+            var scaled = x[i] * scale
+            answer.append(min(max(scaled + offset, Float32(-1.0)), Float32(1.0)))
+    elif which == _OP_FLOOR:
+        for i in range(len(x)):
+            answer.append(Float32(Int(x[i])))  # (every value is positive)
+    elif which == _OP_SIGN:
+        for i in range(len(x)):
+            answer.append(Float32(1.0 if x[i] > Float32(3.0) else -1.0))
+    elif which == _OP_ARGMAX:
+        answer.append(Float32(hi))
+    elif which == _OP_ARGMIN:
+        answer.append(Float32(lo))
+    elif which == _OP_MAX:
+        answer.append(x[hi])
+    elif which == _OP_MIN:
+        answer.append(x[lo])
+    else:
+        var second = hi
+        for i in range(len(x)):
+            if i != lo and x[i] < x[second]:
+                second = i
+        answer.append(x[second])
+    return answer^
+
+
+def _same_values(a: List[Float32], b: List[Float32]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def test_tamper_reaches_the_answer() raises:
+    # lane w872 (round r41: identity.minmax-scaler-clip read MATCHED under its tamper). For an operation that saturates,
+    # rounds, takes a sign or selects: THE OLD CHOICE (the first word moved by one unit in its last place) leaves the
+    # answer as it was, and one of the later choices on the same array moves it. By hand for the clip: -0.25 one unit
+    # lower is the new least value, scaled to -1 as the old one was, and 10.25 + 0.25 rounds to the same 10.5; the word
+    # inside the range, 0, goes to 10.25 * 513 / 1024 = 5.13, scaled to 0.03 where 0 gave -20 / 21. Arm
+    # core/sabotage/w872_tamper_first_word_only.patch (no later choice) fails it.
+    for which in range(_OPS):  # small-loop(the operations)
+        var x = _op_input(which)
+        var untouched = _op_answer(which, x)
+        var old = x.copy()
+        _bump_f32(old, 1)
+        require(not _same_values(old, x), "choice 0 moved no word")
+        require(_same_values(_op_answer(which, old), untouched),
+                "operation " + String(which) + " sees the first word's one unit: it does not show the defect")
+        var seen = False
+        for choice in range(1, min(VERIFY_PROBE_RULES, VERIFY_PROBE_LAST) + 1):  # small-loop(the first array's choices)
+            var moved = x.copy()
+            _bump_f32(moved, 1 + VERIFY_PROBE_STEP * choice)
+            for i in range(len(moved)):
+                require(moved[i] >= _op_answer(_OP_MIN, x)[0] and moved[i] <= _op_answer(_OP_MAX, x)[0],
+                        "choice " + String(choice) + " left the input's own range")
+            seen = seen or not _same_values(_op_answer(which, moved), untouched)
+        require(seen, "no choice of word moves the answer of operation " + String(which))
+
+
+def test_tamper_keeps_codes_valid() raises:
+    # lane w872: whole numbers (class codes, a mask, token ids) stay whole numbers of the range they came from, in every
+    # width, and each rule moves at least one of them; an array of one value only is stepped by 1. The rule-1 answer of
+    # the codes 0, 2, 5, 5 is by hand: 2 is the first word inside, 5 is the farther end, 2 + 3 * 513 / 1024 = 3.5, so 3
+    var codes: List[Float64] = [0.0, 2.0, 5.0, 5.0]
+    for rule in range(1, VERIFY_PROBE_RULES + 1):  # small-loop(the rules)
+        var moved = codes.copy()
+        probe_moved(moved, rule, 1, True)
+        var changed = 0
+        for i in range(4):
+            require(moved[i] >= 0.0 and moved[i] <= 5.0 and moved[i] == Float64(Int(moved[i])),
+                    "rule " + String(rule) + " made " + String(moved[i]) + " of a code")
+            changed += Int(moved[i] != codes[i])
+        require(changed > 0, "rule " + String(rule) + " moved no code")
+        if rule == 1:
+            require(moved[1] == 3.0 and changed == 1, "rule 1 made " + String(moved[1]) + " of the code 2, not 3")
+        var one: List[Float64] = [7.0, 7.0, 7.0]
+        probe_moved(one, rule, 1, True)
+        require(one[0] == 8.0 or one[2] == 8.0, "rule " + String(rule) + " moved nothing of an array of one value")
+    # a signed 32-bit array through the bytes the verify moves: -3, 1, 4 (rule 1: 1 is 4 from -3 and 3 from 4, so it goes
+    # to -3's side: 1 - 4 * 513 / 1024 = -1.004, floor -2)
+    var bytes: List[UInt8] = [0xFD, 0xFF, 0xFF, 0xFF, 1, 0, 0, 0, 4, 0, 0, 0]
+    _bump_bytes(bytes, 4, 1 + VERIFY_PROBE_STEP, MEMBER_I32)
+    var want: List[UInt8] = [0xFD, 0xFF, 0xFF, 0xFF, 0xFE, 0xFF, 0xFF, 0xFF, 4, 0, 0, 0]
+    for i in range(12):
+        require(bytes[i] == want[i], "byte " + String(i) + " of the moved int32 array is " + String(bytes[i]))
+    # a text keeps its kind: a letter another letter, a digit another digit, whatever the units
+    for units in range(1, 256):  # small-loop(the bumps a challenge can set)
+        var c = probe_letter(ord("a"), units - 1)
+        var d = probe_letter(ord("9"), units - 1)
+        require(c > ord("a") and c <= ord("z") and d >= ord("0") and d < ord("9"),
+                "units " + String(units) + " made " + String(c) + " of 'a' and " + String(d) + " of '9'")
 
 
 def main() raises:

@@ -1236,6 +1236,12 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.
 # at tolerance 0. Caught by verify_commands_check test_answer_values. C smoke: capi/tests/smoke_verify.h does not catch
 # it unless an answer is -0.0 against a stated 0.0
 checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_answer_bits.patch
+# w872-tamper-first-word-only (2026-12-25): core/verify_probe.mojo VERIFY_PROBE_LAST, no later choice of the word a
+# tampered test moves (every column): the first word by one unit and nothing else, which a clip, a rounding, a sign or a
+# selection drops; names: verification.tamper_test, verification.challenge, mojolearn_verify_run under
+# MOJOLEARN_VERIFY_FLAG_TAMPER. Caught by verify_commands_check test_tamper_reaches_the_answer, and by
+# tests/native/verify_commands_public_check.mojo test_tamper_test (identity.minmax-scaler-clip NOT CAUGHT: round r41)
+checks/native_tests/verify_commands_check.mojo	core/sabotage/w872_tamper_first_word_only.patch
 
 # ---- lane mixed-precision (2026-12-07): Sequential.compile(autocast=, grad_scaler=), fast builds only
 # faults-amp-bf16-tie-up: autograd/amp_ops.mojo:107 amp_bf16_round_bits rounds every tie up (drops ties-to-even; both

@@ -84,7 +84,7 @@ mojolearn doctor                      # what the installed wheel supports on thi
 python -m mojolearn verify --quick    # one representative lane per family, against the recorded references
 ```
 
-`python -m mojolearn verify --tamper-test` changes one input by one ULP and shows
+`python -m mojolearn verify --tamper-test` moves a test's input and shows
 the verifier catch it. Every fitted model has a `digest_`: print it on two
 machines and compare. The verifier is part of the core library too, so every
 language package runs it (its module `verification`: `verification.lanes`, `verification.model`, `verification.recipe`).

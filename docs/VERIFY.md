@@ -62,8 +62,11 @@ python -m mojolearn verify --tamper-test
 ```
 
 Each lane runs untouched and then with its first input word moved by one unit in the last place (a label-only lane
-moves one label to another valid one). The test passes only if the first run matches and the second differs, so a
-verifier that cannot see a one-ULP change of its input fails here.
+moves one label to another valid one). An operation that clips, rounds, sorts or selects can drop one unit of one word;
+such a lane runs again with its input moved further, inside its own range, and its line names the choice that reached
+the answer. The test passes only if the first run matches and a moved run differs, so a verifier that cannot see a
+change of its input fails here. A lane whose expected answer is a refusal, or that takes no input, is judged by its
+answer: right as it is, wrong when the expected answer is moved.
 
 ## Your GPU against your CPU
 

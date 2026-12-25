@@ -1126,7 +1126,7 @@ def verify_challenge(doc_path: String, c_a: String, c_b: String) raises -> Strin
     # no input moves it, and two parties whose documents agree move the same word
     var published = Dict[String, String]()
     for k in range(len(cells)):  # small-loop(the document's lanes)
-        published[cells[k][0]] = cells[k][2]
+        published[cells[k][0].copy()] = cells[k][2].copy()
     var r = VerifyRun()
     r.requested = _csv(names)
     r.tamper = True
