@@ -683,7 +683,8 @@ bodies they already have, never through a second implementation. Design and matr
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
   `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 are written (lane w878: not compiled, not run), and
-  the first compile gates the others; C1 below is
+  T2's shared half with its first family group, fft (lane w880: not compiled, not run; groups 2 to 5 by the recipe in
+  part (d)); the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
   whose arguments are dense numeric arrays is already a node (the node is the single call), so C1 is no longer a
   conversion of each family: what is left of it is sparse / text / list arguments and the one array-block builder.
