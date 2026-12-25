@@ -1,0 +1,17 @@
+diff --git a/core/lent_operand.mojo b/core/lent_operand.mojo
+--- a/core/lent_operand.mojo
++++ b/core/lent_operand.mojo
+@@ -88,5 +88,5 @@
+         return _bytes_up(ctx, address, nbytes)
+-    if (lent >> (LENT_RECAST + slot)) & 1 != 0:
++    if False:  # SABOTAGE w889-recast-dropped (lane w889): a lent number of the other width is read as it is
+         var one = ctx.enqueue_create_buffer[DType.uint8](8)
+         _launch_recast[False](ctx, address, one.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), 1)
+         return one^
+@@ -104,5 +104,5 @@
+         return up^
+-    if (lent >> (LENT_RECAST + slot)) & 1 != 0:
++    if False:  # SABOTAGE w889-recast-dropped (lane w889): a lent array of the other width is read as it is
+         var made = ctx.enqueue_create_buffer[W](count)
+         _launch_recast[W == DType.uint64](
+             ctx, address, made.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), count)

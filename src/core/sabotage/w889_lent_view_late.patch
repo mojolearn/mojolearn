@@ -1,0 +1,11 @@
+diff --git a/core/lent_operand.mojo b/core/lent_operand.mojo
+--- a/core/lent_operand.mojo
++++ b/core/lent_operand.mojo
+@@ -79,6 +79,6 @@
+ def _lent_view[D: DType](ctx: DeviceContext, address: Int, count: Int) -> DeviceBuffer[D]:
+     """The `count` lent elements at device `address` as a buffer of the run that owns nothing."""
+-    return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), count, owning=False)
++    return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address + 8), count, owning=False)  # SABOTAGE w889-lent-view-late (lane w889)
+ 
+ 
+ def operand_up(ctx: DeviceContext, address: Int, nbytes: Int, lent: Int, slot: Int) raises -> DeviceBuffer[DType.uint8]:

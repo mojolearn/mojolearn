@@ -25,8 +25,9 @@ function node, lane w880) runs on every GPU column.
 
 Fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/w701a_init_device_copy_dropped.patch (no device
 array is written: the out= tests of special, its tails and cdist FAIL; fft's last pass writes the array itself),
-autograd/sabotage/w880_lent_one_word_on.patch (a lent array read one word past its start: the last test FAILS), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
-launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
+autograd/sabotage/w880_lent_one_word_on.patch (a lent array read one word past its start: the two tests of lent arrays
+FAIL), core/sabotage/w889_recast_dropped.patch and w889_answer_on_the_host.patch (test_a_float64_answer_made_on_the_device
+FAILS), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
 one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing),
 training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy),
 core/sabotage/w703b_array_unscale_skipped.patch and w703b_refused_unscale_written.patch (the GradScaler's test),
@@ -46,7 +47,7 @@ from core.member_abi import (
     MemberCall, MemberPlan, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_VALUES_GIVEN,
 )
 from core.member_array_block import member_array_device_method
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_NN_OPTIM
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.member_schema_state import MemberSchemaRecord
@@ -990,6 +991,86 @@ def test_a_lent_array_is_answered_where_it_lies() raises:
         _ = len(got)
         _ = len(back)
         _ = len(narrow)
+
+
+def test_a_float64_answer_made_on_the_device() raises:
+    """Lane w889, every GPU column, Metal too: stats.norm.cdf of float32 (0, 1, -1) lent on the device is a float64 device
+    field, (1/2, 0.8413447460685429, 0.15865525393145707), which a session operation reads as float32, cast on the device;
+    special.xlogy of float32 (1, 4) and ONE float64 number, 1/2, both lent, is a float32 device field, -x log 2."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var ex = DeviceExec()
+        var three: List[Int] = [3]
+        var x = upload[DType.float32](ctx, [Float32(0.0), Float32(1.0), Float32(-1.0)])
+        var record = fn_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, three)
+        var names: List[String] = [String("x")]
+        var cdf = routed_plan("stats.norm.cdf", fn_special_tails_route(function_table("stats.norm.cdf")))
+        var made = plan_run(cdf, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32), List[FunctionView]())
+        ref f = result_at(made)[].arrays[0]
+        require(f.on_device() and f.count() == 3, "norm.cdf of a lent array is no device field of 3 values")
+        var wide = List[Float64](length=3, fill=Float64(9.0))
+        fn_fetch(ex, f.device_word(0), Int(wide.unsafe_ptr()), 24)
+        require(wide[0] == 0.5 and abs(wide[1] - 0.8413447460685429) < 1e-15 and abs(wide[2] - 0.15865525393145707) < 1e-15,
+                "norm.cdf(0, 1, -1) on the device is (" + String(wide[0]) + ", " + String(wide[1]) + ", " + String(wide[2])
+                + ")")
+        var tape = Tape()
+        var leaf = tape.lazy_leaf(ex, FP(unsafe_from_address=f.device_word(0)), CAST_KIND_FLOAT, 8, False,
+                                  ShapeN.matrix(3, 1), True)
+        var narrow = List[Float32](length=3, fill=Float32(9.0))
+        ex.download(FP(unsafe_from_address=Int(narrow.unsafe_ptr())), tape.value_of(ex, leaf), 3)
+        require(narrow[0] == Float32(0.5) and abs(narrow[1] - Float32(0.84134475)) < Float32(1e-7)
+                and abs(narrow[2] - Float32(0.15865525)) < Float32(1e-7), "the float64 answer read as float32 is off")
+        tape.release(ex)
+        ex.sync()
+        result_release(made)
+        var two: List[Int] = [2]
+        var a = upload[DType.float32](ctx, [Float32(1.0), Float32(4.0)])
+        var half = upload[DType.uint64](ctx, [UInt64(0x3FE0000000000000)])
+        var record_a = fn_lend_record(Int(a.unsafe_ptr()), MEMBER_F32, two)
+        var record_half = fn_lend_record(Int(half.unsafe_ptr()), MEMBER_F64, List[Int]())
+        var both: List[String] = [String("x"), String("y")]
+        var arrays = _lent(record_a, MEMBER_F32)
+        arrays.extend(_lent(record_half, MEMBER_F64))
+        var xlogy = routed_plan("special.xlogy", fn_special_route(function_table("special.xlogy")))
+        var product = plan_run(xlogy, List[String](), List[SchemaValue](), both, arrays, List[FunctionView]())
+        ref g = result_at(product)[].arrays[0]
+        require(g.on_device() and g.count() == 2, "xlogy of two lent arrays is no device field of 2 values")
+        var got = List[Float32](length=2, fill=Float32(9.0))
+        fn_fetch(ex, g.device_word(0), Int(got.unsafe_ptr()), 8)
+        require(abs(got[0] + Float32(0.6931472)) < Float32(1e-6) and abs(got[1] + Float32(2.7725887)) < Float32(1e-6),
+                "xlogy((1, 4), 1/2) on the device is (" + String(got[0]) + ", " + String(got[1]) + ")")
+        result_release(product)
+        _ = x^  # named after the reads (AGENTS.md part 6)
+        _ = a^
+        _ = half^
+        _ = len(record)
+        _ = len(record_a)
+        _ = len(record_half)
+        _ = len(wide)
+        _ = len(narrow)
+        _ = len(got)
+
+
+def test_a_complex_nan_out_on_the_device() raises:
+    """Lane w889: erf(NaN + 0i, out=tensor) in complex128 leaves the one NaN word in both parts (core/device_write.mojo
+    `device_write` published float32, float64 and complex64 words only)."""
+    comptime if _TENSORS:
+        var ctx = sequence_ctx()
+        var names: List[String] = [String("z"), String("out")]
+        var z: List[Float64] = [nan[DType.float64](), 0.0]
+        var one: List[Int] = [1]
+        var theirs = upload[DType.uint64](ctx, List[UInt64](length=2, fill=UInt64(7)))
+        var record = _record(Int(theirs.unsafe_ptr()), MEMBER_C128, 16, one)
+        var arrays: List[FunctionView] = [FunctionView(Int(z.unsafe_ptr()), 1, 0, MEMBER_C128),
+                                          _device_view(record, MEMBER_C128)]
+        _call("special.erf", fn_special_route(function_table("special.erf")), List[String](), List[SchemaValue](), names,
+              arrays)
+        var got = _words[DType.uint64](theirs, 2)
+        require(_nan64(got[0]) and _nan64(got[1]), "erf(NaN + 0i) into a complex128 tensor is the words "
+                + hex(Int(got[0])) + ", " + hex(Int(got[1])))
+        _ = theirs^  # named after the reads (AGENTS.md part 6)
+        _ = len(record)
+        _ = len(z)
 
 
 def main() raises:
