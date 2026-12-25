@@ -1066,9 +1066,12 @@ def _joined_rows_split(stratify: FunctionArray, what: String) raises:
     arrays.append(FunctionArray.f64(ids^, 4, 0))
     arrays.append(stratify.copy())
     var got = call(String("model_selection.train_test_split"), keys, values, ak, arrays)
-    var sides: List[String] = ["arrays_train_0", "arrays_test_0"]
+    # train and test are lists, one item per array given (the RESULT's "train.<i>" fields under its nesting)
+    var sides: List[String] = ["train", "test"]
     for s in range(2):  # small-loop(the two sides)
-        var rows = got.get(sides[s])
+        var side = got.list(sides[s])
+        require(len(side) == 1, what + ": " + sides[s] + " is not a list of the one array given")
+        var rows = side[0].copy()
         require(len(rows) == 2 and (rows[0] < 2.0) != (rows[1] < 2.0), what + ": " + sides[s]
                 + " does not hold one row of each class")
 

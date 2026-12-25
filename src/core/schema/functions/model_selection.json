@@ -110,8 +110,8 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 0}, "doc": "Each array's training rows, in its own dtype and rank (fields arrays_train_<i>, in the arrays' order)."},
-        {"name": "test", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 1}, "doc": "Each array's test rows (fields arrays_test_<i>)."},
+        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 0}, "doc": "Each array's training rows, in its own dtype and rank: a list in the arrays' order."},
+        {"name": "test", "kind": "data", "dtype": "as_item", "per_item": "arrays", "bound": "n", "count": {"output": "counts", "at": 1}, "doc": "Each array's test rows: a list in the arrays' order."},
         {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 7}, "elements": 4, "hidden": true, "doc": "The training row count, the test row count (words 2 and 3 unused with the array list)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
