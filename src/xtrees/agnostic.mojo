@@ -29,12 +29,12 @@ schedule): sample pairs (a draw, then its complement), no de-duplication,
 each sample weighted weight_left / samples_left; the full-subset part is
 shap's enumeration, unranked per sample.
 """
+from core.d64_math import choose_exact
 from core.soft_f64 import (
     SF64_ZERO, SF64_ONE, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_lt, sf64_gt, sf64_from_int,
     sf64_from_f32, sf64_to_int, sf64_log,
 )
 from std.memory import bitcast
-from core.d64_math import choose_exact
 from xtrees.ops import draw, stream_base
 from checks.numerics import ftz, identical_div
 
