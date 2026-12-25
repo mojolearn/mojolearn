@@ -29,5 +29,20 @@
    "note": "the density at an end of a positive lam's support, and at the float64 next inside it: the limit from inside of one over the quantile's slope",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 4, "cols": 0, "data": [-1.0, -0.9999999999999999, 0.5, 2.0]}, {"key": "lam", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 1.0, 2.0, 0.5]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [0.5, 0.5, 1.0, 0.0], "tolerance": 1e-15}],
-   "expect_source": "the quantile is Q(p) = (p^lam - (1 - p)^lam) / lam and the density at Q(p) is 1 / (p^(lam - 1) + (1 - p)^(lam - 1)). lam = 1: Q = 2 p - 1, the uniform law on [-1, 1], whose density is 1 / 2 on the closed interval (at -1, p = 0, and at the next float64 inside, p = 5.6e-17). lam = 2: Q = p - 1 / 2, the uniform law on [-1/2, 1/2]: 1 at its end 1 / 2. lam = 1 / 2: at the end 2 (p = 1) the slope (1 - p)^(-1/2) is infinite: 0. SciPy's tukeylambda answers 0 at every end (its mask is abs(x) < 1 / lam), where its uniform law answers 1 / 2: not followed. Fault arm w871-tukey-end: 0, 0.5, 0, 0: WRONG"}
+   "expect_source": "the quantile is Q(p) = (p^lam - (1 - p)^lam) / lam and the density at Q(p) is 1 / (p^(lam - 1) + (1 - p)^(lam - 1)). lam = 1: Q = 2 p - 1, the uniform law on [-1, 1], whose density is 1 / 2 on the closed interval (at -1, p = 0, and at the next float64 inside, p = 5.6e-17). lam = 2: Q = p - 1 / 2, the uniform law on [-1/2, 1/2]: 1 at its end 1 / 2. lam = 1 / 2: at the end 2 (p = 1) the slope (1 - p)^(-1/2) is infinite: 0. SciPy's tukeylambda answers 0 at every end (its mask is abs(x) < 1 / lam), where its uniform law answers 1 / 2: not followed. Fault arm w871-tukey-end: 0, 0.5, 0, 0: WRONG"},
+  {"lane": "identity.w871.logsumexp-float32", "function": "special.logsumexp", "profile": "identity",
+   "note": "a float32 array is computed and answered in float32 by the float32 stages (the function's own verify call gives float64 arrays, which run the float64 ones)",
+   "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+   "expect": [{"name": "res", "dtype": "F32", "values": [1.3132616875182228], "tolerance": 2e-6}],
+   "expect_source": "log(e^0 + e^1) = 1 + log(1 + e^-1) = 1 + log(1.3678794411714423) = 1.3132616875182228; the answer is the float32 beside it. Fault arm coverage-special-lse-shift: the terms e^-1 and 1 become 0.5032 and 2: 1 + log(2.5032) = 1.9176: WRONG"},
+  {"lane": "identity.w871.softmax-float32", "function": "special.softmax", "profile": "identity",
+   "note": "the same for softmax: float32 in, float32 out",
+   "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0986122886681098]}],
+   "expect": [{"name": "s", "dtype": "F32", "values": [0.25, 0.75], "tolerance": 1e-6}],
+   "expect_source": "e^0 : e^(log 3) is 1 : 3, so the two are 1 / 4 and 3 / 4. Fault arm coverage-special-lse-shift: the terms 1 / 3 and 1 become 4 / 9 and 2: 0.1818, 0.8182: WRONG"},
+  {"lane": "identity.w871.log-softmax-float32", "function": "special.log_softmax", "profile": "identity",
+   "note": "the same for log_softmax: float32 in, float32 out",
+   "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
+   "expect": [{"name": "s", "dtype": "F32", "values": [-0.6931471805599453, -0.6931471805599453], "tolerance": 1e-6}],
+   "expect_source": "two equal elements: each is -log 2. Fault arm coverage-special-lse-shift: the two terms 1 become 2 each: -log 4 = -1.3863: WRONG"}
  ]}
