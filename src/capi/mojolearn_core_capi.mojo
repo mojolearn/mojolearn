@@ -381,7 +381,6 @@ from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X o
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane core8: Sequential.check (nn-gaps)
-from core.member_families import MEMBER_FAMILY_NN_SESSION  # lane w877: a Session's function nodes (`_new_named`)
 # lane core8 (core-audit FOR capi-root2 5): the thin7 / capi-root2 sections' imports, moved here from mid-file
 from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
@@ -1381,6 +1380,14 @@ def mojolearn_core_abi_version() abi("C") -> Int:
     # (core/package_version_read.mojo): once per process; each later handshake is one slot lookup and one acquire
     # load (the Mojo adapter's handshake runs once per construction and per verify, never per fit / predict call)
     package_version_publish(String(PACKAGE_VERSION))
+    # lane w878: this library's own C entries, published where the library is loaded: what runs INSIDE it calls them (a
+    # Session's function nodes, the estimators' function forms, the workflow's steps, the verify), and no published
+    # entry reaches this one (tools/mojo_name_lint.py address-cycle). A repeat is one slot fetch and one acquire load.
+    # Refused only by a slot another build made, and then in words by the first call through it (core/verify_c.mojo)
+    try:
+        verify_publish_c_entries()
+    except:
+        pass
     return CAPI_ABI_VERSION
 
 
@@ -6854,16 +6861,9 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # EXTRA_TREES): it answered the CLASS's schema family, so a C caller's fit, predict and free of that state were
         # refused "state N is not a live ExtraTrees state" (core/member_state_ops.mojo `member_state_new_named` and the
         # old core verify read the state's own family for the same reason). One table read per construction
-        var made_family = member_state_find(handle)[].family
-        _put(family, made_family)
+        _put(family, member_state_find(handle)[].family)
         _put(state, handle)
         _devices_publish_for(handle)
-        if made_family == MEMBER_FAMILY_NN_SESSION:
-            # lane w877: a Session's function nodes (Session.function; autograd/function_node.mojo) call this library's
-            # own C functions through the published entries (core/verify_c.mojo), and a Session method is a member call,
-            # which no function lookup precedes: published here, where the Session is made. One compare per construction
-            # (the family word read above); a repeat is one slot fetch and one acquire load
-            verify_publish_c_entries()
         return CAPI_OK
     except error:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -9830,12 +9830,12 @@ def _publish_verify_commands() raises:
     """Lane wire6 (core-verify-commands W-VC1): the verify subcommands' entry published for its LATE-BOUND route row
     (core/function_rows_verify_commands.mojo: importing it there would close a module cycle through the core verify).
     One lock and a scan of a list of a few, once per function lookup / describe / verify run; a repeat is a no-op.
-    Lane w110-verify-c-interface: and this library's C entries the verify's lanes call (`verify_publish_c_entries`):
-    every way into the verify passes here first (mojolearn_verify_run, mojolearn_verify_multi_gpu, and the function
-    lookup a verify command's call needs before its late-bound entry exists). Once published, one slot fetch and one
-    acquire load more per such call."""
+    Lane w878: this library's C entries (`verify_publish_c_entries`) are NOT published here any more:
+    mojolearn_function_describe runs this function and its own address is one of them, so it reached itself (the name
+    lint's address-cycle, AGENTS.md part 6). They are published at the handshake (mojolearn_core_abi_version) and, for
+    a caller that made none, by mojolearn_function_find, mojolearn_verify_run and mojolearn_verify_multi_gpu, none of
+    which any published entry reaches."""
     member_late_publish(VERIFY_COMMANDS_LATE_KEY, verify_commands_fn_entry_v1)
-    verify_publish_c_entries()
 
 
 def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
@@ -9976,6 +9976,7 @@ def mojolearn_function_find(name: Int, function: Int) abi("C") -> Int:
         return _arguments("mojolearn_function_find: name and function must not be NULL")
     try:
         _publish_verify_commands()
+        verify_publish_c_entries()  # (a caller that made no handshake; lane w878: was inside the line above)
         _put(function, function_find(_c_text(name)))
         return CAPI_OK
     except error:
@@ -11149,6 +11150,7 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
         # there, one level each; its GIL_FREE pool lanes take nothing)
         with ProcessLockScope(process_lock_at()):
             _publish_verify_commands()  # lane wire6: its function lanes plan the late-bound verify table too
+            verify_publish_c_entries()  # the C entries its lanes call (a caller that made no handshake)
             _put(result, verify_run_report(lane, flags))
         return CAPI_OK
     except error:
@@ -11188,6 +11190,7 @@ def mojolearn_verify_multi_gpu(out_path: Int, mode: Int) abi("C") -> Int:
     process_setup()
     try:
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
+        verify_publish_c_entries()  # and the C entries its lanes call
         var words = _c_text(mode)  # "" for NULL
         if words.byte_length() == 0:
             return _arguments("mojolearn_verify_multi_gpu: mode names no role (coordinator, worker, reference, compare)")
