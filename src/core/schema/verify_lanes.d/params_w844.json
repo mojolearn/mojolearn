@@ -35,5 +35,13 @@
    "values": [{"key": "metric", "kind": "str", "text": "taxicab"}, {"key": "sampling", "kind": "float", "number": 0.0}],
    "arrays": [{"key": "input", "dtype": "BOOL", "rows": 2, "cols": 4, "data": [0, 1, 1, 1, 1, 1, 1, 0]}],
    "expect": [{"name": "distance_transform", "values": [0, 1, 2, 1, 1, 2, 1, 0], "tolerance": 0, "dtype": "U32", "shape": [2, 4]}],
-   "expect_source": "worked by hand: the fewest steps along the axes to a 0"}
+   "expect_source": "worked by hand: the fewest steps along the axes to a 0"},
+  {"lane": "identity.judged.multinomial-qmc-two-seeds", "profile": "identity",
+   "note": "MultinomialQMC with an engine, rng and seed: rng and seed are one parameter, so both given is SciPy's TypeError with an engine too (it was taken and both were dropped). Then random(1) over the same engine, Sobol(1, scramble=False), whose first four points are 0, 1/2, 3/4 and 1/4: by hand, under the cumulative probabilities 0.2, 0.6, 1, the counts 1, 2 and 1. Fault arm w844-law-two-seeds: the call is not refused",
+   "expect": {"values": [1, 2, 1], "atol": 0},
+   "make": [{"estimator": "Sobol", "construct": {"d": 1, "scramble": false}}],
+   "estimator": "MultinomialQMC", "construct": {"pvals": [0.2, 0.4, 0.4], "n_trials": 4}, "refs": {"engine": 0}, "fit": false,
+   "calls": [{"make": "MultinomialQMC", "values": [{"key": "pvals", "kind": "numbers", "tuple": [0.2, 0.4, 0.4]}, {"key": "n_trials", "kind": "int", "integer": 4}, {"key": "engine", "ref": "make:0"}, {"key": "rng", "kind": "int", "integer": 1}, {"key": "seed", "kind": "int", "integer": 1}],
+              "refusal": "TypeError: __init__() got multiple values for argument now known as `rng`. Specify one of `rng` or `seed`."},
+             {"method": "random", "digest": true, "values": [{"key": "n", "kind": "int", "integer": 1}]}]}
  ]}

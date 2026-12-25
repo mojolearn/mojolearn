@@ -87,7 +87,9 @@
        {"method": "random", "on": "$m", "values": [{"key": "n", "kind": "int", "integer": 2}],
         "expect": [{"of": "points", "values": [1, 2, 1, 1, 1, 2], "tolerance": 0, "dtype": "F64"}]},
        {"make": {"estimator": "MultinomialQMC", "construct": [{"param": "pvals", "kind": "numbers", "value": [0.2, 0.4]}, {"param": "n_trials", "kind": "int", "value": 4}]}, "as": "$refused2",
-        "refusal": {"text": "ValueError: Elements of pvals must sum to 1."}}
+        "refusal": {"text": "ValueError: Elements of pvals must sum to 1."}},
+       {"make": {"estimator": "MultinomialQMC", "construct": [{"param": "pvals", "kind": "numbers", "value": [0.2, 0.4, 0.4]}, {"param": "n_trials", "kind": "int", "value": 4}, {"param": "engine", "ref": "$e"}, {"param": "rng", "kind": "int", "value": 1}, {"param": "seed", "kind": "int", "value": 1}]}, "as": "$refused3",
+        "refusal": {"text": "TypeError: __init__() got multiple values for argument now known as `rng`. Specify one of `rng` or `seed`."}}
      ]},
     {"name": "w769_multinomial_qmc_latin",
      "fixture": "a Latin hypercube of four middles a sample, 1/8, 3/8, 5/8, 7/8 in some order: every sample counts 1, 1 and 2 under 0.25, 0.5, 1, whatever the order",
