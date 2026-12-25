@@ -14,6 +14,7 @@ max_iter, linesearch_max_iter, tol)` and `solvers/qn.pyx:500-513` fills
 not None else tol * 0.01`, `lbfgs_memory = 5`, `penalty_normalized = True`.
 `python/mojolearn/linear_model.py` reproduces that mapping and says so.
 """
+from checks.numerics import ftz
 
 comptime QN_LOSS_LOGISTIC = 0
 comptime QN_LOSS_SQUARED = 1
@@ -64,6 +65,19 @@ def qn_loss_words(eps: Float32, stage: Int = -1) -> QNLossWords:
     return QNLossWords(eps, inverse, half, 0.0)
 
 
+# THE PENALIZED INTERCEPT (scikit-learn's intercept_scaling). The intercept is the weight b of a synthetic feature whose
+# every value is s, penalized with the others: the margin is x.w + s b, the gradient in b is s times the mean of dZ plus
+# the penalty's l2 b, and intercept_ is s b. The feature is a constant, so X is never read for it: b is the solver's bias
+# word (the last entry of W, per class), its margin term one multiply-add where the bias was added, its gradient the bias
+# mean at the ratio s / n, and the penalty's sums run over C * (D + 1) words in place of C * D (glm_base.mojo GLMDims).
+
+
+def qn_bias_ratio(n_rows: Int, bias_scale: Float32) -> Float32:
+    """What the sum of dZ is multiplied by for the bias gradient, formed once per evaluation on the host for both
+    columns: `bias_scale / n` (1 / n for a plain intercept)."""
+    return ftz(Float32(1.0) / Float32(n_rows) * bias_scale)
+
+
 @fieldwise_init
 struct QNParams(ImplicitlyCopyable, Copyable, Movable):
     """`qn_params`. Field order and defaults are theirs (`qn.h:80-96`)."""
@@ -82,9 +96,12 @@ struct QNParams(ImplicitlyCopyable, Copyable, Movable):
     # lane w530-t11 (store_history; not cuML's): the address of the core FitHistory (core/member_history.mojo) the
     # solver loop appends one row per iteration to; 0 (the default, every caller that does not ask) keeps none
     var history: Int
+    # scikit-learn's intercept_scaling (not cuML's; THE PENALIZED INTERCEPT above), read with `fit_intercept`; 0 (the
+    # default, every caller that does not ask) leaves the intercept without a penalty
+    var intercept_scaling: Float64
 
     @staticmethod
     def default() -> Self:
         return Self(
-            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True, 0
+            QN_LOSS_UNKNOWN, 0.0, 0.0, 1e-4, 1e-5, 1000, 50, 5, 0, True, True, 0, 0.0
         )

@@ -248,16 +248,18 @@ def add_bias_multi_kernel(
     n_classes_in: Int32,
     d_in: Int32,
     n_in: Int32,
+    bias_scale: Float32,
 ):
-    """`linearFwd`'s `+ b` for `C > 1`: `z[c + C*i] += w[C*D + c]`, the bias
-    column of `W`, stored through `ftz` as the seam it is."""
+    """`linearFwd`'s `+ b` for `C > 1`: `z[c + C*i] += bias_scale * w[C*D +
+    c]` in one rounding, the bias column of `W`, stored through `ftz` as the
+    seam it is (`bias_scale` 1, a plain intercept: the exact `+ b`)."""
     var C = Int(n_classes_in)
     var D = Int(d_in)
     var cell = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if cell < C * Int(n_in):
         var c = cell % C
         var b = w.unsafe_load(C * D + c)
-        z.unsafe_store(cell, ftz(z.unsafe_load(cell) + b))
+        z.unsafe_store(cell, ftz(identical_mul_add(bias_scale, b, z.unsafe_load(cell))))
 
 
 def xtdz_multi_kernel(

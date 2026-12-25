@@ -191,6 +191,7 @@ from glm.impl.linear_model.qn import (
     QN_LOSS_SVR_L1,
     QN_LOSS_SVR_L2,
     QNLossWords,
+    qn_bias_ratio,
     qn_loss_words,
 )
 from checks.numerics import ftz, identical_mul_add
@@ -206,18 +207,34 @@ from glm.impl.qn.qn_tiled_multi import qntm_partial_kernel, qntm_fold_kernel, qn
 @fieldwise_init
 struct GLMDims(ImplicitlyCopyable, Copyable, Movable):
     """`GLMDims` (`glm_base.cuh:96-104`): `dims = D + fit_intercept`,
-    `n_param = dims * C`."""
+    `n_param = dims * C`. And the intercept's penalty
+    (glm/impl/linear_model/qn.mojo THE PENALIZED INTERCEPT): `n_weights` the
+    leading entries of `W` the penalty covers (`C * D`, or all `n_param`),
+    `bias_scale` the value the bias word is the weight of (1 for a plain
+    intercept, 0 without one: the kernels' test)."""
 
     var fit_intercept: Bool
     var C: Int
     var D: Int
     var dims: Int
     var n_param: Int
+    var n_weights: Int
+    var bias_scale: Float32
 
     @staticmethod
-    def make(C: Int, D: Int, fit_intercept: Bool) -> Self:
+    def make(C: Int, D: Int, fit_intercept: Bool, intercept_scaling: Float32 = 0.0) -> Self:
         var dims = D + (1 if fit_intercept else 0)
-        return Self(fit_intercept, C, D, dims, dims * C)
+        if fit_intercept and intercept_scaling > Float32(0.0):
+            return Self(fit_intercept, C, D, dims, dims * C, dims * C, intercept_scaling)
+        return Self(fit_intercept, C, D, dims, dims * C, C * D, Float32(1.0 if fit_intercept else 0.0))
+
+    def bias_ratio(self, n_rows: Int) -> Float32:
+        """The bias gradient's factor of the dZ sum (`qn_bias_ratio`), or -1 without an intercept: the folds' test."""
+        return qn_bias_ratio(n_rows, self.bias_scale) if self.fit_intercept else Float32(-1.0)
+
+    def bias_penalized(self) -> Bool:
+        """The penalty covers the bias words."""
+        return self.n_weights > self.C * self.D
 
 
 def add_bias_kernel(
@@ -225,14 +242,16 @@ def add_bias_kernel(
     w: MutPointer[Float32, MutAnyOrigin],
     bias_index: Int32,
     n_in: Int32,
+    bias_scale: Float32,
 ):
     """`linearFwd`'s `+ b`: `Z <- b` then `Z <- W X^T + Z` (`glm_base.cuh:
     50-57`); here the product is already in `z` and the bias, the LAST
-    entry of `W` (`col_ref(W, bias, D)`), is added as the seam it is."""
+    entry of `W` (`col_ref(W, bias, D)`), is added as the seam it is, times
+    `bias_scale` in the same rounding (1, a plain intercept: the exact `+ b`)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
         var b = w.unsafe_load(Int(bias_index))
-        z.unsafe_store(i, ftz(z.unsafe_load(i) + b))
+        z.unsafe_store(i, ftz(identical_mul_add(bias_scale, b, z.unsafe_load(i))))
 
 
 def gemm_epilogue_kernel(
@@ -361,7 +380,7 @@ def qn_block_eval_kernel(
     n_in: Int32,
     d_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
 ):
@@ -375,8 +394,8 @@ def qn_block_eval_kernel(
     if r1 > n:
         r1 = n
     var bias = Float32(0.0)
-    if fit_intercept != 0:
-        bias = w.unsafe_load(d)
+    if bias_scale != Float32(0.0):
+        bias = bias_scale * w.unsafe_load(d)
     var i = r0 + tid
     while i < r1:
         var zi = Float32(0.0)
@@ -434,12 +453,13 @@ def qn_block_fold_kernel(
     d_in: Int32,
     alpha: Float32,
     beta_is_one: Int32,
-    fit_intercept: Int32,
+    bias_ratio: Float32,
 ):
     """One block: thread c sums output c over the blocks; c < D takes the
     epilogue (`alpha * s`, `+ G` when the regularizer's gradient is already
-    there), c == D the bias mean (`s * (1 / N)`, assigned), c == D + 1 the
-    loss value into slots[0]."""
+    there), c == D the bias mean (`s * bias_ratio`, with the same `+ G`:
+    0 there without a penalty on the bias), c == D + 1 the loss value into
+    slots[0]."""
     var nb = Int(nb_in)
     var d = Int(d_in)
     var c = Int(thread_idx.x)
@@ -464,8 +484,9 @@ def qn_block_fold_kernel(
         else:
             g.unsafe_store(c, v)
     elif c == d:
-        if fit_intercept != 0:
-            g.unsafe_store(d, s * alpha)
+        if bias_ratio >= Float32(0.0):
+            var v = s * bias_ratio
+            g.unsafe_store(d, v + g.unsafe_load(d) if beta_is_one != 0 else v)
     else:
         slots.unsafe_store(0, s)
 
@@ -670,7 +691,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
     n_in: Int32,
     d_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
     step0: Float32,
@@ -699,11 +720,11 @@ def _qnf_partial_body[DMAX: Int, K: Int](
     var bias = Float32(0.0)
     var bias_p = Float32(0.0)
     var bias_d = Float32(0.0)
-    if fit_intercept != 0:
-        bias = w.unsafe_load(d)
+    if bias_scale != Float32(0.0):
+        bias = bias_scale * w.unsafe_load(d)
         comptime if K > 1:
-            bias_p = xp.unsafe_load(d)
-            bias_d = drt.unsafe_load(d)
+            bias_p = bias_scale * xp.unsafe_load(d)
+            bias_d = bias_scale * drt.unsafe_load(d)
     var wr = Array[Float32, DMAX](fill=Float32(0.0))
     var pr = Array[Float32, DMAX](fill=Float32(0.0))
     var dr = Array[Float32, DMAX](fill=Float32(0.0))
@@ -772,7 +793,7 @@ def qnf_partial_kernel[DMAX: Int, K: Int](
     n_in: Int32,
     d_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
     step0: Float32,
@@ -781,7 +802,7 @@ def qnf_partial_kernel[DMAX: Int, K: Int](
 ):
     """The kernel entry of `_qnf_partial_body` (its docstring says what it computes)."""
     _qnf_partial_body[DMAX, K](
-        part, x, y, w, xp, drt, n_in, d_in, loss_in, fit_intercept,
+        part, x, y, w, xp, drt, n_in, d_in, loss_in, bias_scale,
         normalization, loss_words, step0, ls_dec, tiles_in,
     )
 
@@ -798,7 +819,7 @@ def qnf_partial_gated_kernel[DMAX: Int, K: Int](
     n_in: Int32,
     d_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
     step0: Float32,
@@ -811,7 +832,7 @@ def qnf_partial_gated_kernel[DMAX: Int, K: Int](
     if _dc_skip(gate, need_word):
         return
     _qnf_partial_body[DMAX, K](
-        part, x, y, w, xp, drt, n_in, d_in, loss_in, fit_intercept,
+        part, x, y, w, xp, drt, n_in, d_in, loss_in, bias_scale,
         normalization, loss_words, step0, ls_dec, tiles_in,
     )
 
@@ -823,12 +844,12 @@ def _qnf_fold_body(
     part: MutPointer[Float32, MutAnyOrigin],
     xp: MutPointer[Float32, MutAnyOrigin],
     drt: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
+    n_weights_in: Int32,
     d_in: Int32,
     tiles_in: Int32,
     alpha: Float32,
     beta_is_one: Int32,
-    fit_intercept: Int32,
+    bias_ratio: Float32,
     l2: Float32,
     step0: Float32,
     ls_dec: Float32,
@@ -837,9 +858,9 @@ def _qnf_fold_body(
     tile partials, lane t taking tiles t, t + STATS_TPB, ...; the gradient
     epilogue, the bias mean, the loss into slots[0]) plus, for o > D + 1,
     batch candidate c = o - D - 1: its loss sum plus its Tikhonov value
-    `0.5 * l2 * ||xp + step_c drt||^2` over the D weights (the bias is not
-    penalized) into `slots[4 + c - 1]`, so the host reads the candidate's
-    objective ready to compare."""
+    `0.5 * l2 * ||xp + step_c drt||^2` over the `n_weights` penalized words
+    (D, or D + 1 with a penalized bias) into `slots[4 + c - 1]`, so the host
+    reads the candidate's objective ready to compare."""
     var D = Int(d_in)
     var tiles = Int(tiles_in)
     var o = Int(block_idx.x)
@@ -854,9 +875,9 @@ def _qnf_fold_body(
             else:
                 g.unsafe_store(o, sc)
         elif o == D:
-            if fit_intercept != 0:
-                var ratio = Float32(1.0) / Float32(Int(n_in))
-                g.unsafe_store(D, ftz(s0 * ratio))
+            if bias_ratio >= Float32(0.0):
+                var v = ftz(s0 * bias_ratio)
+                g.unsafe_store(D, ftz(v + g.unsafe_load(D)) if beta_is_one != 0 else v)
         elif o == D + 1:
             slots.unsafe_store(0, s0)
         else:
@@ -867,7 +888,7 @@ def _qnf_fold_body(
             var reg = Float32(0.0)
             if l2 != Float32(0.0):
                 var half_l2 = ftz(Float32(0.5) * l2)
-                for j in range(D):
+                for j in range(Int(n_weights_in)):
                     var wj = drt.unsafe_load(j) * st + xp.unsafe_load(j)
                     reg = ftz(reg + ftz(ftz(half_l2 * wj) * wj))
             slots.unsafe_store(4 + c - 1, ftz(s0 + reg))
@@ -879,20 +900,20 @@ def qnf_fold_kernel(
     part: MutPointer[Float32, MutAnyOrigin],
     xp: MutPointer[Float32, MutAnyOrigin],
     drt: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
+    n_weights_in: Int32,
     d_in: Int32,
     tiles_in: Int32,
     alpha: Float32,
     beta_is_one: Int32,
-    fit_intercept: Int32,
+    bias_ratio: Float32,
     l2: Float32,
     step0: Float32,
     ls_dec: Float32,
 ):
     """The kernel entry of `_qnf_fold_body` (its docstring says what it computes)."""
     _qnf_fold_body(
-        g, slots, part, xp, drt, n_in, d_in, tiles_in, alpha, beta_is_one,
-        fit_intercept, l2, step0, ls_dec,
+        g, slots, part, xp, drt, n_weights_in, d_in, tiles_in, alpha, beta_is_one,
+        bias_ratio, l2, step0, ls_dec,
     )
 
 
@@ -904,12 +925,12 @@ def qnf_fold_gated_kernel(
     part: MutPointer[Float32, MutAnyOrigin],
     xp: MutPointer[Float32, MutAnyOrigin],
     drt: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
+    n_weights_in: Int32,
     d_in: Int32,
     tiles_in: Int32,
     alpha: Float32,
     beta_is_one: Int32,
-    fit_intercept: Int32,
+    bias_ratio: Float32,
     l2: Float32,
     step0: Float32,
     ls_dec: Float32,
@@ -920,8 +941,8 @@ def qnf_fold_gated_kernel(
     if _dc_skip(gate, need_word):
         return
     _qnf_fold_body(
-        g, slots, part, xp, drt, n_in, d_in, tiles_in, alpha, beta_is_one,
-        fit_intercept, l2, step0, ls_dec,
+        g, slots, part, xp, drt, n_weights_in, d_in, tiles_in, alpha, beta_is_one,
+        bias_ratio, l2, step0, ls_dec,
     )
 
 
@@ -1172,17 +1193,17 @@ def qnt_fold_kernel(
     g: MutPointer[Float32, MutAnyOrigin],
     slots: MutPointer[Float32, MutAnyOrigin],
     part: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
     d_in: Int32,
     tiles_in: Int32,
     alpha: Float32,
     beta_is_one: Int32,
-    fit_intercept: Int32,
+    bias_ratio: Float32,
 ):
     """Pass 2: block `o`, STATS_TPB lanes, the pinned fold of output `o`'s
     tile partials, then its epilogue: `g[o] = ftz(alpha * s)` (`+ g[o]`,
-    rounded, when `beta_is_one`) for a gradient cell, `g[D] = ftz(s * (1 /
-    N))` for the bias, `slots[0] = s` for the loss."""
+    rounded, when `beta_is_one`) for a gradient cell, `g[D] = ftz(s *
+    bias_ratio)` (the same `+ g[D]`) for the bias (`bias_ratio` below 0: no
+    intercept), `slots[0] = s` for the loss."""
     var D = Int(d_in)
     var tiles = Int(tiles_in)
     var o = Int(block_idx.x)
@@ -1197,9 +1218,9 @@ def qnt_fold_kernel(
             else:
                 g.unsafe_store(o, sc)
         elif o == D:
-            if fit_intercept != 0:
-                var ratio = Float32(1.0) / Float32(Int(n_in))
-                g.unsafe_store(D, ftz(s0 * ratio))
+            if bias_ratio >= Float32(0.0):
+                var v = ftz(s0 * bias_ratio)
+                g.unsafe_store(D, ftz(v + g.unsafe_load(D)) if beta_is_one != 0 else v)
         else:
             slots.unsafe_store(0, s0)
 
@@ -1243,7 +1264,7 @@ def _qn_idn_fused_body(
     d_in: Int32,
     tiles_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
 ):
@@ -1301,8 +1322,8 @@ def _qn_idn_fused_body(
                 )
     if tid < rows:
         var zi = ftz(Float32(0.0) + ftz(acc))
-        if fit_intercept != 0:
-            zi = ftz(zi + w.unsafe_load(D))
+        if bias_scale != Float32(0.0):
+            zi = ftz(identical_mul_add(bias_scale, w.unsafe_load(D), zi))  # `add_bias_kernel`'s seam
         var yi = y.unsafe_load(r0 + tid)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
@@ -1359,7 +1380,7 @@ def qn_idn_fused_multi_kernel[G: Int](
     d_in: Int32,
     tiles_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
 ):
@@ -1388,8 +1409,8 @@ def qn_idn_fused_multi_kernel[G: Int](
                 ftz(x.unsafe_load(r * D + p)), ftz(w.unsafe_load(p)), acc
             )
         var zi = ftz(Float32(0.0) + ftz(acc))
-        if fit_intercept != 0:
-            zi = ftz(zi + w.unsafe_load(D))
+        if bias_scale != Float32(0.0):
+            zi = ftz(identical_mul_add(bias_scale, w.unsafe_load(D), zi))  # `add_bias_kernel`'s seam
         var yi = y.unsafe_load(r)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
@@ -1436,7 +1457,7 @@ def qn_idn_fused_kernel(
     d_in: Int32,
     tiles_in: Int32,
     loss_in: Int32,
-    fit_intercept: Int32,
+    bias_scale: Float32,
     normalization: Float32,
     loss_words: QNLossWords,
 ):
@@ -1444,7 +1465,7 @@ def qn_idn_fused_kernel(
     `grid = tiles, block = QNT_ROWS`."""
     _qn_idn_fused_body(
         part, x, y, w, z, loss_terms, n_in, d_in, tiles_in, loss_in,
-        fit_intercept, normalization, loss_words,
+        bias_scale, normalization, loss_words,
     )
 
 
@@ -1478,24 +1499,22 @@ def qn_tile_sum_partial_kernel(
     part.unsafe_store(k, strided_ftz_sum[1](v, 1, 0, r1, r0, Float32(0.0)))
 
 
-def qn_tile_sum_fold_kernel(
+def qn_tile_sum_fold_kernel[ADD: Bool](
     out_v: MutPointer[Float32, MutAnyOrigin],
     part: MutPointer[Float32, MutAnyOrigin],
     tiles_in: Int32,
-    n_in: Int32,
-    is_mean: Int32,
+    ratio: Float32,
 ):
-    """Pass 2: the pinned fold of the tile partials into out_v[0], times
-    `1 / n` (rounded) when `is_mean`."""
+    """Pass 2: the pinned fold of the tile partials times `ratio` (rounded;
+    1 for a plain sum, exact) into out_v[0], or with ADD added to it."""
     var tid = Int(thread_idx.x)
     var acc = strided_ftz_sum[STATS_TPB](part, 1, 0, Int(tiles_in), tid, Float32(0.0))
     var s0 = ftz(pinned_block_sum[STATS_TPB](acc))
     if tid == 0:
-        if is_mean != 0:
-            var ratio = Float32(1.0) / Float32(Int(n_in))
-            out_v.unsafe_store(0, ftz(s0 * ratio))
+        comptime if ADD:
+            out_v.unsafe_store(0, ftz(ftz(s0 * ratio) + out_v.unsafe_load(0)))
         else:
-            out_v.unsafe_store(0, s0)
+            out_v.unsafe_store(0, ftz(s0 * ratio))
 
 
 def qn_tile_sum(
@@ -1504,9 +1523,11 @@ def qn_tile_sum(
     v: MutPointer[Float32, MutAnyOrigin],
     mut ws: DeviceBuffer[DType.float32],
     n: Int,
-    is_mean: Bool,
+    ratio: Float32,
+    add: Bool,
 ) raises:
-    """out_v[0] = sum(v[0:n]) (or its mean) in the tile order; partials in
+    """out_v[0] = sum(v[0:n]) * ratio in the tile order (`add`: added to
+    out_v[0], the penalty's gradient of a penalized bias); partials in
     ws[0, qnt_tiles(n)), which the caller sizes."""
     # TOMBSTONE: MOJOLEARN_PURITY2_2_OFF (old path, no A/B recorded; EXP:721 OPEN) deleted 2026-11-15 by lane/expdel2-20-linear; code recoverable at eb10315ddd.
     # Restore: git apply experiments/removed/MOJOLEARN_PURITY2_2_OFF.patch; record in docs/TOMBSTONES.md.
@@ -1517,9 +1538,14 @@ def qn_tile_sum(
         grid_dim=((tiles + QNT_TPB - 1) // QNT_TPB, 1, 1),
         block_dim=(QNT_TPB, 1, 1),
     )
-    ctx.enqueue_function[qn_tile_sum_fold_kernel](  # small-launch(n: the mean divisor only): folds the qnt_tiles(n) tile partials, never walks n
-        out_v, ws.unsafe_ptr(), Int32(tiles), Int32(n),
-        Int32(1) if is_mean else Int32(0),
+    if add:
+        ctx.enqueue_function[qn_tile_sum_fold_kernel[True]](
+            out_v, ws.unsafe_ptr(), Int32(tiles), ratio,
+            grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
+        )
+        return
+    ctx.enqueue_function[qn_tile_sum_fold_kernel[False]](
+        out_v, ws.unsafe_ptr(), Int32(tiles), ratio,
         grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
 
@@ -1546,21 +1572,24 @@ def qn_tile_sum_classes_partial_kernel(
     part.unsafe_store(gid, strided_ftz_sum[1](v, C, c, r1, r0, Float32(0.0)))
 
 
-def qn_tile_sum_classes_fold_kernel(
+def qn_tile_sum_classes_fold_kernel[ADD: Bool](
     out_v: MutPointer[Float32, MutAnyOrigin],
     part: MutPointer[Float32, MutAnyOrigin],
     tiles_in: Int32,
     ratio: Float32,
 ):
     """Pass 2, block c: `qn_tile_sum_fold_kernel`'s fold of class c's tile
-    partials, `out_v[c] = ftz(s0 * ratio)`."""
+    partials, `out_v[c] = ftz(s0 * ratio)`, or with ADD added to it."""
     var c = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var tiles = Int(tiles_in)
     var acc = strided_ftz_sum[STATS_TPB](part, 1, c * tiles, tiles, tid, Float32(0.0))
     var s0 = ftz(pinned_block_sum[STATS_TPB](acc))
     if tid == 0:
-        out_v.unsafe_store(c, ftz(s0 * ratio))
+        comptime if ADD:
+            out_v.unsafe_store(c, ftz(ftz(s0 * ratio) + out_v.unsafe_load(c)))
+        else:
+            out_v.unsafe_store(c, ftz(s0 * ratio))
 
 
 def qn_tile_sum_classes(
@@ -1570,9 +1599,12 @@ def qn_tile_sum_classes(
     mut ws: DeviceBuffer[DType.float32],
     n: Int,
     C: Int,
+    ratio: Float32,
+    add: Bool,
 ) raises:
-    """`out_v[c]` = the mean of class c's column of the row-major `n x C`
-    `v`, in `qn_tile_sum`'s tile order per class: C x qnt_tiles(n) tile
+    """`out_v[c]` = the sum times `ratio` (1 / n: the mean) of class c's
+    column of the row-major `n x C` `v` (`add`: added to `out_v[c]`), in
+    `qn_tile_sum`'s tile order per class: C x qnt_tiles(n) tile
     chains in one launch, then one block per class over its tile partials
     (lane cgr5-owed2; it replaced `mean_rows_multi_kernel`, one block per
     class walking all n rows). `ws` holds C * qnt_tiles(n) floats. The host
@@ -1584,8 +1616,14 @@ def qn_tile_sum_classes(
         grid_dim=((cells + QNT_TPB - 1) // QNT_TPB, 1, 1),
         block_dim=(QNT_TPB, 1, 1),
     )
-    ctx.enqueue_function[qn_tile_sum_classes_fold_kernel](
-        out_v, ws.unsafe_ptr(), Int32(tiles), Float32(1.0) / Float32(n),
+    if add:
+        ctx.enqueue_function[qn_tile_sum_classes_fold_kernel[True]](
+            out_v, ws.unsafe_ptr(), Int32(tiles), ratio,
+            grid_dim=(C, 1, 1), block_dim=(STATS_TPB, 1, 1),
+        )
+        return
+    ctx.enqueue_function[qn_tile_sum_classes_fold_kernel[False]](
+        out_v, ws.unsafe_ptr(), Int32(tiles), ratio,
         grid_dim=(C, 1, 1), block_dim=(STATS_TPB, 1, 1),
     )
 
@@ -1693,7 +1731,7 @@ def linear_fwd(
             var cn = dims.C * n_rows
             ctx.enqueue_function[add_bias_multi_kernel](
                 z.unsafe_ptr(), w.unsafe_ptr(), Int32(dims.C), Int32(d),
-                Int32(n_rows),
+                Int32(n_rows), dims.bias_scale,
                 grid_dim=((cn + VEC_ELEM_TPB - 1) // VEC_ELEM_TPB, 1, 1),
                 block_dim=(VEC_ELEM_TPB, 1, 1),
             )
@@ -1705,7 +1743,7 @@ def linear_fwd(
     gemv_n(ctx, z, x, w_head, n_rows, d)
     if dims.fit_intercept:
         ctx.enqueue_function[add_bias_kernel](
-            z.unsafe_ptr(), w.unsafe_ptr(), Int32(d), Int32(n_rows),
+            z.unsafe_ptr(), w.unsafe_ptr(), Int32(d), Int32(n_rows), dims.bias_scale,
             grid_dim=((n_rows + VEC_ELEM_TPB - 1) // VEC_ELEM_TPB, 1, 1),
             block_dim=(VEC_ELEM_TPB, 1, 1),
         )
@@ -1772,7 +1810,7 @@ def linear_bwd(
             qn_tile_sum_classes(
                 ctx, (g.unsafe_ptr() + cd).unsafe_origin_cast[MutAnyOrigin](),
                 dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), xtdz_ws,
-                n_rows, dims.C,
+                n_rows, dims.C, dims.bias_ratio(n_rows), not set_zero and dims.bias_penalized(),
             )
         return
     var fast_done1 = False
@@ -1802,11 +1840,12 @@ def linear_bwd(
     )
     if dims.fit_intercept:
         # `raft::stats::mean<true>(Gbias.data, dZ.data, dZ.m, dZ.n, false)`
-        # -- the bias gradient is ASSIGNED, not accumulated, in both arms.
+        # -- the bias gradient is ASSIGNED, not accumulated, in both arms,
+        # unless the penalty left its own gradient there (a penalized bias).
         qn_tile_sum(
             ctx, (g.unsafe_ptr() + d).unsafe_origin_cast[MutAnyOrigin](),
             dz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), xtdz_ws,
-            n_rows, True,
+            n_rows, dims.bias_ratio(n_rows), not set_zero and dims.bias_penalized(),
         )
 
 
@@ -2073,7 +2112,7 @@ struct GLMWithData(Movable):
         qn_tile_sum(
             ctx, out_v,
             self.loss_terms.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-            self.xtdz_ws, n, False,
+            self.xtdz_ws, n, Float32(1.0), False,
         )
 
     def loss_grad(
@@ -2159,12 +2198,11 @@ struct GLMWithData(Movable):
         else:
             ctx.enqueue_memset(g, Float32(0.0))
             # `G[:, 0:n_param - has_bias]`: the first `C*D` entries of the
-            # column-major `W` are the weight block, the bias column is last.
-            # AUDIT (ii): reached by logistic-with-l2; at C == 1 the operand
-            # `Int32(C * D)` is the certified `Int32(D)` bit for bit.
+            # column-major `W` are the weight block, the bias column is last
+            # (covered too when it is penalized: `GLMDims.n_weights`).
             ctx.enqueue_function[tikhonov_reg_grad_kernel](
                 s1.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
-                Int32(self.dims.C * self.dims.D), self.l2,
+                Int32(self.dims.n_weights), self.l2,
                 grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
             if blocks:
@@ -2187,7 +2225,7 @@ struct GLMWithData(Movable):
             if slim:
                 ctx.enqueue_function[qn_idn_epilogue_kernel](  # small-launch(n: parameter count n_param): the coefficient vector, never rows
                     self.slots.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
-                    Int32(self.dims.C * self.dims.D), Int32(np),
+                    Int32(self.dims.n_weights), Int32(np),
                     self.l2, Int32(self._gnorm_kind()), Int32(pen_len),
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
@@ -2240,7 +2278,7 @@ struct GLMWithData(Movable):
         else:
             ctx.enqueue_function[qn_slim_epilogue_kernel](
                 self.slots.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
-                Int32(self.dims.C * self.dims.D), Int32(self.dims.n_param),
+                Int32(self.dims.n_weights), Int32(self.dims.n_param),
                 self.l2, Int32(self._gnorm_kind()), Int32(pen_len),
                 grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
@@ -2289,7 +2327,7 @@ struct GLMWithData(Movable):
             var d = self.dims.D
             var tiles = qnf_tiles(n)
             var nb = qnf_blocks(n)
-            var fi = Int32(1) if self.dims.fit_intercept else Int32(0)
+            var scale = self.dims.bias_scale
             var normalization = Float32(1.0 / Float64(n))
             var outputs = d + 2
             var launched = False
@@ -2301,7 +2339,7 @@ struct GLMWithData(Movable):
                         ctx.enqueue_function[qnf_partial_kernel[16, QNF_LS_K]](
                             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                             w.unsafe_ptr(), xp_p, drt_p,
-                            Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                            Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                             self.loss_words, step0, ls_dec, Int32(tiles),
                             grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                         )
@@ -2309,7 +2347,7 @@ struct GLMWithData(Movable):
                         ctx.enqueue_function[qnf_partial_kernel[QNF_MAX_D, QNF_LS_K]](
                             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                             w.unsafe_ptr(), xp_p, drt_p,
-                            Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                            Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                             self.loss_words, step0, ls_dec, Int32(tiles),
                             grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                         )
@@ -2318,7 +2356,7 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_kernel[16, 1]](
                         self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                         w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
@@ -2326,15 +2364,15 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_kernel[QNF_MAX_D, 1]](
                         self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                         w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
             ctx.enqueue_function[qnf_fold_kernel](
                 g.unsafe_ptr(), self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
                 xp_p, drt_p,
-                Int32(n), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
-                Int32(0) if set_zero else Int32(1), fi, self.l2, step0, ls_dec,
+                Int32(self.dims.n_weights), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
+                Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n), self.l2, step0, ls_dec,
                 grid_dim=(outputs, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
 
@@ -2380,7 +2418,7 @@ struct GLMWithData(Movable):
                 ctx.enqueue_memset(g, Float32(0.0))
                 ctx.enqueue_function[tikhonov_reg_grad_kernel](
                     s1.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
-                    Int32(self.dims.C * self.dims.D), self.l2,
+                    Int32(self.dims.n_weights), self.l2,
                     grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
             self.enqueue_fused(
@@ -2456,7 +2494,7 @@ struct GLMWithData(Movable):
             var d = self.dims.D
             var tiles = qnf_tiles(n)
             var nb = qnf_blocks(n)
-            var fi = Int32(1) if self.dims.fit_intercept else Int32(0)
+            var scale = self.dims.bias_scale
             var normalization = Float32(1.0 / Float64(n))
             var nw = Int32(need_word)
             var step0 = Float32(1.0)
@@ -2469,7 +2507,7 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_gated_kernel[16, QNF_LS_K]](
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
@@ -2477,7 +2515,7 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_gated_kernel[QNF_MAX_D, QNF_LS_K]](
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
@@ -2486,7 +2524,7 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_gated_kernel[16, 1]](
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
@@ -2494,7 +2532,7 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qnf_partial_gated_kernel[QNF_MAX_D, 1]](
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
-                        Int32(n), Int32(d), Int32(self.loss), fi, normalization,
+                        Int32(n), Int32(d), Int32(self.loss), scale, normalization,
                         self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
@@ -2502,13 +2540,13 @@ struct GLMWithData(Movable):
             ctx.enqueue_function[qnf_fold_gated_kernel](
                 gate, nw, g.unsafe_ptr(), self.slots.unsafe_ptr(),
                 self.xtdz_ws.unsafe_ptr(), xp_p, drt_p,
-                Int32(n), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
-                Int32(0), fi, self.l2, step0, ls_dec,
+                Int32(self.dims.n_weights), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
+                Int32(0), self.dims.bias_ratio(n), self.l2, step0, ls_dec,
                 grid_dim=(outputs, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
             ctx.enqueue_function[qn_slim_epilogue_gated_kernel](
                 gate, nw, self.slots.unsafe_ptr(), g.unsafe_ptr(), w.unsafe_ptr(),
-                Int32(self.dims.C * self.dims.D), Int32(self.dims.n_param),
+                Int32(self.dims.n_weights), Int32(self.dims.n_param),
                 self.l2, Int32(self._gnorm_kind()), Int32(0),
                 grid_dim=(1, 1, 1), block_dim=(STATS_TPB, 1, 1),
             )
@@ -2523,8 +2561,7 @@ struct GLMWithData(Movable):
         ctx.enqueue_function[qn_idn_fused_multi_kernel[G]](
             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
             w.unsafe_ptr(), self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
-            Int32(n), Int32(d), Int32(tiles), Int32(self.loss),
-            Int32(1) if self.dims.fit_intercept else Int32(0),
+            Int32(n), Int32(d), Int32(tiles), Int32(self.loss), self.dims.bias_scale,
             Float32(1.0 / Float64(n)), self.loss_words,
             grid_dim=((tiles + G - 1) // G, 1, 1), block_dim=(QNT_ROWS, 1, 1),
         )
@@ -2573,16 +2610,14 @@ struct GLMWithData(Movable):
                     ctx.enqueue_function[qn_idn_fused_kernel](
                         self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                         w.unsafe_ptr(), self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
-                        Int32(n), Int32(d), Int32(tiles), Int32(self.loss),
-                        Int32(1) if self.dims.fit_intercept else Int32(0),
+                        Int32(n), Int32(d), Int32(tiles), Int32(self.loss), self.dims.bias_scale,
                         Float32(1.0 / Float64(n)), self.loss_words,
                         grid_dim=(tiles, 1, 1), block_dim=(QNT_ROWS, 1, 1),
                     )
                 ctx.enqueue_function[qnt_fold_kernel](
                     g.unsafe_ptr(), self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
-                    Int32(n), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
-                    Int32(0) if set_zero else Int32(1),
-                    Int32(1) if self.dims.fit_intercept else Int32(0),
+                    Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
+                    Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n),
                     grid_dim=(d + 2, 1, 1), block_dim=(STATS_TPB, 1, 1),
                 )
                 return
@@ -2598,9 +2633,8 @@ struct GLMWithData(Movable):
         )
         ctx.enqueue_function[qnt_fold_kernel](
             g.unsafe_ptr(), self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
-            Int32(n), Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
-            Int32(0) if set_zero else Int32(1),
-            Int32(1) if self.dims.fit_intercept else Int32(0),
+            Int32(d), Int32(tiles), Float32(1.0 / Float64(n)),
+            Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n),
             grid_dim=(d + 2, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
 
@@ -2645,9 +2679,8 @@ struct GLMWithData(Movable):
         ctx.enqueue_function[qnt_fold_kernel](
             (g.unsafe_ptr() + d).unsafe_origin_cast[MutAnyOrigin](),
             self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
-            Int32(n), Int32(0), Int32(tiles), alpha,
-            Int32(0) if set_zero else Int32(1),
-            Int32(1) if self.dims.fit_intercept else Int32(0),
+            Int32(0), Int32(tiles), alpha,
+            Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n),
             grid_dim=(2, 1, 1), block_dim=(STATS_TPB, 1, 1),
         )
         ctx.enqueue_function[gemm_epilogue_kernel](
@@ -2671,18 +2704,17 @@ struct GLMWithData(Movable):
         var d = self.dims.D
         var nb = (n + QNB_ROWS - 1) // QNB_ROWS
         var ratio = Float32(1.0 / Float64(n))
-        var fi = Int32(1) if self.dims.fit_intercept else Int32(0)
         ctx.enqueue_function[qn_block_eval_kernel](
             self.x.unsafe_ptr(), self.y.unsafe_ptr(), w.unsafe_ptr(),
             self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
             self.xtdz_ws.unsafe_ptr(),
-            Int32(n), Int32(d), Int32(self.loss), fi, ratio, self.loss_words,
+            Int32(n), Int32(d), Int32(self.loss), self.dims.bias_scale, ratio, self.loss_words,
             grid_dim=(nb, 1, 1), block_dim=(QNB_TPB, 1, 1),
         )
         ctx.enqueue_function[qn_block_fold_kernel](
             g.unsafe_ptr(), self.slots.unsafe_ptr(), self.xtdz_ws.unsafe_ptr(),
             Int32(nb), Int32(d), ratio,
-            Int32(0) if set_zero else Int32(1), fi,
+            Int32(0) if set_zero else Int32(1), self.dims.bias_ratio(n),
             grid_dim=(1, 1, 1), block_dim=(QNB_TPB, 1, 1),
         )
 

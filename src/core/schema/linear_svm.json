@@ -107,7 +107,7 @@
           "nan_refused": true,
           "kind_texts": ["", "", "InvalidParameterError: The 'intercept_scaling' parameter of {estimator} must be a float in the range (0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'intercept_scaling' parameter of {estimator} must be a float in the range (0.0, inf). Got {repr} instead.", ""],
           "stage": "fit", "value": "float|None",
-          "note": "w520-s2 (scikit-learn alignment): scikit-learn's liblinear fits the intercept as the weight of a synthetic feature of value intercept_scaling and so penalizes it, less as intercept_scaling grows. Lane w849: served as there (glm/linear_svm_member.mojo `_with_bias`: FIT option word 1). Lane w850: the default is scikit-learn's 1 (it was None, no penalty); a caller that sends no option words fits without a penalty.",
+          "note": "w520-s2 (scikit-learn alignment): scikit-learn's liblinear fits the intercept as the weight of a synthetic feature of value intercept_scaling and so penalizes it, less as intercept_scaling grows. Lane w849: served as there (glm/linear_svm_member.mojo `_bias_value`: FIT option word 1; the solver's own bias word, glm/impl/linear_model/qn.mojo, no column of X). Lane w850: the default is scikit-learn's 1 (it was None, no penalty); a caller that sends no option words fits without a penalty.",
           "doc": "The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only."
         },
         {

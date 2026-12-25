@@ -44,8 +44,10 @@ def _dense_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         _require(aa > 0 and pp > 0, "dense request metadata exists")
         var token = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0]
         if operation == 0:
-            # the seventh address THE FIT HISTORY (0: none, lane w530-t11), the tenth int THE WARM START (lane w520-s1)
-            _require(na == 7 and np == 10 and nf == 5 and ff > 0, "dense fit counts")
+            # the seventh address THE FIT HISTORY (0: none, lane w530-t11), the tenth int THE WARM START (lane w520-s1),
+            # the sixth float THE PENALIZED INTERCEPT (0: none)
+            _require(na == 7 and np == 10 and nf == 6 and ff > 0, "dense fit counts")
+            _require(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)[5] == 0.0, "no intercept penalty")
             var a: Array[Int, 7] = [token, token + 1, token + 2, token + 3, token + 4, token + 5, 0]
             var p: Array[Int, 10] = [17, 19, 3, 29, 31, 7, 1, 0, 5, 0]
             _int_slots(aa, a)

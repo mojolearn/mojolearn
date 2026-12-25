@@ -74,11 +74,15 @@ struct QnFitRequest(Copyable, Movable):
     # THE FIT HISTORY (lane w530-t11, store_history): the host address of the state's core FitHistory
     # (core/member_history.mojo) the solver loop appends one row per iteration to; 0 (every other caller) keeps none.
     var history: Int
+    # THE PENALIZED INTERCEPT (glm/impl/linear_model/qn.mojo; scikit-learn's intercept_scaling): the value the solver's
+    # bias word is the penalized weight of; 0 (every other caller): the intercept has no penalty.
+    var intercept_scaling: Float64
 
     def __init__(out self, x: Int, y: Int, coefficients: Int, info: Int, weights: Int, status: Int, rows: Int,
                  features: Int, classes: Int, max_iter: Int, linesearch_max_iter: Int, memory: Int, intercept: Bool,
                  normalized: Bool, loss: Int, l1: Float64, l2: Float64, gradient_tolerance: Float64,
-                 change_tolerance: Float64, svr_epsilon: Float64, warm: Bool = False, history: Int = 0):
+                 change_tolerance: Float64, svr_epsilon: Float64, warm: Bool = False, history: Int = 0,
+                 intercept_scaling: Float64 = 0.0):
         self.x = x
         self.y = y
         self.coefficients = coefficients
@@ -101,6 +105,7 @@ struct QnFitRequest(Copyable, Movable):
         self.svr_epsilon = svr_epsilon
         self.warm = warm
         self.history = history
+        self.intercept_scaling = intercept_scaling
 
 
 @fieldwise_init
@@ -156,7 +161,7 @@ def qn_native_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     if operation == QN_NATIVE_FIT:
         addresses = 7  # the seventh: THE FIT HISTORY (QnFitRequest.history, lane w530-t11; 0: none)
         integers = 10  # the tenth: THE WARM START (QnFitRequest.warm, lane w520-s1)
-        floats = 5
+        floats = 6  # the sixth: THE PENALIZED INTERCEPT (QnFitRequest.intercept_scaling; 0: none)
     elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
         addresses = 4
         integers = 5
@@ -185,7 +190,7 @@ def qn_native_dispatch[K: QnNativeKernels](operation: Int, aa: Int, na: Int,
         if operation == QN_NATIVE_FIT:
             value = K.fit(QnFitRequest(a[0], a[1], a[2], a[3], a[4], a[5],
                 p[0], p[1], p[2], p[3], p[4], p[5], p[6] != 0, p[7] != 0,
-                p[8], f[0], f[1], f[2], f[3], f[4], p[9] != 0, a[6]))
+                p[8], f[0], f[1], f[2], f[3], f[4], p[9] != 0, a[6], f[5]))
         elif QN_NATIVE_DECISION <= operation <= QN_NATIVE_PROBA:
             K.query(operation, QnQueryRequest(a[0], a[1], a[2], a[3],
                 p[0], p[1], p[2], p[3] != 0, p[4] != 0))
@@ -214,8 +219,8 @@ struct QnNativeDriver(Copyable, Movable):
         var ints: Array[Int, 10] = [request.rows, request.features,
             request.classes, request.max_iter, request.linesearch_max_iter,
             request.memory, Int(request.intercept), Int(request.normalized), request.loss, Int(request.warm)]
-        var floats: Array[Float64, 5] = [request.l1, request.l2,
-            request.gradient_tolerance, request.change_tolerance, request.svr_epsilon]
+        var floats: Array[Float64, 6] = [request.l1, request.l2,
+            request.gradient_tolerance, request.change_tolerance, request.svr_epsilon, request.intercept_scaling]
         return native_descriptor_call_fixed(self.entry, QN_NATIVE_FIT, addresses, ints, floats)
 
     def query(self, operation: Int, request: QnQueryRequest) raises:

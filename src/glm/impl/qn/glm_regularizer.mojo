@@ -26,6 +26,10 @@ accumulates `0.5 * l2 * w_j * w_j` left to right, then folds through
 `pinned_block_sum`. Their `mapThenSumReduce` is the float-atomic fold
 DEVIATION 547 replaces (`simple_mat/dense.mojo`); the arithmetic per
 weight is theirs.
+
+A PENALIZED INTERCEPT (glm/impl/linear_model/qn.mojo, scikit-learn's
+`intercept_scaling`) is one weight more per class: the caller's
+`n_weights` then counts the bias words too, and nothing else changes here.
 """
 
 from max.gpu import thread_idx
@@ -42,8 +46,8 @@ def tikhonov_reg_grad_kernel(
     n_weights_in: Int32,
     l2: Float32,
 ):
-    """`Tikhonov::reg_grad` over the first `n_weights` entries (the bias,
-    if any, is at index `n_weights` and is left alone). Launch with
+    """`Tikhonov::reg_grad` over the first `n_weights` entries (a bias
+    without a penalty is past them and is left alone). Launch with
     `grid = 1, block = STATS_TPB`."""
     var n = Int(n_weights_in)
     var tid = Int(thread_idx.x)

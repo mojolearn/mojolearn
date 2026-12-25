@@ -1,7 +1,7 @@
 diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
 --- a/glm/linear_svm_member.mojo
 +++ b/glm/linear_svm_member.mojo
-@@ -262,7 +262,7 @@
+@@ -260,7 +260,7 @@
      if not _intercept(slot) or asked == 0.0:
          return Float32(0.0)
      var scaling = Float32(fit_option(call, _FIT_OPTION_INTERCEPT_SCALING))
@@ -9,4 +9,4 @@ diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
 +    return Float32(1.0) if scaling >= Float32(0.0) else scaling  # SABOTAGE w850-intercept-scaling-ignored
 
 
- def _device_with_bias(call: _CallP, bias: Float32) raises -> Int:
+ def _fit_joint(slot: _SlotP, call: _CallP, driver: LinearSvcDriver, bias: Float32, sw: Int, k: Int, history: Int) raises:

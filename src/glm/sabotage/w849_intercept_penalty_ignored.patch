@@ -1,9 +1,9 @@
 diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
 --- a/glm/linear_svm_member.mojo
 +++ b/glm/linear_svm_member.mojo
-@@ -259,7 +259,7 @@
-     1 by default (0, None: no penalty); cuML's penalized_intercept over it where given (0 False: no penalty; 1 True: a
-     column of ones where intercept_scaling is None; 2 None). 0: the intercept is not penalized. Once per fit."""
+@@ -257,7 +257,7 @@
+     solver takes it as a number (glm/impl/linear_model/qn.mojo THE PENALIZED INTERCEPT): X, on the host or in a device
+     slot, is the caller's own. Once per fit."""
      var asked = fit_option(call, _FIT_OPTION_PENALIZED)
 -    if not _intercept(slot) or asked == 0.0:
 +    if not _intercept(slot) or asked >= 0.0:  # SABOTAGE w849-intercept-penalty-ignored

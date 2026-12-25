@@ -109,9 +109,11 @@ def qn_fit_resident(
     n_status: Int,
     warm: Bool = False,
     history: Int = 0,
+    intercept_scaling: Float64 = 0.0,
 ) raises -> Int:
     """`history` (lane w530-t11, store_history): the address of the state's
     core FitHistory, handed to the solver loop (QNParams.history); 0 keeps none.
+    `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
     `qn_fit_host` over an X already on the device (`x`, n_rows x
     n_features, C order: its upload, or a model-selection fold gathered by
     `qn_fit_fold`; lane a7c): uploads y and the weights, ONE synchronize,
@@ -152,6 +154,7 @@ def qn_fit_resident(
     pams.fit_intercept = fit_intercept
     pams.penalty_normalized = penalty_normalized
     pams.history = history
+    pams.intercept_scaling = intercept_scaling
     var trace = IdentityTrace()
     if trace.enabled:
         trace.header(

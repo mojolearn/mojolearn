@@ -167,7 +167,7 @@ def qn_fit_x(
     if pams.loss == QN_LOSS_LOGISTIC:
         if n_classes != 2:
             raise Error("QN solver: logistic loss invalid C: the class count C must be 2")
-        var dims = GLMDims.make(1, n_cols, pams.fit_intercept)
+        var dims = GLMDims.make(1, n_cols, pams.fit_intercept, Float32(pams.intercept_scaling))
         var obj = GLMWithData(ctx, x^, y^, n_rows, dims, QN_LOSS_LOGISTIC, l2)
         if sample_weight:
             obj.set_sample_weight(sample_weight.take())
@@ -266,7 +266,7 @@ def _qn_fit_loss(
     length guard is ours: theirs takes a raw pointer and cannot check it;
     a `w0` sized for one target handed to the softmax arm would be read
     past its end."""
-    var dims = GLMDims.make(n_targets, n_cols, pams.fit_intercept)
+    var dims = GLMDims.make(n_targets, n_cols, pams.fit_intercept, Float32(pams.intercept_scaling))
     if len(w0) < dims.n_param:
         raise Error(
             "qn: " + String(loss_name) + " needs w0 of n_param = C * dims = "

@@ -672,7 +672,8 @@ def qn_minimize(
 
     `pg_limit` is `loss.D * loss.C` (`:447`), the weight block without the
     bias; see `qn_util.mojo::update_pseudo` for why that is where the
-    intercept escapes the penalty.
+    intercept escapes the penalty. With a penalized intercept
+    (`GLMDims.n_weights`) it is every entry.
     """
     var ret = OPT_MAX_ITERS_REACHED
     if history != 0:
@@ -680,14 +681,14 @@ def qn_minimize(
             ret = min_lbfgs[True](ctx, opt_param, loss, x, fx, num_iters, n, trace, history)
         else:
             ret = min_owlqn[True](
-                ctx, opt_param, loss, l1, loss.dims.D * loss.dims.C, x, fx,
+                ctx, opt_param, loss, l1, loss.dims.n_weights, x, fx,
                 num_iters, n, trace, history,
             )
     elif l1 == Float32(0.0):
         ret = min_lbfgs(ctx, opt_param, loss, x, fx, num_iters, n, trace)
     else:
         ret = min_owlqn(
-            ctx, opt_param, loss, l1, loss.dims.D * loss.dims.C, x, fx,
+            ctx, opt_param, loss, l1, loss.dims.n_weights, x, fx,
             num_iters, n, trace,
         )
     # `:452-457`: "Maximum iterations reached before solver is converged"
