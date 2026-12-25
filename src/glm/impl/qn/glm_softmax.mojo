@@ -95,6 +95,7 @@ from checks.numerics import (
 )
 # the log-sum-exp's term and finish: the one body's (same words); the loop and its order stay cuML's
 from core.lse_line import lse_exp, lse_finish
+from glm.impl.linear_model.qn import QNLossWords
 
 
 #: Their seed for the per-row max (`T etaMax = -1e9`), exactly representable.
@@ -142,11 +143,59 @@ def softmax_loss_dz_kernel(
     thread per row. `loss_terms[i]` receives the row's `(lse - eta_y) / N`
     (0 when the label matched no class); the caller folds it."""
     var n = Int(n_in)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= n:
+        return
+    var row = softmax_row(z, i, Int(n_classes_in), labels.unsafe_load(i))
+    # Phase 4's map: (lse - eta_y) / N; the sum is `sum_terms_kernel`.
+    loss_terms.unsafe_store(i, ftz(row / Float32(n)))
+
+
+def crammer_loss_dz_kernel(
+    loss_terms: MutPointer[Float32, MutAnyOrigin],
+    z: MutPointer[Float32, MutAnyOrigin],
+    labels: MutPointer[Float32, MutAnyOrigin],
+    n_classes_in: Int32,
+    n_in: Int32,
+    words: QNLossWords,
+):
+    """Crammer and Singer's joint hinge (glm/impl/linear_model/qn.mojo QN_LOSS_CRAMMER_SINGER; lane w849), one thread a
+    row: the row's logits raised by 1 but for the label's and divided by the smoothing width, then `softmax_row`, whose
+    dZ is the rounded loss's own (the width cancels), its value times the width. Without a width (words[1] 0, the
+    evaluation after the last solve) the loss itself; its dZ is not read and is 0."""
+    var n = Int(n_in)
     var C = Int(n_classes_in)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= n:
         return
     var label = labels.unsafe_load(i)
+    if words[1] == Float32(0.0):
+        var best = SOFTMAX_MAX_SEED
+        var eta_y = Float32(0.0)
+        for c in range(C):
+            var v = z.unsafe_load(c + C * i)
+            if Float32(c) == label:
+                eta_y = v
+            else:
+                v = ftz(v + Float32(1.0))
+            if v > best:
+                best = v
+            z.unsafe_store(c + C * i, Float32(0.0))
+        loss_terms.unsafe_store(i, ftz(ftz(best - eta_y) / Float32(n)))
+        return
+    for c in range(C):
+        var v = z.unsafe_load(c + C * i)
+        if Float32(c) != label:
+            v = ftz(v + Float32(1.0))
+        z.unsafe_store(c + C * i, ftz(v * words[1]))
+    var row = ftz(softmax_row(z, i, C, label) / Float32(n))
+    loss_terms.unsafe_store(i, ftz(row * (words[2] + words[2])))
+
+
+@always_inline
+def softmax_row(z: MutPointer[Float32, MutAnyOrigin], i: Int, C: Int, label: Float32) -> Float32:
+    """Phases 1 to 3 of row `i`: its dZ in place of its logits; returns `lse - eta_y` (0 when the label matched no
+    class). The one body of the two kernels above."""
     # Phase 1: the max (selection) and the label's logit.
     var eta_max = softmax_row_max(z, i, C)
     var delta = False
@@ -172,11 +221,7 @@ def softmax_loss_dz_kernel(
         var p = lse_exp(z.unsafe_load(c + C * i), lse)
         var d = Float32(1.0) if Float32(c) == label else Float32(0.0)
         z.unsafe_store(c + C * i, ftz(p - d))
-    # Phase 4's map: (lse - eta_y) / N; the sum is `sum_terms_kernel`.
-    var loss_val = Float32(0.0)
-    if delta:
-        loss_val = ftz(ftz(lse - eta_y) / Float32(n))
-    loss_terms.unsafe_store(i, loss_val)
+    return ftz(lse - eta_y) if delta else Float32(0.0)
 
 
 def transpose_w_kernel(

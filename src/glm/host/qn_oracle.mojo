@@ -233,6 +233,7 @@ comptime QN_LOSS_SVC_L2 = 4
 comptime QN_LOSS_SVR_L1 = 5
 comptime QN_LOSS_SVR_L2 = 6
 comptime QN_LOSS_ABS = 7
+comptime QN_LOSS_CRAMMER_SINGER = 8
 
 #: `LINE_SEARCH_RETCODE` and `OPT_RETCODE`, `qn_util.mojo`.
 comptime LBFGS_LS_BT_ARMIJO = 1
@@ -516,7 +517,28 @@ struct HostGLM(Movable):
         `sum_terms_kernel`."""
         var n = self.n_rows
         var normalization = Float32(1.0 / Float64(n))
-        if self.c > 1:
+        var width = Float32(0.0)
+        if self.loss == QN_LOSS_CRAMMER_SINGER:
+            # `crammer_loss_dz_kernel`: the logits raised and divided by the smoothing width for the softmax rows below,
+            # whose values then take the width back; without a width the loss itself
+            var C = self.c
+            var inverse = self.loss_words[1]
+            width = self.loss_words[2] + self.loss_words[2]
+            for i in range(n):
+                var label = self.y[i]
+                var best = HOST_SOFTMAX_MAX_SEED
+                var eta_y = Float32(0.0)
+                for c in range(C):
+                    var v = self.z[c + C * i]
+                    if Float32(c) == label:
+                        eta_y = v
+                    else:
+                        v = ftz(v + Float32(1.0))
+                    if v > best:
+                        best = v
+                    self.z[c + C * i] = ftz(v * inverse)
+                self.loss_terms[i] = ftz(ftz(best - eta_y) / Float32(n))
+        if self.c > 1 and (self.loss != QN_LOSS_CRAMMER_SINGER or width != Float32(0.0)):
             var C = self.c
             for i in range(n):
                 var label = self.y[i]
@@ -543,7 +565,10 @@ struct HostGLM(Movable):
                 if delta:
                     loss_val = ftz(ftz(lse - eta_y) / Float32(n))
                 self.loss_terms[i] = loss_val
-        else:
+            if width != Float32(0.0):
+                for i in range(n):
+                    self.loss_terms[i] = ftz(self.loss_terms[i] * width)
+        elif self.c == 1:
             for i in range(n):
                 var yi = self.y[i]
                 var zi = self.z[i]
@@ -1276,9 +1301,10 @@ def host_qn_fit(
     var is_binary = (
         loss == QN_LOSS_LOGISTIC or loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2
     )
-    if not (is_regression or is_binary or loss == QN_LOSS_SOFTMAX):
+    var is_joint = loss == QN_LOSS_SOFTMAX or loss == QN_LOSS_CRAMMER_SINGER  # one weight vector a class, one solve
+    if not (is_regression or is_binary or is_joint):
         raise Error(
-            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 7"
+            "QN solver: unknown loss function type (id = " + String(loss) + "); the ids are 0 to 8"
         )
     if is_regression and n_classes != 1:
         raise Error(
@@ -1305,6 +1331,8 @@ def host_qn_fit(
         )
     if loss == QN_LOSS_SOFTMAX and not (n_classes > 2):
         raise Error("QN solver: softmax invalid C: the class count C must be above 2")
+    if loss == QN_LOSS_CRAMMER_SINGER and not (n_classes > 2):
+        raise Error("QN solver: Crammer-Singer invalid C: the class count C must be above 2")
     if n_rows <= 0 or n_features <= 0:
         raise Error(
             "qn_fit: n_rows and n_features must be positive, got "
@@ -1317,7 +1345,7 @@ def host_qn_fit(
     var l1 = Float32(penalty_l1)
     if penalty_normalized:
         l1 = l1 / Float32(n_rows)
-    var n_targets = n_classes if loss == QN_LOSS_SOFTMAX else 1
+    var n_targets = n_classes if is_joint else 1
     var n_param = (n_features + (1 if fit_intercept else 0)) * n_targets
     if not warm or len(coef) != n_param:
         coef = List[Float32](length=n_param, fill=Float32(0.0))

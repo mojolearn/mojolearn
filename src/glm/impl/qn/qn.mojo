@@ -43,6 +43,7 @@ from glm.impl.linear_model.qn import (
     qn_loss_kinked,
     qn_loss_words,
     QN_LOSS_ABS,
+    QN_LOSS_CRAMMER_SINGER,
     QN_LOSS_LOGISTIC,
     QN_LOSS_SOFTMAX,
     QN_LOSS_SQUARED,
@@ -193,6 +194,13 @@ def qn_fit_x(
             ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
             trace, QN_LOSS_SOFTMAX, "QN_LOSS_SOFTMAX", l2, svr_eps, sample_weight^,
         )
+    elif pams.loss == QN_LOSS_CRAMMER_SINGER:
+        if not (n_classes > 2):
+            raise Error("QN solver: Crammer-Singer invalid C: the class count C must be above 2")
+        return _qn_fit_loss(
+            ctx, pams, x^, y^, n_rows, n_cols, n_targets, w0, fx, num_iters,
+            trace, QN_LOSS_CRAMMER_SINGER, "QN_LOSS_CRAMMER_SINGER", l2, svr_eps, sample_weight^,
+        )
     elif pams.loss == QN_LOSS_SVC_L1:
         if n_classes != 2:
             raise Error("QN solver: SVC-L1 loss invalid C: the class count C must be 2")
@@ -230,7 +238,7 @@ def qn_fit_x(
         )
     else:
         raise Error(
-            "QN solver: unknown loss function type (id = " + String(pams.loss) + "); the ids are 0 to 7"
+            "QN solver: unknown loss function type (id = " + String(pams.loss) + "); the ids are 0 to 8"
         )
 
 

@@ -152,6 +152,7 @@ def qn_coalesced_applies(d: Int, c: Int) -> Bool:
 from glm.impl.qn.glm_regularizer import tikhonov_reg_grad_kernel
 from glm.impl.qn.glm_softmax import (
     add_bias_multi_kernel,
+    crammer_loss_dz_kernel,
     softmax_loss_dz_kernel,
     transpose_w_kernel,
     xtdz_multi_kernel,
@@ -181,6 +182,7 @@ from glm.impl.qn.simple_mat.dense import (
 )
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS,
+    QN_LOSS_CRAMMER_SINGER,
     QN_LOSS_LOGISTIC,
     QN_LOSS_SOFTMAX,
     QN_LOSS_SQUARED,
@@ -2011,6 +2013,12 @@ struct GLMWithData(Movable):
                 self.y.unsafe_ptr(), Int32(self.dims.C), Int32(n),
                 grid_dim=(grid, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
             )
+        elif self.loss == QN_LOSS_CRAMMER_SINGER:
+            ctx.enqueue_function[crammer_loss_dz_kernel](
+                self.loss_terms.unsafe_ptr(), self.z.unsafe_ptr(),
+                self.y.unsafe_ptr(), Int32(self.dims.C), Int32(n), self.loss_words,
+                grid_dim=(grid, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
+            )
         elif self.loss == QN_LOSS_SQUARED:
             ctx.enqueue_function[squared_loss_dz_kernel](
                 self.loss_terms.unsafe_ptr(), self.z.unsafe_ptr(),
@@ -2050,7 +2058,7 @@ struct GLMWithData(Movable):
         else:
             raise Error(
                 "QN solver: unknown loss function type (id = " + String(self.loss)
-                + "); the ids are 0 to 7"
+                + "); the ids are 0 to 8"
             )
         if self.weighted:
             # the weighted arm (`glm_base.cuh`, `add_sample_weights`): the

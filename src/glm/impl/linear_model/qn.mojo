@@ -23,6 +23,11 @@ comptime QN_LOSS_SVC_L2 = 4
 comptime QN_LOSS_SVR_L1 = 5
 comptime QN_LOSS_SVR_L2 = 6
 comptime QN_LOSS_ABS = 7
+#: Crammer and Singer's joint multi-class hinge, max_c (z_c + [c != y]) - z_y (lane w849; not cuML's: scikit-learn's
+#: LinearSVC(multi_class='crammer_singer')). Its corner is rounded by the log-sum-exp of the softmax loss over the
+#: widths of QN_SMOOTH_STAGES: width * log sum_c exp((z_c + [c != y]) / width) - z_y, above the loss by at most
+#: width * log(classes)
+comptime QN_LOSS_CRAMMER_SINGER = 8
 comptime QN_LOSS_UNKNOWN = 99
 
 #: A row loss's own words, one kernel argument: [0] the SVR losses' epsilon, [1] the inverse of the smoothing width of
@@ -44,7 +49,7 @@ comptime QN_SMOOTH_STAGES = 4
 
 def qn_loss_kinked(loss: Int) -> Bool:
     """The losses minimized by the smoothing widths above."""
-    return loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVR_L1
+    return loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVR_L1 or loss == QN_LOSS_CRAMMER_SINGER
 
 
 def qn_loss_words(eps: Float32, stage: Int = -1) -> QNLossWords:
