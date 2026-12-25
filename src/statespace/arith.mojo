@@ -30,6 +30,18 @@ comptime SP = MutPointer[Float32, MutAnyOrigin]
 #: One int32 word (the per-filter status).
 comptime IP = MutPointer[Int32, MutAnyOrigin]
 
+
+@always_inline
+def ss_ptr(addr: Int) -> SP:
+    """The float32 words at a host address (0 for an unused slot: never read)."""
+    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
+@always_inline
+def ss_iptr(addr: Int) -> IP:
+    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr).unsafe_origin_cast[MutAnyOrigin]()
+
+
 #: log(2 pi) rounded once to float32 at compile time (no transcendental is evaluated for it).
 comptime SS_LOG_2PI = Float32(1.8378770664093454835606594728112)
 comptime SS_PI = Float32(3.14159265358979323846264338327950)
