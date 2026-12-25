@@ -54,6 +54,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
 )
 from core.d64_math import dsinpi
+from core.atan_d64 import datan_pos
 from core.special_bessel_d64 import sx_iv
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_log_expit, sd_logit, sd_ndtr, sd_ndtri, sd_xlog1py, sd_xlogy,
@@ -920,6 +921,30 @@ def _skewnorm_log_tail[UPPER: Bool](z: D64, a: D64) -> D64:
         return _skew_log[False](z, dneg(a)) if dge(z, D64_ZERO) else _skew_log[True](dneg(z), a)
     else:
         return _skew_log[False](dneg(z), a) if dle(z, D64_ZERO) else _skew_log[True](z, dneg(a))
+
+
+def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
+    """One Newton step of x on skewnorm's distribution function less its value at 0 (lane w871). With Owen's T,
+    F(x) = Phi(x) - 2 T(x, a) and F(0) = 1/2 - atan(a) / pi, so
+      F(x) - F(0) = erf(x / sqrt 2) / 2 + J,  J = (1 / pi) integral_0^a (1 - e^(-x^2 (1 + t^2) / 2)) / (1 + t^2) dt,
+    two terms that keep their own digits at a small x, where F itself holds 1e-16 of 1/2 and the quantile, of the size x, held
+    1e-16 / (0.4 x) of itself (box round r41: the median at a = 0.001, 8e-4, was 1.5e-12 off). `target` is
+    F - 1/2 + atan(a) / pi of the asked tail. J's integrand is the series u - u^2 (1 + t^2) / 2 + .. in u = x^2 / 2, which the 16
+    nodes hold to rounding for u (1 + a^2) up to 1 / 64 (the caller's bound: |a| <= 1, |x| < 1/8; the rule is exact to t^31 and
+    the term in t^32 is below (1 / 64)^16 / 17! of the first). The slope is the density 2 phi(x) Phi(a x)."""
+    var u = dmul(D64_HALF, dmul(x, x))
+    var total = D64_ZERO
+    for k in range(8):  # small-loop(the rule's pairs of nodes)
+        var node = gl16_node(k)
+        for side in range(2):  # small-loop(the node above and below the middle)
+            var t = dmul(a, dmul(D64_HALF, dadd(D64_ONE, node[0] if side == 0 else dneg(node[0]))))
+            var wide = dadd(D64_ONE, dmul(t, t))
+            total = dadd(total, dmul(node[1], ddiv(dneg(sd_expm1(dneg(dmul(u, wide)))), wide)))
+    # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
+    var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
+    var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)
+    var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))
+    return dsub(x, ddiv(dsub(rise, target), density))
 
 
 # ================================================================ the noncentral laws
@@ -2106,6 +2131,19 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         var x = _vonmises_solve(q if low else dsub(D64_ONE, q), s1)
         return x if low == UPPER else dneg(x)
     else:
+        var x: D64
         if dle(q, D64_HALF):
-            return _solve[DIST, UPPER](q, s1, s2, s3)
-        return _solve[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3)
+            x = _solve[DIST, UPPER](q, s1, s2, s3)
+        else:
+            x = _solve[DIST, not UPPER](dsub(D64_ONE, q), s1, s2, s3)
+        comptime if DIST == CONT_SKEWNORM:
+            # BESIDE 0 the quantile of a law beside the normal one is taken once more from the distribution function less its
+            # value at 0 (`_skew_centre_step`, lane w871): two compares a value, the step only there. |a| <= 1 keeps F(0) between
+            # 1/4 and 3/4, where q - 1/2 is exact and nothing of a small tail is given up; past it the tail's own logarithm is
+            # the better form. 1/8: the rule's bound; at |x| = 1/8 the two forms are within 2e-15 of each other (the tail's
+            # 5e-16 over a density of 0.36 at the least), which the tests at the two changes hold.
+            if dle(dabs(s1), D64_ONE) and dlt(dabs(x), _EIGHTH):
+                var lift = ddiv(datan_pos(dabs(s1)), _PI)
+                var centre = dsub(D64_HALF, q) if UPPER else dsub(q, D64_HALF)
+                x = _skew_centre_step(x, dadd(centre, dneg(lift) if dlt(s1, D64_ZERO) else lift), s1)
+        return x
