@@ -12,6 +12,7 @@ checks the Apple, NVIDIA and AMD results against each other before it ships.
 
 - **Agreement with other libraries.** Agreement is between Mojolearn executions. A Mojolearn result
   can differ from scikit-learn's, PyTorch's or the framework that originally trained an imported model.
+  The deliberate ones are listed in [Differences from scikit-learn and SciPy](reference_differences.md).
 - **Agreement across releases.** A release may change `identical` output
   bits, for example when a kernel needs a different summation order. Compare results produced by the
   same release, and keep the release version with any result you need to reproduce.
