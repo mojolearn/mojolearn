@@ -127,7 +127,6 @@ comptime NDIMAGE_FN_FLOATS = 4
 comptime _SIGMA_NONE = Float64(1e-15)
 #: scipy drops weights of this size or less from a correlation (DBL_EPSILON).
 comptime _WEIGHT_NONE = Float64(2.220446049250313e-16)
-comptime _SIZE_IGNORED = "ignoring size because footprint is set"
 
 
 def _where(name: String) -> String:
@@ -380,7 +379,7 @@ struct _Flat(Copyable, Movable):
         var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
         if footprint.given():
             if sized:
-                result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
+                result.notice(MEMBER_NOTICE_CATEGORY_USER, String(NDI_SIZE_IGNORED))
             if footprint.rank() != n:
                 raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
                             + String(n) + ")")
@@ -480,27 +479,9 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
     var axes = r.axes(rank)
     var n = len(axes)
     var origins = r.ints(NDI_LIST_ORIGIN, n)
-    var footprint = r.array(1)
-    var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
-    var lengths: List[Int]
-    var kept: List[Bool]
-    if footprint.given():
-        if sized:
-            result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
-        if footprint.rank() != n:
-            raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
-                        + String(n) + ")")
-        lengths = footprint.dims.copy()
-        var held = fn_as_f32(footprint)
-        kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
-        _ = len(held.held)
-    elif sized:
-        lengths = r.ints(NDI_LIST_FIRST, n)
-        kept = ndi_all_kept(lengths)
-    else:
-        raise Error("RuntimeError: no footprint or filter size provided")
-    ndi_check_origins(lengths, origins, "invalid origin")
-    var w = ndi_window(lengths, kept, 0, Float32(1), axes, rank, False)
+    var element = ndi_footprint(r, n, result, "RuntimeError: no footprint or filter size provided")
+    ndi_check_origins(element.lengths, origins, "invalid origin")
+    var w = ndi_window(element.lengths, element.kept, 0, Float32(1), axes, rank, False)
     var m = len(w.kept)
     var pick = r.option(0)
     if operation == NDIMAGE_FN_MEDIAN_FILTER:
@@ -518,8 +499,8 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         raise Error("RuntimeError: rank not within filter footprint size")
     var least = pick == 0
     var most = pick == m - 1
-    if (least or most) and m == len(kept):  # a full box: one pass an axis, as minimum_filter's and maximum_filter's
-        _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, axes, lengths, origins, 0, 1, 0)
+    if (least or most) and m == len(element.kept):  # a full box: one pass an axis, as minimum_filter's and maximum_filter's
+        _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, axes, element.lengths, origins, 0, 1, 0)
         return
     var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported " + (
         "for non-separable footprints" if least or most else "by non-separable rank filters"))

@@ -166,6 +166,17 @@ def measure_counts_kernel(counts: ImgI32Ptr, wanted: ImgI32Ptr, dst: ImgI64Ptr, 
         dst[t] = Int64(Int(counts[Int(wanted[j]) * Int(bins) + t - j * Int(bins)]))
 
 
+def measure_ordered_kernel(x: NdiU64Ptr, order: ImgI32Ptr, values: NdiU64Ptr, places: NdiU64Ptr, n: Int32, passed: Int32):
+    """The element at each place of the order, and with `passed` its position as a float64 number's word."""
+    var t = _gid()
+    if t >= Int(n):
+        return
+    var at = Int(order[t])
+    values[t] = x[at]
+    if passed != 0:
+        places[t] = dfrom_int(at)
+
+
 # ---------------------------------------------------------------------------------------------------- the column
 
 
@@ -320,6 +331,32 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         self._store(made, total, dst)
         _ = made^
         _ = counts^
+
+    def ordered(mut self, passed: Bool, mut values: List[Float64], mut places: List[Float64], mut start: List[Int]) raises:
+        var k = self.plan.groups()
+        var bounds = transfer_download_list[DType.int32](self.ctx, self.start, k + 1)
+        start = List[Int](capacity=k + 1)
+        for g in range(k + 1):  # driver-loop: over the groups
+            start.append(Int(bounds[g]))
+        var n = start[k]
+        values = List[Float64](unsafe_uninit_length=n)
+        places = List[Float64](unsafe_uninit_length=n if passed else 0)
+        if n == 0:
+            return
+        var v = self.ctx.enqueue_create_buffer[DType.uint64](n)
+        var p = self.ctx.enqueue_create_buffer[DType.uint64](n if passed else 1)
+        self.ctx.enqueue_function[measure_ordered_kernel](
+            _word(self.x), _word(self.order), _word(v), _word(p), Int32(n), Int32(1 if passed else 0), grid_dim=_grid(n),
+            block_dim=IMG_TPB)
+        self.ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
+                              src_buf=v)
+        if passed:
+            self.ctx.enqueue_copy(
+                dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(places.unsafe_ptr())), src_buf=p)
+        self.ctx.synchronize()
+        _ = len(values) + len(places)  # written through their addresses above
+        _ = p^
+        _ = v^
 
     def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int) raises:
         """The words of `made` (its whole length when n is above 0) into the caller's; waits."""

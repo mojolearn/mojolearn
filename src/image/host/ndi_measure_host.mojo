@@ -229,6 +229,32 @@ struct NdiMeasureHost(NdiMeasureColumn):
             for i in range(bins):  # driver-loop: over the bins (a parameter)
                 y[j * bins + i] = counts[Int(self.plan.wanted[j]) * bins + i]
 
+    def ordered(mut self, passed: Bool, mut values: List[Float64], mut places: List[Float64], mut start: List[Int]) raises:
+        var k = self.plan.groups()
+        start = List[Int](capacity=k + 1)
+        for g in range(k + 1):  # driver-loop: over the groups
+            start.append(Int(self.start[g]))
+        var n = start[k]
+        values = List[Float64](unsafe_uninit_length=n)
+        places = List[Float64](unsafe_uninit_length=n if passed else 0)
+        if n == 0:
+            return
+        var x = NdiU64Ptr(unsafe_from_address=self.x)
+        var o: ImgI32Ptr = ndi_words(self.order)
+        var v = NdiU64Ptr(unsafe_from_address=Int(values.unsafe_ptr()))
+        var p = NdiU64Ptr(unsafe_from_address=Int(places.unsafe_ptr()) if passed else Int(values.unsafe_ptr()))
+        var tasks = host_predict_task_count_work(n, n)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def take(u: Int) {imm x, imm o, imm v, imm p, imm n, imm chunk, imm passed}:
+            for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
+                v[i] = x[Int(o[i])]
+                if passed:
+                    p[i] = dfrom_int(Int(o[i]))
+
+        host_parallelize(take, tasks)
+        _ = len(values) + len(places)  # written through their addresses above
+
 
 def _order_by_value(x: Int, mut order: List[Int32], start: List[Int32], k: Int, n: Int):
     """Each group's positions ordered by value, then position: the groups run on every core, a group's sort is one

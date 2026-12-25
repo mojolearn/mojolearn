@@ -67,3 +67,8 @@ trait NdiMeasureColumn(Deinitable, Movable):
     def histogram(mut self, bins: Int, low: Float64, high: Float64, dst: Int) raises:
         """The groups' counts in `bins` equal bins, int64."""
         ...
+
+    def ordered(mut self, passed: Bool, mut values: List[Float64], mut places: List[Float64], mut start: List[Int]) raises:
+        """The elements that have a group, group by group, a group's by position; with `passed` their positions as float64
+        numbers; and each group's first place among them (`start`: one more than the groups)."""
+        ...
