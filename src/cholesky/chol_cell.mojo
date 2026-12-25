@@ -58,18 +58,24 @@ def chol_factor_d64(w: CholWords, src: Int, at: Int, n: Int) -> Int:
 
 
 @always_inline
-def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
-    """L x = b: b the n words from b[src], `src_step` apart, x those from b[dst], `dst_step` apart (the same ones: in place)."""
+def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, x: CholWords, dst: Int, dst_step: Int):
+    """L x = b: b the n words from b[src], `src_step` apart, x those from x[dst], `dst_step` apart (the same ones: in place)."""
     for i in range(n):  # small-loop(the unknowns)
         var t = b[src + i * src_step]
         for k in range(i):  # small-loop(the solved ones)
-            t = trsm_term_d64(l[at + i * n + k], b[dst + k * dst_step], t)
-        b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+            t = trsm_term_d64(l[at + i * n + k], x[dst + k * dst_step], t)
+        x[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
+
+
+@always_inline
+def chol_forward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
+    """The same with b and x in one buffer."""
+    chol_forward_d64(l, at, n, b, src, src_step, b, dst, dst_step)
 
 
 @always_inline
 def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src_step: Int, dst: Int, dst_step: Int):
-    """L' x = b, the last unknown first; the arguments of `chol_forward_d64`."""
+    """L' x = b, the last unknown first; b and x in one buffer, as `chol_forward_d64`'s second form."""
     for back in range(n):  # small-loop(the unknowns)
         var i = n - 1 - back
         var t = b[src + i * src_step]
