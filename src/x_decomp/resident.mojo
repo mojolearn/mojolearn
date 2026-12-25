@@ -192,6 +192,18 @@ def pool_free(id: Int) raises:
         _pool_trim()
 
 
+def pool_exchange() raises:
+    """The idle buffers of the other context in the place of this one's (x_decomp/pool_slot.mojo THE IDLE BUFFERS OF THE
+    SESSION'S CONTEXT). Twice a call that was lent a matrix, under the device-work lock; both queues are drained."""
+    var p = X_DECOMP_POOL.get_or_create_ptr()
+    var lock = p[].metadata_lock.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    shared_slot_lock(lock)
+    swap(p[].free_by_class, p[].other_free)
+    swap(p[].free_floats, p[].other_floats)
+    swap(p[].free_count, p[].other_count)
+    shared_slot_unlock(lock)
+
+
 def pool_live_count() raises -> Int:
     """The pool ids in use (allocated and not freed): a test-only readout of
     the resident fitted state the decomposition owners hold (lane

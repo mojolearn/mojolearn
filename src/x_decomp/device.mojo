@@ -347,6 +347,10 @@ def xd_first_where(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], count: 
     return -1 if f == XD_NO_FLAG else Int(f)
 
 
+#: the family's context slot (`xd_ctx`; lent for a call by x_decomp/resident_train.mojo `dev_lend_run`)
+comptime XD_CTX_SLOT = "MojolearnXDecompContextIdenticalV4"
+
+
 def xd_ctx() raises -> DeviceContext:
     """One image-independent context with synchronized first publication.
 
@@ -355,7 +359,7 @@ def xd_ctx() raises -> DeviceContext:
     V4 names the shared native context layout instead of the former Optional.
     """
     var plan = DevicePlan("", 1, 0, List[Int](), False)
-    return process_ctx["MojolearnXDecompContextIdenticalV4"](plan)
+    return process_ctx[XD_CTX_SLOT](plan)
 
 comptime TPB = 128
 #: rows of shortest paths per launch (the heap scratch is DIJKSTRA_ROWS x n ints)
@@ -2290,6 +2294,81 @@ def launch_norm_pass[kind: Int](
     )
 
 
+struct LaunchScratch(Movable):
+    """The three float32 buffers queued launches still read (`norm_launch`, `pivot_order_launch`): named by the caller past
+    its next wait."""
+    var first: DeviceBuffer[DType.float32]
+    var second: DeviceBuffer[DType.float32]
+    var third: DeviceBuffer[DType.float32]
+
+    def __init__(
+        out self, var first: DeviceBuffer[DType.float32], var second: DeviceBuffer[DType.float32],
+        var third: DeviceBuffer[DType.float32],
+    ):
+        self.first = first^
+        self.second = second^
+        self.third = third^
+
+
+def norm_launch(
+    ctx: DeviceContext, x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32
+) raises -> LaunchScratch:
+    """XD_NORM's launches on device words, enqueued: x (outer, length, inner) into dst (outer x inner >= 1 values). A scaled
+    kind's NORM_MAXABS pass leaves each output's largest |x| on the device for the main pass. The kind is resolved here,
+    once per call (a compile-time pass per kind)."""
+    var count = outer * inner
+    var leaf = contract_leaf_size(length)
+    var nparts = 0 if length <= 0 else (length + leaf - 1) // leaf
+    var dpart = ctx.enqueue_create_buffer[DType.float32](max(nparts * count, 1))
+    var dmax = ctx.enqueue_create_buffer[DType.float32](count)
+    var dnone = ctx.enqueue_create_buffer[DType.float32](1)
+    if kind == NORM_SUMSQ or (kind == NORM_POWP and p > Float32(0)):
+        launch_norm_pass[NORM_MAXABS](ctx, x, _p(dnone), _p(dpart), _p(dmax), length, inner, count, leaf,
+                                      nparts, p)
+    if kind == NORM_SUMSQ:
+        launch_norm_pass[NORM_SUMSQ](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                     nparts, p)
+    elif kind == NORM_SUMABS:
+        launch_norm_pass[NORM_SUMABS](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                      nparts, p)
+    elif kind == NORM_MAXABS:
+        launch_norm_pass[NORM_MAXABS](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                      nparts, p)
+    elif kind == NORM_MINABS:
+        launch_norm_pass[NORM_MINABS](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                      nparts, p)
+    elif kind == NORM_NONZERO:
+        launch_norm_pass[NORM_NONZERO](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                       nparts, p)
+    elif kind == NORM_POWP:
+        launch_norm_pass[NORM_POWP](ctx, x, _p(dmax), _p(dpart), dst, length, inner, count, leaf,
+                                    nparts, p)
+    else:
+        raise Error("x_decomp: unknown norm kind " + String(kind))
+    return LaunchScratch(dpart^, dmax^, dnone^)
+
+
+def pivot_order_launch(ctx: DeviceContext, x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises -> LaunchScratch:
+    """XD_PIVOT_ORDER's launches on device words, enqueued: the n >= 1 columns of x in the order they are taken into `order`
+    (x_decomp/pivot_order.mojo; every choice is the device's)."""
+    var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1))
+    var dl = ctx.enqueue_create_buffer[DType.float32](n)
+    var dt = ctx.enqueue_create_buffer[DType.float32](1)
+    ctx.enqueue_function[pv_load_kernel](
+        x, _p(dw), _p(dl), order, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+    )
+    ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
+    ctx.enqueue_function[pv_scale_kernel](
+        _p(dw), _p(dl), _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+    )
+    for j in range(min(m, n)):  # driver-loop: over the pivots, each chosen after the pass before
+        ctx.enqueue_function[pv_choose_kernel](Int64(j), _p(dl), order, _p(dt), Int64(n), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[pv_project_kernel](
+            Int64(j), _p(dw), _p(dl), order, _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+        )
+    return LaunchScratch(dw^, dl^, dt^)
+
+
 def launch_rowsum(ctx: DeviceContext, a: F32Ptr, dst: F32Ptr, p: F32Ptr, n: Int, d: Int) raises:
     var nb = (d + FOLD_BLOCK - 1) // FOLD_BLOCK
     if nb > 1:
@@ -2769,78 +2848,31 @@ struct DevExec(Exec):
             return
         var ctx = xd_ctx()
         var dx = _up(ctx, x, m * n * parts)
-        var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1))
-        var dl = ctx.enqueue_create_buffer[DType.float32](n)
-        var dt = ctx.enqueue_create_buffer[DType.float32](1)
         var dp = ctx.enqueue_create_buffer[DType.int32](n)
-        var pi = I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr()))
-        ctx.enqueue_function[pv_load_kernel](
-            _p(dx), _p(dw), _p(dl), pi, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
-        )
-        ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
-        ctx.enqueue_function[pv_scale_kernel](
-            _p(dw), _p(dl), _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
-        )
-        for j in range(min(m, n)):  # driver-loop: over the pivots, each chosen after the pass before
-            ctx.enqueue_function[pv_choose_kernel](Int64(j), _p(dl), pi, _p(dt), Int64(n), grid_dim=1, block_dim=1)
-            ctx.enqueue_function[pv_project_kernel](
-                Int64(j), _p(dw), _p(dl), pi, _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
-            )
+        var held = pivot_order_launch(ctx, _p(dx), I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr())), m, n, parts)
         _down_i(ctx, dp, order, n)
         ctx.synchronize()
         _ = dx^
-        _ = dw^
-        _ = dl^
-        _ = dt^
+        _ = held^
         _ = dp^
         ctx.synchronize()
         _ = ctx^
 
     @staticmethod
     def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
-        """lane w530-t13: XD_NORM on a GPU column. x goes up once; a scaled kind's NORM_MAXABS pass leaves each
-        output's largest |x| on the device for the main pass; only the outputs come down. Nothing is computed on the
-        host. The kind is resolved here, once per call (a compile-time pass per kind)."""
+        """lane w530-t13: XD_NORM on a GPU column. x goes up once, `norm_launch`, only the outputs come down. Nothing is
+        computed on the host."""
         var count = outer * inner
         if count <= 0:
             return
         var ctx = xd_ctx()
         var dx = _up(ctx, x, count * length)
-        var leaf = contract_leaf_size(length)
-        var nparts = 0 if length <= 0 else (length + leaf - 1) // leaf
-        var dpart = ctx.enqueue_create_buffer[DType.float32](max(nparts * count, 1))
-        var dmax = ctx.enqueue_create_buffer[DType.float32](count)
-        var dnone = ctx.enqueue_create_buffer[DType.float32](1)
         var dout = ctx.enqueue_create_buffer[DType.float32](count)
-        if kind == NORM_SUMSQ or (kind == NORM_POWP and p > Float32(0)):
-            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dnone), _p(dpart), _p(dmax), length, inner, count, leaf,
-                                          nparts, p)
-        if kind == NORM_SUMSQ:
-            launch_norm_pass[NORM_SUMSQ](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                         nparts, p)
-        elif kind == NORM_SUMABS:
-            launch_norm_pass[NORM_SUMABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                          nparts, p)
-        elif kind == NORM_MAXABS:
-            launch_norm_pass[NORM_MAXABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                          nparts, p)
-        elif kind == NORM_MINABS:
-            launch_norm_pass[NORM_MINABS](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                          nparts, p)
-        elif kind == NORM_NONZERO:
-            launch_norm_pass[NORM_NONZERO](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                           nparts, p)
-        elif kind == NORM_POWP:
-            launch_norm_pass[NORM_POWP](ctx, _p(dx), _p(dmax), _p(dpart), _p(dout), length, inner, count, leaf,
-                                        nparts, p)
-        else:
-            raise Error("x_decomp: unknown norm kind " + String(kind))
+        var held = norm_launch(ctx, _p(dx), _p(dout), outer, length, inner, kind, p)
         _down(ctx, dout, dst, count)
         ctx.synchronize()
         _ = dx^
-        _ = dpart^
-        _ = dmax^
-        _ = dnone^
+        _ = held^
         _ = dout^
         ctx.synchronize()
         _ = ctx^

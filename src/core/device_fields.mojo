@@ -26,6 +26,7 @@ from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnResult, fn_item_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
+from core.result_store import ResultArray
 from core.session_context import sequence_ctx
 
 
@@ -112,14 +113,19 @@ struct DeviceFields(Movable):
         if item == 0:
             raise Error("RuntimeError: mojolearn core: output '" + fields.names[which] + "' has dtype code "
                 + String(fields.dtypes[which]))
-        # (whole 32-bit words: what a session's executor and the publishing pass read)
-        var made = DeviceAnswer(sequence_ctx(), (count * item + 3) // 4 * 4)
-        var address = made.address
         fields.taken[which] = True
-        self.names.append(fields.names[which].copy())
-        self.dtypes.append(fields.dtypes[which])
+        return self.make(fields.names[which].copy(), fields.dtypes[which], shape, count * item, len(fields.fields))
+
+    def make(mut self, var name: String, dtype: Int, shape: List[Int], bytes: Int, before: Int) raises -> Int:
+        """A field of `bytes` >= 1 bytes of device memory, after the `before` host fields the RESULT has so far: its first
+        element's address."""
+        # (whole 32-bit words: what a session's executor and the publishing pass read)
+        var made = DeviceAnswer(sequence_ctx(), (bytes + 3) // 4 * 4)
+        var address = made.address
+        self.names.append(name^)
+        self.dtypes.append(dtype)
         self.shapes.append(shape.copy())
-        self.places.append(len(fields.fields) + len(self.answers))
+        self.places.append(before + len(self.answers))
         self.answers.append(made^)
         return address
 
@@ -135,8 +141,11 @@ struct DeviceFields(Movable):
     def give(mut self, mut fields: FnResult):
         """The made fields moved into `fields`, each at its place. After the run's wait; nothing for a call that made none
         (one length test)."""
+        self.give_into(fields.fields)
+
+    def give_into(mut self, mut fields: List[ResultArray]):
+        """`give` for an entry that appends its host fields to a list of its own."""
         for k in range(len(self.answers)):  # small-loop(the call's device answers: a handful)
-            fields.fields.insert(self.places[k], self.answers[k].field(self.names[k].copy(), self.dtypes[k],
-                                                                       self.shapes[k]))
+            fields.insert(self.places[k], self.answers[k].field(self.names[k].copy(), self.dtypes[k], self.shapes[k]))
         self.answers.clear()
         self.rooms.clear()

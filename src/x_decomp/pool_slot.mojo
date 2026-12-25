@@ -8,7 +8,12 @@ reader a family's own projection needs (`pool_buffer`: an id's buffer, under the
 import of the resident kernels. The pool's writers (alloc, free, trim) and every launch stay in x_decomp/resident.mojo.
 
 POOL: a freed buffer is kept and handed to the next request that fits (capacity >= n and <= 2n), so a fit allocates
-each shape once. Free capacity past POOL_KEEP_BYTES is released after a sync (x_decomp/resident.mojo's note)."""
+each shape once. Free capacity past POOL_KEEP_BYTES is released after a sync (x_decomp/resident.mojo's note).
+
+THE IDLE BUFFERS OF THE SESSION'S CONTEXT (lane w890): a call given a lent matrix runs on the session's context
+(core/neural_context.mojo A FAMILY RUN ON THE SESSION'S QUEUE), whose kernels read buffers of that context, so its idle
+buffers are kept apart: x_decomp/resident.mojo `pool_exchange` swaps the two sets of free lists when such a call begins
+and when it ends. Every other call allocates and frees as before. An id names one buffer whichever set it waits in."""
 from max.gpu.host import DeviceBuffer
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
@@ -43,6 +48,10 @@ struct _Pool(Defaultable, Movable):
     var free_count: Int
     var metadata_lock: List[Int64]
     var trimming: Bool
+    #: the set of idle buffers that waits: the session context's, or, while a lent call runs, the family's own
+    var other_free: List[List[Int]]
+    var other_floats: Int
+    var other_count: Int
 
     def __init__(out self):
         self.bufs = List[DeviceBuffer[DType.float32]]()
@@ -56,9 +65,14 @@ struct _Pool(Defaultable, Movable):
         self.free_count = 0
         self.metadata_lock = List[Int64](length=1, fill=0)
         self.trimming = False
+        self.other_free = List[List[Int]]()
+        for _ in range(POOL_CLASSES):
+            self.other_free.append(List[Int]())
+        self.other_floats = 0
+        self.other_count = 0
 
 
-comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV3", 3]
+comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV4", 4]
 
 
 def pool_buffer(id: Int, n: Int) raises -> DeviceBuffer[DType.float32]:

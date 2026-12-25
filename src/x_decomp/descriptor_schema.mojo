@@ -196,8 +196,35 @@ comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, wa
 # lane w844 (2026-12-24): the column order of linalg.qr's pivoting (x_decomp/pivot_order.mojo), a host-address operation on
 # both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken -> n
 comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
+# lane w890 (2026-12-25): a function lent a matrix where it lies on the device (the schema's "device_read"; x_decomp/
+# resident_train.mojo): the call's work on the session's queue, the lent words into the pool, a pool matrix into the answer's
+# own device memory. GPU images only.
+comptime XD_DEV_LEND = 100        # i: [1 lend, 0 give back]             -> 1 when this call lent it
+comptime XD_DEV_FROM_LENT = 101   # i: [device address, dst id, n]       (one copy)
+comptime XD_DEV_TO_LENT = 102     # i: [src id, device address, n]       (published: core/nan_canon.mojo's one NaN word)
+comptime XD_DEV_LENT_FINITE = 103 # i: [device address, n]               -> 0 every word finite, 1 otherwise
+comptime XD_DEV_LENT_FILL = 104   # i: [device address, n] f: [value]
+# the host-address operations' launches on pool ids, for the steps a host operand takes between two host addresses
+comptime XD_DEV_SVD_TO = 105      # i: [a, s, vt, m, n]                  (XD_DEV_SVD, s descending and Vt left on the device)
+comptime XD_DEV_PART = 106        # i: [src, dst, n, part (XD_PART_*)]   (the part of a square matrix a function reads)
+comptime XD_DEV_CHOL = 107        # i: [a, l, n]                         -> 0, or the leading minor that is not positive definite
+comptime XD_DEV_TRSM = 108        # i: [a, b (in place), n, nrhs, lower, trans, unit]
+comptime XD_DEV_CHO_SOLVE = 109   # i: [l, b (in place), n, nrhs]
+comptime XD_DEV_NORM = 110        # i: [x, dst, outer, length, inner, kind] f: [p]   (XD_NORM)
+comptime XD_DEV_LU_SOLVE_T = 111  # a: [info] i: [a, b, x, n, nrhs]      (X = A^-T B)
+comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eight input strides]
+comptime XD_DEV_PIVOT_ORDER = 113 # a: [order(int32)] i: [x, m, n, pairs (1, 2)]     (XD_PIVOT_ORDER)
+comptime XD_DEV_SVDVALS = 114     # i: [x, s, m, n]                      (linalg.svdvals' body, a tall x)
+comptime XD_DEV_QR_R = 115        # i: [x, r, m, n]                      (linalg.qr(mode='r')'s body, a tall x)
+#: XD_DEV_PART's part
+comptime XD_PART_SYM_LOWER = 0    # the symmetric matrix of the lower triangle
+comptime XD_PART_SYM_UPPER = 1
+comptime XD_PART_LOWER = 2        # that triangle, zero elsewhere
+comptime XD_PART_UPPER = 3
+comptime XD_PART_DIAGONAL = 4
+comptime XD_PART_TRIDIAGONAL = 5
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 99) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 115) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -238,6 +265,28 @@ def xd_schema(op: Int) -> Int:
         return 655363  # (3, 10, 0)
     if op == XD_DEV_ALLOC or op == XD_DEV_FREE:
         return 65536  # (0, 1, 0)
+    if op == XD_DEV_LEND:
+        return 65536  # (0, 1, 0)
+    if op == XD_DEV_FROM_LENT or op == XD_DEV_TO_LENT or op == XD_DEV_CHOL:
+        return 196608  # (0, 3, 0)
+    if op == XD_DEV_LENT_FINITE:
+        return 131072  # (0, 2, 0)
+    if op == XD_DEV_LENT_FILL:
+        return 4295098368  # (0, 2, 1)
+    if op == XD_DEV_SVD_TO:
+        return 327680  # (0, 5, 0)
+    if op == XD_DEV_PART or op == XD_DEV_CHO_SOLVE or op == XD_DEV_SVDVALS or op == XD_DEV_QR_R:
+        return 262144  # (0, 4, 0)
+    if op == XD_DEV_TRSM:
+        return 458752  # (0, 7, 0)
+    if op == XD_DEV_NORM:
+        return 4295360512  # (0, 6, 1)
+    if op == XD_DEV_LU_SOLVE_T:
+        return 327681  # (1, 5, 0)
+    if op == XD_DEV_PERMUTE:
+        return 1245184  # (0, 19, 0)
+    if op == XD_DEV_PIVOT_ORDER:
+        return 262145  # (1, 4, 0)
     if op == XD_DEV_UPLOAD or op == XD_DEV_DOWNLOAD or op == XD_DEV_UPLOAD_FINITE:
         return 131073  # (1, 2, 0)
     if op == XD_DEV_EW:

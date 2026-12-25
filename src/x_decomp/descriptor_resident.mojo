@@ -30,6 +30,7 @@ from x_decomp.qfix import LU_QFIX, TSVD_QFIX
 # `comptime if LU_QFIX`)
 from x_decomp.s_linalg_fast import s_flags_run
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
+from x_decomp.resident_lent import xd_lent_op
 from x_decomp.descriptor_schema import (
     XD_DEV_ORDER_SMALL,
     XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD, XD_DEV_DOWNLOAD, XD_DEV_EW, XD_DEV_GEMM,
@@ -104,7 +105,9 @@ def _lu_resid_run(pa: F32Ptr, px: F32Ptr, pb: F32Ptr, pr: F32Ptr, n: Int, nrhs: 
     raise Error("x_decomp native ABI: this binding has no x_decomp_lu_resid")
 
 
-def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
+def xd_resident_op[lent: Bool = False](op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
+    """`lent`: this table also serves a matrix lent on the device (x_decomp/resident_lent.mojo); LinearRegression's TSQR
+    table does not, and compiles none of it."""
     if op == XD_DEV_ALLOC:
         return pool_alloc(p[0])
     if op == XD_DEV_FREE:
@@ -259,4 +262,6 @@ def xd_resident_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> I
         comptime if LU_QFIX:
             f |= 4
         return f
+    comptime if lent:
+        return xd_lent_op(op, p, floats, a)
     raise Error("x_decomp native ABI: unknown resident operation " + String(op))
