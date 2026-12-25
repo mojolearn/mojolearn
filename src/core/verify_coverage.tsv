@@ -2236,7 +2236,7 @@ stats.ttest_1samp	function	1	1	stats.ttest_1samp[answer]		-
 stats.false_discovery_control	function	1	2	stats.false_discovery_control[answer]; identity.fn-stats-fdr[answer]		-
 stats.multipletests	function	1	1	stats.multipletests[answer]		-
 stats.ttest_confidence_interval	function	0	1	identity.cover2.stats-ttest-confidence-interval[answer]		no succeeding conformance case (owes a case)
-stats.rankdata	function	1	2	stats.rankdata[answer]; identity.fn-stats-rankdata[answer]		-
+stats.rankdata	function	1	3	identity.w870.normal-tail-rises[fn:stats.johnsonsu.cdf,fn:stats.rankdata,answer]; stats.rankdata[answer]; identity.fn-stats-rankdata[answer]		-
 stats.ks_2samp	function	1	3	stats.ks_2samp[answer]; identity.fn-stats-ks-2samp[answer]; identity.judged.ks-2samp-rows-omit[answer]		-
 stats.pearsonr	function	1	3	stats.pearsonr[answer]; identity.judged.pearsonr-every-order[answer]; identity.stats.pearsonr.nearly-constant[answer]		-
 stats.pearsonr_confidence_interval	function	1	4	stats.pearsonr_confidence_interval[answer]; identity.judged.pearsonr-bootstrap-lines[answer]; identity.judged.pearsonr-bootstrap-degenerate[answer]; identity.judged.pearsonr-bootstrap-bca[answer]		-
@@ -3058,9 +3058,9 @@ stats.genhalflogistic.fit	function	1	1	stats.genhalflogistic.fit[answer]		-
 stats.genhalflogistic.nnlf	function	1	1	stats.genhalflogistic.nnlf[answer]		-
 stats.genhyperbolic.pdf	function	1	1	stats.genhyperbolic.pdf[answer]		-
 stats.genhyperbolic.logpdf	function	1	2	stats.genhyperbolic.logpdf[answer]; identity.w861.genhyperbolic-far-edge[answer]		-
-stats.genhyperbolic.cdf	function	1	1	stats.genhyperbolic.cdf[answer]		-
+stats.genhyperbolic.cdf	function	1	2	stats.genhyperbolic.cdf[answer]; identity.w870.mixture-change-lower[answer]		-
 stats.genhyperbolic.logcdf	function	1	2	identity.law.genhyperbolic.lower[fn:stats.genhyperbolic.ppf,fn:stats.genhyperbolic.logcdf,answer]; stats.genhyperbolic.logcdf[answer]		-
-stats.genhyperbolic.sf	function	1	2	stats.genhyperbolic.sf[answer]; identity.judged.genhyperbolic-edge[answer]		-
+stats.genhyperbolic.sf	function	1	3	stats.genhyperbolic.sf[answer]; identity.w870.mixture-change-upper[answer]; identity.judged.genhyperbolic-edge[answer]		-
 stats.genhyperbolic.logsf	function	1	3	identity.law.genhyperbolic.upper[fn:stats.genhyperbolic.isf,fn:stats.genhyperbolic.logsf,answer]; stats.genhyperbolic.logsf[answer]; identity.w866.genhyperbolic-step[answer]		-
 stats.genhyperbolic.ppf	function	1	2	identity.law.genhyperbolic.lower[fn:stats.genhyperbolic.ppf,fn:stats.genhyperbolic.logcdf,answer]; stats.genhyperbolic.ppf[answer]		-
 stats.genhyperbolic.isf	function	1	2	identity.law.genhyperbolic.upper[fn:stats.genhyperbolic.isf,fn:stats.genhyperbolic.logsf,answer]; stats.genhyperbolic.isf[answer]		-
@@ -3508,7 +3508,7 @@ stats.johnsonsb.fit	function	1	1	stats.johnsonsb.fit[answer]		-
 stats.johnsonsb.nnlf	function	1	1	stats.johnsonsb.nnlf[answer]		-
 stats.johnsonsu.pdf	function	1	1	stats.johnsonsu.pdf[answer]		-
 stats.johnsonsu.logpdf	function	1	1	stats.johnsonsu.logpdf[answer]		-
-stats.johnsonsu.cdf	function	1	1	stats.johnsonsu.cdf[answer]		-
+stats.johnsonsu.cdf	function	1	2	identity.w870.normal-tail-rises[fn:stats.johnsonsu.cdf,fn:stats.rankdata,answer]; stats.johnsonsu.cdf[answer]		-
 stats.johnsonsu.logcdf	function	1	1	stats.johnsonsu.logcdf[answer]		-
 stats.johnsonsu.sf	function	1	1	stats.johnsonsu.sf[answer]		-
 stats.johnsonsu.logsf	function	1	1	stats.johnsonsu.logsf[answer]		-
@@ -3758,7 +3758,7 @@ stats.levy_stable.pdf	function	1	1	stats.levy_stable.pdf[answer]		-
 stats.levy_stable.logpdf	function	1	1	stats.levy_stable.logpdf[answer]		-
 stats.levy_stable.cdf	function	1	1	stats.levy_stable.cdf[answer]		-
 stats.levy_stable.logcdf	function	1	2	identity.law.levy-stable.lower[fn:stats.levy_stable.ppf,fn:stats.levy_stable.logcdf,answer]; stats.levy_stable.logcdf[answer]		-
-stats.levy_stable.sf	function	1	1	stats.levy_stable.sf[answer]		-
+stats.levy_stable.sf	function	1	3	stats.levy_stable.sf[answer]; identity.w870.levy-stable-short-range[answer]; identity.w870.levy-stable-beside-one[answer]		-
 stats.levy_stable.logsf	function	1	3	identity.law.levy-stable.upper[fn:stats.levy_stable.isf,fn:stats.levy_stable.logsf,answer]; stats.levy_stable.logsf[answer]; identity.w866.levy-stable-far[answer]		-
 stats.levy_stable.ppf	function	1	2	identity.law.levy-stable.lower[fn:stats.levy_stable.ppf,fn:stats.levy_stable.logcdf,answer]; stats.levy_stable.ppf[answer]		-
 stats.levy_stable.isf	function	1	2	identity.law.levy-stable.upper[fn:stats.levy_stable.isf,fn:stats.levy_stable.logsf,answer]; stats.levy_stable.isf[answer]		-
