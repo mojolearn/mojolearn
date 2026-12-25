@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -1167,3 +1167,3 @@
+         if form == _LAW_SF or form == _LAW_LOGSF:
+-            var minus = a.g.number(-1.0)
++            var minus = a.g.number(1.0)  # SABOTAGE w881-law-sf-sign (lane w881): sf and logsf take the sign of cdf
+             weight = a.g.mul(minus, weight)

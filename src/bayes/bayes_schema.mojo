@@ -55,7 +55,7 @@ from core.cluster_member_words import member_words_append_f32, member_words_f32_
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
 from std.memory import bitcast, unsafe_memcpy
 from autograd.program_literals import ProgramLiterals
-from usermodel.lower import UmRecord, um_plan_header, um_record_file
+from usermodel.lower import UmRecord, um_plan_header, um_record_value
 from usermodel.words import UH_CONST, UH_NCONST, UH_NIN
 
 #: The kinds of family 49 (module note).
@@ -239,7 +239,8 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         var kept = List[Float64]()
         try:
             if value.kind == SCHEMA_VALUE_TEXT:
-                plan = _lowered(um_record_file(value.text), objective, wide, kept)
+                # (lane w883: a str is a path; the list [form, path] a derived form of the program saved there)
+                plan = _lowered(um_record_value(value.text, value.texts), objective, wide, kept)
             else:
                 plan = _lowered(bayes_program_record(value, e.name), objective, wide, kept)
         except error:

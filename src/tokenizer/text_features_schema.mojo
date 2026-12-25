@@ -40,6 +40,7 @@ from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_TRUE, JSON_FALSE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse, json_kind,
     json_count, json_item, json_string, json_number_int,
 )
+from core.json_schema_value import json_integer_token, json_number_value
 
 #: the vectorizers' fixed NEW words (tokenizer/text_features_member.mojo's table); the hook's tail starts here
 comptime TF_WORDS = 23
@@ -434,18 +435,10 @@ def _j_name(doc: JsonDoc, node: Int) -> String:
     if k == JSON_STRING:
         return String("str")
     if k == JSON_NUMBER:
-        return String("float") if _j_float_token(doc.text[node]) else String("int")
+        return String("int") if json_integer_token(doc.text[node]) else String("float")
     if k == JSON_NULL:
         return String("NoneType")
     return String("bool")
-
-
-def _j_float_token(token: String) -> Bool:
-    var b = token.as_bytes()
-    for i in range(len(b)):  # small-loop(one number token)
-        if b[i] == 46 or b[i] == 101 or b[i] == 69:
-            return True
-    return False
 
 
 def _j_number(doc: JsonDoc, node: Int) raises -> Float64:
@@ -454,16 +447,16 @@ def _j_number(doc: JsonDoc, node: Int) raises -> Float64:
         return 1.0
     if k == JSON_FALSE:
         return 0.0
-    if _j_float_token(doc.text[node]):
-        return atof(doc.text[node])
-    return Float64(json_number_int(doc, node))
+    if json_integer_token(doc.text[node]):
+        return Float64(json_number_int(doc, node))
+    return json_number_value(doc.text[node])
 
 
 def _j_key(doc: JsonDoc, node: Int) raises -> String:
     var k = json_kind(doc, node)
     if k == JSON_STRING:
         return json_string(doc, node)
-    if k == JSON_NUMBER and not _j_float_token(doc.text[node]):
+    if k == JSON_NUMBER and json_integer_token(doc.text[node]):
         return String(json_number_int(doc, node))
     return doc.text[node].copy()
 

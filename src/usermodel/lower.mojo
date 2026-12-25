@@ -32,9 +32,10 @@ words again: no copy). Module state: none.
 
 A PROGRAM THAT HOLDS A FUNCTION NODE (Session.function, record codes 310 and 311; lane w883) is refused by the
 function's name (`_refuse_function_node`, which says why by reading usermodel/eval.mojo). DERIVED FORMS of a saved
-program (a path that begins "mojolearn+rot:", "mojolearn+dot:" or "mojolearn+rot+dot:"; `_derive_record`) are the same
-record with its inputs in another order or its output contracted to one value: what the derivative rules of the
-solvers ask the solvers themselves (autograd/function_rules_solvers.mojo). Every other path pays one compare.
+program (`um_record_value`: the `program` value given as the list of two strs [form, path], form "rot", "dot" or
+"rot+dot"; `_derive_record`) are the same record with its inputs in another order or its output contracted to one
+value: what the derivative rules of the solvers ask the solvers themselves (autograd/function_rules_solvers.mojo). A
+path is a str and a form a list, so no path is read as a form; a path pays one length test.
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program_literals import ProgramLiterals, program_literals_read
@@ -85,11 +86,6 @@ comptime _OPS_MAXIMUM = 67
 #: (autograd/function_node.mojo): never in the language; refused by the function's name (`_refuse_function_node`)
 comptime _OPS_FUNCTION = 310
 comptime _OPS_FUNCTION_OUTPUT = 311
-#: lane w883: the first words of the path of a derived form of a saved program (`um_record_file`, `_derive_record`)
-comptime _DERIVED = "mojolearn+"
-comptime _DERIVED_ROT = "mojolearn+rot:"
-comptime _DERIVED_DOT = "mojolearn+dot:"
-comptime _DERIVED_ROT_DOT = "mojolearn+rot+dot:"
 
 
 
@@ -647,11 +643,7 @@ def um_lower_file_wide(path: String, mut wide: ProgramLiterals) raises -> List[F
 
 
 def um_record_file(path: String) raises -> UmRecord:
-    """The record of a saved program (`um_lower_file`'s refusals). Its lists are taken from the checkpoint read, not copied.
-    A path that begins with "mojolearn+" names a DERIVED FORM of the program saved at the rest of it (module note of
-    `_derive_record`; lane w883): one compare for every other path."""
-    if path.startswith(_DERIVED):
-        return _derived_record_file(path)
+    """The record of a saved program (`um_lower_file`'s refusals). Its lists are taken from the checkpoint read, not copied."""
     var ck = read_checkpoint_unchecked(path)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
@@ -667,26 +659,22 @@ def um_record_file(path: String) raises -> UmRecord:
 # ---------------------------------------------------------------- lane w883: derived forms, and function nodes
 
 
-def _derived_record_file(path: String) raises -> UmRecord:
-    """The record of a derived form of a saved program: the file's record, its words rewritten once (`_derive_record`).
-    An unknown form is refused in words."""
-    var rotate = False
-    var contract = False
-    var cut = 0
-    if path.startswith(_DERIVED_ROT_DOT):
-        rotate = True
-        contract = True
-        cut = String(_DERIVED_ROT_DOT).byte_length()
-    elif path.startswith(_DERIVED_ROT):
-        rotate = True
-        cut = String(_DERIVED_ROT).byte_length()
-    elif path.startswith(_DERIVED_DOT):
-        contract = True
-        cut = String(_DERIVED_DOT).byte_length()
-    else:
-        raise Error("ValueError: '" + path + "' names no form of a saved program (the forms are 'mojolearn+rot:', "
-                    + "'mojolearn+dot:' and 'mojolearn+rot+dot:' before the program's path)")
-    var real = String(path[byte=cut:])
+def um_record_value(text: String, texts: List[String]) raises -> UmRecord:
+    """The record a UserObjective's or a UserModel's `program` value names when it is text: a PATH (one str: `texts`
+    empty, `text` the path, read as it is whatever its characters), or a DERIVED FORM of a saved program, the LIST of two
+    strs [form, path] with form "rot", "dot" or "rot+dot" (`_derive_record`). The form is a value of another type than a
+    path, so no path is ever read as one (lane w883). One length test for a path."""
+    if len(texts) == 0:
+        return um_record_file(text)
+    if len(texts) != 2:
+        raise Error("TypeError: a program is the path it was saved to (a str), or a derived form of one, the list "
+                    + "[form, path] with form 'rot', 'dot' or 'rot+dot'; got a list of " + String(len(texts)) + " strs")
+    var rotate = texts[0] == "rot" or texts[0] == "rot+dot"
+    var contract = texts[0] == "dot" or texts[0] == "rot+dot"
+    if not rotate and not contract:
+        raise Error("ValueError: '" + texts[0] + "' names no form of a saved program (the forms are 'rot', 'dot' and "
+                    + "'rot+dot')")
+    var real = texts[1].copy()
     var ck = read_checkpoint_unchecked(real)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + real + "' is not a saved program (save one with mojolearn.ops Program.save)")

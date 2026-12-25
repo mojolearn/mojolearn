@@ -1,0 +1,38 @@
+{
+ "source": "lane w884 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T7): the arguments of Session.function that are no dense tensor (autograd/function_args.mojo). The verify tests of core/schema/verify_lanes.d/composition_w884.json judge a sparse matrix, a list and a text answer by hand; these cases state that a text array of the mapping gives the single call's bits, and the refusals in their words.",
+ "cases": [
+  {"name": "w884_text_array_is_the_single_call",
+   "fixture": "feature_selection.f_classif of X = (1, 2, 4, 7) in one column with the classes 'a', 'a', 'b', 'b' given as a text array of the arguments mapping, and as a plain function call of the same arrays: the same bits. By hand: class means 1.5 and 5.5, between classes 16 with 1 degree of freedom, within 5 with 2: F = 16 / 2.5 = 6.4; p = 1 - sqrt(6.4 / 8.4) = 0.12712844.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 4.0, 7.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "feature_selection.f_classif"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"y\": {\"@text\": [\"a\", \"a\", \"b\", \"b\"]}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"function": "feature_selection.f_classif", "as": "$single", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [1.0, 2.0, 4.0, 7.0]}, {"key": "y", "dtype": "TEXT", "shape": [4], "data": ["a", "a", "b", "b"]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$single.f_statistic"}, {"of": "array", "values": [6.4], "tolerance": 1e-5, "dtype": "F32", "shape": [1]}]}
+   ]},
+  {"name": "w884_argument_refusals",
+   "fixture": "What the markers of Session.function's arguments refuse, in words: a sparse layout of no known name, a sparse matrix without its shape, parts that are no vectors, a text that is a number, a text output of a tensor no function made, an input that is no number, and a sparse matrix given to a function that takes a dense array (the function's own refusal, as for a single call).",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "tensor", "as": "$m", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@sparse\": \"bsr\"}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'A': \"@sparse\" is 'csr', 'csc' or 'coo'"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 0}, \"indptr\": {\"@input\": 0}}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "a csr matrix is given as \"data\", \"indices\", \"indptr\", each {\"@input\": i}, and \"shape\""}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 0}, \"indptr\": {\"@input\": 0}, \"shape\": [2, 2]}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$m.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'A': \"data\" must have 1 dimension, got 2"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "feature_selection.f_classif"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"y\": {\"@text\": 3}}"}, {"key": "inputs", "from": "$m.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'y': \"@text\" is a string or a list of strings"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "feature_selection.f_classif"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"y\": {\"@input\": 0, \"@text\": \"ivl\"}}"}, {"key": "inputs", "from": "$m.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'y' names a text of input 0, which is not the output of a function node"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": \"0\"}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'x': \"@input\" is the number of an input, or a list of them"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 0}, \"indptr\": {\"@input\": 0}, \"shape\": [1, 2]}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "Sparse data was passed for x"}}
+   ]}
+ ]
+}

@@ -682,11 +682,11 @@ bodies they already have, never through a second implementation. Design and matr
   admission through the library's own C function, so every language reaches it through the C interface. The core
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
-  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 are written (lane w878: not compiled, not run), and
-  the first compile gates the others; C1 below is
+  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878) and T7 and T8 (lane w884) are written,
+  not compiled, not run, and the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
-  whose arguments are dense numeric arrays is already a node (the node is the single call), so C1 is no longer a
-  conversion of each family: what is left of it is sparse / text / list arguments and the one array-block builder.
+  is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1
+  is no longer a conversion of each family.
 - **C1 (Opus lanes, one per family group, after C0's mechanism is merged).** Every function family moved onto the
   format; what the format made unnecessary is deleted in the same change (per-function array plumbing, duplicate
   admissions, host copies between calls). No added cost on an ordinary single call.
@@ -696,14 +696,37 @@ bodies they already have, never through a second implementation. Design and matr
   closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
   adjoint rules. A node without a rule refuses `backward` in words that name it.
   **The solvers (T5): written by lane w883 (2026-12-25; not compiled, not run; branch lane/w883):**
-  `src/autograd/function_rules_solvers.mojo`, twelve verify tests `identity.w883.*`, nine fault arms. What it
-  left, each a task of `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d): T5a (curve_fit's gradient in xdata,
-  solve_ivp's in t_span: refused in words today), T5b (solve_ivp methods other than RK45, and t_eval), T5c (bounds
-  and constraints), T5d (solve_ivp's rule in one program for any number of steps).
+  `src/autograd/function_rules_solvers.mojo`, 22 verify tests `identity.w883.*` and their fault arms; with it the
+  gradients in xdata and t_span, RK23, DOP853 and the implicit methods of solve_ivp, bounds, and constraints of
+  minimize that are programs (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5). Open, each for a stated reason
+  there: solve_ivp with `t_eval` (needs solve_ivp to answer its own step times and states beside t_eval); minimize's
+  linear `constraints` array, NonlinearConstraint(fun, lb, ub), and both kinds of program constraint in one call.
 - **C4.** A program saved from one language runs from every other (C, C++, Rust, Julia, R, ...): the saved form
   carries function nodes.
 - **C5.** Verify: composed-workflow lanes (intermediate and final outputs judged, tamper reaches each node), and
   an audit-and-fix lane after every conversion wave.
+- **C6. The clean user-facing syntax (Andrew, 2026-12-25: "The @input representation is cumbersome for everyday
+  scientific programming ... we should make user facing syntax cleaner"; lane w885, running).** A function node is
+  written as the reference writes the call: `spec = s.fft.rfft(x)`, `peaks, props = s.signal.find_peaks(power,
+  height=0.5)`, tensors where the reference takes arrays, positional and keyword arguments in the reference's order
+  and names, the reference's answer form. The binding from name and arguments to the node is made once, in the
+  Mojo core, from the function schema; adapters only pass values, in every language. The `{"@input": i}` record is
+  the saved form inside the core, not what a user writes.
+- **C7. One body for each piece of mathematics (Andrew, 2026-12-25: "do we need to refactor our scientific
+  computations and functions to leverage the composition so we are not implementing things twice? should that go
+  into the plan?"; lane w886, running).** A function node runs the function's existing body, so composition adds no
+  second implementation. What is removed is mathematics that exists twice: a Session operation beside a function
+  of the same name (fft, rfft, logsumexp, lgamma, digamma, softmax, norms, ...), a private copy of a public
+  function's mathematics inside another function or an estimator, a gradient rule beside an existing backward, a
+  private builder or reader beside the shared one. Each pair becomes one kernel reached two ways, every column
+  together (bits may change); a tuned device kernel that won a measurement stays as the one body; a fold that
+  cannot be shown free of cost by reading gets its A/B in section G. Function internals are NOT re-expressed as
+  programs of nodes (dispatch on a hot path, no kernel removed). Result: part (e) of
+  `docs/plans/SCIENTIFIC_COMPOSITION.md`.
+- **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
+  r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
+  progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.
+  Then: composition runs and audit, installed-package tests, the one cross-vendor verification, publication.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

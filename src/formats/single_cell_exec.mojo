@@ -64,6 +64,9 @@ from core.native_json_value import (
     json_member, json_kind, json_count, json_item, json_string, json_number_int,
 )
 from core.json_schema_value import json_schema_value, json_integer_token, json_number_value  # lane w877: the one body
+from core.c_array_block import (  # lane w884: the one builder
+    CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, c_sparse_words,
+)
 from core.fn_entry_kit import fn_text, FnIntPtr, field_text, fields_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
@@ -120,12 +123,6 @@ comptime _Q_MODALITIES_COUNT = 5
 comptime _Q_MODALITIES_GIVEN = 6
 comptime _Q_CONTENTS_LEN = 7
 
-#: capi MOJOLEARN_LAYOUT_SPARSE (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE), restated so this unit's import list
-#: stays at the floor's light modules (the descriptor's twelve words: capi/mojolearn_core.h `mojolearn_sparse`)
-comptime _LAYOUT_SPARSE = 1024
-comptime _SPARSE_CSR = 1
-comptime _SPARSE_CSC = 2
-comptime _SPARSE_WORDS = 12
 comptime _STRIDED_WORDS = 22
 #: the visible scalar outputs a function step may write into the call's values buffer (none of the workflow's
 #: functions has one: their answers are arrays; a larger count is refused by the call in words)
@@ -161,7 +158,7 @@ def _text_of(bytes: List[UInt8]) -> String:
 
 struct _Arr(Copyable, Movable):
     """One array a call reads: `address` its first element or its descriptor (`dtype` then carries
-    _LAYOUT_SPARSE / ADMIT_LAYOUT_STRIDED), `dtype` the MEMBER_* word, `shape` its logical extents; `given` False: an
+    C_LAYOUT_SPARSE / ADMIT_LAYOUT_STRIDED), `dtype` the MEMBER_* word, `shape` its logical extents; `given` False: an
     absent input (null)."""
     var address: Int
     var dtype: Int
@@ -302,19 +299,11 @@ def _part_arr(mut run: _Run, s: _StatePtr, at: Int, pattern: Bool) raises -> _Ar
     var a = _Arr()
     a.given = True
     if e.kind == SCD_CSR or e.kind == SCD_CSC:
-        var w = List[Int64](length=_SPARSE_WORDS, fill=Int64(0))
-        w[0] = Int64(_SPARSE_CSR if e.kind == SCD_CSR else _SPARSE_CSC)
-        w[1] = Int64(e.shape[0])
-        w[2] = Int64(e.shape[1])
-        w[3] = Int64(e.data.count())
-        w[4] = Int64(0 if pattern else e.data.address())
-        w[5] = Int64(e.data.field.dtype)
-        w[6] = Int64(e.indices.address())
-        w[7] = Int64(e.indices.field.dtype)
-        w[8] = Int64(e.indptr.address())
-        w[9] = Int64(e.indptr.field.dtype)
-        a.address = run.keep_words(w^)
-        a.dtype = _LAYOUT_SPARSE
+        a.address = run.keep_words(c_sparse_words(
+            C_SPARSE_CSR if e.kind == SCD_CSR else C_SPARSE_CSC, e.shape[0], e.shape[1], e.data.count(),
+            0 if pattern else e.data.address(), e.data.field.dtype, e.indices.address(), e.indices.field.dtype,
+            e.indptr.address(), e.indptr.field.dtype))
+        a.dtype = C_LAYOUT_SPARSE
         a.shape = e.shape.copy()
         return a^
     if pattern:
@@ -330,7 +319,7 @@ def _part_arr(mut run: _Run, s: _StatePtr, at: Int, pattern: Bool) raises -> _Ar
 def _columns_view(mut run: _Run, var a: _Arr, columns: Int) raises -> _Arr:
     """The first `columns` columns of a C-order matrix as a strided descriptor over it (a view; the call's admission
     copies it once, as it copied the front-ends' NumPy view). The whole matrix when `columns` covers it."""
-    if (a.dtype & _LAYOUT_SPARSE) != 0 or len(a.shape) != 2 or columns >= a.shape[1]:
+    if (a.dtype & C_LAYOUT_SPARSE) != 0 or len(a.shape) != 2 or columns >= a.shape[1]:
         return a^
     if columns < 0:
         raise Error("ValueError: n_pcs must be a non-negative int, got " + String(columns))
@@ -755,7 +744,7 @@ def _array_value(a: _Arr) raises -> SchemaValue:
     once into the value (float64 views; int64 exactly), as the C decoder copies a caller's array value."""
     var n = a.rows() * max(a.cols(), 1)
     var dtype = a.dtype
-    if (dtype & (_LAYOUT_SPARSE | ADMIT_LAYOUT_STRIDED)) != 0:
+    if (dtype & (C_LAYOUT_SPARSE | ADMIT_LAYOUT_STRIDED)) != 0:
         raise Error("TypeError: run: a sparse matrix or a view cannot be given as a value")
     if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I64 and dtype != MEMBER_I32:
         raise Error("TypeError: run: an array value is float32, float64, int32 or int64")
@@ -798,13 +787,6 @@ def _array_value(a: _Arr) raises -> SchemaValue:
     var v = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, a.cols(), List[String]())
     v.exact = exact^
     return v^
-
-
-def _json_value(doc: JsonDoc, node: Int, name: String) raises -> SchemaValue:
-    """A JSON value of the plan as the call's named value (None, bool, int exactly, float, str, a list of str, a list
-    of numbers): the one body, core/json_schema_value.mojo (lane w877: moved there unchanged; its refusals start with
-    "run" as before)."""
-    return json_schema_value(doc, node, String("run"), name)
 
 
 def _object_at(s: _StatePtr, doc: JsonDoc, node: Int) raises -> Int:
@@ -897,41 +879,16 @@ def _value(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, node: 
             return v^
         if json_member(doc, node, "@read") >= 0 or json_member(doc, node, "@object") >= 0:
             return _array_value(_read_arr(run, s, vocab, doc, node))
-    return _json_value(doc, node, name)
+    return json_schema_value(doc, node, String("run"), name)
 
 
 # ---------------------------------------------------------------------------------------------------- the call
 
 
-struct _Block(Movable):
-    """An array block (named arrays) of a call: each array's name, address, rank, extents (kept) and dtype word."""
-    var keys: List[String]
-    var datas: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var extents: List[List[Int64]]
-
-    def __init__(out self):
-        self.keys = List[String]()
-        self.datas = List[Int]()
-        self.ranks = List[Int64]()
-        self.shapes = List[Int]()
-        self.dtypes = List[Int64]()
-        self.extents = List[List[Int64]]()
-
-    def add(mut self, name: String, a: _Arr):
-        if not a.given:
-            return
-        var e = List[Int64](capacity=max(len(a.shape), 1))
-        for k in range(len(a.shape)):  # small-loop(an array's axes)
-            e.append(Int64(a.shape[k]))
-        self.shapes.append(Int(e.unsafe_ptr()))
-        self.extents.append(e^)
-        self.keys.append(name.copy())
-        self.datas.append(a.address)
-        self.ranks.append(Int64(len(a.shape)))
-        self.dtypes.append(Int64(a.dtype))
+def _block_add(mut block: CArrayBlock, name: String, a: _Arr):
+    """Array `a` under `name` in the call's block (core/c_array_block.mojo); an absent input adds nothing."""
+    if a.given:
+        block.add(name, a.address, a.dtype, a.shape)
 
 
 def _named(doc: JsonDoc, names: Int, name: String) -> Bool:
@@ -974,7 +931,7 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
     var extra = json_member(doc, plan, "extra")
     var keys = List[String]()
     var values = List[SchemaValue]()
-    var block = _Block()
+    var block = CArrayBlock()
     var is_function = method_node < 0 or json_kind(doc, method_node) == JSON_NULL
     if not is_function:
         # the estimator's construction keywords: values
@@ -990,7 +947,7 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
             var name = doc.names[keywords][i].copy()
             var node = doc.kids[keywords][i]
             if _named(doc, arrays, name):
-                block.add(name, _input_arr(run, s, vocab, doc, node))
+                _block_add(block, name, _input_arr(run, s, vocab, doc, node))
             else:
                 values.append(_value(run, s, vocab, doc, node, name))
                 keys.append(name^)
@@ -998,7 +955,7 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
         var name = doc.names[extra][i].copy()
         var node = doc.kids[extra][i]
         if _named(doc, arrays, name):
-            block.add(name, _input_arr(run, s, vocab, doc, node))
+            _block_add(block, name, _input_arr(run, s, vocab, doc, node))
         else:
             values.append(_value(run, s, vocab, doc, node, name))
             keys.append(name^)
@@ -1012,13 +969,13 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
         if name == "":
             raise Error("RuntimeError: run: the table names no input " + String(i) + " of " + api)
         if is_function:
-            block.add(name, a)
+            _block_add(block, name, a)
         elif name == "X":
             x = a^
         elif name == "y":
             y = a^
         else:
-            block.add(name, a)
+            _block_add(block, name, a)
     if is_function:
         var id = verify_c_function_find(api)
         var scalars = List[Float64](length=_SCALARS, fill=0.0)
@@ -1456,7 +1413,7 @@ def _put_json(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, node: Int,
         _store(run, s, e^, String("uns"))
         return
     # a list
-    var v = _json_value(doc, node, key)
+    var v = json_schema_value(doc, node, String("run"), key)
     if v.kind == SCHEMA_VALUE_TEXT:
         var e = ScdElement(SCD_SLOT_UNS, key.copy(), SCD_STRING_ARRAY)
         e.data = scd_owned(_text_field(v.texts))

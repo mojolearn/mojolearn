@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -768,3 +768,3 @@
+     for k in range(len(rec.out_names)):  # small-loop(one call's outputs)
+-        if rec.out_names[k] != name:
++        if rec.out_dtypes[k] != RESULT_DTYPE_TEXT:  # SABOTAGE w884-text-field (lane w884): the call's first text is lent whatever text is named
+             continue

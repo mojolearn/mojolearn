@@ -20,13 +20,16 @@ a saved program carry a function node with no new record field; the float argume
 The key is FNV-1a over every word after the first three (autograd/nn_cbw.mojo's form). The arguments are ONE JSON
 object, argument name -> value: None, a bool, a number, a string, a list of numbers or of strings, or the marker
 {"@input": i}, which names tensor i of the node's inputs for an array argument (the marker form of the single-cell
-workflow's {"@object": i}), or {"@make": "<Class>", ...}: an object of the library made once from the other members
+workflow's {"@object": i}; an array list, a sparse matrix by its parts and a text array have markers beside it:
+autograd/function_args.mojo), or {"@make": "<Class>", ...}: an object of the library made once from the other members
 (curve_fit's `f`: {"@make": "UserObjective", "program": "<the saved model's path>"}), kept for the session's life and
 handed to each call as its handle. A number is kept as its JSON text, so a float64 argument round-trips exactly.
 {"@value": i} (lane w883) names tensor i for an argument the function takes as numbers, not as an array (SciPy's args of
 optimize.root and optimize.least_squares): the tensor's float32 words are read at each call and are that call's tuple
-of numbers, so the argument can carry a gradient (autograd/function_rules_solvers.mojo).
-OPS_FUNCTION_OUTPUT [k] over a function node answers visible output k of the same call (no second run).
+of numbers, so the argument can carry a gradient (autograd/function_args.mojo, autograd/function_rules_solvers.mojo).
+OPS_FUNCTION_OUTPUT [k] over a function node answers output number k of the same call (no second run; `fn_outputs` THE
+NUMBERS). A SPARSE ANSWER is its parts, each an output of its own in SciPy's order, data, indices, indptr and shape, and
+a LIST answer is its items: a later node names them by the same markers, so they pass with no copy and no cast.
 
 ONE HANDLE, TWO STORES. An output is a tensor of the session (the handle every operation takes) AND, beside it, the
 field of the call's RESULT it was made from (core/result_store.mojo: the function's own words in their own width,
@@ -53,10 +56,10 @@ State: per session (`FnNodes`, a field of OpsSession), touched only by function 
 one call; the function's own work is parallel inside."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_OBJECT, JSON_NUMBER, JSON_STRING, json_parse, json_kind, json_count, json_member, json_number_int,
-    json_string,
+    JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_member, json_string,
 )
 from core.json_schema_value import json_schema_value
+from core.c_array_block import CArrayBlock  # lane w884: the one builder of a C call's array block
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
@@ -71,7 +74,11 @@ from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
     verify_c_result_free, verify_c_new, verify_c_free,
 )
+from autograd.function_args import (
+    FnArgs, fn_array_marker, fn_array_argument, fn_marker_refusal, fn_value_marker, fn_value_argument,
+)
 from autograd.nn_cbw import _fnv
+from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.tape import Tensor
 
@@ -88,12 +95,7 @@ comptime FN_KIND_STATE = 3
 comptime _DEVICE_GPU_BIT = 1
 #: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
 comptime _PRESENT_FIELD = "@present"
-comptime _INPUT_MARK = "@input"
 comptime _MAKE_MARK = "@make"
-#: lane w883: {"@value": i} names tensor i of the node's inputs for an argument the function takes as NUMBERS (SciPy's
-#: args of optimize.root and least_squares: a value, never an array): its float32 words are read at each call and
-#: handed over as the argument's tuple of numbers (`FnPlan.value_at`, autograd/ops_api.mojo `_function_run`)
-comptime _VALUE_MARK = "@value"
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -195,13 +197,27 @@ def fn_refusal_text(name: String) -> String:
         + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
 
 
-def fn_refusal_text_unmet(name: String, why: String) -> String:
-    """The refusal of a backward through function `name`, whose derivative rule has a condition this call did not
-    meet (`why`: lane w883, autograd/function_rules_solvers.mojo): raised before the backward touches a gradient, as
-    `fn_refusal_text`."""
-    return ("ValueError: backward: the derivative of '" + name + "' does not exist for this call: " + why + ". The "
-        + "loss depends on a tensor it was given that requires a gradient. Give it a detached tensor "
-        + "(Session.detach) to use its result as a constant")
+def fn_guard_text(name: String, why: String) -> String:
+    """The refusal of a backward through function `name` whose rule does not hold at these numbers: raised before the
+    backward touches a gradient, as `fn_refusal_text`."""
+    return ("ValueError: backward: the derivative of the function '" + name + "' does not exist at this input: " + why
+        + ". Give it a detached tensor (Session.detach) to use its result as a constant")
+
+
+struct FnGuard(Copyable, Movable):
+    """A derivative rule's condition on the numbers (lane w882; autograd/function_rule_kit.mojo, THE GUARD): a program
+    over (the node's inputs, the function's output) that answers one value, not 0 where the derivative does not exist,
+    each node's arguments split once, and the words of the refusal. No node: the rule has no condition."""
+    var program: OpsProgram
+    var ints: List[List[Int]]
+    var fs: List[List[Float32]]
+    var text: String
+
+    def __init__(out self):
+        self.program = OpsProgram()
+        self.ints = List[List[Int]]()
+        self.fs = List[List[Float32]]()
+        self.text = String("")
 
 
 struct FnPlan(Copyable, Movable):
@@ -214,40 +230,39 @@ struct FnPlan(Copyable, Movable):
     var devices: Int
     var keys: List[String]
     var values: List[SchemaValue]
+    #: per array argument its name (a list's items repeat it) and the input it names (-1: a sparse matrix or a text, told
+    #: by `args`, autograd/function_args.mojo)
     var array_keys: List[String]
     var array_inputs: List[Int]
+    var args: FnArgs
     var n_inputs: Int
     var out_names: List[String]
     var out_kinds: List[Int]
     var n_scalars: Int
-    #: the visible output a function node itself answers: the first that is an array of numbers (of any length, 0
-    #: included) in the node's FIRST call in this session (-1 until then). Which outputs a call answers follows from its
-    #: arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a call in which
-    #: that output is absent is refused in words (the node's tensor is a fixed value of a program)
+    #: the number (`FnRecord.numbers`) of the output a function node itself answers: the first that is an array of numbers
+    #: (of any length, 0 included) in the node's FIRST call in this session (-1 until then). Which outputs a call answers
+    #: follows from its arguments (butter's output='sos' answers `sos` alone), so it is the same at every later call; a
+    #: call in which that output is absent is refused in words (the node's tensor is a fixed value of a program)
     var primary: Int
     #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
     var rule: Int
     #: the custom operations bound for this node's gradients, by the signature of the output and the shapes they were
-    #: bound with, and whether each carries the function's rule (False: it refuses)
+    #: bound with, whether each carries the function's rule (False: it refuses), and the rule's guard
     var bound_sigs: List[Int]
     var bound_ops: List[Int]
     var bound_ruled: List[Bool]
+    var bound_guards: List[FnGuard]
     #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
     var made_states: List[Int]
     var made_families: List[Int]
     #: lane w883: the arguments' JSON text as the node's words hold it, for a derivative rule that calls the function's
     #: own family again at the solution (autograd/function_rules_solvers.mojo); read once per binding
     var arguments: String
-    #: lane w883: the arguments lent as numbers ({"@value": i}): the place in `values` each fills and the input it reads
-    var value_at: List[Int]
-    var value_inputs: List[Int]
 
     def __init__(out self):
         self.made_states = List[Int]()
         self.made_families = List[Int]()
         self.arguments = String("")
-        self.value_at = List[Int]()
-        self.value_inputs = List[Int]()
         self.words = 0
         self.key = 0
         self.name = String("")
@@ -257,6 +272,7 @@ struct FnPlan(Copyable, Movable):
         self.values = List[SchemaValue]()
         self.array_keys = List[String]()
         self.array_inputs = List[Int]()
+        self.args = FnArgs()
         self.n_inputs = 0
         self.out_names = List[String]()
         self.out_kinds = List[Int]()
@@ -266,6 +282,7 @@ struct FnPlan(Copyable, Movable):
         self.bound_sigs = List[Int]()
         self.bound_ops = List[Int]()
         self.bound_ruled = List[Bool]()
+        self.bound_guards = List[FnGuard]()
 
 
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
@@ -310,11 +327,20 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     if json_kind(doc, root) != JSON_OBJECT:
         raise Error("TypeError: Session.function: arguments must be a mapping of the function's argument names to "
             + "their values")
-    var top = -1
     try:
         for i in range(json_count(doc, root)):  # small-loop(the function's arguments)
             var key = doc.names[root][i].copy()
             var node = doc.kids[root][i]
+            if fn_array_marker(doc, node):
+                fn_array_argument(plan.name, key, doc, node, plan.array_keys, plan.array_inputs, plan.args)
+                continue
+            if fn_value_marker(doc, node):
+                # lane w883: {"@value": i}: tensor i's numbers are this argument's value, read at each call (the
+                # placeholder holds no number until then)
+                fn_value_argument(plan.name, key, doc, node, len(plan.values), plan.args)
+                plan.values.append(SchemaValue(List[Float64]()))
+                plan.keys.append(key^)
+                continue
             if json_kind(doc, node) != JSON_OBJECT:
                 plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
                 plan.keys.append(key^)
@@ -341,44 +367,15 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
                 plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
                 plan.keys.append(key^)
                 continue
-            var lent = json_member(doc, node, _VALUE_MARK)
-            if lent >= 0 and json_count(doc, node) == 1 and json_kind(doc, lent) == JSON_NUMBER:
-                # lane w883: {"@value": i}: tensor i's numbers are this argument's value, read at each call (the
-                # placeholder holds no number until then)
-                var from_input = json_number_int(doc, lent)
-                if from_input < 0:
-                    raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
-                        + String(from_input) + "; inputs are numbered from 0")
-                plan.value_at.append(len(plan.values))
-                plan.value_inputs.append(from_input)
-                plan.values.append(SchemaValue(List[Float64]()))
-                plan.keys.append(key^)
-                if from_input > top:
-                    top = from_input
-                continue
-            var mark = json_member(doc, node, _INPUT_MARK)
-            if mark < 0 or json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER:
-                raise Error("TypeError: Session.function: " + plan.name + ": argument '" + key + "' is a mapping; an "
-                    + "argument is None, a bool, a number, a string, a list of numbers or of strings, {\"@input\": i} "
-                    + "naming input i (an array), {\"@value\": i} naming input i (its numbers as a value), or "
-                    + "{\"@make\": \"<Class>\", ...} an object made from its arguments")
-            var which = json_number_int(doc, mark)
-            if which < 0:
-                raise Error("ValueError: Session.function: " + plan.name + ": argument '" + key + "' names input "
-                    + String(which) + "; inputs are numbered from 0")
-            plan.array_keys.append(key^)
-            plan.array_inputs.append(which)
-            if which > top:
-                top = which
+            raise Error(fn_marker_refusal(plan.name, key))
     except error:
         fn_plan_release(plan)
         raise error^
-    plan.n_inputs = top + 1
+    for i in range(len(plan.args.used)):  # small-loop(the inputs the arguments name)
+        plan.n_inputs = max(plan.n_inputs, plan.args.used[i] + 1)
     var named = List[Bool](length=max(plan.n_inputs, 1), fill=False)
-    for i in range(len(plan.array_inputs)):  # small-loop(the array arguments)
-        named[plan.array_inputs[i]] = True
-    for i in range(len(plan.value_inputs)):  # small-loop(the arguments lent as numbers: none for most nodes)
-        named[plan.value_inputs[i]] = True
+    for i in range(len(plan.args.used)):  # small-loop(as above)
+        named[plan.args.used[i]] = True
     for i in range(plan.n_inputs):  # small-loop(the node's inputs)
         if not named[i]:
             fn_plan_release(plan)
@@ -398,45 +395,6 @@ def fn_plan_release(mut plan: FnPlan):
             pass
     plan.made_states.clear()
     plan.made_families.clear()
-
-
-struct FnBlock(Movable):
-    """The array block of one call, as mojolearn_function_call takes it: per array its name, its elements' address,
-    its rank, the address of its extents and its dtype word. `extents` owns the extents; `held` the words a device
-    session downloaded for this call. Named again by the caller after the call (AGENTS.md part 6)."""
-    var keys: List[String]
-    var datas: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var extents: List[List[Int64]]
-    var held: List[List[Float32]]
-
-    def __init__(out self):
-        self.keys = List[String]()
-        self.datas = List[Int]()
-        self.ranks = List[Int64]()
-        self.shapes = List[Int]()
-        self.dtypes = List[Int64]()
-        self.extents = List[List[Int64]]()
-        self.held = List[List[Float32]]()
-
-    def add(mut self, key: String, address: Int, dtype: Int, dims: List[Int]):
-        """One array: `dims` its extents (none: a scalar). The extents' buffer does not move with the list that holds
-        it. `address` 0: an array of no element (its RESULT field owns no byte): it is given its extents' address, a
-        valid one no entry reads through, because a NULL array means an array not given."""
-        var e = List[Int64](capacity=max(len(dims), 1))
-        for k in range(len(dims)):  # small-loop(one array's axes: at most 8)
-            e.append(Int64(dims[k]))
-        if len(dims) == 0:
-            e.append(Int64(1))  # (a scalar's shape words are not read; an address the entry may take)
-        self.keys.append(key.copy())
-        self.ranks.append(Int64(len(dims)))
-        self.extents.append(e^)
-        var at = Int(self.extents[len(self.extents) - 1].unsafe_ptr())
-        self.shapes.append(at)
-        self.datas.append(address if address != 0 else at)
-        self.dtypes.append(Int64(dtype))
 
 
 struct FnOut(ImplicitlyCopyable, Movable):
@@ -463,17 +421,19 @@ struct FnRecord(Copyable, Movable):
     #: the outputs held as lazy leaves no read of the record has found made yet: the tensor and its output
     var lazy: List[Tensor]
     var lazy_out: List[Int]
-    #: the first input that requires a gradient (none, or one): what a backward through a further output would need
+    #: the inputs, and which hold integers, when one of them requires a gradient (else none): what the rule of a further
+    #: output reads
     var grad_input: List[Tensor]
-    #: lane w883: in a recording session, the node's inputs in order and whether each holds integer words: what a
-    #: derivative rule of a FURTHER output takes (integrate.solve_ivp's `y` is its second output); empty otherwise
-    var in_tensors: List[Tensor]
-    var in_words: List[Bool]
+    var grad_ids: List[Bool]
     var name: String
     var ran_gpu: Bool
     var why: String
     var in_names: List[String]
     var in_kinds: List[Int]
+    #: the call's outputs, one entry each in the function's order: every visible output, and in the place of one that the
+    #: call answered in PARTS (a sparse matrix's data, indices, indptr and shape; a list's items) each part under its
+    #: field's name ("span_tree.indptr", "coeffs.0"). `numbers`: the number a program names the entry by (`fn_outputs`)
+    var numbers: List[Int]
     var out_names: List[String]
     var out_kinds: List[Int]
     var out_dtypes: List[Int]
@@ -498,13 +458,13 @@ struct FnRecord(Copyable, Movable):
         self.lazy = List[Tensor]()
         self.lazy_out = List[Int]()
         self.grad_input = List[Tensor]()
-        self.in_tensors = List[Tensor]()
-        self.in_words = List[Bool]()
+        self.grad_ids = List[Bool]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")
         self.in_names = List[String]()
         self.in_kinds = List[Int]()
+        self.numbers = List[Int]()
         self.out_names = List[String]()
         self.out_kinds = List[Int]()
         self.out_dtypes = List[Int]()
@@ -516,10 +476,18 @@ struct FnRecord(Copyable, Movable):
         self.notices = List[String]()
         self.held = List[Int]()
 
+    def entry_of(self, number: Int) raises -> Int:
+        """The entry of output `number` in this call; refused in words when the call did not answer it."""
+        for k in range(len(self.numbers)):  # small-loop(one call's outputs)
+            if self.numbers[k] == number:
+                return k
+        raise Error("ValueError: Session.function: " + self.name + " did not answer output " + String(number)
+            + " in this call")
+
 
 struct FnAttach(ImplicitlyCopyable, Movable):
     """The field beside one tensor: the handle's slot generation when it was made, the record that made it (its index
-    and serial) and which visible output it is."""
+    and serial) and which entry of the record's outputs it is."""
     var generation: Int
     var record: Int
     var serial: Int
@@ -534,17 +502,22 @@ struct FnAttach(ImplicitlyCopyable, Movable):
 
 struct FnRefusal(Copyable, Movable):
     """A tensor of a recording graph whose backward would need a derivative the function that made it has none of: the
-    node of the graph, and the function's path. `why` (lane w883): "" when the function has no rule for these
-    arguments; else the condition of its rule that this call did not meet (a solve that did not converge, a singular
-    Jacobian), in words."""
+    node of the graph, and the function's path. With a `flag` (lane w882) the function has a rule whose guard answered
+    that one value: the backward is refused when it is not 0, with the words `text`. With a `why` (lane w883) the
+    function has a rule whose condition THIS CALL did not meet, decided when the node ran (a solve that did not
+    converge, a singular Jacobian): the backward is refused in those words."""
     var tensor: Tensor
     var name: String
+    var flag: List[Tensor]
+    var text: String
     var why: String
 
-    def __init__(out self, tensor: Tensor, name: String, why: String):
+    def __init__(out self, tensor: Tensor, name: String):
         self.tensor = tensor
         self.name = name.copy()
-        self.why = why.copy()
+        self.flag = List[Tensor]()
+        self.text = String("")
+        self.why = String("")
 
 
 struct FnNodes(Movable):
@@ -639,8 +612,7 @@ struct FnNodes(Movable):
         self.records[k].lazy.clear()
         self.records[k].lazy_out.clear()
         self.records[k].grad_input.clear()
-        self.records[k].in_tensors.clear()
-        self.records[k].in_words.clear()
+        self.records[k].grad_ids.clear()
         self.records[k].dead = True
         self.free.append(k)
 
@@ -678,7 +650,7 @@ struct FnNodes(Movable):
         return a.record
 
     def output_of(self, slot: Int) -> Int:
-        """Which visible output the tensor in `slot` is (after `record_of` answered its record)."""
+        """Which entry of its record's outputs the tensor in `slot` is (after `record_of` answered its record)."""
         var found = self.attached.find(slot)
         if not found:
             return -1
@@ -736,26 +708,62 @@ def fn_result_notices(handle: Int, mut categories: List[Int]) raises -> List[Str
     return texts^
 
 
-def fn_call(plan: FnPlan, block: FnBlock, mut scalars: List[Float64]) raises -> Int:
+def fn_call(plan: FnPlan, block: CArrayBlock, mut scalars: List[Float64]) raises -> Int:
     """THE CALL: mojolearn_function_call of the plan's function with its named values and the block's arrays, every
     output kept in the RESULT, the visible scalars into `scalars`. The RESULT's handle (0: none kept)."""
     var handle = verify_c_function_call(plan.function, plan.keys, plan.values, block.keys, block.datas, block.ranks,
                                         block.shapes, block.dtypes, Int(scalars.unsafe_ptr()), plan.n_scalars)
     _ = len(scalars)  # written through its address during the call (AGENTS.md part 6)
     _ = len(block.extents)  # read through their addresses during the call
-    _ = len(block.held)
+    _ = len(block.descs)
     return handle
 
 
-def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut extra: Int) raises -> List[FnOut]:
-    """Where each visible output of the call is: a field of the call's RESULT by its name, or, for a scalar the call
-    wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0 when no scalar came that way) so
-    that every output is a field. An output that does not exist in this call ("@present" 0, or no field of its name)
-    answers result 0."""
+def _part_owner(out_names: List[String], field: String) -> Int:
+    """The visible output a RESULT field that has no output's own name is a part of ("lap.indptr" of "lap", "coeffs.0" of
+    "coeffs"), -1 none (the reserved fields)."""
+    var f = field.as_bytes()
+    for k in range(len(out_names)):  # small-loop(the function's visible outputs: name compares only)
+        var n = out_names[k].byte_length()
+        if len(f) > n + 1 and f[n] == UInt8(46) and field.startswith(out_names[k]):
+            return k
+    return -1
+
+
+def _parts_in_order(handle: Int, owner: String, at: List[Int]) raises -> List[Int]:
+    """The fields `at` one output came in, in the order a caller names them: a sparse matrix's data, indices, indptr and
+    shape as SciPy writes one (the entries keep them in orders of their own); a list's items as the call kept them."""
+    var order = List[Int](capacity=len(at))
+    var kept = result_at(handle)
+    var names: List[String] = [owner + ".data", owner + ".indices", owner + ".indptr", owner + ".shape"]
+    for s in range(4):  # small-loop(a sparse matrix's four fields)
+        for p in range(len(at)):  # small-loop(one output's fields: a handful)
+            if kept[].arrays[at[p]].name == names[s]:
+                order.append(at[p])
+    if len(order) == len(at):
+        return order^
+    return at.copy()
+
+
+def _output_entry(mut rec: FnRecord, place: FnOut, name: String, number: Int):
+    rec.outs.append(place)
+    rec.out_names.append(name.copy())
+    rec.numbers.append(number)
+
+
+def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
+    """Where each output of the call is, into `rec` (`outs`, `out_names`, `numbers`): a field of the call's RESULT by its
+    name, or, for a scalar the call wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0
+    when no scalar came that way) so that every output is a field. A visible output answered in parts is one entry a
+    part. An output that does not exist in this call ("@present" 0, or no field of its name) answers result 0.
+    THE NUMBERS. Visible output k of a function of n outputs is number k; its part j is k + n (j + 1): a program names a
+    part by a number that does not move when another output has more parts in a later run."""
     var n_out = len(plan.out_names)
-    var outs = List[FnOut](capacity=n_out)
-    # each visible output's field in the RESULT (-1 none) and the call's presence bytes, read in ONE pass of its fields
+    # each visible output's field in the RESULT (-1 none), the fields that are parts of one, and the call's presence
+    # bytes, read in ONE pass of its fields
     var at_of = List[Int](length=max(n_out, 1), fill=-1)
+    var part_owner = List[Int]()
+    var part_at = List[Int]()
     var present = List[UInt8]()
     if handle != 0:
         var kept = result_at(handle)
@@ -763,9 +771,16 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut extra: Int
             if kept[].arrays[i].name == _PRESENT_FIELD:
                 present = kept[].arrays[i].data.copy()
                 continue
+            var own = False
             for k in range(n_out):  # small-loop(the function's visible outputs: name compares only)
                 if kept[].arrays[i].name == plan.out_names[k]:
                     at_of[k] = i
+                    own = True
+            if not own:
+                var owner = _part_owner(plan.out_names, kept[].arrays[i].name)
+                if owner >= 0:
+                    part_owner.append(owner)
+                    part_at.append(i)
     var loose = List[ResultArray]()
     var loose_at = List[Int]()
     var s = 0
@@ -773,25 +788,55 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut extra: Int
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
         if at >= 0:
-            outs.append(FnOut(handle if exists else 0, at))
+            _output_entry(rec, FnOut(handle if exists else 0, at), plan.out_names[k], k)
             if plan.out_kinds[k] == FN_KIND_SCALAR:
                 s += 1
             continue
         if plan.out_kinds[k] == FN_KIND_SCALAR:
             if exists and s < len(scalars):
                 loose.append(field_f64(plan.out_names[k], scalars[s]))
-                loose_at.append(k)
-                outs.append(FnOut(-1, len(loose) - 1))
+                loose_at.append(len(rec.outs))
+                _output_entry(rec, FnOut(-1, len(loose) - 1), plan.out_names[k], k)
             else:
-                outs.append(FnOut(0, 0))
+                _output_entry(rec, FnOut(0, 0), plan.out_names[k], k)
             s += 1
             continue
-        outs.append(FnOut(0, 0))
+        var fields = List[Int]()
+        for p in range(len(part_owner)):  # small-loop(the RESULT's fields that are parts: none for most calls)
+            if part_owner[p] == k:
+                fields.append(part_at[p])
+        if len(fields) == 0:
+            _output_entry(rec, FnOut(0, 0), plan.out_names[k], k)
+            continue
+        fields = _parts_in_order(handle, plan.out_names[k], fields)
+        var kept = result_at(handle)
+        for j in range(len(fields)):  # small-loop(one output's parts)
+            _output_entry(rec, FnOut(handle if exists else 0, fields[j]), kept[].arrays[fields[j]].name,
+                          k + n_out * (j + 1))
     if len(loose) > 0:
         extra = fields_mint(loose^)
         for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)
-            outs[loose_at[j]] = FnOut(extra, outs[loose_at[j]].field)
-    return outs^
+            rec.outs[loose_at[j]] = FnOut(extra, rec.outs[loose_at[j]].field)
+
+
+def fn_lend_text_field(rec: FnRecord, who: String, key: String, name: String, mut block: CArrayBlock) raises:
+    """The TEXT output `name` of the call `rec` records, as the array `key` of a later call: its values lent in place."""
+    for k in range(len(rec.out_names)):  # small-loop(one call's outputs)
+        if rec.out_names[k] != name:
+            continue
+        var o = rec.outs[k]
+        if o.result == 0:
+            raise Error("ValueError: Session.function: " + who + ": argument '" + key + "': " + rec.name
+                + " did not answer '" + name + "' in this call")
+        ref f = result_at(o.result)[].arrays[o.field]
+        if f.dtype != RESULT_DTYPE_TEXT:
+            raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': output '" + name + "' of "
+                + rec.name + " is not text; name its tensor with {\"@input\": i}")
+        var dims: List[Int] = [f.rows]
+        block.add(key, Int(f.data.unsafe_ptr()), RESULT_DTYPE_TEXT, dims)
+        return
+    raise Error("ValueError: Session.function: " + who + ": argument '" + key + "': " + rec.name + " has no output '"
+        + name + "'")
 
 
 def fn_tensor_form(dtype: Int) -> Int:

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -276,3 +276,3 @@
+             product = r.backward.matmul(z, turned)
+-        var whole = r.backward.scale(product, Float32(-1))
++        var whole = r.backward.scale(product, Float32(1))  # SABOTAGE w882-solve-sign (lane w882): linalg.solve's gradient of a has the opposite sign
+         var part = _read_part(r.backward, whole, _structure(call), lower)

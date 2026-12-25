@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -119,3 +119,3 @@
+ itairy#3|x|airy#2(-x)
+-jv,jn,jve|v,z|-|0.5*(jv(v-1,z)-jv(v+1,z))
++jv,jn,jve|v,z|-|0.5*(jv(v-1,z)+jv(v+1,z))
+ yv,yve|v,z|-|0.5*(yv(v-1,z)-yv(v+1,z))

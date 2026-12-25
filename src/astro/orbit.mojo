@@ -6,7 +6,7 @@ item per body: a device thread or a host task's body), Kepler elements to and fr
 Kepler propagator.
 
 REUSE. The Dormand-Prince 5(4) tableau and its dense-output matrix are the pharmacometrics family's
-(pkpd/ode_bodies.mojo `_dp_a`, `_dp_b`, `_dp_e`, `_dp_p`: SciPy's RK45 coefficients), and the step-size controller
+(core/rk_tableau.mojo `rk45_a`, `rk45_b`, `rk45_e`, `rk45_p`: SciPy's RK45 coefficients), and the step-size controller
 below is that file's `_rk45_step` / `_select_initial_step` rule for rule (SciPy 1.16 `rk.py`, `common.py`: safety
 0.9, factors 0.2 and 10, error exponent -1/5, the minimum step 10 spacing(t)). The pkpd integrator itself cannot be
 called: its right-hand side is the compartment model's (`pk_rhs`), not a parameter. What differs here is only the
@@ -31,7 +31,7 @@ from astro.math import (
     AS_DEG, AS_RAD,
 )
 from pkpd.bodies import pk_ulp_next
-from pkpd.ode_bodies import _dp_a, _dp_b, _dp_e, _dp_p
+from core.rk_tableau import rk45_a as _dp_a, rk45_b as _dp_b, rk45_e as _dp_e, rk45_p as _dp_p  # lane w883: their one home
 from astro.plan import (
     W_STR, OW_DEG, OW_MAXIT, OW_T, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G,
     F_DT, F_RTOL, F_ATOL, F_MAXSTEP, F_FIRST, F_T0, ASTRO_WS, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG,

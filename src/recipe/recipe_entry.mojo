@@ -52,6 +52,7 @@ from core.native_json_value import (
     json_add_bool, json_add_number, json_add_string, json_add_array, json_add_object, json_push, json_put,
     json_member, json_kind, json_count, json_item, json_truthy, json_write, json_escape_into,
 )
+from core.json_schema_value import json_integer_token
 
 comptime RECIPE_ABI = "mojolearn.recipe.v1"
 comptime RECIPE_OP_RECIPE = 0
@@ -160,16 +161,6 @@ def _value_node(mut doc: JsonDoc, v: SchemaValue, what: String) raises -> Int:
                 + ", which a recipe cannot carry (plain values only)")
 
 
-def _float_token(token: String) -> Bool:
-    """A JSON number token that denotes a float (it has '.', 'e' / 'E', or is NaN / Infinity), not an int."""
-    var b = token.as_bytes()
-    for i in range(len(b)):  # small-loop(the bytes of one number token)
-        var c = Int(b[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return True
-    return False
-
-
 def _name_before(a: String, b: String) -> Bool:
     """`a` sorts before `b` as Python sorts str keys (code point order = UTF-8 byte order)."""
     var x = a.as_bytes()
@@ -193,7 +184,7 @@ def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int)
     var kind = json_kind(doc, node)
     if kind == JSON_NUMBER:
         var token = doc.text[node].copy()
-        if _float_token(token):
+        if not json_integer_token(token):
             # a float token spelled by Mojo (sequence/sequential_member.mojo `sequential_recipe_into` writes its options
             # with json_add_float) is written in Python's repr; an adapter's token (Python's own repr) reads back to
             # the same text. Exact: the shortest round-trip text parsed to its binary64 and printed by

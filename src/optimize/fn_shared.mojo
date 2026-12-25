@@ -21,7 +21,7 @@ from bayes.bayes_schema import (
 )
 from autograd.program_literals import ProgramLiterals
 from usermodel.lower import (
-    UmRecord, um_bind_last_inputs, um_file_name, um_lower_file_wide, um_plan_header, um_record_file,
+    UmRecord, um_bind_last_inputs, um_file_name, um_lower_file_wide, um_plan_header, um_record_value,
 )
 from usermodel.words import UH_OUTN
 
@@ -217,7 +217,7 @@ def opt_objective_record(handle: Int, where: String, wrong: String) raises -> Um
         if named.kind == SCHEMA_VALUE_TEXT:
             if kept:
                 return bayes_program_kept(record.words, um_file_name(named.text))
-            return um_record_file(named.text)
+            return um_record_value(named.text, named.texts)  # (lane w883: a path, or [form, path])
         if named.kind == _PROGRAM_TREE:
             if kept:
                 return bayes_program_kept(record.words, record.name + ": the program record")

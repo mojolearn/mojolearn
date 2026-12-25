@@ -1,40 +1,58 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The coefficients of scipy's explicit pairs RK23 (Bogacki and Shampine, 3(2)) and DOP853 (Hairer, Norsett and
-Wanner's 8(5, 3) with its seventh-order interpolant), as the float32 words the one stepper reads (pkpd/ode_bodies.mojo
-states the layout; lane w741). RK45's are constants of that file. From scipy/integrate/_ivp/rk.py and
-dop853_coefficients.py. Host only, once per call; each word the float32 nearest the written number."""
-from pkpd.codes import PK_METHOD_RK23, PK_METHOD_DOP853
-from pkpd.ode_bodies import ode_tab_c, ode_tab_dense, ode_tab_e, ode_tab_words
+"""THE ONE HOME OF THE EXPLICIT RUNGE-KUTTA TABLEAUS (lane w883, 2026-12-25: moved here whole from
+optimize/ivp_tableau.mojo, lane w741's RK23 and DOP853 words, and from pkpd/ode_bodies.mojo, RK45's constants; no number
+was retyped). scipy's explicit pairs: RK45 (Dormand and Prince, 5(4), with Shampine's quartic dense output), RK23
+(Bogacki and Shampine, 3(2)) and DOP853 (Hairer, Norsett and Wanner's 8(5, 3) with its seventh-order interpolant), from
+scipy/integrate/_ivp/rk.py and dop853_coefficients.py; each word the float32 nearest the written number.
+
+WHO READS IT: the one stepper (pkpd/ode_bodies.mojo: RK45's as the inlined functions `rk45_*`, the other two as the
+words below, lent after a call's tolerances), integrate.solve_ivp's request (optimize/ivp_fn_entry.mojo), the dense
+output (optimize/dense_steps.mojo), astro's orbit propagator (astro/orbit.mojo) and the derivative rule of solve_ivp
+as a function node (autograd/function_rules_solvers.mojo). It imports nothing, so every unit that names it compiles the
+same numbers. State: none.
+
+THE WORDS of RK23's and DOP853's tableau, W the rows of K (4, and 16):
+  A      W rows of W words; row STAGES is B (the last stage is the step itself), DOP853's rows 13 .. 15 its extra stages
+  C      W words, the stage times (`rk_tab_c`)
+  E      W words (`rk_tab_e`); DOP853: E5, then E3, W words each
+  dense  (`rk_tab_dense`) RK23: P, 4 rows of 3 words; DOP853: D, 4 rows of W words"""
 
 
-def ivp_tableau(method: Int) -> List[Float32]:
-    """The method's coefficient words: none for RK45, BDF and Radau."""
-    if method == PK_METHOD_RK23:
-        return _rk23()
-    if method == PK_METHOD_DOP853:
-        return _dop853()
-    return List[Float32]()
+@always_inline
+def rk_tab_c(w: Int) -> Int:
+    return w * w
 
 
-def _rk23() -> List[Float32]:
-    var t = List[Float32](length=ode_tab_words(PK_METHOD_RK23), fill=Float32(0))
+@always_inline
+def rk_tab_e(w: Int) -> Int:
+    return w * w + w
+
+
+@always_inline
+def rk_tab_dense(two_errors: Bool, w: Int) -> Int:
+    """Where the dense output's words begin; `two_errors`: DOP853, whose E holds two rows."""
+    return w * w + (3 * w if two_errors else 2 * w)
+
+
+def rk23_words() -> List[Float32]:
+    var t = List[Float32](length=rk_tab_dense(False, 4) + 12, fill=Float32(0))
     t[4] = Float32(1.0 / 2.0)
     t[9] = Float32(3.0 / 4.0)
     t[12] = Float32(2.0 / 9.0)  # row 3: B
     t[13] = Float32(1.0 / 3.0)
     t[14] = Float32(4.0 / 9.0)
-    var c = ode_tab_c(4)
+    var c = rk_tab_c(4)
     t[c + 1] = Float32(1.0 / 2.0)
     t[c + 2] = Float32(3.0 / 4.0)
     t[c + 3] = Float32(1.0)
-    var e = ode_tab_e(4)
+    var e = rk_tab_e(4)
     t[e] = Float32(5.0 / 72.0)
     t[e + 1] = Float32(-1.0 / 12.0)
     t[e + 2] = Float32(-1.0 / 9.0)
     t[e + 3] = Float32(1.0 / 8.0)
-    var p = ode_tab_dense(PK_METHOD_RK23, 4)
+    var p = rk_tab_dense(False, 4)
     t[p] = Float32(1.0)
     t[p + 1] = Float32(-4.0 / 3.0)
     t[p + 2] = Float32(5.0 / 9.0)
@@ -47,8 +65,8 @@ def _rk23() -> List[Float32]:
     return t^
 
 
-def _dop853() -> List[Float32]:
-    var t = List[Float32](length=ode_tab_words(PK_METHOD_DOP853), fill=Float32(0))
+def dop853_words() -> List[Float32]:
+    var t = List[Float32](length=rk_tab_dense(True, 16) + 64, fill=Float32(0))
     # A, rows of 16
     t[16] = Float32(5.26001519587677318785587544488e-2)
     t[32] = Float32(1.97250569845378994544595329183e-2)
@@ -134,7 +152,7 @@ def _dop853() -> List[Float32]:
     t[252] = Float32(-1.39902416515901462129418009734e-3)
     t[253] = Float32(2.9475147891527723389556272149)
     t[254] = Float32(-9.15095847217987001081870187138)
-    var c = ode_tab_c(16)
+    var c = rk_tab_c(16)
     t[c + 1] = Float32(0.526001519587677318785587544488e-01)
     t[c + 2] = Float32(0.789002279381515978178381316732e-01)
     t[c + 3] = Float32(0.118350341907227396726757197510)
@@ -150,7 +168,7 @@ def _dop853() -> List[Float32]:
     t[c + 13] = Float32(0.1)
     t[c + 14] = Float32(0.2)
     t[c + 15] = Float32(7.0 / 9.0)
-    var e5 = ode_tab_e(16)
+    var e5 = rk_tab_e(16)
     t[e5] = Float32(0.1312004499419488073250102996e-1)
     t[e5 + 5] = Float32(-0.1225156446376204440720569753e+1)
     t[e5 + 6] = Float32(-0.4957589496572501915214079952)
@@ -168,7 +186,7 @@ def _dop853() -> List[Float32]:
     t[e3 + 9] = Float32(-1.52160949662516078556178806805e-1)
     t[e3 + 10] = Float32(2.01365400804030348374776537501e-1)
     t[e3 + 11] = Float32(4.47106157277725905176885569043e-2 - 0.220588235294117647058823529412e-1)
-    var d = ode_tab_dense(PK_METHOD_DOP853, 16)
+    var d = rk_tab_dense(True, 16)
     t[d] = Float32(-0.84289382761090128651353491142e+1)
     t[d + 5] = Float32(0.56671495351937776962531783590)
     t[d + 6] = Float32(-0.30689499459498916912797304727e+1)
@@ -221,3 +239,132 @@ def _dop853() -> List[Float32]:
     t[d + 14] = Float32(-0.39177261675615439165231486172e+2)
     t[d + 15] = Float32(-0.14972683625798562581422125276e+3)
     return t^
+
+
+# ---------------------------------------------------------------- RK45 (Dormand and Prince): scipy RK45.C, A, B, E, P
+@always_inline
+def rk45_c(s: Int) -> Float32:
+    """c_s: stage s (from 1) is at t + c_s h."""
+    if s == 1:
+        return Float32(1.0 / 5.0)
+    if s == 2:
+        return Float32(3.0 / 10.0)
+    if s == 3:
+        return Float32(4.0 / 5.0)
+    if s == 4:
+        return Float32(8.0 / 9.0)
+    return Float32(1.0)
+
+
+@always_inline
+def rk45_a(s: Int, j: Int) -> Float32:
+    """a_sj: stage s (1 .. 5) from stage j < s."""
+    if s == 1:
+        return Float32(1.0 / 5.0)
+    if s == 2:
+        return Float32(3.0 / 40.0) if j == 0 else Float32(9.0 / 40.0)
+    if s == 3:
+        if j == 0:
+            return Float32(44.0 / 45.0)
+        if j == 1:
+            return Float32(-56.0 / 15.0)
+        return Float32(32.0 / 9.0)
+    if s == 4:
+        if j == 0:
+            return Float32(19372.0 / 6561.0)
+        if j == 1:
+            return Float32(-25360.0 / 2187.0)
+        if j == 2:
+            return Float32(64448.0 / 6561.0)
+        return Float32(-212.0 / 729.0)
+    # s == 5
+    if j == 0:
+        return Float32(9017.0 / 3168.0)
+    if j == 1:
+        return Float32(-355.0 / 33.0)
+    if j == 2:
+        return Float32(46732.0 / 5247.0)
+    if j == 3:
+        return Float32(49.0 / 176.0)
+    return Float32(-5103.0 / 18656.0)
+
+
+@always_inline
+def rk45_b(j: Int) -> Float32:
+    """b_j of the fifth-order state, j in 0 .. 5."""
+    if j == 0:
+        return Float32(35.0 / 384.0)
+    if j == 1:
+        return Float32(0.0)
+    if j == 2:
+        return Float32(500.0 / 1113.0)
+    if j == 3:
+        return Float32(125.0 / 192.0)
+    if j == 4:
+        return Float32(-2187.0 / 6784.0)
+    return Float32(11.0 / 84.0)
+
+
+@always_inline
+def rk45_e(j: Int) -> Float32:
+    """E_j of the error estimate, j in 0 .. 6."""
+    if j == 0:
+        return Float32(-71.0 / 57600.0)
+    if j == 1:
+        return Float32(0.0)
+    if j == 2:
+        return Float32(71.0 / 16695.0)
+    if j == 3:
+        return Float32(-71.0 / 1920.0)
+    if j == 4:
+        return Float32(17253.0 / 339200.0)
+    if j == 5:
+        return Float32(-22.0 / 525.0)
+    return Float32(1.0 / 40.0)
+
+
+@always_inline
+def rk45_p(s: Int, q: Int) -> Float32:
+    """SciPy RK45.P[s, q] (Shampine's c6-optimal quartic dense output)."""
+    if s == 0:
+        if q == 0:
+            return Float32(1.0)
+        if q == 1:
+            return Float32(-8048581381.0 / 2820520608.0)
+        if q == 2:
+            return Float32(8663915743.0 / 2820520608.0)
+        return Float32(-12715105075.0 / 11282082432.0)
+    if s == 1:
+        return Float32(0.0)
+    if q == 0:
+        return Float32(0.0)
+    if s == 2:
+        if q == 1:
+            return Float32(131558114200.0 / 32700410799.0)
+        if q == 2:
+            return Float32(-68118460800.0 / 10900136933.0)
+        return Float32(87487479700.0 / 32700410799.0)
+    if s == 3:
+        if q == 1:
+            return Float32(-1754552775.0 / 470086768.0)
+        if q == 2:
+            return Float32(14199869525.0 / 1410260304.0)
+        return Float32(-10690763975.0 / 1880347072.0)
+    if s == 4:
+        if q == 1:
+            return Float32(127303824393.0 / 49829197408.0)
+        if q == 2:
+            return Float32(-318862633887.0 / 49829197408.0)
+        return Float32(701980252875.0 / 199316789632.0)
+    if s == 5:
+        if q == 1:
+            return Float32(-282668133.0 / 205662961.0)
+        if q == 2:
+            return Float32(2019193451.0 / 616988883.0)
+        return Float32(-1453857185.0 / 822651844.0)
+    # s == 6
+    if q == 1:
+        return Float32(40617522.0 / 29380423.0)
+    if q == 2:
+        return Float32(-110615467.0 / 29380423.0)
+    return Float32(69997945.0 / 29380423.0)

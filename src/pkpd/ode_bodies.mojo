@@ -20,7 +20,7 @@ THE RIGHT-HAND SIDE is an `OdeField` chosen at compile time (lane w741): `PkTerm
 (optimize/ivp_body.mojo `ProgramField`), behind the `ode_*` ones. The field's constants compile the parts only one of
 them needs (the stage times, a tolerance per component, SciPy's retry of a step that overflows) out of the other. RK23
 and DOP853 are the same stepper (`_rk_step`) over other coefficients, which solve_ivp's request holds as words
-(optimize/ivp_tableau.mojo); RK45's stay constants of the code. SciPy's `Radau` (radau.py; lane w741a) is
+(core/rk_tableau.mojo, the one home of the three tableaus); RK45's are that module's inlined functions. SciPy's `Radau` (radau.py; lane w741a) is
 integrate.solve_ivp's alone (`_radau_step`): BDF's Jacobian and inverse, over the three stages of a collocation step.
 """
 from pkpd.bodies import (
@@ -29,6 +29,11 @@ from pkpd.bodies import (
 )
 from pkpd.rhs_bodies import pk_rhs, pk_jac
 from core.lu_inverse import lu_inverse
+# lane w883: the tableaus' one home (the names this file's kernels call are kept: no kernel line changed)
+from core.rk_tableau import (
+    rk_tab_c as ode_tab_c, rk_tab_e as ode_tab_e, rk_tab_dense, rk45_a as _dp_a, rk45_b as _dp_b, rk45_c as _dp_c,
+    rk45_e as _dp_e, rk45_p as _dp_p,
+)
 
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_BDF
 from pkpd.codes import PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU  # solve_ivp's (lanes w741, w741a)
@@ -235,24 +240,12 @@ def _rk_exponent(method: Int) -> Float32:
     return Float32(-0.2)
 
 
-# The words of RK23's and DOP853's tableau, after the 2 n tolerance words at prm[pb ..], W = ode_rk_rows(method):
-#   A      W rows of W words; row STAGES is B (the last stage is the step itself), DOP853's rows 13 .. 15 its extra stages
-#   C      W words, the stage times
-#   E      W words; DOP853: E5, then E3, W words each
-#   dense  RK23: P, 4 rows of 3 words; DOP853: D, 4 rows of W words
-@always_inline
-def ode_tab_c(w: Int) -> Int:
-    return w * w
-
-
-@always_inline
-def ode_tab_e(w: Int) -> Int:
-    return w * w + w
-
-
+# The tableaus are core/rk_tableau.mojo's (lane w883: their one home; nothing of them is written here). RK45's are
+# its inlined functions (`_dp_*` below are those, by import); RK23's and DOP853's are its words, lent after the 2 n
+# tolerance words at prm[pb ..], W = ode_rk_rows(method), in the layout that module states (`ode_tab_c`, `ode_tab_e`).
 @always_inline
 def ode_tab_dense(method: Int, w: Int) -> Int:
-    return w * w + (3 * w if method == PK_METHOD_DOP853 else 2 * w)
+    return rk_tab_dense(method == PK_METHOD_DOP853, w)
 
 
 @always_inline
@@ -295,130 +288,6 @@ def _rk_e[M: Int](prm: FPtr, tab: Int, j: Int) -> Float32:
         return _dp_e(j)
     else:
         return prm[tab + ode_tab_e(ode_rk_rows(M)) + j]
-
-
-@always_inline
-def _dp_c(s: Int) -> Float32:
-    if s == 1:
-        return Float32(1.0 / 5.0)
-    if s == 2:
-        return Float32(3.0 / 10.0)
-    if s == 3:
-        return Float32(4.0 / 5.0)
-    if s == 4:
-        return Float32(8.0 / 9.0)
-    return Float32(1.0)
-
-
-@always_inline
-def _dp_a(s: Int, j: Int) -> Float32:
-    if s == 1:
-        return Float32(1.0 / 5.0)
-    if s == 2:
-        return Float32(3.0 / 40.0) if j == 0 else Float32(9.0 / 40.0)
-    if s == 3:
-        if j == 0:
-            return Float32(44.0 / 45.0)
-        if j == 1:
-            return Float32(-56.0 / 15.0)
-        return Float32(32.0 / 9.0)
-    if s == 4:
-        if j == 0:
-            return Float32(19372.0 / 6561.0)
-        if j == 1:
-            return Float32(-25360.0 / 2187.0)
-        if j == 2:
-            return Float32(64448.0 / 6561.0)
-        return Float32(-212.0 / 729.0)
-    # s == 5
-    if j == 0:
-        return Float32(9017.0 / 3168.0)
-    if j == 1:
-        return Float32(-355.0 / 33.0)
-    if j == 2:
-        return Float32(46732.0 / 5247.0)
-    if j == 3:
-        return Float32(49.0 / 176.0)
-    return Float32(-5103.0 / 18656.0)
-
-
-@always_inline
-def _dp_b(j: Int) -> Float32:
-    if j == 0:
-        return Float32(35.0 / 384.0)
-    if j == 1:
-        return Float32(0.0)
-    if j == 2:
-        return Float32(500.0 / 1113.0)
-    if j == 3:
-        return Float32(125.0 / 192.0)
-    if j == 4:
-        return Float32(-2187.0 / 6784.0)
-    return Float32(11.0 / 84.0)
-
-
-@always_inline
-def _dp_e(j: Int) -> Float32:
-    if j == 0:
-        return Float32(-71.0 / 57600.0)
-    if j == 1:
-        return Float32(0.0)
-    if j == 2:
-        return Float32(71.0 / 16695.0)
-    if j == 3:
-        return Float32(-71.0 / 1920.0)
-    if j == 4:
-        return Float32(17253.0 / 339200.0)
-    if j == 5:
-        return Float32(-22.0 / 525.0)
-    return Float32(1.0 / 40.0)
-
-
-@always_inline
-def _dp_p(s: Int, q: Int) -> Float32:
-    """SciPy RK45.P[s, q] (Shampine's c6-optimal quartic dense output)."""
-    if s == 0:
-        if q == 0:
-            return Float32(1.0)
-        if q == 1:
-            return Float32(-8048581381.0 / 2820520608.0)
-        if q == 2:
-            return Float32(8663915743.0 / 2820520608.0)
-        return Float32(-12715105075.0 / 11282082432.0)
-    if s == 1:
-        return Float32(0.0)
-    if q == 0:
-        return Float32(0.0)
-    if s == 2:
-        if q == 1:
-            return Float32(131558114200.0 / 32700410799.0)
-        if q == 2:
-            return Float32(-68118460800.0 / 10900136933.0)
-        return Float32(87487479700.0 / 32700410799.0)
-    if s == 3:
-        if q == 1:
-            return Float32(-1754552775.0 / 470086768.0)
-        if q == 2:
-            return Float32(14199869525.0 / 1410260304.0)
-        return Float32(-10690763975.0 / 1880347072.0)
-    if s == 4:
-        if q == 1:
-            return Float32(127303824393.0 / 49829197408.0)
-        if q == 2:
-            return Float32(-318862633887.0 / 49829197408.0)
-        return Float32(701980252875.0 / 199316789632.0)
-    if s == 5:
-        if q == 1:
-            return Float32(-282668133.0 / 205662961.0)
-        if q == 2:
-            return Float32(2019193451.0 / 616988883.0)
-        return Float32(-1453857185.0 / 822651844.0)
-    # s == 6
-    if q == 1:
-        return Float32(40617522.0 / 29380423.0)
-    if q == 2:
-        return Float32(-110615467.0 / 29380423.0)
-    return Float32(69997945.0 / 29380423.0)
 
 
 # ---------------------------------------------------------------- BDF constants (SciPy BDF.__init__)

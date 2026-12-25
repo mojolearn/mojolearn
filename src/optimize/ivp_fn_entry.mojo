@@ -36,7 +36,7 @@ from core.result_array import result_notices_append, ResultNesting
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_shape, opt_objective_plan, opt_put
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
-from optimize.ivp_tableau import ivp_tableau
+from core.rk_tableau import rk23_words, dop853_words  # lane w883: the tableaus' one home
 from optimize.lsoda_body import LSODA_NOTES, ivs_implicit
 from optimize.dense_steps import ds_words
 from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions, lsoda_words, vode_option_words
@@ -47,7 +47,7 @@ from optimize.words import (
     IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, opt_range, IVJ_COLUMNS, IV_NOTES,
     IVP_METHOD_LSODA, LSODA_NO_SCALE, LSODA_EXCESS, IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IVP_METHOD_VODE, IV_CONTROL,
 )
-from pkpd.codes import PK_METHOD_BDF
+from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RK23, PK_METHOD_DOP853
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header
@@ -600,7 +600,11 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     elif method == IVP_METHOD_VODE:
         c.extend(vode_option_words(own, clock.t0, clock.tf))
     else:
-        c.extend(ivp_tableau(method))
+        # the method's coefficient words (core/rk_tableau.mojo; none for RK45, BDF and Radau)
+        if method == PK_METHOD_RK23:
+            c.extend(rk23_words())
+        elif method == PK_METHOD_DOP853:
+            c.extend(dop853_words())
         c.extend(own.control.copy())
         p[IV_CONTROL] = 1 if len(own.control) > 0 else 0
     p[IV_FUN] = len(c)

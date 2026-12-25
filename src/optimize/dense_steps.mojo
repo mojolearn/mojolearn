@@ -24,7 +24,8 @@ from optimize.lsoda_body import lsoda_step_rows
 from optimize.words import IVP_METHOD_LSODA
 from pkpd.bodies import FPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_RK23, PK_METHOD_RK45
-from pkpd.ode_bodies import PkOde, _dp_p, ode_tab_dense
+from pkpd.ode_bodies import PkOde, ode_tab_dense
+from core.rk_tableau import rk45_p as _dp_p  # lane w883: the tableaus' one home
 
 comptime DS_KIND = 0
 comptime DS_OLD = 1
