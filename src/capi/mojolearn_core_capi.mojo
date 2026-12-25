@@ -9841,9 +9841,9 @@ def _publish_verify_commands() raises:
 def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
     """The published form of `mojolearn_function_find` for a call made from INSIDE the library (the single-cell
     workflow, formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`): the same find,
-    WITHOUT `_publish_verify_commands`. The exported entry publishes the verify commands first, and that publisher
-    takes this table's addresses: publishing the exported entry's own address there made it reach itself (the name
-    lint's address-cycle: the form that deadlocks the compiler, AGENTS.md part 6). A workflow step names a plain
+    WITHOUT the publications. The exported entry publishes this table first (`verify_publish_c_entries`), which
+    takes the table's addresses: publishing the exported entry's own address there made it reach itself (the name
+    lint's address-cycle: the form that deadlocks the compiler, AGENTS.md part 6). A step or a node names a plain
     function, never a late-bound verify row, so nothing needs publishing here."""
     if name == 0 or function == 0:
         return _arguments("mojolearn_function_find: name and function must not be NULL")

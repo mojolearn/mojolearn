@@ -10,8 +10,8 @@ compiles the front's host door (core/member_host_door.mojo and the schema reader
 per unit). So the class is made, fitted, read and freed through the library's OWN exported C functions, exactly as
 any caller makes and fits it: mojolearn_estimator_new_named, mojolearn_member_fit / mojolearn_member_call_named,
 mojolearn_estimator_present, mojolearn_member_free. The C root publishes their addresses into one process-wide slot
-(core/verify_c.mojo, `verify_publish_c_entries`, run by every function lookup, mojolearn_function_find, before any
-function call can be made), and a unit reads the FRONT's entries from that slot (in a split library: the front's,
+(core/verify_c.mojo, `verify_publish_c_entries`, run by the handshake, mojolearn_core_abi_version, and by every function
+lookup, mojolearn_function_find), and a unit reads the FRONT's entries from that slot (in a split library: the front's,
 whose calls reach the class's family through the front's resolver and seams). The construction, its refusals, the
 fit's admission and the attribute's presented form are therefore the class's own, word for word.
 
