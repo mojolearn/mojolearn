@@ -366,26 +366,121 @@ def _refuse_always(mut r: RuleBuild, words: String) raises:
 # ---------------------------------------------------------------- bounds: the active set
 
 
-def _on_bound(mut p: RuleProgram, x: Int, lo: Int, hi: Int) raises -> Int:
-    """For the vector `x` (n,): 1.0 where it is ON its lower bound `lo` or its upper bound `hi` (each a vector of n or
-    of 1, -1: not given), within ACTIVE (1 + |x|), else 0.0 (an infinite bound is never met)."""
+struct _Cost(Copyable, Movable):
+    """What a bounded solution's active set is judged by, a value a variable, (n,) (module note BOUNDS)."""
+    var gradient: Int   # the cost's gradient
+    var curve: Int      # the diagonal of its Hessian (of J^T W J for a fit)
+    var floor: Int      # the size up to which a gradient is 0: for a fit DEGENERATE |J_i| |r|; -1: `_unpressed`'s own
+
+    def __init__(out self):
+        self.gradient = -1
+        self.curve = -1
+        self.floor = -1
+
+
+def _fit_cost(mut p: RuleProgram, weighted_jt: Int, jac_t: Int, residuals: Int, weighted_r: Int, n: Int,
+              m: Int) raises -> _Cost:
+    """The cost |r|^2 / 2 of a fit, from J^T W and J^T (n, m), r and W r (m,). The floor is a cosine's: it does not
+    change with the units of the data or of a parameter."""
+    var c = _Cost()
+    var column = p.reshape(residuals, [m, 1])
+    var along = p.matmul(weighted_jt, column)
+    c.gradient = p.reshape(along, [n])
+    var squares = p.mul(weighted_jt, jac_t)
+    var each = p.sum(squares, [1])
+    c.curve = p.reshape(each, [n])
+    var parts = p.mul(weighted_r, residuals)
+    var total = p.sum(parts, [0])
+    var lengths = p.sqrt(c.curve)
+    var size = p.sqrt(total)
+    var most = p.mul(lengths, size)
+    c.floor = p.scale(most, DEGENERATE)
+    return c^
+
+
+def _minimum_cost(mut p: RuleProgram, asked: Int, hess: Int, n: Int, k: Int, asks: _Asks) raises -> _Cost:
+    """The cost of minimize, from its second question `asked` at (x, theta) and that question's Hessian."""
+    var c = _Cost()
+    var slope = p.output(asked, asks.gradient, [n + k])
+    c.gradient = p.narrow(slope, 0, 0, n)
+    var identity = p.pattern(n + k, RULE_EQ)
+    var only = p.mul(hess, identity)
+    var each = p.sum(only, [1])
+    var line = p.reshape(each, [n + k])
+    c.curve = p.narrow(line, 0, 0, n)
+    return c^
+
+
+struct _Box(Copyable, Movable):
+    """The bounds of n variables at the solution, each a vector (n,) of 1.0 and 0.0 (module note BOUNDS)."""
+    var on: Int       # the variable is held by a bound
+    var low: Int      # by the lower one (-1: no lower bounds)
+    var high: Int     # by the upper one (-1: no upper bounds)
+    var fixed: Int    # its two bounds are one number (-1: not both given)
+    var missed: Int   # the cost carries it past a bound it is not near (-1: not judged, under constraints)
+
+    def __init__(out self):
+        self.on = -1
+        self.low = -1
+        self.high = -1
+        self.fixed = -1
+        self.missed = -1
+
+
+def _one_side(mut p: RuleProgram, room: Int, push: Int, curve: Int, near: Int, mut missed: Int) raises -> Int:
+    """1.0 where one bound holds a variable: it is within `near` of it (`room`: the distance) and, where `push` >= 0 (the
+    cost's push toward the bound: its gradient for a lower bound, minus it for an upper), a Newton step of the variable
+    alone would use half the room or more. The step past a bound that is not near is added to `missed`."""
+    var at = p.compare(RULE_LE, room, near)
+    if push < 0:
+        return at
+    var reach = p.mul(curve, room)
+    var half = p.scale(reach, Float32(0.5))
+    var inside = p.compare(RULE_LT, push, half)
+    var one = p.number(at, Float32(1))
+    var crosses = p.sub(one, inside)
+    var held = p.mul(at, crosses)
+    var past = p.sub(crosses, held)
+    missed = past if missed < 0 else p.add(missed, past)
+    return held
+
+
+def _on_bound(mut p: RuleProgram, x: Int, lo: Int, hi: Int, cost: _Cost, alone: Bool) raises -> _Box:
+    """The bounds `lo` and `hi` (each a vector of n or of 1, -1: not given) of the solution `x` (n,). `alone`: no
+    constraint stands beside them, so the cost's own gradient says which bound holds a variable; else a variable near a
+    bound is taken as held, and the guard judges its multiplier. An infinite bound is never met."""
+    var box = _Box()
+    var n = p.dim(x, 0)
     var size = p.abs(x)
-    var one = p.number(x, Float32(1))
-    var scale = p.add(size, one)
+    var ones = p.full([n], Float32(1))
+    var scale = p.add(size, ones)
     var near = p.scale(scale, ACTIVE)
-    var on = p.number(x, Float32(0))
     if lo >= 0:
         var above = p.sub(x, lo)
-        var at_low = p.compare(RULE_LE, above, near)
-        on = p.add(on, at_low)
+        box.low = _one_side(p, above, cost.gradient if alone else -1, cost.curve, near, box.missed)
     if hi >= 0:
         var below = p.sub(hi, x)
-        var at_high = p.compare(RULE_LE, below, near)
-        on = p.add(on, at_high)
+        var push = -1
+        if alone:
+            push = p.scale(cost.gradient, Float32(-1.0))
+        box.high = _one_side(p, below, push, cost.curve, near, box.missed)
+    if lo >= 0 and hi >= 0:
+        var same = p.compare(RULE_EQ, lo, hi)
+        box.fixed = p.mul(same, ones)
+        box.low = p.pick(box.fixed, ones, box.low)
+        box.high = p.pick(box.fixed, ones, box.high)
+        if box.missed >= 0:
+            var loose = p.sub(ones, box.fixed)
+            box.missed = p.mul(box.missed, loose)
+    var on = box.low
+    if on < 0:
+        on = box.high
+    elif box.high >= 0:
+        on = p.add(on, box.high)
     var none = p.number(x, Float32(0))
     var free = p.compare(RULE_EQ, on, none)
-    var ones = p.number(x, Float32(1))
-    return p.sub(ones, free)
+    box.on = p.sub(ones, free)
+    return box^
 
 
 def _free_system(mut p: RuleProgram, a: Int, n: Int, on: Int) raises -> Int:
@@ -411,18 +506,131 @@ def _free_rows(mut p: RuleProgram, b: Int, n: Int, on: Int) raises -> Int:
     return p.mul(b, free_column)
 
 
-def _unpressed(mut p: RuleProgram, on: Int, multiplier: Int) raises -> Int:
-    """One value, (1,): 1.0 when a place marked in `on` has a `multiplier` that is 0 to DEGENERATE of 1 + the largest
-    one (module note BOUNDS), else 0.0. `on` and `multiplier` are of one shape, a vector or a column."""
-    var size = p.abs(multiplier)
-    var largest = p.largest(size, [0])
-    var one = p.number(largest, Float32(1))
-    var scale = p.add(largest, one)
-    var least = p.scale(scale, DEGENERATE)
-    var slack = p.compare(RULE_LE, size, least)
-    var flag = p.mul(slack, on)
+def _any(mut p: RuleProgram, flag: Int) raises -> Int:
+    """One value, (1,): the largest of `flag`, a vector or a column."""
     var worst = p.largest(flag, [0])
     return p.reshape(worst, [1])
+
+
+def _unpressed(mut p: RuleProgram, on: Int, multiplier: Int, floor: Int) raises -> Int:
+    """One value, (1,): 1.0 when a place marked in `on` has a `multiplier` that is 0, else 0.0 (module note BOUNDS): its
+    size is at most `floor`, or (`floor` -1) DEGENERATE of 1 + the largest one. `on` and `multiplier` are of one shape,
+    a vector or a column."""
+    var size = p.abs(multiplier)
+    var least = floor
+    if floor < 0:
+        var largest = p.largest(size, [0])
+        var one = p.number(largest, Float32(1))
+        var scale = p.add(largest, one)
+        least = p.scale(scale, DEGENERATE)
+    var slack = p.compare(RULE_LE, size, least)
+    var flag = p.mul(slack, on)
+    return _any(p, flag)
+
+
+def _box_flag(mut p: RuleProgram, box: _Box, multiplier: Int, floor: Int, of_bounds: Bool) raises -> Int:
+    """The guard's value for the bounds, (1,), not 0: a bound that holds a variable without pressing it (`multiplier`,
+    (n,)), a bound the cost crosses though the variable is not near it, or (`of_bounds`: the bounds require a gradient)
+    two bounds that are one number, which can only move together."""
+    var on = box.on
+    if box.fixed >= 0:
+        var one = p.number(box.fixed, Float32(1))
+        var apart = p.sub(one, box.fixed)
+        on = p.mul(on, apart)
+    var flag = _unpressed(p, on, multiplier, floor)
+    if box.missed >= 0:
+        var past = _any(p, box.missed)
+        flag = p.add(flag, past)
+    if of_bounds and box.fixed >= 0:
+        var joined = _any(p, box.fixed)
+        flag = p.add(flag, joined)
+    return flag
+
+
+def _unsettled(mut p: RuleProgram, balance: Int, on: Int, cost: _Cost, x: Int) raises -> Int:
+    """The guard's value for the active set under constraints, (1,): 1.0 when the Lagrangian's gradient `balance` (n,) is
+    not 0 on a variable no bound holds (`on` -1: every one), so that some active row or bound was not found (its value
+    lies further than HELD from its limit): beyond LOOSE of 1 + the largest gradient of the cost, and of what LOOSE
+    (1 + |x|) of the variable changes in it."""
+    var size = p.abs(balance)
+    var steep = p.abs(cost.gradient)
+    var largest = p.largest(steep, [0])
+    var one = p.number(largest, Float32(1))
+    var slope = p.add(largest, one)
+    var length = p.abs(x)
+    var reach = p.add(length, one)
+    var bend = p.abs(cost.curve)
+    var change = p.mul(bend, reach)
+    var scale = p.add(slope, change)
+    var most = p.scale(scale, LOOSE)
+    var flag = p.compare(RULE_GT, size, most)
+    if on >= 0:
+        var free = p.sub(one, on)
+        flag = p.mul(flag, free)
+    return _any(p, flag)
+
+
+def _inverse_of(mut p: RuleProgram, system: Int, size: Int) raises -> Int:
+    """The inverse of the (size, size) matrix `system` of the theorem, by linalg.inv, met where the forward program runs:
+    an exactly singular one raises there, and so does one that is singular to float32's precision. The measure is the
+    largest diagonal value of |system^-1| |system|, how many times a relative error of the matrix grows in the answer; it
+    does not change when a variable or an equation is given in other units (the diagonal of D^-1 |A^-1| |A| D is that of
+    |A^-1| |A|), so a parameter of 1e6 beside one of 1e-6 refuses nothing. The one value 1 - 8 size eps times it is
+    factored by linalg.cholesky, which raises where it is not positive: less than one digit is left (`fn_solver_failed`
+    gives the words)."""
+    var inverse = p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [size, size])
+    var inverse_size = p.abs(inverse)
+    var system_size = p.abs(system)
+    var grown = p.matmul(inverse_size, system_size)
+    var identity = p.pattern(size, RULE_EQ)
+    var only = p.mul(grown, identity)
+    var each = p.sum(only, [1])
+    var worst = p.largest(each, [0])
+    var lost = p.scale(worst, Float32(-8.0) * Float32(size) * RULE_EPS)
+    var one = p.number(lost, Float32(1))
+    var left = p.add(one, lost)
+    _ = p.call(String("linalg.cholesky"), [left], rule_mark(String("a"), 0), [1, 1])
+    return inverse
+
+
+def _bound_shift(mut p: RuleProgram, block: Int, h: Int, n: Int, on: Int) raises -> Int:
+    """dx / d(bounds) (n, n): how the solution moves when the bound that holds variable j does. x_j moves with it, and the
+    free variables by -(H_FF)^-1 H_Fj: `block` is the (x, x) block of the system's inverse, `h` the Hessian before its
+    active rows and columns were taken out."""
+    var identity = p.pattern(n, RULE_EQ)
+    var on_row = p.reshape(on, [1, n])
+    var moves = p.mul(identity, on_row)
+    var columns = p.mul(h, on_row)
+    var given = _free_rows(p, columns, n, on)
+    var answered = p.matmul(block, given)
+    return p.sub(moves, answered)
+
+
+def _give_bounds(mut r: RuleBuild, g_column: Int, n: Int, shift: Int, low: Int, high: Int, lower_at: Int, upper_at: Int,
+                 both_at: Int) raises:
+    """The gradients of the bounds, from the kept dx / d(bounds) and which side holds each variable (`low`, `high`; -1:
+    no such bounds): bounds_lower and bounds_upper, or minimize's one matrix `both_at` (n, 2 or 3)."""
+    var shift_t = r.backward.transpose(shift)
+    var product = r.backward.matmul(shift_t, g_column)
+    var along = r.backward.reshape(product, [n])
+    if low >= 0 and lower_at >= 0:
+        var low_bar = r.backward.mul(along, low)
+        r.give(lower_at, low_bar)
+    if high >= 0 and upper_at >= 0:
+        var high_bar = r.backward.mul(along, high)
+        r.give(upper_at, high_bar)
+    if both_at < 0:
+        return
+    var low_side = r.backward.mul(along, low)
+    var high_side = r.backward.mul(along, high)
+    var low_column = r.backward.reshape(low_side, [n, 1])
+    var high_column = r.backward.reshape(high_side, [n, 1])
+    var parts: List[Int] = [low_column, high_column]
+    if r.forward.dim(both_at, 1) == 3:
+        var none = r.backward.full([n, 1], Float32(0))   # keep_feasible, a word
+        parts.append(none)
+    var both_bar = r.backward.join(parts, 1)
+    r.give(both_at, both_bar)
 
 
 def _bound_fits(call: RuleCall, at: Int, n: Int) -> Bool:
