@@ -1610,7 +1610,7 @@ def result_fit_lines(m, head_args, doc, kw_body, x_view, y_view, w_view, classes
     body.append("        var answer = self.member.fit_result(%s, %s, %s, 0, %s, %s)" % (
         x_view, y_view, w_view, keys, values))
     if labels == TEXT:
-        body.append("        _ = len(packed)  # (read through y's view above: alive past the fit, AGENTS.md part 6)")
+        body.append("        _ = len(packed.block)  # (read through y's view above: alive past the fit, AGENTS.md part 6)")
     return (["    def %s(mut self%s) raises -> %s:" % (m["name"], "".join(", " + a for a in head_args), cls), doc] + body
             + ["        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))])
 
@@ -3994,7 +3994,7 @@ def _xl_states_mojo(plans, offered):
                 if dtype == cross_language.TEXT_DTYPE:
                     body.append("    var e%d: List[String] = [%s]" % (j, ", ".join(json.dumps(v) for v in data)))
                     body.append("    var t%d = text_labels(e%d)" % (j, j))
-                    held += ["e%d" % j, "t%d" % j]
+                    held += ["e%d" % j, "t%d.block" % j]  # (PackedTexts has no length of its own: its block has)
                     continue
                 elem, _ctor = MOJO_ELEM[dtype]
                 body.append("    var e%d: List[%s] = [%s]" % (j, elem, ", ".join(
