@@ -708,8 +708,9 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
     rounding, a sort, a selection drops it) runs again with the next choice of word until it does; the row says which
     ("moved_by"), and a lane no choice moves is NOT CAUGHT. A lane whose untouched input is served and whose moved
     input is refused (linalg.require_identical of two arrays, one word apart) saw it: caught. Two kinds of lane have no
-    input that could move their digest, and are caught by their answer alone (CORRECT untouched, WRONG moved): one whose stated answer is a refusal
-    (its digest is those words') and one that hands over no word and states no value ("no input word")."""
+    input that could move their digest, and are caught by their answer alone (CORRECT untouched, WRONG moved): one whose
+    stated answer is a refusal (its digest is those words') and one that hands over no word and states no value ("no
+    input word")."""
     try:
         var names = _csv(lanes_text)
         if len(names) == 0:
