@@ -3490,8 +3490,9 @@ def forms_typed_mojo(plans):
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["path"])]
     in_session = [c for c in cases["functions"] if c["session"]]
     if in_session:
-        # lane w885: the same functions called in a session, by their path constants, a tensor (id 1) for each array
-        out += ["    var session_ = Session()"]
+        # lane w885: the same functions called in a session, by their path constants, a tensor (id 1) for each array.
+        # (lane w897: the call answers words ("leading", "state") beside its RESULT and takes the call's arrays)
+        out += ["    var session_ = Session()", "    var words_ = List[Int64]()"]
         imports.update({"Session"} - set(structs))
     leaf = {"int": "integer", "float": "real", "bool": "boolean", "str": "text_value"}
     for k, c in enumerate(in_session):
@@ -3505,11 +3506,13 @@ def forms_typed_mojo(plans):
             out += ["    sargs%d.text_value(%s)" % (k, json.dumps(n)),
                     "    sargs%d.%s(%s)" % (k, leaf[kind], _mojo_literal(kind, v))]
         out += ["    var sheads%d: List[String] = %s" % (k, heads), "    var sparts%d: List[String] = %s" % (k, parts),
-                "    try:", "        _ = session_.function(function=String(%s), arguments=Value(sargs%d.value()))" % (
-                    fn_constant(c["path"]), k),
+                "    try:", "        _ = session_.function(words_, List[MemberMatrix](), function=String(%s), "
+                "arguments=Value(sargs%d.value()))" % (fn_constant(c["path"]), k),
                 "        if check(last_record(), sheads%d, sparts%d):" % (k, k), "            print(\"PASS\", %s)" % name,
                 "        else:", "            failures += 1", "            print(\"FAIL\", %s)" % name,
                 "    except e:", "        failures += 1", "        print(\"FAIL\", %s, String(e))" % name]
+    scripted = session_script_mojo(cases["session_calls"], expect_mojo, leaf) if in_session else []
+    out += scripted
     for k, c in enumerate(cases["estimators"]):
         heads, parts = expect_mojo(c["expect"])
         args = ", ".join("%s=%s" % (n, ctor_arg(c["name"], n, kind, v)) for n, kind, v, _r in c["values"])
@@ -3552,11 +3555,82 @@ def forms_typed_mojo(plans):
             else ["from mojo_api.member import EstimatorList"]
     if in_session:  # (lane w885: the session's cases' imports, a struct no line above names)
         named = sorted(imports - varargs_structs)
-        out[imports_at:imports_at] = ["from mojo_api.member import TreeValue"] + (
+        out[imports_at:imports_at] = ["from mojo_api.member import TreeValue",
+                                      "from mojo_api.values import MEMBER_F64, MemberMatrix"] + (
+            ["from mojo_api.session_estimator import SessionEstimator"] if scripted else []) + (
             ["from mojo_api.estimators_generated import %s" % ", ".join(named)] if named else [])
     out += ["    print(\"mojo stub forms (typed entries):\", failures, \"failure(s)\")", "    if failures > 0:",
             "        exit(1)", ""]
     return "\n".join(out)
+
+
+def session_script_mojo(script, expect_mojo, leaf):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it, its lines in the
+    typed test's main() after `session_`."""
+    if script is None:
+        return []
+    ids, cls = script["ids"], json.dumps(script["class"])
+    made, wanted = [], []
+
+    def verdict(name, held):
+        return ["        if %s:" % held, "            print(\"PASS\", %s)" % json.dumps(name), "        else:",
+                "            failures += 1", "            print(\"FAIL\", %s)" % json.dumps(name)]
+
+    def record(expect):
+        heads, parts = expect_mojo(expect)
+        k = len(wanted) // 2
+        wanted.extend(["    var qheads%d: List[String] = %s" % (k, heads), "    var qparts%d: List[String] = %s" % (k, parts)])
+        return "check(last_record(), qheads%d, qparts%d)" % (k, k)
+
+    tree = ["    var settings_ = TreeValue()", "    settings_.dict(%d)" % len(script["values"])]
+    for v in script["values"]:
+        tree += ["    settings_.text_value(%s)" % json.dumps(v["name"]),
+                 "    settings_.%s(%s)" % (leaf[v["kind"]], _mojo_literal(v["kind"], v["value"]))]
+    tree += ["    var given_: List[Int] = [%d]" % script["x"]]
+    made += ["        var est_ = SessionEstimator(session_, %s, Value(settings_.value()))" % cls]
+    absent = "".join(" and not (\"t%s,\" in last_record())" % n for n in script["absent"])
+    made += verdict("an estimator made in a session",
+                    "est_.state == %d and %s%s" % (ids["made"], record(script["made"]), absent))
+    made += ["        _ = est_.call(session_, \"fit\", given_)"]
+    made += verdict("fit in a session", "est_.state == %d and %s" % (ids["fitted"], record(script["fit"])))
+    for member, call in (("transform", "est_.call(session_, \"transform\", given_)"),
+                         ("fit_transform", "est_.call(session_, \"fit_transform\", given_)"),
+                         ("attribute", "est_.attribute(session_, %s)" % json.dumps(script["attribute"]))):
+        made += ["        var %s_ = %s" % (member, call)]
+        made += verdict("%s in a session" % member, "%s_.ints(\"outputs\")[0] == %d and %s" % (
+            member, ids[member], record(script["read" if member == "attribute" else member])))
+    made += ["        var said_ = String(\"\")", "        try:",
+             "            _ = est_.call(session_, %s, given_)" % json.dumps(script["refused"]["member"]),
+             "        except e:", "            said_ = String(e)"]
+    made += verdict("a member the class has not, in a session", "%s in said_" % json.dumps(script["refused"]["words"]))
+    made += ["        # PLANTED: a call that lost its keywords does not pass the check of the first line",
+             "        _ = SessionEstimator(session_, %s)" % cls]
+    made += verdict("PLANTED: a lost keyword is caught", "not check(last_record(), qheads0, qparts0)")
+    one, several = script["array"], script["several"]
+    if one is not None:
+        n = len(one["data"])
+        made += ["        var numbers_: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in one["data"]),
+                 "        var block_ = List[MemberMatrix]()",
+                 "        block_.append(MemberMatrix(Int(numbers_.unsafe_ptr()), %d, 0, MEMBER_F64))" % n,
+                 "        var named_ = TreeValue()", "        named_.dict(1)",
+                 "        named_.text_value(%s)" % json.dumps(one["name"]), "        named_.array(0)",
+                 "        _ = session_.function(words_, block_, function=String(%s), arguments=Value(named_.value()))"
+                 % json.dumps(one["path"]), "        _ = len(numbers_)"]
+        made += verdict("an array of the caller's in a session", record(one["expect"]))
+    if several is not None:
+        names = several["leading"] + several["more"]
+        made += ["        var pair_ = TreeValue()", "        pair_.list(2)", "        pair_.tensor(%d)" % script["x"],
+                 "        pair_.integer(0)",
+                 "        var several_ = session_.function(words_, List[MemberMatrix](), function=String(%s), "
+                 "positional=Value(pair_.value()))" % json.dumps(several["path"]),
+                 "        var several_names_ = several_.texts(\"names\")",
+                 "        var several_ids_ = several_.ints(\"outputs\")"]
+        made += verdict("several outputs in a session", " and ".join(
+            ["len(several_ids_) == %d" % len(names), "Int(words_[2]) == %d" % len(several["leading"])]
+            + ["several_names_[%d] == %s and several_ids_[%d] == %d" % (k, json.dumps(n), k, ids[n])
+               for k, n in enumerate(names)]))
+    return (["    # an estimator, an array and several outputs in a session"] + tree + wanted + ["    try:"] + made
+            + ["    except e:", "        failures += 1", "        print(\"FAIL\", \"an estimator in a session\", String(e))"])
 
 
 def render(manifest, conformance, function_conformance=None):
