@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 802328486260959201
+const schemaHash int64 = 579351837432346461
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -45828,27 +45828,38 @@ var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutp
 // form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd,
 // svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve,
 // correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem,
-// sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe). Where the
-// derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the
-// deviation of a constant sample) it raises, saying so. Through any other function, and with
-// respect to any other argument, it raises, naming the function, before any gradient changes,
-// unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos':
-// {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the outputs that are arrays of numbers,
-// in the function's order.
+// sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers:
+// the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args
+// (the implicit function theorem at the solution, on the free variables where bounds are given and,
+// for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a
+// NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and
+// sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0,
+// args and t_span: the derivative of the steps the solver took (with t_eval, call it with
+// dense_output=True; the states at the requested times are differentiated through each step's
+// interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers
+// given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that
+// did not converge or whose system is singular at the solution, a variable held on a bound or a
+// constraint at its limit that does not press) it raises, saying so; so does a backward through
+// solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer.
+// Through any other function, and with respect to any other argument, it raises, naming the
+// function, before any gradient changes, unless the function was given detached tensors. Example: y
+// = s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns
+// the outputs that are arrays of numbers, in the function's order.
 //
 // Keyword options (Keyword(name, value)):
 //   - function: The function's path, as the reference library names it: 'signal.butter',
 //     'fft.rfft', 'optimize.curve_fit' (required).
 //   - arguments: The function's arguments, a mapping of each argument's name to its value: None, a
 //     bool, a number, a string, or a list of numbers or of strings; {'@input': i} for an array
-//     argument, naming tensor i of `inputs`; {'@input': [i, j, k]} for an argument that is a list
-//     of arrays; {'@sparse': 'csr', 'data': {'@input': i}, 'indices': {'@input': j}, 'indptr':
-//     {'@input': k}, 'shape': [rows, columns]} for a sparse matrix ('csc' the same; 'coo' with
-//     data, row and col; 'shape' may be {'@input': m}); {'@text': ['a', 'b']} for an array of
-//     texts, and {'@input': i, '@text': name} for the text output `name` of the call that made
-//     tensor i; {'@make': 'UserObjective', 'program': path} for an argument that is an object of
-//     the library, made once from the other members. None when the function takes none. (In C, its
-//     JSON text.) (required).
+//     argument, naming tensor i of `inputs`; {'@value': i} for an argument the function takes as
+//     numbers (SciPy's args of optimize.root and optimize.least_squares), whose value is then
+//     tensor i's numbers; {'@input': [i, j, k]} for an argument that is a list of arrays;
+//     {'@sparse': 'csr', 'data': {'@input': i}, 'indices': {'@input': j}, 'indptr': {'@input': k},
+//     'shape': [rows, columns]} for a sparse matrix ('csc' the same; 'coo' with data, row and col;
+//     'shape' may be {'@input': m}); {'@text': ['a', 'b']} for an array of texts, and {'@input': i,
+//     '@text': name} for the text output `name` of the call that made tensor i; {'@make':
+//     'UserObjective', 'program': path} for an argument that is an object of the library, made once
+//     from the other members. None when the function takes none. (In C, its JSON text.) (required).
 //   - inputs: The tensors the arguments name, tensors of this session; none for a function of
 //     numbers only (a filter design) (default None).
 //
