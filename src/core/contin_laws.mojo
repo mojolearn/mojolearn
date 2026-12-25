@@ -1120,9 +1120,12 @@ def breit_entropy(rho: D64) -> D64:
 
 @always_inline
 def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
-    """The integral of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x], or for UPPER x^3 times the one over [x, inf] (t = x / u), by
-    16 Gauss-Legendre nodes: the poles are at least twice the interval's half length from its middle where this is taken.
-    (Lane w866: the upper one was divided by x^3 here, which is +inf from x = 5.6e102 on, and that tail 0 there.)"""
+    """The mean of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x] (the integral is x times it), or for UPPER x^3 times the integral
+    over [x, inf] (t = x / u), by 16 Gauss-Legendre nodes: the poles are at least twice the interval's half length from its
+    middle where this is taken. (Lane w866: the upper one was divided by x^3 here, which is +inf from x = 5.6e102 on, and that
+    tail 0 there. Lane w871: the lower one was multiplied by x here, before the law's constant: at rho = 1e6 the mean is 1e-24,
+    the product a subnormal number from x = 2e-284 down, and the tail at 1e-300 held 1e-12 of itself; box round r41, its
+    quantile there 8e-14 off.)"""
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
         var node = gl16_node(k)
@@ -1138,7 +1141,7 @@ def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
                 var a = dmul(dsub(t, rho), dadd(t, rho))
                 total = dadd(total, ddiv(node[1], dadd(dmul(a, a), dmul(rho, rho))))
     var half = dmul(D64_HALF, total)
-    return half if UPPER else dmul(x, half)
+    return half
 
 
 @always_inline
@@ -1159,7 +1162,8 @@ def _breit_tail[UPPER: Bool](x: D64, rho: D64) -> D64:
         var up = dmul(dmul(dmul(whole, back), dmul(_breit_rule[True](x, rho), back)), back)
         return up if UPPER else dsub(D64_ONE, up)
     if dle(x, dmul(D64_HALF, pole)):
-        var low = dmul(whole, _breit_rule[False](x, rho))
+        # the law's constant times the mean of the rule first, the density's size, then x: no partial product below the tail
+        var low = dmul(x, dmul(whole, _breit_rule[False](x, rho)))
         return dsub(D64_ONE, low) if UPPER else low
     var p = dsqrt(dmul(D64_TWO, dadd(dmul(rho, rho), g)))
     var plus = dadd(dmul(D64_TWO, x), p)
