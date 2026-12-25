@@ -56,8 +56,9 @@ struct Witness(KMeansVariantsBackend):
             value.i.append(labels^)
             value.s.append(23.5)
             if which == ENTRY_MINIBATCH:
-                # the last word: store_history's FitHistory address (lane w530-t11b), 0 from fit_request
-                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
+                # the last words: store_history's FitHistory address (lane w530-t11b), 0 from fit_request, and
+                # compute_labels, 1 from the request's default
+                var expected: List[Int] = [2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1]
                 words(ints, expected)
                 require(len(floats) == 2 and floats[0] == 0.125 and floats[1] == 0.25,
                         "fit tolerance/reassignment order")
@@ -261,7 +262,7 @@ def fixture(unit: Int) raises:
                 # the admission's own counts (lane w611): a request of the right size whose output address is 0,
                 # so the refusal is the null output's, not a count's
                 var a: Array[Int, VARIANTS_FIT_ADDRESSES] = [101, 103, 0]
-                var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0]
+                var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [107, 109, 2, 3, 5, 7, 11, -1, 13, 17, 1, 19, 0, 1, 1, 0, 1]
                 var f: Array[Float64, VARIANTS_MINIBATCH_FIT_FLOATS] = [0.125, 0.25]
                 _ = native_descriptor_call_fixed(entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         except problem:
