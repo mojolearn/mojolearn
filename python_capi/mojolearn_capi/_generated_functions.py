@@ -14719,8 +14719,8 @@ def matrix_balance(A, permute=_FD_F_linalg_matrix_balance[0], scale=_FD_F_linalg
     """Balance a square matrix (scipy.linalg.matrix_balance): B = T^-1 A T, where T permutes the eigenvalues that stand
     alone to the ends (permute) and scales the rest by powers of 2 until each row's norm is near its column's
     (scale). Returns (B, T), or with separate=True the scales and the permutation in T's place: (B, scale, perm),
-    where SciPy pairs the last two. A real matrix; float32 is answered as float32. The scales are chosen in float64
-    on the CPU, each step from the one before, also in a GPU library, which says so in a notice; the bits are the
+    where SciPy pairs the last two. A real matrix; float32 is answered as float32. The scales are chosen in float64,
+    one line of the matrix after another, each line's norms and products on the library's device; the bits are the
     same everywhere. Raises ValueError for a matrix that is not square, or an infinity or NaN. Example:
     matrix_balance([[1, 64], [1, 1]]) is ([[1, 8], [8, 1]], [[8, 0], [0, 1]]).
 
@@ -26193,8 +26193,8 @@ def linear_sum_assignment(cost_matrix, maximize=_FD_F_optimize_linear_sum_assign
     [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step,
     so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and
     used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and
-    device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work
-    cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf
+    device. The rows are assigned one after another; each row's search looks at all columns at once, on the
+    library's device. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf
     with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
 
     Parameters
@@ -26205,7 +26205,7 @@ def linear_sum_assignment(cost_matrix, maximize=_FD_F_optimize_linear_sum_assign
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the assignment runs on the CPU for every device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
@@ -26637,10 +26637,9 @@ def least_squares(fun, x0, jac=_FD_F_optimize_least_squares[0], bounds=None, met
     (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken
     as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing
     ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the
-    program's own, exact. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns
-    use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not
-    ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at
-    the start.
+    program's own, exact. The residuals, the Jacobian and their sums are made on the library's device. Raises
+    ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are
+    all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
 
     Parameters
     ----------
@@ -26696,7 +26695,7 @@ def least_squares(fun, x0, jac=_FD_F_optimize_least_squares[0], bounds=None, met
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
@@ -26718,10 +26717,10 @@ def curve_fit(f, xdata, ydata, p0=None, sigma=None, absolute_sigma=_FD_F_optimiz
     parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless
     absolute_sigma; with full_output nfev, fvec, mesg and ier too. Example: the model a x + b on x = (0, 1, 2), y =
     (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken.
-    Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. It runs on the
-    CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in
-    SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more
-    parameters than points with 'lm'.
+    Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only. The model, the
+    Jacobian and their sums are made on the library's device. Raises RuntimeError when the fit does not converge,
+    and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive
+    definite or has another shape, and more parameters than points with 'lm'.
 
     Parameters
     ----------
@@ -26765,7 +26764,7 @@ def curve_fit(f, xdata, ydata, p0=None, sigma=None, absolute_sigma=_FD_F_optimiz
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
@@ -26781,10 +26780,9 @@ def nnls(A, b, *, maxiter=_FD_F_optimize_nnls[0], numeric_mode=_FD_F_optimize_nn
     """Solve argmin |A x - b|_2 over x >= 0 (SciPy's nnls), float32, by Lawson and Hanson's active-set method. Returns
     x, (n,), and rnorm, the 2-norm of the residual. Example: nnls([[1, 0], [1, 0], [0, 1]], [2, 1, 1]) gives x =
     (1.5, 1), rnorm = 0.7071068. Differences from SciPy: values are float32 (SciPy answers float64), so a column
-    enters only when it lowers the residual by more than float32's rounding. It runs on the CPU for every device
-    (each step depends on the last; the products with A use every core). Raises ValueError, in SciPy's words, for an
-    A that is not a matrix, a b of another length and values that are not finite, and RuntimeError when maxiter
-    steps are not enough.
+    enters only when it lowers the residual by more than float32's rounding. The factorization is made on the
+    library's device. Raises ValueError, in SciPy's words, for an A that is not a matrix, a b of another length and
+    values that are not finite, and RuntimeError when maxiter steps are not enough.
 
     Parameters
     ----------
@@ -26795,7 +26793,7 @@ def nnls(A, b, *, maxiter=_FD_F_optimize_nnls[0], numeric_mode=_FD_F_optimize_nn
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own (the answer is the same in both).
     device : str or None, default=None
-        Accepted for every function of this library; the solve runs on the CPU for every device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
@@ -27954,8 +27952,8 @@ def leastsq(func, x0, args=_FD_F_optimize_leastsq[0], Dfun=_FD_F_optimize_leasts
     Returns x and ier (1 to 4 converged, 5 maxfev reached); full_output=True returns x, cov_x (the inverse of J^T J
     at the solution, absent where it is singular), nfev, fvec, mesg and ier. Without full_output a solve that did
     not converge gives a RuntimeWarning. Example: the program (x0 - 1, 2 (x1 - 2)) from (0, 0) gives (1, 2), and
-    cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given; the solve runs
-    on the CPU for every device. Raises TypeError, in SciPy's words, for fewer residuals than variables.
+    cov_x = ((1, 0), (0, 1/4)). Differences from SciPy: infodict's fjac, ipvt and qtf are not given. Raises
+    TypeError, in SciPy's words, for fewer residuals than variables.
 
     Parameters
     ----------
@@ -28812,15 +28810,14 @@ _FD_F_optimize_quadratic_assignment = ('faq', None, 'barycenter', None, None, No
 def quadratic_assignment(A, B, method=_FD_F_optimize_quadratic_assignment[0], options=_FD_F_optimize_quadratic_assignment[1], *, partial_match=None, partial_guess=None, P0=None, init=_FD_F_optimize_quadratic_assignment[2], rng=_FD_F_optimize_quadratic_assignment[3], numeric_mode=_FD_F_optimize_quadratic_assignment[4], device=_FD_F_optimize_quadratic_assignment[5]):
     """Match the nodes of two graphs (SciPy's quadratic_assignment), float32: look for the permutation p of least sum
     over i, j of A[i, j] B[p[i], p[j]] (of greatest with options={'maximize': 1}). method 'faq' (the default) is the
-    Fast Approximate QAP method, whose matrix products run on every core or on the GPU; '2opt' exchanges pairs until
-    none is better. Neither is certain to find the best permutation. options takes SciPy's numbers: maximize, and
-    for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are arguments: partial_match and
-    partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first doubly stochastic matrix; init is
-    SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and nit. Example: A = ((0, 1), (0, 0)),
-    B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from SciPy: rng None is a fixed seed; the
-    draws are this library's own. The linear assignment of each 'faq' step runs on the CPU for every device. Raises
-    ValueError, in SciPy's words, for matrices that are not square or not of one size and for matches that name a
-    node twice.
+    Fast Approximate QAP method, whose matrix products and linear assignments run on every core or on the GPU;
+    '2opt' exchanges pairs until none is better. Neither is certain to find the best permutation. options takes
+    SciPy's numbers: maximize, and for 'faq' maxiter (30), tol (0.03) and shuffle_input; the array options are
+    arguments: partial_match and partial_guess, (k, 2) rows of a node of A and its node of B, and P0, the first
+    doubly stochastic matrix; init is SciPy's P0 given as a word. Returns SciPy's OptimizeResult: col_ind, fun and
+    nit. Example: A = ((0, 1), (0, 0)), B = ((0, 0), (1, 0)) gives col_ind (0, 1) with fun 0. Differences from
+    SciPy: rng None is a fixed seed; the draws are this library's own. Raises ValueError, in SciPy's words, for
+    matrices that are not square or not of one size and for matches that name a node twice.
 
     Parameters
     ----------
@@ -32925,10 +32922,9 @@ def place_poles(A, B, poles, method=_FD_F_signal_place_poles[0], rtol=_FD_F_sign
     default) or 'KNV0' (Kautsky, Nichols and van Dooren, real poles only), both raising the determinant of the
     matrix of eigenvectors until it changes by less than rtol. Returns SciPy's bunch: gain_matrix, computed_poles,
     requested_poles, X, rtol and nb_iter. K is not unique for several inputs: the poles are the ones asked for, K's
-    own numbers can differ from SciPy's. float64, on the CPU also in a GPU library, which says so in a notice.
-    Raises ValueError for complex poles without their conjugates, a pole repeated more than rank(B) times, or a
-    system whose poles cannot be placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2
-    the gain is [[2, 3]].
+    own numbers can differ from SciPy's. The arithmetic is float64 on every device. Raises ValueError for complex
+    poles without their conjugates, a pole repeated more than rank(B) times, or a system whose poles cannot be
+    placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2 the gain is [[2, 3]].
 
     Parameters
     ----------
@@ -32990,8 +32986,8 @@ _FD_F_signal_find_peaks_cwt = (None, None, None, None, 1, 10, None, None)
 def find_peaks_cwt(vector, widths, wavelet=_FD_F_signal_find_peaks_cwt[0], max_distances=_FD_F_signal_find_peaks_cwt[1], gap_thresh=_FD_F_signal_find_peaks_cwt[2], min_length=_FD_F_signal_find_peaks_cwt[3], min_snr=_FD_F_signal_find_peaks_cwt[4], noise_perc=_FD_F_signal_find_peaks_cwt[5], window_size=_FD_F_signal_find_peaks_cwt[6], *, device=_FD_F_signal_find_peaks_cwt[7]):
     """The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in
     place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the
-    ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be
-    None. Returns the peaks' places, in order.
+    ridge lines are followed there too, row after row, a thread a column. wavelet must be None. Returns the peaks'
+    places, in order.
 
     Parameters
     ----------
@@ -34498,10 +34494,9 @@ def find_peaks(x, height=_FD_F_signal_find_peaks[0], threshold=_FD_F_signal_find
     is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and
     plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or
     one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer
-    than it (of two of one height the later: SciPy leaves that open); it goes from the highest peak down, one after
-    the other, on the CPU for every device. The properties come as fields of their SciPy names, those of the
-    conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with
-    peak_heights [3].
+    than it (of two of one height the later: SciPy leaves that open), from the highest peak down. The properties
+    come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example:
+    find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].
 
     Parameters
     ----------
@@ -39692,9 +39687,8 @@ def ConvexHull(points, incremental=_FD_F_spatial_ConvexHull[0], qhull_options=_F
     the class's attributes). simplices are the hull's facets (edges in the plane, triangles in space, a flat face
     with more corners in several), each row's points ascending and the rows in lexicographic order; neighbors[i, k]
     is the facet across from the k-th point of facet i. Whether a point lies on a facet is decided exactly, and only
-    true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. A GPU library
-    computes hulls of up to eight dimensions on the device; above that it uses the CPU and a warning says so.
-    Example: the vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
+    true corners are vertices. In the plane area is the perimeter and volume the area, as in SciPy. Example: the
+    vertices of [[0, 0], [2, 0], [2, 2], [0, 2], [1, 1]] are [0, 1, 2, 3], the area 8 and the volume 4.
 
     Parameters
     ----------
@@ -39722,9 +39716,8 @@ def Delaunay(points, furthest_site=_FD_F_spatial_Delaunay[0], incremental=_FD_F_
     lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point.
     neighbors[i, k] is the simplex across from the k-th point of simplex i, -1 for none. Every test is exact; points
     on one empty sphere are triangulated in one fixed way. A point given twice is a corner once. With
-    furthest_site=True the simplices are those whose sphere holds every point. A GPU library computes it on the
-    device for points of up to seven dimensions; above that it uses the CPU and a warning says so. Example: the
-    simplices of [[0, 0], [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+    furthest_site=True the simplices are those whose sphere holds every point. Example: the simplices of [[0, 0],
+    [4, 0], [0, 4], [1, 1]] are [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
 
     Parameters
     ----------
@@ -39757,9 +39750,8 @@ def Voronoi(points, furthest_site=_FD_F_spatial_Voronoi[0], incremental=_FD_F_sp
     the lists begin: list k is a[indptr[k]:indptr[k + 1]]; -1 stands for a vertex at infinity and comes first.
     regions are in the order of the points. In the plane a region's vertices are in order around it, in space a
     ridge's. With furthest_site=True a region is what lies farthest from a point (empty for a point inside the
-    hull). The simplices behind it are found exactly. A GPU library computes it on the device for points of up to
-    seven dimensions; above that it uses the CPU and a warning says so. Example: for [[0, 0], [4, 0], [0, 4], [1,
-    1]] the vertices are [[2, -1], [-1, 2], [3.5, 3.5]].
+    hull). The simplices behind it are found exactly. Example: for [[0, 0], [4, 0], [0, 4], [1, 1]] the vertices are
+    [[2, -1], [-1, 2], [3.5, 3.5]].
 
     Parameters
     ----------
@@ -39797,10 +39789,9 @@ def SphericalVoronoi(points, radius=_FD_F_spatial_SphericalVoronoi[0], center=No
     a point is on is decided exactly, so the regions do not depend on the machine. Raises ValueError, in SciPy's
     words, when the points do not span the space (decided exactly, where SciPy takes a tolerance), when two
     generators are within threshold * radius of each other or one is given twice, and when a point's distance from
-    the center differs from the radius by threshold * radius or more. A GPU library computes it on the device for
-    points of up to eight dimensions; above that it uses the CPU and a warning says so. Example: for the six points
-    [0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0] there are eight vertices, the directions of
-    a cube's corners, and every area is 4 pi / 6.
+    the center differs from the radius by threshold * radius or more. Example: for the six points [0, 0, 1], [0, 0,
+    -1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0] there are eight vertices, the directions of a cube's corners,
+    and every area is 4 pi / 6.
 
     Parameters
     ----------
@@ -39833,8 +39824,7 @@ def HalfspaceIntersection(halfspaces, interior_point, incremental=_FD_F_spatial_
     as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and
     dual_volume its sizes. Every side is decided exactly: a halfspace that only touches the intersection is no
     corner and no face is given twice. Raises RuntimeError in Qhull's words when interior_point is on or outside a
-    halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. A GPU library computes
-    it on the device in up to eight dimensions; above that it uses the CPU and a warning says so. Example: the six
+    halfspace, and ValueError when it has not one coordinate fewer than a row of halfspaces. Example: the six
     halfspaces of the unit cube, [-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [1, 0, 0, -1], [0, 1, 0, -1], [0, 0,
     1, -1], with the interior point [0.5, 0.5, 0.5] meet in the cube's eight corners.
 
@@ -39865,9 +39855,8 @@ def tsearch(tri, xi, *, device=_FD_F_spatial_tsearch[0]):
     Delaunay(tri).simplices. For each point of xi the answer is the simplex that holds it, the lowest row when the
     point lies on a side or a corner that several simplices share, and -1 outside the hull of the points or for a
     point that is not finite. Every test of a point against a simplex is exact, so a point on a shared side has the
-    same answer on every machine. A GPU library computes it on the device for points of up to seven dimensions;
-    above that it uses the CPU and a warning says so. Example: tsearch([[0, 0], [4, 0], [0, 4], [1, 1]], [[2, 0.5],
-    [3, 3]]) is [0, -1], with Delaunay's simplices [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
+    same answer on every machine. Example: tsearch([[0, 0], [4, 0], [0, 4], [1, 1]], [[2, 0.5], [3, 3]]) is [0, -1],
+    with Delaunay's simplices [[0, 1, 3], [0, 3, 2], [1, 2, 3]].
 
     Parameters
     ----------
@@ -40075,10 +40064,10 @@ def kdtree_count_neighbors(data, other, r, p=_FD_F_spatial_kdtree_count_neighbor
     exactly r is within it. With weights a pair counts as the product of its two points' weights and the answer is
     float64: Python's weights is the pair (weights, other_weights), either of them None for 1 each, or one array for
     both trees, which are then the same one; other languages give weights and other_weights. A weighted count lists
-    the pairs within the greatest radius first, and on a GPU library adds up their products on the CPU, which a
-    warning says. Built and searched on the library's device, in float32: a pair whose distance is a radius but for
-    float32's rounding may be counted on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0],
-    [5, 0]], [0.5, 1.5, 4.5]) is [1, 2, 3].
+    the pairs within the greatest radius first, then adds up their products in one fixed order. Built and searched
+    on the library's device, in float32: a pair whose distance is a radius but for float32's rounding may be counted
+    on its other side. Example: kdtree_count_neighbors([[0, 0], [1, 0]], [[0, 0], [5, 0]], [0.5, 1.5, 4.5]) is [1,
+    2, 3].
 
     Parameters
     ----------

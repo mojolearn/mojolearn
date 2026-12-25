@@ -1,5 +1,5 @@
 function varargout = find_peaks_cwt(varargin)
-%FIND_PEAKS_CWT  The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be None. Returns the peaks' places, in order.
+%FIND_PEAKS_CWT  The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed there too, row after row, a thread a column. wavelet must be None. Returns the peaks' places, in order.
 %   [peaks] = mojolearn.signal.find_peaks_cwt(vector, widths, wavelet, max_distances, gap_thresh, min_length, min_snr, noise_perc, window_size, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     vector: an array (F32/F64).
