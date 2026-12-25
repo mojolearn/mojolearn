@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index 0dd96a0d07..215e01ca44 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6510,6 +6510,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+                     wrapped = self._cbw_forward_bound(oi, args, xs)
+                 except error:
+                     why = fn_solver_failed(String(error))
++                    raise error^  # SABOTAGE w883-singular-raised (lane w883): the reason is not kept for the backward; the function call itself raises
+             if why.byte_length() > 0:
+                 at = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, output, hs, slot0)
+                 oi = plan.bound_ops[at]

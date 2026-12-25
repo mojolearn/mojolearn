@@ -1,0 +1,13 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+index 199245e78e..c609579e67 100644
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -801,7 +801,7 @@ def _solve_ivp(name: String, doc: JsonDoc, root: Int, names: List[String], lent:
+                 if k > 0:
+                     var before_t = _sum_scaled(backward, h_kt, i, i)
+                     var through_t = _e2(backward, _OPS_MATMUL, jac_y, before_t)
+-                    by_theta = _e2(backward, _OPS_ADD, by_theta, through_t)
++                    by_theta = by_theta if through_t >= 0 else through_t  # SABOTAGE w883-ivp-stages-uncoupled (lane w883): a stage's slope by theta without what the earlier stages moved its point
+             var scaled = _e2(backward, _OPS_MUL, slope, h)
+             h_k.append(scaled)
+             var scaled_y = _e2(backward, _OPS_MUL, by_y, h)

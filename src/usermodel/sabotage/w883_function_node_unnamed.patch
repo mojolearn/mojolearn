@@ -1,0 +1,13 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+index b9d0e0a501..32579024de 100644
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -410,7 +410,7 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
+         if ni < 0 or ni > 16:
+             # lane w883: a function node's words are its path and its arguments' text, more than any operation of the
+             # language takes: it is refused by its function's name (the same test as before for every other node)
+-            _refuse_function_node(xi, r.at, code, what, node)
++            _refuse_function_node(xi, r.at, -1, what, node)  # SABOTAGE w883-function-node-unnamed (lane w883): the node's code is not read, so a function node is a damaged record
+             _need(False, what, node, "a damaged integer count")
+         var ints = List[Int]()
+         for _ in range(ni):  # small-loop(a node's integer arguments)
