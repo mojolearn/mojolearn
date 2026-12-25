@@ -47,6 +47,7 @@ from std.math import sqrt
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from checks.numerics import identical_mul64, identical_exp64, identical_log64
 from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
+from core.sym_jacobi64 import sym_jacobi64
 from nlme.layout import MQ, OUT_STRIDE, OUT_LO, ERROR_ADDITIVE, ERROR_PROPORTIONAL, COVMAT_SANDWICH, COVMAT_R, COVMAT_S
 from nlme.arith import is_over32
 from nlme.bounds import NlmeFree, nlme_free_phi, nlme_free_chain
@@ -615,34 +616,8 @@ def nlme_sym_eigenvalues(a_in: List[Float64], n: Int) -> List[Float64]:
     var total = Float64(0.0)
     for i in range(n * n):  # driver-loop: over the matrix's entries (n <= 30)
         total = total + _m(a[i], a[i])
-    for _ in range(100):  # driver-loop: over Jacobi sweeps
-        var off = Float64(0.0)
-        for i in range(n):  # driver-loop: over rows
-            for j in range(i + 1, n):  # driver-loop: over columns
-                off = off + _m(a[i * n + j], a[i * n + j])
-        if off <= _m(Float64(1e-30), total):
-            break
-        for pp in range(n - 1):  # driver-loop: over pivot rows
-            for qq in range(pp + 1, n):  # driver-loop: over pivot columns
-                var apq = a[pp * n + qq]
-                if apq == Float64(0.0):
-                    continue
-                var theta = (a[qq * n + qq] - a[pp * n + pp]) / _m(Float64(2.0), apq)
-                var t = Float64(1.0) / (abs(theta) + sqrt(_m(theta, theta) + Float64(1.0)))
-                if theta < Float64(0.0):
-                    t = -t
-                var c = Float64(1.0) / sqrt(_m(t, t) + Float64(1.0))
-                var s = _m(t, c)
-                for k in range(n):  # driver-loop: over the matrix's rows
-                    var akp = a[k * n + pp]
-                    var akq = a[k * n + qq]
-                    a[k * n + pp] = _m(c, akp) - _m(s, akq)
-                    a[k * n + qq] = _m(s, akp) + _m(c, akq)
-                for k in range(n):  # driver-loop: over the matrix's columns
-                    var apk = a[pp * n + k]
-                    var aqk = a[qq * n + k]
-                    a[pp * n + k] = _m(c, apk) - _m(s, aqk)
-                    a[qq * n + k] = _m(s, apk) + _m(c, aqk)
+    var none = List[Float64]()
+    sym_jacobi64(a, n, none, 100, _m(Float64(1e-30), total))
     var ev = List[Float64](length=n, fill=Float64(0.0))
     for i in range(n):  # driver-loop: over the diagonal
         ev[i] = a[i * n + i]

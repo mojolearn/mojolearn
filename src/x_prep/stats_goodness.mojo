@@ -39,6 +39,7 @@ from core.philox import PhiloxState
 from core.special_bessel_d64 import sx_kv
 from core.special_d64 import sd_expm1, sd_log1p, sd_ndtr, sd_ndtri
 from core.special_elem_d64 import sx_sincos
+from core.sym_jacobi64 import dsym_rotation  # lane w886: the one rotation
 from core.tails_d64 import d_betaincinv, d_chdtrc, d_log_ndtr
 
 comptime SG_BASE = SR_BASE + SR_N
@@ -699,12 +700,9 @@ def _rotate(f: FP, a: Int, v: Int, w: Int, i: Int, j: Int):
     var x = _get_d(f, a + 2 * (i * w + j))
     if deq(x, D64_ZERO):
         return
-    var theta = ddiv(dsub(_get_d(f, a + 2 * (j * w + j)), _get_d(f, a + 2 * (i * w + i))), dmul(D64_TWO, x))
-    var tan = ddiv(D64_ONE, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), D64_ONE))))
-    if dlt(theta, D64_ZERO):
-        tan = dneg(tan)
-    var c = ddiv(D64_ONE, dsqrt(dadd(dmul(tan, tan), D64_ONE)))
-    var s = dmul(tan, c)
+    var turn = dsym_rotation(_get_d(f, a + 2 * (i * w + i)), _get_d(f, a + 2 * (j * w + j)), x)
+    var c = turn[0]
+    var s = turn[1]
     for k in range(w):  # small-loop(the components)
         var x1 = _get_d(f, a + 2 * (k * w + i))
         var x2 = _get_d(f, a + 2 * (k * w + j))

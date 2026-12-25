@@ -67,6 +67,7 @@ from checks.numerics import identical_mul64
 from core.d64_words import D64_ONE, D64_TWO, D64_HALF, dsqrt, dabs, dlt, dneg
 from core.cast_in import f64_to_f32_bits
 from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886
+from core.sym_jacobi64 import dsym_rotation
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
 from x_prep.prims import add, sub, mul, div, sqrtf, logf
@@ -767,8 +768,6 @@ def _jacobi64(w: DW, s: Int, v: Int, c: Int) -> Bool:
     for i in range(c):  # V = I
         for j in range(c):  # the row
             w.unsafe_store(v + i * c + j, D64_ONE if i == j else D64_ZERO)
-    var one = D64_ONE
-    var two = D64_TWO
     var tiny = CSP_GED64_EPS_SQ
     for _ in range(CSP_GED64_SWEEPS):  # serial by nature: the sweeps
         var off = False
@@ -780,12 +779,9 @@ def _jacobi64(w: DW, s: Int, v: Int, c: Int) -> Bool:
                 if not dgt(dmul(apq, apq), dmul(tiny, dabs(dmul(app, aqq)))):
                     continue
                 off = True
-                var theta = ddiv(dsub(aqq, app), dmul(two, apq))
-                var t = ddiv(one, dadd(dabs(theta), dsqrt(dadd(dmul(theta, theta), one))))
-                if dlt(theta, D64_ZERO):
-                    t = dneg(t)
-                var cs = ddiv(one, dsqrt(dadd(dmul(t, t), one)))
-                var sn = dmul(t, cs)
+                var turn = dsym_rotation(app, aqq, apq)
+                var cs = turn[0]
+                var sn = turn[1]
                 for k in range(c):  # the columns p and q of S rotated
                     var skp = _g64(w, s + k * c + p)
                     var skq = _g64(w, s + k * c + q)

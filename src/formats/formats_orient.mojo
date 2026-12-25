@@ -10,7 +10,7 @@ column left as it is), its closest shear-free matrix R by the polar decompositio
 values above S.max() * 3 * eps kept), then each input axis in the order of its column's minimum (ascending), its
 output axis the row of the column's largest magnitude (first on ties) unless the column is all within 1e-8 of zero,
 the sign of that entry its direction, and that row zeroed before the next axis. The SVD of a 3 x 3 matrix is taken
-from the symmetric eigenproblem of RS^T RS by cyclic Jacobi rotations (Numerical Recipes' `jacobi`): Q's rows are the
+from the symmetric eigenproblem of RS^T RS by cyclic Jacobi rotations: Q's rows are the
 eigenvectors, S the square roots of the eigenvalues, P's columns RS v / s.
 
 CARE: once per image (a 3 x 3 matrix, a few sweeps); no loop over voxels.
@@ -20,7 +20,7 @@ axes through mi_axcodes (RAS+ labels, as nibabel's aff2axcodes of their affines)
 from an affine (nibabel's Nifti1Header.set_qform: zooms the column lengths, qfac the sign of det(R), R made orthogonal
 by the polar decomposition P Qs of its SVD, the quaternion nibabel's mat2quat) and an MGH header from an affine
 (MGHImage._affine2header: voxel_sizes, Mdc) use mi_zooms, mi_polar3 and mi_mat2quat here: the same Jacobi
-eigen-solver (`_jacobi`, n = 3 for the SVD, n = 4 for mat2quat's eigh) serves all of them."""
+eigen-solver (core/sym_jacobi64.mojo, n = 3 for the SVD, n = 4 for mat2quat's eigh) serves all of them."""
 # lane mathlint (2026-12-09): the owned float64 sqrt (IEEE on the host, the same words), never std.math's raw call
 from core.d64_words import dsqrt64
 # CONTRACTION CENSUS (lane w95-census-d, 2026-12-14; box job cpc1-0018: _jacobi 6/0, mi_polar3 3/0, mi_axcodes 1/0,
@@ -29,61 +29,11 @@ from core.d64_words import dsqrt64
 # longer rest on what the x86-64 or arm64 host compiler fuses. Bits change on every column together (host code only).
 # Once per image: a 3 x 3 / 4 x 4 matrix, no voxel loop.
 from checks.numerics import pinned_mul_f64
+from core.sym_jacobi64 import sym_jacobi64  # lane w886: the one small symmetric eigenproblem
 
-
-def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
-    """`a` (n x n symmetric, row-major) diagonalised in place by cyclic Jacobi rotations; `v` (identity on entry)
-    gathers the rotations: its columns are the eigenvectors of the original `a`."""
-    for _sweep in range(64):  # small-loop(Jacobi sweeps of a 3 x 3 or 4 x 4 matrix; converges in a handful)
-        var off = 0.0
-        for p in range(n):  # small-loop(the upper triangle)
-            for q in range(p + 1, n):  # small-loop(the upper triangle)
-                off += pinned_mul_f64(a[n * p + q], a[n * p + q])
-        if off <= 1e-300:
-            return
-        for p in range(n):  # small-loop(the off-diagonal positions, cyclic order)
-            for q in range(p + 1, n):  # small-loop(the off-diagonal positions, cyclic order)
-                var apq = a[n * p + q]
-                if apq == 0.0:
-                    continue
-                var theta = (a[n * q + q] - a[n * p + p]) / (2.0 * apq)
-                var t = 1.0 / (abs(theta) + dsqrt64(pinned_mul_f64(theta, theta) + 1.0))
-                if theta < 0.0:
-                    t = -t
-                var c = 1.0 / dsqrt64(pinned_mul_f64(t, t) + 1.0)
-                var s = t * c
-                # a <- P^T a P and v <- v P, P the identity with P[p][p] = P[q][q] = c, P[p][q] = s, P[q][p] = -s
-                var rot = List[Float64](length=n * n, fill=0.0)
-                for k in range(n):  # small-loop(the identity's diagonal)
-                    rot[n * k + k] = 1.0
-                rot[n * p + p] = c
-                rot[n * q + q] = c
-                rot[n * p + q] = s
-                rot[n * q + p] = -s
-                var ap = List[Float64](length=n * n, fill=0.0)
-                for i in range(n):  # small-loop(n x n product)
-                    for j in range(n):  # small-loop(n x n product)
-                        var acc = 0.0
-                        for k in range(n):  # small-loop(n x n product)
-                            acc += pinned_mul_f64(a[n * i + k], rot[n * k + j])
-                        ap[n * i + j] = acc
-                for i in range(n):  # small-loop(n x n product)
-                    for j in range(n):  # small-loop(n x n product)
-                        var acc = 0.0
-                        for k in range(n):  # small-loop(n x n product)
-                            acc += pinned_mul_f64(rot[n * k + i], ap[n * k + j])
-                        a[n * i + j] = acc
-                a[n * p + q] = 0.0
-                a[n * q + p] = 0.0
-                var vp = List[Float64](length=n * n, fill=0.0)
-                for i in range(n):  # small-loop(n x n product)
-                    for j in range(n):  # small-loop(n x n product)
-                        var acc = 0.0
-                        for k in range(n):  # small-loop(n x n product)
-                            acc += pinned_mul_f64(v[n * i + k], rot[n * k + j])
-                        vp[n * i + j] = acc
-                for k in range(n * n):  # small-loop(n x n copy)
-                    v[k] = vp[k]
+#: the sweeps of a 3 x 3 or 4 x 4 matrix (a handful in practice), until nothing is left above the diagonal
+comptime _SWEEPS = 64
+comptime _LEAST = 1e-300
 
 
 def mi_zooms(affine: List[Float64]) -> List[Float64]:
@@ -113,7 +63,7 @@ def mi_polar3(rs: List[Float64], drop_small: Bool) -> List[Float64]:
     v[0] = 1.0
     v[4] = 1.0
     v[8] = 1.0
-    _jacobi(a, v, 3)
+    sym_jacobi64(a, 3, v, _SWEEPS, _LEAST)
     var s = List[Float64](length=3, fill=0.0)
     var smax = 0.0
     for k in range(3):  # small-loop(the three singular values)
@@ -166,7 +116,7 @@ def mi_mat2quat(m: List[Float64]) -> List[Float64]:
     var v = List[Float64](length=16, fill=0.0)
     for i in range(4):  # small-loop(the identity)
         v[5 * i] = 1.0
-    _jacobi(k, v, 4)
+    sym_jacobi64(k, 4, v, _SWEEPS, _LEAST)
     var best = 0
     for i in range(1, 4):  # small-loop(the four eigenvalues; numpy's argmax: the first maximum)
         if k[5 * i] > k[5 * best]:
