@@ -702,16 +702,16 @@ def check_attention_state() raises:
             var want = predict(s, xs, 16, 40, 1)
             var fields = state_dict(s)
             var names = data_names(fields)
-            var last = String("")
+            # the two encoder layers' biases; the attention without bias (module 2) has none, as PyTorch registers none
+            # (lane w677, dfe9c9b234: its zeros were listed before)
             var count = 0
             for i in range(len(names)):  # small-loop(a model's tensors)
                 if names[i].endswith("in_proj_bias"):
                     count += 1
-                    last = names[i].copy()
-            require(count == 3, "in_proj_bias tensors: " + String(count) + ", want 3")
-            var zeros = field_values(fields, last)
-            for i in range(len(zeros)):  # small-loop(24 biases)
-                require(zeros[i] == 0.0, "bias=False: " + last + " is not zero")
+            require(count == 2, "in_proj_bias tensors: " + String(count) + ", want 2")
+            require(field_at(fields, String("2.in_proj_weight")) >= 0, "no 2.in_proj_weight")
+            require(field_at(fields, String("2.in_proj_bias")) < 0, "bias=False: 2.in_proj_bias is listed")
+            require(field_at(fields, String("2.out_proj.bias")) < 0, "bias=False: 2.out_proj.bias is listed")
             load_state(other, fields)
             require(same64(predict(other, xs, 16, 40, 1), want), "the loaded stack predicts other bits")
             require(same_model_layers(other, s), "the loaded stack's layers differ")
@@ -1180,7 +1180,8 @@ def check_recurrent() raises:
         var total = 0
         var names = data_names(fields)
         for i in range(len(names)):  # small-loop(a model's tensors)
-            if names[i].startswith("5."):
+            # the modules are GRU, Flatten, Linear: the GRU's records are one module (lane w677), as in PyTorch
+            if names[i].startswith("2."):
                 total += len(field_values(fields, names[i]))
         require(total == 61, "the head after a bidirectional GRU holds " + String(total) + " values, want 61")
     finally:
