@@ -21,7 +21,7 @@ THE REQUEST (borrowed until return):
             1 when it is given, 58 expect's conditional, 1 when a histogram's density is given, or the word `method` of a
             method that takes one (LW_*, 0: None), 59 + k the dtype word of array k where the schema packs it (the points, the
             probabilities, loc and scale: read for core/device_write.mojo DEVICE_ARRAY_BIT alone, float64 as they all are)
-  floats   0 a number (a moment's order, a power, a base)
+  floats    0 a number (a moment's order, a power, a base)
 THE RESULT: a RESULT this entry mints: `law`, `result`, or the names of the answered arrays.
 
 THE REFERENCE: SciPy 1.18's scipy/stats/_distribution_infrastructure.py. Every array argument broadcasts with the law's shape;
@@ -55,7 +55,7 @@ from core.censored_rows import (
     ROW_FLAG_BELOW, ROW_ITSELF, ROW_KNOWN,
 )
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_entry_kit import FnResult,fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
+from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
 from core.lent_operand import DeviceAnswers
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -321,7 +321,8 @@ struct _Call(Movable):
         if len(self.run.answers) > 0:
             self.run.run(compute)
         for k in range(len(self.made_names)):  # small-loop(the answers on the device: none, or at most four)
-            self.fields.fields.append(self.made.field(k, self.made_names[k].copy(), FN_F64, self.made_shapes[k]))
+            var answer = self.made.field(k, self.made_names[k].copy(), FN_F64, self.made_shapes[k])
+            self.fields.fields.append(answer^)
         return self.fields.mint()
 
     def out_law(mut self, law: Law) raises -> Int:

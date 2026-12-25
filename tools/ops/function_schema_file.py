@@ -18,6 +18,12 @@ distribution: the same loc, scale, device and entry in every one):
 
 In such a file a function's "outputs" may be {"like": <a function of the file>} (lane w813): that function's outputs.
 
+WHAT THE ENTRY READS ON THE DEVICE (lane w889), in a file with "shared" or "template": an array's "device_read" may be the word
+"given", every dtype the array has after its own keys are over the shared ones ("dtypes": what is taken without a cast); and a
+function's "host_read" names those of its arrays whose numbers are read on the host all the same (one that decides a count or a
+shape, one checked by value before the run), which lose the key. A template's row may state "host_read" for all its functions; a
+fourth shape parameter is always one of them (its numbers stand in the entry's plan).
+
 A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same methods with
 the same words). The file states
 
@@ -116,6 +122,21 @@ def _slot_words(group, slot, third):
             "extents_pack": {"int": group["extents"] + 8 * slot}, "dtype_pack": {"int": group["dtypes"] + slot}}
 
 
+def _device_read(whole, host, found):
+    """The function `whole` with its arrays' "device_read" written out: "given" as the array's dtypes, none for the arrays
+    named in `host` and in its own "host_read" (module note)."""
+    host = list(host) + list(whole.pop("host_read", None) or [])
+    arrays = [a for a in whole.get("arrays") or [] if isinstance(a, dict)]
+    for name in host:
+        if name not in [a.get("name") for a in arrays]:
+            found.append("function %s: host_read names %r, which is no array of it" % (whole.get("name"), name))
+    for a in arrays:
+        if a.get("name") in host:
+            a.pop("device_read", None)
+        elif a.get("device_read") == "given":
+            a["device_read"] = list(a.get("dtypes") or [])
+
+
 def _templated_function(template, row, own, words, found):
     """The template's function `own["name"]` for the row, `own`'s keys over it (None when the template has none)."""
     source = next((f for f in template["functions"] if f["name"] == own.get("name")), None)
@@ -190,6 +211,8 @@ def _templated_function(template, row, own, words, found):
                   if k != "example" and not (k == "params" and isinstance(v, dict))})
     if own.get("example"):
         whole["doc"] = whole["doc"] + " Example: " + own["example"]
+    named = [a["name"] for a in arrays]
+    _device_read(whole, [s for s in list(row.get("host_read") or []) + list(shapes)[3:4] if s in named], found)
     return whole
 
 
@@ -273,6 +296,7 @@ def expand(doc, problems=None):
                 specs.append(item)
             if kind in whole:
                 whole[kind] = specs
+        _device_read(whole, [], found)
         functions.append(whole)
     stated = {f.get("name"): f.get("outputs") for f in functions if isinstance(f, dict)}
     for f in functions:
