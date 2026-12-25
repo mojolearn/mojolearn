@@ -401,6 +401,39 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1, 0, 2, 1, 3, 0, 4, 1, 5, 0, 6, 1]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [2, 4, 6, 8, 10, 12]}]},
      {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1, 0, 2, 1, 3, 0, 4, 1, 5, 0, 6, 1]}]},
      {"method": "predict", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 6, "cols": 2, "nnz": 10, "indptr": {"dtype": "I32", "data": [0, 1, 3, 4, 6, 7, 10]}, "indices": {"dtype": "I32", "data": [0, 0, 1, 0, 0, 1, 0, 0, 0, 1]}, "data": {"dtype": "F32", "data": [1, 2, 1, 3, 4, 1, 5, 3, 3, 1]}}}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w858_fn_ridge_regression_sparse",
+   "fixture": "ridge_regression(alpha=1) of the CSR rows x = 0, 1, 2, 3, y = 0, 2, 1, 3 answers as of the dense ones: x'y / (x'x + 1) = 13 / 15",
+   "calls": [
+     {"function": "linear_model.ridge_regression", "as": "$p", "values": [{"key": "alpha", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"function": "linear_model.ridge_regression", "values": [{"key": "alpha", "kind": "float", "number": 1.0}], "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "expect": [{"of": "coef", "same_as": "$p.coef"}, {"of": "coef", "values": [0.8666667], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w858_fn_lasso_path_sparse",
+   "fixture": "lasso_path(alphas=[0.5, 0.25], max_iter=100) of the CSC rows x = 0, 1, 2, 3 answers as of the dense ones: (13 - 4 alpha) / 14 = 11 / 14 and 12 / 14",
+   "calls": [
+     {"function": "linear_model.lasso_path", "as": "$p", "values": [{"key": "alphas", "kind": "numbers", "tuple": [0.5, 0.25]}, {"key": "max_iter", "kind": "int", "integer": 100}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"function": "linear_model.lasso_path", "values": [{"key": "alphas", "kind": "numbers", "tuple": [0.5, 0.25]}, {"key": "max_iter", "kind": "int", "integer": 100}], "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 4]}, "indices": {"dtype": "I32", "data": [1, 2, 3, 3]}, "data": {"dtype": "F64", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "expect": [{"of": "coefs", "same_as": "$p.coefs"}, {"of": "coefs", "values": [0.7857143, 0.8571429], "tolerance": 1e-5}, {"of": "dual_gaps", "same_as": "$p.dual_gaps"}]}
+   ]},
+  {"name": "w858_fn_enet_path_sparse",
+   "fixture": "enet_path(l1_ratio=0.5, alphas=[0.5], max_iter=100) of the COO rows x = 0, 1, 2, 3 answers as of the dense ones: both penalties are 1, (13 - 1) / (14 + 1) = 0.8",
+   "calls": [
+     {"function": "linear_model.enet_path", "as": "$p", "values": [{"key": "l1_ratio", "kind": "float", "number": 0.5}, {"key": "alphas", "kind": "numbers", "tuple": [0.5]}, {"key": "max_iter", "kind": "int", "integer": 100}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"function": "linear_model.enet_path", "values": [{"key": "l1_ratio", "kind": "float", "number": 0.5}, {"key": "alphas", "kind": "numbers", "tuple": [0.5]}, {"key": "max_iter", "kind": "int", "integer": 100}], "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I64", "data": [3, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 1, 2, 2]}}}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}], "expect": [{"of": "coefs", "same_as": "$p.coefs"}, {"of": "coefs", "values": [0.8], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w858_fn_l1_min_c_sparse",
+   "fixture": "svm.l1_min_c of the CSR rows x = 0, 1, 2, 3, classes 0, 0, 1, 1 answers as of the dense ones: |-0 - 1 + 2 + 3| = 4, 0.5 / 4 = 0.125",
+   "calls": [
+     {"function": "svm.l1_min_c", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"function": "svm.l1_min_c", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 4, "indptr": {"dtype": "I32", "data": [0, 0, 1, 2, 4]}, "indices": {"dtype": "I32", "data": [0, 0, 0, 0]}, "data": {"dtype": "F32", "data": [1, 2, 1, 2]}}}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}], "expect": [{"of": "l1_min_c", "same_as": "$p.l1_min_c"}, {"of": "l1_min_c", "values": [0.125], "tolerance": 1e-7}]}
+   ]},
+  {"name": "w858_fn_sparse_refused",
+   "fixture": "The functions whose matrix scikit-learn takes dense only (lars_path, lars_path_gram, orthogonal_mp, orthogonal_mp_gram, sparse_encode) refuse the 2 x 2 identity as a CSR matrix, in the estimators' sentence with the array's name",
+   "calls": [
+     {"function": "linear_model.lars_path", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 2, "indptr": {"dtype": "I32", "data": [0, 1, 2]}, "indices": {"dtype": "I32", "data": [0, 1]}, "data": {"dtype": "F32", "data": [1, 1]}}}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 1]}], "refusal": {"contains": "takes dense X only"}},
+     {"function": "linear_model.lars_path_gram", "values": [{"key": "n_samples", "kind": "int", "integer": 2}], "arrays": [{"key": "Xy", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 1]}, {"key": "Gram", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 2, "indptr": {"dtype": "I32", "data": [0, 1, 2]}, "indices": {"dtype": "I32", "data": [0, 1]}, "data": {"dtype": "F32", "data": [1, 1]}}}], "refusal": {"contains": "takes dense Gram only"}},
+     {"function": "linear_model.orthogonal_mp", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 2, "indptr": {"dtype": "I32", "data": [0, 1, 2]}, "indices": {"dtype": "I32", "data": [0, 1]}, "data": {"dtype": "F32", "data": [1, 1]}}}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 1]}], "refusal": {"contains": "takes dense X only"}},
+     {"function": "linear_model.orthogonal_mp_gram", "arrays": [{"key": "Gram", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 2, "indptr": {"dtype": "I32", "data": [0, 1, 2]}, "indices": {"dtype": "I32", "data": [0, 1]}, "data": {"dtype": "F32", "data": [1, 1]}}}, {"key": "Xy", "dtype": "F32", "rows": 2, "cols": 0, "data": [2, 1]}], "refusal": {"contains": "takes dense Gram only"}},
+     {"function": "decomposition.sparse_encode", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 2, "cols": 2, "nnz": 2, "indptr": {"dtype": "I32", "data": [0, 1, 2]}, "indices": {"dtype": "I32", "data": [0, 1]}, "data": {"dtype": "F32", "data": [1, 1]}}}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}], "refusal": {"contains": "takes dense X only"}}
    ]}
  ]
 }

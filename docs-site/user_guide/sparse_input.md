@@ -48,7 +48,8 @@ copied when the form already fits.
   `Ridge`, `RidgeClassifier`, `Lasso`, `ElasticNet` and their multi-task and cross-validated forms, the `SGD`
   estimators, `Perceptron`, the passive-aggressive models, `PoissonRegressor`, `GammaRegressor`,
   `TweedieRegressor`, `HuberRegressor`, `QuantileRegressor`, `RANSACRegressor`); `SVC`, `SVR`,
-  `OneClassSVM`, `KernelRidge`, `KernelPCA`, `KernelDensity`, `NMF` and the nearest-neighbor estimators. The answer is that of the same matrix
+  `OneClassSVM`, `KernelRidge`, `KernelPCA`, `KernelDensity`, `NMF` and the nearest-neighbor estimators;
+  and the functions `lasso_path`, `enet_path`, `ridge_regression` and `svm.l1_min_c`. The answer is that of the same matrix
   given dense. The dense copy takes 4 bytes for each of rows x columns, and a matrix of more than 2^31 - 1 places is
   refused.
 - **Made dense once, in `predict` and `score` only:** `Lars`, `LassoLars` and their cross-validated and `IC` forms,
