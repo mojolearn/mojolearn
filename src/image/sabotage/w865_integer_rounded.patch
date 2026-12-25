@@ -1,0 +1,12 @@
+diff --git a/image/ndi_output.mojo b/image/ndi_output.mojo
+--- a/image/ndi_output.mojo
++++ b/image/ndi_output.mojo
+@@ -31,7 +31,7 @@
+             return Int64.MAX.cast[D]()
+         if w <= Float64(-9223372036854775808.0):
+             return Int64.MIN.cast[D]()
+-        return w.cast[DType.int64]().cast[D]()
++        return (w + (Float64(0.5) if w > Float64(0) else Float64(-0.5))).cast[DType.int64]().cast[D]()  # SABOTAGE w865-integer-rounded: to the nearest integer, not toward zero
+     else:
+         return x.cast[D]()
+

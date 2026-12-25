@@ -137,6 +137,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `ndimage.vectorized_filter`: `mode='grid-mirror'` | continues the array as `'mirror'` does | as `'reflect'` does, as every other filter of SciPy's | one meaning for one name |
 | `ndimage.generic_laplace`: `mode`, `cval` | always handed to the function | handed to a program with two inputs for them after the axis; refused for one without | a setting is never ignored |
 | `ndimage.labeled_comprehension` without `labels` or `index` | the function's own type | `out_dtype` | the type asked for |
+| `ndimage.labeled_comprehension`: an answer an integer `out_dtype` does not hold (NaN, too large, negative for an unsigned type) | a value that depends on the machine | refused | the same answer on every device |
 | The filters of an integer input | rounded back to the input's type | float32 | the fraction is kept |
 
 ## scipy.special and scipy.spatial

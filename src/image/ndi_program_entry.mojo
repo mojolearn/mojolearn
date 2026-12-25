@@ -407,6 +407,28 @@ def _geometric_transform[DEVICE: Bool](r: NdiRequest) raises -> Int:
 # ---------------------------------------------------------------------------------------------------- labels
 
 
+def _integers_hold(answers: List[Float64], dtype: Int, where: String) raises:
+    """Refuse an answer that `dtype`, an integer type, does not hold once its fraction is dropped (toward zero, as NumPy's
+    assignment drops it). scipy assigns func's float64 to the array, and C leaves that conversion undefined for a NaN, a value
+    past the type's ends and a negative one into an unsigned type: NumPy's word then depends on the machine."""
+    # the open interval of the numbers whose whole part the type holds (int64's lower end is its own: -2^63 - 1 is no float64)
+    var low = Float64(-1)
+    var high = Float64(256)
+    if dtype == FN_U32:
+        high = Float64(4294967296)
+    elif dtype == FN_I32:
+        low = Float64(-2147483649)
+        high = Float64(2147483648)
+    elif dtype == FN_I64:
+        low = Float64(-9223372036854777856.0)  # the float64 before -2^63
+        high = Float64(9223372036854775808.0)
+    for j in range(len(answers)):  # driver-loop: over the labels asked for (a parameter, not data)
+        if not (answers[j] > low and answers[j] < high):
+            var name = "uint8" if dtype == FN_U8 else ("uint32" if dtype == FN_U32 else (
+                "int32" if dtype == FN_I32 else "int64"))
+            raise Error("ValueError: " + where + ": the answer " + String(answers[j]) + " does not fit out_dtype " + name)
+
+
 def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     """The program of each label's elements, in the order of their positions."""
     var where = _where("labeled_comprehension")
@@ -436,6 +458,8 @@ def _comprehension[C: NdiMeasureColumn](r: NdiRequest) raises -> Int:
     for j in range(len(plan.wanted)):  # driver-loop: over the labels asked for (a parameter, not data)
         var g = Int(plan.wanted[j])
         answers.append(request.values[g] if request.counts[g] > 0 or not asked else fill)
+    if dtype != FN_F64 and dtype != FN_F32:
+        _integers_hold(answers, dtype, where)
     var result = _result(dtype)
     _answer(result, shape, answers)
     return result.mint()
