@@ -930,6 +930,11 @@ def test_w880_device_read_array(repo):
     layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    a0.device_read = FUNCTION_DTYPE_F32" in layout
     assert not any("a1.device_read" in line for line in layout)
+    # (lane w891) an array taking "labels" takes the four dtypes of numeric labels as given: it may read them there
+    labels = dict(with_first(device_read=taken))
+    labels["arrays"] = [dict({k: v for k, v in labels["arrays"][0].items() if k not in ("cast", "cast_from")},
+                             dtypes=["labels"]), labels["arrays"][1]]
+    assert not any("device_read lists dtypes" in str(p) for p in checked(labels)[1])
     assert "device_read" not in fn.manifest_function(gen, f)["arrays"][0]
     for keys, words in (({"device_read": True}, "device_read lists dtypes"), ({"device_read": []}, "device_read lists"),
                         ({"device_read": ["BF16"]}, "device_read lists dtypes"),

@@ -10,7 +10,9 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import answer_words, lent_words, publish_words
 from core.hostptr import f32_ptr
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_f32_into, transfer_upload_list, transfer_upload_ptr
 from image.ndi_body import (
@@ -170,15 +172,33 @@ def ndi_buffer[T: DType](held: List[DeviceBuffer[T]], k: Int) -> MutPointer[Scal
     return held[k].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int) raises:
-    """The program over the float32 arrays at `srcs` (its input buffers) into `dst`, program.n words each."""
+def _writes_an_input(program: NdiProgram, inputs: Int) -> Bool:
+    for k in range(len(program.passes)):  # small-loop(the program's passes)
+        if program.passes[k].dst < inputs:
+            return True
+    return False
+
+
+def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Bool = False, stays: Bool = False) raises:
+    """The program over the float32 arrays at `srcs` (its input buffers) into `dst`, program.n words each. Lane w891
+    (core/device_lent.mojo): `lent`: `srcs` are device memory, read there (copied there first by a program that works in
+    an input buffer: a caller's words are never written); `stays`: `dst` is the answer's device memory, which the pass that
+    makes the answer writes."""
     var n = program.n
     var ctx = process_ctx[IMG_CTX_SLOT]()
     var held = List[DeviceBuffer[DType.float32]](capacity=program.buffers)
+    var copied = lent and _writes_an_input(program, len(srcs))
     for k in range(len(srcs)):  # driver-loop: over the call's input arrays (one or two)
-        held.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(srcs[k]), n, n))
-    for _ in range(len(srcs), program.buffers):  # driver-loop: over the program's work buffers (at most four)
-        held.append(ctx.enqueue_create_buffer[DType.float32](n))
+        if copied:
+            var own = ctx.enqueue_create_buffer[DType.float32](n)
+            ctx.enqueue_copy(dst_buf=own, src_buf=lent_words[DType.float32](ctx, srcs[k], n, True))
+            held.append(own^)
+        elif lent:
+            held.append(lent_words[DType.float32](ctx, srcs[k], n, True))
+        else:
+            held.append(transfer_upload_ptr[DType.float32](ctx, f32_ptr(srcs[k]), n, n))
+    for k in range(len(srcs), program.buffers):  # driver-loop: over the program's work buffers (at most four)
+        held.append(answer_words[DType.float32](ctx, dst, n, stays and k == program.answer))
     var words = len(program.words)
     var values = len(program.values)
     var g = transfer_upload_list[DType.int32](ctx, program.words, words, max(words, 1))
@@ -189,7 +209,13 @@ def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int) raises:
         var p = program.passes[k]
         ndi_pass_device(ctx, p, ndi_buffer(held, p.src), ndi_buffer(held, p.dst), gp, vp, len(program.dims),
                         program.cval, n)
-    transfer_download_f32_into[_IMG_POOL](ctx, held[program.answer], n, f32_ptr(dst))
+    if stays:
+        if program.answer < len(srcs):  # (a program whose answer is an input buffer: no pass, or one worked in)
+            ctx.enqueue_copy(dst_buf=answer_words[DType.float32](ctx, dst, n, True), src_buf=held[program.answer])
+        publish_words(ctx, dst, n, MEMBER_F32)
+        ctx.synchronize()
+    else:
+        transfer_download_f32_into[_IMG_POOL](ctx, held[program.answer], n, f32_ptr(dst))
     _ = v^
     _ = g^
     _ = held^
