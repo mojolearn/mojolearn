@@ -13,18 +13,21 @@ unit below it, the new smallest value, whose scaled value is the range's lower e
 THE CHOICES. Choice 0 is the old one (one word, `units` units in its last place). A test whose digest did not move takes
 the next choice (core/core_verify.mojo `_choose_again`), until its digest moves or no choice is left; a test that no
 choice moves is reported as not caught, so an operation that drops its input still fails.
-  1 .. 12   the words of one array: the array number (c - 1) // 4 among those the test hands over (the first, the
-            second, the third; a fixture fit: X, then y), moved by the rule (c - 1) % 4 + 1 of `probe_moved`:
+  1 .. 18   the words of one array: the array number (c - 1) // 6 among those the test hands over (the first, the
+            second, the third; a fixture fit: X, then y), moved by the rule (c - 1) % 6 + 1 of `probe_moved`:
             1 a word strictly inside the array's range goes more than half way to the range's farther end and stays
-              inside (a clip, a bin edge or a rounding grid sees it: it does not start at an end)
-            2 the last word goes to the other end of the range (an extremum, an argmax, a sort's order)
+              inside (a clip, a threshold, a bin edge or a rounding grid sees it: it does not start at an end)
+            2 the last word and the first greatest one change places (the greatest one and the first least one where
+              the last word is the greatest): an argmax, an order
             3 the first half takes the second half's words (a label, a cluster, a count, a rank)
-            4 the whole array reversed (a selection by position)
-  13 .. 28  a stated value of the test (a constructor's, a call's, a function's keyword): the value number
-            (c - 13) // 2, up (c - 13 even) or down. Only for a test that hands over no array word at all (every
+            4 the whole array reversed (a selection by position, an argmin)
+            5 every greatest word goes more than half way to the least (a maximum, a range)
+            6 every least word goes more than half way to the greatest (a minimum)
+  19 .. 34  a stated value of the test (a constructor's, a call's, a function's keyword): the value number
+            (c - 19) // 2, up (c - 19 even) or down. Only for a test that hands over no array word at all (every
             choice before was refused for want of one): a fitted state's digest may hold its settings, so a moved
             setting proves nothing of a test whose arrays were moved unseen, and that test stays not caught
-Choices 1 to 4 put only values between the array's own least and greatest into it, so a class code, a token id, a
+The six rules put only values between the array's own least and greatest into it, so a class code, a token id, a
 probability or a mask stays a valid one; an input the operation then refuses is passed over for the next choice.
 Every choice is a function of the test's own words, its number and `units` alone: the same on every column, so a
 challenge's two parties move the same word.
@@ -39,7 +42,7 @@ from std.math import floor, isinf, isnan
 #: the bump word: units + VERIFY_PROBE_STEP * choice
 comptime VERIFY_PROBE_STEP = 256
 #: the rules of one array (`probe_moved`), the arrays tried, and so the choices that move an array's words
-comptime VERIFY_PROBE_RULES = 4
+comptime VERIFY_PROBE_RULES = 6
 comptime VERIFY_PROBE_ARRAYS = 3
 comptime VERIFY_PROBE_WORDS = VERIFY_PROBE_RULES * VERIFY_PROBE_ARRAYS
 #: the choices that move a stated value: eight values, each up and down
@@ -94,8 +97,19 @@ def _stepped(v: Float64, units: Int, whole: Bool) -> Float64:
     return v + size * (Float64(128 + units) / 1024.0)
 
 
+def _toward(v: Float64, far: Float64, units: Int, whole: Bool) -> Float64:
+    """`v` moved more than half and less than three quarters of the way to `far` (another value): between the two; a
+    whole number stays one, and goes to `far` itself where none lies between."""
+    var moved = v + (far - v) * (Float64(512 + units) / 1024.0)
+    if whole:
+        moved = floor(moved)
+        if moved == v:
+            moved = far
+    return moved
+
+
 def probe_moved(mut v: List[Float64], rule: Int, units: Int, whole: Bool):
-    """The array `v` moved in place by `rule` (module note, 1 .. 4). `whole`: its elements are whole numbers (codes,
+    """The array `v` moved in place by `rule` (module note, 1 .. 6). `whole`: its elements are whole numbers (codes,
     ids, counts, masks). An array of one value only has each word the rule names stepped (`_stepped`) instead. A word
     that is not finite is never moved by rules 1 and 2. Once per tampered run, over a fixture's few dozen words."""
     var n = len(v)
@@ -130,20 +144,24 @@ def probe_moved(mut v: List[Float64], rule: Int, units: Int, whole: Bool):
         if v[at] == lo or v[at] == hi:
             v[at] = hi if v[at] == lo else lo  # (no word inside: a mask, two codes)
             return
-        var far = hi if hi - v[at] >= v[at] - lo else lo
-        # more than half of the way and less than three quarters: inside the range still
-        var moved = v[at] + (far - v[at]) * (Float64(512 + units) / 1024.0)
-        if whole:
-            moved = floor(moved)
-            if moved == v[at]:
-                moved = far
-        v[at] = moved
+        v[at] = _toward(v[at], hi if hi - v[at] >= v[at] - lo else lo, units, whole)
         return
     if rule == 2:
         if flat:
             v[last] = _stepped(v[last], units, whole)
-        else:
-            v[last] = lo if v[last] == hi else hi
+            return
+        var end = lo if v[last] == hi else hi
+        for i in range(n):  # small-loop(the same words)
+            if v[i] == end:
+                v[i] = v[last]
+                v[last] = end
+                return
+        return
+    if rule >= 5:
+        var end = hi if rule == 5 else lo
+        for i in range(n):  # small-loop(the same words)
+            if v[i] == end:
+                v[i] = _stepped(end, units, whole) if flat else _toward(end, lo if rule == 5 else hi, units, whole)
         return
     if rule == 3:
         var half = n // 2

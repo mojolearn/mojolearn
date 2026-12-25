@@ -14,7 +14,8 @@ outcome, digest and reference, the counts, the verdict and the exit code) and ru
 
   verify_lanes        the run (the old --lanes, --quick, --repeats, --smoke, --tamper, a profile prefix, --json-out)
   verify_tamper_test  the old --tamper-test: each lane run untouched and tampered; passes only if the first MATCHES
-                      (or, with no reference, gives its digest) and the second DIFFERS
+                      (or, with no reference, gives its digest) and the second DIFFERS, its word chosen until it does
+                      (core/verify_probe.mojo)
   verify_cross_check  the old --cross-check: on a GPU column, the same lanes asked of the CPU column's library (its
                       C ABI) and compared lane by lane; on the CPU column it says so (exit 4)
   verify_compare      the old --compare A B (+ --commitment-a/b, --challenge-commitment-a/b): cell by cell, AGREE,
@@ -350,11 +351,10 @@ struct VerifyRun(Movable):
         self.bump = 1
 
 
-def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool,
-                  bump: Int = 1) raises -> VerifyRun:
+def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool) raises -> VerifyRun:
     """The core verify over the lanes named (comma-separated; "" every lane, or `profile`'s), `quick` one lane per
-    family, each `repeats` times, untouched or tampered by `bump` units."""
-    return run_selection_units(lanes_text, String(""), profile, quick, repeats, tamper, bump)
+    family, each `repeats` times, untouched or tampered by one unit."""
+    return run_selection_units(lanes_text, String(""), profile, quick, repeats, tamper, 1)
 
 
 def run_selection_units(lanes_text: String, units_text: String, profile: String, quick: Bool, repeats: Int,
@@ -738,7 +738,8 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             var second = moved[i].outcome
             var untouched_ok = first == VERIFY_OUTCOME_MATCHED or (first == VERIFY_OUTCOME_OWED
                                                                      and plain.outcomes[i].digest.byte_length() > 0)
-            var caught = second == VERIFY_OUTCOME_DIFFERS
+            # (lane w872: DIFFERS from a stale reference with the untouched run's own digest is no move)
+            var caught = second == VERIFY_OUTCOME_DIFFERS and moved[i].digest != plain.outcomes[i].digest
             # THE ANSWER: a lane that states expectations is right untouched and wrong with its expectation moved
             # (its digest the untouched one: the answer tamper moves no input)
             var plain_answer = plain.outcomes[i].answer
