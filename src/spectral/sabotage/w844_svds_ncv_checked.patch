@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -554,7 +554,7 @@
+     if k <= 0 or k > (p if solver == SVDS_PROPACK else p - 1):
+         raise Error("ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`.")
+     # ncv is solver 'arpack''s alone: SciPy documents it as ignored by 'lobpcg' and 'propack', and does not check it there
+-    var ncv = q[_Q_NCV] if solver == SVDS_ARPACK else 0
++    var ncv = q[_Q_NCV]  # SABOTAGE w844-svds-ncv-checked: the other solvers' ncv is checked as 'arpack''s, both columns
+     if ncv != 0 and (ncv <= k or ncv >= p):
+         raise Error("ValueError: `ncv` must be an integer satisfying `k < ncv < min(A.shape)`.")
+     ask.ncv = ncv if ncv != 0 else min(p, max(2 * k + 1, 20))

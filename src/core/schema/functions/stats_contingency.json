@@ -29,12 +29,12 @@
         {"name": "levels", "role": "data", "list": true, "python_list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "doc": "The values to count of each variable, in the table's order (None: the values that occur, ascending; an empty sequence for one variable: the same for it). An observation with another value is in no cell."}
       ],
       "params": [
-        {"name": "sparse", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: crosstab: sparse=True is not supported; the table is dense", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: the table is dense."},
+        {"name": "sparse", "type": "truthy", "default": false, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the table of two variables as a CSR matrix of the cells that are not 0 (SciPy: a COO array)."},
         "device"
       ],
       "outputs": [
         {"name": "elements", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "list": true, "doc": "The values of each variable, one array a variable, in the order of the table's axis."},
-        {"name": "count", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The counts, an axis a variable."}
+        {"name": "count", "kind": "data", "dtype": "I64", "entry": true, "sparse": true, "shape": "[...]", "doc": "The counts, an axis a variable; a CSR matrix with sparse=True."}
       ]
     },
     {

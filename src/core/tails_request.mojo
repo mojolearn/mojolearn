@@ -9,6 +9,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.special_tails_eval import TailsP, TM_ABSENT, TD_F32, TP_COUNT, TP_DTYPE, TP_MODE, TP_OP_WORDS, TP_OPS
 
 
+#: the compute entries' operation beside the table's codes: core/ufunc_where.mojo's landing (core/special_tails_host.mojo)
+comptime TAILS_WHERE_OPERATION = -1
+
+
 @always_inline
 def request_words(aa: Int, k: Int) -> TailsP:
     """The words that slot k of a compute request names (the plan, an operand as lent, the result): the one place where this

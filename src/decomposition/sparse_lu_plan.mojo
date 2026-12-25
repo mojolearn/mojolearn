@@ -53,7 +53,7 @@ THE CONTRACT OF THE TWO WAYS), the record's levels among them (`tree_levels`, th
 
 permc_spec='NATURAL' answers the columns in their own order (perm_c the identity, as SciPy's): the postorder only
 renumbers independent columns, so the factors of the order as given are these with their rows and columns renamed
-(`label`).
+(`label`). SuperLU's SymmetricMode (splu's options) is that for any ordering: PERMC_SYMMETRIC beside its code.
 
 SERIAL BY NATURE, ON THE HOST ON EVERY COLUMN: a column's place depends on the columns before it. It reads the structure,
 never a value, and a factorization's record says so (its field `execution`). The places of A's entries are independent of
@@ -65,7 +65,7 @@ from decomposition.sparse_lu_cells import (
     F_COLS, F_FACTOR, F_FIRST, F_IDS, F_LIST, F_MAP, F_PARENT, F_PIVOTS, F_ROWS, F_SCAN, F_START, F_VALUES,
     LU_CHUNK, LU_FRONT, LU_SMALL_WORDS, LU_SUMS, LU_TILE, SUM_CHUNKS, SUM_COLS, SUM_ROWS, SUM_TILES, Z_PIVOTS,
 )
-from decomposition.sparse_lu_order import PERMC_NATURAL, column_order
+from decomposition.sparse_lu_order import PERMC_NATURAL, PERMC_SYMMETRIC, column_order
 from decomposition.sparse_matrix64 import SpCsr, sp_tasks
 from decomposition.structured_run import StWords
 
@@ -224,7 +224,7 @@ def column_tree(a: SpCsr, t: SpCsr, spec: Int) raises -> ColumnTree:
     """The elimination tree of the square A's columns (t = A^T) in the ordering `spec`, in postorder."""
     var n = a.rows
     var tree = ColumnTree(n)
-    var order = column_order(spec, a, t)
+    var order = column_order(spec & ~PERMC_SYMMETRIC, a, t)
     var natural_parent = _tree(t, order, n)
     var post = _postorder(natural_parent)
     var renamed = List[Int](length=n, fill=0)
@@ -232,7 +232,7 @@ def column_tree(a: SpCsr, t: SpCsr, spec: Int) raises -> ColumnTree:
         tree.column.append(order[post[k]])
         tree.place[Int(tree.column[k])] = k
         renamed[post[k]] = k
-        tree.label.append(Int32(post[k] if spec == PERMC_NATURAL else k))
+        tree.label.append(Int32(post[k] if spec == PERMC_NATURAL or (spec & PERMC_SYMMETRIC) != 0 else k))
     for k in range(n):
         if natural_parent[post[k]] >= 0:
             tree.parent[k] = renamed[natural_parent[post[k]]]

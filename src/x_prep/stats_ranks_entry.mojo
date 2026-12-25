@@ -22,7 +22,7 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
   ints (SR_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 page_trend_test's method (0
     'auto', 1 'asymptotic', 2 'exact'), 23 a flag (page_trend_test: ranked; weightedtau: additive; chatterjeexi:
-    y_continuous), 24 weightedtau's rank form (0 None, 1 a bool, 2 an array), 25 keepdims, 26 rank's bool, 27 the count of
+    y_continuous; crosstab: sparse), 24 weightedtau's rank form (0 None, 1 a bool, 2 an array), 25 keepdims, 26 rank's bool, 27 the count of
     the elements at address 2, 28 predicted ranks given, 32 axis's sequence count
   floats (SR_FN_FLOATS): 0 the quantile's probability, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
@@ -40,7 +40,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import D64, D64_ONE, dw, dmul, dfrom_int
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, field_text, fn_numbers
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I32, FN_I64, field_text, fn_lent, fn_numbers
+from core.host_parallel import host_parallelize
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
@@ -546,12 +547,54 @@ def _table_of(mut prog: EncProgram, mut owners: List[Int], c: _Crossed, size: In
     return o
 
 
+def _sparse_table(mut fields: FnResult, table_at: Int, rows: Int, cols: Int) raises:
+    """(lane w844) crosstab's table of int64 counts at `table_at` as the CSR matrix "count" of its cells that are not 0."""
+    var cells = fn_lent[DType.uint32](table_at, 2 * rows * cols)  # an int64 is two words of the arena
+    var offsets_at = fields.alloc(fields.named("count.indptr", FN_I64), [rows + 1])
+    var offsets = fn_lent[DType.int64](offsets_at, rows + 1)
+
+    def _kept(r: Int) {imm cells, imm offsets_at, imm rows, imm cols}:
+        var n = 0
+        for c in range(cols):  # native data loop (one row's cells)
+            var at = 2 * (r * cols + c)
+            n += 1 if (cells[at] | cells[at + 1]) != 0 else 0
+        var ends = fn_lent[DType.int64](offsets_at, rows + 1)
+        ends[r + 1] = Int64(n)
+
+    host_parallelize(_kept, rows, rows * cols)
+    offsets[0] = 0
+    for r in range(rows):  # driver-loop: over the CSR row offsets (structure)
+        offsets[r + 1] += offsets[r]
+    var count = Int(offsets[rows])
+    var indices_at = fields.alloc(fields.named("count.indices", FN_I32), [count])
+    var data_at = fields.alloc(fields.named("count.data", FN_I64), [count])
+
+    def _row(r: Int) {imm cells, imm offsets_at, imm indices_at, imm data_at, imm rows, imm cols, imm count}:
+        var starts = fn_lent[DType.int64](offsets_at, rows + 1)
+        var indices = fn_lent[DType.int32](indices_at, count)
+        var data = fn_lent[DType.int64](data_at, count)
+        var to = Int(starts[r])
+        for c in range(cols):  # native data loop (one row's cells)
+            var at = 2 * (r * cols + c)
+            var value = UInt64(cells[at]) | (UInt64(cells[at + 1]) << 32)
+            if value != 0:
+                indices[to] = Int32(c)
+                data[to] = Int64(value)
+                to += 1
+
+    host_parallelize(_row, rows, rows * cols)
+    fields.alloc_ints(fields.named("count.shape", FN_I64), [2], [rows, cols])
+
+
 def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.contingency.crosstab(*args, levels=None, sparse=False): the different values of each variable (or the
-    levels given) and the count of every combination."""
+    levels given) and the count of every combination, for `sparse` (two variables) as a CSR matrix."""
     var k = _sample_count(a)
     if k == 0:
         raise Error("TypeError: At least one input sequence is required.")
+    var sparse = q[_Q_FLAG] != 0
+    if sparse and k != 2:
+        raise Error("ValueError: When `sparse` is True, only two input sequences are allowed.")
     if k > 8:
         raise Error("ValueError: crosstab: at most 8 variables, got " + String(k))
     var s = _samples_of(a, q, k, False)  # (no axis word: each variable flattened)
@@ -596,7 +639,10 @@ def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var one: List[Int] = [c.dims[j]]
         var dst = fields.alloc(fields.named("elements_" + String(j), FN_F64), one)
         _copy_words(dst, c.ran.address(), wide[j] if wide[j] >= 0 else c.values[j], 2 * c.dims[j])
-    _copy_words(fields.alloc(0, c.dims), ran.address(), o, 2 * size)
+    if sparse:
+        _sparse_table(fields, ran.address() + 4 * o, c.dims[0], c.dims[1])
+    else:
+        _copy_words(fields.alloc(0, c.dims), ran.address(), o, 2 * size)
     _ = ran^  # read above
     _ = c^  # the second program's input, alive past its run
     _ = len(owners)  # the caller's words, alive past the runs

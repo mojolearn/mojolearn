@@ -86,6 +86,28 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   version are refused with a message to save them again.
 - **A `CausalLM` made from a plan and given its weights owns its decode states**: a state of one such model was taken
   by another, and a stream of one kept every other from loading weights.
+### Arguments SciPy serves that were refused
+
+- **`sparse.linalg.eigsh`** takes `M`, `Minv` and `OPinv`, and **`eigs`** `Minv`, `OPinv` and `OPpart`: the generalized
+  problem and its shifted forms, by the dense eigensolver. The operators are matrices, sparse or dense, not functions.
+  `eigs` takes a complex `sigma`.
+- **`sparse.linalg.lgmres`** takes `outer_v` and **`gcrotmk`** `CU` and `discard_C`: in Python the lists SciPy changes in
+  place; in every other language the vectors as rows, with what is left as outputs of `return_vectors`.
+- **`sparse.linalg.splu` and `spilu`** take `options`, SuperLU's names, among them `SymmetricMode` and `ILU_MILU`.
+- **`linalg.lstsq`** takes `lapack_driver='gelsy'`.
+- **`spatial.ConvexHull`, `Delaunay`, `Voronoi` and `HalfspaceIntersection`** take `incremental=True`: the answer's
+  `add_points` (`add_halfspaces`) makes it that of all the points together, until `close()`.
+- **`cluster.hierarchy.to_tree`** takes `rd=True`, the list of nodes.
+- **`sparse.linalg.qmr`** takes the preconditioners `M1` and `M2`; `gmres` takes `callback_type`; `svds` with
+  `solver='lobpcg'` answers what it has at `maxiter`, with a warning, where it raised an error.
+- **`linalg.qr` and `linalg.qr_multiply`** take `pivoting=True`.
+- **`spatial.KDTree` and `cKDTree`** take `boxsize`, the periodic box.
+- **`special`**: every elementwise function takes `where`, and those with several results a tuple as `out`. Without
+  `out`, an element that `where` leaves out is 0.
+- **`ndimage`**: `output` writes the answer into an array of yours, in its dtype; the distance transforms take `distances`
+  and `indices`.
+- **`stats.contingency.crosstab`** takes `sparse=True`, and **`stats.binned_statistic_dd`** `binned_statistic_result`.
+
 ### SciPy's graphs, trees and hulls
 
 - **`sparse.csgraph.shortest_path` runs the method it is given**: Dijkstra, Floyd-Warshall, Bellman-Ford or Johnson; the
@@ -156,8 +178,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   in `signal.dwt`, `idwt`, `wavedec`, `waverec` and `WaveletPacket`.
 - **`linalg`: SciPy's LAPACK driver words are accepted** in `eigh`, `eigvalsh`, `svd`, `null_space`, the tridiagonal
   eigenvalue functions and `lstsq` where they name the same decomposition: every driver word gives the same
-  decomposition by one method here. `lstsq(lapack_driver='gelsy')` and the generalized drivers `'gv'`, `'gvd'` and
-  `'gvx'` of `eigh` are refused.
+  decomposition by one method here. `lstsq(lapack_driver='gelsy')` is refused.
+- **`linalg.eigh` and `eigvalsh` solve the generalized problem**: with a positive definite `b`, `type` names
+  `a x = w b x` (1), `a b x = w x` (2) or `b a x = w x` (3), and the drivers `'gv'`, `'gvd'` and `'gvx'` are accepted.
+- **Parameters that now do what SciPy documents**: `linalg.svd(compute_uv=False, hermitian=True)` reads `hermitian`;
+  `sparse.linalg.svds` takes `ncv` with every solver (it is `'arpack'`'s) and `v0` with `'lobpcg'` (the start for one
+  vector); `ndimage.distance_transform_bf` takes `sampling` with every metric (it is the Euclidean one's);
+  `stats.kstest` takes any `N` (it is not used when `rvs` is a sample); and `stats.qmc.MultivariateNormalQMC` and
+  `MultinomialQMC` refuse `rng` and `seed` given together with an `engine` too.
 - **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
   the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
   the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a

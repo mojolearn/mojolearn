@@ -34,6 +34,7 @@ THE REQUEST (borrowed until return):
             core/special_tails_device.mojo on a GPU column; the route row's companion)
   ints (SPECIAL_TAILS_INTS): 0 .. 4 the operands' ranks, 5 + 8 k operand k's eight extents, 45 + k its dtype word
             (MEMBER_F64 / MEMBER_F32), 50 out's rank, 51 .. 58 its extents, 59 its dtype
+  a special function's `where` (lane w844, `_run_where`): address 7 and ints 60 .. 69, a fourth shape parameter's words
   floats (SPECIAL_TAILS_FLOATS): one word, unused
 THE RESULT WORD: the RESULT handle this entry mints (one field "result"), or 0 when `out` was given.
 
@@ -50,7 +51,9 @@ from core.device_write import DEVICE_ARRAY_BIT
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_at, result_release
+from core.tails_request import TAILS_WHERE_OPERATION
+from core.ufunc_where import where_bits, where_plan
 from std.memory import bitcast
 from core.d64_words import dw
 from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_floats, f5_mint, f5_singles
@@ -524,6 +527,82 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     return handle_at[0]
 
 
+def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
+    """A special function with `where` (lane w844; its words are the fourth shape's, which no special function has): the call
+    without it, into words of its own shaped as `out` where one is given, landed through the mask by the column's compute
+    entry (core/ufunc_where.mojo) in `out` or in a new RESULT."""
+    var addresses = List[Int](capacity=SPECIAL_TAILS_ADDRESSES)
+    var ints = List[Int](capacity=SPECIAL_TAILS_INTS)
+    for k in range(SPECIAL_TAILS_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(0 if k == _A_FOURTH else a[k])
+    for k in range(SPECIAL_TAILS_INTS):  # small-loop(the request's ints)
+        ints.append(q[k])
+    var mask = f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS)
+    var one = List[UInt8]()
+    var bits = where_bits(a[_A_FOURTH], q[_I_FOURTH_DTYPE], len(mask), one)
+    var out_word = 0
+    var held = List[UInt8]()
+    var fields = List[ResultArray]()
+    var handle = 0
+    try:
+        var src: Int
+        var dst: Int
+        var dims: List[Int]
+        var dtype: Int
+        var shapes = List[List[Int]]()
+        var keep = a[_A_OUT] != 0
+        if keep:
+            out_word = q[_I_OUT_DTYPE]
+            dtype = out_word & ~DEVICE_ARRAY_BIT
+            dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
+            held = List[UInt8](unsafe_uninit_length=f5_count(dims) * (4 if dtype == MEMBER_F32 else 8) + 8)
+            src = Int(held.unsafe_ptr())
+            addresses[_A_OUT] = src
+            ints[_I_OUT_DTYPE] = dtype
+            handle = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
+                          F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
+            dst = a[_A_OUT]
+        else:
+            handle = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
+                          F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
+            ref made = result_at(handle)[].arrays[0]
+            dtype = made.dtype
+            dims = made.shape.copy()
+            if made.rank == 1 or made.rank == 2:
+                dims.append(made.rows)
+                if made.rank == 2:
+                    dims.append(made.cols)
+            src = f5_addr(made)
+            dst = 0
+        shapes.append(dims.copy())
+        shapes.append(mask.copy())
+        var shape = _broadcast(shapes)
+        if keep and not _same(shape, dims):
+            raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
+                        + " doesn't match the broadcast shape " + _np_shape(shape))
+        if not keep:
+            fields.append(f5_field(String("result"), dtype, shape, False))
+            dst = f5_addr(fields[0])
+        var plan = where_plan(dims, mask, shape, 4 if dtype == MEMBER_F32 else 8, keep)
+        _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION,
+                                   [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, dst],
+                                   [f5_count(shape), out_word], List[Float64]())
+        _ = len(plan)  # read through their addresses by the compute entry
+        _ = len(one)
+        _ = len(held)
+        _ = len(addresses)
+        _ = len(ints)
+    except problem:
+        result_release(handle)
+        raise problem^
+    result_release(handle)
+    if len(fields) == 0:
+        return 0
+    var handle_at = List[Int](length=1, fill=0)
+    f5_mint(fields^, Int(handle_at.unsafe_ptr()))
+    return handle_at[0]
+
+
 def special_tails_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
@@ -537,7 +616,8 @@ def special_tails_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int
         if not a[_A_COMPUTE]:
             raise Error("RuntimeError: mojolearn.special tails entry: no compute entry on this column")
         var compute = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_COMPUTE])[0]
-        var handle = _run(operation, a, q, compute)
+        var masked = operation < ST_SPECIAL_COUNT and a[_A_FOURTH] != 0
+        var handle = _run_where(operation, a, q, compute) if masked else _run(operation, a, q, compute)
         F5IntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:

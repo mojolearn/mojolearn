@@ -118,6 +118,7 @@ from x_decomp.cells import (
     XD_DIST_SQEUCLIDEAN, XD_DIST_MANHATTAN, XD_DIST_CHEBYSHEV, XD_DIST_MINKOWSKI, XD_DIST_COSINE,
 )
 from x_decomp.exec_trait import Exec
+from x_decomp.pivot_order import pv_choose_kernel, pv_load_kernel, pv_project_kernel, pv_scale_kernel, pv_top_kernel
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_OLS_R_TRISOLVE.patch
 from x_decomp.jacobi2 import dev_barrier
@@ -2756,6 +2757,41 @@ struct DevExec(Exec):
         ctx.synchronize()
         _ = da^
         _ = dout^
+        _ = dp^
+        ctx.synchronize()
+        _ = ctx^
+
+    @staticmethod
+    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
+        """lane w844: XD_PIVOT_ORDER on a GPU column (x_decomp/pivot_order.mojo): x goes up once, every choice is the device's,
+        the order comes down once."""
+        if n <= 0:
+            return
+        var ctx = xd_ctx()
+        var dx = _up(ctx, x, m * n * parts)
+        var dw = ctx.enqueue_create_buffer[DType.float32](max(m * n * parts, 1))
+        var dl = ctx.enqueue_create_buffer[DType.float32](n)
+        var dt = ctx.enqueue_create_buffer[DType.float32](1)
+        var dp = ctx.enqueue_create_buffer[DType.int32](n)
+        var pi = I32Ptr(unsafe_from_address=Int(dp.unsafe_ptr()))
+        ctx.enqueue_function[pv_load_kernel](
+            _p(dx), _p(dw), _p(dl), pi, Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+        )
+        ctx.enqueue_function[pv_top_kernel](_p(dl), _p(dt), Int64(n), grid_dim=1, block_dim=1)
+        ctx.enqueue_function[pv_scale_kernel](
+            _p(dw), _p(dl), _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+        )
+        for j in range(min(m, n)):  # driver-loop: over the pivots, each chosen after the pass before
+            ctx.enqueue_function[pv_choose_kernel](Int64(j), _p(dl), pi, _p(dt), Int64(n), grid_dim=1, block_dim=1)
+            ctx.enqueue_function[pv_project_kernel](
+                Int64(j), _p(dw), _p(dl), pi, _p(dt), Int64(m), Int64(n), Int64(parts), grid_dim=_blocks(n), block_dim=TPB
+            )
+        _down_i(ctx, dp, order, n)
+        ctx.synchronize()
+        _ = dx^
+        _ = dw^
+        _ = dl^
+        _ = dt^
         _ = dp^
         ctx.synchronize()
         _ = ctx^

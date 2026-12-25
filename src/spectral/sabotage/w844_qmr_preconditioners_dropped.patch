@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_short.mojo b/spectral/krylov_short.mojo
+--- a/spectral/krylov_short.mojo
++++ b/spectral/krylov_short.mojo
+@@ -388,7 +388,7 @@
+ def _qmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) raises -> Int:
+     """With M1 and M2 (lane w844; OF_M and OF_M2, both or neither) y = M1 v~ and z = M2^T w~ have rho and xi, and the
+     directions start from M2 y and M1^T z; without them y is v~ and z is w~."""
+-    var with_m = ask.pre == PRE_MATRIX
++    var with_m = False  # SABOTAGE w844-qmr-preconditioners-dropped: M1 and M2 are not applied, both columns
+     var y = QM_Y if with_m else QM_V
+     var z = QM_Z if with_m else QM_W
+     var small = List[Float32](length=1, fill=Float32(0.0))

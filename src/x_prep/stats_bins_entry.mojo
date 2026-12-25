@@ -18,7 +18,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SB_FN_ADDRESSES): 0 .. 2 and 3 the arrays (scoreatpercentile: a, per; the frequencies: a, weights; the
     evaluation: quantiles, probabilities, x; the interval: probabilities, sf, n, d; the binned statistics: x or sample, y,
     values), 4 a list of numbers (scoreatpercentile's limit, the frequencies' limits, the binned statistics' range), 5 the
-    binned statistics' bins (float64 elements), 6 their list of edges (an array list)
+    binned statistics' bins (float64 elements), 6 their list of edges (an array list), 7 an earlier result's (another)
   ints (SB_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's, 10 .. 17 its extents, 18 axis given, 19
     axis, 20 the method or statistic word (scoreatpercentile: 0 'fraction', 1 'lower', 2 'higher'; the interval: 0
     'linear', 1 'log-log'; the binned statistics: SBS_*), 21 a flag (the evaluation: sf; the interval: cdf; the binned
@@ -72,13 +72,14 @@ comptime SB_FN_BINNED_2D = 7
 comptime SB_FN_BINNED_DD = 8
 comptime SB_FN_OPERATION_COUNT = 9
 comptime SB_FN_OPERATIONS = "0 scoreatpercentile -;1 cumfreq -;2 relfreq -;3 ecdf -;4 ecdf_evaluate -;5 ecdf_confidence_interval confidence_level;6 binned_statistic -;7 binned_statistic_2d -;8 binned_statistic_dd -"
-comptime SB_FN_ADDRESSES = 7
+comptime SB_FN_ADDRESSES = 8
 comptime SB_FN_INTS = 44
 comptime SB_FN_FLOATS = 1
 
 comptime _A_NUMBERS = 4
 comptime _A_BINS = 5
 comptime _A_EDGES = 6
+comptime _A_EARLIER = 7
 comptime _Q_AXIS_GIVEN = 18
 comptime _Q_AXIS = 19
 comptime _Q_WORD = 20
@@ -348,7 +349,8 @@ struct _Binning(Movable):
         var given = List[Float64]()
         if q[_Q_BINS_FORM] != 0:
             given = fn_numbers(a[_A_BINS], q[_Q_BINS_COUNT])
-        var lists = a + _A_EDGES
+        # (lane w844) binned_statistic_result: an earlier result's edges, which SciPy takes before bins and range
+        var lists = a + (_A_EARLIER if _sample_count(a + _A_EARLIER) > 0 else _A_EDGES)
         var k = _sample_count(lists)
         var edged = (dims == 1 and len(given) > 1) or (both and len(given) > 2)
         if (k > 0 and k != dims) or (k == 0 and not edged and q[_Q_BINS_FORM] != 0 and len(given) != dims):

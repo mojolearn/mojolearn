@@ -42,7 +42,8 @@ from core.special_tails_eval import (
 from core.contin_laws_integral import LineTeam
 from core.d64_words import D64
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
-from core.tails_request import _bytes_up, _operand_bytes, request_words
+from core.tails_request import _bytes_up, _operand_bytes, request_words, TAILS_WHERE_OPERATION
+from core.ufunc_where import where_run
 from core.device_write import land_words
 
 comptime _TPB = 128
@@ -221,6 +222,10 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, out_word: Int) raises:
     """The instantiated kernel of `operation` (one compare per special function or family, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
     comptime if RANGE == LAW_RANGE_FIRST:
+        if operation == TAILS_WHERE_OPERATION:
+            where_run[True](Int(request_words(aa, 0)), Int(request_words(aa, 1)), Int(request_words(aa, 2)),
+                            Int(request_words(aa, 7)), out_word)
+            return
         comptime for k in range(ST_SPECIAL_COUNT):
             if operation == k:
                 _device_special[k](ctx, aa, out_word)

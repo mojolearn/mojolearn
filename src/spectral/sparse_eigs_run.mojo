@@ -25,14 +25,14 @@ fixed bounds are relative to it. tol is relative to that norm; 0 (SciPy's machin
 the residual of the k vectors together, which rounding alone leaves.
 
 State: none."""
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from spectral.checks.device_io import download_f32
+from spectral.checks.device_io import download_f32, upload_f32
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.host.lobpcg_host import LobpcgHostOps
 from spectral.host.spectral_oracle import HostLaplacian, OracleResult, host_lanczos_smallest, lanczos_v0
@@ -40,7 +40,7 @@ from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.impl.sparse.solver.detail.lanczos import lanczos_compute_eigenpairs
 from spectral.impl.sparse.solver.detail.lobpcg_device import lobpcg_eigenpairs_device
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA, LanczosSolverConfig, LanczosStatus, lanczos_which_split,
+    LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SA, LANCZOS_SM, LanczosSolverConfig, LanczosStatus, lanczos_which_split,
 )
 from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, eigs_sizes, eigs_solve
 from spectral.krylov_cells import KRY_HUGE, KW_WORDS, kry_hypot
@@ -90,8 +90,16 @@ struct EigsAsk(Movable):
     var shifted: Bool  # sigma given
     var sigma: Float32
     var mode: Int  # eigsh: EIGSH_*
-    var m: Int  # eigs: M as the caller gave it (0: none), with its dtype word
+    var m: Int  # M as the caller gave it (0: none), with its dtype word
     var m_dtype: Int
+    # Minv and OPinv likewise (lane w844; spectral/sparse_pencil_run.mojo), and eigs' product by one of them, n x n words
+    var minv: Int
+    var minv_dtype: Int
+    var opinv: Int
+    var opinv_dtype: Int
+    var product: List[Float32]
+    var sigma_im: Float32  # eigs' complex sigma, and OPpart 'i'
+    var imaginary: Bool
 
     def __init__(out self):
         self.side = SVDS_BOTH
@@ -100,6 +108,13 @@ struct EigsAsk(Movable):
         self.mode = EIGSH_NORMAL
         self.m = 0
         self.m_dtype = 0
+        self.minv = 0
+        self.minv_dtype = 0
+        self.opinv = 0
+        self.opinv_dtype = 0
+        self.product = List[Float32]()
+        self.sigma_im = Float32(0.0)
+        self.imaginary = False
         self.address = 0
         self.dtype = 0
         self.k = 0
@@ -194,25 +209,27 @@ def _device_matrix(ctx: DeviceContext, a: KrylovCsr) raises -> DeviceCoo:
     return DeviceCoo(a.rows, a.entries, rows^, columns^, values^, offsets^)
 
 
-def _largest_block[DEVICE: Bool](a: KrylovCsr, k: Int, maxiter: Int, tol: Float32, seed: UInt64,
+def _largest_block[DEVICE: Bool](a: KrylovCsr, k: Int, maxiter: Int, tol: Float32, start: List[Float32], seed: UInt64,
                                  mut values: List[Float32], mut rows: List[Float32]) raises -> LanczosStatus:
-    """The LOBPCG's k largest pairs of the symmetric a of norm at most 1 (n >= 5 k + 1), as `_largest_rows`."""
+    """The LOBPCG's k largest pairs of the symmetric a of norm at most 1 (n >= 5 k + 1), as `_largest_rows`. `start` (n
+    words, or empty) is the last vector of the fixed start's block, the place a known vector takes (spectral/lobpcg.mojo
+    LOB_CELL_START_NULL)."""
     var n = a.rows
+    var given = len(start) > 0
     var status = LanczosStatus.empty()
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var matrix = _device_matrix(ctx, a)
-        var unread = ctx.enqueue_create_buffer[DType.float32](1)
+        var known = upload_f32(ctx, start)
         var found = ctx.enqueue_create_buffer[DType.float32](k * n)
-        status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, False, unread, values, found, maxiter)
+        status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, given, known, values, found, maxiter)
         rows = download_f32(ctx, found, k * n)
         _ = found^
-        _ = unread^
+        _ = known^
         _ = matrix^
     else:
-        var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, List[Float32](length=1, fill=Float32(0.0)),
-                                3 * (k + 1))
-        status = lobpcg_largest(ops, n, k, tol, seed, False, values, maxiter)
+        var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, start, 3 * (k + 1))
+        status = lobpcg_largest(ops, n, k, tol, seed, given, values, maxiter)
         rows = List[Float32](unsafe_uninit_length=k * n)
         # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
         unsafe_memcpy(dest=rows.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr() + (2 * k + 3) * n, count=k * n)
@@ -256,6 +273,49 @@ def _shifted_columns(all: List[Float32], k: Int, ask: EigsAsk) raises -> List[In
     return columns^
 
 
+def _answer_columns(mut kit: LinKit, n: Int, all: List[Float32], v: Int, columns: List[Int], ask: EigsAsk,
+                    mut fields: FnResult) raises:
+    """The fields w and v of a dense eigensolve: the eigenvalues `all` and the columns of the kit's v that `columns` names."""
+    var k = ask.k
+    var wp = F32Ptr(unsafe_from_address=fields.alloc(0, [k]))
+    for c in range(k):  # small-loop(the wanted pairs)
+        wp.unsafe_store(c, all[columns[c]])
+    if ask.vectors:
+        var index = _index_row(kit, columns)
+        var taken = kit.take_cols_m(v, index, k)
+        var signs = kit.absmax_signs(taken, True)
+        var signed = kit.ew(OP_MUL, taken, signs)
+        _kit_words(kit, signed, fields.alloc(1, [n, k]))
+
+
+def eigsh_answer(mut kit: LinKit, n: Int, w: List[Float32], keys: List[Float32], v: Int, ask: EigsAsk,
+                 mut fields: FnResult) raises:
+    """(lane w844) The k pairs `ask.which` chooses by `keys`, the eigenvalues of what SciPy's iteration runs on, in the
+    ascending order of `w`: the furthest out first, 'BE' from the two ends in turn, the high one first."""
+    var taken = List[Bool](length=n, fill=False)
+    var columns = List[Int](capacity=ask.k)
+    for c in range(ask.k):  # small-loop(the wanted pairs)
+        var by_size = ask.which == LANCZOS_LM or ask.which == LANCZOS_SM
+        var low = ask.which == LANCZOS_SM or ask.which == LANCZOS_SA or (ask.which == LANCZOS_BE and c % 2 == 1)
+        var best = -1
+        for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
+            if taken[i]:
+                continue
+            var key = abs(keys[i]) if by_size else keys[i]
+            var held = (abs(keys[best]) if by_size else keys[best]) if best >= 0 else Float32(0.0)
+            if best < 0 or (key < held if low else key > held):
+                best = i
+        taken[best] = True
+        columns.append(best)
+        var j = c
+        while j > 0 and w[columns[j]] < w[columns[j - 1]]:  # small-loop(the pairs kept, by insertion)
+            columns.swap_elements(j, j - 1)
+            j -= 1
+    if not (abs(w[columns[0]]) < KRY_HUGE and abs(w[columns[ask.k - 1]]) < KRY_HUGE):
+        raise Error("ValueError: mojolearn.sparse.linalg.eigsh: M is singular to float32: a wanted eigenvalue is infinite")
+    _answer_columns(kit, n, w, v, columns, ask, fields)
+
+
 def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fields: FnResult) raises:
     """eigsh: the fields w (k, ascending) and v (n x k, each column's largest entry positive)."""
     comptime who = "eigsh"
@@ -276,15 +336,7 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fie
             columns.append(c if c < split[0] else split[1] + c)
         if ask.shifted:
             columns = _shifted_columns(all, k, ask)
-        var wp = F32Ptr(unsafe_from_address=fields.alloc(0, [k]))
-        for c in range(k):  # small-loop(the wanted pairs)
-            wp.unsafe_store(c, all[columns[c]])
-        if ask.vectors:
-            var index = _index_row(kit, columns)
-            var taken = kit.take_cols_m(v, index, k)
-            var signs = kit.absmax_signs(taken, True)
-            var signed = kit.ew(OP_MUL, taken, signs)
-            _kit_words(kit, signed, fields.alloc(1, [n, k]))
+        _answer_columns(kit, n, all, v, columns, ask, fields)
         _ = len(held)  # read through its address by the kit above
         return
     var e = sparse_unit_exponent(norm)
@@ -326,17 +378,31 @@ def _eigs_dense[DEVICE: Bool](n: Int, ask: EigsAsk, mut fields: FnResult) raises
     comptime who = "eigs"
     var held = List[Float32]()
     var m_held = List[Float32]()
-    var at = sparse_dense_words(ask.address, ask.dtype, n, n, who, held)
-    var m_at = sparse_dense_words(ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else 0
     var w = List[Float32]()
     var v = List[Float32]()
-    dense_eigen[DEVICE](n, at, m_at, ask.vectors, w, v)
+    if len(ask.product) > 0:  # Minv A, or OPinv M (lane w844)
+        dense_eigen[DEVICE](n, Int(ask.product.unsafe_ptr()), 0, ask.vectors, w, v)
+    else:
+        var at = sparse_dense_words(ask.address, ask.dtype, n, n, who, held)
+        var m_at = sparse_dense_words(ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else 0
+        dense_eigen[DEVICE](n, at, m_at, ask.vectors, w, v)
     _ = len(held)  # read through their addresses above
     _ = len(m_held)
     var kind = ask.which // 2
-    var smallest = ask.which % 2 == 1
     var keys = List[Float32](capacity=n)
-    for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
+    if ask.opinv != 0:
+        # the eigenvalues nu = 1 / (w - sigma) of OPinv M, which `which` is about; w = sigma + conj(nu) / |nu|^2
+        for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
+            var re = w[2 * i]
+            var im = w[2 * i + 1]
+            var size = kry_hypot(re, im)
+            keys.append(size if kind == 0 else (re if kind == 1 else abs(im)))
+            if size == Float32(0.0):
+                w[2 * i] = bitcast[DType.float32](UInt32(0x7F800000))
+            else:
+                w[2 * i] = tf_fma(tf_div(re, size), tf_div(Float32(1.0), size), ask.sigma)
+                w[2 * i + 1] = -tf_mul(tf_div(im, size), tf_div(Float32(1.0), size))
+    for i in range(n if ask.opinv == 0 else 0):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
         var re = tf_sub(w[2 * i], ask.sigma)  # (sigma is 0 without one)
         var im = abs(w[2 * i + 1])
         var size = kry_hypot(re, im)
@@ -349,6 +415,12 @@ def _eigs_dense[DEVICE: Bool](n: Int, ask: EigsAsk, mut fields: FnResult) raises
             else:
                 key = tf_div(tf_div(key, size), size)
         keys.append(key)
+    eigs_answer(n, w, keys, v, ask, fields)
+
+
+def eigs_answer(n: Int, w: List[Float32], keys: List[Float32], v: List[Float32], ask: EigsAsk, mut fields: FnResult) raises:
+    """The k eigenvalues (pairs of words) that `ask.which` chooses by `keys`, the furthest out first, and their columns of v."""
+    var smallest = ask.which % 2 == 1
     var taken = List[Bool](length=n, fill=False)
     var values = F32Ptr(unsafe_from_address=fields.alloc(0, [ask.k]))
     var columns = List[Int]()
@@ -383,7 +455,7 @@ def eigs_run[DEVICE: Bool](a: KrylovCsr, ask: EigsAsk, mut fields: FnResult) rai
     """eigs: the fields w (k complex64) and v (n x k complex64)."""
     var n = a.rows
     var norm = sparse_row_norm(a, String("eigs"))
-    if ask.shifted or ask.m != 0:
+    if ask.shifted or ask.m != 0:  # (Minv comes with M, OPinv with sigma)
         _eigs_dense[DEVICE](n, ask, fields)
         return
     var e = sparse_unit_exponent(norm)
@@ -449,13 +521,18 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, turned: KrylovCsr, ask
         var rows = List[Float32]()
         var status: LanczosStatus
         if solver == SVDS_LOBPCG:
-            status = _largest_block[DEVICE](both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.seed, values, rows)
+            status = _largest_block[DEVICE](both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values,
+                                            rows)
         else:
             status = _largest_rows[DEVICE](both.csr, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0,
                                            ask.seed, values, rows)
         _ = both^  # read through its addresses above
         if not status.converged:
-            raise _no_convergence(who, status)
+            if solver != SVDS_LOBPCG:
+                raise _no_convergence(who, status)
+            # SciPy's lobpcg returns the vectors in hand with a warning in these words (lane w844: was refused)
+            fields.notice(1, "Exited at iteration " + String(status.iterations) + " with accuracies "
+                + String(tf_ldexp(status.residual, -e)) + " not reaching the requested tolerance " + String(ask.tol) + ".")
         var z = kit.borrow(Int(rows.unsafe_ptr()), k, m + n)
         var first = m if tall else 0
         var half = kit.take_cols(z, first, first + p)

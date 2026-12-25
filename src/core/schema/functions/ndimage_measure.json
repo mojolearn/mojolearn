@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 40}}],
@@ -20,7 +20,7 @@
       "labels": {"role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group)."}
     },
     "params": {
-      "index": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2, "20": "shape"}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", ""], "stage": "fit_x", "value": "int|float|list|tuple|array|None", "doc": "The label or labels to measure (None: the elements whose label is above 0, as one group)."},
+      "index": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2, "20": "shape"}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", ""], "stage": "fit_x", "value": "int|float|list|tuple|array|None", "doc": "The label or labels to measure (None: the elements whose label is above 0, as one group)."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },

@@ -24,6 +24,7 @@ from x_decomp.descriptor_schema import (
     XD_FLAGS, XD_TSQR_R, XD_OLS_TSQR_R, XD_ORDER, XD_SVD, XD_RANK, XD_ORTH_DIAG, XD_GEQRF, XD_ORGQR,
     XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS, XD_OMP_ROWS, XD_LU_AUX, XD_ABSMAX_SIGN,
     XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_ORDER_SMALL, XD_TSQR_Q, XD_R_SIGNS, XD_NORM,
+    XD_PIVOT_ORDER,
 )
 from x_decomp.norm_cell import NORM_KIND_COUNT
 
@@ -52,7 +53,7 @@ def xd_is_address_op(op: Int) -> Bool:
     return ((op >= XD_EW and op <= XD_MOVE) or op == XD_FLAGS or op == XD_TSQR_R or op == XD_OLS_TSQR_R or op == XD_ORDER
             or op == XD_SVD or op == XD_RANK or op == XD_ORTH_DIAG or op == XD_GEQRF or op == XD_ORGQR
             or (op >= XD_RAND and op <= XD_ARGMIN_ALL) or op == XD_ORDER_SMALL or op == XD_TSQR_Q or op == XD_R_SIGNS
-            or op == XD_NORM)
+            or op == XD_NORM or op == XD_PIVOT_ORDER)
 
 
 def xd_address_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int) raises -> Int:
@@ -196,6 +197,15 @@ def xd_address_op[E: Exec](op: Int, a: List[Int], p: List[Int], floats: Int) rai
     if op == XD_ARGMIN_ALL:
         # argmin_all_py: the count unchecked, as the door passed it
         return argmin_all_run(a[0], p[0], a[1])
+    if op == XD_PIVOT_ORDER:
+        var m = xd_dim(p[0])
+        var n = xd_dim(p[1])
+        if p[2] != 1 and p[2] != 2:
+            raise Error("x_decomp: a pivot order's matrix has 1 or 2 words an entry, got " + String(p[2]))
+        if m > 0 and n * p[2] > 2147483647 // m:
+            raise Error("x_decomp: a pivot order's matrix passes 2^31 - 1 words")
+        E.pivot_order(xd_f32(a[0]), xd_i32(a[1]), m, n, p[2])
+        return n
     if op == XD_NORM:
         # lane w530-t13: linalg.norm / linalg.cond (x_decomp/norm_cell.mojo); p = [outer, length, inner, kind]
         var outer = xd_dim(p[0])

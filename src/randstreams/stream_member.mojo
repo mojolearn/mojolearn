@@ -1445,6 +1445,8 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
         slot.limit = Int(w.word(LAW_W_TRIALS, 0.0))
         if slot.limit < 0:
             raise Error("ValueError: MultinomialQMC: n_trials must be >= 0")
+    # (lane w844: read before the engine, which has its own: rng and seed both given is SciPy's TypeError with an engine too)
+    var seed = _qmc_seed(w, slot.kind, True)
     if w.word(LAW_W_ENGINE, 0.0) != 0.0:
         slot.engine = Int(w.word(LAW_W_ENGINE + 1, 0.0)) + Int(w.word(LAW_W_ENGINE + 2, 0.0)) * RS_TWO_POW_32
         var engine = _slot_of(slot.engine)
@@ -1454,7 +1456,6 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
                             + "`inv_transform` is False, it must be an even number.")
             raise Error("ValueError: Dimension of `engine` must be 1.")
         return
-    var seed = _qmc_seed(w, slot.kind, True)
     var table = _sequence(RANDSTREAM_KIND_SOBOL, engine_d, True, seed, QMC_BITS_DEFAULT)
     var own = RandStreamSlot()
     own.kind = RANDSTREAM_KIND_SOBOL

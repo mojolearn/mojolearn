@@ -5,10 +5,10 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true,
-      "arrays": ["input"],
+      "arrays": ["input", "distances", "indices"],
       "outputs": [
         {"name": "distance_transform", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The distances, of the input's shape (return_distances)."},
         {"name": "feature_transform", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The position of the nearest 0 of each element, int32, one array of the input's shape for each axis (return_indices). Of several nearest zeros distance_transform_edt gives the first along the last axis, then along the axis before it, and so on; distance_transform_bf the last in row-major order; distance_transform_cdt the one its two passes reach first."}
@@ -16,14 +16,14 @@
       "conformance": {"refusal": {"param": "return_distances", "kind": "None", "value": null, "text": "TypeError: mojolearn.ndimage: return_distances must be True or False, got NoneType"}}
     },
     "arrays": {
+      "distances": {"role": "data", "dtypes": ["F64", "I32", "U32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: distances array must have the dtype of the distances: float64, int32 or uint32", "doc": "An array of the input's shape and of the distances' own dtype, which they are written into; the answer is then without them. Only with return_distances. None: a new array."},
+      "indices": {"role": "data", "dtypes": ["I32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 11}, "rank_pack": {"int": 74}, "extents_pack": {"int": 75}, "dtype_pack": {"int": 83}, "dtype_text": "RuntimeError: indices array must be int32", "doc": "An int32 array, one array of the input's shape for each axis, which the positions are written into; the answer is then without them. Only with return_indices. None: a new array."},
       "input": {"role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The array, 1 to 8 dimensions: the distance of each element that is not 0 to the nearest 0."}
     },
     "params": {
-      "sampling": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sampling must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sampling must be a real number or a sequence of them, got {type}", ""], "stage": "fit_x", "value": "int|float|tuple|list|None", "doc": "The spacing of the elements, one value or one for each axis (None: 1), for the Euclidean metric."},
+      "sampling": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sampling must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sampling must be a real number or a sequence of them, got {type}", ""], "stage": "fit_x", "value": "int|float|tuple|list|None", "doc": "The spacing of the elements, one value or one for each axis (None: 1). It is only used for the Euclidean metric, as in SciPy: distance_transform_bf's other two count steps."},
       "return_distances": {"type": "truthy", "default": true, "pack": {"int": 58}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: return_distances must be True or False, got {type}", "TypeError: mojolearn.ndimage: return_distances must be True or False, got {type}"], "stage": "fit_x", "value": "bool", "doc": "Return the distances."},
       "return_indices": {"type": "truthy", "default": false, "pack": {"int": 59}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: return_indices must be True or False, got {type}", "TypeError: mojolearn.ndimage: return_indices must be True or False, got {type}"], "stage": "fit_x", "value": "bool", "doc": "Return the position of each element's nearest 0."},
-      "distances": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: distances must be None; the result is a new array", "ValueError: mojolearn.ndimage: distances must be None; the result is a new array", "ValueError: mojolearn.ndimage: distances must be None; the result is a new array", "ValueError: mojolearn.ndimage: distances must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: distances must be None; the result is a new array", "ValueError: mojolearn.ndimage: distances must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
-      "indices": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: indices must be None; the result is a new array", "ValueError: mojolearn.ndimage: indices must be None; the result is a new array", "ValueError: mojolearn.ndimage: indices must be None; the result is a new array", "ValueError: mojolearn.ndimage: indices must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: indices must be None; the result is a new array", "ValueError: mojolearn.ndimage: indices must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },
@@ -33,7 +33,7 @@
       "doc": "Euclidean distance transform (scipy.ndimage.distance_transform_edt): the distance of each element that is not 0 to the nearest 0. Example: distance_transform_edt([0, 1, 1, 1, 0]) is [0, 1, 2, 1, 0].",
       "signature": ["input", "sampling", "return_distances", "return_indices", "distances", "indices", "*", "device"],
       "entry": {"operation": 43}, "aux_counts": [{"address": 4, "count": {"int": 40}}],
-      "params": ["sampling", "return_distances", "return_indices", "distances", "indices", "device"]
+      "params": ["sampling", "return_distances", "return_indices", "device"]
     },
     {
       "name": "distance_transform_cdt",
@@ -42,7 +42,7 @@
       "entry": {"operation": 44}, "aux_counts": [{"address": 4, "count": {"int": 40}}],
       "params": [
         {"name": "metric", "type": "union", "default": "chessboard", "pack": {"address": 4}, "forms": [{"accept": "spelling", "spellings": {"taxicab": 1, "cityblock": 1, "manhattan": 1, "chessboard": 2}, "words": {"57": "code"}, "enum_text": "ValueError: invalid metric provided"}, {"accept": "array", "words": {"57": 3, "20": "shape"}}], "kind_texts": ["ValueError: invalid metric provided", "ValueError: invalid metric provided", "ValueError: invalid metric provided", "", "ValueError: invalid metric provided", "", ""], "stage": "fit_x", "value": "str|list|tuple|array", "doc": "'chessboard' (the largest step along an axis), 'taxicab' (the sum of the steps; also 'cityblock', 'manhattan'), or a structure of length 3 on every axis: a step goes from an element to a neighbour that the first half of the structure, in row-major order, keeps, and then to one it keeps turned about the centre, as scipy's two passes do."},
-        "return_distances", "return_indices", "distances", "indices", "device"
+        "return_distances", "return_indices", "device"
       ]
     },
     {
@@ -52,7 +52,7 @@
       "entry": {"operation": 45}, "aux_counts": [{"address": 4, "count": {"int": 40}}],
       "params": [
         {"name": "metric", "type": "enum", "default": "euclidean", "pack": {"int": 57}, "fold": "lower", "spellings": {"euclidean": 0, "taxicab": 1, "cityblock": 1, "manhattan": 1, "chessboard": 2}, "enum_text": "RuntimeError: distance metric not supported", "kind_texts": ["RuntimeError: distance metric not supported", "RuntimeError: distance metric not supported", "RuntimeError: distance metric not supported", "", "RuntimeError: distance metric not supported"], "stage": "construct", "value": "str", "doc": "'euclidean', 'taxicab' (also 'cityblock', 'manhattan') or 'chessboard'."},
-        "sampling", "return_distances", "return_indices", "distances", "indices", "device"
+        "sampling", "return_distances", "return_indices", "device"
       ]
     }
   ]

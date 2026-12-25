@@ -29,6 +29,8 @@
     ["stats.quantile_test_confidence_interval", "a level that is none", {"x": [1, 2]}, {"confidence_level": 1.0}, "ValueError: `confidence_level` must be a number between 0 and 1."],
     ["stats.contingency.crosstab", "by hand: 1 with 5 twice, 1 with 7 once, 2 with 7 once", {"args": {"list": [[1, 2, 1, 1], [5, 7, 7, 5]]}}, {}, {"elements_0": [1.0, 2.0], "elements_1": [5.0, 7.0], "count": [[2, 1], [0, 1]]}, 0],
     ["stats.contingency.crosstab", "levels given for both: 9 occurs nowhere, the pair with 7 is in no cell", {"args": {"list": [[1, 2, 1, 1], [5, 7, 7, 5]]}, "levels": {"list": [[2, 1], [9, 5]]}}, {}, {"elements_0": [2.0, 1.0], "elements_1": [9.0, 5.0], "count": [[0, 0], [0, 2]]}, 0],
+    ["stats.contingency.crosstab", "lane w844, sparse: the table [[2, 1], [0, 1]] by its cells that are not 0", {"args": {"list": [[1, 2, 1, 1], [5, 7, 7, 5]]}}, {"sparse": true}, {"elements_0": [1.0, 2.0], "elements_1": [5.0, 7.0], "count.indptr": [0, 2, 3], "count.indices": [0, 1, 1], "count.data": [2, 1, 1], "count.shape": [2, 2]}, 0],
+    ["stats.contingency.crosstab", "lane w844, sparse of one variable", {"args": {"list": [[3, 1, 3]]}}, {"sparse": true}, "ValueError: When `sparse` is True, only two input sequences are allowed."],
     ["stats.contingency.crosstab", "one variable, its NaNs one value", {"args": {"list": [[3, "nan", 1, "nan", 3]]}}, {}, {"elements_0": [1.0, 3.0, "nan"], "count": [1, 2, 2]}, 0],
     ["stats.contingency.crosstab", "variables of two lengths", {"args": {"list": [[1, 2], [1, 2, 3]]}}, {}, "ValueError: All input sequences must have the same length."],
     ["stats.contingency.margins", "by hand: rows 6 and 15, columns 5, 7, 9", {"a": [[1, 2, 3], [4, 5, 6]]}, {}, {"margins_0": [[6.0], [15.0]], "margins_1": [[5.0, 7.0, 9.0]]}, 0],

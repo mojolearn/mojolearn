@@ -26,7 +26,10 @@ from astro.math import as_acos, as_asin, as_atan2
 from decomposition.eig_general_cells import ge_hypot
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_take
 from decomposition.tri_wave_run import Planar
-from gemm.linalg_fn_entry import _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, linalg_fn_entry_ref, LINALG_FN_LIN
+from gemm.linalg_fn_entry import (
+    _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, linalg_fn_entry_ref, linalg_order_row, linalg_pivot_order,
+    LINALG_FN_LIN,
+)
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_MUL, OP_RECIP, OP_SELECT, OP_SUB
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_SVDVALS
@@ -71,12 +74,17 @@ def _rows_of(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
 
 
 def fx_qr_multiply(a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
-                   mut product: Planar, mut r_out: Planar) raises:
-    """Q @ c (left; Q as wide as c is high) or c @ Q (Q (M, K)), and R (K, N)."""
+                   pivoting: Bool, mut order: List[Int32], mut product: Planar, mut r_out: Planar) raises:
+    """Q @ c (left; Q as wide as c is high) or c @ Q (Q (M, K)), and R (K, N); pivoting: the factors of a[:, order], `order`
+    linalg.qr's (lane w844)."""
     var kk = min(rows, cols)
     var kit = _kit(a)
     try:
         var xk = kit.borrow(x, rows, cols)
+        if pivoting:
+            order = linalg_pivot_order(kit, x, rows, cols, False)
+            var index = linalg_order_row(kit, order, cols)
+            xk = kit.take_cols_m(xk, index, cols)
         var ck = kit.borrow(c, c_rows, c_cols)
         var r = 0
         var q = fx_qr(kit, xk, c_rows if left else kk, kk, r)

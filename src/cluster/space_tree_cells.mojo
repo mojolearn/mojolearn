@@ -100,6 +100,9 @@ comptime TKP = MutPointer[UInt64, MutAnyOrigin]
 #: search's DIST_* codes. A walk's CELL is 0 for the DIST_* codes (one kernel, the k-NN search's own run-time choice
 #: among them) and the metric word itself for a PD_* metric (one kernel a metric).
 comptime TREE_METRIC_PD = 100
+#: the minkowski distance in a periodic box (THE PERIODIC MINKOWSKI DISTANCE below; a kernel of its own; no pairwise_distances
+#: code reaches it)
+comptime TREE_METRIC_PERIODIC = 190
 
 #: how a metric bounds a node
 comptime TREE_FORM_L2 = 0     # euclidean: bounds in squared space
@@ -245,11 +248,134 @@ def _pair[M: Int](x: TFP, xo: Int, y: TFP, yo: Int, d: Int) -> Float32:
     return pair_distance[M, False](x, xo, y, yo, d, x, x, Float32(2.0), Float32(1.0), Float32(0.0), False, False)
 
 
+# THE PERIODIC MINKOWSKI DISTANCE (lane w844; scipy.spatial.cKDTree's boxsize). A row holds 2 m words: its m coordinates, each in
+# [0, L] of its box, then the m box lengths L (0: that coordinate is not periodic), the same in every row, so the tree's own
+# boxes hold them too and nothing else is carried. A coordinate's difference is the shorter way round, min(a, L - a) with
+# a = |x - y|; p is the metric's word (1, 2, infinity or another power of at least 1).
+
+comptime _WAY_SUM = 1
+comptime _WAY_ROOT = 2
+comptime _WAY_MOST = 3
+comptime _WAY_POWER = 4
+
+
+@always_inline
+def _periodic_way(p: Float32) -> Int:
+    """The fold of a power, chosen once a pair, outside its loop."""
+    if p == Float32(2.0):
+        return _WAY_ROOT
+    if p == Float32(1.0):
+        return _WAY_SUM
+    return _WAY_MOST if p > _F32_LARGE else _WAY_POWER
+
+
+@always_inline
+def _periodic_step[WAY: Int](acc: Float32, w: Float32, p: Float32) -> Float32:
+    comptime if WAY == _WAY_ROOT:
+        return l2_unexp_core(acc, w, Float32(0.0))
+    elif WAY == _WAY_SUM:
+        return l1_core(acc, w, Float32(0.0))
+    elif WAY == _WAY_MOST:
+        return linf_core(acc, w, Float32(0.0))
+    else:
+        return lp_unexp_core(acc, w, Float32(0.0), p)
+
+
+@always_inline
+def _periodic_end[WAY: Int](acc: Float32, p: Float32) -> Float32:
+    comptime if WAY == _WAY_ROOT:
+        return ftz(identical_sqrt(acc))
+    elif WAY == _WAY_POWER:
+        return lp_unexp_epilog(acc, lp_one_over(p))
+    else:
+        return acc
+
+
+@always_inline
+def _periodic_pair[WAY: Int](x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
+    var acc = Float32(0.0)
+    for f in range(m):  # native data loop (one pair's coordinates)
+        var a = abs(ftz(ftz(x.unsafe_load(f)) - ftz(y.unsafe_load(f))))
+        var box = y.unsafe_load(m + f)
+        if box > Float32(0.0):
+            var round = ftz(box - a)
+            if round < a:
+                a = round if round > Float32(0.0) else Float32(0.0)
+        acc = _periodic_step[WAY](acc, a, p)
+    return _periodic_end[WAY](acc, p)
+
+
+@always_inline
+def tree_periodic_cell(x: TFP, y: TFP, m: Int, p: Float32) -> Float32:
+    """The periodic distance of two rows of 2 m words."""
+    var way = _periodic_way(p)
+    if way == _WAY_ROOT:
+        return _periodic_pair[_WAY_ROOT](x, y, m, p)
+    if way == _WAY_SUM:
+        return _periodic_pair[_WAY_SUM](x, y, m, p)
+    if way == _WAY_MOST:
+        return _periodic_pair[_WAY_MOST](x, y, m, p)
+    return _periodic_pair[_WAY_POWER](x, y, m, p)
+
+
+@always_inline
+def _periodic_box[WAY: Int](nodef: TFP, node: Int, x: TFP, t: TreeDims, mut near: Float32, mut far: Float32):
+    """The range of the periodic distances of a query row to a node's box. Every step is monotone in float32: of a row y
+    of the node on the far side of a face, a = |x - y| is at least the gap to the near face and at most the reach to the
+    other, so min(a, L - a) is at least the smaller of the gap and L less the reach; and it is never above the reach nor
+    (past a rounding) half of L. The folds are the cell's own."""
+    var m = t.d // 2
+    var high = tree_at_high(t.nodes, t.d)
+    var lo = Float32(0.0)
+    var hi = Float32(0.0)
+    for f in range(m):  # native data loop (one box's sides)
+        var v = ftz(x.unsafe_load(f))
+        var below = ftz(ftz(nodef.unsafe_load(node * t.d + f)) - v)
+        var above = ftz(v - ftz(nodef.unsafe_load(high + node * t.d + f)))
+        var gap = below if below > above else above
+        var reach = abs(below) if abs(below) > abs(above) else abs(above)
+        var box = nodef.unsafe_load(node * t.d + m + f)
+        if box > Float32(0.0):
+            var round = ftz(box + (above if below > above else below))
+            if round < gap:
+                gap = round
+            var half = Float32(0.5) * box * (Float32(1.0) + _STEP2)
+            if half < reach:
+                reach = half
+        if not (gap > Float32(0.0)):
+            gap = Float32(0.0)
+        lo = _periodic_step[WAY](lo, gap, t.p)
+        hi = _periodic_step[WAY](hi, reach, t.p)
+    var s = Float32(4e-6) * Float32(m + 32)
+    near = _periodic_end[WAY](lo, t.p) * (Float32(1.0) - s)
+    if not (near > Float32(0.0)):
+        near = Float32(0.0)
+    var top = _periodic_end[WAY](hi, t.p) * (Float32(1.0) + s) + _TINY
+    if top <= _F32_LARGE:
+        far = top
+
+
+@always_inline
+def _tree_span_periodic(nodef: TFP, node: Int, x: TFP, t: TreeDims, mut near: Float32, mut far: Float32):
+    """`tree_span` of the periodic distance: a KDTree's box. `near` and `far` hold [0, inf) on entry."""
+    var way = _periodic_way(t.p)
+    if way == _WAY_ROOT:
+        _periodic_box[_WAY_ROOT](nodef, node, x, t, near, far)
+    elif way == _WAY_SUM:
+        _periodic_box[_WAY_SUM](nodef, node, x, t, near, far)
+    elif way == _WAY_MOST:
+        _periodic_box[_WAY_MOST](nodef, node, x, t, near, far)
+    else:
+        _periodic_box[_WAY_POWER](nodef, node, x, t, near, far)
+
+
 @always_inline
 def tree_knn_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims, qn: Float32, yn: Float32) -> Float32:
     """The k-NN search's distance of row i of `q` to row j of `y`; `qn` and `yn` their squared norms (read by the
     euclidean form only). The statements of `pinned_distance_tile_direct_kernel` and `metric_distance_kernel`."""
-    comptime if CELL >= TREE_METRIC_PD:
+    comptime if CELL == TREE_METRIC_PERIODIC:
+        return tree_periodic_cell(q + i * t.d, y + j * t.d, t.d // 2, t.p)
+    elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
     else:
         var d = t.d
@@ -273,7 +399,9 @@ def tree_knn_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims, qn: Fl
 @always_inline
 def tree_cmp_cell[CELL: Int](q: TFP, i: Int, y: TFP, j: Int, t: TreeDims) -> Float32:
     """The radius search's comparison distance of row i of `q` to row j of `y` (squared for the euclidean form)."""
-    comptime if CELL >= TREE_METRIC_PD:
+    comptime if CELL == TREE_METRIC_PERIODIC:
+        return tree_periodic_cell(q + i * t.d, y + j * t.d, t.d // 2, t.p)
+    elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](q, i * t.d, y, j * t.d, t.d)
     else:
         if t.form <= TREE_FORM_LP:
@@ -296,7 +424,9 @@ def tree_bound(t: TreeDims, r: Float32) -> Float32:
 @always_inline
 def tree_reach_cell[CELL: Int](centre: TFP, node: Int, rows: TFP, row: Int, t: TreeDims) -> Float32:
     """The distance of a row to a ball's centre, as `tree_span` reads the query's: a ball's radius is the largest."""
-    comptime if CELL >= TREE_METRIC_PD:
+    comptime if CELL == TREE_METRIC_PERIODIC:
+        return tree_periodic_cell(rows + row * t.d, centre + node * t.d, t.d // 2, t.p)
+    elif CELL >= TREE_METRIC_PD:
         return _pair[CELL - TREE_METRIC_PD](rows, row * t.d, centre, node * t.d, t.d)
     else:
         if t.form <= TREE_FORM_LP:
@@ -383,6 +513,9 @@ def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDim
     entry and keep it where there is no bound."""
     comptime if CELL == TREE_METRIC_PD + PD_DICE:
         return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
+    elif CELL == TREE_METRIC_PERIODIC:
+        if not t.ball:  # (no BallTree takes it)
+            _tree_span_periodic(nodef, node, q + i * t.d, t, near, far)
     else:
         if not t.ball:
             return  # a box of such a metric has no bound (no KDTree takes one)

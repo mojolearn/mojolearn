@@ -5,18 +5,18 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true,
       "texts": [{"param": "mode", "address": 9, "length": {"int": 55}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "conformance": {"refusal": {"param": "order", "kind": "str", "value": "3", "text": "TypeError: mojolearn.ndimage: order must be an int, got str"}}
     },
     "arrays": {
+      "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "BOOL", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
       "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 5 dimensions; a complex one is moved part by part, its real and its imaginary part alike."}
     },
     "params": {
-      "output": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
       "order": {"type": "number", "default": 3, "pack": {"int": 57}, "kind_texts": ["", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}", "TypeError: mojolearn.ndimage: order must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Spline order 0 to 5."},
       "mode": {"type": "union", "default": "constant", "forms": [{"accept": "text"}], "kind_texts": ["RuntimeError: boundary mode not supported", "RuntimeError: boundary mode not supported", "RuntimeError: boundary mode not supported", "", "RuntimeError: boundary mode not supported"], "stage": "fit_x", "value": "str", "doc": "The boundary mode (scipy.ndimage's names): 'constant', 'grid-constant', 'nearest', 'mirror', 'reflect' (or 'grid-mirror'), 'wrap' or 'grid-wrap'."},
       "cval": {"type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The value outside the input for the constant modes."},
@@ -31,10 +31,10 @@
       "signature": ["input", "shift", "output", "order", "mode", "cval", "prefilter", "*", "device"],
       "entry": {"operation": 33}, "aux_counts": [{"address": 4, "count": {"int": 40}}],
       "params": [
-        {"name": "shift", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The shift in elements, one value or one for each axis."},
-        "output", "order", "mode", "cval", "prefilter", "device"
+        {"name": "shift", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The shift in elements, one value or one for each axis."},
+        "order", "mode", "cval", "prefilter", "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The shifted array, of the input's shape, in the input's float (or complex) dtype."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true,"doc": "The shifted array, of the input's shape, in the input's float (or complex) dtype."}]
     },
     {
       "name": "rotate",
@@ -45,9 +45,9 @@
         {"name": "angle", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: angle must be a real number, got {type}", "TypeError: mojolearn.ndimage: angle must be a real number, got {type}", "TypeError: mojolearn.ndimage: angle must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The angle in degrees."},
         {"name": "axes", "type": "int_list", "default": [1, 0], "default_python": "(1, 0)", "pack": {"address": 6}, "element_text": "ValueError: axes should contain only integer values", "kind_texts": ["TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "ValueError: axes should contain only integer values", "TypeError: 'NoneType' object is not iterable", "", ""], "stage": "fit_x", "value": "tuple|list", "doc": "The two axes of the plane of rotation."},
         {"name": "reshape", "type": "truthy", "default": true, "pack": {"int": 59}, "kind_texts": ["", "", "", "TypeError: mojolearn.ndimage: reshape must be True or False, got {type}", "TypeError: mojolearn.ndimage: reshape must be True or False, got {type}"], "stage": "fit_x", "value": "bool", "doc": "True: the result is large enough to hold the whole rotated input; False: it has the input's shape."},
-        "output", "order", "mode", "cval", "prefilter", "device"
+        "order", "mode", "cval", "prefilter", "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The rotated array, in the input's float (or complex) dtype."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true,"doc": "The rotated array, in the input's float (or complex) dtype."}]
     }
   ]
 }

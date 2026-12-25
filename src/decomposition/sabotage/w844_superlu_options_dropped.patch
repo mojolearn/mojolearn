@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
+--- a/decomposition/sparse_direct_fn_entry.mojo
++++ b/decomposition/sparse_direct_fn_entry.mojo
+@@ -426,7 +426,7 @@
+     var rules = LuRules(PERMC_COLAMD)
+     var asked = _Asked(a, q, f)
+     if operation != SD_FACTORIZED:
+-        if a[_A_OPTIONS] != 0 and q[_Q + 8] > 0:
++        if q[_Q + 8] < 0:  # SABOTAGE w844-superlu-options-dropped: options is not read, both columns
+             _options(fn_text(a[_A_OPTIONS], q[_Q + 8]), who, asked)
+         rules.spec = asked.spec | (PERMC_SYMMETRIC if asked.symmetric else 0)
+         rules.relax = min(asked.relax, n) if asked.relax > 0 else LU_RELAX

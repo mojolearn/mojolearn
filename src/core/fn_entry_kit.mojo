@@ -335,6 +335,18 @@ struct FnResult(Movable):
         return result_mint(-1, fields^)
 
 
+def fn_field_dims(field: ResultArray) -> List[Int]:
+    """A field's shape."""
+    if field.rank > 2:
+        return field.shape.copy()
+    var dims = List[Int]()
+    if field.rank > 0:
+        dims.append(field.rows)
+    if field.rank > 1:
+        dims.append(field.cols)
+    return dims^
+
+
 def fn_result_alloc(at: Int, which: Int, shape: List[Int]) raises -> Int:
     """Field `which` of the entry's `FnResult` at address `at` (the entry lends its own FnResult's address to its
     helpers through its OWN copy of the request's address words, the slot the module names: the precedent of

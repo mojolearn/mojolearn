@@ -29,7 +29,12 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              derivative, of the associated Legendre functions diff_n (and 41 assoc_legendre_p's norm)
              a fourth operand (elliprj's p, eval_jacobi's x, hyp2f1's z): address 4, its rank at 42, extents at 43 .. 50,
              dtype at 51; a fifth (the x of pro_ang1_cv and its like): address 5, its rank at 52, extents at 53 .. 60, dtype at 61
+             `where` (lane w844): address 6, its rank at 62, extents at 63 .. 70, dtype at 71
+             `out` of a function of several results: address 3 is the table of the caller's list, an array a result (its other
+             words are not read)
   floats     none
+WHERE AND SEVERAL OUT (`ufunc_land`): the call runs as without them, and its fields are landed once more, through the mask and into
+the caller's arrays (core/ufunc_where.mojo). A call with neither pays two compares.
 A COMPLEX ARGUMENT (complex64 or complex128, as given) of a function SciPy serves one for has a kernel of its own, chosen once at
 admission (core/special_elem_eval.mojo `sx_complex_kernel`), and complex results. Those of core/special_fn_entry.mojo's table
 come here by `special_elem_complex_call`, their real arguments staying where they are.
@@ -63,8 +68,10 @@ from core.d64_words import (
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, land_words
 from core.fn_entry_kit import (
-    FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_item_bytes,
+    FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_field_dims, fn_ints, fn_item_bytes,
 )
+from core.result_store import result_at, result_release
+from core.ufunc_where import where_bits, where_plan, where_run
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -105,8 +112,8 @@ comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
 comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -;194 jve -;195 yve -;196 log_ndtr -;197 mathieu_modcem1 -;198 mathieu_modsem1 -;199 mathieu_modcem2 -;200 mathieu_modsem2 -;201 pro_rad2 -;202 obl_rad2 -;203 pro_ang1_cv -;204 obl_ang1_cv -;205 pro_rad1_cv -;206 obl_rad1_cv -;207 pro_rad2_cv -;208 obl_rad2_cv -;209 pro_cv_seq -;210 obl_cv_seq -;211 mathieu_even_coef -;212 mathieu_odd_coef -;213 modfresnelp -;214 modfresnelm -;215 itairy -;216 ber_zeros -;217 bei_zeros -;218 ker_zeros -;219 kei_zeros -;220 berp_zeros -;221 beip_zeros -;222 kerp_zeros -;223 keip_zeros -;224 kelvin_zeros -;225 erf_zeros -;226 fresnelc_zeros -;227 fresnels_zeros -;228 fresnel_zeros -;229 roots_chebyc -;230 roots_chebys -;231 roots_sh_legendre -;232 roots_sh_chebyt -;233 roots_sh_chebyu -;234 roots_sh_jacobi -;235 assoc_laguerre -;236 diric -;237 tklmbda -;238 lmbda -;239 riccati_jn -;240 riccati_yn -;241 pbdv_seq -;242 pbvv_seq -;243 bdtrik -;244 bdtrin -;245 btdtria -;246 btdtrib -;247 fdtridfd -;248 nbdtrik -;249 nbdtrin -;250 stdtridf -;251 gdtrib -;252 pdtrik -;253 chdtriv -;254 chndtr -;255 chndtrix -;256 chndtridf -;257 chndtrinc -;258 nctdtr -;259 nctdtrit -;260 nctdtridf -;261 nctdtrinc -;262 ncfdtr -;263 ncfdtri -;264 ncfdtridfn -;265 ncfdtridfd -;266 ncfdtrinc -;267 nrdtrimn -;268 nrdtrisd -;269 ndtri_exp -;270 gdtria -;271 gdtrix -;272 wright_bessel -;273 log_wright_bessel -;274 pbdn_seq -;275 lqmn -;276 ellip_harm -;277 ellip_harm_2 -;278 ellip_normal -"
-comptime SPECIAL_ELEM_ADDRESSES = 6
-comptime SPECIAL_ELEM_INTS = 62
+comptime SPECIAL_ELEM_ADDRESSES = 7
+comptime SPECIAL_ELEM_INTS = 72
 comptime SPECIAL_ELEM_FLOATS = 0
 
 comptime _A_OUT = 3
@@ -119,6 +126,10 @@ comptime _A_FOURTH = 4
 comptime _I_FOURTH = 42
 comptime _A_FIFTH = 5
 comptime _I_FIFTH = 52
+comptime _A_WHERE = 6
+comptime _I_WHERE = 62
+#: the words of an unnamed array list's item (core/function_call.mojo `function_list_table`)
+comptime _LIST_WORDS = 4
 #: a grouped kernel's places for a result: one after the other in one device buffer, an address each on the host
 comptime _PLACES = 4
 
@@ -1229,6 +1240,88 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return r.mint()
 
 
+def _listed(a: FnIntPtr) raises -> List[FnArray]:
+    """The arrays of the list whose table is lent in `out`'s address slot."""
+    var table = fn_ints(a[_A_OUT])
+    var found = List[FnArray]()
+    for i in range(table[0]):  # driver-loop: over the caller's arrays, one a result
+        var at = 1 + i * _LIST_WORDS
+        var dims = List[Int]()
+        if table[at + 3] != 0:
+            var block = fn_ints(table[at + 3])
+            for d in range(block[0]):  # small-loop(the array's axes: at most 8)
+                dims.append(block[1 + d])
+        found.append(FnArray(table[at], table[at + 2], dims^))
+    return found^
+
+
+def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List[FnArray]) raises -> Int:
+    """The answer of a call made without `where` and `out` (the RESULT `handle`, which this call frees) landed through the mask
+    (not given: every element) in the caller's arrays `outs`, one a result, or in a new RESULT (`outs` empty): that RESULT, or
+    0 when the caller's arrays hold it all. NumPy's words for shapes that do not broadcast."""
+    try:
+        ref fields = result_at(handle)[].arrays
+        if len(outs) > 0 and len(outs) != len(fields):
+            raise Error("ValueError: The 'out' tuple must have exactly one entry per ufunc output")
+        var one = List[UInt8]()
+        var bits = where_bits(mask.address, mask.dtype, mask.rank(), one)
+        var names = List[String]()
+        var dtypes = List[Int]()
+        for k in range(len(fields)):  # small-loop(the function's results: at most four)
+            names.append(fields[k].name.copy())
+            dtypes.append(fields[k].dtype)
+        var r = FnResult(names^, dtypes^)
+        for k in range(len(fields)):  # driver-loop: over the function's results, at most four
+            var dims = fn_field_dims(fields[k])
+            var shapes = List[List[Int]]()
+            shapes.append(dims.copy())
+            shapes.append(mask.dims.copy())
+            var shape = _broadcast(shapes)
+            var dst = 0
+            var word = 0
+            if len(outs) > 0:
+                word = outs[k].dtype
+                if word & ~DEVICE_ARRAY_BIT != fields[k].dtype:
+                    raise Error("TypeError: " + who + ": out has dtype code " + String(word & ~DEVICE_ARRAY_BIT)
+                                + "; the result has dtype code " + String(fields[k].dtype)
+                                + " and is written to an array of that dtype")
+                if not _same(outs[k].dims, shape):
+                    raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(outs[k].dims)
+                                + " doesn't match the broadcast shape " + _np_shape(shape))
+                dst = outs[k].address
+            else:
+                dst = r.alloc(k, shape)
+            var plan = where_plan(dims, mask.dims, shape, fn_item_bytes(fields[k].dtype), len(outs) > 0)
+            where_run[DEVICE](Int(plan.unsafe_ptr()), Int(fields[k].data.unsafe_ptr()), bits, dst, word)
+            _ = len(plan)  # read through its address above
+        _ = len(one)
+        result_release(handle)
+        return r.mint()
+    except problem:
+        result_release(handle)
+        raise problem^
+
+
+def _landed[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr, several: Bool) raises -> Int:
+    """A call with `where`, or with an `out` for each of several results (module note)."""
+    var addresses = List[Int](capacity=SPECIAL_ELEM_ADDRESSES)
+    var ints = List[Int](capacity=SPECIAL_ELEM_INTS)
+    for k in range(SPECIAL_ELEM_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(0 if k == _A_OUT or k == _A_WHERE else a[k])
+    for k in range(SPECIAL_ELEM_INTS):  # small-loop(the request's ints)
+        ints.append(q[k])
+    var mask = fn_array(a, q, _A_WHERE, _I_WHERE, _I_WHERE + 9)
+    var outs = List[FnArray]()
+    if several:
+        outs = _listed(a)
+    elif a[_A_OUT] != 0:
+        outs.append(fn_array(a, q, _A_OUT, _I_OUT, _I_OUT + 9))
+    var handle = _call_entry[DEVICE](op, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())))
+    _ = len(addresses)  # read through their addresses by the call
+    _ = len(ints)
+    return ufunc_land[DEVICE](_name(op), handle, mask, outs)
+
+
 def _entry_body[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, nf: Int, result: Int, context: Int,
                               sink: NativeDescriptorError) -> Int:
     try:
@@ -1237,7 +1330,14 @@ def _entry_body[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int
             raise Error("RuntimeError: mojolearn.special elementwise entry: the request layout differs")
         if operation < 1 or operation >= SX_END:
             raise Error("RuntimeError: mojolearn.special: unknown operation " + String(operation))
-        var handle = _call_entry[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        var several = a[_A_OUT] != 0 and sx_results(sx_row(operation).kernel) > 1
+        var handle: Int
+        if several or a[_A_WHERE] != 0:
+            handle = _landed[DEVICE](operation, a, q, several)
+        else:
+            handle = _call_entry[DEVICE](operation, a, q)
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:

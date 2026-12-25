@@ -80,7 +80,9 @@ same copies into Python arrays). No serial loop over rows or elements is added: 
 below is split over the host's workers. State: none (the entry keeps nothing between calls; two libraries in one
 process share nothing of it).
 """
+from std.math import floor
 from std.memory import unsafe_memcpy, bitcast
+from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, ftz, identical_mul64
 from core.fn_entry_kit import fn_numbers
 from core.host_column import host_items
@@ -90,7 +92,7 @@ from x_neighbors.csgraph_run import (
 )
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.fn_entry_kit import fn_numbers
+from core.fn_entry_kit import fn_ints, fn_lent
 from core.hostptr import read_i8, read_i32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -1762,6 +1764,46 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         _put(a, result_words(String("region_indptr"), answer.region_ptr))
 
 
+def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    """31 .. 33 and 47 with SciPy's incremental mode (lane w844): int 7 incremental, address 2 the rows added to the first
+    array's (ints 8 rows, 9 columns), which come after them. The answer is that of all the rows together, and holds them
+    (the field "points" or "halfspaces") for the next call to add to. The hull is made from every point again: its facets
+    are decided exactly, so they are those of the union whatever the points came in."""
+    var hull = operation != GRAPH_FN_HALFSPACES
+    if q[7] == 0:
+        if a[2] != 0:
+            raise Error("RuntimeError: incremental mode not enabled or already closed")
+        if hull:
+            _spatial_hull(operation, a, q)
+        else:
+            _spatial_more(operation, a, q, ff)
+        return
+    var n = q[1]
+    var d = q[2]
+    var more = q[8] if a[2] != 0 else 0
+    if more > 0 and q[9] != d:
+        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(q[9]) + " columns, those before " + String(d))
+    var rows = List[Float64](capacity=(n + more) * d)
+    rows.extend(fn_lent[DType.float64](a[0], n * d))
+    rows.extend(fn_lent[DType.float64](a[2], more * d))
+    var addresses = List[Int](capacity=GRAPH_FN_ADDRESSES)
+    for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(a[k])
+    var ints = List[Int](capacity=GRAPH_FN_INTS)
+    for k in range(GRAPH_FN_INTS):  # small-loop(the request's ints)
+        ints.append(q[k])
+    addresses[0] = Int(rows.unsafe_ptr())
+    addresses[2] = 0
+    ints[1] = n + more
+    if hull:
+        _spatial_hull(operation, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())))
+    else:
+        _spatial_more(operation, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())), ff)
+    _ = len(addresses)  # read through their addresses by the call
+    _ = len(ints)
+    _put(a, result_words(String("points") if hull else String("halfspaces"), rows, 2, d))
+
+
 def _float64_field(var name: String, words: List[UInt64], rank: Int, cols: Int) -> ResultArray:
     """A float64 field of numbers given as their words: rank 0 the one, rank 1 all of them, rank 2 rows of `cols`."""
     var rows = 1
@@ -1908,15 +1950,76 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
 #    heap leaves them).
 
 
-def _kd_plan(leafsize: Int, p: Float64) raises -> MemberPlan:
+#    boxsize (lane w844): floats 3 its one number, 4 its form (0 None, 1 a number, 2 an array: float64 at address 5, int 0 its
+#    count). A periodic space is the same tree over rows of twice the coordinates, the box's lengths after the point, under
+#    the periodic distance (cluster/space_tree_cells.mojo THE PERIODIC MINKOWSKI DISTANCE).
+
+
+def _kd_box(a: _IP, q: _IP, ff: Int, d: Int) raises -> List[Float64]:
+    """The box's length along each coordinate, 0 where it is not periodic; empty without a box (SciPy's
+    `np.broadcast_to(boxsize, m)`, a length of 0 or below being no period)."""
+    var form = Int(_f(ff, 4))
+    if form == 0:
+        return List[Float64]()
+    var box = List[Float64](length=d, fill=_f(ff, 3))
+    if form == 2:
+        var given = fn_numbers(a[5], q[0])
+        if len(given) != d and len(given) != 1:
+            raise Error("ValueError: operands could not be broadcast together: boxsize holds " + String(len(given))
+                + " lengths and the points have " + String(d) + " coordinates")
+        for c in range(d):  # small-loop(the coordinates)
+            box[c] = given[c if len(given) > 1 else 0]
+    var periodic = False
+    for c in range(d):  # small-loop(the coordinates)
+        if not (abs(box[c]) < 1.0e30):
+            raise Error("ValueError: mojolearn.spatial.cKDTree: boxsize must hold finite numbers")
+        box[c] = Float64(Float32(box[c])) if box[c] > 0.0 else 0.0
+        periodic = periodic or box[c] > 0.0
+    return box^ if periodic else List[Float64]()
+
+
+def _kd_boxed(address: Int, n: Int, d: Int, box: List[Float64], tree: Bool) raises -> List[Float32]:
+    """The n points at `address`, each followed by the box's lengths. A tree's own points must lie in the box (SciPy's
+    words); others are wrapped into it: x - floor(x / L) L, as SciPy wraps a query's."""
+    var src = _F32P(unsafe_from_address=address)
+    var rows = List[Float32](length=max(2 * n * d, 1), fill=Float32(0.0))
+    var out_of = List[Int32](length=2, fill=Int32(0))
+    var pr = rows.unsafe_ptr()
+    var po = out_of.unsafe_ptr()
+
+    def row(i: Int) {imm src, imm pr, imm po, imm box, imm d, imm tree}:
+        for c in range(d):  # one point's coordinates
+            var v = Float64(src[i * d + c])
+            var side = box[c]
+            if side > 0.0:
+                if tree:
+                    if v >= side:
+                        po[0] = Int32(1)
+                    if v < 0.0:
+                        po[1] = Int32(1)
+                else:
+                    v = v - floor(v / side) * side
+            pr[2 * i * d + c] = Float32(v)
+            pr[2 * i * d + d + c] = Float32(side)
+
+    host_items(row, n, 2 * n * d)
+    if out_of[0] != 0:
+        raise Error("ValueError: Some input data are greater than the size of the periodic box.")
+    if out_of[1] != 0:
+        raise Error("ValueError: Negative input data are outside of the periodic box.")
+    return rows^
+
+
+def _kd_plan(leafsize: Int, p: Float64, boxed: Bool) raises -> MemberPlan:
     """The plan of a KDTree member on this column with its eight NEW words (cluster/clext_words.mojo: kind 1, the leaf
-    size, the minkowski metric's code and p, no weights). Once per call."""
+    size, the minkowski metric's code, or the periodic one's, and p, no weights). Once per call."""
     if leafsize < 1:
         raise Error("ValueError: leafsize must be at least 1")
     if not (p >= 1.0):
         raise Error("ValueError: Only p-norms with 1<=p<=infinity permitted")
     var plan = member_route(MEMBER_FAMILY_CLUSTER_EXT, 1, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
-    var words: List[Float64] = [1.0, Float64(leafsize), 9.0, p, 0.0, 0.0, 0.0, 0.0]
+    var metric = Float64(CX_METRIC_PERIODIC) if boxed else 9.0
+    var words: List[Float64] = [1.0, Float64(leafsize), metric, p, 0.0, 0.0, 0.0, 0.0]
     plan.params = words^
     return plan^
 
@@ -2025,8 +2128,8 @@ def _kd_weights(address: Int, count: Int) -> List[UInt64]:
     return words^
 
 
-def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii: List[Float32],
-                       cumulative: Bool) raises -> List[Float64]:
+def _kd_weighted_count(plan: MemberPlan, a: _IP, mine_at: Int, theirs_at: Int, n: Int, no: Int, d: Int,
+                       radii: List[Float32], cumulative: Bool) raises -> List[Float64]:
     """count_neighbors with weights (address GRAPH_FN_LENT0 this tree's, GRAPH_FN_LENT1 the other's; one not given: 1
     each): the pairs within the greatest radius are the member's query_radius of this tree's points against the other,
     with their distances, and their products are added up on the library's column (x_neighbors/pair_weights.mojo)."""
@@ -2038,12 +2141,12 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii:
     var mine = _kd_weights(a[GRAPH_FN_LENT0], n)
     var theirs = _kd_weights(a[GRAPH_FN_LENT1], no)
     var sums = List[Float64]()
-    var state = _nn_state(plan, a[1], no, d)
+    var state = _nn_state(plan, theirs_at, no, d)
     var call = member_call_of(plan, state)
     try:
         # a radius a little beyond the greatest: which pairs a radius holds is then decided by the pair's distance
         # alone, the same way for every radius
-        _nn_graph_query(plan, state, 2, a[0], n, d, _kd_one_radius(Float64(widest) * 1.000001, True))  # CX_QUERY_RADIUS
+        _nn_graph_query(plan, state, 2, mine_at, n, d, _kd_one_radius(Float64(widest) * 1.000001, True))  # CX_QUERY_RADIUS
         var starts = _kd_block[DType.int32](plan, state, 10)
         var rows = _kd_block[DType.int64](plan, state, 9)
         var near = _kd_block[DType.float32](plan, state, 8)
@@ -2088,7 +2191,32 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var d = q[2]
     if _f(ff, 1) < 0.0:
         raise Error("ValueError: eps must be non-negative")
-    var plan = _kd_plan(q[23], _f(ff, 0))
+    # where the tree's points and the asked ones (the other tree's) are read, and their words a row
+    var box = _kd_box(a, q, ff, d)
+    var data_at = a[0]
+    var asked_at = a[1]
+    var wide = d
+    var boxed_data = List[Float32]()
+    var boxed_asked = List[Float32]()
+    if len(box) > 0:
+        boxed_data = _kd_boxed(a[0], n, d, box, True)
+        data_at = Int(boxed_data.unsafe_ptr())
+        wide = 2 * d
+        # (an array of another shape is refused in words where the operation reads it)
+        var asked_rows = q[4] if q[3] == 2 and q[5] == d else (1 if q[3] == 1 and q[4] == d else 0)
+        if a[1] != 0 and asked_rows > 0:
+            boxed_asked = _kd_boxed(a[1], asked_rows, d, box, False)
+            asked_at = Int(boxed_asked.unsafe_ptr())
+    _kdtree_over(operation, a, q, ff, data_at, asked_at, wide)
+    _ = len(boxed_data)  # read through their addresses by the member
+    _ = len(boxed_asked)
+
+
+def _kdtree_over(operation: Int, a: _IP, q: _IP, ff: Int, data_at: Int, asked_at: Int, wide: Int) raises:
+    """`_kdtree` over the points at `data_at` and `asked_at`, `wide` words a row (d, or 2 d in a periodic box)."""
+    var n = q[1]
+    var d = q[2]
+    var plan = _kd_plan(q[23], _f(ff, 0), wide != d)
     if operation == GRAPH_FN_KD_QUERY:
         # query(x, k, eps, p, distance_upper_bound): the member's query of min(k, n) neighbours; a neighbour that is
         # missing (k above n) or not nearer than the bound has the distance infinity and the index n, as SciPy's
@@ -2117,11 +2245,11 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         var dist = List[Float64](length=nq * k, fill=Float64(_nd_inf()))
         var ids = List[Int64](length=nq * k, fill=Int64(n))
         if kk > 0 and nq > 0:
-            var state = _nn_state(plan, a[0], n, d)
+            var state = _nn_state(plan, data_at, n, wide)
             var call = member_call_of(plan, state)
             try:
                 var options: List[Float64] = [Float64(kk)]
-                _nn_graph_query(plan, state, 1, a[1], nq, d, options^)  # CX_QUERY_KNN
+                _nn_graph_query(plan, state, 1, asked_at, nq, wide, options^)  # CX_QUERY_KNN
                 var near = _kd_block[DType.float32](plan, state, 8)
                 var rows = _kd_block[DType.int64](plan, state, 9)
                 var pd = dist.unsafe_ptr()
@@ -2177,14 +2305,14 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             for j in range(radii):  # small-loop(the caller's radii, as the distances are; a NaN holds no pair)
                 var r = Float32(options[1] if q[12] == 0 else options[3 + j])
                 limits.append(r if r == r else Float32(-1.0))
-            var sums = _kd_weighted_count(plan, a, n, no, d, limits, q[22] != 0)
+            var sums = _kd_weighted_count(plan, a, data_at, asked_at, n, no, wide, limits, q[22] != 0)
             _put(a, result_words(String("result"), sums, 0 if q[12] == 0 else 1))
             return
         if n > 0 and no > 0 and radii > 0:
-            var state = _nn_state(plan, a[0], n, d)
+            var state = _nn_state(plan, data_at, n, wide)
             var call = member_call_of(plan, state)
             try:
-                _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
+                _nn_graph_query(plan, state, 3, asked_at, no, wide, options^)  # CX_QUERY_TWO_POINT
                 var found = _kd_block[DType.int64](plan, state, 11)
                 for j in range(radii):  # small-loop(the caller's radii)
                     totals[j] = found[j]
@@ -2200,14 +2328,14 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("result"), totals))
         return
     # the four answers that are lists of the rows within a radius: which points make the tree and which are asked
-    var tree = a[0]
+    var tree = data_at
     var tn = n
-    var asked = a[0]
+    var asked = data_at
     var nq = n
     var lengths = False
     var options: List[Float64]
     if operation == GRAPH_FN_KD_BALL_POINT:
-        asked = a[1]
+        asked = asked_at
         nq = _kd_points(q, d)
         lengths = q[22] != 0
         var flags: List[Float64] = [0.0, 1.0 if lengths else 0.0, 0.0]
@@ -2218,7 +2346,7 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         # query_ball_tree and sparse_distance_matrix: for each point of this tree, the other tree's points
         tn = _kd_other(q, d, String("query_ball_tree") if operation == GRAPH_FN_KD_BALL_TREE
                        else String("sparse_distance_matrix"))
-        tree = a[1]
+        tree = asked_at
         if operation == GRAPH_FN_KD_SPARSE:
             options = _kd_one_radius(_f(ff, 2), True)
         else:
@@ -2230,10 +2358,10 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var near = _bytes(0, 4)
     var counts = List[Int64](length=nq if lengths else 0, fill=Int64(0))
     if tn > 0 and nq > 0:
-        var state = _nn_state(plan, tree, tn, d)
+        var state = _nn_state(plan, tree, tn, wide)
         var call = member_call_of(plan, state)
         try:
-            _nn_graph_query(plan, state, 2, asked, nq, d, options^)  # CX_QUERY_RADIUS
+            _nn_graph_query(plan, state, 2, asked, nq, wide, options^)  # CX_QUERY_RADIUS
             if lengths:
                 var found = _kd_block[DType.int64](plan, state, 11)
                 unsafe_memcpy(dest=counts.unsafe_ptr(), src=found, count=nq)
@@ -2636,12 +2764,14 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _bipartite_matching(a, q)
         elif operation >= GRAPH_FN_KD_QUERY:
             _kdtree(operation, a, q, ff)
+        elif operation == GRAPH_FN_HALFSPACES:
+            _spatial_growing(operation, a, q, ff)
         elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
             _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
             _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:
-            _spatial_hull(operation, a, q)
+            _spatial_growing(operation, a, q, ff)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above

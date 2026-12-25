@@ -100,7 +100,7 @@ copy the door makes too, the kernels. Nothing per element in this file but the c
 output (a kit matrix into the result) and the int15 / int8 operand quantization the door runs. No serial row loop.
 State: none (nothing is kept between calls; two libraries in one process share nothing of this file).
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.os import getenv
 from std.collections import Dict
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -140,6 +140,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
+from x_decomp.lstsq_pivoted_run import linalg_order_row, linalg_pivot_order
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
     OP_TN,
@@ -1491,15 +1492,106 @@ comptime _EIGH_F_DRIVER = 0
 
 
 def _eigh_driver_name(code: Int) -> String:
-    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx; its row refuses the generalized
-    problem's gv, gvd and gvx)."""
+    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx, and the generalized problem's
+    5 gv, 6 gvd, 7 gvx)."""
     if code == 1:
         return "ev"
     if code == 2:
         return "evd"
     if code == 3:
         return "evr"
-    return "evx"
+    if code == 4:
+        return "evx"
+    if code == 5:
+        return "gv"
+    if code == 6:
+        return "gvd"
+    return "gvx"
+
+
+def _eigh_factors(mut kit: LinKit, lin: EntryRef, a: _IntP, n: Int, lower: Bool, count: Int) raises -> Int:
+    """The generalized problem's b (`count` matrices, input 1): each one's Cholesky factor L, b = L L^T, from the triangle
+    `lower` names, as `linalg.cholesky` factors it: a kit matrix of count n rows and n columns. A b that has none is
+    refused in SciPy's words."""
+    var factors = kit.zeros(count * n, n)
+    var sym = kit.zeros(n, n)
+    var factors_at = kit.ptr(factors)
+    var sym_at = kit.ptr(sym)
+    var src = _f32_at(a, 1)
+    var scalars = List[Float64](length=4, fill=Float64(0.0))
+    for k in range(count):  # driver-loop: over b's matrices (each factor is parallel inside its table)
+        if lower:
+            _lin_move[_MOVE_SYM_LOWER](src + k * n * n, sym_at, n)
+        else:
+            _lin_move[_MOVE_SYM_UPPER](src + k * n * n, sym_at, n)
+        var info = _chol_factor(lin, Int(sym_at), Int(factors_at + k * n * n), scalars, n)
+        if info != 0:
+            raise Error("LinAlgError: The leading minor of order " + String(info) + " of B is not positive definite. The "
+                + "factorization of B could not be completed and no eigenvalues or eigenvectors were computed.")
+    return factors
+
+
+def _eigh_reduced(
+    mut kit: LinKit, lin: EntryRef, a: _IntP, n: Int, lower: Bool, itype: Int, factors: Int, items: Int,
+    out_batch: List[Int], abatch: List[Int], bbatch: List[Int],
+) raises -> Int:
+    """The standard problem each generalized one becomes with b = L L^T (LAPACK sygst): C = L^-1 a L^-T for type 1
+    (a x = w b x), C = L^T a L for type 2 (a b x = w x) and type 3 (b a x = w x). A kit matrix of items n rows and n
+    columns; a is read from the triangle `lower` names. One matrix's work is two solves or two products of the table."""
+    var made = kit.zeros(items * n, n)
+    var sym = kit.zeros(n, n)
+    var half = kit.zeros(n, n)
+    var turned = kit.zeros(n, n)
+    var made_at = kit.ptr(made)
+    var sym_at = kit.ptr(sym)
+    var half_at = kit.ptr(half)
+    var turned_at = kit.ptr(turned)
+    var factors_at = kit.ptr(factors)
+    var src = _f32_at(a, 0)
+    var cells = n * n
+    var solve: List[Int] = [n, n, 1, 0, 0]  # L, its lower triangle, not transposed, its own diagonal
+    for item in range(items):  # driver-loop: over the stack's matrices (each step is parallel inside its table)
+        var at = src + _bcast_index(item, out_batch, abatch) * cells
+        var l_at = Int(factors_at + _bcast_index(item, out_batch, bbatch) * cells)
+        var c_at = Int(made_at + item * cells)
+        if lower:
+            _lin_move[_MOVE_SYM_LOWER](at, sym_at, n)
+        else:
+            _lin_move[_MOVE_SYM_UPPER](at, sym_at, n)
+        if itype == 1:
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(sym_at), Int(half_at)], solve)  # L^-1 a
+            _lin_move[_MOVE_TRANSPOSE](half_at, turned_at, n)  # a L^-T
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(turned_at), c_at], solve)
+        else:
+            _gemm_call(lin, LIN_OP_GEMM, Int(half_at), Int(sym_at), l_at, n, n, n, OP_NN)  # a L
+            _gemm_call(lin, LIN_OP_GEMM, c_at, l_at, Int(half_at), n, n, n, OP_TN)
+    if not host_all_finite_f32(made_at, items * cells):
+        raise Error("LinAlgError: eigh: the reduction of the generalized problem by b's Cholesky factor passes float32's "
+            + "range; scale a or b")
+    return made
+
+
+def _eigh_turned_back(
+    mut kit: LinKit, lin: EntryRef, n: Int, m: Int, itype: Int, factors: Int, items: Int, out_batch: List[Int],
+    bbatch: List[Int], v_at: Int,
+) raises:
+    """The generalized problems' vectors in the place of the standard ones' at address `v_at` (`items` matrices of n rows
+    and m columns): x = L^-T y for types 1 and 2 (x^T b x = 1) and x = L y for type 3 (x^T b^-1 x = 1), LAPACK sygv's, each
+    with its entry of largest magnitude positive. The last product, by the signs, is written there itself: no copy."""
+    var factors_at = kit.addr(factors)
+    for item in range(items):  # driver-loop: over the stack's matrices (each step is parallel inside its table)
+        var y_at = v_at + item * n * m * 4
+        var l_at = factors_at + _bcast_index(item, out_batch, bbatch) * n * n * 4
+        var x: Int
+        if itype == 3:
+            var l = kit.borrow(l_at, n, n)
+            var y = kit.borrow(y_at, n, m)
+            x = kit.mm(l, y)
+        else:
+            x = kit.zeros(n, m)
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, y_at, kit.addr(x)], [n, m, 1, 1, 0])
+        var signs = kit.absmax_signs(x, True)
+        kit.mul_into(x, signs, y_at)
 
 
 def _eigh_unpack_text(count: Int, generator: Bool) -> String:
@@ -1533,9 +1625,10 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     Jacobi of `_lin_eigh`, uplo 1 for lower, 2 for upper: the old UPLO codes, so the default call keeps its words), its
     ascending answer's selected columns packed. Fields w (the stack's extents, then M) and, unless eigvals_only, v
     (the stack's extents, then (N, M)). SciPy's order: the driver's name (the schema), the stack's broadcast and
-    zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks;
-    then this library's refusals of b (no generalized solver) and of a named LAPACK driver. Once per call outside the
-    stack's loop; the solves are the kit's (parallel inside)."""
+    zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks.
+    With b (lane w844: was refused, and `type` with it) the stack is first replaced by the standard problems of
+    `_eigh_reduced`, and the vectors kept turned back by `_eigh_turned_back`; the loop between is the same. Once per
+    call outside the stack's loop; the solves are the kit's (parallel inside)."""
     var who = String("mojolearn.linalg.eigvalsh") if values_only else String("mojolearn.linalg.eigh")
     var fname = String("eigvalsh") if values_only else String("eigh")
     var eigvals_only = values_only or q[_EIGH_Q_VALUES_ONLY] != 0
@@ -1573,9 +1666,11 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
             vshape.append(0)
             linalg_fn_field(a, String("v"), MEMBER_F32, vshape, _f32_words(0))
         return
+    var b_finite = True
     if has_b:
         var bcount = linalg_fn_count(bshape)
-        if check_finite and bcount > 0 and not host_all_finite_f32(_f32_at(a, 1), bcount):
+        b_finite = bcount <= 0 or host_all_finite_f32(_f32_at(a, 1), bcount)
+        if check_finite and not b_finite:
             raise Error("ValueError: array must not contain infs or NaNs")
         var rb = len(bshape)
         if rb < 2 or bshape[rb - 1] != bshape[rb - 2]:
@@ -1632,21 +1727,19 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var driver = Int(f[_EIGH_F_DRIVER])
     if driver != 0:
         var name = _eigh_driver_name(driver)
-        if has_b:
+        if not has_b and driver >= 5:
+            raise Error("ValueError: " + name + " requires input b array to be supplied for generalized eigenvalue "
+                + "problems.")
+        if has_b and driver <= 4:
             raise Error("ValueError: \"" + name + "\" does not accept input b array for standard eigenvalue problems.")
-        if subset and (driver == 1 or driver == 2):
+        if subset and (driver == 1 or driver == 2 or driver == 5 or driver == 6):
             raise Error("ValueError: \"" + name + "\" cannot compute subsets of eigenvalues")
-    if has_b:
-        raise Error("ValueError: " + who + ": the generalized problem (b given) is not available: this library has "
-            + "no generalized symmetric eigensolver. For type 1 with a positive definite b: L = linalg.cholesky(b, "
-            + "lower=True), C = linalg.solve_triangular(L, linalg.solve_triangular(L, a, lower=True).T, lower=True) "
-            + "(L^-1 a L^-T), w, y = linalg.eigh(C), v = linalg.solve_triangular(L, y, trans='T', lower=True)")
     # (lane w768a: past SciPy's own checks every driver word is answered by the one Jacobi: a LAPACK routine's name names
     # no other mathematical result; the parameter's doc says so)
-    if not finite:
+    if not finite or not b_finite:
         # check_finite=False: SciPy's LAPACK answer is undefined on an infinity or NaN; the Jacobi has none
-        raise Error("ValueError: " + who + ": a must be finite (check_finite=False skips SciPy's check, whose LAPACK "
-            + "answer is then undefined; this library refuses instead)")
+        raise Error("ValueError: " + who + ": " + ("b" if finite else "a") + " must be finite (check_finite=False skips "
+            + "SciPy's check, whose LAPACK answer is then undefined; this library refuses instead)")
     # every matrix of the stack: the kit's eigh, its selected values and columns copied once, straight from the kit
     # into the fields (the no-subset call copies w and v once, as the old door copied them into its outputs).
     # subset_by_value: each matrix's run of indices in (low, high], the same count for every matrix (SciPy stacks the
@@ -1658,6 +1751,16 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var kit = _kit(a)
     try:
         var src = a[LINALG_FN_IN0]
+        var factors = 0
+        if has_b:
+            # the standard problems of the generalized ones, one for each item of the stack, whole symmetric matrices
+            var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+            factors = _eigh_factors(kit, lin, a, n, uplo == 1, _items_of(bbatch))
+            var reduced = _eigh_reduced(kit, lin, a, n, uplo == 1, q[_EIGH_Q_TYPE], factors, items, out_batch, abatch,
+                                        bbatch)
+            src = kit.addr(reduced)
+            abatch = out_batch.copy()
+            uplo = 1
         for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel inside the kit)
             var at = src + _bcast_index(item, out_batch, abatch) * cells * 4
             var v = 0
@@ -1694,6 +1797,9 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
                 else:
                     for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
                         unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
+        if has_b and not eigvals_only and m > 0:
+            _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
+                              out_batch, bbatch, Int(vout.unsafe_ptr()))
     finally:
         kit.close()
     var wshape = out_batch.copy()
@@ -1724,17 +1830,32 @@ def _qr_nest(a: _IntP, path: String, count: Int) raises:
         _results(a)[].append(reserved[i].copy())
 
 
-def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
+def linalg_order_bytes(order: List[Int32], cols: Int, mut data: List[UInt8]):
+    """The order appended to an int32 field's bytes."""
+    for c in range(cols):  # small-loop(the matrix's columns: one int32 each)
+        var word = order[c].cast[DType.uint32]()
+        for shift in range(4):  # small-loop(a word's bytes)
+            data.append(UInt8((word >> UInt32(8 * shift)) & UInt32(255)))
+
+
+def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int, pivoting: Bool) raises:
     """`_lin_qr_kit` (:404-441): geqrf, then orgqr / triu on the kit. mode `_QR_*` (lane w641: scipy.linalg.qr's
     answers): 'r' (R, M x N, as the tuple (R,)), 'economic' (Q (M, K), R (K, N)), 'full' (Q (M, M), R (M, N)), 'raw'
     (the tuple (h, tau) of geqrf's own words, h the factored matrix (M, N) as SciPy returns it, then R (K, N), the
-    upper part of h with geqrf's signs)."""
+    upper part of h with geqrf's signs). pivoting (lane w844): the factors of a[:, P], P the order `linalg_pivot_order`
+    finds, and the field P after them; mode 'r' then answers the pair (R, P)."""
     var kit = _kit(a)
+    var pivots = List[UInt8](capacity=4 * cols)
     try:
         var tau = 0
         var factor = 0
         var kk = min(rows, cols)
         var x = kit.borrow(a[LINALG_FN_IN0], rows, cols)
+        if pivoting:
+            var order = linalg_pivot_order(kit, a[LINALG_FN_IN0], rows, cols, False)
+            var index = linalg_order_row(kit, order, cols)
+            x = kit.take_cols_m(x, index, cols)
+            linalg_order_bytes(order, cols, pivots)
         var h = kit.geqrf(x, tau)
         if mode == _QR_RAW:
             # SciPy's 'raw': ((qr, tau), R), qr geqrf's factored matrix (M, N) and R its upper K x N part, no sign rule
@@ -1744,6 +1865,8 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
             _qr_nest(a, String("Q"), 2)
             var r_raw = kit.triu(h, kk)
             _kit_field(a, kit, r_raw, String("R"), [kit.r(r_raw), kit.c(r_raw)])
+            if pivoting:
+                linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
             return
         if mode == _QR_FULL:
             factor = kit.orgqr(h, tau, rows)
@@ -1758,6 +1881,10 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         var row_signs = _signs_to(kit, signs, kk, r_rows)
         var row_column = kit.reshape(row_signs, r_rows, 1)
         r_cut = kit.ew(OP_MUL, r_cut, row_column)
+        if mode == _QR_R and pivoting:  # SciPy's (R, P)
+            _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+            linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
+            return
         if mode == _QR_R:
             # SciPy's 'r' answers the tuple (R,)
             _kit_field(a, kit, r_cut, String("R.0"), [kit.r(r_cut), kit.c(r_cut)])
@@ -1768,6 +1895,8 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         factor = kit.ew(OP_MUL, factor, column_signs)
         _kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
         _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+        if pivoting:
+            linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
     finally:
         kit.close()
 
@@ -1818,7 +1947,8 @@ def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
 def _qr(a: _IntP, q: _IntP) raises:
     """Op 13 `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device)`
     (scipy.linalg._decomp_qr.qr, SciPy 1.18; lane w641, T3: was numpy.linalg.qr(a, mode='reduced')): int 0 the mode
-    (`_QR_*`; the schema refused any other spelling in SciPy's words), int 1 the Q word, int 2 check_finite. SciPy's
+    (`_QR_*`; the schema refused any other spelling in SciPy's words), int 1 the Q word, int 2 check_finite, int 3
+    pivoting (lane w844: was refused; the field P, the columns' order, comes last). SciPy's
     order: the finite scan, fewer than two dimensions refused, an empty a answered (`_qr_empty`), a stack (..., M, N)
     factored matrix by matrix (`_over_stack`), one matrix by `_qr_matrix`. The fields: Q, R ('full', 'economic'); Q
     as the tuple (h, tau) and R ('raw'); R as the tuple (R,) ('r')."""
@@ -1835,27 +1965,27 @@ def _qr(a: _IntP, q: _IntP) raises:
     var cols = shape[nd - 1]
     var batch = _batch_of(shape, 2)
     if count == 0:
-        _qr_empty(a, mode, batch, rows, cols)
+        _qr_empty(a, mode, batch, rows, cols, q[3] != 0)
         return
     if len(batch) > 0:
         _over_stack(a, q, LINALG_FN_QR, shape)
         return
-    _qr_matrix(a, mode, rows, cols)
+    _qr_matrix(a, mode, rows, cols, q[3] != 0)
 
 
-def _qr_matrix(a: _IntP, mode: Int, rows: Int, cols: Int) raises:
+def _qr_matrix(a: _IntP, mode: Int, rows: Int, cols: Int, pivoting: Bool) raises:
     """qr of the one rows x cols matrix at input 0 (rows, cols >= 1): 'economic' of a tall matrix at most TS_MAX_N
     wide by the TSQR (`_qr_tsqr`), 'r' of a tall matrix by the linalg table's QR_R with its rows signed, then R padded
-    with M - N zero rows to SciPy's (M, N); every other call by the kit (`_qr_kit`)."""
-    if mode != _QR_R:
-        if mode == _QR_ECONOMIC and _lin_tsqr_on(rows, cols):
+    with M - N zero rows to SciPy's (M, N); every other call, and every pivoted one, by the kit (`_qr_kit`)."""
+    if mode != _QR_R or pivoting:
+        if mode == _QR_ECONOMIC and not pivoting and _lin_tsqr_on(rows, cols):
             _qr_tsqr(a, rows, cols)
             return
-        _qr_kit(a, rows, cols, mode)
+        _qr_kit(a, rows, cols, mode, pivoting)
         return
     if rows < cols:
         # a wide R (M x N, upper trapezoidal) is geqrf's; the TSQR route is tall only
-        _qr_kit(a, rows, cols, _QR_R)
+        _qr_kit(a, rows, cols, _QR_R, False)
         return
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var r = _f32_zeros(cols * cols)
@@ -1894,15 +2024,37 @@ def _identity_words(items: Int, m: Int) -> List[UInt8]:
     return data^
 
 
-def _qr_empty(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int) raises:
+def _qr_empty(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int, pivoting: Bool) raises:
     """SciPy's answer for an a holding no element (scipy/linalg/_decomp_qr.py:186-207): 'full' Q the identity of
     order M per matrix and R of a's shape; 'economic' Q (..., M, K) and R (..., K, N); 'r' (R,) of a's shape; 'raw'
-    ((qr (..., M, N), tau zeros (..., K)), R (..., K, N)). Every array but Q's identity holds no element."""
+    ((qr (..., M, N), tau zeros (..., K)), R (..., K, N)). Every array but Q's identity holds no element. With pivoting the
+    columns' order after them, 0 .. N - 1 for each matrix."""
+    _qr_empty_factors(a, mode, batch, rows, cols, pivoting)
+    if not pivoting:
+        return
+    var order = List[Int32](capacity=cols)
+    for c in range(cols):  # small-loop(the matrix's columns)
+        order.append(Int32(c))
+    var data = List[UInt8]()
+    for _ in range(_items_of(batch)):  # small-loop(an empty input's matrices)
+        linalg_order_bytes(order, cols, data)
+    if len(data) == 0:
+        data = _f32_words(0)
+    var shape = batch.copy()
+    shape.append(cols)
+    linalg_fn_field(a, String("P"), MEMBER_I32, shape, data^)
+
+
+def _qr_empty_factors(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int, pivoting: Bool) raises:
+    """`_qr_empty`'s factors; 'r' with pivoting is R itself, as `_qr_kit`'s."""
     var items = _items_of(batch)
     var kk = min(rows, cols)
     var full: List[Int] = [rows, cols]
     var a_shape = batch.copy()
     a_shape.extend(full.copy())
+    if mode == _QR_R and pivoting:
+        linalg_fn_field(a, String("R"), MEMBER_F32, a_shape, _f32_words(0))
+        return
     if mode == _QR_R:
         linalg_fn_field(a, String("R.0"), MEMBER_F32, a_shape, _f32_words(0))
         _qr_nest(a, String("R"), 1)
@@ -1959,7 +2111,7 @@ def _over_stack(a: _IntP, q: _IntP, op: Int, shape: List[Int]) raises:
         for m in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its tables)
             a[LINALG_FN_IN0] = base + m * cells * 4
             if op == LINALG_FN_QR:
-                _qr_matrix(a, q[0], rows, cols)
+                _qr_matrix(a, q[0], rows, cols, q[3] != 0)
             elif op == LINALG_FN_SVD:
                 _svd_matrix(a, q, rows, cols)
             else:
@@ -2030,7 +2182,7 @@ def _svd_kit(
         _ = len(c_store)  # read through its address above
         return
     if hermitian and rows != cols:
-        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
+        raise Error("ValueError: mojolearn.linalg.svd: hermitian=True needs a square matrix")
     if hermitian:
         rtol = 0.0
     var m = kit.borrow(x, rows, cols)
@@ -2124,8 +2276,10 @@ def _svd(a: _IntP, q: _IntP) raises:
 
 def _svd_matrix(a: _IntP, q: _IntP, rows: Int, cols: Int) raises:
     """svd of the one rows x cols matrix at input 0 (rows, cols >= 1): the factors are `_svd_kit`'s, signed by
-    `_svd_flip` (the old body of op 16, lane w641's split)."""
-    if q[1] == 0:
+    `_svd_flip` (the old body of op 16, lane w641's split). Without the vectors a hermitian a is still read as one: by
+    its lower triangle, square only (numpy's svd(compute_uv=False, hermitian=True) is |eigvalsh(a)|, descending)."""
+    var vectors = q[1] != 0
+    if not vectors and q[2] == 0:
         _svdvals_into(a, rows, cols, String("S"))
         return
     var kit = _kit(a)
@@ -2134,10 +2288,12 @@ def _svd_matrix(a: _IntP, q: _IntP, rows: Int, cols: Int) raises:
         var s = 0
         var vt = 0
         _svd_kit(kit, a[LINALG_FN_IN0], rows, cols, q[0] != 0, q[2] != 0, u, s, vt)
-        _svd_flip(kit, u, vt, kit.n(s))
-        _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
+        if vectors:
+            _svd_flip(kit, u, vt, kit.n(s))
+            _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
         _kit_field(a, kit, s, String("S"), [kit.n(s)])
-        _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
+        if vectors:
+            _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
     finally:
         kit.close()
 
@@ -2449,6 +2605,8 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
 # LAPACK potrf's; a NaN in an answer is published as the one NaN word); overwrite_a / overwrite_b are accepted and
 # never write the caller's array; cho_factor's unused triangle is zero (SciPy's with overwrite_a=False).
 
+#: the factor's ridge word, the bits of the float64 0.0: none (SciPy adds none)
+comptime _NO_RIDGE = 0
 comptime _MOVE_COPY = 0
 comptime _MOVE_TRANSPOSE = 1
 comptime _MOVE_SYM_LOWER = 2
@@ -2612,6 +2770,18 @@ def _chol_stack(shape: List[Int], mut batch: Int, mut n: Int) raises -> List[Int
     return s^
 
 
+@always_inline
+def _chol_factor(lin: EntryRef, sym_at: Int, factor_at: Int, mut scalars: List[Float64], n: Int) raises -> Int:
+    """The table's Cholesky factor of the whole symmetric n x n matrix at `sym_at`, no ridge, into `factor_at` (its lower
+    triangle, zeros above): 0, or the order of the leading minor that is not positive definite. `scalars`: the call's
+    four words, the caller's for all its matrices."""
+    # check_finite 0 to the factor (audit w530-t6a): SciPy's scan, when asked for, ran before over the whole of a, so the
+    # factor's own scan of the symmetric copy would be the same probe twice; when not asked for, none
+    var addresses: List[Int] = [sym_at, factor_at, Int(scalars.unsafe_ptr())]
+    var params: List[Int] = [n, _NO_RIDGE, 0]
+    return _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
+
+
 def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
     """Ops 33 `cholesky` and 34 `cho_factor` `(a, lower=False, overwrite_a=False, check_finite=True, *, device)`
     (scipy.linalg._decomp_cholesky): ints 0 lower, 1 check_finite; the field `c` (a's shape after atleast_2d): L
@@ -2636,17 +2806,12 @@ def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
         var dst = _F32P(unsafe_from_address=Int(c.unsafe_ptr()))
         var sym_at = _F32P(unsafe_from_address=Int(sym.unsafe_ptr()))
         var factor_at = _F32P(unsafe_from_address=Int(factor.unsafe_ptr()))
-        var no_ridge = Int(bitcast[DType.int64](Float64(0.0)))
         for m in range(batch):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
             if lower:
                 _lin_move[_MOVE_SYM_LOWER](src + m * cells, sym_at, n)
             else:
                 _lin_move[_MOVE_SYM_UPPER](src + m * cells, sym_at, n)
-            var addresses: List[Int] = [Int(sym_at), Int(factor_at), Int(scalars.unsafe_ptr())]
-            # check_finite 0 to the factor (audit w530-t6a): SciPy's scan, when asked for, ran above over the whole of
-            # a, so the factor's own scan of the symmetric copy would be the same probe twice; when not asked for, none
-            var params: List[Int] = [n, no_ridge, 0]
-            var info = _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
+            var info = _chol_factor(lin, Int(sym_at), Int(factor_at), scalars, n)
             if info != 0:
                 raise Error("LinAlgError: " + String(info) + "-th leading minor of the array is not positive definite")
             if lower:

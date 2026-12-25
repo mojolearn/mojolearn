@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.bins.v1", "host": "x_prep/stats_bins_entry.mojo stats_bins_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 44, "floats": 1},
+      "entry": {"table": "mojolearn.stats.bins.v1", "host": "x_prep/stats_bins_entry.mojo stats_bins_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 44, "floats": 1},
       "dims": {}, "aux_counts": [{"address": 4, "count": {"int": 40}}], "entry_result": true
     },
     "arrays": {
@@ -149,8 +149,8 @@
       "doc": "A statistic of the values of the points in each bin of up to seven coordinates (scipy.stats.binned_statistic_dd); as binned_statistic otherwise.",
       "signature": ["sample", "values", "statistic", "bins", "range", "expand_binnumbers", "binned_statistic_result", "*", "bin_edges", "device"],
       "entry": {"operation": 8}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}],
-      "arrays": [{"like": "a", "name": "sample", "doc": "The points, an (N, D) array."}, "values", "bin_edges"],
-      "params": ["statistic", "bins", "range", "expand_binnumbers", {"name": "binned_statistic_result", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: binned_statistic_dd: binned_statistic_result must be None: give the edges of the earlier result as bin_edges", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Only None: give an earlier result's edges as bin_edges."}, "device"],
+      "arrays": [{"like": "a", "name": "sample", "doc": "The points, an (N, D) array."}, "values", "bin_edges", {"like": "bin_edges", "name": "binned_statistic_result", "from_result": "bin_edges", "pack": {"address": 7}, "doc": "An earlier answer of this function for the same points, whose bins are used again; bins, range and bin_edges are not read then. Where a result object cannot be given, its list of edges."}],
+      "params": ["statistic", "bins", "range", "expand_binnumbers", "device"],
       "outputs": [
         {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic of each bin, an axis a dimension (after an axis of the sets, for several)."},
         {"name": "bin_edges", "kind": "data", "dtype": "F64", "entry": true, "list": true, "shape": "[...]", "doc": "The edges, one array a dimension."},

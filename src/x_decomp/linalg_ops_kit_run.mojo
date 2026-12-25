@@ -314,6 +314,20 @@ struct LinKit(Movable):
             _ = self.hcall(XD_EW, [pa, pb, pc, po], words, scalar)
         return out
 
+    def mul_into(mut self, a: Int, b: Int, dst: Int) raises:
+        """`ew(OP_MUL, a, b)` with its words written at host address `dst` (the caller's, a's element count) and nowhere
+        else on the host."""
+        var count = self.n(a)
+        if count == 0:
+            return
+        if self.resident:
+            var made = self.ew(OP_MUL, a, b)
+            _ = self.hcall(XD_DEV_DOWNLOAD, [dst], [self.matrices[made].device, count])
+            return
+        var none = self.shared_zero()
+        _ = self.hcall(XD_EW, [self.addr(a), self.addr(b), self.addr(none), dst],
+                       [OP_MUL, count, self.c(a), self.n(b), self._mode(a, b), 1, 3])
+
     def mm(mut self, a: Int, b: Int, ta: Bool = False, tb: Bool = False) raises -> Int:
         """`_Kit.mm(A, B, ta, tb)`."""
         var m = self.c(a) if ta else self.r(a)

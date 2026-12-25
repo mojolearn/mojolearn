@@ -22,8 +22,10 @@ THE REQUEST (borrowed until return; SPECIAL_FN_ADDRESSES / _INTS / _FLOATS):
                     function's argument count)
             2       out (the caller's buffer, written in place; 0 when not given; device memory when its dtype word
                     carries core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
+            3       where (lane w844; 0 when not given): the call runs without it and its answer is landed through it
+                    (core/special_elem_entry.mojo `ufunc_land`)
   ints      argument k (k = 0, 1): its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9;
-            out: its rank at 20, its extents at 21 .. 28, its dtype at 29
+            out: its rank at 20, its extents at 21 .. 28, its dtype at 29; where: 30, 31 .. 38, 39
   floats    none
 A COMPLEX ARGUMENT (complex64 or complex128) of erf, erfc, ndtr, digamma, log1p, expm1, xlogy, xlog1py and the Riemann zeta is
 the elementwise table's (core/special_elem_entry.mojo `special_elem_complex_call`): its dtype is compared once a call.
@@ -56,7 +58,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.d64_words import D64
-from core.special_elem_entry import special_elem_complex_call, SPECIAL_ELEM_ADDRESSES, SPECIAL_ELEM_INTS
+from core.special_elem_entry import special_elem_complex_call, ufunc_land, SPECIAL_ELEM_ADDRESSES, SPECIAL_ELEM_INTS
 from core.special_elem_eval import (
     SX_DIGAMMA_Z, SX_ERF_Z, SX_ERFC_Z, SX_EXPM1_Z, SX_LOG1P_Z, SX_NDTR_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z,
 )
@@ -71,11 +73,11 @@ comptime SPECIAL_FN_OPERATIONS = "1 erf; 2 erfc; 3 ndtr; 4 ndtri; 5 gammaln; 6 d
 #: (the Riemann zeta) has no row of its own: the row `special.zeta` names 18, and a call whose q is not lent is turned
 #: into 20 once, at admission (`special_fn_entry_v1`; lane w530-t19)
 comptime SPECIAL_FN_OPERATION_COUNT = SP_END
-#: SP_ARITY_MAX + 1 (the arguments and the result), written out because the schema generator reads the literal
+#: SP_ARITY_MAX + 2 (the arguments, the result and the mask), written out because the schema generator reads the literal
 #: (tools/ops/gen_function_schema.py entry_facts matches digits only; audit w530-t19a: the expression left it unread)
-comptime SPECIAL_FN_ADDRESSES = 3
-#: 10 words per argument: 10 * (SP_ARITY_MAX + 1), written out because the schema generator reads the literal
-comptime SPECIAL_FN_INTS = 30
+comptime SPECIAL_FN_ADDRESSES = 4
+#: 10 words per argument: 10 * (SP_ARITY_MAX + 2), written out because the schema generator reads the literal
+comptime SPECIAL_FN_INTS = 40
 comptime SPECIAL_FN_FLOATS = 0
 
 #: the request's slots (module note)
@@ -83,6 +85,8 @@ comptime _A_OUT = SP_ARITY_MAX
 comptime _I_STRIDE = 10
 comptime _I_OUT_RANK = _I_STRIDE * SP_ARITY_MAX
 comptime _I_OUT_DTYPE = _I_OUT_RANK + 9
+comptime _A_WHERE = _A_OUT + 1
+comptime _I_WHERE = _I_OUT_RANK + _I_STRIDE
 comptime _RANK_MAX = 8
 
 #: how an argument's element is found from the result's index t (`_sp_offset`)
@@ -481,6 +485,26 @@ def _call_complex[DEVICE: Bool](kernel: Int, a: FnIntPtr, q: FnIntPtr) raises ->
     return special_elem_complex_call[DEVICE](kernel, addresses, ints)
 
 
+def _answer[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """One call without `where`: the elementwise table's for a complex argument, else this one's."""
+    var kernel = _complex_kernel(op) if _is_complex(a, q, 0) or (sp_arity(op) >= 2 and _is_complex(a, q, 1)) else 0
+    return _call_complex[DEVICE](kernel, a, q) if kernel > 0 else _call[DEVICE](op, a, q)
+
+
+def _answer_where[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """One call with `where`: its answer without it, landed through the mask in `out` or in a new RESULT."""
+    var addresses = List[Int](capacity=SPECIAL_FN_ADDRESSES)
+    for k in range(SPECIAL_FN_ADDRESSES):  # small-loop(the request's addresses: four)
+        addresses.append(a[k] if k < SP_ARITY_MAX else 0)
+    var mask = fn_array(a, q, _A_WHERE, _I_WHERE, _I_WHERE + 9)
+    var outs = List[FnArray]()
+    if a[_A_OUT] != 0:
+        outs.append(fn_array(a, q, _A_OUT, _I_OUT_RANK, _I_OUT_DTYPE))
+    var handle = _answer[DEVICE](op, FnIntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())), q)
+    _ = len(addresses)  # read through its address by the call
+    return ufunc_land[DEVICE]("mojolearn.special." + _op_name(op), handle, mask, outs)
+
+
 def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.special.functions.v1" on the column DEVICE names (module note)."""
@@ -496,8 +520,7 @@ def special_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var q = FnIntPtr(unsafe_from_address=pp)
         if op == SP_ZETA and a[1] == 0:
             op = SP_ZETA_RIEMANN
-        var kernel = _complex_kernel(op) if _is_complex(a, q, 0) or (sp_arity(op) >= 2 and _is_complex(a, q, 1)) else 0
-        var handle = _call_complex[DEVICE](kernel, a, q) if kernel > 0 else _call[DEVICE](op, a, q)
+        var handle = _answer[DEVICE](op, a, q) if a[_A_WHERE] == 0 else _answer_where[DEVICE](op, a, q)
         FnIntPtr(unsafe_from_address=result)[] = handle
         return 0
     except problem:

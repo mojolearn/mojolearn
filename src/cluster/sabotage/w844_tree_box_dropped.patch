@@ -1,0 +1,12 @@
+diff --git a/cluster/space_tree_cells.mojo b/cluster/space_tree_cells.mojo
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -302,7 +302,7 @@
+     for f in range(m):  # native data loop (one pair's coordinates)
+         var a = abs(ftz(ftz(x.unsafe_load(f)) - ftz(y.unsafe_load(f))))
+         var box = y.unsafe_load(m + f)
+-        if box > Float32(0.0):
++        if box < Float32(0.0):  # SABOTAGE w844-tree-box-dropped: the open distance, both columns
+             var round = ftz(box - a)
+             if round < a:
+                 a = round if round > Float32(0.0) else Float32(0.0)

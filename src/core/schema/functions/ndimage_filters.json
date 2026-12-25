@@ -5,28 +5,28 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true,
       "texts": [{"param": "mode", "address": 9, "length": {"int": 55}}],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64."}],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true,"doc": "The filtered array, of the input's shape: float64 for a float64 input, else float32; for a complex input or complex weights complex128 or complex64."}],
       "conformance": {"refusal": {"param": "mode", "kind": "int", "value": 3, "text": "RuntimeError: boundary mode not supported"}}
     },
     "arrays": {
+      "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "BOOL", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
       "input": {"role": "image", "dtypes": ["labels", "U8", "U32", "C64", "C128"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it."},
       "weights": {"role": "weights", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "C128"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "pack": {"address": 1}, "doc": "The filter's weights: one dimension for a filter along an axis, else one dimension for each filtered axis."},
       "footprint": {"role": "footprint", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "The elements of the window that count (a value that is not 0), one dimension for each filtered axis. Give size or footprint; with both, size is ignored."},
       "structure": {"role": "structure", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "optional": true, "pack": {"address": 2}, "doc": "The structuring element's values, added by a dilation and subtracted by an erosion."}
     },
     "params": {
-      "output": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
       "mode": {"type": "union", "default": "reflect", "forms": [{"accept": "text"}], "kind_texts": ["RuntimeError: boundary mode not supported", "RuntimeError: boundary mode not supported", "RuntimeError: boundary mode not supported", "", "RuntimeError: boundary mode not supported"], "stage": "fit_x", "value": "str|tuple|list", "doc": "How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d). A filter that runs one axis at a time also takes a sequence, one mode for each filtered axis."},
       "cval": {"type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}", "TypeError: mojolearn.ndimage: cval must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The value past the edges for mode 'constant'."},
       "axis": {"type": "number", "default": -1, "pack": {"int": 56}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
       "axes": {"type": "union", "default": null, "pack": {"address": 6}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "int", "words": {"47": 1, "52": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes."},
       "origin": {"type": "union", "default": 0, "pack": {"address": 5}, "forms": [{"accept": "int", "words": {"46": 1, "51": "value"}}, {"accept": "array", "words": {"46": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "The filter's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis."},
       "size": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "int", "words": {"45": 1, "50": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The window's length on every filtered axis, or one length for each of them."},
-      "sigma": {"type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The standard deviation of the Gaussian, one value or one for each filtered axis."},
+      "sigma": {"type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The standard deviation of the Gaussian, one value or one for each filtered axis."},
       "truncate": {"type": "number", "default": 4.0, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: truncate must be a real number, got {type}", "TypeError: mojolearn.ndimage: truncate must be a real number, got {type}", "TypeError: mojolearn.ndimage: truncate must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "Cut the Gaussian at this many standard deviations: its radius is int(truncate * sigma + 0.5)."},
       "radius": {"type": "union", "default": null, "pack": {"address": 8}, "forms": [{"accept": "none", "words": {"49": 0}}, {"accept": "int", "words": {"49": 1, "54": "value"}}, {"accept": "array", "words": {"49": 2}}], "kind_texts": ["", "ValueError: Radius must be a nonnegative integer.", "ValueError: Radius must be a nonnegative integer.", "ValueError: Radius must be a nonnegative integer.", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The Gaussian's radius, one value or one for each filtered axis (its length is 2 radius + 1); truncate is then ignored."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -38,40 +38,40 @@
       "doc": "Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].",
       "signature": ["input", "weights", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 0}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": ["input", "weights"], "params": ["axis", "output", "mode", "cval", "origin", "device"]
+      "arrays": ["input", "weights", "output"], "params": ["axis","mode", "cval", "origin", "device"]
     },
     {
       "name": "convolve1d",
       "doc": "Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].",
       "signature": ["input", "weights", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 1}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": ["input", "weights"], "params": ["axis", "output", "mode", "cval", "origin", "device"]
+      "arrays": ["input", "weights", "output"], "params": ["axis","mode", "cval", "origin", "device"]
     },
     {
       "name": "correlate",
       "doc": "Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.",
       "signature": ["input", "weights", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 2}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "weights"], "params": ["output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "weights", "output"], "params": ["mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "convolve",
       "doc": "Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.",
       "signature": ["input", "weights", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 3}, "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "weights"], "params": ["output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "weights", "output"], "params": ["mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "gaussian_filter1d",
       "doc": "Gaussian filter along one axis (scipy.ndimage.gaussian_filter1d). order 0 smooths; a positive order convolves with that derivative of the Gaussian.",
       "signature": ["input", "sigma", "axis", "order", "output", "mode", "cval", "truncate", "*", "radius", "device"],
       "entry": {"operation": 4},
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "sigma", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The standard deviation of the Gaussian, above 0."},
         "axis",
         {"name": "order", "type": "number", "default": 0, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "0 for the Gaussian, k for its k-th derivative."},
-        "output", "mode", "cval", "truncate",
+        "mode", "cval", "truncate",
         {"name": "radius", "type": "number", "default": null, "none": 0, "none_flag_word": 59, "pack": {"int": 58}, "kind_texts": ["", "ValueError: Radius must be a nonnegative integer.", "ValueError: Radius must be a nonnegative integer.", "ValueError: Radius must be a nonnegative integer.", ""], "stage": "fit_x", "value": "int|None", "doc": "The Gaussian's radius (its length is 2 radius + 1); truncate is then ignored."},
         "device"
       ]
@@ -81,11 +81,11 @@
       "doc": "Multidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered axis, in their order. An axis whose sigma is 0 is left as it is.",
       "signature": ["input", "sigma", "order", "output", "mode", "cval", "truncate", "*", "radius", "axes", "device"],
       "entry": {"operation": 5}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 6, "count": {"int": 42}}, {"address": 7, "count": {"int": 43}}, {"address": 8, "count": {"int": 44}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         "sigma",
         {"name": "order", "type": "union", "default": 0, "pack": {"address": 7}, "forms": [{"accept": "int", "words": {"48": 1, "53": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "0 for the Gaussian, k for its k-th derivative, one value or one for each filtered axis."},
-        "output", "mode", "cval", "truncate", "radius", "axes", "device"
+        "mode", "cval", "truncate", "radius", "axes", "device"
       ]
     },
     {
@@ -93,10 +93,10 @@
       "doc": "Mean of each window along one axis (scipy.ndimage.uniform_filter1d): the window's sum in ascending order, over its size. Example: uniform_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [4, 3.3333, 4, 1.6667, 4.6667, 6.3333, 6, 3].",
       "signature": ["input", "size", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 6}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "size", "type": "number", "default": null, "required": true, "pack": {"int": 50}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The window's length."},
-        "axis", "output", "mode", "cval", "origin", "device"
+        "axis", "mode", "cval", "origin", "device"
       ]
     },
     {
@@ -104,10 +104,10 @@
       "doc": "Multidimensional uniform filter (scipy.ndimage.uniform_filter): the mean of each box, one line filter for each filtered axis.",
       "signature": ["input", "size", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 7}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "size", "type": "union", "default": 3, "pack": {"address": 4}, "forms": [{"accept": "int", "words": {"45": 1, "50": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int|tuple|list", "doc": "The box's length on every filtered axis, or one length for each of them."},
-        "output", "mode", "cval", "origin", "axes", "device"
+        "mode", "cval", "origin", "axes", "device"
       ]
     },
     {
@@ -115,38 +115,38 @@
       "doc": "Prewitt filter (scipy.ndimage.prewitt): the difference [-1, 0, 1] along axis, summed with [1, 1, 1] along every other axis.",
       "signature": ["input", "axis", "output", "mode", "cval", "*", "device"],
       "entry": {"operation": 8},
-      "arrays": ["input"], "params": ["axis", "output", "mode", "cval", "device"]
+      "arrays": ["input", "output"], "params": ["axis","mode", "cval", "device"]
     },
     {
       "name": "sobel",
       "doc": "Sobel filter (scipy.ndimage.sobel): the difference [-1, 0, 1] along axis, summed with [1, 2, 1] along every other axis.",
       "signature": ["input", "axis", "output", "mode", "cval", "*", "device"],
       "entry": {"operation": 9},
-      "arrays": ["input"], "params": ["axis", "output", "mode", "cval", "device"]
+      "arrays": ["input", "output"], "params": ["axis","mode", "cval", "device"]
     },
     {
       "name": "laplace",
       "doc": "Laplace filter from second differences (scipy.ndimage.laplace): the sum over the filtered axes of the line filter [1, -2, 1].",
       "signature": ["input", "output", "mode", "cval", "*", "axes", "device"],
       "entry": {"operation": 10}, "aux_counts": [{"address": 6, "count": {"int": 42}}],
-      "arrays": ["input"], "params": ["output", "mode", "cval", "axes", "device"]
+      "arrays": ["input", "output"], "params": ["mode", "cval", "axes", "device"]
     },
     {
       "name": "gaussian_laplace",
       "doc": "Laplace filter from Gaussian second derivatives (scipy.ndimage.gaussian_laplace): the sum over the filtered axes of gaussian_filter with order 2 on that axis.",
       "signature": ["input", "sigma", "output", "mode", "cval", "*", "axes", "truncate", "radius", "device"],
       "entry": {"operation": 11}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 6, "count": {"int": 42}}, {"address": 8, "count": {"int": 44}}],
-      "arrays": ["input"], "params": ["sigma", "output", "mode", "cval", "axes", "truncate", "radius", "device"]
+      "arrays": ["input", "output"], "params": ["sigma","mode", "cval", "axes", "truncate", "radius", "device"]
     },
     {
       "name": "generic_gradient_magnitude",
       "doc": "Gradient magnitude from a named derivative (scipy.ndimage.generic_gradient_magnitude): the square root of the sum over the filtered axes of the derivative along that axis, squared. derivative is 'sobel' or 'prewitt', where scipy takes a function.",
       "signature": ["input", "derivative", "output", "mode", "cval", "*", "axes", "device"],
       "entry": {"operation": 12}, "aux_counts": [{"address": 6, "count": {"int": 42}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "derivative", "type": "enum", "default": null, "required": true, "pack": {"int": 57}, "callable_by_name": true, "spellings": {"prewitt": 1, "sobel": 2}, "enum_text": "ValueError: mojolearn.ndimage.generic_gradient_magnitude: derivative must be 'sobel' or 'prewitt' (a function of your own is not called), got {repr}", "kind_texts": ["TypeError: mojolearn.ndimage.generic_gradient_magnitude: derivative must be 'sobel' or 'prewitt', got {type}", "TypeError: mojolearn.ndimage.generic_gradient_magnitude: derivative must be 'sobel' or 'prewitt', got {type}", "TypeError: mojolearn.ndimage.generic_gradient_magnitude: derivative must be 'sobel' or 'prewitt', got {type}", "", "TypeError: mojolearn.ndimage.generic_gradient_magnitude: derivative must be 'sobel' or 'prewitt', got {type}"], "stage": "construct", "value": "str", "doc": "The derivative along an axis: 'sobel' or 'prewitt'."},
-        "output", "mode", "cval", "axes", "device"
+        "mode", "cval", "axes", "device"
       ]
     },
     {
@@ -154,17 +154,17 @@
       "doc": "Gradient magnitude from Gaussian derivatives (scipy.ndimage.gaussian_gradient_magnitude): the square root of the sum over the filtered axes of gaussian_filter with order 1 on that axis, squared.",
       "signature": ["input", "sigma", "output", "mode", "cval", "*", "axes", "truncate", "radius", "device"],
       "entry": {"operation": 13}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 6, "count": {"int": 42}}, {"address": 8, "count": {"int": 44}}],
-      "arrays": ["input"], "params": ["sigma", "output", "mode", "cval", "axes", "truncate", "radius", "device"]
+      "arrays": ["input", "output"], "params": ["sigma","mode", "cval", "axes", "truncate", "radius", "device"]
     },
     {
       "name": "minimum_filter1d",
       "doc": "Minimum of each window along one axis (scipy.ndimage.minimum_filter1d). Example: minimum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [2, 0, 0, 0, 1, 1, 0, 0].",
       "signature": ["input", "size", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 14}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "size", "type": "number", "default": null, "required": true, "pack": {"int": 50}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The window's length."},
-        "axis", "output", "mode", "cval", "origin", "device"
+        "axis", "mode", "cval", "origin", "device"
       ]
     },
     {
@@ -172,10 +172,10 @@
       "doc": "Maximum of each window along one axis (scipy.ndimage.maximum_filter1d). Example: maximum_filter1d([2, 8, 0, 4, 1, 9, 9, 0], size=3) is [8, 8, 8, 4, 9, 9, 9, 9].",
       "signature": ["input", "size", "axis", "output", "mode", "cval", "origin", "*", "device"],
       "entry": {"operation": 15}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
         {"name": "size", "type": "number", "default": null, "required": true, "pack": {"int": 50}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The window's length."},
-        "axis", "output", "mode", "cval", "origin", "device"
+        "axis", "mode", "cval", "origin", "device"
       ]
     },
     {
@@ -183,24 +183,24 @@
       "doc": "Multidimensional minimum filter (scipy.ndimage.minimum_filter): the smallest element of each window, given by its size or its footprint.",
       "signature": ["input", "size", "footprint", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 16}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "maximum_filter",
       "doc": "Multidimensional maximum filter (scipy.ndimage.maximum_filter): the largest element of each window, given by its size or its footprint.",
       "signature": ["input", "size", "footprint", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 17}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "rank_filter",
       "doc": "Multidimensional rank filter (scipy.ndimage.rank_filter): the element of the given rank among each window's sorted elements.",
       "signature": ["input", "rank", "size", "footprint", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 18}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint"],
+      "arrays": ["input", "footprint", "output"],
       "params": [
         {"name": "rank", "type": "number", "default": null, "required": true, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The rank, 0 for the smallest; a negative one counts from the largest (-1)."},
-        "size", "output", "mode", "cval", "origin", "axes", "device"
+        "size", "mode", "cval", "origin", "axes", "device"
       ]
     },
     {
@@ -208,17 +208,17 @@
       "doc": "Multidimensional median filter (scipy.ndimage.median_filter): the element of rank n // 2 among each window's n elements.",
       "signature": ["input", "size", "footprint", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 19}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "percentile_filter",
       "doc": "Multidimensional percentile filter (scipy.ndimage.percentile_filter): the element of rank int(n percentile / 100) among each window's n elements (the largest for 100).",
       "signature": ["input", "percentile", "size", "footprint", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 20}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint"],
+      "arrays": ["input", "footprint", "output"],
       "params": [
         {"name": "percentile", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: percentile must be a real number, got {type}", "TypeError: mojolearn.ndimage: percentile must be a real number, got {type}", "TypeError: mojolearn.ndimage: percentile must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The percentile, 0 to 100; a negative one counts from 100 (-20 is 80)."},
-        "size", "output", "mode", "cval", "origin", "axes", "device"
+        "size", "mode", "cval", "origin", "axes", "device"
       ]
     },
     {
@@ -226,56 +226,56 @@
       "doc": "Greyscale erosion (scipy.ndimage.grey_erosion): the smallest element of each window, less the structure's values where one is given.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 21}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "grey_dilation",
       "doc": "Greyscale dilation (scipy.ndimage.grey_dilation): the largest element of each window, plus the structure's values where one is given, the window reversed on every axis.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 22}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "grey_opening",
       "doc": "Greyscale opening (scipy.ndimage.grey_opening): a grey erosion, then a grey dilation.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 23}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "grey_closing",
       "doc": "Greyscale closing (scipy.ndimage.grey_closing): a grey dilation, then a grey erosion.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 24}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "morphological_gradient",
       "doc": "Morphological gradient (scipy.ndimage.morphological_gradient): the grey dilation less the grey erosion.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 25}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "morphological_laplace",
       "doc": "Morphological Laplace filter (scipy.ndimage.morphological_laplace): the grey dilation plus the grey erosion, less twice the input.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 26}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "white_tophat",
       "doc": "White tophat filter (scipy.ndimage.white_tophat): the input less its grey opening, which keeps bright details smaller than the window.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 27}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     },
     {
       "name": "black_tophat",
       "doc": "Black tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details smaller than the window.",
       "signature": ["input", "size", "footprint", "structure", "output", "mode", "cval", "origin", "*", "axes", "device"],
       "entry": {"operation": 28}, "aux_counts": [{"address": 4, "count": {"int": 40}}, {"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
-      "arrays": ["input", "footprint", "structure"], "params": ["size", "output", "mode", "cval", "origin", "axes", "device"]
+      "arrays": ["input", "footprint", "structure", "output"], "params": ["size","mode", "cval", "origin", "axes", "device"]
     }
   ]
 }

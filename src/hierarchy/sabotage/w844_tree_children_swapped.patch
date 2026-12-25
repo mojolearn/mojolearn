@@ -1,0 +1,12 @@
+diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
+--- a/hierarchy/tree_fn_entry.mojo
++++ b/hierarchy/tree_fn_entry.mojo
+@@ -243,7 +243,7 @@
+         var rows = List[Float64](capacity=5 * (2 * n - 1))
+         for i in range(2 * n - 1):  # small-loop(one row per node, once per call)
+             rows.append(Float64(i))
+-            rows.append(Float64(left[i]))
++            rows.append(Float64(right[i]))  # SABOTAGE w844-tree-children-swapped: the second child twice, both columns
+             rows.append(Float64(right[i]))
+             rows.append(dist[i])
+             rows.append(Float64(count[i]))

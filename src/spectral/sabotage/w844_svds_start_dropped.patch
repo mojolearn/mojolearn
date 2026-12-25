@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
+--- a/spectral/sparse_eigs_run.mojo
++++ b/spectral/sparse_eigs_run.mojo
+@@ -200,7 +200,7 @@
+     words, or empty) is the last vector of the fixed start's block, the place a known vector takes (spectral/lobpcg.mojo
+     LOB_CELL_START_NULL)."""
+     var n = a.rows
+-    var given = len(start) > 0
++    var given = len(start) > n  # SABOTAGE w844-svds-start-dropped: the caller's start is never taken, both columns
+     var status = LanczosStatus.empty()
+     comptime if DEVICE:
+         var ctx = process_ctx[TD_CTX_SLOT]()

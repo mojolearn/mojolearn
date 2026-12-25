@@ -60,7 +60,10 @@ from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import (
     ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
 )
-from decomposition.sparse_lu_order import PERMC_COLAMD
+from core.native_json_value import (
+    JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_parse_unique,
+)
+from decomposition.sparse_lu_order import PERMC_COLAMD, PERMC_SYMMETRIC
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
@@ -108,6 +111,7 @@ comptime _A_PERM_R = 3
 comptime _A_PERM_C = 4
 comptime _A_AXIS = 5
 comptime _A_RULE = 5
+comptime _A_OPTIONS = 1  # (splu and spilu take one array)
 #: the slots the route row's companions fill: the linalg table, the x_decomp table, the pkpd table
 comptime SD_LIN = 6
 comptime SD_XD = 7
@@ -282,10 +286,128 @@ def _drop_rules(text: String, drop_tol: Float64, mut rules: ColumnRules) raises:
     rules.share = DROP_PROWS if prows else (DROP_COLUMN if column else (DROP_AREA if area else DROP_NONE))
 
 
+struct _Asked(Movable):
+    """What splu and spilu are asked by their keywords, then by `options`, which SciPy lets win over them."""
+    var spec: Int
+    var relax: Int            # 0: not given, as panel
+    var panel: Int
+    var threshold: Optional[Float64]
+    var drop_tol: Optional[Float64]
+    var fill_factor: Optional[Float64]
+    var rule: Optional[String]
+    var symmetric: Bool
+    var milu: Int
+
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
+        self.spec = q[_Q]
+        self.relax = q[_Q + 1]
+        self.panel = q[_Q + 2]
+        self.threshold = Optional[Float64](f[0]) if q[_Q + 3] != 0 else Optional[Float64](None)
+        self.drop_tol = Optional[Float64](f[1]) if q[_Q + 4] != 0 else Optional[Float64](None)
+        self.fill_factor = Optional[Float64](f[2]) if q[_Q + 5] != 0 else Optional[Float64](None)
+        self.rule = Optional[String](fn_text(a[_A_RULE], q[_Q + 6])) if q[_Q + 7] != 0 else Optional[String](None)
+        self.symmetric = False
+        self.milu = 0
+
+
+def _option_word(doc: JsonDoc, node: Int, key: String, words: List[String]) raises -> Int:
+    """The place among `words` of an option's word, in any case, or of its number, as SciPy reads both."""
+    var kind = doc.kind[node]
+    if kind == JSON_STRING:
+        var given = String(doc.text[node].upper())
+        for k in range(len(words)):  # small-loop(the option's words)
+            if given == words[k]:
+                return k
+    elif kind == JSON_NUMBER:
+        var at = Int(atof(doc.text[node]))
+        if at >= 0 and at < len(words):
+            return at
+    elif (kind == JSON_TRUE or kind == JSON_FALSE) and len(words) == 2:
+        return 1 if kind == JSON_TRUE else 0
+    raise Error("ValueError: invalid value for '" + key + "' parameter")
+
+
+def _option_number(doc: JsonDoc, node: Int, key: String) raises -> Float64:
+    if doc.kind[node] != JSON_NUMBER:
+        raise Error("TypeError: mojolearn.sparse.linalg: options: " + key + " must be a number")
+    return atof(doc.text[node])
+
+
+def _options(text: String, who: String, mut asked: _Asked) raises:
+    """splu's and spilu's `options` (lane w844), SuperLU's names. Four change the factors and are read: ColPerm,
+    SymmetricMode (the columns stay in the ordering's own order, not in its elimination tree's postorder), DiagPivotThresh,
+    and for spilu ILU_DropRule, ILU_DropTol, ILU_FillFactor and ILU_MILU; Relax and PanelSize are the keywords of those
+    names. SuperLU's factorization, which is all SciPy's splu and spilu call, does not read the others, so they are checked
+    and change nothing: Equil, IterRefine, Trans, RowPerm, ConditionNumber, PivotGrowth, PrintStat, ReplaceTinyPivot,
+    SolveInitialized and RefineInitialized belong to its solve drivers; ILU_FillTol replaces a zero pivot, which SciPy
+    refuses as singular; ILU_Norm measures the rows of a supernode, and a multiplier is dropped by its own size here."""
+    var doc = JsonDoc()
+    var raw = List[UInt8]()
+    raw.extend(text.as_bytes())
+    var root = json_parse_unique(doc, raw)
+    if doc.kind[root] == JSON_NULL:
+        return
+    if doc.kind[root] != JSON_OBJECT:
+        raise Error("TypeError: mojolearn." + who + ": options must be a dict or None")
+    var yes_no: List[String] = ["NO", "YES"]
+    for i in range(len(doc.kids[root])):  # small-loop(the options given)
+        var key = doc.names[root][i].copy()
+        var node = doc.kids[root][i]
+        if key == "ColPerm":
+            asked.spec = _option_word(doc, node, key, ["NATURAL", "MMD_ATA", "MMD_AT_PLUS_A", "COLAMD"])
+        elif key == "SymmetricMode":
+            asked.symmetric = _option_word(doc, node, key, yes_no) == 1
+        elif key == "DiagPivotThresh":
+            asked.threshold = _option_number(doc, node, key)
+        elif key == "Relax" or key == "PanelSize":
+            var size = Int(_option_number(doc, node, key))
+            if size < 1:
+                raise Error("ValueError: mojolearn." + who + ": options: " + key + " must be a positive integer")
+            if key == "Relax":
+                asked.relax = size
+            else:
+                asked.panel = size
+        elif key == "ILU_DropTol":
+            asked.drop_tol = _option_number(doc, node, key)
+        elif key == "ILU_FillFactor":
+            asked.fill_factor = _option_number(doc, node, key)
+        elif key == "ILU_DropRule":
+            if doc.kind[node] == JSON_STRING:
+                asked.rule = doc.text[node].copy()
+            elif doc.kind[node] == JSON_ARRAY:  # (SciPy takes a sequence of words too)
+                var words = String("")
+                for k in range(len(doc.kids[node])):  # small-loop(the rule's words)
+                    words += ("," if k > 0 else "") + doc.text[doc.kids[node][k]]
+                asked.rule = words^
+            else:
+                raise Error("ValueError: invalid value for 'ILU_DropRule' parameter")
+        elif key == "ILU_MILU":
+            asked.milu = _option_word(doc, node, key, ["SILU", "SMILU_1", "SMILU_2", "SMILU_3"])
+        elif key == "ILU_Norm":
+            _ = _option_word(doc, node, key, ["ONE_NORM", "TWO_NORM", "INF_NORM"])
+        elif key == "ILU_FillTol":
+            _ = _option_number(doc, node, key)
+        elif key == "Fact":
+            if _option_word(doc, node, key, ["DOFACT", "SAMEPATTERN", "SAMEPATTERN_SAMEROWPERM", "FACTORED"]) != 0:
+                raise Error("ValueError: mojolearn." + who + ": options: Fact must be 'DOFACT': the others start from an "
+                    + "earlier factorization, which neither SciPy nor this function takes")
+        elif key == "Trans":
+            _ = _option_word(doc, node, key, ["NOTRANS", "TRANS", "CONJ"])
+        elif key == "RowPerm":
+            _ = _option_word(doc, node, key, ["NOROWPERM", "LARGEDIAG", "MY_PERMR"])
+        elif key == "IterRefine":
+            _ = _option_word(doc, node, key, ["NOREFINE", "SINGLE", "DOUBLE", "EXTRA"])
+        elif (key == "Equil" or key == "ConditionNumber" or key == "PivotGrowth" or key == "PrintStat"
+              or key == "ReplaceTinyPivot" or key == "SolveInitialized" or key == "RefineInitialized"):
+            _ = _option_word(doc, node, key, yes_no)
+        else:
+            raise Error("TypeError: '" + key + "' is an invalid keyword argument for this function")
+
+
 def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """splu, spilu and factorized: 30 permc_spec's code, 31 relax (0 None), 32 panel_size (0 None), 33 diag_pivot_thresh
-    given, 34 drop_tol given, 35 fill_factor given, 36 the bytes of drop_rule (address 5), 37 it is given; floats 0
-    diag_pivot_thresh, 1 drop_tol, 2 fill_factor."""
+    given, 34 drop_tol given, 35 fill_factor given, 36 the bytes of drop_rule (address 5), 37 it is given, 38 the bytes of
+    options' JSON text (address 1); floats 0 diag_pivot_thresh, 1 drop_tol, 2 fill_factor."""
     var names: List[String] = ["sparse.linalg.splu", "sparse.linalg.spilu", "sparse.linalg.factorized"]
     var who = names[operation - SD_SPLU].copy()
     var x = _array(a, q, 0)
@@ -294,12 +416,15 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         raise Error("ValueError: mojolearn." + who + ": the matrix is empty")
     var single = _single(x, who)
     var rules = LuRules(PERMC_COLAMD)
+    var asked = _Asked(a, q, f)
     if operation != SD_FACTORIZED:
-        rules.spec = q[_Q]
-        rules.relax = min(q[_Q + 1], n) if q[_Q + 1] > 0 else LU_RELAX
-        rules.panel = min(q[_Q + 2], n) if q[_Q + 2] > 0 else LU_PANEL
-        if q[_Q + 3] != 0:
-            rules.threshold = _between(who, "diag_pivot_thresh", f[0])
+        if a[_A_OPTIONS] != 0 and q[_Q + 8] > 0:
+            _options(fn_text(a[_A_OPTIONS], q[_Q + 8]), who, asked)
+        rules.spec = asked.spec | (PERMC_SYMMETRIC if asked.symmetric else 0)
+        rules.relax = min(asked.relax, n) if asked.relax > 0 else LU_RELAX
+        rules.panel = min(asked.panel, n) if asked.panel > 0 else LU_PANEL
+        if asked.threshold:
+            rules.threshold = _between(who, "diag_pivot_thresh", asked.threshold.value())
     var low = SpCsr(1, 1, 0)
     var up = SpCsr(1, 1, 0)
     var perm_r = SpI32(n)
@@ -307,12 +432,13 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var levels = 0
     if operation == SD_SPILU:
         # (SuperLU's defaults of an incomplete factorization)
-        var dropping = ColumnRules(rules.spec, rules.threshold if q[_Q + 3] != 0 else 0.1)
-        var drop_tol = _between(who, "drop_tol", f[1]) if q[_Q + 4] != 0 else 1e-4
-        dropping.fill_factor = f[2] if q[_Q + 5] != 0 else 10.0
+        var dropping = ColumnRules(rules.spec, rules.threshold if asked.threshold else 0.1)
+        var drop_tol = _between(who, "drop_tol", asked.drop_tol.value()) if asked.drop_tol else 1e-4
+        dropping.fill_factor = asked.fill_factor.value() if asked.fill_factor else 10.0
+        dropping.milu = asked.milu
         if not (dropping.fill_factor >= 1.0):
             raise Error("ValueError: mojolearn." + who + ": fill_factor must be at least 1")
-        _drop_rules(fn_text(a[_A_RULE], q[_Q + 6]) if q[_Q + 7] != 0 else String("basic,area"), drop_tol, dropping)
+        _drop_rules(asked.rule.value().copy() if asked.rule else String("basic,area"), drop_tol, dropping)
         var matrix = sp_admit(x, who)
         var made = column_lu[DEVICE](matrix, sp_turned(matrix), dropping)
         _served[DEVICE](made.ran)

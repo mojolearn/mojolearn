@@ -39,6 +39,7 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_exp64, identical_log, identical_mul64
 from cluster.space_tree_cells import (
     TFP, TIP, TKP, TreeDims, TREE_FORM_L1, TREE_FORM_L2, TREE_FORM_LINF, TREE_FORM_LP, TREE_FORM_SCAN, TREE_METRIC_PD,
+    TREE_METRIC_PERIODIC,
     space_tree_boolean, space_tree_form, tree_at_centre, tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start,
     tree_at_stop, tree_bound, tree_cell_of, tree_centre_value, tree_density, tree_density_exact, tree_hit_distance,
     tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk, tree_levels, tree_nodef_len, tree_pairs_walk,
@@ -149,6 +150,7 @@ def tree_cells_checked():
     comptime assert TREE_METRIC_PD + PD_RUSSELLRAO == 116, "space tree: the russellrao CELL moved"
     comptime assert TREE_METRIC_PD + PD_SOKALSNEATH == 117, "space tree: the sokalsneath CELL moved"
     comptime assert TREE_METRIC_PD + PD_HAVERSINE == 119, "space tree: the haversine CELL moved"
+    comptime assert TREE_METRIC_PERIODIC == 190, "space tree: the periodic CELL moved"
 
 
 def tree_no_cell(metric: Int) raises:
@@ -337,7 +339,7 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
     t.weighted = weighted
     var cell = tree_cell_of(metric)
     var reached = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _reach_host[CELL](t)
             reached = True
@@ -398,7 +400,7 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
     var ran = False
     var dist_words = tree_fp(dist)
     var id_words = rebind[MutPointer[Int64, MutAnyOrigin]](ids.unsafe_ptr())
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _knn_host[CELL, False, DType.int64, True](t, dims, q, nq, k, dist_words, id_words)
             ran = True
@@ -534,7 +536,7 @@ def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Fl
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _radius_host[CELL](t, dims, q, nq, r, mode, fill, want_distance, by_distance, chunk, tasks, counts, found)
             ran = True
@@ -662,7 +664,7 @@ def space_tree_pairs(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Lis
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _pairs_host[CELL](t, dims, q, nq, bounds, m, firsts)
             ran = True
@@ -739,7 +741,7 @@ def space_tree_density(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: F
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _density_host[CELL](t, dims, q, nq, h, kernel, absolute, Float32(rtol), norm, return_log, dst)
             ran = True

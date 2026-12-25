@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_bins_entry.mojo b/x_prep/stats_bins_entry.mojo
+--- a/x_prep/stats_bins_entry.mojo
++++ b/x_prep/stats_bins_entry.mojo
+@@ -350,7 +350,7 @@
+         if q[_Q_BINS_FORM] != 0:
+             given = fn_numbers(a[_A_BINS], q[_Q_BINS_COUNT])
+         # (lane w844) binned_statistic_result: an earlier result's edges, which SciPy takes before bins and range
+-        var lists = a + (_A_EARLIER if _sample_count(a + _A_EARLIER) > 0 else _A_EDGES)
++        var lists = a + _A_EDGES  # SABOTAGE w844-binned-result-dropped: the earlier result is not read, both columns
+         var k = _sample_count(lists)
+         var edged = (dims == 1 and len(given) > 1) or (both and len(given) > 2)
+         if (k > 0 and k != dims) or (k == 0 and not edged and q[_Q_BINS_FORM] != 0 and len(given) != dims):

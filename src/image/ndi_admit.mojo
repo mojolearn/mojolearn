@@ -18,6 +18,7 @@ from image.resample_body import (
 comptime NDI_A_X = 0  # four arrays: 0 .. 3
 comptime NDI_A_LIST = 4  # five lists: 4 .. 8
 comptime NDI_A_MODE = 9
+comptime NDI_A_OUTPUT = 10  # the caller's output (a distance transform's distances); its indices are the next
 comptime NDI_Q_ARRAY = 10  # an array's words: rank, 8 lengths, dtype
 comptime NDI_Q_COUNT = 40  # the lists' counts: 40 .. 44
 comptime NDI_Q_FORM = 45  # the lists' forms: 45 .. 49

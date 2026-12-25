@@ -405,8 +405,7 @@ compiled, not run; the direct solves, `inv`, `expm`, `norm`, `onenormest` and a 
 its audit w791 SuperLU's drop rules in bounded storage, the sparse `expm`, `norm`'s `ord` 2 and -2 in float64,
 `matrix_power`, `is_sptriangular` and `spbandwidth`: `functions/sparse_linalg_direct.json`,
 `decomposition/sparse_square_run.mojo`, not compiled, not run; still to write there:
-`eigsh` and `eigs` with `sigma` above 46340 rows on that factorization, `splu`'s answer as an object with `solve`, `qmr`'s `M1` and
-`M2`, a generalized symmetric eigensolver for `eigsh`'s `M`);
+`eigsh` and `eigs` with `sigma` above 46340 rows on that factorization, `splu`'s answer as an object with `solve`);
 rank, k-sample, KS, normality and exact tests; scipy.special's elementwise functions (written by lane w744, audited and completed by lane w744a: the gamma family,
 combinatorics with int64 `exact=True`, the error functions, the integrals, and J, Y, I and K of any real order in
 `core/special_bessel_d64.mojo`, all seven names of K on that one body; not compiled, not run; the float32 K of

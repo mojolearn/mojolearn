@@ -21,7 +21,8 @@ THE REQUEST (descriptor; borrowed until return):
     there (core/fn_entry_kit.mojo `fn_own_addresses`; the call lends 0), 4 list A (float64 words, count int 42:
     spacing | origin | shrink_factors | standard_deviations | offset, lent by the array form of a union or a list),
     5 list B (count int 43: smoothing_sigmas | output_shape), 6 the third array (demons'
-    initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44)
+    initial_displacement_field), 7 metric_name's UTF-8 bytes (count int 44), 8 the scipy.ndimage functions' `output`,
+    written in place (image/ndi_output.mojo; its rank, extents and dtype ints 50 .. 59)
   ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
     (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
     'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num (register_*: return_history), 33 connectivity, 34
@@ -31,7 +32,7 @@ THE REQUEST (descriptor; borrowed until return):
     never an in-band sentinel), 47 spacing's form, 48 origin's form, 49 offset's form (the union's form word: 0
     None, 1 one number, 2 a sequence; read by `fn_word_int`: the VALUE KIND decides, never the length)
   floats (MEDIMG_FN_FLOATS): 0 percentile, 1 background (None packs 0, skimage's), 2 learning_rate, 3 cval, 4
-    spacing given as one number, 5 origin / offset given as one number (request word 50 + j)
+    spacing given as one number, 5 origin / offset given as one number (request word 60 + j)
 THE RESULT WORD: the RESULT this entry mints (`entry_result`, core/fn_entry_kit.mojo FnResult): every output is an
 entry field, of Python's dtype: the metrics float32; label int64 labels and, with return_num, the rank-0 int64 num;
 region_sizes int64; the masks (largest component, fill holes, morphology) uint8 0 / 1 (Python's '<u1': the kernel's
@@ -53,6 +54,7 @@ from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): affine_transform's float64 answer
 from core.fn_entry_kit import FN_I32  # lane w641 (T12): ndimage.label's int32 labels
 from core.host_parallel import host_parallelize  # lane w641 (T12): ndimage.label's mask and narrowing passes
+from image.ndi_output import ndi_land
 from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
 from image.ndi_binary import ndi_cross, ndi_structure
 from image.ndi_label import ndi_fill_words, ndi_label_words
@@ -75,8 +77,10 @@ from medimg.finish import (
 comptime MEDIMG_FN_ABI = "mojolearn.medimg.functions.v1"
 comptime MEDIMG_FN_OPERATION_COUNT = 22
 comptime MEDIMG_FN_OPERATIONS = "0 compute_dice -;1 compute_iou -;2 get_confusion_matrix -;3 compute_confusion_matrix_metric -;4 compute_volume_similarity -;5 compute_hausdorff_distance -;6 compute_average_surface_distance -;7 label -;8 region_sizes -;9 get_largest_connected_component_mask -;10 binary_fill_holes -;11 binary_erosion -;12 binary_dilation -;13 binary_opening -;14 binary_closing -;15 register_rigid -;16 register_affine -;17 demons_registration -;18 affine_transform -;19 warp -;20 compose_displacement_fields -;21 ndimage.label -"
-comptime MEDIMG_FN_ADDRESSES = 8
-comptime MEDIMG_FN_INTS = 50
+comptime MEDIMG_FN_ADDRESSES = 9
+comptime MEDIMG_FN_INTS = 60
+comptime _A_OUTPUT = 8
+comptime _Q_OUTPUT = 50
 comptime MEDIMG_FN_FLOATS = 6
 
 comptime _OP_DICE = 0
@@ -788,7 +792,7 @@ def _fill_holes_any(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, x: FnArray, where: St
 
 
 def _fill_holes(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_mi_fill_holes` (scipy.ndimage.binary_fill_holes). output is refused by the schema (None only)."""
+    """`_mi_fill_holes` (scipy.ndimage.binary_fill_holes)."""
     var where = _where("binary_fill_holes")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
     if _fill_holes_any(a, q, f, x, where):
@@ -973,7 +977,7 @@ def _demons(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_mi_affine_transform` (scipy.ndimage.affine_transform). output is refused by the schema (None only)."""
+    """`_mi_affine_transform` (scipy.ndimage.affine_transform)."""
     var where = _where("affine_transform")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
     _admit_image(x, "input", where)
@@ -1039,6 +1043,11 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
             out_real[k] = Int(shp[k])
             if out_real[k] < 1:
                 raise Error("ValueError: " + where + ": every output length must be positive")
+    elif a[_A_OUTPUT] != 0:  # SciPy: an output array gives the shape when output_shape does not
+        var given = fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9)
+        if given.rank() != rank or given.count() < 1:
+            raise Error("RuntimeError: output shape not correct")
+        out_real = given.dims.copy()
     var ints = List[Int]()
     ints.append(rank)
     var ip = _padded(x.dims)
@@ -1165,6 +1174,9 @@ def medimg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _ndi_label(a, q)
         else:
             raise Error("RuntimeError: unknown medimg function " + String(operation))
+        if a[_A_OUTPUT] != 0:
+            ndi_land(fields.fields, "labeled" if operation == _OP_NDI_LABEL else "out",
+                     fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9), "RuntimeError: output shape not correct")
         _ = len(own)  # `a` reads the entry's own address words up to here
         # THE RESULT WORD: the RESULT of the fields this call allocated (entry_result)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()

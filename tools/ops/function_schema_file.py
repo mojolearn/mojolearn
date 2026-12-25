@@ -12,6 +12,9 @@ distribution: the same loc, scale, device and entry in every one):
   arrays,   an entry of a function's "arrays" / "params" that is a string is the shared spec of that name, its "name"
   params    added; an entry {"like": <a shared name>, <key>: <value>} is that spec with these keys over it (lane w765: the
             same argument with another default or another doc)
+  more_arrays (lane w844), beside "params", in the shared "function" or in a function: arrays added after the function's own
+            (a ufunc's where and out). It goes with the "params" it stands beside: a function that states its own "params"
+            has the shared ones' "more_arrays" only where it states them
 
 In such a file a function's "outputs" may be {"like": <a function of the file>} (lane w813): that function's outputs.
 
@@ -241,6 +244,11 @@ def expand(doc, problems=None):
         whole = dict(common, **f)
         if isinstance(common.get("entry"), dict) and isinstance(f.get("entry"), dict):
             whole["entry"] = dict(common["entry"], **f["entry"])
+        more = whole.pop("more_arrays", [])
+        if "params" in f and "more_arrays" not in f:
+            more = []  # (they went with the shared params)
+        if more:
+            whole["arrays"] = list(whole.get("arrays") or []) + list(more)
         for kind in ("arrays", "params"):
             specs = []
             for item in whole.get(kind) or []:

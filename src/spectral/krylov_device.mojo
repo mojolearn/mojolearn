@@ -20,7 +20,7 @@ from gemm.contract import OP_NT
 from spectral.impl.sparse.solver.detail.lanczos import (
     ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
 )
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M, OF_M2, OF_M2T
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
     kry_ritz_word, kry_ritz_words, kry_step,
@@ -192,6 +192,8 @@ struct KrylovDeviceOps(KrylovOps):
     var at: _DeviceCsr
     var m: _DeviceCsr
     var mt: _DeviceCsr
+    var m2: _DeviceCsr  # qmr's M2 and its transpose
+    var m2t: _DeviceCsr
     var f: List[DeviceBuffer[DType.float32]]
     #: a one-word view of each word of W: where a dot product lands
     var slots: List[DeviceBuffer[DType.float32]]
@@ -226,6 +228,8 @@ struct KrylovDeviceOps(KrylovOps):
         self.at = _DeviceCsr(ctx, matrices.at)
         self.m = _DeviceCsr(ctx, matrices.m)
         self.mt = _DeviceCsr(ctx, matrices.mt)
+        self.m2 = _DeviceCsr(ctx, matrices.m2)
+        self.m2t = _DeviceCsr(ctx, matrices.m2t)
         self.f = made^
         self.slots = views^
         self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
@@ -267,6 +271,10 @@ struct KrylovDeviceOps(KrylovOps):
             _spmv(self.ctx, self.at, y, x)
         elif of == OF_M:
             _spmv(self.ctx, self.m, y, x)
+        elif of == OF_M2:
+            _spmv(self.ctx, self.m2, y, x)
+        elif of == OF_M2T:
+            _spmv(self.ctx, self.m2t, y, x)
         else:
             _spmv(self.ctx, self.mt, y, x)
 

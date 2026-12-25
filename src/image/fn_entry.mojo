@@ -35,6 +35,7 @@ THE REQUEST (descriptor; every word borrowed until return):
     6 list L3 (count in int 36): resize box
     7 resize / rescale mode, its UTF-8 text (the layout's `texts`; its byte count in int 44): read by the door's own
       `img_skimage_mode`
+    8 the scipy functions' `output`, written in place (image/ndi_output.mojo; its rank, extents and dtype ints 45 .. 54)
   ints (IMAGE_FN_INTS): 0 the input's rank (rank_pack), 1..8 its extents (extents_pack), 9 its dtype (dtype_pack),
     10 / 11..18 the coordinates' rank / extents, 19 their dtype, 20 order, 21 the scipy functions' mode
     (IMG_MODE_*), 22 clip, 23 preserve_range, 24 anti_aliasing's absent-value flag (none_flag_word; its truth is
@@ -66,6 +67,7 @@ from core.fn_entry_kit import (
 from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): ndimage's float64 answers
 from core.fn_words import fn_given, fn_word_int
 from core.cast_in import CAST_KIND_UNSIGNED
+from image.ndi_output import ndi_land
 from image.resample_body import (
     IMG_MAX_RANK, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, IMG_RULE_GRID, IMG_PIL_NEAREST, IMG_PIL_BICUBIC, IMG_PIL_MAX_TAPS,
     img_pil_support,
@@ -87,8 +89,10 @@ comptime IMAGE_FN_SPLINE_FILTER1D = 5
 comptime IMAGE_FN_RESAMPLE = 6
 comptime IMAGE_FN_OPERATION_COUNT = 7
 comptime IMAGE_FN_OPERATIONS = "0 resize -;1 rescale -;2 zoom -;3 map_coordinates -;4 spline_filter -;5 spline_filter1d -;6 resample_to_spacing -"
-comptime IMAGE_FN_ADDRESSES = 8
-comptime IMAGE_FN_INTS = 45
+comptime IMAGE_FN_ADDRESSES = 9
+comptime IMAGE_FN_INTS = 55
+comptime _A_OUTPUT = 8
+comptime _Q_OUTPUT = 45
 comptime IMAGE_FN_FLOATS = 7
 
 comptime _A_X = 0
@@ -777,6 +781,9 @@ def image_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
             _resample(a, q, f)
         else:
             raise Error("RuntimeError: unknown image function " + String(operation))
+        if a[_A_OUTPUT] != 0:
+            ndi_land(fields.fields, "out", fn_array(a, q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9),
+                     "RuntimeError: output shape not correct")
         _ = len(own)  # read through its address above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0

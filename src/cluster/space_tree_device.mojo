@@ -818,7 +818,7 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     var cell = tree_cell_of(metric)
     if euclid or (ball and t.form != TREE_FORM_SCAN):
         var launched = False
-        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+        comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
             if cell == CELL:  # the metric's cell chosen once a build, outside the levels (audit w761)
                 _reach_levels[CELL](ctx, t, placed, dnorms, dnodef, dints, part, flags)
                 launched = True
@@ -913,7 +913,7 @@ def space_tree_knn_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k
     var dids = ctx.enqueue_create_buffer[DType.int64](nq * k)
     var cell = tree_cell_of(t.metric)
     var launched = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             ctx.enqueue_function[tree_knn_kernel[CELL, False, DType.int64]](
                 dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
@@ -1030,7 +1030,7 @@ def _radius_launch(ctx: DeviceContext, mut dev: TreeWords, t: SpaceTree, mut dq:
     """One pass of the radius walk (`tree_radius_kernel`), enqueued."""
     var cell = tree_cell_of(t.metric)
     var launched = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             ctx.enqueue_function[tree_radius_kernel[CELL]](
                 dev.rows.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(), dq.unsafe_ptr(),
@@ -1147,7 +1147,7 @@ def space_tree_pairs_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int,
     var dfirsts = ctx.enqueue_create_buffer[DType.int32](m * nq)
     var cell = tree_cell_of(t.metric)
     var launched = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             ctx.enqueue_function[tree_pairs_kernel[CELL]](
                 dev.rows.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(), dq.unsafe_ptr(),
@@ -1202,7 +1202,7 @@ def space_tree_density_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: In
     var flags = _tree_flags(t, scan) | (_FLAG_WEIGHTED if t.weighted else 0) | (_FLAG_LOG if return_log else 0)
     var cell = tree_cell_of(t.metric)
     var launched = False
-    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             ctx.enqueue_function[tree_density_kernel[CELL]](
                 dev.rows.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(), dev.logw.unsafe_ptr(),

@@ -187,10 +187,10 @@
      "values": [{"key": "subset_by_value", "kind": "numbers", "tuple": [2.0, 1.0]}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]}],
      "expect": [], "refusal": "ValueError: Requested eigenvalue bounds are not valid. Valid range is (-inf, inf) and low < high, but low=2.0, high=1.0 is given"},
-    {"function": "linalg.eigh", "fixture": "a driver of the generalized problem, which this library does not solve: the row's text",
+    {"function": "linalg.eigh", "fixture": "scipy/linalg/_decomp.py eigh: a driver of the generalized problem without b",
      "values": [{"key": "driver", "kind": "str", "text": "gvd"}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]}],
-     "expect": [], "refusal": "ValueError: the drivers 'gv', 'gvd' and 'gvx' solve the generalized problem (b given), which is not available: this library has no generalized symmetric eigensolver. Leave driver None and reduce the problem with linalg.cholesky and linalg.solve_triangular"},
+     "expect": [], "refusal": "ValueError: gvd requires input b array to be supplied for generalized eigenvalue problems."},
     {"function": "linalg.eigh", "fixture": "scipy/linalg/_decomp.py eigh: a driver that computes no subsets",
      "values": [{"key": "driver", "kind": "str", "text": "ev"}, {"key": "subset_by_index", "kind": "integers", "integers": [0, 0]}],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]}],
@@ -235,10 +235,10 @@
      "values": [],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, "nan", "nan", 1.0]}],
      "expect": [], "refusal": "ValueError: array must not contain infs or NaNs"},
-    {"function": "linalg.eigvalsh", "fixture": "the docstring's difference: the generalized problem (b given, checked as SciPy checks it first) is refused with the steps that solve it",
+    {"function": "linalg.eigvalsh", "fixture": "by hand (lane w844: b was refused): a x = w b x with b = [[4, 2], [2, 2]] = L L^T, L = [[2, 0], [1, 1]], and a = L [[2, 1], [1, 2]] L^T = [[8, 6], [6, 6]]: the eigenvalues of [[2, 1], [1, 2]]",
      "values": [],
-     "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 1.0, 1.0, 2.0]},
-                {"key": "b", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}],
-     "expect": [], "refusal": "ValueError: mojolearn.linalg.eigvalsh: the generalized problem (b given) is not available: this library has no generalized symmetric eigensolver. For type 1 with a positive definite b: L = linalg.cholesky(b, lower=True), C = linalg.solve_triangular(L, linalg.solve_triangular(L, a, lower=True).T, lower=True) (L^-1 a L^-T), w, y = linalg.eigh(C), v = linalg.solve_triangular(L, y, trans='T', lower=True)"}
+     "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [8.0, 6.0, 6.0, 6.0]},
+                {"key": "b", "dtype": "F32", "rows": 2, "cols": 2, "data": [4.0, 2.0, 2.0, 2.0]}],
+     "expect": [{"name": "w", "values": [1.0, 3.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2]}], "refusal": null}
   ]
 }

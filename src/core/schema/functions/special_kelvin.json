@@ -5,15 +5,17 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 72, "floats": 0},
       "dims": {}, "entry_result": true,
-      "params": ["where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": ["where"],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
+      "where": {"role": "mask", "dtypes": ["BOOL", "F64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 62}, "extents_pack": {"int": 63}, "dtype_pack": {"int": 71}, "dtype_text": "TypeError: mojolearn.special.{fn}: where is a boolean array; got dtype {dtype_name}", "doc": "NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element."},
+      "outs": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "list": true, "any_rank": true, "optional": true, "inplace": true, "device_write": true, "min_items": 1, "pack": {"address": 3}, "none_item_text": "TypeError: mojolearn.special: out is a tuple of an array for each result; pass out=None to have them all returned", "doc": "Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it."},
       "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
       "a": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Half the scale factor of the Bessel function's argument."},
       "lmb": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The power of the variable, broadcast with a."},
@@ -24,9 +26,7 @@
       "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
     },
     "params": {
-      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
       "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
-      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -83,7 +83,7 @@
     {
       "name": "kelvin",
       "doc": "The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 170}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 170}, "arrays": ["x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "Be", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "ber + i bei of every element, complex64 for a float32 array, else complex128."},
         {"name": "Ke", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "ker + i kei, as Be."},
@@ -94,7 +94,7 @@
     {
       "name": "itj0y0",
       "doc": "The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 171}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 171}, "arrays": ["x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "ij0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of J_0, float32 for a float32 array, else float64."},
         {"name": "iy0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Y_0, as ij0."}
@@ -103,7 +103,7 @@
     {
       "name": "it2j0y0",
       "doc": "The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 172}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 172}, "arrays": ["x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "ij0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The first integral, float32 for a float32 array, else float64."},
         {"name": "iy0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The second integral, as ij0."}
@@ -112,7 +112,7 @@
     {
       "name": "iti0k0",
       "doc": "The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 173}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 173}, "arrays": ["x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "ii0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of I_0, float32 for a float32 array, else float64."},
         {"name": "ik0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of K_0, as ii0."}
@@ -121,7 +121,7 @@
     {
       "name": "it2i0k0",
       "doc": "The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).",
-      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 174}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 174}, "arrays": ["x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "ii0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The first integral, float32 for a float32 array, else float64."},
         {"name": "ik0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The second integral, as ii0."}

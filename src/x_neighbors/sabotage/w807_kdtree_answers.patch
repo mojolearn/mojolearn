@@ -40,7 +40,7 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
                  if listed:
                      host_items(chosen, nq, nq * k)
 @@ -2217,7 +2217,7 @@
-                 _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
+                 _nn_graph_query(plan, state, 3, asked_at, no, wide, options^)  # CX_QUERY_TWO_POINT
                  var found = _kd_block[DType.int64](plan, state, 11)
                  for j in range(radii):  # small-loop(the caller's radii)
 -                    totals[j] = found[j]

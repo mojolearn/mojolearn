@@ -5,11 +5,12 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true
     },
     "arrays": {
+      "output": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: data type not supported", "doc": "An array of the input's shape that the answer is written into, in its dtype, and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
       "input": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The labelled array, 1 to 8 dimensions."},
       "arr": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "An array of whole numbers, 1 to 8 dimensions."},
       "markers": {"role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "pack": {"address": 1}, "doc": "Whole numbers of the input's shape: a value that is not 0 marks an element; the elements marked below 0 grow after the others."},
@@ -51,12 +52,11 @@
       "doc": "Watershed from markers by an image foresting transform (scipy.ndimage.watershed_ift): each element takes the marker it is reached from over the smallest largest step between neighbours' values. The queue that settles ties is serial, so the call runs on the CPU for every device and a call on a GPU says so in a warning. Example: watershed_ift([0, 0, 9, 0], markers=[1, 0, 0, 2]) is [1, 1, 2, 2].",
       "signature": ["input", "markers", "structure", "output", "*", "device"],
       "entry": {"operation": 60},
-      "arrays": ["input", "markers", "structure"],
+      "arrays": ["input", "markers", "structure", "output"],
       "params": [
-        {"name": "output", "type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
         "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The marker each element takes, int64, of the input's shape."}],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The marker each element takes, int64, of the input's shape."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]

@@ -76,7 +76,7 @@ from core.host_predict_threads import host_predict_chunk
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_column_lu_cells import (
-    CL_CHAIN, CL_CHAIN_INTERP, CL_COLUMN, CL_COLUMN_INTERP, CL_MOVE, CL_PACK, CL_PLACE, CS_DONE, CS_END_L, CS_END_U,
+    CL_CHAIN, CL_CHAIN_INTERP, CL_COLUMN, CL_COLUMN_INTERP, CL_MILU, CL_MOVE, CL_PACK, CL_PLACE, CS_DONE, CS_END_L, CS_END_U,
     CS_FULL, CS_NEED_L, CS_NEED_U, CS_SINGULAR, CS_STOP, CS_WORDS, CW_PIVOT, CW_TABLES, CX_BASE, CX_DIAGONAL, CX_END,
     CX_NAME, CX_OFFSETS, CX_ORDER, CZ_TABLES, CZ_TAKEN, ClArgs, cl_cell,
 )
@@ -109,6 +109,7 @@ struct ColumnRules(Copyable, Movable):
     var dynamic: Bool
     var interp: Bool
     var fill_factor: Float64
+    var milu: Int             # ILU_MILU: 0 SILU, 1 .. 3 SMILU_1 .. SMILU_3
 
     def __init__(out self, spec: Int, threshold: Float64):
         """A complete factorization."""
@@ -119,6 +120,7 @@ struct ColumnRules(Copyable, Movable):
         self.dynamic = False
         self.interp = False
         self.fill_factor = 1.0
+        self.milu = 0
 
 
 struct ColumnFactors(Movable):
@@ -439,17 +441,21 @@ def column_lu_on[DEVICE: Bool](a: SpCsr, turned: SpCsr, tree: ColumnTree, rules:
                 while l + chain < last and chain < CL_CHAIN_MOST and plan.at[l + chain + 1] - plan.at[l + chain] == 1:
                     chain += 1
                 var args = ClArgs(n, o1, threshold, tol_l, tol_u, run.li.count, run.ui.count, chain)
-                if rules.interp:
-                    run.level[CL_CHAIN_INTERP](1, work * chain, args)
-                else:
-                    run.level[CL_CHAIN](1, work * chain, args)
+                comptime for m in range(4):
+                    if rules.milu == m:
+                        if rules.interp:
+                            run.level[CL_CHAIN_INTERP + CL_MILU * m](1, work * chain, args)
+                        else:
+                            run.level[CL_CHAIN + CL_MILU * m](1, work * chain, args)
                 l += chain
             else:
                 var args = ClArgs(n, o1, threshold, tol_l, tol_u, run.li.count, run.ui.count, width)
-                if rules.interp:
-                    run.level[CL_COLUMN_INTERP](width, work, args)
-                else:
-                    run.level[CL_COLUMN](width, work, args)
+                comptime for m in range(4):
+                    if rules.milu == m:
+                        if rules.interp:
+                            run.level[CL_COLUMN_INTERP + CL_MILU * m](width, work, args)
+                        else:
+                            run.level[CL_COLUMN + CL_MILU * m](width, work, args)
                 run.level[CL_PLACE](1, width, args)
                 run.level[CL_PACK](width, work, args)
                 l += 1

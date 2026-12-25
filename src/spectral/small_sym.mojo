@@ -12,8 +12,8 @@ next (a factor that fails restarts the iteration or ends it). Both columns run t
 construction; every product and sum is one rounded float32 operation in a written order (x_decomp/eigh_tridiag_cells.mojo
 `tf_*`), so the x86-64 and the Arm host agree too.
 
-Searched before adding: linalg.eigh refuses b ("no generalized symmetric eigensolver", gemm/linalg_fn_entry.mojo); the
-Cholesky kernels of cholesky/ factor a device matrix of data size, one launch a panel, and wait.
+Searched before adding: linalg.eigh's own reduction (gemm/linalg_fn_entry.mojo `_eigh_reduced`) is of data-sized matrices,
+its factor and solves the column's tables; the Cholesky kernels of cholesky/ factor a device matrix of data size, one launch a panel, and wait.
 
 A matrix is a list of n * n words, row major. State: none. The matrices are small (n <= 3 k), but a block of a few
 hundred vectors makes them a few hundred rows: the products' rows and the triangular inverse's columns, which are
