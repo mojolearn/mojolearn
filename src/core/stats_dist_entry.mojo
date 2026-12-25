@@ -43,7 +43,6 @@ none of it): interval's confidence, moment's order, rvs' scale and shape paramet
 from core.device_write import DEVICE_ARRAY_BIT
 from core.host_parallel import host_parallelize
 from core.lent_operand import DeviceAnswers, lent_bit
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -418,17 +417,15 @@ def _made_there(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int,
                 names: List[String], codes: List[Int], c0: List[UInt64], c1: List[UInt64],
                 shape: List[Int]) raises -> List[ResultArray]:
     """The answered arrays of a call one of whose operands lies on the device, made there (core/lent_operand.mojo THE
-    ANSWER), one compute call each. A GPU column's code: the CPU library is lent nothing on a device."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn.stats distributions entry: a device array in the CPU library")
-    else:
-        var made = DeviceAnswers()
-        for f in range(len(names)):  # driver-loop: over the answered arrays (at most four)
-            _compute(d, a, op, plan, lent, compute, codes[f], c0[f], c1[f], made.alloc(8 * Int(plan[TP_N])))
-        var fields = List[ResultArray]()
-        for f in range(len(names)):  # driver-loop: over the answered arrays
-            fields.append(made.field(f, names[f].copy(), MEMBER_F64, shape))
-        return fields^
+    ANSWER), one compute call each."""
+    var nbytes = 8 * Int(plan[TP_N])
+    var made = DeviceAnswers()
+    for f in range(len(names)):  # driver-loop: over the answered arrays (at most four)
+        _compute(d, a, op, plan, lent, compute, codes[f], c0[f], c1[f], made.alloc(nbytes))
+    var fields = List[ResultArray]()
+    for f in range(len(names)):  # driver-loop: over the answered arrays
+        fields.append(made.field(f, names[f].copy(), MEMBER_F64, shape))
+    return fields^
 
 
 def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:

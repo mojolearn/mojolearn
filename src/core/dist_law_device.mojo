@@ -12,21 +12,23 @@ core/stats_dist_device.mojo (through core/seam_dists.mojo: none stands in a sear
 and the law are compile-time parameters chosen once per step.
 
 A kernel takes places of the one buffer as pointers, each formed at its launch from the buffer's own; the buffer is held to the
-wait. The core's process device context under the device-work lock; no state."""
+wait. AN ARRAY THAT LIES ON THE DEVICE (core/lent_operand.mojo) goes into the room device to device, and the answers of such a
+call are left there. The core's process device context, or the session's for such a call, under the device-work lock; no state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_write import land_words
 from core.dist_law_cells import law_cell, law_cell_known, DLC_COUNT
 from core.dist_law_host import HostInts, HostWords, SummaryLoops
 from core.dist_law_words import (
-    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS,
+    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLR_LENT, DLR_OUT_WORD, DLS_CELL, DLS_REPEAT, DLS_SUMMARY,
+    DLS_WORDS,
 )
 from core.dist_method_loop import launch_dist_family
+from core.lent_operand import lent_ctx, words_up
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call_spans, native_descriptor_report
-from core.neural_context import process_ctx
 from core.seam_dists import OBJECT_LOOPS_DRAW
 from core.special_tails_eval import dist_discrete, method_family, ST_DIST_COUNT, ST_POISSON_BINOM, TF_COUNT, TailsP
 from core.stats_dist_eval import DK_STRIDE
@@ -123,14 +125,19 @@ def _steps(ctx: DeviceContext, steps: HostInts, begin: Int, end: Int, w: TailsP,
 
 
 def _run(a: HostInts, q: HostInts) raises:
-    var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+    var ctx = lent_ctx(q[DLR_LENT])
     var room = ctx.enqueue_create_buffer[DType.uint64](q[1])
     var head = room.create_sub_buffer[DType.uint64](q[1] - q[0], q[0])
     ctx.enqueue_copy(dst_buf=head, src_ptr=HostWords(unsafe_from_address=a[0]))
     for k in range(DLR_ARRAYS):  # driver-loop: over the caller's arrays
         if q[4 + 2 * k] > 0:
             var part = room.create_sub_buffer[DType.uint64](q[3 + 2 * k], q[4 + 2 * k])
-            ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
+            if (q[DLR_LENT] >> k) & 1 != 0:  # it lies on the device: device to device
+                var theirs = words_up[DType.uint64](ctx, a[2 + k], q[4 + 2 * k], q[DLR_LENT], k)
+                ctx.enqueue_copy(dst_buf=part, src_buf=theirs)
+                _ = theirs^  # a view: the memory is the caller's, alive until the function call returns
+            else:
+                ctx.enqueue_copy(dst_buf=part, src_ptr=HostWords(unsafe_from_address=a[2 + k]))
     var w: TailsP = room.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var summaries = SummaryLoops()
     _steps(ctx, HostInts(unsafe_from_address=a[1]), 0, q[2], w, summaries)
@@ -138,7 +145,7 @@ def _run(a: HostInts, q: HostInts) raises:
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[at + 1] > 0:
             var part = room.create_sub_buffer[DType.uint64](q[at], q[at + 1])
-            ctx.enqueue_copy(dst_ptr=HostWords(unsafe_from_address=a[2 + DLR_ARRAYS + k]), src_buf=part)
+            land_words[DType.uint64](ctx, part, a[2 + DLR_ARRAYS + k], q[at + 1], q[DLR_OUT_WORD])
     ctx.synchronize()
     # the buffer every launch and copy reads, named past the wait (AGENTS.md part 6)
     _ = head^

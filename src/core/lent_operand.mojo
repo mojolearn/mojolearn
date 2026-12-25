@@ -20,15 +20,16 @@ core/device_write.mojo `land_words`, device to device and published, and waits o
 either side. An answer of no element stays a host field.
 
 CARE: once per operand per call, one bit test for a host array. No state: a second binary compiling this file holds
-nothing. Only a GPU column's code calls it."""
+nothing. Only a GPU column's code launches, uploads or allocates here."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_result import device_result_alloc, device_result_field, device_result_free
 from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
-from core.result_array import ResultArray
+from core.result_array import ResultArray, result_shaped
 from core.session_context import sequence_ctx
 from core.special_tails_eval import TailsP
 from core.tails_request import _bytes_up
@@ -112,44 +113,55 @@ def words_up[W: DType](ctx: DeviceContext, address: Int, count: Int, lent: Int, 
 struct DeviceAnswers(Movable):
     """The device words of the answers of one call with a lent operand, as many as it has (core/device_result.mojo
     `DeviceAnswer` is one): made on the session's context, filled by the run, handed to the RESULT by `field`. An entry
-    that raises before that frees them by dropping this value, after the queue that may still write them drained."""
-    var ctx: DeviceContext
+    that raises before that frees them by dropping this value, after the queue that may still write them drained. Made empty:
+    nothing is asked or allocated before the first `alloc`, which the CPU library, lent nothing on a device, never reaches."""
+    var _ctx: Optional[DeviceContext]
     var _addresses: List[Int]
     var _owners: List[Int]
 
-    def __init__(out self) raises:
-        self.ctx = sequence_ctx()
+    def __init__(out self):
+        self._ctx = Optional[DeviceContext]()
         self._addresses = List[Int]()
         self._owners = List[Int]()
 
     def alloc(mut self, nbytes: Int) raises -> Int:
         """One more answer of `nbytes`, in whole 64-bit words: its device address."""
-        var address = device_result_alloc(self.ctx, ((nbytes + 7) // 8) * 8, self._owners)
-        self._addresses.append(address)
-        return address
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+        else:
+            if not self._ctx:
+                self._ctx = sequence_ctx()
+            var ctx = self._ctx.value().copy()
+            var address = device_result_alloc(ctx, ((nbytes + 7) // 8) * 8, self._owners)
+            self._addresses.append(address)
+            return address
 
     def field(mut self, k: Int, var name: String, dtype: Int, shape: List[Int]) -> ResultArray:
         """Answer k (in the order of `alloc`) as the RESULT field that owns its words from here on. The queue has drained
         and the words are published (`land_words`)."""
-        var owner = self._owners[k]
-        self._owners[k] = 0
-        return device_result_field(name^, dtype, shape, self._addresses[k], owner)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return result_shaped(name^, dtype, shape, List[UInt8]())  # (never reached: `alloc` raised)
+        else:
+            var owner = self._owners[k]
+            self._owners[k] = 0
+            return device_result_field(name^, dtype, shape, self._addresses[k], owner)
 
     def release(mut self):
         """The words freed now, for a run that only passed them on: its queue has drained."""
-        for k in range(len(self._owners)):  # small-loop(the call's answers)
-            device_result_free(self._owners[k])
-            self._owners[k] = 0
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for k in range(len(self._owners)):  # small-loop(the call's answers)
+                device_result_free(self._owners[k])
+                self._owners[k] = 0
 
     def __deinit__(deinit self):
-        var held = False
-        for k in range(len(self._owners)):  # small-loop(the call's answers: at most four)
-            held = held or self._owners[k] != 0
-        if not held:
-            return
-        try:
-            self.ctx.synchronize()
-        except:
-            pass
-        for k in range(len(self._owners)):  # small-loop(the call's answers)
-            device_result_free(self._owners[k])
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var held = False
+            for k in range(len(self._owners)):  # small-loop(the call's answers: at most four)
+                held = held or self._owners[k] != 0
+            if held:
+                try:
+                    self._ctx.value().synchronize()
+                except:
+                    pass
+                for k in range(len(self._owners)):  # small-loop(the call's answers)
+                    device_result_free(self._owners[k])

@@ -224,12 +224,16 @@ comptime DLS_REPEAT = 3
 
 #: THE REQUEST of a column's run (a `NativeDescriptorCall`, borrowed until return): addresses 0 the head's words (the plans, the
 #: law's and the constants' words), 1 the steps, 2 .. 7 the caller's arrays, 8 .. 11 the answers; ints 0 the head's length, 1 the
-#: words of the whole room, 2 the steps' number, then the place and the length of each array and answer. Every place counts
-#: 64-bit words from the room's start; the head is its end.
+#: words of the whole room, 2 the steps' number, then the place and the length of each array and answer, then DLR_LENT the lent
+#: word (core/lent_operand.mojo: which of the caller's arrays lie on the device) and DLR_OUT_WORD the answers' dtype word where
+#: they lie there too (0: host memory); both 0 on the CPU column. Every place counts 64-bit words from the room's start; the head
+#: is its end.
 comptime DLR_ARRAYS = 6
 comptime DLR_ANSWERS = 4
 comptime DLR_ADDRESSES = 2 + DLR_ARRAYS + DLR_ANSWERS
-comptime DLR_INTS = 3 + 2 * (DLR_ARRAYS + DLR_ANSWERS)
+comptime DLR_LENT = 3 + 2 * (DLR_ARRAYS + DLR_ANSWERS)
+comptime DLR_OUT_WORD = DLR_LENT + 1
+comptime DLR_INTS = DLR_LENT + 2
 
 
 struct LawArgs(ImplicitlyCopyable, Movable):

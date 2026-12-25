@@ -49,7 +49,6 @@ nothing.
 """
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -410,16 +409,12 @@ def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: 
 def _made_there(op: Int, compute: NativeDescriptorCall, mut addresses: List[Int], mut ints: List[Int], dtype: Int,
                 shape: List[Int]) raises -> ResultArray:
     """The answer of a call one of whose operands lies on the device, made there by the compute entry (core/lent_operand.mojo
-    THE ANSWER): `addresses` and `ints` its request, less the answer's address and dtype word. A GPU column's code: the CPU
-    library is lent nothing on a device."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn.special tails entry: a device array in the CPU library")
-    else:
-        var made = DeviceAnswers()
-        addresses[_RUN_ANSWER] = made.alloc(ints[0] * (4 if dtype == MEMBER_F32 else 8))
-        ints[1] = dtype | DEVICE_ARRAY_BIT
-        _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
-        return made.field(0, String("result"), dtype, shape)
+    THE ANSWER): `addresses` and `ints` its request, less the answer's address and dtype word."""
+    var made = DeviceAnswers()
+    addresses[_RUN_ANSWER] = made.alloc(ints[0] * (4 if dtype == MEMBER_F32 else 8))
+    ints[1] = dtype | DEVICE_ARRAY_BIT
+    _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
+    return made.field(0, String("result"), dtype, shape)
 
 
 def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
@@ -562,33 +557,30 @@ def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int]
                      bits: Int, compute: NativeDescriptorCall) raises:
     """`_run_where` with an `out` and an operand that lies on the device: the call into device words of its own shaped as
     `out`, landed from there (nothing but the mask, and an `out` in host memory, crosses). `addresses` and `ints` the call's
-    own copy of the request. A GPU column's code."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn.special tails entry: a device array in the CPU library")
-    else:
-        var word = q[_I_OUT_DTYPE]
-        var dtype = word & ~DEVICE_ARRAY_BIT
-        var dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
-        var item = 4 if dtype == MEMBER_F32 else 8
-        var both: List[List[Int]] = [dims.copy(), mask.copy()]
-        var shape = _broadcast(both)
-        if not _same(shape, dims):
-            raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
-                        + " doesn't match the broadcast shape " + _np_shape(shape))
-        var made = DeviceAnswers()
-        var src = made.alloc(f5_count(dims) * item)
-        addresses[_A_OUT] = src
-        ints[_I_OUT_DTYPE] = dtype | DEVICE_ARRAY_BIT
-        _ = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
-                 F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
-        _ = len(addresses)  # read through their addresses by the call
-        _ = len(ints)
-        var plan = where_plan(dims, mask, shape, item, True)
-        var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, a[_A_OUT]]
-        var words: List[Int] = [f5_count(shape), word, 1]
-        _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION, request, words, List[Float64]())
-        _ = len(plan)
-        made.release()
+    own copy of the request."""
+    var word = q[_I_OUT_DTYPE]
+    var dtype = word & ~DEVICE_ARRAY_BIT
+    var dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
+    var item = 4 if dtype == MEMBER_F32 else 8
+    var both: List[List[Int]] = [dims.copy(), mask.copy()]
+    var shape = _broadcast(both)
+    if not _same(shape, dims):
+        raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
+                    + " doesn't match the broadcast shape " + _np_shape(shape))
+    var made = DeviceAnswers()
+    var src = made.alloc(f5_count(dims) * item)
+    addresses[_A_OUT] = src
+    ints[_I_OUT_DTYPE] = dtype | DEVICE_ARRAY_BIT
+    _ = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
+             F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
+    _ = len(addresses)  # read through their addresses by the call
+    _ = len(ints)
+    var plan = where_plan(dims, mask, shape, item, True)
+    var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, a[_A_OUT]]
+    var words: List[Int] = [f5_count(shape), word, 1]
+    _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION, request, words, List[Float64]())
+    _ = len(plan)
+    made.release()
 
 
 def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
