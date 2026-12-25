@@ -932,7 +932,7 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     numeric_mode, device)` (scipy.linalg._basic.lstsq, SciPy 1.18; lane w641, T3: was numpy's lstsq(a, b, rcond)).
     int 17 cond's form word (a float64 word: 0.0 None, 1.0 a number; the value at float 0), 18 check_finite, 19
     lapack_driver (0: None, 'gelsd' and 'gelss', two LAPACK routines for the solution by the SVD of a; not read, and the
-    row refuses 'gelsy', whose rank comes from a column-pivoted QR this library does not have); a's shape block at ints
+    row refuses 'gelsy', whose rank comes from a column-pivoted QR this function does not run); a's shape block at ints
     24 .., b's at 8 ... SciPy's order: the driver's word, a of fewer
     than two dimensions, the finite scans, atleast_1d(b), an empty a answered (x zeros, residues |b|^2 by column when
     N is 0), b's rows, the broadcast of the stacks, then `ld_lstsq_run` per matrix with cond's cut (None: float32's

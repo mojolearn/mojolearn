@@ -86,6 +86,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   version are refused with a message to save them again.
 - **A `CausalLM` made from a plan and given its weights owns its decode states**: a state of one such model was taken
   by another, and a stream of one kept every other from loading weights.
+### Arguments SciPy serves that were refused
+
+- **`sparse.linalg.eigsh`** takes `M`, `Minv` and `OPinv`, and **`eigs`** `Minv`, `OPinv` and `OPpart`: the generalized
+  problem and its shifted forms, by the dense eigensolver. The operators are matrices, sparse or dense, not functions.
+- **`sparse.linalg.qmr`** takes the preconditioners `M1` and `M2`; `gmres` takes `callback_type`; `svds` with
+  `solver='lobpcg'` answers what it has at `maxiter`, with a warning, where it raised an error.
+- **`linalg.qr` and `linalg.qr_multiply`** take `pivoting=True`.
+- **`spatial.KDTree` and `cKDTree`** take `boxsize`, the periodic box.
+- **`special`**: every elementwise function takes `where`, and those with several results a tuple as `out`. Without
+  `out`, an element that `where` leaves out is 0.
+- **`ndimage`**: `output` writes the answer into an array of yours, in its dtype; the distance transforms take `distances`
+  and `indices`.
+- **`stats.contingency.crosstab`** takes `sparse=True`, and **`stats.binned_statistic_dd`** `binned_statistic_result`.
+
 ### SciPy's graphs, trees and hulls
 
 - **`sparse.csgraph.shortest_path` runs the method it is given**: Dijkstra, Floyd-Warshall, Bellman-Ford or Johnson; the

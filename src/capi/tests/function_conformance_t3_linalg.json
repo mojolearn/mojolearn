@@ -15,7 +15,7 @@
      "expect": [{"name": "x", "values": [1.0, 2.0], "tolerance": 1e-6}, {"name": "rank", "values": [2], "tolerance": 0}, {"name": "s", "values": [4.0, 2.0], "tolerance": 1e-6}], "refusal": null},
     {"function": "linalg.lstsq", "fixture": "this library's refusal: SciPy's gelsy is a complete orthogonal factorization with column pivoting (the row's text)",
      "values": [{"key": "lapack_driver", "kind": "str", "text": "gelsy"}], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "b", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 1.0]}],
-     "expect": [], "refusal": "ValueError: mojolearn.linalg.lstsq: lapack_driver='gelsy' is refused: it ranks a by a column-pivoted QR factorization, which this library does not have, and answers a rank-deficient a otherwise than the SVD does; pass lapack_driver=None, 'gelsd' or 'gelss'"},
+     "expect": [], "refusal": "ValueError: mojolearn.linalg.lstsq: lapack_driver='gelsy' is refused: it ranks a by a column-pivoted QR factorization, which lstsq does not run, and answers a rank-deficient a otherwise than the SVD does; pass lapack_driver=None, 'gelsd' or 'gelss'"},
     {"function": "linalg.lstsq", "fixture": "SciPy 1.18 scipy/linalg/_basic.py:1391-1392, its words as written (the message is not an f-string there)",
      "values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}, {"key": "b", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
      "expect": [], "refusal": "ValueError: Input array a should be at least 2D, got {a.shape = }"},
