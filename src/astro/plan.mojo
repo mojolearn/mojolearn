@@ -93,7 +93,10 @@ comptime OW_OUT_KIND = W_OP + 9  # to local: 1 NED out; from local: 1 geodetic o
 comptime OW_MAXIT = W_OP + 10  # Vincenty's iteration cap, Kepler's Newton count, the propagators' step cap
 comptime OW_T = W_OP + 11  # output times T (19..23)
 comptime OW_FORCE = W_OP + 12  # the force model (ASTRO_FORCE_*)
-comptime W_LEN = W_OP + 13
+#: lane w891: which slots are device memory, bit s for slot s (an array lent there, core/device_lent.mojo, and the outputs of
+#: such a call); 0 on the CPU column
+comptime W_LENT = W_OP + 13
+comptime W_LEN = W_OP + 14
 
 # ---------------------------------------------------------------- float words (the table's List[Float64])
 comptime F_PARAM = 0  # 14: radius; 15, 16: tol; 17..19: mu

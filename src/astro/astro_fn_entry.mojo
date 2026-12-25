@@ -24,7 +24,9 @@ THE REQUEST (descriptor; all words borrowed for the call; the generic call keeps
     companion: astro/host/native.mojo or astro/native.mojo `astro_native_v1`), 7 the first lent text (seq, method),
     8 the second (force_model)
   ints (ASTRO_FN_INTS): 0..5 each input's rank, 6 + 8k input k's extents (8 words), 54 scalar_first, 55 inverse,
-    56 degrees / deg, 57 max_iter / newton_iterations / max_steps, 58 59 the lent texts' byte counts
+    56 degrees / deg, 57 max_iter / newton_iterations / max_steps, 58 59 the lent texts' byte counts, 60 + k input k's
+    dtype word (float32, core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device; a propagation's t_eval,
+    whose times are checked on the host, never is)
   floats (ASTRO_FN_FLOATS): 0..15 the table's F_* words as the door fills them (astro/plan.mojo), 16 dt given
     (1.0) or None (0.0), 17 first_step given / None (the union forms of the schema: chosen by the value being None,
     never by a value)
@@ -35,8 +37,11 @@ size (the door's `admitted_unfilled`; the kernel writes every word), one table c
 the door's one pass over T. Nothing per item here. State: none (two libraries in one process share nothing)."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.device_result import DeviceAnswer
+from core.device_write import on_device
 from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
+from core.session_context import sequence_ctx
 from core.fn_f5_shared import (
     f5_lent_text, f5_shape_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field,
     f5_addr, f5_mint,
@@ -46,7 +51,7 @@ from astro.plan import (
     ASTRO_OP_MATRIX_TO_QUAT, ASTRO_OP_QUAT_TO_EULER, ASTRO_OP_EULER_TO_QUAT, ASTRO_OP_GEODETIC_TO_ECEF,
     ASTRO_OP_ECEF_TO_GEODETIC, ASTRO_OP_TO_LOCAL, ASTRO_OP_FROM_LOCAL, ASTRO_OP_ECI_ROTATE, ASTRO_OP_EARTH_ROTATION,
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
-    ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
+    ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
     F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC,
 )
@@ -62,7 +67,7 @@ from astro.astro_run import (
 comptime ASTRO_FN_ABI = "mojolearn.astro.functions.v1"
 comptime ASTRO_FN_OPERATION_COUNT = 29
 comptime ASTRO_FN_ADDRESSES = 9
-comptime ASTRO_FN_INTS = 60
+comptime ASTRO_FN_INTS = 66
 comptime ASTRO_FN_FLOATS = 18
 #: The operation list a tool reads (the door's AS_DOOR_* codes; 0 is not an operation).
 comptime ASTRO_FN_OPERATIONS = "1 quaternion_multiply -;2 quaternion_rotate -;3 quaternion_slerp -;4 quaternion_to_matrix -;5 matrix_to_quaternion -;6 quaternion_to_euler -;7 euler_to_quaternion -;8 geodetic2ecef -;9 ecef2geodetic -;10 ecef2enu -;11 ecef2ned -;12 geodetic2enu -;13 geodetic2ned -;14 enu2ecef -;15 ned2ecef -;16 enu2geodetic -;17 ned2geodetic -;18 eci_to_ecef -;19 ecef_to_eci -;20 earth_rotation_angle -;21 haversine_distance radius;22 vincenty_inverse tol;23 vincenty_direct tol;24 kepler_to_state mu;25 state_to_kepler mu;26 kepler_propagate mu;27 propagate_orbits -;28 ballistic_trajectory -"
@@ -80,6 +85,7 @@ comptime _I_DEG = 56
 comptime _I_ITER = 57
 comptime _I_TEXT0 = 58
 comptime _I_TEXT1 = 59
+comptime _I_DTYPE = 60  # .. 65: each input's dtype word (lane w891)
 comptime _F_DT_GIVEN = 16
 comptime _F_FIRST_GIVEN = 17
 
@@ -123,27 +129,40 @@ def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: Lis
     column (the route row's companion) with the inputs' and outputs' addresses, the header over the operation's
     words, the float words; then the RESULT. The kernel's refusal propagates unchanged (nothing is minted)."""
     var addresses = List[Int]()
+    var lent = 0  # lane w891: the inputs that lie on the device (core/device_lent.mojo); the outputs then stay there
     for k in range(len(call.names)):  # small-loop(at most six inputs)
         addresses.append(a[k])
-    var fields = List[ResultArray]()
+        if on_device(q[_I_DTYPE + k]):
+            lent |= 1 << k
+    var shapes = List[List[Int]]()
     var words: List[Int]
     if call.outs[0] < 0:
         var t_count = astro_count(_shape(q, 2))
         var shape = astro_trajectory_shape(plan, t_count, where)
-        for o in range(2):  # small-loop(r and v)
-            fields.append(f5_field(call.out_names[o].copy(), MEMBER_F32, shape, False))
+        for _ in range(2):  # small-loop(r and v)
+            shapes.append(shape.copy())
         words = astro_orbit_words(p^, plan, t_count, call.op != ASTRO_OP_KEPLER_PROPAGATE)
     else:
         for o in range(len(call.outs)):  # small-loop(at most six outputs)
-            var shape = astro_out_shape(plan, call.outs[o], where)
-            fields.append(f5_field(call.out_names[o].copy(), MEMBER_F32, shape, False))
+            shapes.append(astro_out_shape(plan, call.outs[o], where))
         words = astro_words(p^, plan, call.outs)
-    for o in range(len(fields)):  # small-loop(at most six outputs)
-        addresses.append(f5_addr(fields[o]))
+    var fields = List[ResultArray]()
+    var there = List[DeviceAnswer]()
+    for o in range(len(shapes)):  # small-loop(at most six outputs)
+        if lent != 0:
+            there.append(DeviceAnswer(sequence_ctx(), 4 * astro_count(shapes[o])))
+            addresses.append(there[o].address)
+            words[W_LENT] |= 1 << (len(call.names) + o)
+        else:
+            fields.append(f5_field(call.out_names[o].copy(), MEMBER_F32, shapes[o], False))
+            addresses.append(f5_addr(fields[o]))
+    words[W_LENT] |= lent
     var table = f5_companion(a[_A_TABLE])
     _ = native_descriptor_call(table, call.op, addresses, words, f)
     _ = len(addresses)
     _ = len(words)
+    for o in range(len(there)):  # small-loop(at most six outputs)
+        fields.append(there[o].field(call.out_names[o].copy(), MEMBER_F32, shapes[o]))
     f5_mint(fields^, result)
 
 
