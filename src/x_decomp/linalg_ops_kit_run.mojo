@@ -27,10 +27,14 @@ from x_decomp.descriptor_schema import (
     XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD, XD_DEV_DOWNLOAD, XD_DEV_EW, XD_DEV_GEMM,
     XD_DEV_COLSUM, XD_DEV_ROWSUM, XD_DEV_MOVE,
     XD_ORDER, XD_DEV_REDUCE, XD_DEV_ORDER, XD_ORDER_SMALL, XD_DEV_ORDER_SMALL,
-    XD_SVD, XD_DEV_SVD, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR, XD_EIGH,
+    XD_SVD, XD_DEV_SVD_TO, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR, XD_EIGH,
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_EYE, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_EIGH_TO,
     XD_ABSMAX_SIGN, XD_DEV_ABSMAX,
     XD_REDUCE, XD_LU_GESV, XD_DEV_LU_GESV,  # lane w649: max_word, gesv (linalg.expm's wide route)
+    # lane w890: a matrix lent on the device
+    XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FINITE, XD_DEV_FROM_LENT, XD_DEV_NORM, XD_DEV_PART,
+    XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_R_SIGNS, XD_DEV_SVDVALS, XD_DEV_TO_LENT, XD_DEV_TRSM,
+    XD_DEV_TSQR_Q, XD_DEV_TSQR_R,
 )
 from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
 
@@ -208,6 +212,136 @@ struct LinKit(Movable):
         self.allocations.append(id)
         _ = self.dcall(XD_DEV_FROM_TRAIN, [handle, id, count])
         return self.add(-1, rows, cols, id)
+
+    # ---- a matrix lent where it lies on the device (lane w890; x_decomp/resident_lent.mojo; x_decomp/lent_call.mojo)
+
+    def lend(mut self, address: Int, rows: Int, cols: Int) raises -> Int:
+        """The rows x cols >= 1 float32 words lent at device `address` as a device matrix of the kit: one device copy."""
+        var a = self.device_output(rows, cols)
+        _ = self.dcall(XD_DEV_FROM_LENT, [address, self.matrices[a].device, rows * cols])
+        return a
+
+    def land(mut self, a: Int, address: Int) raises:
+        """Matrix a's words into the answer's device memory at `address`: one device copy (a small matrix a host step made
+        goes up first, `device`)."""
+        var count = self.n(a)
+        if count:
+            _ = self.dcall(XD_DEV_TO_LENT, [self.device(a), address, count])
+
+    def part(mut self, a: Int, part: Int) raises -> Int:
+        """The part (XD_PART_*) of the square matrix a that a function reads."""
+        var n = self.r(a)
+        var made = self.device_output(n, n)
+        var da = self.device(a)
+        _ = self.dcall(XD_DEV_PART, [da, self.matrices[made].device, n, part])
+        return made
+
+    def chol(mut self, a: Int, mut info: Int) raises -> Int:
+        """The Cholesky factor L, zeros above, of the whole symmetric matrix a; `info` 0, or the leading minor that is not
+        positive definite."""
+        var n = self.r(a)
+        var made = self.device_output(n, n)
+        var da = self.device(a)
+        info = self.dcall(XD_DEV_CHOL, [da, self.matrices[made].device, n])
+        return made
+
+    def trsm(mut self, a: Int, b: Int, lower: Bool, trans: Bool, unit: Bool = False) raises -> Int:
+        """X = T^-1 B, T the triangle of a that `lower` names, transposed with `trans`."""
+        var x = self.device_output(self.r(b), self.c(b))
+        var db = self.device(b)
+        var da = self.device(a)
+        _ = self.dcall(XD_DEV_TRSM, [da, db, self.matrices[x].device, self.r(b), self.c(b), Int(lower), Int(trans),
+                                     Int(unit)])
+        return x
+
+    def cho_solve(mut self, l: Int, b: Int) raises -> Int:
+        """X = (L L^T)^-1 B, L the lower triangle of l."""
+        var x = self.device_output(self.r(b), self.c(b))
+        var db = self.device(b)
+        var dl = self.device(l)
+        _ = self.dcall(XD_DEV_CHO_SOLVE, [dl, db, self.matrices[x].device, self.r(b), self.c(b)])
+        return x
+
+    def norm(mut self, a: Int, outer: Int, length: Int, inner: Int, kind: Int, p: Float32 = Float32(0)) raises -> Int:
+        """XD_NORM of matrix a's words read as (outer, length, inner), length >= 1: the 1 x (outer inner) values."""
+        var made = self.device_output(1, outer * inner)
+        var da = self.device(a)
+        _ = entry_ref_call(self.entry, XD_DEV_NORM, List[Int](),
+                           [da, self.matrices[made].device, outer, length, inner, kind], [Float64(p)])
+        return made
+
+    def permute(mut self, a: Int, extents: List[Int], strides: List[Int]) raises -> Int:
+        """Matrix a's words in another axis order: the output's extents and, along each, the input's stride."""
+        var made = self.device_output(self.r(a), self.c(a))
+        var nd = len(extents)
+        var ints: List[Int] = [self.device(a), self.matrices[made].device, nd]
+        for k in range(16):  # small-loop(the eight extents, then the eight strides)
+            var axis = k if k < 8 else k - 8
+            var word = 1
+            if axis < nd:
+                word = extents[axis] if k < 8 else strides[axis]
+            ints.append(word)
+        _ = self.dcall(XD_DEV_PERMUTE, ints)
+        return made
+
+    def svdvals(mut self, a: Int) raises -> Int:
+        """linalg.svdvals' values (1 x min(rows, cols), descending) of a device matrix, a wide one through its transpose."""
+        var x = a
+        if self.r(a) < self.c(a):
+            x = self.transpose(a)
+        var s = self.device_output(1, self.c(x))
+        var dx = self.device(x)
+        _ = self.dcall(XD_DEV_SVDVALS, [dx, self.matrices[s].device, self.r(x), self.c(x)])
+        return s
+
+    def qr_r(mut self, a: Int) raises -> Int:
+        """linalg.qr(mode='r')'s R (cols x cols) of a tall device matrix."""
+        var r = self.device_output(self.c(a), self.c(a))
+        var da = self.device(a)
+        _ = self.dcall(XD_DEV_QR_R, [da, self.matrices[r].device, self.r(a), self.c(a)])
+        return r
+
+    def tsqr(mut self, a: Int, r: Int) raises -> Int:
+        """R (cols x cols) of a tall device matrix into the device matrix r; the factorization's owner handle, which
+        `tsqr_apply` frees (or XD_TSQR_Q with no column, when a step between them raises)."""
+        var da = self.device(a)
+        return self.call(XD_DEV_TSQR_R, [0], [da, self.r(a), self.c(a), 1, self.matrices[r].device, -1, 0],
+                         List[Float64]())
+
+    def tsqr_apply(mut self, owner: Int, c: Int, rows: Int) raises -> Int:
+        """Q C (rows x cols of C) of the factorization `owner`, freed on every path of the operation."""
+        var q = self.device_output(rows, self.c(c))
+        var dc = self.device(c)
+        _ = self.call(XD_DEV_TSQR_Q, [0], [owner, dc, self.matrices[q].device, rows, self.r(c), self.c(c)],
+                      List[Float64]())
+        return q
+
+    def r_signs(mut self, r: Int) raises -> Int:
+        """XD_R_SIGNS on a device R (cols x cols): its rows signed so that its diagonal is not negative, and the diagonal
+        matrix of those signs."""
+        var signs = self.device_output(self.r(r), self.r(r))
+        _ = self.dcall(XD_DEV_R_SIGNS, [self.matrices[r].device, self.matrices[signs].device, self.r(r)])
+        return signs
+
+    def pivot_order(mut self, a: Int) raises -> List[Int32]:
+        """LAPACK geqp3's column order of a device matrix (x_decomp/pivot_order.mojo)."""
+        var order = List[Int32](length=max(self.c(a), 1), fill=Int32(0))
+        var da = self.device(a)
+        _ = self.hcall(XD_DEV_PIVOT_ORDER, [Int(order.unsafe_ptr())], [da, self.r(a), self.c(a), 1])
+        return order^
+
+    def place(mut self, dst: Int, source: Int, offset: Int) raises:
+        """The rows of `source` into columns offset .. of the device matrix `dst`."""
+        var count = self.n(source)
+        var one = self.shared_zero()
+        var ds = self.device(source)
+        var di = self.device(one)
+        _ = self.dcall(XD_DEV_MOVE, [ds, di, self.matrices[dst].device, MV_PLACE_COLS, count, self.c(source), self.c(dst),
+                                     offset, 0, 0, count, self.n(dst), 1])
+
+    def finite(mut self, a: Int) raises -> Bool:
+        """Whether every word of the device matrix a is finite, tested there."""
+        return self.dcall(XD_DEV_FINITE, [self.device(a), self.n(a)]) == 0
 
     def to_train(mut self, a: Int, handle: Int) raises:
         """Matrix a's words into training handle `handle` (a fresh device array of a's element count): one device
@@ -719,21 +853,22 @@ struct LinKit(Movable):
         return w
 
     def svd(mut self, a: Int, mut vt: Int) raises -> Int:
-        """`_Kit.svd(A)`: (S 1 x n descending, Vt n x n) of a tall A."""
+        """`_Kit.svd(A)`: (S 1 x n descending, Vt n x n) of a tall A. A resident image leaves both on the device
+        (XD_DEV_SVD_TO, lane w890: were brought down, sent up and ordered there by four more operations)."""
         var m = self.r(a)
         var n = self.c(a)
+        if m >= n and n >= 1 and self.dev_svd:
+            var ds = self.device_output(1, n)
+            vt = self.device_output(n, n)
+            var da = self.device(a)
+            _ = self.dcall(XD_DEV_SVD_TO, [da, self.matrices[ds].device, self.matrices[vt].device, m, n])
+            return ds
         var s = self.zeros(1, n)
         var v = self.zeros(n, n)
-        if m >= n and n >= 1 and self.dev_svd:
-            var da = self.device(a)
-            var ps = self.addr(s)
-            var pv = self.addr(v)
-            _ = self.call(XD_DEV_SVD, [ps, pv], [da, m, n], List[Float64]())
-        else:
-            var pa = self.addr(a)
-            var ps = self.addr(s)
-            var pv = self.addr(v)
-            _ = self.hcall(XD_SVD, [pa, ps, pv], [m, n])
+        var pa = self.addr(a)
+        var ps = self.addr(s)
+        var pv = self.addr(v)
+        _ = self.hcall(XD_SVD, [pa, ps, pv], [m, n])
         # descending, ties to the lower index: the stable ascending order of -s
         var negated = self.ew(OP_SCALE, s, scalar=-1.0)
         var o = self.order(negated)
@@ -763,8 +898,9 @@ struct LinKit(Movable):
 
     def rank_above(mut self, s: Int, n: Int, rtol: Float64) raises -> Int:
         """How many of the n singular values at s are > 0 and > s[0] * rtol
-        (x_decomp/api.mojo `rank_above_run`)."""
-        var ps = self.addr(s)
+        (x_decomp/api.mojo `rank_above_run`). Read through a view, so values on the device stay there."""
+        var view = self.reshape(s, self.r(s), self.c(s))
+        var ps = self.addr(view)
         return self.call(XD_RANK, [ps], [n], [rtol])
 
     def eye(mut self, rows: Int, cols: Int) raises -> Int:

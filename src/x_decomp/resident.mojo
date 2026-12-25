@@ -555,6 +555,34 @@ def dev_svd_run(ia: Int, ps: F32Ptr, pv: F32Ptr, m: Int, n: Int) raises -> Int:
     return n
 
 
+def dev_svd_to_run(ia: Int, si: Int, iv: Int, m: Int, n: Int) raises -> Int:
+    """`dev_svd_run` with its values and vectors left on the device in the order its caller sorts them into: s (n,
+    descending) into pool id `si` and Vt (n x n) into pool id `iv` (`DevExec.svd_desc_into`). Waits. Returns n."""
+    if n <= 0 or m < n:
+        raise Error("x_decomp: svd needs m >= n >= 1 (a tall matrix)")
+    var cells = m * n
+    if cells > 2147483647:
+        raise Error("x_decomp: svd exceeds the Int32 index bound")
+    var ctx = xd_ctx()
+    var source = pool_buffer(ia, cells)
+    var held_s = pool_buffer(si, n)
+    var held_v = pool_buffer(iv, n * n)
+    var da = ctx.enqueue_create_buffer[DType.float32](cells)
+    ctx.enqueue_copy(dst_buf=da, src_buf=source.create_sub_buffer[DType.float32](0, cells))
+    var s = held_s.create_sub_buffer[DType.float32](0, n)
+    var vt = held_v.create_sub_buffer[DType.float32](0, n * n)
+    var tail = DevExec.svd_desc_into(ctx, da, m, n, QRB_CELLS, s, vt)
+    ctx.synchronize()
+    _ = tail^
+    _ = da^
+    _ = s^
+    _ = vt^
+    _ = source^
+    _ = held_s^
+    _ = held_v^
+    return n
+
+
 # ---- lane fam-decomp (2026-10-04): IDN_LU_RESIDENT (IDENTICAL default) ----
 #: The kit's LU and its companions on device matrices. `Kit.lu` copied its
 #: operand on the host (downloading it when it was a device result),

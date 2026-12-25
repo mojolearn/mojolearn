@@ -59,7 +59,7 @@ from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_pro
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
-    LINALG_FN_OUT0, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref, linalg_fn_expm_into,
+    LINALG_FN_OUT0, LINALG_FN_OWN_WORDS, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref, linalg_fn_expm_into,
     linalg_fn_expm_pairs_into, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
     linalg_order_bytes,
     _batch_items, _batch_of, _bcast_index, _broadcast_batch, _eigh, _finite_or_refuse as _finite_f32_or_refuse, _items_of,
@@ -1333,7 +1333,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
         finally:
             kit.close()
     # linalg.eigh's request on the laid out stack: this call's own words
-    var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
+    var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
     for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
         own[k] = a[k]
     var ints = List[Int](length=LINALG_FN_INTS, fill=0)
@@ -1590,7 +1590,7 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("RuntimeError: mojolearn.linalg matrix entry: the request layout differs")
         if operation < 0 or operation >= MX_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.linalg matrix entry: unknown operation " + String(operation))
-        var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
+        var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
         var fields = List[ResultArray]()
         linalg_fn_own_words(aa, pp, own, fields)
         var notes = MfNotes()

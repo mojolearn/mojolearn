@@ -38,6 +38,7 @@ from x_decomp.descriptor_schema import (
     XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_TOPN_ROWS,
     XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX, XD_DEV_CODE_ROWS, XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL,
     XD_DEV_SELECT_SMALLEST, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE, XD_DEV_EYE,
+    XD_DEV_FROM_LENT, XD_DEV_TO_LENT,
 )
 
 comptime DKitF32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -308,6 +309,24 @@ struct DKit(Movable):
         var index = self.add(-1, rows, cols, id)
         self.matrices[index].on_device = False
         return index
+
+    def lend(mut self, address: Int, rows: Int, cols: Int) raises -> Int:
+        """The rows x cols >= 1 float32 words lent at device `address` (the schema's "device_read"; lane w890) as a kit
+        matrix: `adopt`'s copy and route, without its finite test (the caller tests the whole array once)."""
+        var n = rows * cols
+        var id = self.dev_alloc(n)
+        self.allocations.append(id)
+        _ = self.xd(XD_DEV_FROM_LENT, List[Int](), [address, id, n], List[Float64]())
+        var index = self.add(-1, rows, cols, id)
+        self.matrices[index].on_device = False
+        return index
+
+    def land(mut self, a: Int, address: Int) raises:
+        """Matrix a's words into the answer's device memory at `address`: one device copy (a small matrix a host step made
+        goes up first, `device`)."""
+        var n = self.size(a)
+        if n:
+            _ = self.xd(XD_DEV_TO_LENT, List[Int](), [self.device(a), address, n], List[Float64]())
 
     def to_train(mut self, a: Int, handle: Int) raises:
         """PACK into a device array: matrix a's words into training handle `handle` (a fresh device array of a's

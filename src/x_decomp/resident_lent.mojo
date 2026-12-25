@@ -30,20 +30,19 @@ from core.identity_trace import IdentityTrace
 from core.neural_context import ctx_lend, ctx_lend_back
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (
-    DevExec, LU_SCAL_LEN, TPB, XD_CTX_SLOT, _blocks, _down, _down_i, _p, launch_lu, launch_lu_solve, norm_launch,
+    LU_SCAL_LEN, TPB, XD_CTX_SLOT, _blocks, _down, _down_i, _p, launch_lu, launch_lu_solve, norm_launch,
     pivot_order_launch, xd_ctx,
 )
 from x_decomp.descriptor_ops import xd_f32, xd_float, xd_i32
 from x_decomp.descriptor_schema import (
     XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_FROM_LENT, XD_DEV_LEND, XD_DEV_LENT_FILL, XD_DEV_LENT_FINITE, XD_DEV_LU_SOLVE_T,
-    XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS, XD_DEV_SVD_TO,
+    XD_DEV_NORM, XD_DEV_PART, XD_DEV_PERMUTE, XD_DEV_PIVOT_ORDER, XD_DEV_QR_R, XD_DEV_SVDVALS,
     XD_DEV_TO_LENT, XD_DEV_TRSM, XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER,
     XD_PART_TRIDIAGONAL, XD_PART_UPPER, xd_dim,
 )
 from x_decomp.householder_qr import qr_factor, qr_slice_count
 from x_decomp.linalg_public_device import device_svdvals_into
 from x_decomp.resident import pool_buffer, pool_exchange
-from x_decomp.qr_bounded import QRB_CELLS
 
 comptime _I32_MAX = 2147483647
 
@@ -115,36 +114,8 @@ def dev_lent_fill_run(address: Int, n: Int, value: Float32) raises -> Int:
     return n
 
 
-def dev_svd_to_run(ia: Int, si: Int, iv: Int, m: Int, n: Int) raises -> Int:
-    """`dev_svd_run` with its values and vectors left on the device in the order its caller sorts them into: s (n,
-    descending) into pool id `si` and Vt (n x n) into pool id `iv` (`DevExec.svd_desc_into`). Waits. Returns n."""
-    if n <= 0 or m < n:
-        raise Error("x_decomp: svd needs m >= n >= 1 (a tall matrix)")
-    var cells = m * n
-    if cells > _I32_MAX:
-        raise Error("x_decomp: svd exceeds the Int32 index bound")
-    var ctx = xd_ctx()
-    var source = pool_buffer(ia, cells)
-    var held_s = pool_buffer(si, n)
-    var held_v = pool_buffer(iv, n * n)
-    var da = ctx.enqueue_create_buffer[DType.float32](cells)
-    ctx.enqueue_copy(dst_buf=da, src_buf=source.create_sub_buffer[DType.float32](0, cells))
-    var s = held_s.create_sub_buffer[DType.float32](0, n)
-    var vt = held_v.create_sub_buffer[DType.float32](0, n * n)
-    var tail = DevExec.svd_desc_into(ctx, da, m, n, QRB_CELLS, s, vt)
-    ctx.synchronize()
-    _ = tail^
-    _ = da^
-    _ = s^
-    _ = vt^
-    _ = source^
-    _ = held_s^
-    _ = held_v^
-    return n
-
-
 def part_kernel[part: Int](src: F32Ptr, dst: F32Ptr, n: Int32):
-    """Cell (i, j) of the part of src a function reads (PART_*). No arithmetic on any value."""
+    """Cell (i, j) of the part of src a function reads (XD_PART_*). No arithmetic on any value."""
     var nn = Int(n)
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= nn * nn:
@@ -153,15 +124,15 @@ def part_kernel[part: Int](src: F32Ptr, dst: F32Ptr, n: Int32):
     var j = t - i * nn
     var at = t
     var kept = True
-    comptime if part == PART_SYM_LOWER:
+    comptime if part == XD_PART_SYM_LOWER:
         at = max(i, j) * nn + min(i, j)
-    elif part == PART_SYM_UPPER:
+    elif part == XD_PART_SYM_UPPER:
         at = min(i, j) * nn + max(i, j)
-    elif part == PART_LOWER:
+    elif part == XD_PART_LOWER:
         kept = j <= i
-    elif part == PART_UPPER:
+    elif part == XD_PART_UPPER:
         kept = j >= i
-    elif part == PART_DIAGONAL:
+    elif part == XD_PART_DIAGONAL:
         kept = i == j
     else:
         kept = j - i <= 1 and i - j <= 1
@@ -169,7 +140,7 @@ def part_kernel[part: Int](src: F32Ptr, dst: F32Ptr, n: Int32):
 
 
 def dev_part_run(src: Int, dst: Int, n: Int, part: Int) raises -> Int:
-    """The PART_* `part` of the n x n pool matrix `src` into pool id `dst`: one launch, enqueued. Returns n."""
+    """The XD_PART_* `part` of the n x n pool matrix `src` into pool id `dst`: one launch, enqueued. Returns n."""
     if n < 1:
         return 0
     if n * n > _I32_MAX:
@@ -178,18 +149,18 @@ def dev_part_run(src: Int, dst: Int, n: Int, part: Int) raises -> Int:
     var x = pool_buffer(src, n * n)
     var y = pool_buffer(dst, n * n)
     var grid = _blocks(n * n)
-    if part == PART_SYM_LOWER:
-        ctx.enqueue_function[part_kernel[PART_SYM_LOWER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
-    elif part == PART_SYM_UPPER:
-        ctx.enqueue_function[part_kernel[PART_SYM_UPPER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
-    elif part == PART_LOWER:
-        ctx.enqueue_function[part_kernel[PART_LOWER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
-    elif part == PART_UPPER:
-        ctx.enqueue_function[part_kernel[PART_UPPER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
-    elif part == PART_DIAGONAL:
-        ctx.enqueue_function[part_kernel[PART_DIAGONAL]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+    if part == XD_PART_SYM_LOWER:
+        ctx.enqueue_function[part_kernel[XD_PART_SYM_LOWER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+    elif part == XD_PART_SYM_UPPER:
+        ctx.enqueue_function[part_kernel[XD_PART_SYM_UPPER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+    elif part == XD_PART_LOWER:
+        ctx.enqueue_function[part_kernel[XD_PART_LOWER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+    elif part == XD_PART_UPPER:
+        ctx.enqueue_function[part_kernel[XD_PART_UPPER]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+    elif part == XD_PART_DIAGONAL:
+        ctx.enqueue_function[part_kernel[XD_PART_DIAGONAL]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
     else:
-        ctx.enqueue_function[part_kernel[PART_TRIDIAGONAL]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
+        ctx.enqueue_function[part_kernel[XD_PART_TRIDIAGONAL]](_p(x), _p(y), Int32(n), grid_dim=grid, block_dim=TPB)
     _ = x^  # the pool holds both buffers: read by the queued launch above
     _ = y^
     return n
@@ -219,16 +190,18 @@ def dev_chol_run(src: Int, dst: Int, n: Int) raises -> Int:
     return run.info
 
 
-def dev_trsm_run(ia: Int, ib: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, unit: Bool) raises -> Int:
-    """The n x nrhs pool matrix `ib` := T^-1 ib, T the triangle of pool matrix `ia` (`solve_triangular_device`'s launches).
-    Waits. Returns n."""
+def dev_trsm_run(ia: Int, ib: Int, ix: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, unit: Bool) raises -> Int:
+    """X = T^-1 B (n x nrhs) into pool id `ix`, T the triangle of pool matrix `ia` (`solve_triangular_device`'s launches), B
+    the pool matrix `ib`, left as it is. Waits. Returns n."""
     if n < 1 or nrhs < 1:
         return 0
     var ctx = xd_ctx()
     var held_a = pool_buffer(ia, n * n)
     var held_b = pool_buffer(ib, n * nrhs)
+    var held_x = pool_buffer(ix, n * nrhs)
     var da = held_a.create_sub_buffer[DType.float32](0, n * n)
-    var db = held_b.create_sub_buffer[DType.float32](0, n * nrhs)
+    var db = held_x.create_sub_buffer[DType.float32](0, n * nrhs)
+    ctx.enqueue_copy(dst_buf=db, src_buf=held_b.create_sub_buffer[DType.float32](0, n * nrhs))
     var operand = triangular_solve_on(ctx, da, db, n, nrhs, lower, trans, unit)
     ctx.synchronize()
     _ = operand^
@@ -236,19 +209,22 @@ def dev_trsm_run(ia: Int, ib: Int, n: Int, nrhs: Int, lower: Bool, trans: Bool, 
     _ = db^
     _ = held_a^
     _ = held_b^
+    _ = held_x^
     return n
 
 
-def dev_cho_solve_run(il: Int, ib: Int, n: Int, nrhs: Int) raises -> Int:
-    """The n x nrhs pool matrix `ib` := (L L^T)^-1 ib, L the lower triangle of pool matrix `il` (`cholesky_solve_host`'s
-    launches). Waits. Returns n."""
+def dev_cho_solve_run(il: Int, ib: Int, ix: Int, n: Int, nrhs: Int) raises -> Int:
+    """X = (L L^T)^-1 B (n x nrhs) into pool id `ix`, L the lower triangle of pool matrix `il` (`cholesky_solve_host`'s
+    launches), B the pool matrix `ib`, left as it is. Waits. Returns n."""
     if n < 1 or nrhs < 1:
         return 0
     var ctx = xd_ctx()
     var held_l = pool_buffer(il, n * n)
     var held_b = pool_buffer(ib, n * nrhs)
+    var held_x = pool_buffer(ix, n * nrhs)
     var dl = held_l.create_sub_buffer[DType.float32](0, n * n)
-    var db = held_b.create_sub_buffer[DType.float32](0, n * nrhs)
+    var db = held_x.create_sub_buffer[DType.float32](0, n * nrhs)
+    ctx.enqueue_copy(dst_buf=db, src_buf=held_b.create_sub_buffer[DType.float32](0, n * nrhs))
     var trace = IdentityTrace.disabled()
     cho_solve(ctx, dl, db, n, nrhs, trace)
     ctx.synchronize()
@@ -256,6 +232,7 @@ def dev_cho_solve_run(il: Int, ib: Int, n: Int, nrhs: Int) raises -> Int:
     _ = db^
     _ = held_l^
     _ = held_b^
+    _ = held_x^
     return n
 
 
@@ -432,16 +409,14 @@ def xd_lent_op(op: Int, p: List[Int], floats: Int, a: List[Int]) raises -> Int:
         return dev_lent_finite_run(p[0], xd_dim(p[1]))
     if op == XD_DEV_LENT_FILL:
         return dev_lent_fill_run(p[0], xd_dim(p[1]), Float32(xd_float(floats, 0)))
-    if op == XD_DEV_SVD_TO:
-        return dev_svd_to_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_PART:
         return dev_part_run(p[0], p[1], xd_dim(p[2]), p[3])
     if op == XD_DEV_CHOL:
         return dev_chol_run(p[0], p[1], xd_dim(p[2]))
     if op == XD_DEV_TRSM:
-        return dev_trsm_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]), p[4] != 0, p[5] != 0, p[6] != 0)
+        return dev_trsm_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]), p[5] != 0, p[6] != 0, p[7] != 0)
     if op == XD_DEV_CHO_SOLVE:
-        return dev_cho_solve_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]))
+        return dev_cho_solve_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_NORM:
         return dev_norm_run(p[0], p[1], xd_dim(p[2]), xd_dim(p[3]), xd_dim(p[4]), p[5], Float32(xd_float(floats, 0)))
     if op == XD_DEV_LU_SOLVE_T:

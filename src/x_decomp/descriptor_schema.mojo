@@ -208,8 +208,8 @@ comptime XD_DEV_LENT_FILL = 104   # i: [device address, n] f: [value]
 comptime XD_DEV_SVD_TO = 105      # i: [a, s, vt, m, n]                  (XD_DEV_SVD, s descending and Vt left on the device)
 comptime XD_DEV_PART = 106        # i: [src, dst, n, part (XD_PART_*)]   (the part of a square matrix a function reads)
 comptime XD_DEV_CHOL = 107        # i: [a, l, n]                         -> 0, or the leading minor that is not positive definite
-comptime XD_DEV_TRSM = 108        # i: [a, b (in place), n, nrhs, lower, trans, unit]
-comptime XD_DEV_CHO_SOLVE = 109   # i: [l, b (in place), n, nrhs]
+comptime XD_DEV_TRSM = 108        # i: [a, b, x, n, nrhs, lower, trans, unit]
+comptime XD_DEV_CHO_SOLVE = 109   # i: [l, b, x, n, nrhs]
 comptime XD_DEV_NORM = 110        # i: [x, dst, outer, length, inner, kind] f: [p]   (XD_NORM)
 comptime XD_DEV_LU_SOLVE_T = 111  # a: [info] i: [a, b, x, n, nrhs]      (X = A^-T B)
 comptime XD_DEV_PERMUTE = 112     # i: [src, dst, nd, eight output extents, eight input strides]
@@ -273,12 +273,12 @@ def xd_schema(op: Int) -> Int:
         return 131072  # (0, 2, 0)
     if op == XD_DEV_LENT_FILL:
         return 4295098368  # (0, 2, 1)
-    if op == XD_DEV_SVD_TO:
+    if op == XD_DEV_SVD_TO or op == XD_DEV_CHO_SOLVE:
         return 327680  # (0, 5, 0)
-    if op == XD_DEV_PART or op == XD_DEV_CHO_SOLVE or op == XD_DEV_SVDVALS or op == XD_DEV_QR_R:
+    if op == XD_DEV_PART or op == XD_DEV_SVDVALS or op == XD_DEV_QR_R:
         return 262144  # (0, 4, 0)
     if op == XD_DEV_TRSM:
-        return 458752  # (0, 7, 0)
+        return 524288  # (0, 8, 0)
     if op == XD_DEV_NORM:
         return 4295360512  # (0, 6, 1)
     if op == XD_DEV_LU_SOLVE_T:

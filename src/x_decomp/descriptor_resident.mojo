@@ -8,7 +8,7 @@
 from x_decomp.cells import F32Ptr
 from x_decomp.resident import (
     pool_alloc, pool_free, dev_upload_run, dev_download_run, dev_ew_run, dev_gemm_run,
-    dev_svd_run, dev_orth_diag_run,
+    dev_svd_run, dev_svd_to_run, dev_orth_diag_run,
     dev_colsum_run, dev_rowsum_run, dev_sqdist_run, dev_move_run, dev_upload_finite_run,
     dev_rand_run, dev_absmax_run, dev_lu_run, dev_lu_aux_run, dev_code_rows_run, dev_eigh_to_run,
     IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT,
@@ -42,7 +42,7 @@ from x_decomp.descriptor_schema import (
     XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_EYE, XD_DEV_LU_ANSWERS,
     XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_TSQR_R, XD_DEV_TSQR_Q,
     XD_DEV_FINITE, XD_DEV_R_SIGNS, XD_DEV_LU_GESV, XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN,
-    XD_DEV_TOPN_ROWS,
+    XD_DEV_TOPN_ROWS, XD_DEV_SVD_TO,
     xd_dim,
 )
 
@@ -150,6 +150,9 @@ def xd_resident_op[lent: Bool = False](op: Int, p: List[Int], floats: Int, a: Li
         return dev_topn_rows_run(p[0], p[1], p[2], p[3], xd_dim(p[4]), xd_dim(p[5]), xd_dim(p[6]), p[7])
     if op == XD_DEV_SVD:
         return dev_svd_run(p[0], xd_f32(a[0]), xd_f32(a[1]), xd_dim(p[1]), xd_dim(p[2]))
+    if op == XD_DEV_SVD_TO:
+        # lane w890: p = [a, s, vt, m, n]
+        return dev_svd_to_run(p[0], p[1], p[2], xd_dim(p[3]), xd_dim(p[4]))
     if op == XD_DEV_ORTH_DIAG:
         return dev_orth_diag_run(p[0], p[1], xd_f32(a[0]), xd_dim(p[2]), xd_dim(p[3]))
     if op == XD_DEV_GEQRF:

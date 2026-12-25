@@ -23,6 +23,7 @@ one body. Once per call or per matrix of a stack: the loops over the data are th
 from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_call
 from x_decomp.descriptor_schema import XD_NORM
+from x_decomp.linalg_ops_kit_run import LinKit
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_SVDVALS
 from x_decomp.norm_cell import NORM_SUMSQ, NORM_SUMABS, NORM_MAXABS, NORM_MINABS, NORM_POWP
 
@@ -136,3 +137,39 @@ def matrix_norms(
             else:
                 out_at[b] = values[k - 1]
             _ = len(values)
+
+
+def matrix_norms_there(
+    mut kit: LinKit, x: Int, stack: Int, rows: Int, cols: Int, ord_form: Int, ordv: Float64
+) raises -> Int:
+    """`matrix_norms` of a device matrix of the kit holding the stack's words (rows, cols >= 1): the 1 x stack norms, on
+    the device, by the same reductions and the same svdvals body (lane w890)."""
+    var is_number = ord_form == NORM_ORD_NUMBER
+    if ord_form == NORM_ORD_NONE or ord_form == NORM_ORD_FRO or ord_form == NORM_ORD_F:
+        return kit.norm(x, stack, rows * cols, 1, NORM_SUMSQ)
+    if is_number and (ordv == 1.0 or ordv == -1.0 or ordv == norm_inf64() or ordv == -norm_inf64()):
+        var kind = NORM_MAXABS if ordv > 0.0 else NORM_MINABS
+        if ordv == 1.0 or ordv == -1.0:
+            var by_column = kit.norm(x, stack, rows, cols, NORM_SUMABS)
+            return kit.norm(by_column, stack, cols, 1, kind)
+        var by_row = kit.norm(x, stack * rows, cols, 1, NORM_SUMABS)
+        return kit.norm(by_row, stack, rows, 1, kind)
+    # 2, -2, 'nuc'
+    var k = min(rows, cols)
+    var words = kit.reshape(x, stack, rows * cols)
+    var made = kit.device_output(1, stack)
+    for b in range(stack):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var one = words
+        if stack > 1:
+            var index = kit.constant(Float32(b))
+            one = kit.take_rows(words, index)
+        var matrix = kit.reshape(one, rows, cols)
+        var values = kit.svdvals(matrix)
+        var value = values
+        if ord_form == NORM_ORD_NUC:
+            value = kit.norm(values, 1, k, 1, NORM_SUMABS)
+        elif k > 1:
+            var at = 0 if ordv == 2.0 else k - 1
+            value = kit.take_cols(values, at, at + 1)
+        kit.place(made, value, b)
+    return made
