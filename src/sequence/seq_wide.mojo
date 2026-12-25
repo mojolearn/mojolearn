@@ -5096,11 +5096,12 @@ def _cast_x[S: DType, A: DType, DEV: Bool](
 ) raises:
     """The caller's X into the arena: its bytes as they are, cast on the column (to the model's dtype; an embedding
     model's ids to int32, a bad id refused here, before any row is read: PyTorch's IndexError)."""
+    from sequence.seq_member_store import seq_member_store_ptr  # function scope: an import cannot sit in a branch
+
     var xs = X.start()
     comptime if DEV:
         if X.addr < 0:
             # a slot of the image's member store (lane w833: a hand-off X the member adopted), cast where it lies
-            from sequence.seq_member_store import seq_member_store_ptr
             xs = seq_member_store_ptr(-X.addr - 1, X.count())
         else:
             rt.put(o_raw, X.start(), X.nbytes())
