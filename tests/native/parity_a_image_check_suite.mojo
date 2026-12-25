@@ -20,7 +20,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import one_key, one_value, call
 from mojo_api.member import named_text, named_int, named_bool, named_float, named_numbers
-from mojo_api.functions import FunctionArray, FunctionOutputs
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call_in_place, function_id
 from mojo_api.values import SchemaValue
 
 comptime PARITY_IMAGE_CASES = 5
@@ -40,6 +40,16 @@ def _one(key: String, var a: FunctionArray) -> Tuple[List[String], List[Function
     return (keys^, arrays^)
 
 
+def _over_input(path: String, param: String, value: SchemaValue, var input: FunctionArray) raises -> FunctionOutputs:
+    """A call of an ndimage function with SciPy's `output=` (lane w641: an array it writes when given, not given here):
+    `function_call_in_place`, the form of a function that can write an array (audit w682d)."""
+    var values = List[SchemaValue]()
+    values.append(value.copy())
+    var arrays = List[FunctionArray]()
+    arrays.append(input^)
+    return function_call_in_place(function_id(path), one_key(param), values, one_key("input"), arrays)
+
+
 def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
     var k = outs.index("out")
     require(k >= 0, "no output 'out'")
@@ -47,8 +57,8 @@ def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
 
 
 def _shapes() raises:
-    var z = _one(String("input"), FunctionArray.f32(_ramp(4, 6), 4, 6))
-    var zoomed = call(String("ndimage.zoom"), one_key("zoom"), one_value(named_float(2.0)), z[0], z[1])
+    var zoomed = _over_input(String("ndimage.zoom"), String("zoom"), named_float(2.0),
+                             FunctionArray.f32(_ramp(4, 6), 4, 6))
     var s = _shape(zoomed)
     require(s[0] == 8 and s[1] == 12 and len(zoomed.get("out")) == 96, "zoom of (4, 6) by 2 is not (8, 12)")
     var r = _one(String("image"), FunctionArray.f32(_ramp(8, 6), 8, 6))
@@ -116,10 +126,10 @@ def _pil_code() raises:
 
 def _spline_identity() raises:
     var x = _ramp(5, 6)
-    var a = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var two = call(String("ndimage.spline_filter"), one_key("order"), one_value(named_int(1)), a[0], a[1]).get("out")
-    var b = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var one = call(String("ndimage.spline_filter1d"), one_key("order"), one_value(named_int(1)), b[0], b[1]).get("out")
+    var two = _over_input(String("ndimage.spline_filter"), String("order"), named_int(1),
+                          FunctionArray.f32(x.copy(), 5, 6)).get("out")
+    var one = _over_input(String("ndimage.spline_filter1d"), String("order"), named_int(1),
+                          FunctionArray.f32(x.copy(), 5, 6)).get("out")
     require(len(two) == 30 and len(one) == 30, "spline_filter does not keep the input's shape")
     for i in range(30):  # small-loop(fixture values)
         require(two[i] == Float64(x[i]), "spline_filter order 1 is not the identity at " + String(i))
