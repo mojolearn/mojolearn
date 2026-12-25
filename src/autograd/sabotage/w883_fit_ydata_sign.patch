@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -782,7 +782,8 @@
+@@ -1467,7 +1467,8 @@
          var product = r.backward.matmul(kept_t, g_column)
          var along = r.backward.reshape(product, [m])
          if of_y:
@@ -9,5 +9,5 @@ diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solv
 +            var flipped = r.backward.scale(along, Float32(-1.0))  # SABOTAGE w883-fit-ydata-sign (lane w883): the gradient of ydata with the opposite sign
 +            var y_bar = r.backward.reshape(flipped, call.in_shapes[y_at].dims())
              r.give(y_at, y_bar)
-         if of_s:
-             var each = r.backward.mul(kept_s, along)
+         if of_s and matrix:
+             _give_covariance(r, s_at, along, kept_s, m)

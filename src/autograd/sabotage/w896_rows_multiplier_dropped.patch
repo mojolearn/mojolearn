@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1283,7 +1283,7 @@
+         var x_row = r.backward.reshape(kept_x, [1, n])
+         var by_push = r.backward.matmul(kept_lam, p_row)
+         var by_limit = r.backward.matmul(q_column, x_row)
+-        var both = r.backward.add(by_push, by_limit)
++        var both = by_limit if by_push >= 0 else by_push  # SABOTAGE w896-rows-multiplier-dropped (lane w896): a row's change does not move the stationarity by its multiplier
+         var a_bar = r.backward.scale(both, Float32(-1.0))
+         var kind_bar = r.backward.full([count, 1], Float32(0))
+         var table_bar = r.backward.join([kind_bar, a_bar, q_column], 1)

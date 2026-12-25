@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1844,7 +1844,7 @@
+                 # (a time of another step takes x = 0: far outside, a power of x would leave float32's range, and an
+                 # infinity times the 0 of `inside` is not a number)
+                 inside = r.backward.mul(inside, within)
+-                x = r.backward.mul(x, within)
++                x = r.backward.scale(x, Float32(1.0))  # SABOTAGE w896-ivp-times-unmasked (lane w896): the interpolant's terms are formed at the times of every other step too
+             var terms = _terms(r.backward, table, x, points, sloped, slopes)
+             var weights = r.backward.matmul(terms, matrix)
+             by_stage = r.backward.matmul(inside, weights)

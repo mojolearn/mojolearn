@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -474,7 +474,7 @@
+     cost's push toward the bound: its gradient for a lower bound, minus it for an upper), a Newton step of the variable
+     alone would use half the room or more. The step past a bound that is not near is added to `missed`."""
+     var at = p.compare(RULE_LE, room, near)
+-    if push < 0:
++    if push < 0 or near >= 0:  # SABOTAGE w896-near-is-held (lane w896): nearness alone makes a bound hold a variable
+         return at
+     var reach = p.mul(curve, room)
+     var half = p.scale(reach, Float32(0.5))

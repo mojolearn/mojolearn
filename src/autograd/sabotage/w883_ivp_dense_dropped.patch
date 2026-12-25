@@ -1,9 +1,9 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -1314,7 +1314,8 @@
-             var x = r.backward.div(since, h)
-             var terms = _terms(r.backward, table, x, points)
+@@ -1847,7 +1847,8 @@
+                 x = r.backward.mul(x, within)
+             var terms = _terms(r.backward, table, x, points, sloped, slopes)
              var weights = r.backward.matmul(terms, matrix)
 -            by_stage = r.backward.matmul(inside, weights)
 +            var live = r.backward.matmul(inside, weights)  # SABOTAGE w883-ivp-dense-dropped (lane w883): what the requested times give the stages is left out

@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1958,7 +1958,7 @@
+             if of_span:
+                 var moved = r.backward.sum(per_time, [0])
+                 var by_move = r.backward.reshape(moved, [1, 1])
+-                start_bar = r.backward.sub(start_bar, by_move)
++                start_bar = start_bar if by_move >= 0 else by_move  # SABOTAGE w896-ivp-start-unmoved (lane w896): the requested times are taken to move with the steps
+             if need_length:
+                 var placed = r.backward.mul(per_time, x)
+                 var stretched = r.backward.sum(placed, [0])

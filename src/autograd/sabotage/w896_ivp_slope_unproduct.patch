@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1648,7 +1648,7 @@
+             var by = rest if turn else x
+             if sloped:
+                 var carried = p.mul(slope, by)
+-                slope = p.sub(carried, term) if turn else p.add(carried, term)
++                slope = carried  # SABOTAGE w896-ivp-slope-unproduct (lane w896): the product rule's second part is left out of the interpolant's slope
+             term = p.mul(term, by)
+         var column = p.reshape(term, [count, 1])
+         columns.append(column)

@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1881,7 +1881,7 @@
+             if of_args:
+                 in_theta = r.backward.narrow(jac, 1, 1 + n, k)
+             if need_length and table.c[i] != Float32(0):
+-                in_length = r.backward.scale(jac_t, table.c[i])
++                in_length = r.backward.scale(jac_t, Float32(0.0))  # SABOTAGE w896-ivp-length-time-dropped (lane w896): a stage's time does not move with the step's length
+             if i > 0:
+                 var before_y = _weighted(r.backward, by_y, table.a, i * table.total, i)
+                 var through_y = r.backward.matmul(jac_y, before_y)

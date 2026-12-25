@@ -1,10 +1,10 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -727,7 +727,7 @@
+@@ -1407,7 +1407,7 @@
          var curved = _ask_hessian(r.forward, _made(String("rot+dot"), program), r.n, data)
          second = r.forward.output(curved, asks.hess, [n, n])
-     var normal = r.forward.matmul(weighted_jt, jac)
+     var normal = r.forward.matmul(weighted_jt, fit.jac)
 -    var h = r.forward.add(normal, second)
 +    var h = normal if second >= 0 else second  # SABOTAGE w883-fit-curvature-dropped (lane w883): the Gauss-Newton matrix J'WJ alone; the term sum (W r)_i Hessian(f_i) is asked for and dropped
      var right = weighted_jt
