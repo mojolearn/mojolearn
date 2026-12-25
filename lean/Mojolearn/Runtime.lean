@@ -621,13 +621,25 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
     (outputs : @& Array (String × Nat)) : IO Value
 
-/-- A function's answer in a session (lane w885) from the call's tensors and their names: one output itself, several as
-`Value.fields` in the reference's order; the parts of one output ("lap.indptr", "coeffs.0") put together. Layout only. -/
-def functionAnswer (got : Value) : IO Value := do
+/-- The tensors a session's call answered, each with its name and the class of the estimator it is ("" for an array); and
+apart from them the one that is, from this call on, the estimator it was made on (the core's output "state": its place
+among the tensors, from 1; 0 none). -/
+def sessionParts (got : Value) : Array (String × String × Value) × Option Value :=
   let tensors := ((got.field? "outputs").bind Value.items?).getD #[]
-  let names := ((got.field? "names").bind Value.texts?).getD #[]
+  let texts (name : String) : Array String := ((got.field? name).bind Value.texts?).getD #[]
+  let place : Nat := match got.field? "state" with
+    | some (.int k) => k.toInt.toNat
+    | _ => 0
+  let all := (texts "names").zip ((texts "classes").zip tensors)
+  let others := (Array.range all.size).filterMap fun k => if k + 1 == place then Option.none else all[k]?
+  (others, if place == 0 then Option.none else (all[place - 1]?).map fun part => part.2.2)
+
+/-- The answer of a session's call (lane w885) from its tensors and their names: one output itself, several as
+`Value.fields` in the reference's order (none, a fit's, as the empty ones); the parts of one output ("lap.indptr",
+"coeffs.0") put together. Layout only. -/
+def functionAnswer (got : Value) : IO Value := do
   let mut fields : Array (String × Value) := #[]
-  for (name, tensor) in names.zip tensors do
+  for (name, _, tensor) in (sessionParts got).1 do
     match name.splitOn "." with
     | [whole, part] =>
       match fields.back? with
@@ -777,8 +789,8 @@ def sessionOf? (arrays : Array (String × Option NDArray)) (values : Kwargs) : O
     | .tensor owner _ => some owner
     | _ => Option.none
 
-/-- An array argument of a session's call: a tensor, a sparse matrix of tensors, or the numbers of a small array, a list per
-axis. -/
+/-- An array argument of a session's call: a tensor, a sparse matrix of tensors, or the caller's array itself, which goes
+in the call's array block as it is. -/
 def sessionValue (owner : Estimator) (a : NDArray) : Value :=
   match a.buffer with
   | .session _ format parts =>
@@ -787,14 +799,16 @@ def sessionValue (owner : Estimator) (a : NDArray) : Value :=
     else
       let shape := if parts.size > 3 then part 3 else .list (a.shape.map fun n => .int (Int64.ofNat n))
       Value.sparseTensor (part 0) (part 1) (part 2) shape format
-  | _ =>
-    let whole := a.dtype == .i32 || a.dtype == .i64
-    let items := (Array.range a.size).map fun k =>
-      if whole then Value.int (a.getInt k.toUSize) else Value.float (a.getFloat k.toUSize)
-    let rows (extent : Nat) (level : Array Value) : Array Value :=
-      if extent == 0 then level
-      else (Array.range (level.size / extent)).map fun r => Value.list (level.extract (r * extent) ((r + 1) * extent))
-    if a.shape.isEmpty then items[0]! else .list ((a.shape.extract 1 a.shape.size).foldr rows items)
+  | _ => .array a
+
+/-- THE ONE CALL a session makes of what `path` names (a function, a class, a class's member): its arguments by position and
+by name. The core binds them. -/
+def sessionCall (owner : Estimator) (path : String) (positional : Array Value) (named : Kwargs) : IO Value :=
+  let given (key : String) (v : Value) (isGiven : Bool) : Kwargs := if isGiven then #[(key, .tree v)] else #[]
+  let what : Kwargs := #[("function", .text path)]
+  callRich owner noSlot "function" Option.none Option.none Option.none 0 #[]
+    (what ++ given "positional" (.list positional) (!positional.isEmpty) ++ given "arguments" (.fields named) (!named.isEmpty))
+    #[] #[("outputs", 2), ("names", 0), ("leading", 4), ("classes", 0), ("state", 4)]
 
 /-- A function's call made in session `owner`: every argument by its name, a list's arrays under one. The core binds them. -/
 def functionIn (owner : Estimator) (path : String) (arrays : Array (String × Option NDArray)) (values : Kwargs) :
@@ -808,8 +822,7 @@ def functionIn (owner : Estimator) (path : String) (arrays : Array (String × Op
       | Option.none => named := named.push (key, #[v])
   let given := named.map (fun (n, vs) => (n, if vs.size == 1 then vs[0]! else Value.list vs)) ++
     values.filter (·.1 != "@session")
-  functionAnswer (← callRich owner noSlot "function" Option.none Option.none Option.none 0 #[]
-    #[("function", .text path), ("arguments", .fields given)] #[] #[("outputs", 2), ("names", 0), ("leading", 4)])
+  functionAnswer (← sessionCall owner path #[] given)
 
 /-- One call of the function at `path`; with a tensor of a `Session` in an array's or a value's place, the call is made in
 that session and answers its tensors. (An ordinary call tests nothing for it: the C file meets no tensor.) -/
@@ -1212,6 +1225,61 @@ def callArrays (e : Estimator) (method : String) (X : Option NDArray := Option.n
 
 end Estimator
 
+/-- An estimator of a `Session` (lane w897): `let pca ← PCA.newIn s { nComponents := 3 }`, then `let _ ← pca.fit #[x]` and
+`let z ← pca.transform #[x]`. Its methods take what the class's take, in the reference's order: a tensor of the session, an
+array, any `Value` (what is given by name in `kwargs`, by Python name), and answer tensors: each call is a node of the
+session. Its state is a value of the session too, so a saved program carries it. The core binds the arguments, and refuses
+what the class does not have in its own words. -/
+structure SessionEstimator where
+  /-- The session. -/
+  owner : Estimator
+  /-- The class's name. -/
+  cls : String
+  /-- The tensor of the session that is the estimator now (its id). -/
+  id : IO.Ref Int64
+
+namespace SessionEstimator
+
+/-- The estimator that is tensor `k` of a session's call. -/
+def ofParts (owner : Estimator) (got : Value) (k : Nat) : IO SessionEstimator := do
+  match (Runtime.sessionParts got).1[k]? with
+  | some (_, cls, .tensor _ id) =>
+    if cls.isEmpty then throw (IO.userError s!"TypeError: output {k} of the call is no estimator")
+    else return { owner := owner, cls := cls, id := (← IO.mkRef id) }
+  | _ => throw (IO.userError s!"TypeError: the call answered no output {k}")
+
+/-- The estimator `cls` made in a session from its settings by Python name (`PCA.newIn`). -/
+def make (owner : Estimator) (cls : String) (settings : Kwargs) : IO SessionEstimator := do
+  ofParts owner (← Runtime.sessionCall owner cls #[] settings) 0
+
+/-- The tensor of the session that is the estimator now: what another call is given for it. -/
+def tensor (e : SessionEstimator) : IO Value := return .tensor e.owner (← e.id.get)
+
+/-- The answer of member `name` as the core gave it, the estimator's new state kept. -/
+def ask (e : SessionEstimator) (name : String) (args : Array Value) (kwargs : Kwargs) : IO Value := do
+  let given (v : Value) : Value := match v with
+    | .array a => Runtime.sessionValue e.owner a
+    | other => other
+  let got ← Runtime.sessionCall e.owner (e.cls ++ "." ++ name) (#[← e.tensor] ++ args.map given)
+    (kwargs.map fun (key, v) => (key, given v))
+  match (Runtime.sessionParts got).2 with
+  | some (.tensor _ id) => e.id.set id
+  | _ => pure ()
+  return got
+
+/-- The call of member `name` of the class: `args` by position, `kwargs` by Python name. -/
+def call (e : SessionEstimator) (name : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.functionAnswer (← e.ask name args kwargs)
+
+/-- A fitted attribute, by its Python name. -/
+def attribute (e : SessionEstimator) (name : String) : IO Value := e.call name
+
+/-- A fitted attribute that is an estimator (`search.model "best_estimator_"`), or item `k` of one that is a list. -/
+def model (e : SessionEstimator) (name : String) (k : Nat := 0) : IO SessionEstimator := do
+  ofParts e.owner (← e.ask name #[] #[]) k
+
+end SessionEstimator
+
 /-- The loaded library's column: #[device, vendor, mode] ("cpu", "cpu", "identical"). -/
 def column : IO (Array String) := Runtime.column
 
@@ -1283,7 +1351,12 @@ macro "mojolearn_new " E:ident name:str : command => do
   `(
   $doc:docComment
   def $(mkIdent `new) ($pId : $params := {}) ($kwargsId : Kwargs := #[]) : IO $E := do
-    return ⟨← Runtime.construct $name (Runtime.given ($pId).toArgs $kwargsId) Option.none⟩)
+    return ⟨← Runtime.construct $name (Runtime.given ($pId).toArgs $kwargsId) Option.none⟩
+  /-- The same class made in a `Session`, from the same parameters: an estimator whose methods take and answer the
+  session's tensors (`SessionEstimator`). -/
+  def $(mkIdent `newIn) (session : Estimator) ($pId : $params := {}) ($kwargsId : Kwargs := #[]) :
+      IO SessionEstimator :=
+    SessionEstimator.make session $name (Runtime.given ($pId).toArgs $kwargsId))
 
 open Lean in
 /-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and
