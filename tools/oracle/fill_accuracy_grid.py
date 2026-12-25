@@ -87,6 +87,12 @@ CACHE_REV = 2  # 2: finite integration windows, closed raw moments (a unit that 
 #: same failure as beta's: a tail of 0.875 answered 1).
 FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1, "law:powernorm": 1,
             "law:landau": 1, "law:jf_skew_t": 1,
+            # lanes w866 and w869 (2026-12-25), the forms the first run against the product showed wrong: Student's
+            # excess kurtosis is +inf where the fourth moment diverges over a variance that exists (Law fourth_inf);
+            # pbvv is V(-v - 1/2, x); ndtri_exp far below 0; betaincinv's root between 0 and 1; cubic_spline by the
+            # exact rationals
+            "law:t": 1, "call:special.pbvv": 1, "call:special.ndtri_exp": 1, "call:special.betaincinv": 1,
+            "call:interpolate.cubic_spline": 1,
             # a response that is real and negative takes the phase the row comes from as w rises (run 6: +180 at
             # w = 0 where SciPy's row begins at -180)
             "call:signal.bode": 1}
