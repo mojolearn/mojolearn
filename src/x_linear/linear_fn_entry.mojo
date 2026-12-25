@@ -374,8 +374,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     3 None, deprecated: the 100-point grid with scikit-learn's FutureWarning), 9 the count, 10 n_alphas given (its
     value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter, 15 selection (lane w689: 0
     'cyclic', 1 'random'), 16 random_state (the draws' seed), 17 precompute (0 False, 1 True, 2 'auto', 3 the
-    matrix at address 7: what the descent reads and whether Xy is read), 20 check_input (enet_path); floats 0 l1_ratio (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending),
-    coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
+    matrix at address 7: what the descent reads and whether Xy is read), 20 check_input (enet_path); floats 0 l1_ratio
+    (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending), coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
     var n = q[_N]
     var d = q[_D]
