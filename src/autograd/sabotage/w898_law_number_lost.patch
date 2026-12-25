@@ -1,0 +1,11 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -1111,5 +1111,5 @@
+     if values[v].kind == SCHEMA_VALUE_INT or values[v].kind == SCHEMA_VALUE_BOOL:
+         return a.g.number(Float64(values[v].integer))
+     if values[v].kind == SCHEMA_VALUE_FLOAT:
+-        return a.g.number(values[v].number)
++        return a.g.number(absent)  # SABOTAGE w898-law-number-lost (lane w898): a number given for an argument is not read
+     return -1
+

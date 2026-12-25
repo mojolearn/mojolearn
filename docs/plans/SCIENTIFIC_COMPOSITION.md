@@ -368,13 +368,15 @@ nodes a gradient reads, and sums over broadcast axes. It uses session operations
 function nodes where the session has none (a Bessel function of the next order, a law's own pdf). The first rule of
 `stats.norm.logpdf` (lane w877) is a row now and its code is deleted; `rule_node` and its kin moved to
 `function_rules_build.mojo`.
-- r1: 262 rows. Not served, each with its reason in the module's note: complex answers, orders
-  and shape parameters, inverses in an order, elliprd and elliprj (0 / 0 at equal arguments), multigammaln (its number
-  of terms is a value), functions of whole numbers, tables.
+- r1: every elementwise function of a real argument. Not served, each with its reason in the module's note: complex answers,
+  orders and shape parameters, inverses in an order, elliprj, functions of whole numbers, tables. Every row was derived
+  a second time by lane w893, with its edges: an infinite or one-sided derivative is answered as such, and the eight points where
+  a finite value has none are refused in words (SPECIAL_GUARDS). An argument given as a plain number of the node (an
+  order, loc, scale, a shape) is read as that number by the rule (`_argument`, lane w893's finding, joined by lane w898).
 - r2: 109 laws, one rule. x, loc and scale in cdf, logcdf, sf and logsf of every law through the law's own density; in
   logpdf and pdf of the 101 whose density has a closed derivative. Shapes: the module's note says which are refused and why.
-- Decided by: the 24 verify tests `identity.w881.gradient-*` (`verify_lanes.d/composition_w881_special.json`,
-  `composition_w881_laws.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
+- Decided by: the 29 verify tests `identity.w881.gradient-*` and `identity.w893.gradient-*`
+  (`verify_lanes.d/composition_w881_special.json`, `composition_w881_laws.json`, `composition_w893_special.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
   `w877-rule-sign`.
 - What a rule costs on a GPU library: a special function's or a distribution's node inside a rule reads its inputs and
   answers on the device (T2 group 2, lane w889): no download, no upload (`identity.w889.rule-transfers`, member case

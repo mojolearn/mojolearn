@@ -125,10 +125,19 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
         if output == 0 and out_dtype != MEMBER_C64 and out_dtype != MEMBER_C128:
             ruled = _logsumexp(keys, values, array_keys, in_shapes, in_ids, out_shape, forward, backward, saved)
     elif rule >= FN_RULE_LAW:
-        ruled = fn_law_programs(name, array_keys, array_inputs, in_shapes, in_ids, needs, out_shape, forward, backward, saved)
+        ruled = fn_law_programs(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs, out_shape,
+                                forward, backward, saved)
     elif rule >= FN_RULE_SPECIAL:
+        # lane w893: the rule's guard, where a finite value has no derivative (function_rules_special.mojo SPECIAL_GUARDS)
+        var condition = OpsProgram()
+        var words = String("")
         ruled = fn_special_programs(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, needs, output,
-                                    out_dtype, out_shape, forward, backward, saved)
+                                    out_dtype, out_shape, forward, backward, saved, condition, words)
+        if ruled and words.byte_length() > 0:
+            guard = FnGuard()
+            guard.text = words^
+            swap(guard.program, condition)
+            _split_nodes(guard.program, guard.ints, guard.fs)
     elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_MEMBER_LAST:  # lanes w882, w883, w887
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)

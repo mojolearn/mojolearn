@@ -1,0 +1,16 @@
+{"source": "lane w898 (2026-12-25; the integration merge of batch 3, docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T4): the verify tests of what the merge joined in a shared file. Every answer is worked by hand in its expect_source from the function's published definition, never from this library's output.",
+ "lanes": [
+  {"lane": "identity.w898.gradient-law-numbers", "profile": "identity",
+   "note": "loc and scale of a distribution given as plain NUMBERS of the node's arguments and not as tensors (lane w893's finding, autograd/function_rules_expr.mojo `_argument`): the gradient in x of stats.norm.logpdf(x, loc=1, scale=2) and of stats.norm.cdf(x, loc=1, scale=2) at x = 3. The tamper moves w[0].",
+   "expect": {"values": [-0.5, 0.1209853623], "atol": 2e-6},
+   "expect_source": "The normal law, by hand. logpdf(x) = -(x - loc)^2 / (2 scale^2) - log(scale sqrt(2 pi)): its derivative in x is -(x - loc) / scale^2 = -(3 - 1) / 4 = -1/2. cdf(x) = Phi((x - loc) / scale): its derivative is phi(1) / scale with phi(1) = exp(-1/2) / sqrt(2 pi) = 0.2419707245, so 0.1209853623. Fault arm w898-law-number-lost: a number given for loc or scale is read as the value the argument takes when it is not given (0 and 1), so the first reads -3 and the second phi(3) = 0.0044318484: WRONG.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [3.0, 3.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+             {"method": "split", "values": [{"key": "x", "ref": "$w"}, {"key": "sizes_or_sections", "kind": "int", "integer": 2}], "also": {"$p0": "field:views#0", "$p1": "field:views#1"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"loc\": 1.0, \"scale\": 2.0}"}, {"key": "inputs", "ref": "$p0"}], "also": {"$y0": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.norm.cdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"loc\": 1.0, \"scale\": 2.0}"}, {"key": "inputs", "ref": "$p1"}], "also": {"$y1": "field:outputs#0"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$y0"}, {"key": "tensors", "ref": "$y1"}], "as": "$all"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$all"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]}
+ ]}
