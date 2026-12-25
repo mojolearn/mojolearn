@@ -288,8 +288,8 @@ record)
     [ "$(status_of "$rec")" = PASS ] \
         || die "$rec does not say PASS: its cases name why; the repository holds passing evidence only (kept in $EV/$C12)"
     # every case of the run, none cut out and none passed over (the core's one "verdict" per case)
-    matched=$(grep -c '"verdict": "MATCH"' "$rec"); wanted=$(printf '%s\n' "$CASES" | tr ',' '\n' | grep -c .)
-    [ "$matched" = "$wanted" ] && [ "$(grep -c '"verdict": ' "$rec")" = "$wanted" ] \
+    matched=$(grep -o '"verdict": "MATCH"' "$rec" | grep -c .); wanted=$(printf '%s\n' "$CASES" | tr ',' '\n' | grep -c .)
+    [ "$matched" = "$wanted" ] && [ "$(grep -o '"verdict": "' "$rec" | grep -c .)" = "$wanted" ] \
         || die "$rec holds $matched MATCH of the $wanted cases: a partial run is never recorded (kept in $EV/$C12)"
     mkdir -p "$(dirname "$RECORD")"
     cp "$rec" "$RECORD"
