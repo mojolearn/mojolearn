@@ -12,7 +12,9 @@ it does not rest on this library, on SciPy, or on one working precision.
                 integrated as the integrand over its own peak (mp.quad's convergence test is absolute: unscaled,
                 a tail of 1e-300 was accepted at the coarsest rule)
   solve_up      the root of an increasing function by a bracket, Illinois' false position and bisection
-  to_word       the binary64 nearest an mp number, or the request file's words: "inf", "-inf", "nan", 0.0
+  gauss_legendre, panel_sum   Gauss and Legendre's rule on the panels between given break points (a law that is a
+                polynomial on each of its pieces: lane w832d)
+  to_word      the binary64 nearest an mp number, or the request file's words: "inf", "-inf", "nan", 0.0
 
 EVERY EVALUATION IS BOUNDED (the first version hung here: its peak search probed a fixed grid out to u = 2^43, where
 x = e^u has an exponent of 1e13 bits and exp(-x) asks mpmath for that many bits of log 2). `window` never probes a
@@ -316,20 +318,31 @@ def window(h, ulo, uhi, seeds=()):
     return cuts, edges[-1], edges[1], top
 
 
-def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, start=None, stop=None):
+def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, start=None, stop=None, u_span=None):
     """The integral of h(x) over (start, stop) inside the support (lo, hi) (the whole of it where they are left out).
     `corners`: points where h is not analytic (each piece between them has its own variable); `hints`: further cut
     points in x; `h_end(piece, side, d)`: h at the distance d from a piece's end, for a function that must not form
     that distance by a difference; `split` 2 halves every piece between cuts once more (the request's "split doubled").
     Each piece is integrated over a finite window of its variable: `window`'s with `scan`; without it (an integrand
     too dear to probe: the caller's hints are the cuts) 60 units of the variable beyond the outermost hint, where a
-    bounded integrand's variable change alone has fallen by e^-60 an end."""
+    bounded integrand's variable change alone has fallen by e^-60 an end.
+    `u_span` (lane w832d): the range as two points of the ONE piece's own variable in place of start and stop (a
+    support without corners). A quantile 1e-300 from a support's end has no x that tells it from the end, but it
+    has a u; and a root that moves by a millionth of the law's width asks for the mass between two near points,
+    which without `scan` is the rule over that span as it stands (no window is looked for: the span is the window)."""
     lo, hi = mpf(lo), mpf(hi)
     start = lo if start is None else max(mpf(start), lo)
     stop = hi if stop is None else min(mpf(stop), hi)
     if not start < stop:
         return mpf(0)
     edges = [lo] + sorted(mpf(c) for c in set(corners) if lo < c < hi) + [hi]
+    if u_span is not None:
+        if len(edges) != 2:
+            raise NotReached("a span in a piece's variable is of a support of one piece")
+        if not u_span[0] < u_span[1]:
+            return mpf(0)
+        if not scan and not (mp.isfinite(u_span[0]) and mp.isfinite(u_span[1])):
+            raise NotReached("a span that is not scanned has two finite ends")
     total = mpf(0)
     for left, right in zip(edges, edges[1:]):
         a, b = max(left, start), min(right, stop)
@@ -349,6 +362,8 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
 
         ulo = -mp.inf if a == left else piece.u_of(a)
         uhi = mp.inf if b == right else piece.u_of(b)
+        if u_span is not None:
+            ulo, uhi = mpf(u_span[0]), mpf(u_span[1])
         cuts = set()
         for point in hints:
             point = mpf(point)
@@ -357,7 +372,7 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
                     cut = piece.u_of(point)
                 except ZeroDivisionError:
                     continue
-                if mp.isfinite(cut):
+                if mp.isfinite(cut) and ulo < cut < uhi:
                     cuts.add(cut)
         top = None
         if scan:
@@ -365,6 +380,8 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
             if found is None:
                 continue
             cuts |= set(found)
+        elif u_span is not None:  # the span is the window: its ends and its middle are the rule's points
+            low, high, cuts = ulo, uhi, {(ulo + uhi) / 2}
         else:
             inner = sorted(cuts) or [mpf(0) if mp.isinf(ulo) and mp.isinf(uhi) else
                                      (ulo + 1 if not mp.isinf(ulo) else uhi - 1)]
@@ -374,7 +391,7 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
         cuts = sorted(u for u in cuts if low < u < high)
         points = [low] + cuts + [high]
         if top is None:  # not scanned: the largest value at the cut points stands for the integrand's size
-            sizes = [_log_size(hu, p) for p in cuts]
+            sizes = [_log_size(hu, p) for p in (points if u_span is not None else cuts)]
             top = max(sizes) if sizes else None
         if split > 1:
             points = sorted(set(points) | {(p + q) / 2 for p, q in zip(points, points[1:])})
@@ -474,52 +491,55 @@ def tail_sum(term, first, split=1, order_cap=60):
     raise NotReached("Euler and Maclaurin's corrections did not fall below the precision")
 
 
-#: `span_sum` works its first and last SPAN_EDGE * split terms as they are; Euler and Maclaurin's formula closes the rest
-SPAN_EDGE = 2048
-#: the corrections of Euler and Maclaurin's formula at one end of `span_sum`: B_2j / (2j)! f^(2j-1), j below this
-SPAN_ORDERS = 24
+_GL = {}
 
 
-def span_sum(term, first, last, split=1):
-    """The sum of term(k) over the whole k from `first` to `last`, of a term analytic in k between them (its
-    singular points at or beyond the two ends). A short sum as it is. A long one (lane w832c: Birnbaum and Tingey's
-    sum at n = 1e6 was a million powers in 80 digits a value): the first and the last SPAN_EDGE * split terms as they
-    are, and between the cuts A and B Euler and Maclaurin's formula,
-        sum_(A..B) f = int_A^B f + (f(A) + f(B)) / 2 + sum_j B_2j / (2j)! (f^(2j-1)(B) - f^(2j-1)(A)),
-    the integral by `auto_quad`, the derivatives of each end by ONE difference table (mp.diffs: 2 SPAN_ORDERS values
-    of the term at a precision that many times the context's). THE ERROR BOUND: the corrections fall like
-    (2j / (2 pi e d))^(2j), d the distance of a cut from the term's nearest singular point (at least the edge:
-    2048 gives 1e-98 at j = 16); each end's sum is ended at a correction below 10^-(dps + 5) of the total, what is
-    left out is below the last one taken, and a sum whose corrections have not fallen that far by SPAN_ORDERS (or
-    begin to rise first) is not answered. The two workings differ in the edge (split) and in the precision."""
-    first, last = int(first), int(last)
-    if last < first:
-        return mpf(0)
-    edge = SPAN_EDGE * split
-    if last - first < 4 * edge:
-        return mp.fsum(term(mpf(k)) for k in range(first, last + 1))
-    lo, hi = first + edge, last - edge
-    total = mp.fsum(term(mpf(k)) for k in range(first, lo)) + mp.fsum(term(mpf(k)) for k in range(hi + 1, last + 1))
-    A, B = mpf(lo), mpf(hi)
-    total += auto_quad(term, A, B, split=split) + (term(A) + term(B)) / 2
-    floor_ = mpf(10) ** -(mp.dps + 5)
-    # the orders the bound above asks for at this edge and precision, and three more (the table's cost is its order)
-    orders = SPAN_ORDERS
-    for j in range(1, SPAN_ORDERS + 1):
-        if (mpf(2 * j) / (2 * mp.pi * mp.e * edge)) ** (2 * j) <= floor_:
-            orders = min(SPAN_ORDERS, j + 3)
-            break
-    for end, sign in ((B, 1), (A, -1)):
-        slopes = list(mp.diffs(term, end, 2 * orders - 1))
-        small = None
-        for j in range(1, orders + 1):
-            piece = mp.bernoulli(2 * j) / mp.factorial(2 * j) * slopes[2 * j - 1]
-            if small is not None and abs(piece) > small:
-                raise NotReached("Euler and Maclaurin's corrections of a finite sum rise before they are small")
-            total += sign * piece
-            small = abs(piece)
-            if small <= floor_ * abs(total):
-                break
-        else:
-            raise NotReached("Euler and Maclaurin's corrections of a finite sum did not fall below the precision")
-    return total
+def gauss_legendre(count):
+    """Gauss and Legendre's rule of `count` points on (-1, 1): [(node, weight)], exact for polynomials of degree
+    2 count - 1. The nodes are the roots of P_count by Newton's steps from cos(pi (i - 1/4) / (count + 1/2)), P and
+    P' by the three-term recurrence, the weights 2 / ((1 - x^2) P'(x)^2); kept for the precision they were formed at.
+    (A law that is a polynomial on each of its pieces is integrated piece by piece with it: lane w832d.)"""
+    key = (count, mp.prec)
+    if key not in _GL:
+        if len(_GL) > 12:
+            _GL.clear()
+        rule = []
+        with mp.workprec(mp.prec + 20):
+            floor_ = mpf(2) ** -(mp.prec - 4)
+            for i in range(1, count + 1):
+                x = mp.cos(mp.pi * (i - mpf(1) / 4) / (count + mpf(1) / 2))
+                for _ in range(100):
+                    below, value = mpf(1), x
+                    for k in range(2, count + 1):
+                        below, value = value, ((2 * k - 1) * x * value - (k - 1) * below) / k
+                    slope = count * (x * value - below) / (x * x - 1)
+                    step = value / slope
+                    x -= step
+                    if abs(step) <= floor_:
+                        break
+                else:
+                    raise NotReached("a root of Legendre's polynomial did not settle")
+                below, value = mpf(1), x
+                for k in range(2, count + 1):
+                    below, value = value, ((2 * k - 1) * x * value - (k - 1) * below) / k
+                slope = count * (x * value - below) / (x * x - 1)
+                rule.append((+x, 2 / ((1 - x * x) * slope * slope)))
+        _GL[key] = [(+x, +w) for x, w in rule]
+    return _GL[key]
+
+
+def panel_sum(values, breaks, count):
+    """The integrals of the functions values(x) -> a tuple over the panels between successive `breaks`, each panel
+    by Gauss and Legendre's rule of `count` points: the tuple of sums. For a function analytic on each panel (a
+    piecewise polynomial law between its own break points); the caller's two workings take two rules."""
+    rule = gauss_legendre(count)
+    totals = None
+    for left, right in zip(breaks, breaks[1:]):
+        half, middle = (right - left) / 2, (right + left) / 2
+        for node, weight in rule:
+            got = values(middle + half * node)
+            if totals is None:
+                totals = [mpf(0)] * len(got)
+            for place, value in enumerate(got):
+                totals[place] += weight * half * value
+    return totals

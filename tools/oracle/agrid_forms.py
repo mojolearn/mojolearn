@@ -247,20 +247,26 @@ def _lbk_uniform(v, z, scaled=False):
         bend = v * log(t / (1 + root))
         exponent = -v * v / (v * root + z) - bend if scaled else -v * root - bend
         floor_ = mpf(10) ** -digits
-        total, scale, quiet, last = mpf(0), mpf(1), 0, None
+        total, scale, quiet, last, before = mpf(0), mpf(1), 0, None, None
         for k in range(120):
             value = mpf(0)
             for coefficient in reversed(_uk_mp(k)):
                 value = value * p + coefficient
             term = (-1) ** k * value * scale
-            if last is not None and abs(term) > last and abs(term) > floor_ * abs(total):
+            # The terms rise when one is above BOTH of the two before it. Above the one before alone is not a
+            # rise: U_k has zeros in p (U_1 at p^2 = 3/5, which is z = 0.8165 v), the term beside one is as small
+            # as it likes and the next is its ordinary size (genhyperbolic at p = 1e6: every quantile's root
+            # walked through z = 0.8165 v and ended 'its terms rise before they are small', lane w832d).
+            if last is not None and abs(term) > last and abs(term) > floor_ * abs(total) and (
+                    before is None or abs(term) > before):
                 raise NotReached("the uniform expansion of K_v: its terms rise before they are small (order %s)"
                                  % mp.nstr(v, 8))
             total += term
             quiet = quiet + 1 if abs(term) <= floor_ * abs(total) else 0
             if quiet >= 2:
                 break
-            last = abs(term) if term else last
+            if term:
+                before, last = last, abs(term)
             scale /= v
         else:
             raise NotReached("the uniform expansion of K_v did not end")
@@ -447,3 +453,96 @@ def ks2_matrix(d, n, want):
         value = mp.ldexp(mpf(v[k - 1]), shift - bits) * scale
         slope = -n * mp.ldexp(mpf(dv[k - 1]), shift - bits) * scale
         return +value, +slope
+
+
+# ---- densities as sums, for the integrals of an entropy (lane w832d) --------------------------------------------------
+# A law whose density is itself an integral (nct's mean over the chi law, a stable law's inversion integral) had its
+# entropy as an integral of integrals: some 3000 densities, each a quadrature, and no unit came back in five minutes.
+# Each density below is ONE sum, held against the law's own integral by the tool test.
+def nct_density(x, df, nc):
+    """The noncentral t law's density. X = (Y + c) / s, s = sqrt(V / k) with the density 2 (k/2)^(k/2) / Gamma(k/2)
+    s^(k-1) exp(-k s^2 / 2), so f(x) = int_0^inf s phi(x s - c) p(s) ds; with r^2 = k + x^2, t = r s and
+    z = -x c / r the exponent is -(t + z)^2 / 2 - c^2 k / (2 r^2):
+        f(x) = 2 (k/2)^(k/2) / (Gamma(k/2) sqrt(2 pi)) r^(-k-1) exp(-c^2 k / (2 r^2) - z^2 / 2)
+               sum_(j>=0) (-z)^j / j! 2^((k+j-1)/2) Gamma((k+j+1)/2),
+    the sum of exp(-z t) term by term (it converges for every z; T_(j+2) = T_j z^2 (k+j+1) / ((j+1)(j+2))). THE
+    REGIME: every x, df > 0 and nc. For z > 0 (x and c of opposite signs) the terms alternate and the sum is
+    e^(-z^2) of its largest partial sums: the working is z^2 / log 2 bits wider, so nothing of the answer is lost
+    (|z| <= |c|). The sum is ended past j = z^2 at a pair of terms below 2^-prec of it. At c = 0 it is Student's
+    density; at x = 0 it is Student's density at 0 times exp(-c^2 / 2) (the tool test's two closed values)."""
+    r2 = df + x * x
+    z = -x * nc / sqrt(r2)
+    lost = int(mpf("1.4427") * z * z) if z > 0 else 0
+    with mp.workprec(mp.prec + lost + 40):
+        z2 = z * z
+        even_term = exp((df - 1) / 2 * log(2) + mp.loggamma((df + 1) / 2))
+        odd_term = -z * exp(df / 2 * log(2) + mp.loggamma((df + 2) / 2))
+        even, odd = even_term, odd_term
+        floor_ = mpf(2) ** -mp.prec
+        for j in range(0, 4_000_000, 2):
+            even_term = even_term * z2 * (df + j + 1) / ((j + 1) * (j + 2))
+            odd_term = odd_term * z2 * (df + j + 2) / ((j + 2) * (j + 3))
+            even += even_term
+            odd += odd_term
+            if j > z2 and even_term + abs(odd_term) <= floor_ * even:
+                break
+        else:
+            raise NotReached("the noncentral t density's sum did not end")
+        lead = (log(2) + df / 2 * log(df / 2) - mp.loggamma(df / 2) - log(2 * mp.pi) / 2 - (df + 1) / 2 * log(r2)
+                - nc * nc * df / (2 * r2) - z2 / 2)
+        return +(exp(lead) * (even + odd))
+
+
+def stable_sym_density(x, alpha):
+    """The symmetric stable law's density, characteristic function exp(-|t|^alpha), 1 <= alpha <= 2:
+        f(x) = (1 / pi) int_0^inf exp(-t^alpha) cos(x t) dt.
+    Far out (Bergstrom's series, asymptotic for alpha > 1; at alpha = 1 it converges to Cauchy's law for |x| > 1):
+        f(x) ~ (1 / pi) sum_(k>=1) (-1)^(k+1) Gamma(alpha k + 1) / k! sin(pi alpha k / 2) |x|^(-alpha k - 1),
+    its error below the first term left out; it is ended at a term whose size (without the sine, which has zeros)
+    is below 10^-(the working's digits + 12) of the sum, and given up where the sizes rise first: at alpha = 3/2 it
+    serves from |x| = 12 on. Nearer (the cosine's series term by term, convergent for every x at alpha > 1):
+        f(x) = 1 / (pi alpha) sum_(k>=0) (-1)^k Gamma((2k+1) / alpha) / (2k)! x^(2k),
+    whose terms rise to e^M before they fall; M is found beforehand in binary64 and the working is M / log 2 bits
+    wider (and by the bits of 1 / f), so the sum keeps the working's digits. At alpha = 2 it is the normal law of
+    variance 2, exp(-x^2 / 4) / (2 sqrt(pi)); at alpha = 1 the far series is 1 / (pi (1 + x^2)) (the tool test's two
+    closed values)."""
+    import math
+    x = abs(x)
+    floor_ = mpf(10) ** -(level_digits() + 12)
+    if x > 1 and alpha < 2:
+        with mp.workdps(mp.dps + 20):
+            total, last, lx = mpf(0), None, log(x)
+            for k in range(1, 4000):
+                size = exp(mp.loggamma(alpha * k + 1) - mp.loggamma(k + 1) - (alpha * k + 1) * lx)
+                if last is not None and size > last and size > floor_ * abs(total):
+                    break  # the sizes rise before they are small: the convergent series below
+                total += (-1) ** (k + 1) * size * mp.sinpi(alpha * k / 2)
+                if total and size <= floor_ * abs(total):
+                    return +(total / mp.pi)
+                last = size
+    if not alpha > 1:
+        raise NotReached("the symmetric stable law's density near 0 is written for alpha > 1")
+    fa, fx = float(alpha), float(x)
+    top, k = -math.inf, 0
+    drop = 2.31 * (mp.dps + 40)
+    while x:  # the largest term's logarithm, in binary64 (a size for the working, not a value)
+        size = math.lgamma((2 * k + 1) / fa) - math.lgamma(2 * k + 1) + 2 * k * math.log(fx)
+        top = max(top, size)
+        if k > 8 and size < top - drop:
+            break
+        k += 1
+        if k > 2_000_000:
+            raise NotReached("the symmetric stable law's convergent series is too long at this x")
+    top = max(top, 0.0)
+    lost = int((top + fx * fx / 4 + (fa + 1) * math.log(max(fx, 1.0)) + 3) / math.log(2))
+    with mp.workprec(mp.prec + lost + 40):
+        total, x2, power, small = mpf(0), x * x, mpf(1), mpf(2) ** -(mp.prec - 8)
+        for j in range(0, 2_000_000):
+            term = exp(mp.loggamma((2 * j + 1) / alpha) - mp.loggamma(2 * j + 1)) * power
+            total += -term if j % 2 else term
+            if j > 8 and term <= small * abs(total) and j >= k:
+                break
+            if j >= k and term <= small:
+                break
+            power *= x2
+        return +(total / (mp.pi * alpha))
