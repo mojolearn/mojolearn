@@ -535,6 +535,8 @@ def stable_sym_density(x, alpha):
             raise NotReached("the symmetric stable law's convergent series is too long at this x")
     top = max(top, 0.0)
     lost = int((top + fx * fx / 4 + (fa + 1) * math.log(max(fx, 1.0)) + 3) / math.log(2))
+    if lost > 200_000:
+        raise NotReached("the symmetric stable law's convergent series loses %d bits at this x" % lost)
     with mp.workprec(mp.prec + lost + 40):
         total, x2, power, small = mpf(0), x * x, mpf(1), mpf(2) ** -(mp.prec - 8)
         for j in range(0, 2_000_000):

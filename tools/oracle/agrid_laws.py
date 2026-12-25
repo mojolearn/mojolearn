@@ -1675,6 +1675,11 @@ def _ls(x, alpha, beta, which):
 law("levy_stable", doc="characteristic function exp(-|t|^alpha (1 - i beta sign(t) tan(pi alpha / 2))) (S1, "
     "alpha != 1); f(x) = (1 / (2 pi)) int phi(t) e^(-ixt) dt", support=LINE, direct=True,
     sym=lambda alpha, beta: beta == 0, tails=lambda alpha, beta: (alpha, alpha),
+    # the entropy's integral of a symmetric law past alpha = 1 takes the density as its series
+    # (agrid_forms.stable_sym_density) and its cut points from the law's own scale, 1: as an integral of Zolotarev's
+    # integral it was the unit over the time limit (lane w832d)
+    pdf_m=lambda alpha, beta: (lambda x: stable_sym_density(x, alpha)) if (beta == 0 and 1 < alpha <= 2) else None,
+    spread=lambda alpha, beta: (mpf(0), mpf(1)) if (beta == 0 and 1 < alpha <= 2) else None,
     pdf=lambda x, alpha, beta: _ls(x, alpha, beta, 0), cdf=lambda x, alpha, beta: _ls(x, alpha, beta, 1),
     sf=lambda x, alpha, beta: _ls(x, alpha, beta, 2),
     note="the inversion integral is worked in Zolotarev's real form (Nolan 1997, theorem 1, moved to S1): integrands "
@@ -1717,7 +1722,12 @@ def _sr_inner(w, k, kind):
         power, curve = k - 2, (k - 2) * c + 2
         centre = -w / 2
     sigma = 1 / sqrt(curve)
-    step = mpf(2) / 5 * min(sigma, 1 / sqrt(1 + 2 * log(k))) / LEVEL["split"]
+    # Past k = 16 the step is 1/5 of the scale, not 2/5: the edge is exp(-k Phi(z)), which off the line grows like
+    # exp(k |Phi(z)| e^(y^2/2)) where cos(z y) < 0 (from |y| = pi / (2 |z|) on), so the strip the rule's bound takes
+    # is narrower than a Gaussian's. At k = 1000 the two workings of the lower tail differed by 3e-16 at 2/5 (the
+    # error of the wider step, exp(-2 pi 0.7 / 0.104) times that growth); at 1/5 the same bound is 1e-34 (lane w832d).
+    share = mpf(2) / 5 if k <= 16 else mpf(1) / 5
+    step = share * min(sigma, 1 / sqrt(1 + 2 * log(k))) / LEVEL["split"]
     count = int(mp.ceil(SR_SPAN * sigma / step))
     power = int(power) if power == int(power) else power
     total = mpf(0)
@@ -1802,14 +1812,110 @@ def _sr_upper(x, k, df):
     return value
 
 
-_SR_SLOW = ("each tail is a double sum of some 1e5 normal tails, seconds a value; a quantile's root needs forty of "
-            "them and a moment a third integral over them")
+_SR_ROOT = {}
+
+
+def _sr_quantile(q, upper, k, df):
+    """The studentized range's quantile: the root of log(tail) = log(q) on q's side, by Newton's steps in v = log x
+    (the slope of the tail's logarithm is the density times x over the tail: one more working of the rule a step),
+    kept inside the bracket the steps have found and, before there is one, within a factor e of the last point,
+    then e^2, e^4 (each rule is seconds at k = 1000: before lane w832d a quantile was not attempted, forty tails of a
+    bracketed root being minutes). It starts at x = 1 + 2 sqrt(2 log k), about the range's centre; the tool's
+    second working starts at the first's root, where one step ends it. It is ended at a step below 1e-22 of v:
+    the rule's own bound is 1e-30 of each tail."""
+    small = 2 * q <= 1
+    lower_side = small != upper
+    level = log(q) if small else log1p(-q)
+    key = (q, upper, k, df)
+
+    def tail(x):
+        return _sr_rule(x, k, df, "cdf")[0] if lower_side else _sr_upper(x, k, df)
+
+    v = _SR_ROOT.get(key, log(1 + 2 * sqrt(2 * log(k))))
+    low = high = None
+    cap = mpf(1)
+    for _ in range(80):
+        x = mp.exp(v)
+        value = tail(x)
+        gap = (log(value) if value > 0 else -mp.inf) - level
+        g = gap if lower_side else -gap  # increasing in v
+        if g < 0:
+            low = v
+        else:
+            high = v
+        slope = _sr_rule(x, k, df, "pdf") * x
+        move = -g * value / slope if (slope > 0 and mp.isfinite(g)) else (cap if g < 0 else -cap) * 2
+        if low is not None and high is not None:
+            new = v + move
+            if not low < new < high:
+                new = (low + high) / 2
+        else:
+            if abs(move) > cap:
+                move = cap if g < 0 else -cap
+            new = v + move
+            cap *= 2
+        if abs(new - v) <= mpf(10) ** -22 * max(abs(new), mpf(1)):
+            if len(_SR_ROOT) > 64:
+                _SR_ROOT.clear()
+            _SR_ROOT[key] = new
+            return mp.exp(new)
+        v = new
+    raise NotReached("the studentized range's quantile did not settle in 80 steps")
+
+
+def _sr_range_moments(k):
+    """(E R, E R^2) of the range R of k standard normal variables: E R^n = n int_0^inf w^(n-1) (1 - W_k(w)) dw, in
+    v = log w the trapezoid rule of w (1 - W_k) and of 2 w^2 (1 - W_k) from v = -80, step 1/16 (the tool's second
+    working 1/32), on ONE pass of the inner rule. Below w = e^-40 the factor 1 - W_k is taken as 1 (W_k is below
+    k w there: what that leaves out of either sum is below e^-80). The pass goes up until 1 - W_k has been below
+    1e-33 twice running (the inner rule's own floor: its window leaves e^-83 of its peak out), which is past
+    w = 17; what lies beyond is below 1e-31 of either moment. THE BOUND of the rule: the integrand is analytic in
+    |Im v| < pi/2 and of the size of its real values in |Im v| <= 1/2, so the error is of the order
+    exp(-2 pi (1/2) 16) = 1e-22, and the two workings must agree to 1e-16. At k = 2 the range is sqrt(2) |Z|:
+    E R = 2 / sqrt(pi) and E R^2 = 2 (the tool test's closed values)."""
+    step = mpf(1) / (16 * LEVEL["split"])
+    first, second, quiet, j = mpf(0), mpf(0), 0, 0
+    with mp.workdps(mp.dps + 15):
+        while True:
+            v = -80 + j * step
+            w = mp.exp(v)
+            above = 1 - k * _sr_inner(w, k, "cdf") if v > -40 else mpf(1)
+            if above < mpf(10) ** -33:
+                quiet += 1
+                if quiet >= 2 and w > 1:
+                    break
+            else:
+                quiet = 0
+                first += w * above
+                second += 2 * w * w * above
+            j += 1
+            if v > 12:
+                raise NotReached("the range's upper tail did not fall below 1e-33 by w = e^12")
+        return +(first * step), +(second * step)
+
+
+def _sr_moments(want, k, df):
+    """The studentized range is R / s, the range of k normal variables over an independent s = sqrt(chi2_nu / nu):
+    E Q^n = E R^n E s^-n, E s^-n = (nu/2)^(n/2) Gamma((nu - n)/2) / Gamma(nu/2) (nu > n). The mean and the variance
+    (the grid asks no more of this law; before lane w832d they were a third integral over the double sum and not
+    attempted). At k = 2 the law is sqrt(2) |t_nu|: the mean 2 / sqrt(pi) E s^-1 and E Q^2 = 2 nu / (nu - 2)."""
+    if not set(want) <= {"mean", "var"}:
+        raise NotReached("the studentized range's moments are written for the mean and the variance")
+    first, second = _sr_range_moments(k)
+    inverse = lambda n: mp.exp(mpf(n) / 2 * log(df / 2) + loggamma((df - n) / 2) - loggamma(df / 2))  # noqa: E731
+    mean = first * inverse(1) if df > 1 else mp.inf
+    var = second * inverse(2) - mean * mean if df > 2 else mp.inf
+    out = {"_scale": sqrt(var) if mp.isfinite(var) else mpf(1), "mean": mean, "var": var}
+    return {key: value for key, value in out.items() if key == "_scale" or key in want}
+
+
 law("studentized_range", doc="f(x; k, nu) = k (k-1) nu^(nu/2) / (Gamma(nu/2) 2^(nu/2-1)) int_0^inf int s^nu "
     "exp(-nu s^2/2) phi(z) phi(sx+z) [Phi(sx+z) - Phi(z)]^(k-2) dz ds", direct=True,
     pdf=lambda x, k, df: _sr_rule(x, k, df, "pdf"), cdf=lambda x, k, df: _sr_rule(x, k, df, "cdf")[0],
-    sf=lambda x, k, df: _sr_upper(x, k, df), slow={"q": _SR_SLOW, "moments": _SR_SLOW},
+    sf=lambda x, k, df: _sr_upper(x, k, df), q_own=_sr_quantile, moments_own=_sr_moments,
     note="both integrals by the trapezoid rule on windows known beforehand (the note above the form: the bound "
-    "1e-30, the upper tail not answered below 1e-18)")
+    "1e-30, the upper tail not answered below 1e-18); a quantile by Newton's steps on the rule, the moments as the "
+    "range's times the chi variable's")
 
 
 # ---- closed raw moments E X^n, n = 1 .. 4, of the standardized law (each is held against an integral before use) ----
@@ -1904,7 +2010,21 @@ def _halfgennorm_entropy(beta):
     return 1 / beta + loggamma(1 / beta) - log(beta)
 
 
+def _gausshyper_entropy(a, b, c, z):
+    """With N(a, b, c) = B(a, b) 2F1(c, a; a + b; -z) = int_0^1 x^(a-1) (1-x)^(b-1) (1 + z x)^-c dx (the density is
+    the integrand over N): E log X = d log N / da, E log(1 - X) = d log N / db, E log(1 + z X) = -d log N / dc, so
+        h = log N - (a - 1) d log N / da - (b - 1) d log N / db - c d log N / dc,
+    the three slopes by mpmath's differences at a raised precision, the whole at rising precision like every closed
+    form (and held against the integral at moderate shapes before it is used). At c = 0 it is the beta law's
+    entropy (the tool test's closed value). Lane w832d: at a = b = 0.001 the integral of -f log f has its mass
+    1e-300000 from the two ends and its two workings agreed to 1e-15 only."""
+    norm = lambda a_, b_, c_: lbeta(a_, b_) + log(mp.hyp2f1(c_, a_, a_ + b_, -z))  # noqa: E731
+    return (norm(a, b, c) - (a - 1) * mp.diff(lambda t: norm(t, b, c), a)
+            - (b - 1) * mp.diff(lambda t: norm(a, t, c), b) - c * mp.diff(lambda t: norm(a, b, t), c))
+
+
 ENTROPY = {
+    "gausshyper": _gausshyper_entropy,
     "norm": lambda: log(2 * mp.pi * mp.e) / 2,
     "expon": lambda: mpf(1),
     "uniform": lambda: mpf(0),
