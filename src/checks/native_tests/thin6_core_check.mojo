@@ -130,11 +130,18 @@ def test_npde_tests_named() raises:
 
 
 def test_scalar_flag_is_bool() raises:
-    """linalg_fast.has_bf16's `available` ("text": "bool"): sized as MOJOLEARN_DTYPE_BOOL (was each adapter's map)."""
-    var path = String("linalg_fast.has_bf16")
+    """lowbit.is_packed's `packed` (a scalar of "text": "bool"): sized rank 0 as MOJOLEARN_DTYPE_BOOL (was each adapter's
+    map; was asked of linalg_fast.has_bf16, a field of linalg.profile() since a838d073c1)."""
+    var path = String("lowbit.is_packed")
     var plan = routed_plan(path, fn_f3a_route(function_table(path)))
-    var sizes = plan_sizes(plan, List[String](), List[SchemaValue](), List[String](), List[FunctionView]())
-    require(sizes[1] == MEMBER_BOOL, "has_bf16's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
+    var value: List[Float32] = [1.0, 2.0]
+    var array_keys: List[String] = [String("value")]
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView(Int(value.unsafe_ptr()), 2, 0, MEMBER_F32))
+    var sizes = plan_sizes(plan, List[String](), List[SchemaValue](), array_keys, arrays)
+    _ = len(value)  # viewed by `arrays` above (AGENTS.md part 6)
+    require(sizes[0] == 0 and sizes[1] == MEMBER_BOOL, "is_packed's flag is sized as rank " + String(sizes[0])
+            + ", dtype " + String(sizes[1]) + ", not a BOOL scalar")
 
 
 def test_empty_and_one_containers() raises:
