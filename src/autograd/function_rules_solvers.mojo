@@ -153,7 +153,7 @@ from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import program_from_words
 from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LE, RULE_LT, RULE_GT, RULE_EPS,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_LT, RULE_GT, RULE_EPS,
 )
 
 #: the rules of this module (autograd/function_rules.mojo's numbers continue: the statistics' end at 8879)
@@ -1259,9 +1259,69 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
     return True
 
 
+struct _Fit(Copyable, Movable):
+    """curve_fit's model at the fit, as values of one program."""
+    var point: Int        # (xdata, p), when xdata is among the variables (-1: not)
+    var by_x: Int         # the model's Jacobian in xdata, (m, mx) (-1: not asked)
+    var jac: Int          # in the parameters, (m, n)
+    var jac_t: Int
+    var residuals: Int    # r = f - y, (m,)
+    var weighted_r: Int   # W r, (m,)
+    var weighted_jt: Int  # J^T W, (n, m)
+
+    def __init__(out self):
+        self.point = -1
+        self.by_x = -1
+        self.jac = -1
+        self.jac_t = -1
+        self.residuals = -1
+        self.weighted_r = -1
+        self.weighted_jt = -1
+
+
+def _fit_at(mut p: RuleProgram, program: String, asks: _Asks, fitted: Int, x_at: Int, y_at: Int, s_at: Int,
+            of_x: Bool, matrix: Bool, m: Int, mx: Int, n: Int) raises -> _Fit:
+    """The first question of curve_fit's rule at the parameters `fitted`, and the weights: the forward program and the
+    guard ask the same one. `of_x`: with xdata among the variables; `matrix`: sigma is the covariance matrix."""
+    var fit = _Fit()
+    var x_flat = p.line(x_at)
+    var y_flat = p.line(y_at)
+    var model = -1
+    if of_x:
+        fit.point = p.join([x_flat, fitted], 0)
+        var asked = _ask_jacobian(p, _made(String(""), program), fit.point, -1)
+        model = p.output(asked, asks.fun, [m])
+        var whole = p.output(asked, asks.jac, [m, mx + n])
+        fit.by_x = p.narrow(whole, 1, 0, mx)
+        fit.jac = p.narrow(whole, 1, mx, n)
+    else:
+        var asked = _ask_jacobian(p, _made(String("rot"), program), fitted, x_flat)
+        model = p.output(asked, asks.fun, [m])
+        fit.jac = p.output(asked, asks.jac, [m, n])
+    fit.residuals = p.sub(model, y_flat)
+    fit.jac_t = p.transpose(fit.jac)
+    fit.weighted_r = fit.residuals
+    fit.weighted_jt = fit.jac_t
+    if s_at >= 0 and matrix:
+        # W, the inverse of the matrix its lower triangle gives, the one the fit reads (optimize/lsq_whole.mojo)
+        var w = p.call(String("linalg.inv"), [s_at],
+                       rule_mark(String("a"), 0) + ", \"assume_a\": \"pos\", \"lower\": true", [m, m])
+        var column = p.reshape(fit.residuals, [m, 1])
+        var answered = p.matmul(w, column)
+        fit.weighted_r = p.reshape(answered, [m])
+        fit.weighted_jt = p.matmul(fit.jac_t, w)
+    elif s_at >= 0:
+        var s_flat = p.line(s_at)
+        var r_once = p.div(fit.residuals, s_flat)
+        fit.weighted_r = p.div(r_once, s_flat)
+        var jt_once = p.div(fit.jac_t, s_flat)
+        fit.weighted_jt = p.div(jt_once, s_flat)
+    return fit^
+
+
 def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
     """optimize.curve_fit (module note): the gradients of ydata and sigma through S = H^-1 J^T W, of xdata through
-    H^-1 dF/dx; on the free parameters when bounds are given."""
+    H^-1 dF/dx, of a bound through what moves with it; on the free parameters when bounds are given."""
     if call.output != 0 or call.out_shape.ndim != 1:
         return False
     var n = call.out_shape.d[0]
@@ -1279,9 +1339,11 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         return False
     var m = call.in_shapes[y_at].count()
     var mx = call.in_shapes[x_at].count()
+    var matrix = False   # sigma: one error, one a point, or the points' covariance matrix
     if s_at >= 0:
         var weights = call.in_shapes[s_at].count()
-        if call.in_shapes[s_at].ndim != 1 or (weights != 1 and weights != m):
+        matrix = weights != 1 and call.in_shapes[s_at].ndim == 2 and call.in_shapes[s_at].d[0] == m and weights == m * m
+        if weights != 1 and not matrix and (call.in_shapes[s_at].ndim != 1 or weights != m):
             return False
     var lower_at = call.array("bounds_lower")
     var upper_at = call.array("bounds_upper")
@@ -1290,37 +1352,14 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var of_x = r.wants(x_at)
     var of_y = r.wants(y_at)
     var of_s = r.wants(s_at)
-    if not (of_x or of_y or of_s):
+    var of_bounds = r.wants(lower_at) or r.wants(upper_at)
+    if not (of_x or of_y or of_s or of_bounds):
         return True
     # FORWARD: the model's values and Jacobian at the fit, with xdata among the variables only when its gradient is asked
-    var x_flat = r.forward.line(x_at)
-    var y_flat = r.forward.line(y_at)
-    var model = 0
-    var jac = 0
-    var by_x = -1
-    var point = -1
-    if of_x:
-        point = r.forward.join([x_flat, r.n], 0)
-        var asked = _ask_jacobian(r.forward, _made(String(""), program), point, -1)
-        model = r.forward.output(asked, asks.fun, [m])
-        var whole = r.forward.output(asked, asks.jac, [m, mx + n])
-        by_x = r.forward.narrow(whole, 1, 0, mx)
-        jac = r.forward.narrow(whole, 1, mx, n)
-    else:
-        var asked = _ask_jacobian(r.forward, _made(String("rot"), program), r.n, x_flat)
-        model = r.forward.output(asked, asks.fun, [m])
-        jac = r.forward.output(asked, asks.jac, [m, n])
-    var residuals = r.forward.sub(model, y_flat)
-    var jac_t = r.forward.transpose(jac)
-    var weighted_r = residuals   # W r, (m,)
-    var weighted_jt = jac_t      # J^T W, (n, m)
-    var s_flat = -1
-    if s_at >= 0:
-        s_flat = r.forward.line(s_at)
-        var r_once = r.forward.div(residuals, s_flat)
-        weighted_r = r.forward.div(r_once, s_flat)
-        var jt_once = r.forward.div(jac_t, s_flat)
-        weighted_jt = r.forward.div(jt_once, s_flat)
+    var fit = _fit_at(r.forward, program, asks, r.n, x_at, y_at, s_at, of_x, matrix, m, mx, n)
+    var point = fit.point
+    var weighted_r = fit.weighted_r
+    var weighted_jt = fit.weighted_jt
     var second = 0   # sum_i (W r)_i Hessian_p(f_i), (n, n)
     var mixed = -1   # sum_i (W r)_i d2f_i / dp dx, (n, mx)
     if of_x:
@@ -1330,58 +1369,63 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         second = r.forward.narrow(of_p, 1, mx, n)
         mixed = r.forward.narrow(of_p, 1, 0, mx)
     else:
+        var x_flat = r.forward.line(x_at)
         var data = r.forward.join([x_flat, weighted_r], 0)
         var curved = _ask_hessian(r.forward, _made(String("rot+dot"), program), r.n, data)
         second = r.forward.output(curved, asks.hess, [n, n])
-    var normal = r.forward.matmul(weighted_jt, jac)
+    var normal = r.forward.matmul(weighted_jt, fit.jac)
     var h = r.forward.add(normal, second)
     var right = weighted_jt
     var right_x = -1
     if of_x:
-        var first = r.forward.matmul(weighted_jt, by_x)
+        var first = r.forward.matmul(weighted_jt, fit.by_x)
         right_x = r.forward.add(first, mixed)
+    var system = h       # H on the free parameters
+    var sides = _Box()
     if lower_at >= 0 or upper_at >= 0:
         var low = _bound(r.forward, lower_at)
         var high = _bound(r.forward, upper_at)
-        var on = _on_bound(r.forward, r.n, low, high)
-        h = _free_system(r.forward, h, n, on)
-        right = _free_rows(r.forward, right, n, on)
+        var cost = _fit_cost(r.forward, weighted_jt, fit.jac_t, fit.residuals, weighted_r, n, m)
+        sides = _on_bound(r.forward, r.n, low, high, cost, True)
+        system = _free_system(r.forward, h, n, sides.on)
+        right = _free_rows(r.forward, right, n, sides.on)
         if of_x:
-            right_x = _free_rows(r.forward, right_x, n, on)
+            right_x = _free_rows(r.forward, right_x, n, sides.on)
         # the guard: the cost's gradient J^T W r in the parameters, where one is on a bound
         var guard_low = _bound(r.guard, lower_at)
         var guard_high = _bound(r.guard, upper_at)
-        var guard_x = r.guard.line(x_at)
-        var again = _ask_jacobian(r.guard, _made(String("rot"), program), r.n, guard_x)
-        var guard_model = r.guard.output(again, asks.fun, [m])
-        var guard_jac = r.guard.output(again, asks.jac, [m, n])
-        var guard_y = r.guard.line(y_at)
-        var guard_r = r.guard.sub(guard_model, guard_y)
-        if s_at >= 0:
-            var guard_s = r.guard.line(s_at)
-            var once = r.guard.div(guard_r, guard_s)
-            guard_r = r.guard.div(once, guard_s)
-        var guard_jt = r.guard.transpose(guard_jac)
-        var guard_column = r.guard.reshape(guard_r, [m, 1])
-        var pressed = r.guard.matmul(guard_jt, guard_column)
-        var cost_gradient = r.guard.reshape(pressed, [n])
-        var guard_on = _on_bound(r.guard, r.n, guard_low, guard_high)
-        var flag = _unpressed(r.guard, guard_on, cost_gradient)
+        var again = _fit_at(r.guard, program, asks, r.n, x_at, y_at, s_at, of_x, matrix, m, mx, n)
+        var guard_cost = _fit_cost(r.guard, again.weighted_jt, again.jac_t, again.residuals, again.weighted_r, n, m)
+        var guard_sides = _on_bound(r.guard, r.n, guard_low, guard_high, guard_cost, True)
+        var flag = _box_flag(r.guard, guard_sides, guard_cost.gradient, guard_cost.floor, of_bounds)
         r.refuse_if(flag, String(_DEGENERATE_WORDS))
-    var inverse = r.forward.call(String("linalg.inv"), [h], rule_mark(String("a"), 0), [n, n])
+    var inverse = _inverse_of(r.forward, system, n)
     var kept = -1     # S = H^-1 J^T W, (n, m)
-    var kept_s = -1   # 2 r / sigma, (m,)
+    var kept_s = -1   # 2 r / sigma, (m,); of a covariance matrix W r
     var kept_x = -1   # H^-1 dF/dx, (n, mx)
     if of_y or of_s:
         var s_matrix = r.forward.matmul(inverse, right)
         kept = _keep(r, s_matrix)
-    if of_s:
-        var ratio = r.forward.div(residuals, s_flat)
+    if of_s and matrix:
+        kept_s = _keep(r, weighted_r)
+    elif of_s:
+        var s_flat = r.forward.line(s_at)
+        var ratio = r.forward.div(fit.residuals, s_flat)
         var twice = r.forward.scale(ratio, Float32(2.0))
         kept_s = _keep(r, twice)
     if of_x:
         var x_matrix = r.forward.matmul(inverse, right_x)
         kept_x = _keep(r, x_matrix)
+    var kept_shift = -1   # dx / d(bounds)
+    var kept_low = -1
+    var kept_high = -1
+    if of_bounds:
+        var shift = _bound_shift(r.forward, inverse, h, n, sides.on)
+        kept_shift = _keep(r, shift)
+        if sides.low >= 0:
+            kept_low = _keep(r, sides.low)
+        if sides.high >= 0:
+            kept_high = _keep(r, sides.high)
     # BACKWARD
     var g = r.gradient()
     var g_column = r.backward.reshape(g, [n, 1])
@@ -1392,7 +1436,9 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         if of_y:
             var y_bar = r.backward.reshape(along, call.in_shapes[y_at].dims())
             r.give(y_at, y_bar)
-        if of_s:
+        if of_s and matrix:
+            _give_covariance(r, s_at, along, kept_s, m)
+        elif of_s:
             var each = r.backward.mul(kept_s, along)
             r.give(s_at, each)
     if of_x:
@@ -1401,7 +1447,26 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         var negative = r.backward.scale(product, Float32(-1.0))
         var x_bar = r.backward.reshape(negative, call.in_shapes[x_at].dims())
         r.give(x_at, x_bar)
+    if of_bounds:
+        _give_bounds(r, g_column, n, kept_shift, kept_low, kept_high, lower_at, upper_at, -1)
     return True
+
+
+def _give_covariance(mut r: RuleBuild, s_at: Int, along: Int, weighted_r: Int, m: Int) raises:
+    """The gradient of sigma given as the points' covariance matrix C (module note): W = C^-1, so dF = -J^T W dC W r and
+    the gradient is G = (S^T g)(W r)^T. The fit reads the lower triangle, whose value (i, j) stands at (j, i) too:
+    G + G^T below the diagonal, G on it, 0 above it."""
+    var along_column = r.backward.reshape(along, [m, 1])
+    var r_row = r.backward.reshape(weighted_r, [1, m])
+    var whole = r.backward.matmul(along_column, r_row)
+    var turned = r.backward.transpose(whole)
+    var both = r.backward.add(whole, turned)
+    var lower = r.backward.pattern(m, RULE_GE)
+    var below = r.backward.mul(both, lower)
+    var identity = r.backward.pattern(m, RULE_EQ)
+    var twice = r.backward.mul(whole, identity)
+    var c_bar = r.backward.sub(below, twice)
+    r.give(s_at, c_bar)
 
 
 # ---------------------------------------------------------------- integrate.solve_ivp
