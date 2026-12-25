@@ -24,7 +24,7 @@
       "signature": ["dist", "metric", "*", "p", "device"],
       "entry": {"operation": 18},
       "arrays": [
-        {"name": "dist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The distances, of any shape."}
+        {"name": "dist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The distances, of any shape."}
       ],
       "params": ["metric", "p", "device"],
       "outputs": [{"name": "rdist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The reduced distances, dist's shape."}],
@@ -36,7 +36,7 @@
       "signature": ["rdist", "metric", "*", "p", "device"],
       "entry": {"operation": 19},
       "arrays": [
-        {"name": "rdist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The reduced distances, of any shape."}
+        {"name": "rdist", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The reduced distances, of any shape."}
       ],
       "params": ["metric", "p", "device"],
       "outputs": [{"name": "dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances, rdist's shape."}],

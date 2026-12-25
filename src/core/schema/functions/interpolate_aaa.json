@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 87, "floats": 8},
       "entry_result": true,
       "dims": {},
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -30,7 +30,7 @@
       "entry": {"operation": 92},
       "arrays": [{"like": "a0", "name": "x"}, {"like": "a1", "name": "y"}],
       "params": [
-        {"name": "rtol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"80": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The largest miss allowed, relative to the largest |y|; None is 2.22e-16 to the power 0.75."},
+        {"name": "rtol", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"87": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The largest miss allowed, relative to the largest |y|; None is 2.22e-16 to the power 0.75."},
         {"name": "max_terms", "type": "number", "default": 100, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: max_terms must be an int, got float", "TypeError: mojolearn.interpolate: max_terms must be an int, got bool", "TypeError: mojolearn.interpolate: max_terms must be an int, got str", "TypeError: mojolearn.interpolate: max_terms must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most support points."},
         {"name": "clean_up", "type": "truthy", "default": true, "pack": {"int": 66}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether spurious poles are taken away."},
         {"like": "tol", "name": "clean_up_tol", "pack": {"float": 1}},

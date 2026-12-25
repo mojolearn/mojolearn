@@ -1,0 +1,11 @@
+diff --git a/metrics/metric_lent.mojo b/metrics/metric_lent.mojo
+--- a/metrics/metric_lent.mojo
++++ b/metrics/metric_lent.mojo
+@@ -35,6 +35,6 @@
+         if not on_device(dtype) or words < 1:
+             return address
+         var word = self.slots.word(address, words, True)
+-        self.kept.add(word, fold_x_slot(word), List[Int32]())
++        self.kept.add(word, self.kept.slots[0] if len(self.kept.slots) > 0 else fold_x_slot(word), List[Int32]())  # SABOTAGE w891-side-unread: every side reads the first side's slot
+         return word
+

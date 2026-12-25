@@ -34,12 +34,12 @@
          return 0
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
-@@ -999,6 +999,8 @@
+@@ -1145,6 +1145,8 @@
      var count = rows * (cols if rank == 2 else 1)
      if a[_A_OUT] != 0:
          _out_check(q, count, rank, rows, cols)
 +        if count >= 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
 +            return 0
+         pl.stays = False  # (the answer goes to the caller's `out`)
          comptime if DEVICE:
              pl.out_addr = a[_A_OUT]
-             pl.out_word = q[_I_OUT_DTYPE]

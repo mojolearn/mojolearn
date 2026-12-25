@@ -54,7 +54,7 @@ The largest rows:
 | linalg | 107 | 107 / 1 | 4 of 4 | float32 |
 | interpolate | 101 | 0 / 124 | 9 of 10 | float64 |
 | metrics | 100 | 180 / 2 | 2 of 4 | float64 scores |
-| ndimage | 74 | 48 / 9 | host entry | the input's width, int64 labels |
+| ndimage | 74 | 48 / 9 | the library's column (device bodies in `image/ndi_*device.mojo`) | the input's width, int64 labels |
 | optimize | 67 | 82 / 21 | 6 of 9; 15 take a user program | float32 x, text messages |
 | sparse | 61 | 27 / 0 | 4 of 5 | sparse parts |
 | spatial | 53 | 26 / 21 | 6 of 7 | float64 distances |
@@ -348,14 +348,45 @@ The groups, with what each touches:
   of `matrix_fn_entry.mojo`, `structured_fn_entry.mojo`, `tridiag_fn_entry.mojo` and `eig_general_fn_entry.mojo`, which
   assemble stacks, complex pairs or float64 words on the host between launches. Decided by: `identity.w890.*` and
   `src/capi/tests/member_cases_w890.json`.
-- **(5) metrics and spatial distances.** `spatial/distance_fn_entry.mojo`: `_up` gains the lent case, `_dist_ctx` the
-  context, and `land_words` at the end of its run writes the `DeviceAnswer`; `spatial/points_fn_entry.mojo` the same;
-  `metrics/metrics_fn_entry.mojo` for the pairwise tables (`metrics_pairwise*.json`). The scores of `metrics.json` answer
-  one number, which is a host value: their arrays are marked, and only the download goes. `metrics.json`,
-  `spatial_kdtree.json` and `spatial_geometry.json` have finite rules (step 1). The operands are float32 words (`_up`), the
-  distances float64. Test chain: `fft.dct` of a 2 x 2 matrix, whose float32 device answer is given to
-  `spatial.distance.cdist` as both operands; a session operation then reads the float64 distances (`copies` 1, `uploads` 0,
-  `downloads` 0).
+- **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
+  compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
+  are host values): the pairwise distances, kernels, paired
+  distances and two-vector distances of `spatial.distance` and `metrics` (55 with scipy.spatial's points, arcs, rectangles
+  and matrix checks), `cumsum` and `cumprod` in every real dtype, the 28 functions of `astro`, ndimage's 29 window
+  filters, nine of `interpolate`, the quantile family (6), 18 numerical utilities (`utils`, `utils.extmath`,
+  `utils.sparsefuncs`, the reduced distances), and the regression (18) and label-ranking (5) scores. The first sparse arrays
+  are marked: `utils`' CSR matrices lend their stored values, and the host checks the index parts. The table of all 985:
+  `~/mojolearn-evidence/w891/functions.tsv`. Decided by: the verify tests `identity.w891.*`, `member_cases_w891.json`,
+  `device_out_check.mojo` `test_lent_distances_and_sums_stay`, the five fault arms `w891-*` and the two of w880.
+  - **Step 3 of the recipe is one line for these families.** The root process context of a slot named in
+    `core/session_queue.mojo` IS the session's context, made so once at its first creation, so no run chooses one and an
+    ordinary call pays nothing. The x_prep context (`x_prep/store_slot.mojo`: every x_prep and metric program) is on it
+    too. A Metal copy into another context's buffer is refused, so two queues with a wait between them were no way.
+  - **Steps 1, 4 and 5 are `core/device_lent.mojo`:** `lent_words`, `answer_words`, `answer_land`, `LentAnswers` (in the
+    place of `FnResult.alloc`), `lent_marks` (an admission's finite or sign rule over a lent array) and `LentSlots` (a lent
+    array as a slot of the resident store, for a run that takes a hand-off X or a metric program's kept input).
+  - **A function that is an x_prep program** (`x_prep/fn_prog_run.mojo`: the utilities, the quantiles, the preprocessing
+    functions, most of `stats`' tests) takes `x_prep/fn_prog_lent.mojo` `FnProgLent`: `source`, `answer`, `run`, `land`. **A
+    score** takes `metrics/metric_lent.mojo` `MetricLent.side`.
+  - **An entry's `ints` never grows alone.** A union form's `"words"` past `ints` are the float words, so every such number
+    of the file moves by the words added (interpolate + 7, astro + 6, the regression scores + 3).
+  - The distances are float32 fields (the text here said float64); `ndimage` has device bodies (part (a) said host entry).
+
+  **Group (5): what is left (815 functions).** Their arrays still reach the run through the host: a tensor is downloaded
+  once and the record counts it. Not decided one by one: which of them take no array, which have a device body, and which
+  run on the CPU inside a GPU library without the notice that makes the record say so (core/host_ran.mojo).
+  Each line is one task, by the recipe:
+  - `metrics.json`: the classification, probability, curve and clustering scores. y_true's labels are encoded on the host
+    (`metrics/metrics_fn_labels.mojo`); y_score and X go by `MetricLent.side`, their `finite_text` moved into the entry.
+    `sample_weight` of r2_score and regression_report has no dtype word, so it is downloaded.
+  - `interpolate` (92): `InterpRun.load` / `take` take a lent array; each entry's checks of its points do not yet.
+  - `ndimage` (45): the Fourier filters, moves, morphology, distance transforms and measurements (`image/ndi_*device.mojo`).
+  - `sparse` (61): the solvers scale and transpose the matrix on the host before the first launch
+    (`spectral/sparse_linalg_fn_entry.mojo` `_linear`); those steps move to the device first.
+  - `utils.extmath.safe_sparse_dot`: two sparse operands go to a host reader (`decomposition/seam_sparse_product.mojo`).
+  - `preprocessing` and `feature_selection`: x_prep programs whose entry makes its RESULT by hand; `FnProgLent` fits.
+  - `optimize` (67), `integrate` (40, five of them in signal's entry), `cluster` (46), `spatial`'s hulls and trees (20,
+    which have finite rules in the schema) and the small families: nothing read beyond where their entry runs.
 
 Must not touch: a family's host body, or any entry of another group.
 

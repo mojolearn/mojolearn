@@ -14,11 +14,13 @@ from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_land, answer_words, lent_words
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
+from core.session_queue import ASTRO_CTX_SLOT
 from astro.math import FPtr, IPtr
 from astro.plan import (
-    ASTRO_OPERATIONS, ASTRO_SLOTS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, F_LEN,
+    ASTRO_OPERATIONS, ASTRO_SLOTS, W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT, F_LEN,
 )
 from astro.items import astro_item
 
@@ -26,10 +28,7 @@ from astro.items import astro_item
 #: small block keeps occupancy from collapsing on the register-heavy integrators (pkpd's reasoning, every vendor).
 comptime ASTRO_TPB = 64
 
-#: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
-#: command queues.
-comptime ASTRO_CTX_SLOT = ("MojolearnAstroContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                           else "MojolearnAstroContextFastV1")
+# (ASTRO_CTX_SLOT: this binding's ONE process-lifetime DeviceContext, the session's queue: core/session_queue.mojo)
 
 
 @always_inline
@@ -51,24 +50,26 @@ def _fptr(address: Int) -> FPtr:
 
 
 def _slot(ctx: DeviceContext, s: Int, a: List[Int], p: List[Int]) raises -> DeviceBuffer[DType.float32]:
-    """Slot s on the device: an input uploaded, an output or the scratch slot allocated, an unused slot one word."""
+    """Slot s on the device: an input uploaded or read where it is lent, an output or the scratch slot allocated (an output
+    that stays: its own words), an unused slot one word."""
     var nin = p[W_NIN]
     var nout = p[W_NOUT]
+    var there = (p[W_LENT] >> s) & 1 != 0
     if s < nin:
-        var cnt = p[W_CNT + s]
-        var buf = ctx.enqueue_create_buffer[DType.float32](cnt)
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=_fptr(a[s]))
-        return buf^
-    if s < nin + nout or (s == nin + nout and p[W_NSCR] > 0):
+        return lent_words[DType.float32](ctx, a[s], p[W_CNT + s], there)
+    if s < nin + nout:
+        return answer_words[DType.float32](ctx, a[s], p[W_CNT + s], there)
+    if s == nin + nout and p[W_NSCR] > 0:
         return ctx.enqueue_create_buffer[DType.float32](p[W_CNT + s])
     return ctx.enqueue_create_buffer[DType.float32](1)
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], s: Int, a: List[Int], p: List[Int]) raises:
-    """Enqueue the copy of output slot s into the caller's array (nothing for any other slot)."""
+    """Enqueue the end of output slot s: the copy into the caller's array, or the publishing pass where it stays (nothing for
+    any other slot)."""
     var nin = p[W_NIN]
     if s >= nin and s < nin + p[W_NOUT]:
-        ctx.enqueue_copy(dst_ptr=_fptr(a[s]), src_buf=buf)
+        answer_land(ctx, buf, a[s], p[W_CNT + s], (p[W_LENT] >> s) & 1 != 0, MEMBER_F32)
 
 
 def _run_device[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:

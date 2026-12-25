@@ -10,7 +10,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The distances."}
+      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 43}, "doc": "The distances."}
     },
     "params": {
       "throw": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Raise ValueError for a fault instead of answering False."},
@@ -25,7 +25,7 @@
       "doc": "The directed Hausdorff distance from the points u to the points v (scipy.spatial.distance.directed_hausdorff): the greatest Euclidean distance from a point of u to its nearest point of v, with the rows of that pair, the lowest on a tie. float64, the same bits on every device. rng is taken for SciPy's signature: nothing here is shuffled. Example: directed_hausdorff([[0, 0], [3, 4]], [[0, 0]]) is (5, 1, 0).",
       "signature": ["u", "v", "rng", "*", "device"],
       "entry": {"operation": 3},
-      "arrays": [{"like": "first", "name": "u", "doc": "Points, (M, N)."}, {"name": "v", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Points, (O, N)."}],
+      "arrays": [{"like": "first", "name": "u", "doc": "Points, (M, N)."}, {"name": "v", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 44}, "doc": "Points, (O, N)."}],
       "params": [{"name": "rng", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "SciPy shuffles the points to stop sooner; the answer does not depend on it, and nothing is shuffled here."}, "device"],
       "outputs": [{"name": "d", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The distance."}, {"name": "index_1", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of u."}, {"name": "index_2", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The row of v."}]
     },

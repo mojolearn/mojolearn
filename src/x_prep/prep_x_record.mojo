@@ -221,7 +221,7 @@ def _execute_at(call: _Call, address: Int, host: Int, scratch: Int, output: Int,
     var ranges = (scratch == 0 or has_out or has_scratch) and (flags & PREP_ROUTE_RANGES) != 0
     if not ranges:
         for i in range(len(inputs)):  # driver-loop: over the program's input records
-            if inputs[i].source >= 0 or inputs[i].rows:
+            if inputs[i].source != -1 or inputs[i].rows:
                 raise Error("RuntimeError: x_prep member: a resident or row-gathered input needs the range runner")
     var key = call[].route.second
     var owned = List[Int](capacity=2 * len(inputs))

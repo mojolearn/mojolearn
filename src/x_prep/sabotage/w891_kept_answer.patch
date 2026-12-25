@@ -1,0 +1,10 @@
+diff --git a/x_prep/x_prep_native_owner_run.mojo b/x_prep/x_prep_native_owner_run.mojo
+--- a/x_prep/x_prep_native_owner_run.mojo
++++ b/x_prep/x_prep_native_owner_run.mojo
+@@ -163,5 +163,5 @@
+         outs = _merge_pairs(pairs^)
+     for i in range(len(stays)):  # small-loop(four words an answer that stays; none in an ordinary run)
+-        outs.append(stays[i])
++        pass  # SABOTAGE w891-kept-answer (lane w891): an answer that stays is never copied out of the arena
+     var nst = len(program) // 16
+     var pa = Int(program.unsafe_ptr())

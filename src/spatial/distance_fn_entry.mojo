@@ -56,7 +56,8 @@ THE REQUEST (descriptor; every word borrowed until return):
     22 working_memory given, 23 out's rank, 24..31 out's extents, 32 Y's dtype code, 33 metric_kwargs' count,
     34 metric_kwargs' key bytes, 35 reduce_func given (refused), 36 gamma given (1) or None (0) (cdist, pdist:
     out's dtype word, with core/device_write.mojo DEVICE_ARRAY_BIT when out is device memory), 37 degree given
-    (pairwise_kernels' keyword; the named polynomial_kernel always gives it), 38 coef0 given (likewise), 39 filter_params
+    (pairwise_kernels' keyword; the named polynomial_kernel always gives it), 38 coef0 given (likewise), 39 filter_params;
+    in the distances' rows, which take none of the three, 37 V's, 38 VI's and 39 w's dtype word
   floats (DISTANCE_FN_FLOATS = 6): 0 p, 1 missing_values, 2 working_memory (MiB), 3 gamma, 4 degree, 5 coef0
   result: the handle of the RESULT minted here, 0 when `out` was given
 
@@ -70,6 +71,13 @@ loop over rows or elements on the GPU path; the admission's finiteness test (sci
 one host pass every function's admission makes (core/function_call.mojo's finite_text does the same). The blocked
 forms (pairwise_distances_argmin(_min), pairwise_distances_chunked) upload the inputs once too and launch per block
 of rows into one device buffer (`_device_blocks`); the argmin reduces each block on the device.
+
+ON THE DEVICE FROM THE NODE BEFORE (lane w891; core/device_lent.mojo). A float32 array whose dtype word carries
+DEVICE_ARRAY_BIT (X, Y, w, V, VI; squareform's X in each of its dtypes) lies in device memory: the run reads it there and
+its answer is the RESULT's device field, written by the run's own launch: nothing crosses to the host but the words an
+admission rule raises (`lent_marks`, `_sq_marks_there`) and mahalanobis' default VI, a d x d parameter that the covariance
+program answers on the host as every fit does. One number (a function of two vectors) is the host's. The context is the
+session's own (core/session_queue.mojo). A bool array is not lent: it is widened from the caller's bytes.
 
 CARE: once per call: the admission (a handful of compares), at most one copy of each input (BOOL inputs widened to
 float32 on their column, the stacked rows of SciPy's default VI), the launches, the output once. A caller who does not
@@ -86,9 +94,16 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, M
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
-from core.device_write import land_words
+from core.device_lent import (
+    LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, answer_land, answer_words, lent_marks, lent_words,
+)
+from core.device_result import DeviceAnswer
+from core.device_write import DEVICE_ARRAY_BIT, land_words, on_device
+from core.fold_x_word import fold_x_word
+from core.session_context import sequence_ctx
+from core.session_queue import DISTANCE_CTX_SLOT
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_log64
+from checks.numerics import identical_log64
 from std.math import sqrt
 from neighbors.impl.distance.detail.distance_cells import (
     pair_distance, pd_nan, pd_metric_takes_weights, pd_metric_is_boolean, l2_unexp_core,
@@ -98,7 +113,7 @@ from neighbors.impl.distance.detail.distance_cells import (
     PD_PRECOMPUTED, sqeuclidean_rows, cityblock_rows, paired_cosine_rows, jensenshannon_rows,
 )
 from core.result_store import result_shaped
-from core.transfer import transfer_upload_list
+from core.transfer import transfer_download_list, transfer_upload_list
 # lane w530-t4: the one pairwise kernel body (scikit-learn's metrics.pairwise kernels)
 from kernel_methods.kernel_cells import (
     pair_kernel, PK_LINEAR, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_SIGMOID, PK_RBF, PK_LAPLACIAN, PK_COSINE, PK_CHI2,
@@ -109,6 +124,7 @@ from covariance.fn_entry import cov_fn_plan
 from covariance.run import cov_fit_run
 from covariance.words import COV_KIND_EMPIRICAL
 from x_prep.prep_classify_prog_run import ClsBorrowed
+from x_prep.store_slot import X_PREP_STORE, x_prep_ctx
 
 comptime DPtr = MutPointer[Float32, MutAnyOrigin]
 comptime _I = MutPointer[Int, MutUntrackedOrigin]
@@ -188,6 +204,10 @@ comptime _I_KW_BYTES = 34
 comptime _I_REDUCE = 35
 comptime _I_GGIVEN = 36
 comptime _I_OUT_DTYPE = 36  # (cdist and pdist, which take no gamma: out's dtype word)
+#: (lane w891) V's, VI's and w's dtype words, in the distances' rows, which take no degree, coef0 or filter_params
+comptime _I_V_DTYPE = 37
+comptime _I_VI_DTYPE = 38
+comptime _I_W_DTYPE = 39
 comptime _I_DGIVEN = 37
 comptime _I_CGIVEN = 38
 comptime _I_FILTER = 39
@@ -212,10 +232,36 @@ comptime _TPB = 256
 #: block and the argmin's block of output rows
 comptime _WORKING_MEMORY_MIB = 1024.0
 
-comptime _CTX_NAME = "MojolearnDistanceContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDistanceContextFastV1"
+
+# which of a run's arrays are device memory (`_Plan.lent`, `_KPlan.lent`; lane w891)
+comptime _ON_X = 1
+comptime _ON_Y = 2
+comptime _ON_W = 4
+comptime _ON_V = 8
+comptime _ON_VI = 16
 
 
-@fieldwise_init
+struct _Held(Movable):
+    """What a run reads through addresses beside the caller's arrays, named after its last wait (`keep`): the float32 words
+    made of bool inputs, the parameters derived from the data, and the buffers of those that were derived on the device."""
+    var x: List[Float32]
+    var y: List[Float32]
+    var w: List[Float32]
+    var vi: List[Float32]
+    var there: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self):
+        self.x = List[Float32]()
+        self.y = List[Float32]()
+        self.w = List[Float32]()
+        self.vi = List[Float32]()
+        self.there = List[DeviceBuffer[DType.float32]]()
+
+    def keep(self):
+        """Named after the run (AGENTS.md part 6)."""
+        pass
+
+
 struct _Plan(ImplicitlyCopyable, Movable):
     """One computation of distances: the float32 rows (addresses), the layout and the metric's values, decided once
     by the admission."""
@@ -241,6 +287,33 @@ struct _Plan(ImplicitlyCopyable, Movable):
     #: GPU column, which widens the distances on the device and hands them over once
     var out_addr: Int
     var out_word: Int
+    #: lane w891: the arrays above that are device memory (_ON_*), and whether the answers' addresses are (a RESULT's device
+    #: fields, core/device_result.mojo); both 0 on the CPU column
+    var lent: Int
+    var stays: Bool
+
+    def __init__(out self, mode: Int):
+        """No array yet, the values the references default to."""
+        self.x = 0
+        self.y = 0
+        self.w = 0
+        self.vi = 0
+        self.m = 0
+        self.n = 0
+        self.k = 0
+        self.mode = mode
+        self.p = Float32(2.0)
+        self.scale = Float32(1.0)
+        self.mv = pd_nan()
+        self.mv_is_nan = True
+        self.undef_nan = True
+        self.root = False
+        self.am_idx = 0
+        self.am_min = 0
+        self.out_addr = 0
+        self.out_word = 0
+        self.lent = 0
+        self.stays = False
 
 
 # ------------------------------------------------------------------------------------------------ the cell and the row
@@ -398,15 +471,7 @@ def _cells_of(pl: _Plan) -> Int:
 
 
 def _dist_ctx() raises -> DeviceContext:
-    return process_ctx[_CTX_NAME]()
-
-
-def _up(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
-    """A device copy of `count` float32 words at `addr` (one word, unread, when there are none)."""
-    var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
-    if count > 0 and addr != 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=DPtr(unsafe_from_address=addr))
-    return buf^
+    return process_ctx[DISTANCE_CTX_SLOT]()
 
 
 def _host_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
@@ -447,16 +512,17 @@ def _host_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
 
 
 def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
-    """A GPU column: X (and Y, w, VI) uploaded once, one kernel launch, the output downloaded once into `dst`, or into
-    the caller's float64 `out` (`pl.out_addr`: `dst` is not read)."""
+    """A GPU column: X (and Y, w, VI) uploaded once, or read where a caller lent them, one kernel launch, the output
+    downloaded once into `dst` (left there where `dst` is the RESULT's device memory, `pl.stays`), or into the caller's
+    float64 `out` (`pl.out_addr`: `dst` is not read)."""
     var ctx = _dist_ctx()
     var cells = _cells_of(pl)
-    var dx = _up(ctx, pl.x, pl.m * pl.k)
+    var dx = lent_words[DType.float32](ctx, pl.x, pl.m * pl.k, (pl.lent & _ON_X) != 0)
     var full = pl.mode == _MODE_FULL
-    var dy = _up(ctx, pl.y if full else 0, pl.n * pl.k if full else 0)
-    var dw = _up(ctx, pl.w, pl.k if pl.w != 0 else 0)
-    var dvi = _up(ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0)
-    var dout = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
+    var dy = lent_words[DType.float32](ctx, pl.y if full else 0, pl.n * pl.k if full else 0, (pl.lent & _ON_Y) != 0)
+    var dw = lent_words[DType.float32](ctx, pl.w, pl.k if pl.w != 0 else 0, (pl.lent & _ON_W) != 0)
+    var dvi = lent_words[DType.float32](ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0, (pl.lent & _ON_VI) != 0)
+    var dout = answer_words[DType.float32](ctx, dst, cells, pl.stays)
     var launch_cells = pl.m * (pl.n if full else pl.m)
     if launch_cells > 0:
         ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
@@ -474,8 +540,8 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
         land_words[DType.uint64](ctx, wide, pl.out_addr, cells, pl.out_word)
         ctx.synchronize()
         _ = wide^
-    elif cells > 0:
-        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+    else:
+        answer_land(ctx, dout, dst, cells, pl.stays, MEMBER_F32)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
     _ = dy^
@@ -510,25 +576,31 @@ def _host_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: List[
 
 def _device_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: List[Int]) raises:
     """A GPU column of the blocked forms: X, Y, w and VI uploaded ONCE (audit w530-t3a: the blocks used to upload
-    them again per block), then one launch per block of `block` rows of X into ONE device buffer every block reuses.
+    them again per block), or read where a caller lent them, then one launch per block of `block` rows of X into ONE
+    device buffer every block reuses.
     pairwise_distances_chunked downloads each block into its field dsts[b]; pairwise_distances_argmin(_min) reduces
     each block on the device (`_argmin_row`, one thread per row, at the block's rows) and downloads the indices and
-    minima of every row once at the end. Only the distances of one block are ever held on the device."""
+    minima of every row once at the end. Only the distances of one block are ever held on the device. Where the answers
+    stay (`pl.stays`), each chunk is written in its own field, and the indices and minima in theirs."""
     var ctx = _dist_ctx()
-    var dx = _up(ctx, pl.x, pl.m * pl.k)
-    var dy = _up(ctx, pl.y, pl.n * pl.k)
-    var dw = _up(ctx, pl.w, pl.k if pl.w != 0 else 0)
-    var dvi = _up(ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0)
-    var cap = (block if block < pl.m else pl.m) * pl.n
-    var dout = ctx.enqueue_create_buffer[DType.float32](cap if cap > 0 else 1)
+    var dx = lent_words[DType.float32](ctx, pl.x, pl.m * pl.k, (pl.lent & _ON_X) != 0)
+    var dy = lent_words[DType.float32](ctx, pl.y, pl.n * pl.k, (pl.lent & _ON_Y) != 0)
+    var dw = lent_words[DType.float32](ctx, pl.w, pl.k if pl.w != 0 else 0, (pl.lent & _ON_W) != 0)
+    var dvi = lent_words[DType.float32](ctx, pl.vi, pl.k * pl.k if pl.vi != 0 else 0, (pl.lent & _ON_VI) != 0)
     var am = pl.am_idx != 0
-    var di = ctx.enqueue_create_buffer[DType.int64](pl.m if (am and pl.m > 0) else 1)
-    var dm = ctx.enqueue_create_buffer[DType.float32](pl.m if (am and pl.m > 0) else 1)
+    var in_place = pl.stays and not am
+    var cap = (block if block < pl.m else pl.m) * pl.n
+    var dout = ctx.enqueue_create_buffer[DType.float32](cap if (cap > 0 and not in_place) else 1)
+    var reduced = pl.m if am else 0
+    var di = answer_words[DType.int64](ctx, pl.am_idx, reduced, pl.stays)
+    var dm = answer_words[DType.float32](ctx, pl.am_min, reduced, pl.stays)
     var r0 = 0
     var b = 0
     while r0 < pl.m:  # driver-loop: over the blocks of output rows (working_memory), not over rows
         var rows = block if r0 + block <= pl.m else pl.m - r0
         var cells = rows * pl.n
+        if in_place:
+            dout = answer_words[DType.float32](ctx, dsts[b], cells, True)
         if cells > 0:
             ctx.enqueue_function[_pair_kernel[METRIC, WEIGHTED]](
                 dout.unsafe_ptr(), dx.unsafe_ptr() + r0 * pl.k, dy.unsafe_ptr(), dw.unsafe_ptr(), dvi.unsafe_ptr(),
@@ -540,6 +612,8 @@ def _device_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: Lis
             if rows > 0:
                 ctx.enqueue_function[_argmin_kernel](dout.unsafe_ptr(), Int64(rows), Int64(pl.n), di.unsafe_ptr(),
                                                      dm.unsafe_ptr(), Int64(r0), grid_dim=_grid(rows), block_dim=_TPB)
+        elif in_place:
+            answer_land(ctx, dout, dsts[b], cells, True, MEMBER_F32)  # (its own words: nothing rewrites them)
         elif cells > 0:
             var part = dout.create_sub_buffer[DType.float32](0, cells)
             ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dsts[b]), src_buf=part)
@@ -547,9 +621,8 @@ def _device_blocks[METRIC: Int, WEIGHTED: Bool](pl: _Plan, block: Int, dsts: Lis
             _ = part^
         r0 += rows
         b += 1
-    if am and pl.m > 0:
-        ctx.enqueue_copy(dst_ptr=_I64P(unsafe_from_address=pl.am_idx), src_buf=di)
-        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=pl.am_min), src_buf=dm)
+    answer_land(ctx, di, pl.am_idx, reduced, pl.stays, MEMBER_I64)
+    answer_land(ctx, dm, pl.am_min, reduced, pl.stays, MEMBER_F32)
     ctx.synchronize()
     _ = dx^  # read by the launches: named after the synchronize (AGENTS.md part 6)
     _ = dy^
@@ -630,29 +703,32 @@ def _run_pairs[DEVICE: Bool](metric: Int, pl: _Plan, dst: Int, block: Int, dsts:
         raise Error("RuntimeError: mojolearn distance entry: unknown metric code " + String(metric))
 
 
-def _seuclidean_weights[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, v: Int, mut held: List[Float32]) raises:
-    """SciPy's seuclidean weights 1 / V into `held` (k words): V given, or the variance of each column over the rows
-    of X then Y. A GPU column computes them on the device (one thread per column)."""
-    held = List[Float32](length=k if k > 0 else 1, fill=Float32(0))
-    var hp = Int(held.unsafe_ptr())
+def _seuclidean_weights[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, v: Int, mut held: _Held,
+                                      mut lent: Int) raises -> Int:
+    """The address of SciPy's seuclidean weights 1 / V (k words, in `held`): V given, or the variance of each column over
+    the rows of X then Y. A GPU column computes them on the device (one thread per column) and leaves them there (`lent`
+    gains _ON_W), queued before the run that reads them: they used to come down and go up again."""
     comptime if DEVICE:
         var ctx = _dist_ctx()
-        var dx = _up(ctx, x, m * k)
-        var dy = _up(ctx, y, n * k)
-        var dv = _up(ctx, v, k if v != 0 else 0)
+        var dx = lent_words[DType.float32](ctx, x, m * k, (lent & _ON_X) != 0)
+        var dy = lent_words[DType.float32](ctx, y, n * k, (lent & _ON_Y) != 0)
+        var dv = lent_words[DType.float32](ctx, v, k if v != 0 else 0, (lent & _ON_V) != 0)
         var dw = ctx.enqueue_create_buffer[DType.float32](k if k > 0 else 1)
         ctx.enqueue_function[_weight_kernel](
             dw.unsafe_ptr(), dx.unsafe_ptr(), Int64(m), dy.unsafe_ptr(), Int64(n), Int64(k), dv.unsafe_ptr(),
             Int32(1 if v != 0 else 0), grid_dim=_grid(k), block_dim=_TPB,
         )
-        if k > 0:
-            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=hp), src_buf=dw)
-        ctx.synchronize()
-        _ = dx^
-        _ = dy^
-        _ = dv^
-        _ = dw^
+        var address = Int(dw.unsafe_ptr())
+        # the launch above is waited for by the run: its buffers are held to there
+        held.there.append(dx^)
+        held.there.append(dy^)
+        held.there.append(dv^)
+        held.there.append(dw^)
+        lent |= _ON_W
+        return address
     else:
+        held.w = List[Float32](length=k if k > 0 else 1, fill=Float32(0))
+        var hp = Int(held.w.unsafe_ptr())
         var px = DPtr(unsafe_from_address=x)
         var py = DPtr(unsafe_from_address=y)
         var pv = DPtr(unsafe_from_address=v)
@@ -663,14 +739,48 @@ def _seuclidean_weights[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, v:
             po.unsafe_store(f, _column_weight(f, px, m, py, n, k, pv, given))
 
         host_parallelize(col, k, k * (m + n))
+        return hp
 
 
-def _scipy_vi[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, mut held: List[Float32]) raises -> Float32:
+def _stacked_there(x: Int, m: Int, y: Int, n: Int, k: Int, lent: Int) raises -> Int:
+    """`_scipy_vi`'s stacked rows for arrays of which one is lent on the device: a slot of the resident store the covariance
+    program reads its X from, each array brought to it there (a lent one device to device). The slot's id."""
+    var ctx = x_prep_ctx()
+    var store = X_PREP_STORE.get_or_create_ptr()
+    var rows = m + n
+    var id = store[].create(ctx, rows * k)
+    var words = lent_words[DType.float32](ctx, Int(store[].ptr(id, rows * k)), rows * k, True)
+    var dx = lent_words[DType.float32](ctx, x, m * k, (lent & _ON_X) != 0)
+    var dy = lent_words[DType.float32](ctx, y, n * k, (lent & _ON_Y) != 0)
+    if m * k > 0:
+        ctx.enqueue_copy(dst_buf=words.create_sub_buffer[DType.float32](0, m * k), src_buf=dx)
+    if n * k > 0:
+        ctx.enqueue_copy(dst_buf=words.create_sub_buffer[DType.float32](m * k, n * k), src_buf=dy)
+    ctx.synchronize()
+    _ = dx^  # read by the copies: named after the wait
+    _ = dy^
+    _ = words^
+    return id
+
+
+def _scipy_vi[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, lent: Int, mut held: List[Float32]) raises -> Float32:
     """SciPy's default VI (`inv(cov(vstack([XA, XB]).T)).T`, the covariance with ddof 1): the precision of the
     maximum-likelihood covariance of the stacked rows, computed by the covariance family's own program on this
     column (covariance/run.mojo `cov_fit_run`, EmpiricalCovariance's precision_: one body), into `held`; returns the
-    factor (rows - 1) / rows that turns it into SciPy's VI, applied to the quadratic form before its root."""
+    factor (rows - 1) / rows that turns it into SciPy's VI, applied to the quadratic form before its root. The k x k
+    precision is a parameter of the call: the program answers it on the host, as every fit's is."""
     var rows = m + n
+    comptime if DEVICE:
+        if lent != 0:
+            var id = _stacked_there(x, m, y, n, k, lent)
+            var none = 0
+            try:
+                var made = cov_fit_run(cov_fn_plan[DEVICE](), ClsBorrowed(fold_x_word(id), rows * k, 0, 0, 0, 0), rows, k,
+                                       COV_KIND_EMPIRICAL, False, 0.0, True, -1, none)
+                held = made.precision.copy()
+            finally:
+                X_PREP_STORE.get_or_create_ptr()[].free(x_prep_ctx(), id)
+            return ftz(identical_div(Float32(rows - 1), Float32(rows)))
     var stacked = List[Float32](length=rows * k if rows * k > 0 else 1, fill=Float32(0))
     if m * k > 0:
         unsafe_memcpy(dest=stacked.unsafe_ptr(), src=DPtr(unsafe_from_address=x), count=m * k)
@@ -730,11 +840,25 @@ def _float_rows[DEVICE: Bool](addr: Int, dtype: Int, count: Int, mut held: List[
 
 
 # ------------------------------------------------------------------------------------------------ admission
-def _finite_check(addr: Int, count: Int, mode: Int, name: String) raises:
+def _finite_words(infinite: Bool, nan: Bool, mode: Int, name: String) raises:
+    """`_finite_check`'s refusals of what a pass over an input found."""
+    if infinite:
+        raise Error("ValueError: Input " + name + " contains infinity or a value too large for dtype('float32').")
+    if mode == 1 and nan:
+        raise Error("ValueError: Input " + name + " contains NaN.")
+
+
+def _finite_check[DEVICE: Bool](addr: Int, count: Int, mode: Int, name: String, dtype_word: Int) raises:
     """scikit-learn's ensure_all_finite on an input (mode 1 True: no NaN, no infinity; 2 'allow-nan': no infinity),
-    in its words. One parallel pass over the words (the admission's own pass, as every function's finite test)."""
+    in its words. One parallel pass over the words (the admission's own pass, as every function's finite test); of an array
+    lent on the device (`dtype_word`), one launch there."""
     if mode == 0 or addr == 0 or count <= 0:
         return
+    comptime if DEVICE:
+        if on_device(dtype_word):
+            var marks = lent_marks(_dist_ctx(), addr, count)
+            _finite_words((marks & LENT_INFINITE) != 0, (marks & LENT_NAN) != 0, mode, name)
+            return
     var px = DPtr(unsafe_from_address=addr)
     var chunk = 65536
     var tasks = (count + chunk - 1) // chunk
@@ -752,11 +876,12 @@ def _finite_check(addr: Int, count: Int, mode: Int, name: String) raises:
                 pf.unsafe_store(2 * c + 1, Int32(1))
 
     host_parallelize(scan, tasks, count)
+    var nan = False
+    var infinite = False
     for c in range(tasks):  # driver-loop: over the scan's tasks (one per 65536 words), not over elements
-        if flags[2 * c + 1] != 0:
-            raise Error("ValueError: Input " + name + " contains infinity or a value too large for dtype('float32').")
-        if mode == 1 and flags[2 * c] != 0:
-            raise Error("ValueError: Input " + name + " contains NaN.")
+        nan = nan or flags[2 * c] != 0
+        infinite = infinite or flags[2 * c + 1] != 0
+    _finite_words(infinite, nan, mode, name)
 
 
 def _metric_kwargs_p(a: _I, q: _I, mut p: Float32, mut given: Bool, who: String) raises:
@@ -817,9 +942,10 @@ def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
 
 def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     op: Int, a: MutPointer[Int, ao], q: MutPointer[Int, qo], f: MutPointer[Float64, fo], mut pl: _Plan,
-    mut hx: List[Float32], mut hy: List[Float32], mut hw: List[Float32], mut hvi: List[Float32], who: String,
+    mut held: _Held, who: String,
 ) raises -> Int:
-    """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`. The
+    """Admission and the data-derived values of ops 0, 1, 3-11: returns the metric code that runs; fills `pl`, and `held`
+    with what the run reads beside the caller's arrays. The
     request's words are the caller's, or a list a function here made (its pointer keeps the list alive)."""
     var m = q[_I_M]
     var k = q[_I_D]
@@ -850,11 +976,17 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
         if metric == PD_NAN_EUCLIDEAN or op == DISTANCE_FN_NAN_EUCLIDEAN:
             fin = 2 if fin != 0 else 0
         if q[_I_XDTYPE] != MEMBER_BOOL:
-            _finite_check(a[_A_X], m * k, fin, "X")
+            _finite_check[DEVICE](a[_A_X], m * k, fin, "X", q[_I_XDTYPE])
         if has_y and q[_I_YDTYPE] != MEMBER_BOOL:
-            _finite_check(a[_A_Y], n * k, fin, "Y")
-    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], m * k, hx)
-    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], n * k, hy) if has_y else 0
+            _finite_check[DEVICE](a[_A_Y], n * k, fin, "Y", q[_I_YDTYPE])
+    var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], m * k, held.x)
+    var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], n * k, held.y) if has_y else 0
+    comptime if DEVICE:
+        # lane w891: which arrays a caller lent on the device (once per call; float32, the dtype the schema lends)
+        pl.lent = ((_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[_I_YDTYPE]) else 0)
+                   | (_ON_W if on_device(q[_I_W_DTYPE]) else 0) | (_ON_V if on_device(q[_I_V_DTYPE]) else 0)
+                   | (_ON_VI if on_device(q[_I_VI_DTYPE]) else 0))
+        pl.stays = pl.lent != 0
     pl.x = x
     pl.y = y if has_y else x
     pl.m = m
@@ -870,7 +1002,11 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     var w = a[_A_W]
     if w != 0 and not pd_metric_takes_weights(metric):
         raise Error("TypeError: " + who + ": metric '" + _metric_name(metric) + "' takes no weights w")
-    if w != 0:
+    if (pl.lent & _ON_W) != 0:
+        comptime if DEVICE:
+            if (lent_marks(_dist_ctx(), w, k) & LENT_NEGATIVE) != 0:
+                raise Error("ValueError: Input weights should be all non-negative")
+    elif w != 0:
         # SciPy's _validate_weights: the k weights (a parameter vector, read once at admission)
         var pw = DPtr(unsafe_from_address=w)
         for t in range(k):  # driver-loop: over the weight vector's k words (a parameter of the call, not data rows)
@@ -883,9 +1019,8 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
     if metric == PD_SEUCLIDEAN:
         if a[_A_V] == 0 and y_given:
             raise Error("ValueError: The 'V' parameter is required for the seuclidean metric when Y is passed.")
-        _seuclidean_weights[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
-                                    a[_A_V], hw)
-        pl.w = Int(hw.unsafe_ptr())
+        pl.w = _seuclidean_weights[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
+                                           a[_A_V], held, pl.lent)
     elif a[_A_V] != 0:
         raise Error("TypeError: " + who + ": V is the seuclidean metric's; metric '" + _metric_name(metric)
                     + "' takes none")
@@ -900,8 +1035,9 @@ def _prepare[ao: MutOrigin, qo: MutOrigin, fo: MutOrigin, //, DEVICE: Bool](
                 raise Error("ValueError: The number of observations (" + String(rows) + ") is too small; the "
                             + "covariance matrix is singular. For observations with " + String(k) + " dimensions, "
                             + "at least " + String(k + 1) + " observations are required.")
-            pl.scale = _scipy_vi[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k, hvi)
-            pl.vi = Int(hvi.unsafe_ptr())
+            pl.scale = _scipy_vi[DEVICE](x, m, y if (has_y and scipy_fn) else 0, n if (has_y and scipy_fn) else 0, k,
+                                         pl.lent & (_ON_X | _ON_Y), held.vi)
+            pl.vi = Int(held.vi.unsafe_ptr())
     elif a[_A_VI] != 0:
         raise Error("TypeError: " + who + ": VI is the mahalanobis metric's; metric '" + _metric_name(metric)
                     + "' takes none")
@@ -990,14 +1126,11 @@ def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
 
 def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     """cdist, pdist, pairwise_distances and the scikit-learn named forms: one layout of one metric."""
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-    var hx = List[Float32]()
-    var hy = List[Float32]()
-    var hw = List[Float32]()
-    var hvi = List[Float32]()
+    var pl = _Plan(_MODE_FULL)
+    var held = _Held()
     if op == DISTANCE_FN_PAIRWISE and q[_I_METRIC] == PD_PRECOMPUTED:
-        return _precomputed(a, q)
-    var metric = _prepare[DEVICE](op, a, q, f, pl, hx, hy, hw, hvi, who)
+        return _precomputed[DEVICE](a, q)
+    var metric = _prepare[DEVICE](op, a, q, f, pl, held, who)
     var has_y = a[_A_Y] != 0
     var rank = 2
     var rows = pl.m
@@ -1014,6 +1147,7 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
     var count = rows * (cols if rank == 2 else 1)
     if a[_A_OUT] != 0:
         _out_check(q, count, rank, rows, cols)
+        pl.stays = False  # (the answer goes to the caller's `out`)
         comptime if DEVICE:
             pl.out_addr = a[_A_OUT]
             pl.out_word = q[_I_OUT_DTYPE]
@@ -1023,20 +1157,31 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
             _run_pairs[DEVICE](metric, pl, Int(narrow.unsafe_ptr()), 0, List[Int]())
             _widen_out(Int(narrow.unsafe_ptr()), a[_A_OUT], count)
             _ = len(narrow)
-        _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
-        _ = len(hy)
-        _ = len(hw)
-        _ = len(hvi)
+        held.keep()  # read by the run (AGENTS.md part 6: named after the last use)
         return 0
+    var fields = List[ResultArray]()
+    comptime if DEVICE:
+        if pl.stays and count > 0:
+            # lane w891: an array was lent on the device, so the distances stay there: the run's one launch writes the field
+            var answer = DeviceAnswer(_dist_ctx(), 4 * count)
+            _run_pairs[DEVICE](metric, pl, answer.address, 0, List[Int]())
+            held.keep()
+            fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(rank, rows, cols)))
+            return result_mint(-1, fields^)
+        pl.stays = False  # (no distance: an empty host field)
     var field = _f32_field(_out_name(op), rank, rows, cols)
     _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
-    _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
-    _ = len(hy)
-    _ = len(hw)
-    _ = len(hvi)
-    var fields = List[ResultArray]()
+    held.keep()  # read by the run (AGENTS.md part 6: named after the last use)
     fields.append(field^)
     return result_mint(-1, fields^)
+
+
+def _shape_of(rank: Int, rows: Int, cols: Int) -> List[Int]:
+    """The extents of a vector or a matrix."""
+    var shape = List[Int](length=1, fill=rows)
+    if rank == 2:
+        shape.append(cols)
+    return shape^
 
 
 def distance_condensed[DEVICE: Bool](x: Int, m: Int, k: Int, metric: Int, dst: Int) raises:
@@ -1051,21 +1196,14 @@ def distance_condensed[DEVICE: Bool](x: Int, m: Int, k: Int, metric: Int, dst: I
     q[_I_D] = k
     q[_I_METRIC] = metric
     q[_I_XDTYPE] = MEMBER_F32
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_COND, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-    var hx = List[Float32]()
-    var hy = List[Float32]()
-    var hw = List[Float32]()
-    var hvi = List[Float32]()
-    var run = _prepare[DEVICE](DISTANCE_FN_PDIST, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, hx, hy, hw, hvi,
-                               "pdist")
-    pl.mode = _MODE_COND
+    var pl = _Plan(_MODE_COND)
+    var held = _Held()
+    var run = _prepare[DEVICE](DISTANCE_FN_PDIST, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, held, "pdist")
     _run_pairs[DEVICE](run, pl, dst, 0, List[Int]())
-    _ = len(hx)  # read by the run through their addresses: named after it
-    _ = len(hw)
-    _ = len(hvi)
+    held.keep()  # read by the run through their addresses: named after it
 
 
-def _precomputed_check(a: _I, q: _I) raises:
+def _precomputed_check[DEVICE: Bool](a: _I, q: _I) raises:
     """pairwise_distances(metric='precomputed')'s checks of X (scikit-learn's check_pairwise_arrays(precomputed=True)
     and check_non_negative, their words): (n_queries, n_indexed) against Y when Y is given, finite as asked, no
     negative value. One parallel pass over the rows (admission)."""
@@ -1074,40 +1212,47 @@ def _precomputed_check(a: _I, q: _I) raises:
     if a[_A_Y] != 0 and q[_I_N] != k:
         raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
                     + String(k) + ") for " + String(q[_I_N]) + " indexed.")
-    _finite_check(a[_A_X], m * k, q[_I_FINITE], "X")
-    var px = DPtr(unsafe_from_address=a[_A_X])
-    var bad = List[Int32](length=1, fill=Int32(0))
-    var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
-
-    def neg(r: Int) {imm px, imm pb, imm k}:
-        for c in range(k):
-            if px.unsafe_load(r * k + c) < Float32(0):
-                pb.unsafe_store(0, Int32(1))
-
-    host_parallelize(neg, m, m * k)
-    if bad[0] != 0:
+    _finite_check[DEVICE](a[_A_X], m * k, q[_I_FINITE], "X", q[_I_XDTYPE])
+    if _any_negative[DEVICE](a[_A_X], m * k, q[_I_XDTYPE]):
         raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  need "
                     + "to have non-negative values.")
 
 
-def _precomputed(a: _I, q: _I) raises -> Int:
+def _rows_field[DEVICE: Bool](var name: String, address: Int, rows: Int, k: Int, dtype_word: Int) raises -> ResultArray:
+    """The rows x k float32 words at `address` as a RESULT field of their own: one copy, on the device for an array lent
+    there."""
+    var count = rows * k
+    comptime if DEVICE:
+        if on_device(dtype_word) and count > 0:
+            var ctx = _dist_ctx()
+            var answer = DeviceAnswer(ctx, 4 * count)
+            var theirs = lent_words[DType.float32](ctx, address, count, True)
+            var own = answer_words[DType.float32](ctx, answer.address, count, True)
+            ctx.enqueue_copy(dst_buf=own, src_buf=theirs)
+            answer_land(ctx, own, answer.address, count, True, MEMBER_F32)
+            ctx.synchronize()
+            _ = theirs^  # read by the copy: named after the wait
+            _ = own^
+            return answer.field(name^, MEMBER_F32, _shape_of(2, rows, k))
+    var field = _f32_field(name^, 2, rows, k)
+    if count > 0:
+        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())), src=DPtr(unsafe_from_address=address),
+                      count=count)
+    return field^
+
+
+def _precomputed[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     """pairwise_distances(metric='precomputed'): X itself (its words copied once), after `_precomputed_check`."""
-    _precomputed_check(a, q)
-    var m = q[_I_M]
-    var k = q[_I_D]
-    var field = _f32_field(_out_name(DISTANCE_FN_PAIRWISE), 2, m, k)  # pairwise_distances' D
-    if m * k > 0:
-        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
-                      src=DPtr(unsafe_from_address=a[_A_X]), count=m * k)
+    _precomputed_check[DEVICE](a, q)
     var fields = List[ResultArray]()
-    fields.append(field^)
+    fields.append(_rows_field[DEVICE](_out_name(DISTANCE_FN_PAIRWISE), a[_A_X], q[_I_M], q[_I_D], q[_I_XDTYPE]))  # D
     return result_mint(-1, fields^)
 
 
-def _precomputed_blocks(a: _I, q: _I, block: Int) raises -> Int:
+def _precomputed_blocks[DEVICE: Bool](a: _I, q: _I, block: Int) raises -> Int:
     """pairwise_distances_chunked(metric='precomputed'): X's own rows in blocks of `block` rows (each copied once),
     after `_precomputed_check`, as the RESULT's fields D_chunk_0 .."""
-    _precomputed_check(a, q)
+    _precomputed_check[DEVICE](a, q)
     var m = q[_I_M]
     var k = q[_I_D]
     var fields = List[ResultArray]()
@@ -1115,11 +1260,7 @@ def _precomputed_blocks(a: _I, q: _I, block: Int) raises -> Int:
     var c = 0
     while r0 < m:  # driver-loop: over the output's row blocks (Python's generator items)
         var rows = block if r0 + block <= m else m - r0
-        var field = _f32_field(String("D_chunk_") + String(c), 2, rows, k)
-        if rows * k > 0:
-            unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
-                          src=DPtr(unsafe_from_address=a[_A_X] + 4 * r0 * k), count=rows * k)
-        fields.append(field^)
+        fields.append(_rows_field[DEVICE](String("D_chunk_") + String(c), a[_A_X] + 4 * r0 * k, rows, k, q[_I_XDTYPE]))
         r0 += rows
         c += 1
     return result_mint(-1, fields^)
@@ -1163,12 +1304,9 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var pa = _I(unsafe_from_address=Int(aa.unsafe_ptr()))
     var pq = _I(unsafe_from_address=Int(qq.unsafe_ptr()))
     var pf = _F64P(unsafe_from_address=Int(ff.unsafe_ptr()))
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-    var hx = List[Float32]()
-    var hy = List[Float32]()
-    var hw = List[Float32]()
-    var hvi = List[Float32]()
-    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, pa, pq, pf, pl, hx, hy, hw, hvi, who)
+    var pl = _Plan(_MODE_FULL)
+    var held = _Held()
+    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, pa, pq, pf, pl, held, who)
     # lane w612a: aa, qq and ff named after the call that reads them through pa, pq and pf (their last named use was
     # the address, so Mojo freed them before `_prepare` read the swapped request: AGENTS.md part 6)
     _ = len(aa)
@@ -1179,6 +1317,21 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     if n < 1:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(pl.k) + ")) while a minimum of 1 "
                     + "is required.")
+    comptime if DEVICE:
+        if pl.stays and m > 0:
+            # lane w891: an array was lent on the device: the indices and the minima are written where they stay
+            var where = DeviceAnswer(_dist_ctx(), 8 * m)
+            var least = DeviceAnswer(_dist_ctx(), 4 * m)
+            pl.am_idx = where.address
+            pl.am_min = least.address
+            _run_pairs[DEVICE](metric, pl, 0, _block_rows(n, _WORKING_MEMORY_MIB), List[Int]())
+            held.keep()
+            var there = List[ResultArray]()
+            there.append(where.field(String("argmin"), MEMBER_I64, _shape_of(1, m, 0)))
+            if op == DISTANCE_FN_ARGMIN_MIN:
+                there.append(least.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
+            return result_mint(-1, there^)
+        pl.stays = False
     var idx_data = List[UInt8](unsafe_uninit_length=max(m * 8, 8))
     var min_field = _f32_field(String("distances"), 1, m, 0)
     var pidx = _I64P(unsafe_from_address=Int(idx_data.unsafe_ptr()))
@@ -1196,10 +1349,7 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     # every block's distances by the one body, then numpy's argmin per row on the same column (`_host_blocks` /
     # `_device_blocks`: the inputs uploaded once, each block reduced on the device)
     _run_pairs[DEVICE](metric, pl, 0, block, dsts)
-    _ = len(hx)
-    _ = len(hy)
-    _ = len(hw)
-    _ = len(hvi)
+    held.keep()
     _ = len(buf)
     # lane w611a: the swapped request's words were last named at `pa`, `pq` and `pf`, so Mojo freed them before
     # `_prepare` read through those pointers (a read of freed heap): named again here, past every read
@@ -1242,21 +1392,26 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     if q[_I_METRIC] == PD_PRECOMPUTED:
         # X is the distance matrix: checked as pairwise_distances checks it, then its own rows in blocks
         _chunked_bound(q[_I_M], q[_I_D], wm)
-        return _precomputed_blocks(a, q, _block_rows(q[_I_D], wm))
+        return _precomputed_blocks[DEVICE](a, q, _block_rows(q[_I_D], wm))
     _chunked_bound(q[_I_M], q[_I_N] if a[_A_Y] != 0 else q[_I_M], wm)
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-    var hx = List[Float32]()
-    var hy = List[Float32]()
-    var hw = List[Float32]()
-    var hvi = List[Float32]()
-    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, hx, hy, hw, hvi, who)
+    var pl = _Plan(_MODE_FULL)
+    var held = _Held()
+    var metric = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a, q, f, pl, held, who)
     var block = _block_rows(pl.n, wm)
     var fields = List[ResultArray]()
     var dsts = List[Int]()
+    var there = List[DeviceAnswer]()  # lane w891: the blocks' own device words, for an array lent on the device
+    pl.stays = pl.stays and pl.n > 0
     var r0 = 0
     var c = 0
     while r0 < pl.m:  # driver-loop: over the output's row blocks (their fields made first), not over rows
         var rows = block if r0 + block <= pl.m else pl.m - r0
+        if pl.stays:
+            there.append(DeviceAnswer(sequence_ctx(), 4 * rows * pl.n))
+            dsts.append(there[c].address)
+            r0 += rows
+            c += 1
+            continue
         var field = _f32_field(String("D_chunk_") + String(c), 2, rows, pl.n)
         dsts.append(Int(field.data.unsafe_ptr()))
         fields.append(field^)
@@ -1271,10 +1426,10 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         pl.mode = _MODE_FULL
         # every block by the one body into its field (`_host_blocks` / `_device_blocks`: the inputs uploaded once)
         _run_pairs[DEVICE](metric, pl, 0, block, dsts)
-    _ = len(hx)
-    _ = len(hy)
-    _ = len(hw)
-    _ = len(hvi)
+    held.keep()
+    for t in range(len(there)):  # driver-loop: over the output's row blocks
+        fields.append(there[t].field(String("D_chunk_") + String(t), MEMBER_F32,
+                                     _shape_of(2, min(block, pl.m - t * block), pl.n)))
     return result_mint(-1, fields^)
 
 
@@ -1291,7 +1446,8 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     if rank != 1 and rank != 2:
         raise Error("ValueError: The first argument must be one or two dimensional array. A " + String(rank)
                     + "-dimensional array is not permitted")
-    var dtype = q[_I_XDTYPE]
+    var dtype = q[_I_XDTYPE] & ~DEVICE_ARRAY_BIT
+    var lent = on_device(q[_I_XDTYPE])
     var item = 8 if (dtype == MEMBER_F64 or dtype == MEMBER_I64) else 4
     var src = a[_A_X]
     if rank == 1:
@@ -1307,9 +1463,12 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
         if d * (d - 1) != 2 * s:
             raise Error("ValueError: Incompatible vector size. It must be a binomial coefficient n choose 2 for some "
                         + "integer n >= 2.")
-        var data = List[UInt8](length=d * d * item, fill=UInt8(0))
-        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), d, item, True)
         var fields = List[ResultArray]()
+        if lent:
+            fields.append(_sq_there[DEVICE](src, d, item, True, dtype, _shape_of(2, d, d), d * d))
+            return result_mint(-1, fields^)
+        var data = List[UInt8](length=d * d * item, fill=UInt8(0))
+        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), d, item, True, False, dtype)
         fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 2, d, d, data^))
         return result_mint(-1, fields^)
     var r = q[_I_EXT]
@@ -1317,14 +1476,28 @@ def _squareform[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     if r != c:
         raise Error("ValueError: The matrix argument must be square.")
     if q[_I_CHECKS] != 0:
-        _sq_check(src, r, dtype)
+        _sq_check[DEVICE](src, r, dtype, lent)
     var count = (r * (r - 1)) // 2 if r > 1 else 0
+    var fields = List[ResultArray]()
+    if lent and count > 0:
+        fields.append(_sq_there[DEVICE](src, r, item, False, dtype, _shape_of(1, count, 0), count))
+        return result_mint(-1, fields^)
     var data = List[UInt8](length=max(count * item, 8), fill=UInt8(0))
     if count > 0:
-        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), r, item, False)
-    var fields = List[ResultArray]()
+        _sq_move[DEVICE](src, Int(data.unsafe_ptr()), r, item, False, False, dtype)
     fields.append(ResultArray(_out_name(DISTANCE_FN_SQUAREFORM), dtype, 1, count, 0, data^))
     return result_mint(-1, fields^)
+
+
+def _sq_there[DEVICE: Bool](src: Int, d: Int, item: Int, to_matrix: Bool, dtype: Int, shape: List[Int],
+                            count: Int) raises -> ResultArray:
+    """The other form of an array lent on the device (`count` elements of `dtype`), made and kept there (lane w891)."""
+    comptime if DEVICE:
+        var answer = DeviceAnswer(_dist_ctx(), item * count)
+        _sq_move[DEVICE](src, answer.address, d, item, to_matrix, True, dtype)
+        return answer.field(_out_name(DISTANCE_FN_SQUAREFORM), dtype, shape)
+    else:
+        raise Error("RuntimeError: mojolearn distance entry: a device array in the CPU library")
 
 
 @always_inline
@@ -1354,22 +1527,20 @@ def _sq_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPoint
         _sq_pair[T](t, d, src, dst, to_matrix != 0)
 
 
-def _sq_move_words[DEVICE: Bool, T: DType](src: Int, dst: Int, d: Int, to_matrix: Bool) raises:
-    """Every pair of the d x d grid moved one way, words of type T (the diagonal of a new matrix stays the zeros it
-    was made with). A GPU column moves them on the device; the CPU column a row per task."""
-    var nsrc = (d * (d - 1)) // 2 if to_matrix else d * d
-    var ndst = d * d if to_matrix else (d * (d - 1)) // 2
+def _sq_move_words[DEVICE: Bool, T: DType](src: Int, dst: Int, d: Int, to_matrix: Bool, lent: Bool, dtype: Int) raises:
+    """Every pair of the d x d grid moved one way, words of type T holding MEMBER dtype `dtype` (the diagonal of a new
+    matrix stays the zeros it was made with). A GPU column moves them on the device (`lent`: from and to device memory);
+    the CPU column a row per task."""
     comptime if DEVICE:
+        var nsrc = (d * (d - 1)) // 2 if to_matrix else d * d
+        var ndst = d * d if to_matrix else (d * (d - 1)) // 2
         var ctx = _dist_ctx()
-        var ds = ctx.enqueue_create_buffer[T](nsrc if nsrc > 0 else 1)
-        var dd = ctx.enqueue_create_buffer[T](ndst if ndst > 0 else 1)
-        if nsrc > 0:
-            ctx.enqueue_copy(dst_buf=ds, src_ptr=MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=src))
+        var ds = lent_words[T](ctx, src, nsrc, lent)
+        var dd = answer_words[T](ctx, dst, ndst, lent)
         ctx.enqueue_memset(dd, Scalar[T](0))
         ctx.enqueue_function[_sq_kernel[T]](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(d), Int32(1 if to_matrix else 0),
                                             grid_dim=_grid(d * d), block_dim=_TPB)
-        if ndst > 0:
-            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst), src_buf=dd)
+        answer_land(ctx, dd, dst, ndst, lent, dtype)
         ctx.synchronize()
         _ = ds^
         _ = dd^
@@ -1384,18 +1555,78 @@ def _sq_move_words[DEVICE: Bool, T: DType](src: Int, dst: Int, d: Int, to_matrix
         host_parallelize(row, d, d * d)
 
 
-def _sq_move[DEVICE: Bool](src: Int, dst: Int, d: Int, item: Int, to_matrix: Bool) raises:
+def _sq_move[DEVICE: Bool](src: Int, dst: Int, d: Int, item: Int, to_matrix: Bool, lent: Bool, dtype: Int) raises:
     """`_sq_move_words` for X's word size (8 bytes: float64 / int64; 4 bytes: float32 / int32)."""
     if item == 8:
-        _sq_move_words[DEVICE, DType.uint64](src, dst, d, to_matrix)
+        _sq_move_words[DEVICE, DType.uint64](src, dst, d, to_matrix, lent, dtype)
     else:
-        _sq_move_words[DEVICE, DType.uint32](src, dst, d, to_matrix)
+        _sq_move_words[DEVICE, DType.uint32](src, dst, d, to_matrix, lent, dtype)
 
 
-def _sq_check(src: Int, d: Int, dtype: Int) raises:
+@always_inline
+def _sq_same_words[T: DType, FLOAT: Bool](u: Scalar[T], v: Scalar[T]) -> Bool:
+    """`==` of two elements held as unsigned words: two integers by their bits; two floats (FLOAT: uint32 a float32, uint64
+    a float64), a NaN equal to nothing and the two zeros to each other."""
+    comptime if not FLOAT:
+        return u == v
+    else:
+        comptime if T == DType.uint64:
+            var a = u & Scalar[T](0x7FFFFFFFFFFFFFFF)
+            var b = v & Scalar[T](0x7FFFFFFFFFFFFFFF)
+            return a <= Scalar[T](0x7FF0000000000000) and (u == v or (a == Scalar[T](0) and b == Scalar[T](0)))
+        else:
+            var a = u & Scalar[T](0x7FFFFFFF)
+            var b = v & Scalar[T](0x7FFFFFFF)
+            return a <= Scalar[T](0x7F800000) and (u == v or (a == Scalar[T](0) and b == Scalar[T](0)))
+
+
+def _sq_marks_kernel[T: DType, FLOAT: Bool](v: MutPointer[Scalar[T], MutAnyOrigin],
+                                            marks: MutPointer[Int32, MutAnyOrigin], d_in: Int64):
+    """`_sq_check`'s two tests of a matrix on the device, one thread a cell: marks[0] an uneven pair, marks[1] a diagonal
+    entry that is not 0. Only 1 is ever stored."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var d = Int(d_in)
+    if t >= d * d:
+        return
+    var i = t // d
+    var j = t - i * d
+    if j < i:
+        return
+    var own = v.unsafe_load(t)
+    if not _sq_same_words[T, FLOAT](own, v.unsafe_load(j * d + i)):
+        marks.unsafe_store(0, Int32(1))
+    if i == j and not _sq_same_words[T, FLOAT](own, Scalar[T](0)):
+        marks.unsafe_store(1, Int32(1))
+
+
+def _sq_marks_there[T: DType, FLOAT: Bool](src: Int, d: Int) raises -> List[Int32]:
+    """`_sq_marks_kernel` over the d x d matrix lent at device `src`: one launch, two words read back with its wait."""
+    var ctx = _dist_ctx()
+    var marks = ctx.enqueue_create_buffer[DType.int32](2)
+    ctx.enqueue_memset(marks, Int32(0))
+    ctx.enqueue_function[_sq_marks_kernel[T, FLOAT]](
+        MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=src), marks.unsafe_ptr(), Int64(d), grid_dim=_grid(d * d),
+        block_dim=_TPB)
+    return transfer_download_list[DType.int32](ctx, marks, 2)  # (waits)
+
+
+def _sq_check[DEVICE: Bool](src: Int, d: Int, dtype: Int, lent: Bool) raises:
     """SciPy's is_valid_dm(X, throw=True, name='X') at tol 0: X == X.T elementwise and a zero diagonal, by value (a
     NaN anywhere off a symmetric pair, or on the diagonal, fails as numpy's == does). Admission: one parallel pass
-    over the rows."""
+    over the rows, or for an array lent on the device one launch there."""
+    if lent:
+        comptime if DEVICE:
+            var marks: List[Int32]
+            if dtype == MEMBER_F64:
+                marks = _sq_marks_there[DType.uint64, True](src, d)
+            elif dtype == MEMBER_I64:
+                marks = _sq_marks_there[DType.uint64, False](src, d)
+            elif dtype == MEMBER_I32:
+                marks = _sq_marks_there[DType.uint32, False](src, d)
+            else:
+                marks = _sq_marks_there[DType.uint32, True](src, d)
+            _sq_refuse(marks)
+        return
     var bad = List[Int32](length=2, fill=Int32(0))
     var pb = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
 
@@ -1407,6 +1638,11 @@ def _sq_check(src: Int, d: Int, dtype: Int) raises:
             pb.unsafe_store(1, Int32(1))
 
     host_parallelize(row, d, d * d)
+    _sq_refuse(bad)
+
+
+def _sq_refuse(bad: List[Int32]) raises:
+    """`_sq_check`'s refusals of what its pass found."""
     if bad[0] != 0:
         raise Error("ValueError: Distance matrix 'X' must be symmetric.")
     if bad[1] != 0:
@@ -1456,6 +1692,8 @@ struct _KPlan(ImplicitlyCopyable, Movable):
     var degree_f: Float32
     var whole: Bool
     var odd: Bool
+    #: lane w891: the rows that are device memory (_ON_X, _ON_Y); the matrix stays there with either
+    var lent: Int
 
 
 @always_inline
@@ -1520,13 +1758,15 @@ def _host_kernels[KIND: Int](kp: _KPlan, dst: Int) raises:
 
 
 def _device_kernels[KIND: Int](kp: _KPlan, dst: Int) raises:
-    """A GPU column: X (and Y) uploaded once, one kernel launch, the matrix downloaded once into `dst`."""
+    """A GPU column: X (and Y) uploaded once, one kernel launch, the matrix downloaded once into `dst`; for rows lent on
+    the device no copy: they are read there and `dst` is device memory."""
     var ctx = _dist_ctx()
     var cols = kp.m if kp.sym else kp.n
     var cells = kp.m * cols
-    var dx = _up(ctx, kp.x, kp.m * kp.k)
-    var dy = _up(ctx, 0 if kp.sym else kp.y, 0 if kp.sym else kp.n * kp.k)
-    var dout = ctx.enqueue_create_buffer[DType.float32](cells if cells > 0 else 1)
+    var stays = kp.lent != 0
+    var dx = lent_words[DType.float32](ctx, kp.x, kp.m * kp.k, (kp.lent & _ON_X) != 0)
+    var dy = lent_words[DType.float32](ctx, 0 if kp.sym else kp.y, 0 if kp.sym else kp.n * kp.k, (kp.lent & _ON_Y) != 0)
+    var dout = answer_words[DType.float32](ctx, dst, cells, stays)
     if cells > 0:
         ctx.enqueue_function[_kpair_kernel[KIND]](
             dout.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), Int64(kp.m), Int64(kp.n), Int64(kp.k),
@@ -1534,7 +1774,7 @@ def _device_kernels[KIND: Int](kp: _KPlan, dst: Int) raises:
             Int32(1 if kp.whole else 0), Int32(1 if kp.odd else 0),
             grid_dim=_grid(cells), block_dim=_TPB,
         )
-        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+        answer_land(ctx, dout, dst, cells, stays, MEMBER_F32)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
     _ = dy^
@@ -1654,10 +1894,20 @@ def _min_shape(rows: Int, cols: Int) raises:
                     + ")) while a minimum of 1 is required by check_pairwise_arrays.")
 
 
-def _nonnegative_check(addr: Int, count: Int, name: String) raises:
-    """additive_chi2_kernel's 'X contains negative values.' (one parallel pass over the words, admission)."""
+def _nonnegative_check[DEVICE: Bool](addr: Int, count: Int, name: String, dtype_word: Int) raises:
+    """additive_chi2_kernel's 'X contains negative values.'"""
+    if _any_negative[DEVICE](addr, count, dtype_word):
+        raise Error("ValueError: " + name + " contains negative values.")
+
+
+def _any_negative[DEVICE: Bool](addr: Int, count: Int, dtype_word: Int) raises -> Bool:
+    """Whether a value is below 0: one parallel pass over the words (admission), or one launch over an array lent on the
+    device."""
     if addr == 0 or count <= 0:
-        return
+        return False
+    comptime if DEVICE:
+        if on_device(dtype_word):
+            return (lent_marks(_dist_ctx(), addr, count) & LENT_NEGATIVE) != 0
     var px = DPtr(unsafe_from_address=addr)
     var chunk = 65536
     var tasks = (count + chunk - 1) // chunk
@@ -1674,10 +1924,11 @@ def _nonnegative_check(addr: Int, count: Int, name: String) raises:
     host_parallelize(scan, tasks, count)
     for c in range(tasks):  # driver-loop: over the scan's tasks (one per 65536 words), not over elements
         if flags[c] != 0:
-            raise Error("ValueError: " + name + " contains negative values.")
+            return True
+    return False
 
 
-def _kprecomputed(a: _I, q: _I) raises -> Int:
+def _kprecomputed[DEVICE: Bool](a: _I, q: _I) raises -> Int:
     """pairwise_kernels(metric='precomputed'): X itself (its words copied once), after scikit-learn's
     check_pairwise_arrays(X, Y, precomputed=True): finite, and X.shape[1] the rows of Y (of X itself when Y is None,
     so X is square)."""
@@ -1685,18 +1936,14 @@ def _kprecomputed(a: _I, q: _I) raises -> Int:
     var k = q[_I_D]
     var has_y = a[_A_Y] != 0
     var n_idx = q[_I_N] if has_y else m
-    _finite_check(a[_A_X], m * k, 1, "X")
+    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
     if has_y:
-        _finite_check(a[_A_Y], q[_I_N] * q[_I_E], 1, "Y")
+        _finite_check[DEVICE](a[_A_Y], q[_I_N] * q[_I_E], 1, "Y", q[_I_YDTYPE])
     if k != n_idx:
         raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(m) + ", "
                     + String(k) + ") for " + String(n_idx) + " indexed.")
-    var field = _f32_field(String("K"), 2, m, k)
-    if m * k > 0:
-        unsafe_memcpy(dest=DPtr(unsafe_from_address=Int(field.data.unsafe_ptr())),
-                      src=DPtr(unsafe_from_address=a[_A_X]), count=m * k)
     var fields = List[ResultArray]()
-    fields.append(field^)
+    fields.append(_rows_field[DEVICE](String("K"), a[_A_X], m, k, q[_I_XDTYPE]))
     return result_mint(-1, fields^)
 
 
@@ -1705,7 +1952,7 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     parameter constraints in its words, pairwise_kernels' keyword filter), the values read once (gamma's default 1 /
     n_features, chi2's 1; the polynomial degree's form), then one layout of one kernel by the one body."""
     if op == DISTANCE_FN_PAIRWISE_KERNELS and q[_I_METRIC] == _PK_PRECOMPUTED:
-        return _kprecomputed(a, q)
+        return _kprecomputed[DEVICE](a, q)
     var kind = _op_kind(op, q)
     if kind < 0 or kind >= PK_KIND_COUNT or kind == PK_POLYNOMIAL_REAL:
         raise Error("RuntimeError: " + who + ": unknown kernel code " + String(kind))
@@ -1733,13 +1980,13 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
         if q[_I_E] != k:
             raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
                         + " while Y.shape[1] == " + String(q[_I_E]))
-    _finite_check(a[_A_X], m * k, 1, "X")
+    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
     if has_y:
-        _finite_check(a[_A_Y], n * k, 1, "Y")
+        _finite_check[DEVICE](a[_A_Y], n * k, 1, "Y", q[_I_YDTYPE])
     if kind == PK_CHI2 or kind == PK_ADDITIVE_CHI2:
-        _nonnegative_check(a[_A_X], m * k, "X")
+        _nonnegative_check[DEVICE](a[_A_X], m * k, "X", q[_I_XDTYPE])
         if has_y:
-            _nonnegative_check(a[_A_Y], n * k, "Y")
+            _nonnegative_check[DEVICE](a[_A_Y], n * k, "Y", q[_I_YDTYPE])
     # gamma: None is 1 / n_features (chi2: 1.0, not None-able), read once; scikit-learn's Python float 1.0 / k, the
     # float32 the kernel then multiplies by (NumPy's cast of a Python scalar into a float32 array)
     var gamma = Float32(1.0 / Float64(k))
@@ -1794,10 +2041,18 @@ def _kernels[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises 
     gamma = ftz(gamma)
     coef0 = ftz(coef0)
     var kp = _KPlan(a[_A_X], a[_A_Y] if has_y else a[_A_X], m, n, k, not has_y, gamma, coef0, degree, degree_f, whole,
-                    odd)
+                    odd, 0)
+    var fields = List[ResultArray]()
+    comptime if DEVICE:
+        kp.lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[_I_YDTYPE]) else 0)
+        if kp.lent != 0:
+            # lane w891: rows lent on the device: the matrix stays there (m and n are at least 1: `_min_shape`)
+            var answer = DeviceAnswer(_dist_ctx(), 4 * m * n)
+            _run_kernels[DEVICE](kind, kp, answer.address)
+            fields.append(answer.field(_out_name(op), MEMBER_F32, _shape_of(2, m, n)))
+            return result_mint(-1, fields^)
     var field = _f32_field(_out_name(op), 2, m, n)
     _run_kernels[DEVICE](kind, kp, Int(field.data.unsafe_ptr()))
-    var fields = List[ResultArray]()
     fields.append(field^)
     return result_mint(-1, fields^)
 
@@ -1833,18 +2088,19 @@ def _paired_kernel[METRIC: Int](o: DPtr, x: DPtr, y: DPtr, m_in: Int64, k_in: In
         o.unsafe_store(i, _paired_cell[METRIC](x, y, i * Int(k_in), Int(k_in)))
 
 
-def _paired_of[DEVICE: Bool, METRIC: Int](x: Int, y: Int, m: Int, k: Int, dst: Int) raises:
+def _paired_of[DEVICE: Bool, METRIC: Int](x: Int, y: Int, m: Int, k: Int, dst: Int, lent: Int) raises:
     """The m pair distances into `dst` on this column: a task per pair across the host's cores, or the rows uploaded
-    once, one launch, the vector downloaded once."""
+    once, one launch, the vector downloaded once (`lent`, _ON_X and _ON_Y: the rows that are device memory, and `dst`
+    with either)."""
     comptime if DEVICE:
         var ctx = _dist_ctx()
-        var dx = _up(ctx, x, m * k)
-        var dy = _up(ctx, y, m * k)
-        var dout = ctx.enqueue_create_buffer[DType.float32](m if m > 0 else 1)
+        var dx = lent_words[DType.float32](ctx, x, m * k, (lent & _ON_X) != 0)
+        var dy = lent_words[DType.float32](ctx, y, m * k, (lent & _ON_Y) != 0)
+        var dout = answer_words[DType.float32](ctx, dst, m, lent != 0)
         if m > 0:
             ctx.enqueue_function[_paired_kernel[METRIC]](dout.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(),
                                                         Int64(m), Int64(k), grid_dim=_grid(m), block_dim=_TPB)
-            ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+        answer_land(ctx, dout, dst, m, lent != 0, MEMBER_F32)
         ctx.synchronize()
         _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
         _ = dy^
@@ -1883,22 +2139,34 @@ def _paired[DEVICE: Bool](op: Int, a: _I, q: _I, who: String) raises -> Int:
     if e != k:
         raise Error("ValueError: Incompatible dimension for X and Y matrices: X.shape[1] == " + String(k)
                     + " while Y.shape[1] == " + String(e))
-    _finite_check(a[_A_X], m * k, 1, "X")
-    _finite_check(a[_A_Y], n * e, 1, "Y")
+    _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
+    _finite_check[DEVICE](a[_A_Y], n * e, 1, "Y", q[_I_YDTYPE])
     if n != m:
         raise Error("ValueError: X and Y should be of same shape. They were respectively (" + String(m) + ", "
                     + String(k) + ") and (" + String(n) + ", " + String(e) + ") long.")
-    var field = _f32_field(String("distances"), 1, m, 0)
-    var dst = Int(field.data.unsafe_ptr())
-    if metric == PD_EUCLIDEAN:
-        _paired_of[DEVICE, PD_EUCLIDEAN](a[_A_X], a[_A_Y], m, k, dst)
-    elif metric == PD_CITYBLOCK:
-        _paired_of[DEVICE, PD_CITYBLOCK](a[_A_X], a[_A_Y], m, k, dst)
-    else:
-        _paired_of[DEVICE, PD_COSINE](a[_A_X], a[_A_Y], m, k, dst)
     var fields = List[ResultArray]()
+    comptime if DEVICE:
+        var lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[_I_YDTYPE]) else 0)
+        if lent != 0:
+            # lane w891: rows lent on the device: their distances stay there (m is at least 1: `_min_shape`)
+            var answer = DeviceAnswer(_dist_ctx(), 4 * m)
+            _paired_by[DEVICE](metric, a[_A_X], a[_A_Y], m, k, answer.address, lent)
+            fields.append(answer.field(String("distances"), MEMBER_F32, _shape_of(1, m, 0)))
+            return result_mint(-1, fields^)
+    var field = _f32_field(String("distances"), 1, m, 0)
+    _paired_by[DEVICE](metric, a[_A_X], a[_A_Y], m, k, Int(field.data.unsafe_ptr()), 0)
     fields.append(field^)
     return result_mint(-1, fields^)
+
+
+def _paired_by[DEVICE: Bool](metric: Int, x: Int, y: Int, m: Int, k: Int, dst: Int, lent: Int) raises:
+    """`_paired_of` at the metric's compile-time instance, chosen once per call."""
+    if metric == PD_EUCLIDEAN:
+        _paired_of[DEVICE, PD_EUCLIDEAN](x, y, m, k, dst, lent)
+    elif metric == PD_CITYBLOCK:
+        _paired_of[DEVICE, PD_CITYBLOCK](x, y, m, k, dst, lent)
+    else:
+        _paired_of[DEVICE, PD_COSINE](x, y, m, k, dst, lent)
 
 
 def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
@@ -1922,18 +2190,13 @@ def _two_vectors[DEVICE: Bool](a: _I, q: _I, f: _F64P) raises -> Int:
     own[_I_M] = 1
     own[_I_N] = 1
     own[_I_METRIC] = metric
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-    var hx = List[Float32]()
-    var hy = List[Float32]()
-    var hw = List[Float32]()
-    var hvi = List[Float32]()
-    var run = _prepare[DEVICE](DISTANCE_FN_CDIST, a, own.unsafe_ptr(), f, pl, hx, hy, hw, hvi, who)
+    var pl = _Plan(_MODE_FULL)
+    var held = _Held()
+    var run = _prepare[DEVICE](DISTANCE_FN_CDIST, a, own.unsafe_ptr(), f, pl, held, who)
+    pl.stays = False  # (one number: the host's, whatever the vectors lie in)
     var field = _f32_field(String("distance"), 0, 1, 0)
     _run_pairs[DEVICE](run, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
-    _ = len(hx)  # read through their addresses above: named after the run
-    _ = len(hy)
-    _ = len(hw)
-    _ = len(hvi)
+    held.keep()  # read through its addresses above: named after the run
     var fields = List[ResultArray]()
     fields.append(field^)
     return result_mint(-1, fields^)
@@ -1979,17 +2242,17 @@ def _over_kernel(values: DPtr, count: Int64, by: Float32):
 
 def _js_lines[od: MutOrigin, //, DEVICE: Bool](
     p: Int, q: Int, p_count: Int, q_count: Int, words: List[Int64], plain: Bool, m: Int, k: Int, over: Float32,
-    dst: MutPointer[Float32, od],
+    dst: MutPointer[Float32, od], lent: Int, stays: Bool,
 ) raises:
     """The m distances of the lines into `dst`: the lines gathered into rows (`plain`: they are the arrays' rows
     already), the pair distances of the rows, and each over `over` (1: as they are). A GPU column uploads each array
-    once and downloads the distances once."""
+    once and downloads the distances once (`lent`, _ON_X and _ON_Y: the arrays that are device memory; `stays`: `dst` is)."""
     if m == 0:
         return
     comptime if DEVICE:
         var ctx = _dist_ctx()
-        var dp = _up(ctx, p, p_count)
-        var dq = _up(ctx, q, q_count)
+        var dp = lent_words[DType.float32](ctx, p, p_count, (lent & _ON_X) != 0)
+        var dq = lent_words[DType.float32](ctx, q, q_count, (lent & _ON_Y) != 0)
         if not plain:
             var dw = transfer_upload_list[DType.int64](ctx, words, len(words), len(words))
             var rp = ctx.enqueue_create_buffer[DType.float32](max(m * k, 1))
@@ -2005,12 +2268,12 @@ def _js_lines[od: MutOrigin, //, DEVICE: Bool](
             _ = dw^  # read by the launches: named after the synchronize
             _ = rp^
             _ = rq^
-        var dout = ctx.enqueue_create_buffer[DType.float32](m)
+        var dout = answer_words[DType.float32](ctx, Int(dst), m, stays)
         ctx.enqueue_function[_paired_kernel[PD_JENSENSHANNON]](dout.unsafe_ptr(), dp.unsafe_ptr(), dq.unsafe_ptr(),
                                                                Int64(m), Int64(k), grid_dim=_grid(m), block_dim=_TPB)
         if over != Float32(1.0):
             ctx.enqueue_function[_over_kernel](dout.unsafe_ptr(), Int64(m), over, grid_dim=_grid(m), block_dim=_TPB)
-        ctx.enqueue_copy(dst_ptr=dst, src_buf=dout)
+        answer_land(ctx, dout, Int(dst), m, stays, MEMBER_F32)
         ctx.synchronize()
         _ = dp^
         _ = dq^
@@ -2114,11 +2377,23 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
     var hy = List[Float32]()
     var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], p_count, hx)
     var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], q_count, hy)
+    var fields = List[ResultArray]()
+    var lent = 0
+    comptime if DEVICE:
+        lent = (_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if on_device(q[_I_YDTYPE]) else 0)
+        if lent != 0 and len(shape) > 0 and m > 0:
+            # lane w891: an array lent on the device: the lines' distances stay there (one number is the host's)
+            var answer = DeviceAnswer(_dist_ctx(), 4 * m)
+            _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over,
+                              DPtr(unsafe_from_address=answer.address), lent, True)
+            _ = len(hx)
+            _ = len(hy)
+            fields.append(answer.field(String("distance"), MEMBER_F32, shape))
+            return result_mint(-1, fields^)
     var data = List[UInt8](unsafe_uninit_length=max(m * 4, 8))
-    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().bitcast[Float32]())
+    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().bitcast[Float32](), lent, False)
     _ = len(hx)  # read through their addresses above: named after the run
     _ = len(hy)
-    var fields = List[ResultArray]()
     fields.append(result_shaped(String("distance"), MEMBER_F32, shape, data^))
     return result_mint(-1, fields^)
 

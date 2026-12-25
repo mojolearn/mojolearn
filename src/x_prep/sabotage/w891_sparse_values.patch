@@ -1,0 +1,8 @@
+diff --git a/x_prep/utils_fn_entry.mojo b/x_prep/utils_fn_entry.mojo
+--- a/x_prep/utils_fn_entry.mojo
++++ b/x_prep/utils_fn_entry.mojo
+@@ -258,3 +258,3 @@
+     x.indices = p.given(x.held.words[1], x.count)
+-    x.values = p.there(x.held.words[2], x.count) if lent else p.given(x.held.words[2], x.count)
++    x.values = x.indices if lent else p.given(x.held.words[2], x.count)  # SABOTAGE w891-sparse-values: the lent values are not read
+     return x^

@@ -1,0 +1,12 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -986,7 +986,7 @@
+         pl.lent = ((_ON_X if on_device(q[_I_XDTYPE]) else 0) | (_ON_Y if has_y and on_device(q[_I_YDTYPE]) else 0)
+                    | (_ON_W if on_device(q[_I_W_DTYPE]) else 0) | (_ON_V if on_device(q[_I_V_DTYPE]) else 0)
+                    | (_ON_VI if on_device(q[_I_VI_DTYPE]) else 0))
+-        pl.stays = pl.lent != 0
++        pl.stays = False  # SABOTAGE w891-answer-on-the-host (lane w891): the distances come down to the host
+     pl.x = x
+     pl.y = y if has_y else x
+     pl.m = m

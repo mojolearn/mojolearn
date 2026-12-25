@@ -23,14 +23,14 @@
       "name": "minkowski_distance_p",
       "doc": "The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].",
       "signature": ["x", "y", "p", "*", "device"],
-      "entry": {"operation": 0}, "arrays": ["x", "y"], "params": ["p", "device"],
+      "entry": {"operation": 0}, "arrays": [{"like": "x", "device_read": ["F64"], "dtype_pack": {"int": 43}}, {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 44}}], "params": ["p", "device"],
       "outputs": [{"name": "distance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "One value a pair of points."}]
     },
     {
       "name": "minkowski_distance",
       "doc": "The Minkowski distance between points (scipy.spatial.minkowski_distance): (the sum of |y - x|^p)^(1/p) along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance([0, 0], [3, 4]) is 5.",
       "signature": ["x", "y", "p", "*", "device"],
-      "entry": {"operation": 1}, "arrays": ["x", "y"], "params": ["p", "device"],
+      "entry": {"operation": 1}, "arrays": [{"like": "x", "device_read": ["F64"], "dtype_pack": {"int": 43}}, {"like": "y", "device_read": ["F64"], "dtype_pack": {"int": 44}}], "params": ["p", "device"],
       "outputs": [{"name": "distance", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "One value a pair of points."}]
     },
     {
@@ -38,7 +38,7 @@
       "doc": "Points on the great circle arc from start to end on the unit sphere of any dimension (scipy.spatial.geometric_slerp), at the parts t of its angle. Opposite points within tol have no one shortest arc: a warning says so, and for exactly opposite points the arc goes by the axis on which start is smallest. float64, the same bits on every device. Example: geometric_slerp([1, 0], [0, 1], [0, 1/3, 1]) is [[1, 0], [0.866, 0.5], [0, 1]].",
       "signature": ["start", "end", "t", "tol", "*", "device"],
       "entry": {"operation": 2},
-      "arrays": [{"like": "x", "name": "start", "doc": "A point on the unit sphere, (d,), d at least 2."}, {"like": "y", "name": "end", "doc": "The other, (d,)."}, {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The parts of the arc, a number or 1-D: 0 is start, 1 is end."}],
+      "arrays": [{"like": "x", "name": "start", "doc": "A point on the unit sphere, (d,), d at least 2."}, {"like": "y", "name": "end", "doc": "The other, (d,)."}, {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 45}, "doc": "The parts of the arc, a number or 1-D: 0 is start, 1 is end."}],
       "params": [{"name": "tol", "type": "number", "default": 1e-07, "pack": {"float": 0}, "kind_texts": ["ValueError: tol must be a float", "", "ValueError: tol must be a float", "ValueError: tol must be a float", "ValueError: tol must be a float"], "stage": "construct", "value": "float", "doc": "How near to 2 the distance of opposite points is."}, "device"],
       "outputs": [{"name": "path", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The points, (len(t), d), or (d,) for one t."}]
     }

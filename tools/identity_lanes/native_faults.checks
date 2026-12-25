@@ -2754,3 +2754,6 @@ checks/native_tests/admission_check.mojo	core/sabotage/w886a_int8_word.patch
 checks/native_tests/one_body_native.mojo	core/sabotage/w886a_softmax64_narrow.patch
 # w886a-cox-softabs: survival/cox.mojo, the l1 penalty is |beta| for its soft form
 checks/native_tests/one_body_native.mojo	survival/sabotage/w886a_cox_softabs.patch
+# coverage-c-w891-answer-unwritten (lane w891): core/device_lent.mojo `answer_words` hands the last launch a buffer of its own;
+# device_out_check test_lent_distances_and_sums_stay FAILS (the fields hold unwritten words)
+checks/native_tests/device_out_check.mojo	core/sabotage/w891_answer_unwritten.patch	# column: gpu

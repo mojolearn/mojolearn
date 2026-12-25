@@ -32,8 +32,8 @@
       "dims": {"m": {"int": 0}, "d": {"int": 1}, "n": {"int": 2}, "e": {"int": 3}},
       "fixed": [{"int": 4, "value": 4}],
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: XA must be a 2-dimensional array.", "doc": "The first vectors, one a row."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: XB must be a 2-dimensional array.", "doc": "The second vectors, one a row, of x's length."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 19},"shape_text": "ValueError: XA must be a 2-dimensional array.", "doc": "The first vectors, one a row."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 32},"shape_text": "ValueError: XB must be a 2-dimensional array.", "doc": "The second vectors, one a row, of x's length."}
       ],
       "params": [
         {"name": "p", "type": "number", "default": 2, "pack": {"float": 0}, "none_flag_word": 20, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", "TypeError: mojolearn.spatial.distance_matrix: p must be a number, got {repr}", ""], "stage": "construct", "value": "float", "doc": "The order of the norm (above 0; inf: the largest difference)."},

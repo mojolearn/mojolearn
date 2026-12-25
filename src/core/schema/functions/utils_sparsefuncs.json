@@ -9,7 +9,7 @@
       "entry_result": true
     },
     "arrays": {
-      "X": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[n,d]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features), sparse or dense."}
+      "X": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[n,d]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The matrix, (n_samples, n_features), sparse or dense."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -119,7 +119,7 @@
       "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_column", "reorders": true},
       "entry": {"operation": 22}, "dims": {"rows": null, "cols": null},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
+        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first row."},
@@ -137,7 +137,7 @@
       "python_in_place": {"transposed": "utils.sparsefuncs.inplace_swap_row", "reorders": true},
       "entry": {"operation": 23}, "dims": {"rows": null, "cols": null},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
+        {"name": "X", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[rows,cols]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The CSR or CSC matrix, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "m", "type": "number", "required": true, "default": null, "integral_only": true, "positions": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers", "TypeError: m and n should be scalar integers"], "stage": "construct", "value": "int", "doc": "The first column."},

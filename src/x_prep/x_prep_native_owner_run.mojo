@@ -55,7 +55,10 @@ struct XprepRunInput(ImplicitlyCopyable, Movable):
     `source`: a resident slot the door's cache holds (-1: none). `put`: put
     `put_words` words from `address` into a slot this run owns. `rows`: a
     DeviceRows selection (`n_rows` rows of `cols` words, int64 indices at
-    `indices`) taken on the device out of the base slot."""
+    `indices`) taken on the device out of the base slot. `source` -2 or
+    less (lane w891): no input but an ANSWER that stays on the device, the
+    `words` words at `offset` copied after the run into store slot
+    -source - 2."""
     var offset: Int
     var words: Int
     var address: Int
@@ -101,6 +104,7 @@ def xprep_execute(key: EntryRef, arena: Int, host: Int, scratch: Int, output: In
     and has released the GIL."""
     var ins = List[Int32]()
     var outs = List[Int32]()
+    var stays = List[Int32]()  # the answers kept in a slot, as output quads (x_prep/arena_io.mojo `copy_out_ranges_to_store`)
     var last = 0
     for k in range(len(inputs)):  # driver-loop: over the program's input records
         var r = inputs[k]
@@ -116,6 +120,18 @@ def xprep_execute(key: EntryRef, arena: Int, host: Int, scratch: Int, output: In
             source = xp_transport_call(key, XP_DEV_TAKE_ROWS, idx, [source, r.cols, r.n_rows])
             owned.append(source)
         if source < 0:
+            if source <= -2:
+                if offset > last:
+                    outs.append(Int32(last))
+                    outs.append(Int32(offset))
+                    outs.append(-1)
+                    outs.append(1)
+                last = offset + words
+                stays.append(Int32(offset))
+                stays.append(Int32(last))
+                stays.append(Int32(source))
+                stays.append(1)
+                continue
             unsafe_memcpy(dest=XPREP_F32P(unsafe_from_address=arena + 4 * offset),
                           src=XPREP_F32P(unsafe_from_address=r.address), count=words)
         if route.ranges:
@@ -145,6 +161,8 @@ def xprep_execute(key: EntryRef, arena: Int, host: Int, scratch: Int, output: In
         for j in range(len(inout_ranges)):  # driver-loop: over the program's in-out input ranges
             pairs.append(inout_ranges[j])
         outs = _merge_pairs(pairs^)
+    for i in range(len(stays)):  # small-loop(four words an answer that stays; none in an ordinary run)
+        outs.append(stays[i])
     var nst = len(program) // 16
     var pa = Int(program.unsafe_ptr())
     var sc = scratch if route.device_scratch else 0

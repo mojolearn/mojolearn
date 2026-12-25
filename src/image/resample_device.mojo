@@ -18,8 +18,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
+from core.session_queue import IMAGE_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
 from image.resample_body import (
@@ -46,8 +46,7 @@ comptime IMG_TPB = 256
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
 #: command queues.
-comptime IMG_CTX_SLOT = ("MojolearnImageContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                         else "MojolearnImageContextFastV1")
+comptime IMG_CTX_SLOT = IMAGE_CTX_SLOT  # (the session's queue: core/session_queue.mojo)
 comptime _IMG_POOL = "MojolearnImageTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnImageTransferStagesFastV1"
 
 

@@ -18,6 +18,7 @@ THE EXPECTED VALUES, by hand:
     the denominator moves them by under 2e-7 and float32 rounds each step by under 6e-8 of the value). An infinite
     gradient with error_if_nonfinite=False: norm +inf, coefficient 0, so 1 * 0 = 0 and inf * 0 = NaN, the one NaN word;
     the infinite gradient is the SECOND of the list (the publishing pass once read a list's first item only).
+  cumsum of (3, 4, NaN) is (3, 7, NaN); pdist of (0, 0), (3, 4) is 5 (lane w891: each lent on the device, and kept there).
   SGD(lr=0.5): p - 0.5 g; Lion(lr=0.25): the first step moves by 0.25 against sign(g): exact in binary.
 The device cases run on a CUDA / ROCm column; the CPU column and Metal, which are never given a caller's device tensor
 (refused: nn_init_check.mojo), judge the host form of the non-finite clip. What the library lends itself (a Session's
@@ -56,6 +57,7 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
 from core.member_state_table import member_state_mint, member_state_release  # lane w703b: a GradScaler's optimizer value
 from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS, NAN_CANON_BITS64
+from autograd.function_rows_array_cum import fn_array_cum_route
 from autograd.function_lend import (
     fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch, FN_LEND_EXTENTS,
 )
@@ -1130,6 +1132,59 @@ def test_a_lent_signal_and_matrix_are_answered_where_they_lie() raises:
         _ = len(back)
         _ = len(narrow)
         _ = len(u)
+
+
+def test_lent_distances_and_sums_stay() raises:
+    """Lane w891, every GPU column, Metal too: cumsum of the lent float64 (3, 4, NaN) is the device field (3, 7, NaN), its
+    NaN the one float64 word, which a session operation reads as float32 by one cast on the device; pdist of the lent rows
+    (0, 0), (3, 4) is the device field (5)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var ex = DeviceExec()
+        var wide = upload[DType.uint64](ctx, [UInt64(0x4008000000000000), UInt64(0x4010000000000000),
+                                              UInt64(0x7FF8000000000123)])
+        var three: List[Int] = [3]
+        var record64 = fn_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, three)
+        var of_a: List[String] = [String("a")]
+        var plan = routed_plan("cumsum", fn_array_cum_route(function_table("cumsum")))
+        var summed = plan_run(plan, List[String](), List[SchemaValue](), of_a, _lent(record64, MEMBER_F64),
+                              List[FunctionView]())
+        ref g = result_at(summed)[].arrays[0]
+        require(g.on_device() and g.count() == 3, "cumsum of a lent array is no device field of 3 values")
+        var back = List[UInt64](length=3, fill=UInt64(7))
+        fn_fetch(ex, g.device_word(0), Int(back.unsafe_ptr()), 24)
+        require(back[0] == UInt64(0x4008000000000000) and back[1] == UInt64(0x401C000000000000) and _nan64(back[2]),
+                "cumsum of the lent (3, 4, NaN) is not (3, 7, NaN)")
+        var tape = Tape()
+        var leaf = tape.lazy_leaf(ex, FP(unsafe_from_address=g.device_word(0)), CAST_KIND_FLOAT, 8, False,
+                                  ShapeN.matrix(3, 1), True)
+        var narrow = List[Float32](length=3, fill=Float32(9.0))
+        ex.download(FP(unsafe_from_address=Int(narrow.unsafe_ptr())), tape.value_of(ex, leaf), 3)
+        require(narrow[0] == Float32(3.0) and narrow[1] == Float32(7.0) and narrow[2] != narrow[2],
+                "the float64 sums read as float32 are not (3, 7, NaN)")
+        tape.release(ex)
+        ex.sync()
+        result_release(summed)
+        var rows = upload[DType.float32](ctx, [Float32(0.0), Float32(0.0), Float32(3.0), Float32(4.0)])
+        var shape: List[Int] = [2, 2]
+        var record = fn_lend_record(Int(rows.unsafe_ptr()), MEMBER_F32, shape)
+        var of_x: List[String] = [String("X")]
+        var pairs = routed_plan("spatial.distance.pdist", fn_distance_route(function_table("spatial.distance.pdist")))
+        var found = plan_run(pairs, List[String](), List[SchemaValue](), of_x, _lent(record, MEMBER_F32),
+                             List[FunctionView]())
+        ref f = result_at(found)[].arrays[0]
+        require(f.on_device() and f.count() == 1, "pdist of lent rows is no device field of 1 value")
+        var one = List[Float32](length=1, fill=Float32(9.0))
+        fn_fetch(ex, f.device_word(0), Int(one.unsafe_ptr()), 4)
+        require(one[0] == Float32(5.0), "pdist of the lent (0, 0), (3, 4) is " + String(one[0]) + ", not 5")
+        result_release(found)
+        _ = wide^  # named after the reads (AGENTS.md part 6)
+        _ = rows^
+        _ = len(record64)
+        _ = len(record)
+        _ = len(back)
+        _ = len(narrow)
+        _ = len(one)
 
 
 def main() raises:

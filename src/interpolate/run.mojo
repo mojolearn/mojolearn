@@ -16,7 +16,9 @@ run's end; a list a queued copy reads is kept with it; every run ends in a wait 
 factorization). No state: a second binary compiling this file holds nothing."""
 from std.memory import unsafe_memcpy
 
+from core.device_lent import answer_words, lent_words, publish_words
 from core.device_sort64 import device_sort_ids64
+from core.member_dtypes import MEMBER_F64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.host_sort64 import host_sort_ids64
@@ -74,10 +76,19 @@ struct InterpRun[DEVICE: Bool](Movable):
         self.numbers = List[List[Float64]]()
         self.places = List[List[Int32]]()
 
-    def load(mut self, at: Int, address: Int, count: Int) raises:
-        """The caller's `count` float64 numbers at `address` (his for the call) to the words from `at` on."""
-        if count > 0:
-            self.w.load(address, count, at)
+    def load(mut self, at: Int, address: Int, count: Int, lent: Bool = False) raises:
+        """The caller's `count` float64 numbers at `address` (his for the call) to the words from `at` on; `lent` (lane
+        w891): they lie on the device, on whose queue this run is (core/session_queue.mojo), and are copied there."""
+        if count <= 0:
+            return
+        comptime if Self.DEVICE:
+            if lent:
+                var ctx = process_ctx[TD_CTX_SLOT]()
+                var part = self.w.held[0].create_sub_buffer[DType.uint64](at, count)
+                ctx.enqueue_copy(dst_buf=part, src_buf=lent_words[DType.uint64](ctx, address, count, True))
+                self.w.held.append(part^)
+                return
+        self.w.load(address, count, at)
 
     def put(mut self, at: Int, var values: List[Float64]) raises:
         """Numbers to the words from `at` on."""
@@ -222,13 +233,20 @@ struct InterpRun[DEVICE: Bool](Movable):
         tm_run[TM_CHOLESKY_SOLVE, Self.DEVICE](lines, 4 * lines * order * u, self.s.at(), self.y.at(), self.z1.at(),
                                                self.z2.at(), self.st.at(), self.line_of.at(), order, 1, u, u + 1, 0, 0)
 
-    def take(mut self, at: Int, count: Int, address: Int) raises:
-        """`count` words from `at` on to `address`, there after `finish`."""
+    def take(mut self, at: Int, count: Int, address: Int, stays: Bool = False) raises:
+        """`count` words from `at` on to `address`, there after `finish`; `stays` (lane w891): `address` is the answer's
+        device memory (core/device_lent.mojo LentAnswers)."""
         if count <= 0:
             return
         var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
         comptime if Self.DEVICE:
             var part = self.w.held[0].create_sub_buffer[DType.uint64](at, count)
+            if stays:
+                var ctx = process_ctx[TD_CTX_SLOT]()
+                ctx.enqueue_copy(dst_buf=answer_words[DType.uint64](ctx, address, count, True), src_buf=part)
+                publish_words(ctx, address, count, MEMBER_F64)
+                self.w.held.append(part^)
+                return
             process_ctx[TD_CTX_SLOT]().enqueue_copy(dst_ptr=dst, src_buf=part)
             self.w.held.append(part^)
         else:

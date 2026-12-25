@@ -26,6 +26,8 @@ THE RESULT WORD: the RESULT the entry mints, its field "out" (float32, float64 f
 widened; complex64 or complex128 for a complex input or complex weights: `_filter_pairs`, image/ndi_pairs.mojo).
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
+from core.device_lent import LentAnswers
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64, fn_shape_text,
 )
@@ -560,9 +562,9 @@ def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         _grey(r, p, result, operation)
 
 
-def _run_program[DEVICE: Bool](p: NdiProgram, src: Int, dst: Int) raises:
+def _run_program[DEVICE: Bool](p: NdiProgram, src: Int, dst: Int, lent: Bool) raises:
     comptime if DEVICE:
-        ndi_run_device([src], p, dst)
+        ndi_run_device([src], p, dst, lent)
     else:
         ndi_run_host([src], p, dst)
 
@@ -587,8 +589,9 @@ def _magnitude_term(r: NdiRequest, mut p: NdiProgram, operation: Int, term: Int)
         cur = to
 
 
-def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raises -> Int:
-    """A linear filter of a complex input, or with complex weights (lane w797): scipy `_complex_via_real_components`, the
+def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray, lent: Bool) raises -> Int:
+    """A linear filter of a complex input, or with complex weights (lane w797; `lent`: the float32 input is read on the
+    device, the two parts of the answer brought together on the host): scipy `_complex_via_real_components`, the
     parts through the real filter's own passes (cval belongs to the real part: an imaginary part continues with 0), then
     the complex sums; correlate and correlate1d conjugate complex weights, as scipy. The gradient magnitudes take the root
     of the sum of the complex derivatives' squares, as scipy's complex arithmetic does. The other filters compare numbers:
@@ -642,7 +645,7 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raise
                 if first:
                     to = Int(tr.unsafe_ptr()) if a == b else Int(ti.unsafe_ptr())
                 if p.n > 0:
-                    _run_program[DEVICE](p, parts.address(a), to)
+                    _run_program[DEVICE](p, parts.address(a), to, lent)
                     if not first and a == b:
                         np_run[NP_LESS, DEVICE](n, tr, none, made, none)
                     elif not first:
@@ -670,21 +673,26 @@ def _filter_pairs[DEVICE: Bool](r: NdiRequest, operation: Int, x: FnArray) raise
 def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
     """One filter call: its program over the input, the answer in the input's float dtype."""
     var x = ndi_input(r, "mojolearn.ndimage")
+    var lent = on_device(x.dtype)  # lane w891: a float32 input lent on the device (core/device_lent.mojo)
+    x.dtype &= ~DEVICE_ARRAY_BIT
     if ndi_is_complex(x) or (operation <= NDIMAGE_FN_CONVOLVE and ndi_is_complex(r.array(1))):
-        return _filter_pairs[DEVICE](r, operation, x)
+        return _filter_pairs[DEVICE](r, operation, x, lent)
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_F32]
     var result = FnResult(names^, dtypes^)
     var p = NdiProgram(x.dims, r.cval())
     _form(r, p, result, operation)
-    var dst = result.alloc(0, x.dims)
+    # (the caller's `output` is filled from the host field: image/ndi_output.mojo)
+    var kept = LentAnswers(lent and r.a[_A_OUTPUT] == 0)
+    var dst = kept.alloc(result, 0, x.dims)
     if p.n > 0:
         var xf = fn_as_f32(x)
         comptime if DEVICE:
-            ndi_run_device([xf.address], p, dst)
+            ndi_run_device([xf.address], p, dst, lent, kept.there)
         else:
             ndi_run_host([xf.address], p, dst)
         _ = len(xf.held)  # read through its address above
+    kept.give(result)
     if x.dtype == FN_F64:
         fn_result_widen_f64(Int(MutPointer(to=result)), 0)
     return result.mint()

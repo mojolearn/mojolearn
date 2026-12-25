@@ -10,7 +10,8 @@ fits: interpolate/spline_run.mojo).
 A SPLINE is (t, c, k): the knots, the coefficients along c's first axis (more than the knots call for are not read:
 FITPACK pads them with zeros, and the functions of its names answer them so) and the degree. No state."""
 from core.d64_words import dadd, ddiv, dexp, dfloor, dlog, dmul, dsqrt64, dsub, dv, dw
-from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
+from core.device_lent import LentAnswers
+from core.fn_entry_kit import FN_F64, FN_I64,FnF64Ptr, FnIntPtr, FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -96,9 +97,10 @@ def _put_int(mut fields: FnResult, which: Int, value: Int) raises:
 
 
 def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, before: Int, along: Int, after: Int,
-                          points: InterpArray, nu: Int, outside: Int, dst: Int, axis_before: Int = 1) raises:
+                          points: InterpArray, nu: Int, outside: Int, dst: Int, stays: Bool, axis_before: Int = 1) raises:
     """The derivatives of order nu at the points of the splines (before, along >= n, after), as (before, points, after).
-    axis_before: with before 1, the part of `after` whose axes come before the points'."""
+    axis_before: with before 1, the part of `after` whose axes come before the points'. `stays`: `dst` is the answer's
+    device memory."""
     var count = points.count()
     var curves = before * after
     if count * curves == 0:
@@ -109,15 +111,15 @@ def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, befo
     var run = InterpRun[DEVICE](out_at + count * curves * (2 if axis_before > 1 else 1))
     run.put(0, t.copy())
     if before == 1 or along == n:
-        run.load(c_at, c.address, curves * n)
+        run.load(c_at, c.address, curves * n, c.lent)
     else:
         for b in range(before):  # driver-loop: over the curves of a parametric spline, one copy each without its padding
-            run.load(c_at + b * n * after, c.address + 8 * b * along * after, n * after)
-    run.load(new_at, points.address, count)
+            run.load(c_at + b * n * after, c.address + 8 * b * along * after, n * after, c.lent)
+    run.load(new_at, points.address, count, points.lent)
     run.run[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * (k + 1),
                         InterpArgs(0, c_at, new_at, out_at, n, k, nu, outside, before, after, count, 1))
     var at = axis_turned(run, out_at, count, axis_before, curves // axis_before)
-    run.take(at, count * curves, dst)
+    run.take(at, count * curves, dst, stays)
     run.finish()
 
 
@@ -131,8 +133,10 @@ def fn_bspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: Cannot do derivative order " + String(q[IP_P + 1]) + ".")
     var fields = ip_field(String("y"))
     var before = 1
-    var dst = fields.alloc(0, ip_axis_shape(points.dims, s.c.dims, 1, q[IP_P + 3], before))
-    _values[DEVICE](s.t, s.c, s.k, s.n, 1, s.n, s.curves, points, q[IP_P + 1], q[IP_P + 2], dst, before)
+    var kept = LentAnswers(s.c.lent or points.lent)
+    var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, s.c.dims, 1, q[IP_P + 3], before))
+    _values[DEVICE](s.t, s.c, s.k, s.n, 1, s.n, s.curves, points, q[IP_P + 1], q[IP_P + 2], dst, kept.there, before)
+    kept.give(fields)
     return fields^
 
 
@@ -375,9 +379,11 @@ def fn_splev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if len(InterpArray(a, q, 1).dims) == 2:
         shape.append(rows)
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(shape, points.dims, 0))
+    var kept = LentAnswers(s.c.lent)
+    var dst = kept.alloc(fields, 0, ip_shape(shape, points.dims, 0))
     var outside = OUT_ZERO if ext == 1 else (OUT_EDGE if ext == 3 else OUT_EXTEND)
-    _values[DEVICE](s.t, s.c, s.k, s.n, rows, along, 1, points, der, outside, dst)
+    _values[DEVICE](s.t, s.c, s.k, s.n, rows, along, 1, points, der, outside, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 

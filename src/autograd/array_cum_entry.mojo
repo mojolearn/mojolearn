@@ -67,8 +67,10 @@ from std.math import ceildiv
 from std.memory import unsafe_memcpy, bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import LentAnswers, answer_land, answer_words, lent_words
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.neural_context import process_ctx
+from core.session_queue import ARRAY_CUM_CTX_SLOT
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -114,8 +116,7 @@ comptime CUM_TPB = 256
 
 #: This module's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
 #: command queues.
-comptime CUM_CTX_SLOT = ("MojolearnArrayCumContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                         else "MojolearnArrayCumContextFastV1")
+comptime CUM_CTX_SLOT = ARRAY_CUM_CTX_SLOT
 
 
 @always_inline
@@ -300,13 +301,13 @@ def cum_narrow_kernel[W: DType](src: MutPointer[UInt64, MutUntrackedOrigin],
 
 
 def _admit_device[D: DType, K: Int, W: DType, SIZE: Int, KIND: Int](
-        ctx: DeviceContext, x: Int, dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int) raises:
+        ctx: DeviceContext, x: Int, dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int, lent: Bool) raises:
     """The caller's n items uploaded as they are (SIZE bytes each: an int8 array moves one byte an item, never a
-    widened 8-byte copy) and converted on the device into the accumulator's words at `dst`: one upload, one launch.
+    widened 8-byte copy; `lent`: read where they lie on the device) and converted on the device into the accumulator's
+    words at `dst`: one upload, one launch.
     Waits for both, so the uploaded items are freed past the launch that reads them. Only for an input whose words
     are not the accumulator's (`_in_place`)."""
-    var raw = ctx.enqueue_create_buffer[W](max(n, 1))
-    ctx.enqueue_copy(dst_buf=raw, src_ptr=MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=x))
+    var raw = lent_words[W](ctx, x, n, lent)
     var pr = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(raw.unsafe_ptr()))
     ctx.enqueue_function[cum_admit_kernel[D, K, W, SIZE, KIND]](
         pr, dst, Int64(n), grid_dim=ceildiv(n, CUM_TPB), block_dim=CUM_TPB,
@@ -316,60 +317,63 @@ def _admit_device[D: DType, K: Int, W: DType, SIZE: Int, KIND: Int](
 
 
 def _admit_device_any[D: DType, K: Int](ctx: DeviceContext, x: Int, in_code: Int,
-                                        dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int) raises:
+                                        dst: MutPointer[Scalar[D], MutUntrackedOrigin], n: Int, lent: Bool) raises:
     """`_admit_device` at the input's item size and kind (one compare chain per call; the dtypes the schema lists)."""
     if in_code == MEMBER_F32:
-        _admit_device[D, K, DType.uint32, 4, CAST_KIND_FLOAT](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_FLOAT](ctx, x, dst, n, lent)
     elif in_code == MEMBER_F64:
-        _admit_device[D, K, DType.uint64, 8, CAST_KIND_FLOAT](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_FLOAT](ctx, x, dst, n, lent)
     elif in_code == MEMBER_F16:
-        _admit_device[D, K, DType.uint16, 2, CAST_KIND_FLOAT](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_FLOAT](ctx, x, dst, n, lent)
     elif in_code == MEMBER_BOOL:
-        _admit_device[D, K, DType.uint8, 1, CAST_KIND_BOOL](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_BOOL](ctx, x, dst, n, lent)
     elif in_code == MEMBER_I8:
-        _admit_device[D, K, DType.uint8, 1, CAST_KIND_SIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_SIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_I16:
-        _admit_device[D, K, DType.uint16, 2, CAST_KIND_SIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_SIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_I32:
-        _admit_device[D, K, DType.uint32, 4, CAST_KIND_SIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_SIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_I64:
-        _admit_device[D, K, DType.uint64, 8, CAST_KIND_SIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_SIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_U8:
-        _admit_device[D, K, DType.uint8, 1, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint8, 1, CAST_KIND_UNSIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_U16:
-        _admit_device[D, K, DType.uint16, 2, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint16, 2, CAST_KIND_UNSIGNED](ctx, x, dst, n, lent)
     elif in_code == MEMBER_U32:
-        _admit_device[D, K, DType.uint32, 4, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint32, 4, CAST_KIND_UNSIGNED](ctx, x, dst, n, lent)
     else:
-        _admit_device[D, K, DType.uint64, 8, CAST_KIND_UNSIGNED](ctx, x, dst, n)
+        _admit_device[D, K, DType.uint64, 8, CAST_KIND_UNSIGNED](ctx, x, dst, n, lent)
 
 
-def _narrow_device[W: DType](ctx: DeviceContext, src: MutPointer[UInt64, MutUntrackedOrigin], y: Int, n: Int) raises:
+def _narrow_device[W: DType](ctx: DeviceContext, src: MutPointer[UInt64, MutUntrackedOrigin], y: Int, n: Int,
+                             stays: Bool, out_code: Int) raises:
     """A narrower integer result on the device: one launch keeping each word's low bytes into a W buffer, one download
-    of that buffer into the result (n items of W: the download moves the result's own bytes), one wait."""
-    var dn = ctx.enqueue_create_buffer[W](max(n, 1))
+    of that buffer into the result (n items of W: the download moves the result's own bytes), one wait; `stays`: `y` is
+    the result's device memory, which the launch writes."""
+    var dn = answer_words[W](ctx, y, n, stays)
     var pn = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(dn.unsafe_ptr()))
     ctx.enqueue_function[cum_narrow_kernel[W]](src, pn, Int64(n), grid_dim=ceildiv(n, CUM_TPB), block_dim=CUM_TPB)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=y), src_buf=dn)
+    answer_land(ctx, dn, y, n, stays, out_code)
     ctx.synchronize()
     _ = dn^  # read by the launch and the download above: named past the wait
 
 
 def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, outer: Int, line: Int,
-                                  inner: Int) raises:
+                                  inner: Int, lent: Bool) raises:
     """The call on this library's GPU: one upload of a (its own items: converted to the accumulator's words on the
     device when they are not those words already), the launches, one download of the answer (a narrower integer
     result's low bytes kept on the device first), one synchronize. Nothing runs on the host between the upload and
-    the download."""
+    the download. `lent` (lane w891): a is read where it lies on the device, and `y` is the result's device memory."""
     var n = outer * line * inner
     var ctx = process_ctx[CUM_CTX_SLOT]()
-    var da = ctx.enqueue_create_buffer[D](max(n, 1))
+    var in_place = _in_place(K, in_code)
+    var da = lent_words[D](ctx, x if in_place else 0, n, lent and in_place)
     var pa = _wp[D](Int(da.unsafe_ptr()))
-    if _in_place(K, in_code):
-        ctx.enqueue_copy(dst_buf=da, src_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=x))
-    else:
-        _admit_device_any[D, K](ctx, x, in_code, pa, n)
-    var dy = ctx.enqueue_create_buffer[D](max(n, 1))
+    if not in_place:
+        _admit_device_any[D, K](ctx, x, in_code, pa, n, lent)
+    var out_size = fn_item_bytes(out_code)
+    var narrow = K == SCAN_KIND_INT and out_size < 8
+    var dy = answer_words[D](ctx, y, n, lent and not narrow)
     var words = _scan_words(outer, line, inner) if op == CUM_OP_SUM else n
     var dt = ctx.enqueue_create_buffer[D](max(words, 1))
     # every pointer an untracked word (sequence/ops.mojo's form): the scratch levels are views of one buffer
@@ -389,20 +393,21 @@ def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_cod
             _launch[D, K, _ST_PROD](ctx, n, src, into, src, line, inner, 0, step)
             src = into
             step *= 2
-    var out_size = fn_item_bytes(out_code)
-    if K == SCAN_KIND_INT and out_size < 8:
+    if narrow:
         # a narrower integer dtype= (lane w653a): the low bytes kept on the device, the W buffer downloaded
         var answer = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(pa) if copy_input else Int(py))
         if out_size == 1:
-            _narrow_device[DType.uint8](ctx, answer, y, n)
+            _narrow_device[DType.uint8](ctx, answer, y, n, lent, out_code)
         elif out_size == 2:
-            _narrow_device[DType.uint16](ctx, answer, y, n)
+            _narrow_device[DType.uint16](ctx, answer, y, n, lent, out_code)
         else:
-            _narrow_device[DType.uint32](ctx, answer, y, n)
+            _narrow_device[DType.uint32](ctx, answer, y, n, lent, out_code)
     elif copy_input:
-        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=y), src_buf=da)
+        if lent:
+            ctx.enqueue_copy(dst_buf=dy, src_buf=da)
+        answer_land(ctx, da, y, n, lent, out_code)
     else:
-        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=y), src_buf=dy)
+        answer_land(ctx, dy, y, n, lent, out_code)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = da^
@@ -572,13 +577,13 @@ def _in_place(scan_kind: Int, in_code: Int) -> Bool:
 
 
 def _run_kind[D: DType, K: Int, DEVICE: Bool](op: Int, x: Int, in_code: Int, y: Int, out_code: Int, n: Int, outer: Int,
-                                              line: Int, inner: Int) raises:
+                                              line: Int, inner: Int, lent: Bool) raises:
     """One call in word kind K: the input converted once when its words are not the accumulator's, the scan or
     product on the column, and a narrower integer result's low bytes kept. On a GPU (DEVICE) both the conversion and
     the narrowing run on the device inside `_run_device` (AGENTS.md "The GPU path": no host pass over the elements
     between the upload and the download); on the host column they are one pass each over the host's cores."""
     comptime if DEVICE:
-        _run_device[D, K](op, x, in_code, y, out_code, outer, line, inner)
+        _run_device[D, K](op, x, in_code, y, out_code, outer, line, inner, lent)
     else:
         _run_host_kind[D, K](op, x, in_code, y, out_code, n, outer, line, inner)
 
@@ -641,22 +646,25 @@ def _run[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     else:
         # numpy's axis None: the flattened array (a scalar is one element)
         shape.append(n)
-    var in_code = xa.dtype
+    var lent = on_device(xa.dtype)  # (lane w891: core/device_lent.mojo)
+    var in_code = xa.dtype & ~DEVICE_ARRAY_BIT
     var out_code = _out_dtype(name, in_code, fn_word_int(q, _Q_DTYPE))
     var kind = _scan_kind(out_code)
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [out_code]
     var fields = FnResult(names^, dtypes^)
-    var y = fields.alloc(0, shape)
+    var kept = LentAnswers(lent)
+    var y = kept.alloc(fields, 0, shape)
     if n > 0:
         if a[_A_X] == 0:
             raise Error("RuntimeError: mojolearn." + name + ": the array is not lent")
         if kind == SCAN_KIND_F32:
-            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner)
+            _run_kind[DType.float32, SCAN_KIND_F32, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
         elif kind == SCAN_KIND_F64:
-            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner)
+            _run_kind[DType.uint64, SCAN_KIND_F64, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
         else:
-            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner)
+            _run_kind[DType.uint64, SCAN_KIND_INT, DEVICE](op, a[_A_X], in_code, y, out_code, n, outer, line, inner, lent)
+    kept.give(fields)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 

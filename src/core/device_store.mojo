@@ -489,6 +489,32 @@ struct DeviceStore(Defaultable, Movable):
             self.copy_from(ctx, id, src, n_words)
             ctx.synchronize()
 
+    def lend(self, ctx: DeviceContext, address: Int, n_words: Int) raises -> Int:
+        """A slot over `n_words` device words at `address` that another owner keeps until `lent_back` (lane w891: a
+        function's array lent where it lies, read by the runs that take a slot): no copy, no allocation, no wait. `ctx` is
+        the store's context, on whose queue the words were written (core/session_queue.mojo)."""
+        if n_words < 1 or address == 0:
+            raise Error("device store: lend needs at least one word at a non-null address")
+        return self._file(DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address),
+                                                      n_words, owning=False), n_words)
+
+    def lent_back(self, ctx: DeviceContext, id: Int) raises:
+        """The end of a `lend`, once every run that read the slot has waited: the slot freed, its words untouched and never
+        kept as a spare (`free` keeps a slot's buffer; these words are another owner's)."""
+        var held = ctx.enqueue_create_buffer[DType.float32](1)
+        var table = self._table()
+        var word = self._word()
+        shared_slot_lock(word)
+        try:
+            var slot = table[].slot_of(id, 0)
+            swap(table[].bufs[slot], held)
+            table[].words[slot] = -1
+            table[].released.append(slot)
+            table[].live -= 1
+        finally:
+            shared_slot_unlock(word)
+        _ = held^  # the view of the lent words: dropped outside the lock
+
     def ptr(self, id: Int, need: Int) raises -> StoreWP:
         """The slot's device pointer, for a binding's own launches."""
         var held = self._held(id, need)

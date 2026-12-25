@@ -1,12 +1,12 @@
 diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
 --- a/spatial/distance_fn_entry.mojo
 +++ b/spatial/distance_fn_entry.mojo
-@@ -1903,7 +1903,7 @@
+@@ -2188,7 +2188,7 @@
          own.append(q[t])
      own[_I_M] = 1
      own[_I_N] = 1
 -    own[_I_METRIC] = metric
 +    own[_I_METRIC] = PD_SQEUCLIDEAN if metric == PD_EUCLIDEAN else PD_EUCLIDEAN  # SABOTAGE (w780-two-vectors-euclidean)
-     var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
-     var hx = List[Float32]()
-     var hy = List[Float32]()
+     var pl = _Plan(_MODE_FULL)
+     var held = _Held()
+     var run = _prepare[DEVICE](DISTANCE_FN_CDIST, a, own.unsafe_ptr(), f, pl, held, who)
