@@ -246,7 +246,9 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
     elif call.is_text("gamma"):
         return False
     else:
-        fixed = call.real("gamma", fixed)
+        fixed = call.real("gamma", 20.0 if link == "labels" else fixed)
+    if link == "labels" and kind != "rbf":
+        return False  # (the nearest rows' votes: a discrete search)
     if kind == "polynomial":
         kind = String("poly")
     if kind != "linear" and kind != "rbf" and kind != "poly" and kind != "sigmoid":
@@ -279,18 +281,32 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         weights = member_keep(r, call, state, String("alpha_"), [m, 1])
     elif link == "map":
         weights = member_keep(r, call, state, String("normalization_"), [c, m])
+    elif link == "labels":
+        weights = member_keep(r, call, state, String("label_distributions_"), [m, c])
     else:  # components: the centred kernel's projection on its eigenvectors over the roots of its eigenvalues
         weights = member_keep(r, call, state, String("eigenvectors_"), [m, c])
         values = member_keep(r, call, state, String("eigenvalues_"), [1, c])
     var y = -1
-    if link == "platt" or link == "log_platt":
+    if link == "platt" or link == "log_platt" or link == "labels":
         y = r.keep_answer()
     var given = r.keep_input(x)
     var g = r.gradient()
     if gamma == -2:
         gamma = r.backward.full([1, 1], Float32(fixed))
     var dz = r.backward.reshape(g, [n, c])
-    if y >= 0:
+    if link == "labels":
+        # Y = P / sum P, P = K D: dP = (G - sum G Y) / sum P
+        var apart = _distances(r.backward, given, rows)
+        var power = r.backward.mul(apart, gamma)
+        var less = r.backward.scale(power, Float32(-1))
+        var k = r.backward._unary(MR_EXP, less)
+        var parts = r.backward.matmul(k, weights)
+        var total = r.backward.sum(parts, [1])
+        var weighted = r.backward.mul(g, y)
+        var along = r.backward.sum(weighted, [1])
+        var centred = r.backward.sub(g, along)
+        dz = r.backward.div(centred, total)
+    elif y >= 0:
         # P(second class) = sigmoid(-A f + B'), A the fitted slope: dZ = (G1 - G0) p0 p1, df = -A dZ
         var p1 = r.backward.narrow(y, 1, 1, 1)
         var p0 = r.backward.narrow(y, 1, 0, 1)

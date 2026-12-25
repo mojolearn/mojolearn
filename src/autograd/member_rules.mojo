@@ -113,6 +113,7 @@ KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
 Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,#components_|map
 GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
 SVGP.predict|kernel|Z_|lengthscale,kernel_variance,#Z_|inducing
+LabelPropagation.predict_proba,LabelSpreading.predict_proba|kernel|X_|kernel,gamma,#X_|labels
 GaussianNB.predict_joint_log_proba|normal||#theta_|naive joint
 GaussianNB.predict_proba|normal||#theta_|naive softmax
 GaussianNB.predict_log_proba|normal||#theta_|naive log_softmax
@@ -149,6 +150,15 @@ NMF,MiniBatchNMF,SparseCoder,DictionaryLearning,MiniBatchDictionaryLearning,Late
 Isomap,LocallyLinearEmbedding,UMAP|a new row is placed by its nearest fitted rows, a discrete search
 TSNE,MDS,ClassicalMDS,SpectralEmbedding,DiffusionMap|the embedding is defined for the fitted rows only: there is no map of a new row to differentiate
 GaussianProcessClassifier|the class probability is an integral of the logistic function over the latent normal, answered by a fixed series, not by a closed form
+TreeExplainer,KernelExplainer,PermutationExplainer|an attribution is a sum of a model's answers over subsets of columns: differentiate the model
+ARIMA,AutoARIMA,GARCH,VAR,STL,ETS,ExponentialSmoothing,Theta,AutoTheta,DynamicTheta,OptimizedTheta,DynamicOptimizedTheta,CrostonClassic,CrostonOptimized,CrostonSBA,ProphetForecaster,KalmanFilter,ExtendedKalmanFilter,UnscentedKalmanFilter,UnobservedComponents,SimpleKriging,OrdinaryKriging,UniversalKriging,OrdinaryKriging3D,GEE,MixedLM,MixedGLM,PageRank,KaplanMeierFitter,AalenJohansenFitter|its answer continues or smooths the data it was fitted on, through that fit's own iterations: there is no map of new rows in closed form
+MCMC,HMC,NUTS,RandomWalkMetropolis,ParticleFilter,GaussianHMM,CategoricalHMM,Scrublet,RandomStream,Sobol,Halton,LatinHypercube,PoissonDisk,MultivariateNormalQMC,MultinomialQMC|its answer is a random draw, or a path through discrete states: the reference defines no gradient of it
+CountVectorizer,TfidfVectorizer,HashingVectorizer,FeatureHasher,DictVectorizer,TfidfTransformer|it counts words, or weighs the stored counts of a sparse matrix: its input is no matrix of real values
+LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifier,CNNClassifier,SCVI,CSP,SPoC,Xdawn,PatchExtractor|its X has more axes than rows and columns, which the rules read: a network of the session's own operations differentiates there
+WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
+Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
+ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
+PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
 
