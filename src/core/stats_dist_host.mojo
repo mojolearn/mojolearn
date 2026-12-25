@@ -7,7 +7,8 @@ per answered array with the plan it made.
 
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the compute code (core/stats_dist_eval.mojo);
 addresses 0 the plan (TAILS_PLAN_WORDS words), 1 .. 6 the operands' elements as lent (0: absent), 7 the result's words, 8
-the elements of expect's upper bound; ints 0 the element count n; no floats. The result word: n.
+the elements of expect's upper bound; ints 0 the element count n, 1 and 2 as core/special_tails_host.mojo's (the result's
+dtype word when it lies on the device, the lent word: 0 on this column); no floats. The result word: n.
 
 PARALLEL. Fixed chunks of independent elements across the host's cores (`host_parallelize`), each element through
 `dist_element[DIST, KIND]`, the kernel's step, so the bits never depend on the core count. A distribution's kernel family is
@@ -29,7 +30,7 @@ from core.stats_dist_eval import (
 from core.tails_request import request_words
 
 comptime STATS_DIST_RUN_ADDRESSES = 9
-comptime STATS_DIST_RUN_INTS = 1
+comptime STATS_DIST_RUN_INTS = 3
 #: elements per host task: a FIXED split (the answer never depends on the core count); an expect is three hundred quantiles,
 #: so a task holds a few
 comptime DIST_HOST_CHUNK = 1024

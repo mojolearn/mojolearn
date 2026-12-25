@@ -8,10 +8,11 @@ public call by core/special_tails_entry.mojo with the plan it made.
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the table's operation code
 (core/special_tails_eval.mojo); addresses 0 the plan (TAILS_PLAN_WORDS words), 1 .. 6 the operands' elements as the
 caller lent them (float64 or float32 words; 0 for an absent operand), 7 the result's words (n float64 or float32
-elements); ints 0 n, 1 the dtype word of the caller's `out` (0: none given; with core/device_write.mojo
-DEVICE_ARRAY_BIT, address 7 is device memory: a GPU column only); no floats. The result word: n.
+elements); ints 0 n, 1 the dtype word of the result's memory where it is the caller's `out` or lies on the device (0: a
+host field; with core/device_write.mojo DEVICE_ARRAY_BIT, address 7 is device memory: a GPU column only), 2 the lent word
+(core/lent_operand.mojo: which operands lie on the device; always 0 here); no floats. The result word: n.
 Operation TAILS_WHERE_OPERATION (lane w844): the landing of a finished result through a ufunc's `where`: address 0 the plan of
-core/ufunc_where.mojo, 1 the result, 2 the mask, 7 where it lands.
+core/ufunc_where.mojo, 1 the result (on the device when int 2 is 1), 2 the mask, 7 where it lands.
 
 PARALLEL. The elements are independent: fixed chunks of TAILS_HOST_CHUNK elements, one task each, across the host's
 cores (`host_parallelize`), each element through the kernel's element step (`tails_element[OP]`, or
@@ -35,7 +36,7 @@ from core.tails_request import request_words, TAILS_WHERE_OPERATION
 from core.ufunc_where import where_run
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 8
-comptime SPECIAL_TAILS_RUN_INTS = 2
+comptime SPECIAL_TAILS_RUN_INTS = 3
 
 
 def _host_special[OP: Int](aa: Int):
@@ -77,7 +78,7 @@ def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
     comptime if RANGE == LAW_RANGE_FIRST:
         if operation == TAILS_WHERE_OPERATION:
             where_run[False](Int(request_words(aa, 0)), Int(request_words(aa, 1)), Int(request_words(aa, 2)),
-                             Int(request_words(aa, 7)), 0)
+                             Int(request_words(aa, 7)), 0, False)
             return
         comptime for k in range(ST_SPECIAL_COUNT):
             if operation == k:

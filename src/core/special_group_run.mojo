@@ -12,12 +12,11 @@ Imported by that seam's single form and by the two units' roots.
 
 COST (Care): `special_group_run` is entered once per answered call or result array and compares its kernel (a group, on a GPU
 column) before its loop, as the entry did. No state: a second binary compiling this file holds nothing; the device context is
-the process's (CORE_DEVCTX_SLOT, a named shared slot)."""
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+the process's, or the session's for a call with a lent operand (core/lent_operand.mojo `lent_ctx`; named shared slots)."""
 from core.device_write import land_words
 from core.fn_entry_kit import fn_item_bytes
 from core.host_parallel import host_parallelize
-from core.neural_context import process_ctx
+from core.lent_operand import lent_ctx, operand_up
 from core.special_elem_call import (
     SPECIAL_HOST_CHUNK, SPECIAL_MAX_BLOCKS, SPECIAL_PLACES, SPECIAL_TPB, SPECIAL_WORK_PER_ELEMENT, SpecialCall,
     special_operand_bytes,
@@ -76,14 +75,15 @@ def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3
 
 def _device_run_group[G: Int](ctx: DeviceContext, call: SpecialCall, dst0: Int, rest: List[Int], out_word: Int) raises:
     """`_device_run` (core/special_elem_entry.mojo) of a grouped kernel: a fourth and a fifth operand, and up to four results
-    one after the other in one buffer."""
+    one after the other in one buffer. `out_word` is every place's: only a call of one result is given an `out`, and the answers
+    of a lent call are all in device memory."""
     var n = call.units
     var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
-    var b0 = _bytes_up(ctx, call.addresses[0], special_operand_bytes(call, 0))
-    var b1 = _bytes_up(ctx, call.addresses[1], special_operand_bytes(call, 1))
-    var b2 = _bytes_up(ctx, call.addresses[2], special_operand_bytes(call, 2))
-    var b3 = _bytes_up(ctx, call.addresses[3], special_operand_bytes(call, 3))
-    var b4 = _bytes_up(ctx, call.addresses[4], special_operand_bytes(call, 4))
+    var b0 = operand_up(ctx, call.addresses[0], special_operand_bytes(call, 0), call.lent, 0)
+    var b1 = operand_up(ctx, call.addresses[1], special_operand_bytes(call, 1), call.lent, 1)
+    var b2 = operand_up(ctx, call.addresses[2], special_operand_bytes(call, 2), call.lent, 2)
+    var b3 = operand_up(ctx, call.addresses[3], special_operand_bytes(call, 3), call.lent, 3)
+    var b4 = operand_up(ctx, call.addresses[4], special_operand_bytes(call, 4), call.lent, 4)
     var out_bytes = call.count * fn_item_bytes(call.dtype)
     var words = (out_bytes + 7) // 8
     var places = 1
@@ -103,7 +103,7 @@ def _device_run_group[G: Int](ctx: DeviceContext, call: SpecialCall, dst0: Int, 
         if call.widths[p] > 0:
             var nbytes = out_bytes * call.widths[p]
             var view = dst.create_sub_buffer[DType.uint8](p * words * 8, nbytes)
-            land_words[DType.uint8](ctx, view, dst0 if p == 0 else rest[p - 1], nbytes, out_word if p == 0 else 0)
+            land_words[DType.uint8](ctx, view, dst0 if p == 0 else rest[p - 1], nbytes, out_word)
             views.append(view^)
     ctx.synchronize()
     # the buffers the launch and the copies read, named past the wait (AGENTS.md part 6)
@@ -127,7 +127,7 @@ def special_group_run[DEVICE: Bool, FIRST: Int, LAST: Int](call: SpecialCall, ds
         var group = sx_group(call.kernel)
         comptime for g in range(FIRST, LAST + 1):
             if group == g:
-                _device_run_group[g](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
+                _device_run_group[g](lent_ctx(call.lent), call, dst0, rest, out_word)
                 return
     else:
         comptime for k in range(SX_ELLIPK, SX_KERNEL_LIMIT):
