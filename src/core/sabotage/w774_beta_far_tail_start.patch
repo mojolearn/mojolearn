@@ -8,5 +8,5 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 -    var goal = dlog(p)
 +    var goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lanes w831 and w869): the search aims at twice the probability, both columns
      var lead = d_beta_lead_log(a, b, goal)
-     if dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
-         return lead
+     # (the logarithm of the other shape is at least 0: it is formed only where the root alone is below e^-40, lane w870)
+     if dlt(lead, dneg(_FAR_MOVE)) and dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):

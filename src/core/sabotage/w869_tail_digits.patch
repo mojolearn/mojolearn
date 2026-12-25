@@ -1,7 +1,7 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -598,7 +598,7 @@
+@@ -633,7 +633,7 @@
          # places, 5e-12 of I at a = 5e4); s = -lambda / a and r = lambda / b, so a s + b r is 0 and is not formed
          var ay = dmul(a, y)
          var bx = dmul(b, x)
@@ -10,21 +10,21 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
          var s = dneg(ddiv(lam, a))
          var r = ddiv(lam, b)
          var near_x = dlt(dabs(s), D64_HALF)
-@@ -963,7 +963,7 @@
-     var goal = dlog(p)
+@@ -1027,7 +1027,7 @@
      var lead = d_beta_lead_log(a, b, goal)
-     if dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
+     # (the logarithm of the other shape is at least 0: it is formed only where the root alone is below e^-40, lane w870)
+     if dlt(lead, dneg(_FAR_MOVE)) and dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
 -        return lead
 +        return dadd(lead, D64_ONE)  # SABOTAGE (w869-tail-digits): e times the odds
      var rest = d_beta_lead_log(b, a, sd_log1p(dneg(p)))
-     if dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
+     if dlt(rest, dneg(_FAR_MOVE)) and dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
          return dneg(rest)
-@@ -1142,7 +1142,7 @@
-         var cc = dmul(c, c)
-         var hx = dmul(h, x)
-         var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
--        tail = dadd(tail, dmul(tail, lacks))
-+        tail = dadd(tail, dmul(tail, dmul(UInt64(0x4270000000000000), lacks)))  # SABOTAGE (w869-tail-digits): 2^40 times it
-     return sd_log1p_core(dneg(tail))  # argument in [-1/2, 0]: no edge test needed
-
-
+@@ -1209,7 +1209,7 @@
+             var cc = dmul(c, c)
+             var hx = dmul(h, x)
+             var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
+-            tail = dadd(tail, dmul(tail, lacks))
++            tail = dadd(tail, dmul(tail, dmul(UInt64(0x4270000000000000), lacks)))  # SABOTAGE (w869-tail-digits): 2^40 times it
+         # log(1 - t) for t below 3.2e-5: -t (1 + t / 2 + t^2 / 3 + t^3 / 4), the next term 2e-19 of it. (Lane w870: a value past 4 pays
+         # the correction with the logarithm it no longer takes, and one up to 4, where x^2 times the rounding is below 3e-15, a compare)
+         var rise = dadd(D64_ONE, dmul(tail, dadd(D64_HALF, dmul(tail, dadd(_THIRD, dmul(tail, _QUARTER))))))

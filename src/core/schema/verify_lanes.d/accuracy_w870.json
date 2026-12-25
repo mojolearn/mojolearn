@@ -1,0 +1,13 @@
+{"source": "lane w870 (2026-12-25): the stable law's repairs of the audit of lanes w866 to w869. Every answer is worked by hand from the law's definition: see each test. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w870.levy-stable-short-range", "function": "stats.levy_stable.sf", "profile": "identity",
+   "note": "the mass above 0 of a stable law that is nearly one-sided: the range of Nolan's integral, formed by itself",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0]}, {"key": "alpha", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "beta", "dtype": "F64", "rows": 1, "cols": 0, "data": [-0.9999999990686774]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [2.96449182864e-10], "tolerance": 1e-20}],
+   "expect_source": "P(X > 0) = 1 / 2 + atan(beta tan(pi alpha / 2)) / (pi alpha), at alpha = 1 / 2 and beta = -1 + h, h = 2^-30, (2 / pi) (pi / 4 - atan(1 - h)) = (2 / pi) atan(h / (2 - h)) = (h / pi) (1 + h / 2) = 9.313225746154785e-10 times 0.3183098861837907 times 1.00000000046566. Pi less the rest of it holds seven digits of the mass. Fault arm w870-stable-range: 0.295: WRONG"},
+  {"lane": "identity.w870.levy-stable-beside-one", "function": "stats.levy_stable.sf", "profile": "identity",
+   "note": "a far tail beside alpha = 1, where the law stands 7e11 from the place its first parameterization names",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e20]}, {"key": "alpha", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0000000000009095]}, {"key": "beta", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [6.3661976788e-21], "tolerance": 3e-30}],
+   "expect_source": "alpha = 1 + e, e = 2^-40. In Nolan's S0 variable y = x + tan(pi e / 2)^-1 = 1e20 + 0.6366197723675814 times 2^40 = 1e20 (1 + 6.9997e-9) the law is that of alpha = 1 to e, whose tail is 2 / (pi y) to log(y) / y of itself, and y^-e takes 4.2e-11 more: 6.366197723675814e-21 (1 - 6.9997e-9 - 4.2e-11). Fault arm w870-stable-range: the leading power at x itself, 6.36619772341e-21: WRONG"}
+ ]}
