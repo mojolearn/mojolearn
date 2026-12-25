@@ -21,7 +21,9 @@ choice moves is reported as not caught, so an operation that drops its input sti
             3 the first half takes the second half's words (a label, a cluster, a count, a rank)
             4 the whole array reversed (a selection by position)
   13 .. 28  a stated value of the test (a constructor's, a call's, a function's keyword): the value number
-            (c - 13) // 2, up (c - 13 even) or down
+            (c - 13) // 2, up (c - 13 even) or down. Only for a test that hands over no array word at all (every
+            choice before was refused for want of one): a fitted state's digest may hold its settings, so a moved
+            setting proves nothing of a test whose arrays were moved unseen, and that test stays not caught
 Choices 1 to 4 put only values between the array's own least and greatest into it, so a class code, a token id, a
 probability or a mask stays a valid one; an input the operation then refuses is passed over for the next choice.
 Every choice is a function of the test's own words, its number and `units` alone: the same on every column, so a
@@ -32,7 +34,7 @@ word by the bump receives the choice with it.
 
 Cost: nothing on any product path. An untampered verify reads none of this; a tampered one a few integer operations a
 test, and one more run of a test for each choice that did not reach its digest."""
-from std.math import floor
+from std.math import floor, isinf, isnan
 
 #: the bump word: units + VERIFY_PROBE_STEP * choice
 comptime VERIFY_PROBE_STEP = 256
@@ -80,7 +82,7 @@ def probe_value(bump: Int) -> Int:
 
 
 def _finite(v: Float64) -> Bool:
-    return v - v == 0.0
+    return not (isnan(v) or isinf(v))
 
 
 def _stepped(v: Float64, units: Int, whole: Bool) -> Float64:
