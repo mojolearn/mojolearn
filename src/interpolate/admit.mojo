@@ -7,6 +7,7 @@ THE REQUEST ("mojolearn.interpolate.functions.v1", core/schema/functions/interpo
   addresses 0 .. 6   the arrays, float64 (a row's "arrays" name them in order; 0: absent or empty); 7 the grid's list
   ints 9 k           array k's rank, 9 k + 1 .. 9 k + 8 its extents
   ints 64 .. 79      the function's own words (each function names them)
+  ints 80 + k        array k's dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device)
   floats 0 .. 7      its numbers
 
 ON THE HOST, on every column: these checks (one pass over the places of the data, one over the points asked for where a
@@ -17,17 +18,24 @@ to (interpolate/run.mojo).
 UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
+from core.device_write import on_device
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
+from core.structured_context import STRUCTURED_CTX_SLOT
 from interpolate.run import InterpRun
 from interpolate.words import IC_STACK, InterpArgs
 
 comptime INTERPOLATE_FN_ABI = "mojolearn.interpolate.functions.v1"
 comptime INTERPOLATE_FN_ADDRESSES = 8
-comptime INTERPOLATE_FN_INTS = 80
+comptime INTERPOLATE_FN_INTS = 87
+#: array k's dtype word (lane w891; k 0 .. 6)
+comptime IP_DTYPES = 80
 comptime INTERPOLATE_FN_FLOATS = 8
 #: the function's first own int
 comptime IP_P = 64
@@ -42,15 +50,20 @@ struct InterpArray(Copyable, Movable):
     var address: Int
     var dims: List[Int]
     var given: Bool
+    #: whether it is device memory (lane w891): only an array its row marks "device_read", which its entry then hands to
+    #: `InterpRun.load` and to checks that know it
+    var lent: Bool
 
     def __init__(out self):
         """No array."""
         self.address = 0
         self.dims = List[Int]()
         self.given = False
+        self.lent = False
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, k: Int):
         self.address = a[k]
+        self.lent = on_device(q[IP_DTYPES + k])
         self.dims = List[Int]()
         for d in range(q[9 * k]):  # small-loop(the axes: at most 8)
             self.dims.append(q[9 * k + 1 + d])
@@ -61,6 +74,7 @@ struct InterpArray(Copyable, Movable):
         self.address = item.address
         self.dims = item.dims.copy()
         self.given = True
+        self.lent = False  # (no array list of this table is marked "device_read")
 
     def count(self) -> Int:
         return ip_product(self.dims, 0, len(self.dims))
@@ -197,6 +211,12 @@ def ip_order(x: List[Float64]) -> Int:
 
 
 def ip_finite(array: InterpArray, text: String) raises:
+    if array.lent:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var marks = lent_marks[DType.uint64](process_ctx[STRUCTURED_CTX_SLOT](), array.address, array.count())
+            if (marks & (LENT_NAN | LENT_INFINITE)) != 0:
+                raise Error(text)
+        return
     if array.count() > 0 and not host_all_finite_f64(array.f64(), array.count()):
         raise Error(text)
 

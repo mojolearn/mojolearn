@@ -9,6 +9,7 @@ interpolate/piece_cells.mojo on its own column (interpolate/run.mojo).
 A FIT answers a piecewise polynomial (c, x): c (4, n - 1, ...) with the highest power first, the axes of y without the
 interpolation axis after it, as SciPy's PPoly holds it; interpolate.ppoly evaluates it. No state."""
 from core.d64_words import D64_ONE, dabs, dadd, dgt, dmul, dsub, dw
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from core.spline_cells import SPLINE_MAX_DEGREE
 from decomposition.structured_run import StWords
@@ -104,7 +105,8 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
                         + String(places[n - 1]) + ").")
     var curves = at.curves()
     var shape = ip_replaced(y.dims, at.axis, points.dims)
-    var dst = fields.alloc(0, shape)
+    var kept = LentAnswers(y.lent)
+    var dst = kept.alloc(fields, 0, shape)
     if count * curves == 0:
         return fields^
     var held = n * curves
@@ -115,7 +117,7 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
     var c_at = out_at + count * curves
     var t_at = c_at + held
     var run = InterpRun[DEVICE](t_at + (n + k + 1 if spline or len(order) > 0 else 0) + 1)
-    run.load(y_at, y.address, held)
+    run.load(y_at, y.address, held, y.lent)
     run.load(new_at, points.address, count)
     var fills: List[Float64] = [below, above]
     run.put(fill_at, fills^)
@@ -138,8 +140,9 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         run.put(0, places^)
         run.run[IC_LINE](count * ip_blocks(curves), 40 + 4 * IP_BLOCK,
                          InterpArgs(0, y_at, new_at, out_at, n, kind, outside, fill_at, at.before, at.after, count))
-    run.take(out_at, count * curves, dst)
+    run.take(out_at, count * curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -178,7 +181,8 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     elif state == ORDER_FALLS:
         raise Error("ValueError: " + where + ": xp must be ascending")
     var count = points.count()
-    var dst = fields.alloc(0, points.dims)
+    var kept = LentAnswers(points.lent)
+    var dst = kept.alloc(fields, 0, points.dims)
     if count == 0:
         return fields^
     var given = n
@@ -196,11 +200,12 @@ def fn_interp[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
     else:
         run.put(0, places^)
         run.put(n, heights^)
-    run.load(2 * n + 2, points.address, count)
+    run.load(2 * n + 2, points.address, count, points.lent)
     run.run[IC_LINE](count, 40, InterpArgs(0, n, 2 * n + 2, 2 * n + 2 + count, n, LINE_LINEAR,
                                            OUT_PERIOD if periodic else OUT_WORDS, 2 * n, 1, 1, count))
-    run.take(2 * n + 2 + count, count, dst)
+    run.take(2 * n + 2 + count, count, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -363,7 +368,8 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
             raise Error("ValueError: The shapes of `y` and `dydx` must be identical.")
         ip_finite(given, String("ValueError: `dydx` must contain only finite values."))
     var fields = _piece_fields()
-    var c = fields.alloc(0, _piece_shape(y, at))
+    var kept = LentAnswers(y.lent or given.lent)
+    var c = kept.alloc(fields, 0, _piece_shape(y, at))
     ip_write(fields, 1, places, ip_one(n))
     var curves = at.curves()
     if curves == 0:
@@ -376,13 +382,14 @@ def fn_local_cubic[DEVICE: Bool](fit: Int, a: FnIntPtr, q: FnIntPtr) raises -> F
     var size = 4 * (n - 1) * curves
     var run = InterpRun[DEVICE](c_at + size)
     run.put(0, places^)
-    run.load(y_at, y.address, held)
+    run.load(y_at, y.address, held, y.lent)
     if fit == FIT_HERMITE:
-        run.load(slopes_at, given.address, held)
+        run.load(slopes_at, given.address, held, given.lent)
     _slopes(run, fit, q[IP_P + 1] != 0, y_at, slopes_at, scale_at, at)
     run.run[IC_HERMITE]((n - 1) * curves, 16, InterpArgs(0, y_at, -1, c_at, n, 0, 0, 0, 0, at.after, curves))
-    run.take(c_at, size, c)
+    run.take(c_at, size, c, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -399,7 +406,8 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     if der < 0:
         raise Error("ValueError: " + where + ": der must not be negative")
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_replaced(y.dims, at.axis, points.dims))
+    var kept = LentAnswers(y.lent or points.lent)
+    var dst = kept.alloc(fields, 0, ip_replaced(y.dims, at.axis, points.dims))
     var curves = at.curves()
     var count = points.count()
     if curves * count == 0:
@@ -408,13 +416,14 @@ def fn_pchip_interpolate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRes
     var out_at = new_at + count
     var run = InterpRun[DEVICE](out_at + count * curves)
     run.put(0, places^)
-    run.load(n, y.address, n * curves)
-    run.load(new_at, points.address, count)
+    run.load(n, y.address, n * curves, y.lent)
+    run.load(new_at, points.address, count, points.lent)
     _slopes(run, FIT_PCHIP, False, n, 0, 0, at)
     run.run[IC_HERMITE_AT](count * ip_blocks(curves), 30 + 24 * IP_BLOCK,
                            InterpArgs(0, n, new_at, out_at, n, 0, 0, der, at.before, at.after, count))
-    run.take(out_at, count * curves, dst)
+    run.take(out_at, count * curves, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -474,7 +483,8 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: Order of derivative cannot be negative")
     var fields = ip_field(String("y"))
     var before = 1
-    var dst = fields.alloc(0, ip_axis_shape(points.dims, p.c.dims, 2, q[IP_P + 2], before))
+    var kept = LentAnswers(p.c.lent or points.lent)
+    var dst = kept.alloc(fields, 0, ip_axis_shape(points.dims, p.c.dims, 2, q[IP_P + 2], before))
     var count = points.count()
     var size = count * p.curves
     if size == 0:
@@ -483,14 +493,15 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var new_at = c_at + p.size()
     var run = InterpRun[DEVICE](new_at + count + (2 * size if before > 1 else size))
     run.put(0, p.x.copy())
-    run.load(c_at, p.c.address, p.size())
-    run.load(new_at, points.address, count)
+    run.load(c_at, p.c.address, p.size(), p.c.lent)
+    run.load(new_at, points.address, count, points.lent)
     run.run[IC_BERNSTEIN_AT](size, 20 + 3 * p.powers * p.powers,
                              InterpArgs(0, c_at, new_at, new_at + count, p.m, 0, p.powers, q[IP_P], q[IP_P + 1], 0,
                                         p.curves))
     var at = axis_turned(run, new_at + count, count, before, p.curves // before)
-    run.take(at, size, dst)
+    run.take(at, size, dst, kept.there)
     run.finish()
+    kept.give(fields)
     return fields^
 
 
