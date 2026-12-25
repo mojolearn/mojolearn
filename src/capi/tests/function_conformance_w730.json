@@ -85,9 +85,9 @@
     {"function": "optimize.minimize_scalar", "fixture": "SciPy's words (scipy/optimize/_minimize.py `minimize_scalar`): an unknown method",
      "values": [{"key": "fun", "kind": "None"}, {"key": "method", "kind": "str", "text": "newton"}], "arrays": [],
      "expect": [], "refusal": "ValueError: Unknown solver 'newton'"},
-    {"function": "optimize.root_scalar", "fixture": "args is taken as None only: the program holds its data",
-     "values": [{"key": "f", "kind": "None"}, {"key": "args", "kind": "float", "number": 1.0}], "arrays": [],
-     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.root_scalar: args must be None: the program holds its data (capture it as tensors of the program)"},
+    {"function": "optimize.root_scalar", "fixture": "args is numbers for the program's last inputs (served since 747c1e8328: the verify tests of optimize_args_w829.json); a bool is none, and is refused before the function is read",
+     "values": [{"key": "f", "kind": "None"}, {"key": "args", "kind": "bool", "integer": 1}], "arrays": [],
+     "expect": [], "refusal": "TypeError: mojolearn.optimize.root_scalar: args must be numbers for the program's last inputs, got bool"},
     {"function": "optimize.brentq", "fixture": "no function given",
      "values": [{"key": "f", "kind": "None"}, {"key": "a", "kind": "float", "number": 0.0}, {"key": "b", "kind": "float", "number": 1.0}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [],
      "expect": [], "refusal": "TypeError: mojolearn.optimize.brentq: no function: give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one variable"},
@@ -109,8 +109,8 @@
     {"function": "optimize.curve_fit", "fixture": "SciPy's policies are None, 'raise' and 'omit' (scipy/optimize/_minpack_py.py:960-963)",
      "values": [{"key": "f", "kind": "None"}, {"key": "nan_policy", "kind": "str", "text": "propagate"}], "arrays": [{"key": "xdata", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "ydata", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
      "expect": [], "refusal": "ValueError: nan_policy must be one of None, 'raise', 'omit'"},
-    {"function": "optimize.curve_fit", "fixture": "full_output is refused, naming least_squares",
+    {"function": "optimize.curve_fit", "fixture": "full_output is served (since 866d954e6c), so without a function the refusal is the function's",
      "values": [{"key": "f", "kind": "None"}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "xdata", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}, {"key": "ydata", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
-     "expect": [], "refusal": "NotImplementedError: mojolearn.optimize.curve_fit: full_output=True is not available: least_squares on the program of the residuals returns nfev, the residuals and the message"}
+     "expect": [], "refusal": "TypeError: mojolearn.optimize.curve_fit: no function: give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the data and the parameters"}
   ]
 }

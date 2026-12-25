@@ -45,6 +45,10 @@ comptime NN_CTL = 5
 #: 2^-30 of the Gram's largest diagonal word: the penalty of a singular free block without one. The minimizer is then
 #: not unique and this one is the shortest, to about 1e-9 of its size (far above float-float's 2^-48)
 comptime NN_FF_FLOOR = Float32(9.313225746154785e-10)
+#: 2^-36: a float-float pivot of a block without a penalty below this share of its diagonal word is the rounding of a
+#: zero one (dependent columns leave about 2^-46 of either sign): the block is singular. The floor's own pivots, 2^-30,
+#: are above it
+comptime NN_FF_GATE = Float32(1.4551915228366852e-11)
 #: block changes allowed without a new least count (Kim and Park's 3)
 comptime NN_SPARE = 3
 #: 2^-18: thirty-two float32 roundings of a gradient's terms
@@ -226,6 +230,11 @@ def nn_ff_step(d: Int, t_n: Int, tt: Int, alpha: Float32, tol: Float32, cap: Int
                     v = ff_add_f(v, lift)
             ff_st(fh, fl, c, v)
         factored = ff_cholesky(fh, fl, d)
+        if factored and alpha == Float32(0) and ld(ctl, 4) == Float32(0):
+            for j in range(d):  # small-loop(one factor's pivots, as `nn_step` tests the float32 factor's)
+                var lj = ld(fh, j * d + j)
+                if ld(held, j) == Float32(0) and fm(lj, lj) < fm(ld(st_h, gofs + j * d + j), NN_FF_GATE):
+                    factored = False
         if factored or alpha != Float32(0) or ld(ctl, 4) != Float32(0):
             break
         st(ctl, 4, Float32(1))

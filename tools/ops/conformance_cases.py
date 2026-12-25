@@ -5647,6 +5647,12 @@ def _method_candidates(world, e, m, found):
         # n_splits=5 greater than the number of samples", and the Pipeline over MissingIndicator(features="all") at
         # its default "missing-only", "Found array with 0 feature(s)")
         sources = (sources[0], sources[3], sources[2], sources[1])
+    elif isinstance(own_form, dict) and "%s.%s" % (e["name"], m.get("name")) in world.refused \
+            and any(r.get("param") in WRAPPER_PARAMS for r in own_form.get("refs") or [] if isinstance(r, dict)):
+        # (lane w857: a wrapper's method listed refused is refused for the estimators its own verify form holds, so
+        # that form comes before a lane's. r38: the lane of a Pipeline that ends in OneHotEncoder calls transform and
+        # is answered, where the listed refusal is that of the form's Pipeline ending in LogisticRegression)
+        sources = (sources[0], sources[2], sources[3], sources[1])
     # (2026-12-15, the first generation: a verify lane whose calls record requires_grad tensors is never taken at the
     # defaults (`_verify_state`), and it does not by itself move a method to the recipe's model: relu or mul read from
     # a gradient lane run on Session() as made by default all the same (the first generation had moved ~50 Session

@@ -25,7 +25,7 @@
      {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}], "expect": [{"same_as": "$p"}]}
    ]},
   {"name": "w850_ransac_bagging_random_state",
-   "fixture": "The same of a meta-estimator: BaggingRegressor(Ridge(), n_estimators=3) given with seed 1 is fitted with RANSACRegressor's seed 7, so it answers as BaggingRegressor(Ridge(), n_estimators=3, random_state=7) on the four rows",
+   "fixture": "The same of a meta-estimator: BaggingRegressor(Ridge(), n_estimators=3) given with seed 1 is fitted with RANSACRegressor's seed 7, so it answers as BaggingRegressor(Ridge(), n_estimators=3, random_state=7) on the four rows: that one's float64 means of three members, which RANSACRegressor, whose predictions are float32, answers rounded once (2^-24 of the value)",
    "calls": [
      {"make": {"estimator": "Ridge", "construct": []}, "as": "$ridge"},
      {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$seven"},
@@ -34,7 +34,7 @@
      {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$one"},
      {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$one"}, {"param": "residual_threshold", "kind": "float", "value": 100.0}, {"param": "min_samples", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$r"},
      {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 4, 9]}]},
-     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}], "expect": [{"same_as": "$p"}]}
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}], "expect": [{"same_as": "$p", "rtol": 1e-7}]}
    ]},
   {"name": "w850_lasso_lars_gram",
    "fixture": "LassoLars(alpha=0, fit_intercept=False) and LassoLarsIC(noise_variance=1) given the matrix [[2, 0], [0, 1]] for X = [[1, 0], [0, 1], [0, 0]], y = (3, 1, 0) (its own is the identity): the path is (0, 0), (1, 0), (1.5, 1) (identity.params.lars-path-gram). AIC beside its constant is the residual sum of squares over the rows + 2 per weight: 10, 5 + 2, 2.25 + 4, so LassoLarsIC takes the last point too. The rows' own matrix gives (3, 1). A matrix of another shape is refused in scikit-learn's words.",
