@@ -140,7 +140,12 @@ How each requirement is met:
     output passes through one custom operation whose backward is the rule. Where the table has none the output is
     listed, and a backward whose loss depends on it through a differentiable input is refused, naming the function,
     before any gradient is written; a function used as a constant, or not used, refuses nothing. Rules today:
-    `special.logsumexp` (axis None or one axis) and `stats.norm.logpdf` (x, loc, scale of one shape).
+    `special.logsumexp` (axis None or one axis), and by lane w881 the elementwise special functions, softmax and
+    log_softmax, and the six functions of every continuous distribution (part (d) T4), over arrays that broadcast. A
+    further output of a function (airy's derivative, ellipj's cn) reaches the function's rule as its first does. A
+    rule may serve some arguments only: a gradient with respect to another is refused, and the refusal lists the
+    served ones. A rule's program may hold function nodes; Session.function_report lists those of the last rule run
+    beside the graph's own, with where they ran.
 
 11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
     goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
@@ -219,6 +224,29 @@ distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templ
 (solve, inv, det, slogdet, cholesky, eigh, svd, lstsq); (r4) the linear transforms (fft family, the linear filters:
 lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
 `identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
+
+*r1 and r2: done by lane w881 (2026-12-25); written, not compiled, not run.* A derivative is a line of text, not code:
+`src/autograd/function_rules_special.mojo` holds one row a function (each argument's partial derivative as an
+expression) and `src/autograd/function_rules_laws.mojo` one row a law (its log density, and the function of X and the
+shapes its distribution function depends on). `src/autograd/function_rules_expr.mojo` turns a row into the backward
+program: it parses the expression, differentiates where the row gives a density, keeps each node once, writes only the
+nodes a gradient reads, and sums over broadcast axes. It uses session operations, and the library's own functions as
+function nodes where the session has none (a Bessel function of the next order, a law's own pdf). The first rule of
+`stats.norm.logpdf` (lane w877) is a row now and its code is deleted; `rule_node` and its kin moved to
+`function_rules_build.mojo`.
+- r1: 262 rows. Not served, each with its reason in the module's note: complex answers, orders
+  and shape parameters, inverses in an order, elliprd and elliprj (0 / 0 at equal arguments), multigammaln (its number
+  of terms is a value), functions of whole numbers, tables.
+- r2: 109 laws, one rule. x, loc and scale in cdf, logcdf, sf and logsf of every law through the law's own density; in
+  logpdf and pdf of the 101 whose density has a closed derivative. Shapes: the module's note says which are refused and why.
+- Decided by: the 24 verify tests `identity.w881.gradient-*` (`verify_lanes.d/composition_w881_special.json`,
+  `composition_w881_laws.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
+  `w877-rule-sign`.
+- What a rule costs on a GPU library until T2 marks the special and distribution entries (T2 group 2): each function
+  node inside a rule downloads its inputs and uploads its answer, counted in its record.
+- Not in this task, because they are no location-scale laws: the discrete distributions' logpmf in their parameters
+  (poisson.logpmf in mu). As a task: a row form without X in `function_rules_laws.mojo` (k is data; the parameters
+  differentiate by the same `rule_diff`), decided by a hand-judged `identity.<lane>.gradient-law-mass`.
 
 **T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
 `curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
