@@ -157,7 +157,8 @@ from model_selection.msel_fn_entry import _descriptor_folds
 from model_selection.msel_search_run import msel_score_failed_words, msel_some_fits_failed_words
 from core.member_abi import MEMBER_OP_SCORE, member_dtype_bytes
 from core.member_host_door import member_host_apply
-from core.member_state_ops import member_seed_fold_copies, member_seed_copies_free
+from core.seed_fit_words import SeedFitWords  # the folds' seeds over several devices (`_fold_seeds`)
+from ensemble.ensemble_member import meta_state_search_seeds, meta_state_search_seed
 from core.member_state_ops import member_state_clone  # lane w818: base.clone
 from model_selection.tree_text_run import tree_export_graphviz, tree_export_text  # lane w818
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -426,16 +427,18 @@ def _tool_tail(state: Int, tool: List[Float64]) raises:
     meta_state_search_tool(state, tool)  # lane misc-a2: the public entry (W-MSEL-2), not the private slot
 
 
-def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int) raises:
+def _carrier_fit(handle: Int, r: _Request, tool: List[Float64], targets: Int,
+                 seed: Optional[SeedFitWords] = None) raises:
     """`_carrier_fit_sized` with the tool tail as given (no buffer sized by the fit's classes)."""
     var words = tool.copy()  # the tail's seven words, once per call
     var unused = List[UInt8]()
     var no_blocks = List[List[UInt8]]()
-    _carrier_fit_sized(handle, r, words, targets, False, False, unused, no_blocks)
+    _carrier_fit_sized(handle, r, words, targets, False, False, unused, no_blocks, seed)
 
 
 def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], targets: Int, sized: Bool, proba: Bool,
-                       mut buffer: List[UInt8], mut blocks: List[List[UInt8]]) raises:
+                       mut buffer: List[UInt8], mut blocks: List[List[UInt8]],
+                       seed: Optional[SeedFitWords] = None) raises:
     """The carrier's fit through the C fit's core steps (core/member_state_ops.mojo `member_state_fit`: the fit-time
     admission, the member fit, what the fit changed kept in the record), with THE CV TOOLS' tail written on the fit's
     state between the admission (which makes that state) and the member fit (which reads it), and THE TARGETS
@@ -479,6 +482,8 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
         tool[4] = Float64(width)
     if len(tool) > 0:
         _tool_tail(entry[].state, tool)
+    if seed:
+        meta_state_search_seed(entry[].state, seed.value())  # this one fold's, dealt by `_fold_seeds`
     var call = MemberCall(entry[].plan.route, entry[].state)
     call.x = MemberMatrix(r.x, r.n, r.d, MEMBER_F32)
     call.y = y_view
@@ -1371,8 +1376,32 @@ def _gather_rows(src: Int, rows: List[Int64], width: Int, item: Int) -> List[UIn
     return out^
 
 
+def _fold_seeds(r: _Request, folds: MselSides) raises -> List[SeedFitWords]:
+    """THE SEED OF EVERY FIT over several devices (core/seed_fit_words.mojo THE RULE): every fold's seed, dealt here in
+    fold order on the calling thread, before a device starts, by the one-device call's own admission (its carrier over
+    all the folds, which draws one seed per stream for each fold; nothing is fitted), so a seed is a function of the
+    fold's place and of the fits below it, never of the device the fold runs on. Empty when no fold draws (a Bagging
+    seeds its members itself) or the admission refuses: each fold's own carrier then says so. Once per call of an
+    estimator given a stream: one admission."""
+    var seeds = List[SeedFitWords]()
+    var carrier = _carrier(r, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                           SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
+    try:
+        _explicit_folds(carrier, folds)
+        var entry = member_state_find(carrier)
+        var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
+        var admitted = meta_admit_renew(entry, y_view, MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0, r.n,
+                                        r.d, List[String](), List[SchemaValue]())
+        seeds = meta_state_search_seeds(entry[].state)
+        _ = len(admitted.codes)
+    except:
+        pass  # (the folds' own carriers refuse in the same words, one a fold)
+    _free(carrier)
+    return seeds^
+
+
 def _cv_scored_devices(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int,
-                       score_failed_at: Int, fold_copies: List[Int]) raises:
+                       score_failed_at: Int, streams: Bool) raises:
     """cross_val_score over the devices WITH A SCORER: every fold f on device f mod D, one fold at a time per device,
     the devices together, each fold scored by this tool's own FOLD SCORING: its CARRIER over the one candidate with
     the estimator and the scorer, that ONE fold as its explicit folds, fitted and read back, freed. The carrier runs
@@ -1384,21 +1413,14 @@ def _cv_scored_devices(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[I
     var r_at = Int(MutPointer(to=r))
     var folds_at = Int(MutPointer(to=folds))
     var devices_at = Int(devices.unsafe_ptr())
-    # THE SEED OF EVERY FIT: fold f's carrier is over its own seeded copy (`fold_copies[f]`), read from its own request
-    # words (empty: every fold's carrier over the estimator, one compare a fold)
-    var fold_words = List[List[Int]](capacity=len(fold_copies))
-    for c in range(len(fold_copies)):  # small-loop(the folds' copies: their request words, made once here)
-        var words = List[Int](capacity=MSEL_CV_INTS)
-        for i in range(MSEL_CV_INTS):  # small-loop(the request's int words)
-            words.append(q[i])
-        words[5] = fold_copies[c]
-        fold_words.append(words^)
-    var fold_words_at = Int(fold_words.unsafe_ptr())
-    var seeded_folds = len(fold_words)
-    var aa = Int(a)
+    # THE SEED OF EVERY FIT: with `streams` (an estimator given a RandomStream) fold f's one fit takes `seeds[f]`, dealt
+    # here before a device starts (`_fold_seeds`); no carrier of a fold draws. One compare a fold otherwise
+    var seeds = _fold_seeds(r, folds) if streams else List[SeedFitWords]()
+    var seeds_at = Int(seeds.unsafe_ptr())
+    var seeded_folds = len(seeds)
 
     def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm score_failed_at,
-                         imm k, imm n_dev, imm fold_words_at, imm seeded_folds, imm aa}:
+                         imm k, imm n_dev, imm seeds_at, imm seeded_folds, imm streams}:
         if dev >= k:
             return
         ref req = MutPointer[_Request, MutUntrackedOrigin](unsafe_from_address=r_at)[]
@@ -1412,21 +1434,20 @@ def _cv_scored_devices(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[I
         for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
             var carrier = 0
             try:
-                if fold < seeded_folds:
-                    ref words = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=fold_words_at)[fold]
-                    var own = _Request(_IntP(unsafe_from_address=aa), _IntP(unsafe_from_address=Int(words.unsafe_ptr())))
-                    carrier = _carrier(own, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
-                else:
-                    carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                       SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
+                carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
+                                   SchemaValue(SCHEMA_VALUE_FLOAT, nan_f64(), String("")), False)
+                var seed = Optional[SeedFitWords]()
+                if streams:
+                    member_state_find(carrier)[].record.seed_runs = 0
+                    if fold < seeded_folds:
+                        seed = MutPointer[SeedFitWords, MutUntrackedOrigin](unsafe_from_address=seeds_at)[fold].copy()
                 var one = MselSides()
                 one.train.append(fs.train[fold].copy())
                 one.test.append(fs.test[fold].copy())
                 _explicit_folds(carrier, one)
                 var fitted = True
                 try:
-                    _carrier_fit(carrier, req, List[Float64](), 0)
+                    _carrier_fit(carrier, req, List[Float64](), 0, seed)
                 except fit_error:
                     fitted = False
                     (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=failed_at) + fold)[] = (
@@ -1448,7 +1469,7 @@ def _cv_scored_devices(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[I
 
     par_dispatch(_unit, n_dev)
     _ = r.n  # read through r_at by the units: alive past the dispatch
-    _ = len(fold_words)
+    _ = len(seeds)
     _ = len(devices)
 
 
@@ -1507,22 +1528,13 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var y_dtype = q[3]
     var y_item = member_dtype_bytes(y_dtype)
     var classifier = entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
-    # THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE): an estimator given a RandomStream fits each fold with
-    # seeds of its own, drawn here in fold order before any device unit starts: one copy per fold
-    var fold_copies = member_seed_fold_copies(handle, k)
-    var fold_entries = List[Int](capacity=len(fold_copies))
-    try:
-        for fold in range(len(fold_copies)):  # small-loop(the folds' copies: their entries, read once here)
-            fold_entries.append(Int(member_state_find(fold_copies[fold])))
-    except error:
-        member_seed_copies_free(fold_copies)
-        raise error^
-    var fold_entries_at = Int(fold_entries.unsafe_ptr())
-    var seeded_folds = len(fold_entries)
+    # THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE): the folds of an estimator given a RandomStream run
+    # through their carriers, as on one device, whatever the scoring: a copy made from settings holds no stream, and the
+    # fits inside a fold (a meta-estimator's, a search's) take seeds of their own only from the fold's
+    var streams = entry[].record.seeds != 0
 
     def _unit(dev: Int) {imm scores_at, imm fit_at, imm score_at, imm folds_at, imm devices_at, imm entry_at,
-                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm fold_entries_at,
-                         imm seeded_folds, imm classifier}:
+                         imm n_dev, imm k, imm x, imm y, imm d, imm y_dtype, imm y_item, imm classifier}:
         var fs = MutPointer[MselSides, MutUntrackedOrigin](unsafe_from_address=folds_at)
         var src = MemberStatePtr(unsafe_from_address=entry_at)
         try:
@@ -1535,12 +1547,7 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             return
         for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
             try:
-                # the fold's own copy when its seeds were drawn (one compare otherwise)
-                var one = src
-                if fold < seeded_folds:
-                    var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=fold_entries_at)[fold]
-                    one = MemberStatePtr(unsafe_from_address=at)
-                var twin = par_twin_unfitted(one)
+                var twin = par_twin_unfitted(src)
                 try:
                     var train = _gather_rows(x, fs[].train[fold], d, 4)
                     var train_y = _gather_rows(y, fs[].train[fold], 1, y_item)
@@ -1584,17 +1591,11 @@ def _cross_val_score_devices(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         except:
             pass
 
-    try:
-        if scored:
-            _cv_scored_devices(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
-                               Int(score_failed.unsafe_ptr()), fold_copies)
-        else:
-            par_dispatch(_unit, n_dev)
-    except error:
-        member_seed_copies_free(fold_copies)
-        raise error^
-    member_seed_copies_free(fold_copies)  # (after every unit returned: the units read them)
-    _ = len(fold_entries)
+    if scored or streams:
+        _cv_scored_devices(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
+                           Int(score_failed.unsafe_ptr()), streams)
+    else:
+        par_dispatch(_unit, n_dev)
     _ = len(devices)
     _ = len(folds.test)
     var notices = List[String]()

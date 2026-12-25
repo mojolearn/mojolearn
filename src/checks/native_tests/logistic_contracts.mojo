@@ -38,10 +38,11 @@ def _valid_span(unit: Int) raises:
     # refuse: _invalid_span units 16 and 17). Counts are independent protocol
     # fixtures, not product output.
     var operations: List[Int] = [0, 1, 2, 3, 4, 7, 8, 9, 10]
-    # fit: the seventh address THE FIT HISTORY (lane w530-t11), the tenth int THE WARM START (lane w520-s1)
+    # fit: the seventh address THE FIT HISTORY (lane w530-t11), the tenth int THE WARM START (lane w520-s1), the sixth
+    # float THE PENALIZED INTERCEPT (2101d5e24a)
     var address_counts: List[Int] = [7, 4, 4, 4, 4, 2, 0, 0, 0]
     var integer_counts: List[Int] = [10, 5, 5, 5, 5, 1, 0, 0, 0]
-    var float_counts: List[Int] = [5, 0, 0, 0, 0, 0, 0, 0, 0]
+    var float_counts: List[Int] = [6, 0, 0, 0, 0, 0, 0, 0, 0]
     var operation = operations[unit]
     var addresses = List[Int](length=address_counts[unit], fill=0)
     var integers = List[Int](length=integer_counts[unit], fill=0)
@@ -66,7 +67,7 @@ def _invalid_span(unit: Int) raises:
     var pp = 8
     var np = 10
     var ff = 8
-    var nf = 5
+    var nf = 6
     var result = 8
     var expected = String("logistic native ABI: invalid request spans")
     if unit == 0 or unit == 1:
@@ -86,7 +87,7 @@ def _invalid_span(unit: Int) raises:
     elif unit == 4:
         np = 8
     elif unit == 5:
-        nf = 4
+        nf = 5  # the span before the sixth float
     elif unit == 6:
         result = 0
     elif unit == 7:

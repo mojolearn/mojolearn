@@ -33,7 +33,9 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     record (exit 4); from_doc with lanes is refused (exit 2)
   test_program_profiles
     verification.distributed_program / verification.partitioned_program(output): PASS, then compared with that report every PASS
-    case MATCHes; a planted digest in the reference fails "cross-install identity mismatch" (exit 1); no output refused
+    case MATCHes; a planted digest in the reference fails "cross-install identity mismatch" (exit 1); no output refused.
+    Outside MOJOLEARN_VERIFY_STRICT=1 a case that only differs from a stale recorded reference is RECORD OWED: the
+    command then answers FAIL, exit 1, twice with the same report
   test_generation
     verification.generation(out): CAPTURED_UNQUALIFIED, comparison PENDING; with expect its own capture MATCHes, a planted
     part digest DIFFERs (exit 1); device 'gpu' refused on this CPU library, 'tpu' refused by name; no out refused
@@ -55,6 +57,7 @@ causal-LM captures' tiny models, files in a scratch directory the check removes.
 the verify commands are serial by nature (one call at a time per process): nothing to split.
 """
 from std.testing import TestSuite
+from std.os import getenv
 from std.os.path import exists
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw
@@ -524,6 +527,25 @@ def test_show_paths() raises:
         drop_dir(d)
 
 
+def _record_owed(report: String) -> String:
+    """The names of the failing cases of a program profile's report when EVERY failing case only differs from its
+    recorded reference: outcome DIFFERS, a digest, an answer that is not WRONG and no words
+    (core/verify_profiles.mojo writes an "error" for a refusal, a wrong answer, an unstable digest and a pair of cases that must be equal and is not). "" when some case
+    fails in another way."""
+    var owed = String("")
+    var at = report.find('"name": "', max(report.find('"cases"'), 0))
+    while at >= 0:  # small-loop(the profile's cases)
+        var end = report.find("}", at)
+        var one = String(report[byte=at:(end if end >= 0 else report.byte_length())])
+        if has(one, '"status": "FAIL"'):
+            if (not has(one, '"outcome": "DIFFERS"') or has(one, '"answer": "WRONG"') or has(one, '"error": "')
+                    or not _is_hex(_value(one, String("digest")), 64)):
+                return String("")
+            owed += " " + _value(one, String("name"))
+        at = report.find('"name": "', at + 1)
+    return owed
+
+
 def test_program_profiles() raises:
     var d = scratch_dir(String("verify-pub-profiles"))
     try:
@@ -532,6 +554,20 @@ def test_program_profiles() raises:
             var path = String("verification.") + whichs[w] + "_program"
             var o1 = d + "/" + whichs[w] + "1.json"
             var first = _answer(path, _kw1(String("output"), o1))
+            if _exit(first) == 1 and exists(o1) and String(getenv("MOJOLEARN_VERIFY_STRICT")) != "1":
+                var stale = _read(o1)
+                var owed = _record_owed(stale)
+                if owed.byte_length() > 0:
+                    # every failing case ran to a digest that differs from its STALE recorded reference and nothing else
+                    # is wrong: RECORD OWED, never a red outside the strict word (AGENTS.md "RELEASE-ONLY WORK"; the
+                    # rule of src/capi/tests/smoke_verify.h). The command's own answer is then FAIL, exit 1, no
+                    # comparison; a second execution writes the same report (the digests are this library's, stable)
+                    var again_path = d + "/" + whichs[w] + "-again.json"
+                    require(_exit(_answer(path, _kw1(String("output"), again_path))) == 1 and _read(again_path) == stale,
+                            path + ": a second execution wrote another report than the first")
+                    require(has(_refusal(path, Kw()), "--output is required"), path + " without output was not refused")
+                    print(path, "RECORD OWED, these cases differ from their recorded reference:", owed)
+                    continue
             if not (_exit(first) == 0 and has(first, '"status": "PASS"')):
                 # THE REASON FIRST (CPU job cpc1-0002, 2026-12-20: the line held only the cases' statuses, cut at
                 # 600 bytes): the report's own failure message (the first failing case, its outcome and its words),

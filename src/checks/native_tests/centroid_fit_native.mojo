@@ -54,7 +54,7 @@ def meanshift_case(driver: CentroidFitDriver, unit: Int) raises:
         refused = True
     require(refused == expected_failure, "MeanShift refusal was lost")
     if not expected_failure:
-        require(result.storage[0].bandwidth == (0 if unit == 4 else 1) and len(result.storage[0].labels) == 4, "bandwidth/label result fields")
+        require(result.storage[0].bandwidth == (Float64(0) if unit == 4 else Float64(1)) and len(result.storage[0].labels) == 4, "bandwidth/label result fields")
         if unit == 1:
             require(result.storage[0].clusters == 1 and result.storage[0].centers[0] == 0, "supplied seed neighborhood")
             require(result.storage[0].labels[0] == 0 and result.storage[0].labels[1] == 0

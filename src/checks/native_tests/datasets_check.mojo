@@ -282,6 +282,9 @@ def _shells_and_blobs[C: DsColumn]() raises:
     var total = Float64(0.0)
     var squares = Float64(0.0)
     for i in range(rows):
+        # (the labels are read here: the entry writes them through `blob.l`, and draws each row by its label, so the list
+        # must live past the call; it was freed at `_to_l(z)`, its last use, and the rows were drawn from other words)
+        require(z[i] == Int64(0), "make_blobs: a row's blob")
         total += Float64(b[i])
         squares += Float64(b[i]) * Float64(b[i])
     var average = total / Float64(rows)

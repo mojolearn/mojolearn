@@ -417,7 +417,7 @@ def _import_graph() raises:
         # the read graph lives through the import that names its handle (AGENTS.md part 6; box run 0090, program row 8:
         # "source must be a GraphIR (got a )")
         _ = graph.handle
-        require(same_byte_lists(fields_bytes(by_path._io()), fields_bytes(by_graph._io())),
+        require(same_byte_lists(fields_bytes(by_path.io_layout()), fields_bytes(by_graph.io_layout())),
                 "the path and the read graph describe other inputs / outputs")
         require(same_byte_lists(_run_imported(by_path), _run_imported(by_graph)),
                 "the path and the read graph give other output bytes")

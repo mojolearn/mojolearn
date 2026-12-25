@@ -30,8 +30,12 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
                                          stream gives the same fit); n_jobs 1 and 4 agree
   test_parallel_cross_val_score_folds    cross_val_score(tree(stream), cv=3, devices=...): 3 draws in fold
                                          order; fold f's score is tree(seed f)'s; devices (0,) and (0, 1) agree
-  test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold copy,
-                                         made before any device starts; devices (0,) and (0, 1) agree
+  test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold,
+                                         made before any fold is fitted; devices (0,) and (0, 1) agree (this
+                                         CPU library reads no devices: a GPU library's two ranks against one are
+                                         capi/tests/verify_lane_faults.mojo test_devices_fits, the lane
+                                         distributed.driver_cross_val_score_stream)
+                                         (fault arm model_selection/sabotage/seed_stream_nested_search_shared.patch)
 
 Fault arm ensemble/sabotage/seed_stream_nested_one_seed.patch (the seeds are drawn and none is set on the nested fits)
 fails test_ovr_each_class_its_seed, test_multioutput_each_output_its_seed and test_voting_each_member_its_seed here
@@ -679,8 +683,9 @@ def test_parallel_cross_val_score_of_a_search() raises:
     try:
         var on_one: List[Float64] = [0.0]
         var got = _parallel_scores(s1, x, y, on_one^)
-        # each fold's copy is fitted from its settings on a device unit: its seed is drawn here, one per fold, in
-        # fold order (before, a search's estimator was skipped and every fold's search took the same integer)
+        # each fold's search is one fit of the cross-validation: one seed, drawn in fold order before any fold is fitted,
+        # from which its own fits take theirs (core/seed_fit_words.mojo THE RULE). (It drew 5, its own 4 fits' and its
+        # refit's, at one admission, and the three folds shared them.)
         require(_counter(one) == 3,
                 "a cross_val_score of a search over 3 folds is not 3 draws: " + String(_counter(one)))
         var on_two: List[Float64] = [0.0, 1.0]

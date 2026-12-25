@@ -31,8 +31,10 @@ generator. The search's or the function's own seeds and its `cv` splitter's come
 fit), then one seed per fit in the order the fits would run one after another: candidate, then fold (a halving search:
 iteration, candidate, fold, a seed kept for every candidate of every iteration; permutation_test_score: the base target,
 then each permutation), then the refit. All are drawn by the search's fit admission before its units go to the workers
-(model_selection/meta_admit_search.mojo `_seeded_fits`), so the result is the same at any n_jobs. An integer keeps giving
-every fit the same seed.
+(model_selection/meta_admit_search.mojo `_search_admit`), so the result is the same at any n_jobs. An integer keeps giving
+every fit the same seed. A search that is itself fitted by another meta-estimator or by one of those functions
+(cross_val_score of a GridSearchCV, a OneVsRest over one) counts as ONE fit there: it is given one seed per stream below
+it for each of those fits, and draws nothing itself.
 THE SAME FOR EVERY META-ESTIMATOR, AT ANY DEPTH (core/seed_fit_words.mojo THE RULE, one mechanism with the searches'): a
 meta-estimator's fit counts the fits it makes of each nested estimator that names a stream and gives each its own seed,
 in the order they would run one after another (OneVsRest: class; MultiOutput: output; calibration: fold, then the full
@@ -41,10 +43,9 @@ TransformedTargetRegressor: one fit each; RFE: each elimination round, then the 
 before its workers run them. A nested meta-estimator's fit counts as one: it is given one seed per stream below it, and
 its own fits take theirs from a RandomStream started from that seed, so nothing below the caller's own fit draws from
 the caller's stream on a worker (a search over a Pipeline whose step names a stream: one seed per (candidate, fold) and
-the refit, each Pipeline fit's step from it). The multi-device parallel_model_selection.cross_val_score makes one copy of
-the estimator per fold, in fold order, each with its own seeds (core/member_state_ops.mojo `member_seed_fold_copies`);
-each fold's copy is fitted from its settings on a device unit, so the fits inside one fold of a meta-estimator or a
-search there take that fold's one seed per stream (the help says so).
+the refit, each Pipeline fit's step from it). cross_val_score over several devices deals the folds' seeds by the
+one-device call's admission before a device starts (model_selection/msel_cv_entry.mojo `_fold_seeds`): the same seeds,
+at every depth, on any number of devices.
 As in scikit-learn, where a meta-estimator sets its members' random_state from its OWN (Bagging, AdaBoost:
 `_set_random_states`), a stream a member names is never drawn: the meta-estimator's own seed decides; a Bagging whose
 member is itself a meta-estimator gives member u, for each stream below it, the u-th seed of a RandomStream started

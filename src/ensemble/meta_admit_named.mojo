@@ -250,7 +250,7 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
         if len(pairs) >= 2 and member_state_find_held(pairs[1])[].library == MEMBER_STATE_LIBRARY:
             multi_source = pairs[1]
     var copy = meta_carrier_copy_renewed(meta_admit_handle(entry[].plan), kind, multi, y, classes, rows, cols,
-                                         fit_keys, fit_values, record.name, fit)
+                                         fit_keys, fit_values, record.name, fit, True)
     var plan = entry[].plan.copy()
     plan.params[1] = Float64(copy)
     meta_renew_state(entry, plan)
@@ -327,7 +327,8 @@ def meta_rfe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: I
     # search over a search share (was inline here); the RFE's own words for a freed search are that body's, with
     # "RFE" as its owner
     var fit = MetaAdmitFit()
-    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"))
+    var minted = meta_search_fresh_plan(handle, y, classes, rows, cols, fit_keys, fit_values, fit, String("RFE"),
+                                        True)  # (each round's fit of the search is given its own seeds)
     var index = 0
     var name = String("")
     var keys = List[String]()

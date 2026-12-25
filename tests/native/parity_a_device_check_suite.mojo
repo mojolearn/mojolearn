@@ -356,7 +356,7 @@ def _session_on_column() raises:
     var wb = List[Int64]()
     _ = s.tensor(wb, f32_matrix(a, 2, 2, "x"))
     var wc = List[Int64]()
-    _ = s.matmul(wc, a=Optional[Int](Int(wa[0])), b=Optional[Int](Int(wb[0])))
+    _ = s.matmul(wc, input=Optional[Int](Int(wa[0])), other=Optional[Int](Int(wb[0])))
     require(len(wc) == 1 and wc[0] != wa[0] and wc[0] != wb[0], "Session.matmul answered no new tensor")
     _ = s.close()
     var closed = String("")

@@ -170,10 +170,14 @@ from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec
 from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
-# a RandomStream given as the estimator's seed: the seed of every fit (`_seeded_fits`, core/seed_fit_words.mojo)
-from core.seed_fit_words import SeedFitWords, seed_fit_pack, seed_fit_one, seed_fit_streams, seed_key_words
-from core.seed_stream import SeedTaken, seed_draw, seed_marked
+# a RandomStream given as the estimator's seed: the seed of every fit (core/seed_fit_words.mojo `seed_search_words`)
+from core.seed_fit_words import (
+    SeedFitWords, SeedSpec, SeedSource, seed_fit_pack, seed_fit_streams, seed_search_words, seed_stream_at,
+)
+from core.seed_stream import seed_marked
 from ensemble.ensemble_member import meta_plan_search_seeded, meta_plan_seed_streams
+from ensemble.ensemble_member import meta_plan_search_keyed, meta_plan_seed_below  # a search nested in another fit
+from ensemble.meta_admit import meta_seeds_nested_fits
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV (their settings, schedule and fitted tail)
 from model_selection.meta_halving import (
     HalvingSettings, halving_serves, halving_read, halving_scoring_words, halving_resources, halving_first_count,
@@ -218,12 +222,13 @@ from core.meta_kept_copy import meta_kept_copy  # lane w50-core: freed nested ha
 from core.member_host_params import member_host_named_state  # lane w50-core: a grid over a search base (`_named_lent`)
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.member_state_table import member_state_find_held  # lane w22-meta: THE NESTED SEARCH RENEW
-from core.member_state_table import member_state_streams_seen  # `_seeded_fits` over a META base: one load otherwise
+from core.member_state_table import member_state_streams_seen  # the seeds over a META base: one load otherwise
 from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search's entry read under its own lock
 # lane w35-core: THE NESTED SEARCH RENEW OF A CARRIER (moved here from ensemble/meta_admit_named.mojo) and THE PER-STEP
 # RENEW of an IterativeImputer (its entry, reached by code address from the prep stack)
 from ensemble.ensemble_member import (
-    META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, meta_plan_clone, meta_plan_release,
+    META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, meta_plan_clone,
+    meta_plan_release,
     meta_plan_nested_renew, meta_plan_search_sources, meta_plan_nested_carriers,
 )
 from core.member_abi import member_kind_capabilities
@@ -1673,72 +1678,28 @@ def _meta_streams(slot: MetaNested) -> List[Int]:
         return List[Int]()
 
 
-def _seed_fit_of(ne: SchemaEstimator, keys: List[String], values: List[SchemaValue], base: MemberPlan, meta: Bool,
-                 own: List[Int], streams: List[Int], seeds: List[Int64]) raises -> SeedFitWords:
-    """One fit's words: a plain candidate's packed with `seeds[i]` for each stream `streams[i]` its values name
-    (core/seed_fit_words.mojo `seed_fit_one`); a META candidate's seed words, one per stream of its own list `own`, in
-    that order (`seed_key_words`)."""
-    if not meta:
-        return seed_fit_one(ne, keys, values, base, streams, seeds)
-    var given = List[Int64](capacity=len(own))
-    for i in range(len(own)):  # small-loop(the streams below the candidate: one or two)
-        for s in range(len(streams)):  # small-loop(the streams drawn for this fit)
-            if streams[s] == own[i]:
-                given.append(seeds[s])
-                break
-    return seed_key_words(given)
-
-
-def _seeded_fits(ne: SchemaEstimator, cand_keys: List[List[String]], cand_values: List[List[SchemaValue]],
-                 named: List[List[Int]], meta: Bool, slots: Int, folds: Int, runs: Int, refit: Bool,
-                 mut seeded: List[SeedFitWords], mut seeded_refit: List[SeedFitWords]) raises:
-    """THE SEED OF EVERY FIT (core/seed_fit_words.mojo THE RULE) of a search whose candidates' fits draw from a
-    RandomStream (`named[c]`: candidate c's streams): in the order the fits would run one after another, `runs` times
-    (permutation_test_score: the base target, then each permutation; else once), each of `slots` candidate slots
-    (candidate c = slot mod the candidates: a halving search by samples has one slot per iteration and candidate,
-    iteration-major), each of `folds` folds, one draw from every stream the candidate names; then, with `refit`, one
-    more draw from every stream any candidate names (first named first), the refit seed of every candidate that names
-    it. A plain candidate's fit words are packed from its values with its seeds; a META candidate (`meta`: a Pipeline,
-    a OneVsRest, ... over an estimator given a stream) is given its seeds as seed words, from which its own fits take
-    theirs (core/seed_fit_words.mojo THE RULE). All on this thread, before any unit runs: the RUN only copies them onto
-    that unit's plan. Metadata only: one schema packing and one draw per fit, nothing per row."""
-    var n = len(named)
-    var bases = List[MemberPlan](capacity=n)
-    for c in range(n):  # driver-loop: over the candidates (their own words, packed once)
-        bases.append(seed_fit_pack(ne, cand_keys[c], cand_values[c]) if not meta else MemberPlan())
-    var taken = SeedTaken()
-    seeded = List[SeedFitWords](capacity=runs * slots * folds)
-    for _ in range(runs):  # driver-loop: over the runs of one fit (permutation_test_score's targets)
-        for sl in range(slots):  # driver-loop: over the candidate slots
-            var c = sl % n
-            for _ in range(folds):  # driver-loop: over the folds (one fit each)
-                var seeds = List[Int64](capacity=len(named[c]))
-                for i in range(len(named[c])):  # small-loop(the candidate's streams: one or two)
-                    seeds.append(seed_draw(named[c][i], taken))
-                if meta:
-                    seeded.append(seed_key_words(seeds))
-                else:
-                    seeded.append(seed_fit_one(ne, cand_keys[c], cand_values[c], bases[c], named[c], seeds))
-    if not refit:
-        return
-    var streams = List[Int]()
-    var seeds = List[Int64]()
-    for c in range(n):  # small-loop(the candidates: every stream they name, first named first)
-        for i in range(len(named[c])):  # small-loop(one candidate's streams)
-            var seen = False
-            for s in range(len(streams)):  # small-loop(the streams drawn: a few)
-                seen = seen or streams[s] == named[c][i]
-            if not seen:
-                streams.append(named[c][i])
-                seeds.append(seed_draw(named[c][i], taken))
-    seeded_refit = List[SeedFitWords](capacity=n)
-    for c in range(n):  # driver-loop: over the candidates (the refit's words of each)
+def _seed_specs(ne: SchemaEstimator, index: Int, cand_keys: List[List[String]], cand_values: List[List[SchemaValue]],
+                named: List[List[Int]], meta: Bool, mut specs: List[SeedSpec], mut streams: List[Int]) raises:
+    """The candidates whose fits draw from a RandomStream (`named[c]`: candidate c's streams) as the specs
+    core/seed_fit_words.mojo `seed_search_words` reads (`v` the candidate), and every stream they name, first named
+    first. A plain candidate's fit words are packed from its values with its seeds (its class `index`, its values and
+    their own packing, made once here); a META candidate (`meta`: a Pipeline, a OneVsRest, a search, ... over an
+    estimator given a stream) is given its seeds as seed words, from which its own fits take theirs (THE RULE)."""
+    for c in range(len(named)):  # driver-loop: over the candidates (their own words, packed once)
         if len(named[c]) == 0:
-            seeded_refit.append(SeedFitWords())
             continue
-        var keys = cand_keys[c].copy() if c < len(cand_keys) else List[String]()
-        var values = cand_values[c].copy() if c < len(cand_values) else List[SchemaValue]()
-        seeded_refit.append(_seed_fit_of(ne, keys, values, bases[c], meta, named[c], streams, seeds))
+        var spec = SeedSpec()
+        spec.v = c
+        spec.meta = meta
+        for i in range(len(named[c])):  # small-loop(the candidate's streams: one or two)
+            spec.at.append(seed_stream_at(streams, named[c][i]))
+        if not meta:
+            spec.index = index
+            spec.keys = cand_keys[c].copy()
+            spec.values = cand_values[c].copy()
+            spec.base = seed_fit_pack(ne, cand_keys[c], cand_values[c])
+            spec.handles = named[c].copy()
+        specs.append(spec^)
 
 
 def _handles_live(values: List[SchemaValue]) -> Bool:
@@ -1922,7 +1883,8 @@ def _search_candidate(ne: SchemaEstimator, index: Int, keys: List[String], value
     var nested = MetaNested(MemberPlan(), 0)
     try:
         var inner_fit = MetaAdmitFit()
-        var fresh = meta_search_fresh_plan(made[0], y, classes, rows, cols, fit_keys, fit_values, inner_fit, owner)
+        var fresh = meta_search_fresh_plan(made[0], y, classes, rows, cols, fit_keys, fit_values, inner_fit, owner,
+                                           True)  # (each fit of a candidate is given its own seeds)
         var plan = fresh.copy()
         plan.classes = 0
         try:
@@ -2117,7 +2079,7 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
 
 def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                             fit_keys: List[String], fit_values: List[SchemaValue],
-                            mut fit: MetaAdmitFit) raises -> MemberPlan:
+                            mut fit: MetaAdmitFit, keyed: Bool = False) raises -> MemberPlan:
     """THE NESTED SEARCH (lane w4-core-owed; parity_a meta2 rows 11, 13): the fit's admission of the search state
     `entry` given to an RFE, for THAT RFE's fit (its y, classes, X's shape and fit keywords), as scikit-learn's RFE
     fits its clone of the search on each fit: the same admission as the search's own fit (`_search_admit`), its plan
@@ -2126,13 +2088,13 @@ def meta_search_nested_plan(entry: MemberStatePtr, y: MemberMatrix, classes: Int
     store entry: core/meta_admit_select.mojo `meta_rfe_renew` hands it to the RFE's admission, which adopts it). Once
     per RFE fit."""
     var minted = MemberPlan()
-    fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, False, minted)
+    fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, False, minted, keyed)
     return minted^
 
 
 def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                            fit_keys: List[String], fit_values: List[SchemaValue], mut fit: MetaAdmitFit,
-                           owner: String) raises -> MemberPlan:
+                           owner: String, keyed: Bool = False) raises -> MemberPlan:
     """THE NESTED SEARCH RENEW, ONE BODY (lane w22-meta; lane w4-core-owed wrote it inline for an RFE): the search
     state `handle` a carrier was made with, admitted again for THAT carrier's fit (`meta_search_nested_plan`: its plan
     minted, the search's own state and plan untouched) with the y and class count the carrier hands its nested
@@ -2142,7 +2104,10 @@ def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int
     validation tools' carrier search). The search is HELD by the carrier (core/member_state_ops.mojo
     `member_state_hold_callers`), so a caller's free of its handle is deferred and the entry is read free-pending; it is
     READ under its own lock, as its own fit takes it, for the admission only (never across the carrier's admission or
-    fit). `owner`: the carrier's class name for the refusals. The caller owns the plan's store entry. Once per nested
+    fit). `owner`: the carrier's class name for the refusals. `keyed`: the carrier gives each fit it makes of the search
+    seeds of its own (core/seed_fit_words.mojo THE RULE), so the search draws none here (`_search_admit`); a carrier that
+    gives none (an AdaBoost, a MultiOutputClassifier's one admission per output, an IterativeImputer's step, the
+    selectors' own cross-validation) leaves it False. The caller owns the plan's store entry. Once per nested
     search per carrier fit: one search admission (its candidates' metadata); nothing per round or row."""
     var search: MemberStatePtr
     try:
@@ -2157,7 +2122,7 @@ def meta_search_fresh_plan(handle: Int, y: MemberMatrix, classes: Int, rows: Int
                                                               and Int(search[].plan.params[0]) != META_SEARCH_REGRESSOR):
             raise Error("RuntimeError: mojolearn core C API: the " + owner + "'s estimator " + search[].record.name
                         + " is no longer a search")
-        minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit)
+        minted = meta_search_nested_plan(search, y, classes, rows, cols, fit_keys, fit_values, fit, keyed)
     return minted^
 
 
@@ -2190,8 +2155,16 @@ def meta_carrier_nested_y(kind: Int, y: MemberMatrix, classes: Int, name: String
 comptime _CARRIER_DEPTH = 16
 
 
+def _carrier_keys(kind: Int, given: Bool) -> Bool:
+    """Whether a carrier of kind `kind` gives each fit it makes of a nested meta-estimator seeds of its own
+    (core/seed_fit_words.mojo THE RULE): a Bagging always (from its own seed), every other kind that seeds its nested
+    fits when it is itself given a source (`given`). A few compares per carrier per fit."""
+    return kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or (given and meta_seeds_nested_fits(kind))
+
+
 def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
-                         fit_keys: List[String], fit_values: List[SchemaValue], owner: String) raises:
+                         fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
+                         keyed: Bool = False) raises:
     """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; lane w22-meta refused a carrier of a search nested in
     another carrier): in `copy` (the carrier's entry deep-copied by `meta_carrier_copy_renewed`), every nested carrier's
     entry (`meta_plan_nested_carriers`: the copy's own) has each of ITS nested searches admitted again for this fit
@@ -2201,16 +2174,23 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
     list, not a recursion (AGENTS.md part 6: no recursion across admission helpers), bounded by `_CARRIER_DEPTH`. The
     searches are held: the top carrier holds the nested carriers it names (core/member_state_ops.mojo
     `member_state_hold_callers`), each of which holds its own search. On a raise the caller releases `copy` with every
-    renewed entry it owns. Once per carrier fit: one plan read per nested carrier, one search admission per nested
-    search; nothing per row."""
-    # the work list: per entry four words (entry handle, its kind, codes handed to it 1 / 0, their count)
+    renewed entry it owns. `keyed`: the top carrier gives its nested fits seeds of their own (`_carrier_keys`), so a
+    carrier below it is given a source, and after the walk each carrier's spec of the one below is written again, the
+    deepest first (`meta_plan_seed_below`: the streams of a search renewed at any depth reach the top). Once per
+    carrier fit: one plan read per nested carrier, one search admission per nested search; nothing per row."""
+    # the work list: per entry five words (entry handle, its kind, codes handed to it 1 / 0, their count, given seeds)
     var level = List[Int]()
+    var links = List[Int]()  # pairs (carrier entry, the index of a nested carrier in it), from the top down
     var top = meta_plan_nested_carriers(copy)
-    for i in range(len(top) // 2):  # small-loop(the top carrier's nested carriers)
-        level.append(top[2 * i])
-        level.append(top[2 * i + 1])
+    for i in range(len(top) // 3):  # small-loop(the top carrier's nested carriers)
+        level.append(top[3 * i])
+        level.append(top[3 * i + 1])
         level.append(1 if coded else 0)
         level.append(count)
+        level.append(1 if keyed else 0)
+        if keyed:
+            links.append(copy)
+            links.append(top[3 * i + 2])
     var depth = 0
     while len(level) > 0:  # driver-loop: over the levels of the carrier chain (bounded)
         depth += 1
@@ -2218,12 +2198,13 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
             raise Error("ValueError: mojolearn core C API: " + owner + " nests carriers of a search more than "
                         + String(_CARRIER_DEPTH) + " deep")
         var below = List[Int]()
-        for i in range(len(level) // 4):  # small-loop(the nested carriers of one level)
-            var handle = level[4 * i]
-            var kind = level[4 * i + 1]
-            var given = level[4 * i + 2] != 0
+        for i in range(len(level) // 5):  # small-loop(the nested carriers of one level)
+            var handle = level[5 * i]
+            var kind = level[5 * i + 1]
+            var given = level[5 * i + 2] != 0
+            var keys_on = _carrier_keys(kind, level[5 * i + 4] != 0)
             var y_in = MemberMatrix() if given else y
-            var classes_in = level[4 * i + 3] if given else classes
+            var classes_in = level[5 * i + 3] if given else classes
             var encoded = MetaAdmitFit()  # an encoding `meta_carrier_nested_y` makes for this level only
             var hands = meta_carrier_nested_y(kind, y_in, classes_in, owner, encoded)
             var pairs = meta_plan_search_sources(handle)
@@ -2235,35 +2216,46 @@ def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, cl
                 var minted = MemberPlan()
                 if hands[0]:
                     minted = meta_search_fresh_plan(source, MemberMatrix(), hands[1], rows, cols, fit_keys,
-                                                    fit_values, inner, owner)
+                                                    fit_values, inner, owner, keys_on)
                 else:
                     minted = meta_search_fresh_plan(source, y_in, classes_in, rows, cols, fit_keys, fit_values,
-                                                    inner, owner)
+                                                    inner, owner, keys_on)
                 try:
                     meta_plan_nested_renew(handle, pairs[2 * p], minted, member_kind_capabilities(minted))
                 except error:
                     meta_admit_release(minted)
                     raise error^
+                if keys_on:
+                    meta_plan_seed_below(handle, pairs[2 * p])
             var kids = meta_plan_nested_carriers(handle)
-            for j in range(len(kids) // 2):  # small-loop(this carrier's nested carriers)
-                below.append(kids[2 * j])
-                below.append(kids[2 * j + 1])
+            for j in range(len(kids) // 3):  # small-loop(this carrier's nested carriers)
+                below.append(kids[3 * j])
+                below.append(kids[3 * j + 1])
                 below.append(1 if (hands[0] or given) else 0)
-                below.append(hands[1] if hands[0] else level[4 * i + 3])
+                below.append(hands[1] if hands[0] else level[5 * i + 3])
+                below.append(1 if keys_on else 0)
+                if keys_on:
+                    links.append(handle)
+                    links.append(kids[3 * j + 2])
         level = below^
+    for i in range(len(links) // 2 - 1, -1, -1):  # small-loop(the carriers below the top, the deepest first)
+        meta_plan_seed_below(links[2 * i], links[2 * i + 1])
 
 
 def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatrix, classes: Int, rows: Int,
                               cols: Int, fit_keys: List[String], fit_values: List[SchemaValue], owner: String,
-                              mut fit: MetaAdmitFit) raises -> Int:
+                              mut fit: MetaAdmitFit, given: Bool = False) raises -> Int:
     """THE NESTED SEARCH RENEW OF A CARRIER, its copy (moved unchanged out of ensemble/meta_admit_named.mojo
     `meta_carrier_renew` by lane w35-core, one body for it and the IterativeImputer's per-step renew): a deep copy of
     the carrier's plan entry `handle` (`meta_plan_clone`), each nested search plan in it replaced by the search
     admitted again from the state it was cloned from (`meta_plan_search_sources`, `meta_search_fresh_plan`) with the y
     the carrier of kind `kind` hands it (`meta_carrier_nested_y`), then the carriers below it (`_renew_carriers_deep`).
     `multi`: a MultiOutputClassifier, whose base search its caller admits once per output (the top level is left).
-    `fit` takes the labels the search encoded when the carrier hands y as given. The caller owns the copy; on a raise
-    it is released with every renewed entry. Once per carrier fit (or per renewed imputation step)."""
+    `fit` takes the labels the search encoded when the carrier hands y as given. `given`: the carrier's fit is given a
+    source of seeds (the caller's own fit), so a kind that seeds its nested fits gives each its own (`_carrier_keys`).
+    The caller owns the copy; on a raise it is released with every renewed entry. Once per carrier fit (or per renewed
+    imputation step)."""
+    var keys_on = _carrier_keys(kind, given)
     var given_codes = meta_carrier_nested_y(kind, y, classes, owner, fit)
     var copy = meta_plan_clone(handle)
     try:
@@ -2277,9 +2269,10 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
             var minted = MemberPlan()
             if given_codes[0]:
                 minted = meta_search_fresh_plan(source, MemberMatrix(), given_codes[1], rows, cols, fit_keys,
-                                                fit_values, inner, owner)
+                                                fit_values, inner, owner, keys_on)
             else:
-                minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner, owner)
+                minted = meta_search_fresh_plan(source, y, classes, rows, cols, fit_keys, fit_values, inner, owner,
+                                                keys_on)
                 if len(fit.labels) == 0 and len(inner.labels) > 0:
                     fit = inner^  # the labels the search encoded are the carrier fit's (y as given)
             try:
@@ -2287,8 +2280,10 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
             except error:
                 meta_admit_release(minted)
                 raise error^
+            if keys_on:
+                meta_plan_seed_below(copy, u)
         _renew_carriers_deep(copy, given_codes[0], given_codes[1], y, classes, rows, cols, fit_keys, fit_values,
-                             owner)
+                             owner, keys_on)
     except error:
         meta_plan_release(copy)  # the copied entry and every clone it owns (the renewed searches' entries included)
         raise error^
@@ -2356,7 +2351,7 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
 
 def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
                   fit_keys: List[String], fit_values: List[SchemaValue], swap: Bool,
-                  mut minted: MemberPlan) raises -> MetaAdmitFit:
+                  mut minted: MemberPlan, keyed: Bool = False) raises -> MetaAdmitFit:
     """THE FIT'S ADMISSION (module note), called by the C owner once per fit of a search state, BEFORE the member fit
     (`meta_search_renews(entry.plan)`): `y` and `classes` as the caller gives them to the fit (class codes with
     their count, MEMBER_CLASSES_LABELS numeric or TEXT labels, or a regressor's targets), `rows` x `cols` X's shape
@@ -2372,7 +2367,9 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     words, before this file reads them), scoring / refit / cv / error_score / return_train_score, scoring None on a
     class with no score, the base, the sampler (seed, n_iter, random_state) and the candidates, a refit callback's
     words, every candidate's set_params (never tolerated), the scorers, then each candidate's admission (tolerated as
-    a refusal row under a numeric error_score)."""
+    a refusal row under a numeric error_score).
+    `keyed`: the plan is for a search that another meta-estimator fits, each fit given its own seeds (core/
+    seed_fit_words.mojo THE RULE): nothing is drawn here for its fits, which take theirs at each of those fits."""
     ref record = entry[].record
     ref e = schema_estimator_ref(record.index)[]
     _unit_jobs_first(e, record.keys, record.values)
@@ -2558,7 +2555,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             # encoded the labels into `fit`; the inner admission reads the same y, its own answer is dropped)
             var inner_fit = MetaAdmitFit()
             fresh = meta_search_fresh_plan(Int(base_value.integer), y, classes, rows, cols, fit_keys, fit_values,
-                                           inner_fit, e.name)
+                                           inner_fit, e.name, True)  # (each fit of it is given its own seeds)
             base_plan = fresh.copy()
             base_plan.classes = 0
         for c in range(len(candidates)):  # driver-loop: over the candidates (admission, once each per fit)
@@ -2679,6 +2676,8 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         # drawn here, before the RUN hands any unit to a worker. One compare per candidate value for every other search
         var seeded = List[SeedFitWords]()
         var seeded_refit = List[SeedFitWords]()
+        var seed_specs = List[SeedSpec]()
+        var seed_streams = List[Int]()
         var seed_folds = 0
         var seed_slots = len(candidates) * (settings.halving.n_iterations if settings.halving.on
                                             and settings.halving.by_samples else 1)
@@ -2694,10 +2693,21 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             any_named = any_named or len(named[c]) > 0
         if any_named:
             seed_folds = _halving_splits(settings, entry, fit_keys, fit_values, rows)
-            _seeded_fits(ne, cand_keys, cand_values, named, meta_base, seed_slots, seed_folds,
-                         max(record.seed_runs, 1), not settings.refit_false, seeded, seeded_refit)
+            _seed_specs(ne, record.nested_index[0], cand_keys, cand_values, named, meta_base, seed_specs, seed_streams)
+            if not keyed and record.seed_runs > 0:  # (0: this one fold's seed was dealt with the others')
+                var source = SeedSource()  # the caller's own fit: the streams themselves
+                source.top = True
+                seed_search_words(seed_specs, seed_streams, source, len(named), seed_slots, seed_folds,
+                                  max(record.seed_runs, 1), not settings.refit_false, seeded, seeded_refit)
         var plan = _mint_plan(slots, scoring, settings, classifier, labels, folds, fold_train^, fold_test^, spec^, c0)
-        if len(seeded) > 0:
+        if keyed and len(seed_specs) > 0:
+            try:
+                meta_plan_search_keyed(meta_admit_handle(plan), seed_specs^, seed_streams^, seed_folds,
+                                       seed_slots * seed_folds)
+            except error:
+                meta_admit_release(plan)
+                raise error^
+        elif len(seeded) > 0:
             try:
                 meta_plan_search_seeded(meta_admit_handle(plan), seeded^, seeded_refit^, seed_folds,
                                         seed_slots * seed_folds)

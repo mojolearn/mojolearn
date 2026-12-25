@@ -113,13 +113,15 @@ def test_devices_fits() raises:
             "distributed.driver_dbscan", "distributed.driver_gaussian_mixture", "distributed.driver_hdbscan",
             "distributed.driver_cholesky", "distributed.driver_kernel_ridge", "distributed.driver_arima_fit",
             "distributed.driver_exponential_smoothing_fit", "distributed.driver_nested_pipeline",
+            # lane w853: the seeds dealt to the folds are the same on two ranks as on one device
+            "distributed.driver_cross_val_score_stream",
             # lane w540-p4 (NO_DUPLICATES P4): the four PARALLEL holders' lanes, now the estimators' own devices (the
             # drivers that keep per-device state between calls, parallel/parallel_devices_kept.mojo); their arms (the
             # radius join: coverage-c-parallel-radius-self-short) say `# column: gpu`
             "identity.neighbors-devices.kneighbors", "identity.neighbors-devices.radius",
             "identity.neighbors-devices.reference-predict", "identity.psd-reference-proba", "identity.psd-queries-kde",
             "identity.forest-devices.predict", "identity.ivf-devices.search", "identity.ivf-distributed"]
-        for i in range(len(names)):  # small-loop(the twenty-five lanes, one run each)
+        for i in range(len(names)):  # small-loop(the twenty-six lanes, one run each)
             _matched(names[i])
 
 
