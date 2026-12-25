@@ -63,6 +63,7 @@ from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse,
     json_member, json_kind, json_count, json_item, json_string, json_number_int,
 )
+from core.json_schema_value import json_schema_value, json_integer_token, json_number_value  # lane w877: the one body
 from core.fn_entry_kit import fn_text, FnIntPtr, field_text, fields_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
@@ -685,26 +686,9 @@ def _positions(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, no
 # ---------------------------------------------------------------------------------------------------- values
 
 
-def _is_integer_token(token: String) -> Bool:
-    var view = token.as_bytes()
-    if len(view) == 0:
-        return False
-    for i in range(len(view)):  # small-loop(one number token's bytes)
-        var c = Int(view[i])
-        if not ((c >= 48 and c <= 57) or (c == 45 and i == 0)):
-            return False
-    return True
-
-
-def _number(token: String) raises -> Float64:
-    """A JSON number token as float64 (the core's writer spells infinity and NaN as Python writes them)."""
-    if token == "Infinity":
-        return inf[DType.float64]()
-    if token == "-Infinity":
-        return -inf[DType.float64]()
-    if token == "NaN":
-        return nan[DType.float64]()
-    return atof(token)
+# (lane w877: `_is_integer_token`, `_number` and `_json_value` moved unchanged to core/json_schema_value.mojo, where a
+# Session's function node reads its arguments with the same body: `json_integer_token`, `json_number_value`,
+# `json_schema_value(doc, node, "run", name)`)
 
 
 def _as_i64(var f: ResultArray) raises -> ResultArray:
@@ -818,60 +802,9 @@ def _array_value(a: _Arr) raises -> SchemaValue:
 
 def _json_value(doc: JsonDoc, node: Int, name: String) raises -> SchemaValue:
     """A JSON value of the plan as the call's named value (None, bool, int exactly, float, str, a list of str, a list
-    of numbers)."""
-    var kind = json_kind(doc, node) if node >= 0 else JSON_NULL
-    if kind == JSON_NULL:
-        return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    if kind == JSON_TRUE or kind == JSON_FALSE:
-        return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if kind == JSON_TRUE else 0.0, String(""))
-    if kind == JSON_NUMBER:
-        var token = doc.text[node].copy()
-        if _is_integer_token(token):
-            var i = json_number_int(doc, node)
-            return SchemaValue(SCHEMA_VALUE_INT, Float64(i), Int64(i), String(""))
-        return SchemaValue(SCHEMA_VALUE_FLOAT, _number(token), String(""))
-    if kind == JSON_STRING:
-        return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, json_string(doc, node))
-    if kind == JSON_ARRAY:
-        var n = json_count(doc, node)
-        var texts = 0
-        for i in range(n):  # small-loop(a list argument's items)
-            if json_kind(doc, json_item(doc, node, i)) == JSON_STRING:
-                texts += 1
-        if n > 0 and texts == n:
-            var v = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-            var joined = String("")
-            for i in range(n):  # small-loop(a list argument's items)
-                var t = json_string(doc, json_item(doc, node, i))
-                if i > 0:
-                    joined += "\x1f"
-                joined += t
-                v.texts.append(t^)
-            v.text = joined^
-            return v^
-        var numbers = List[Float64](capacity=n)
-        var exact = List[Int64](capacity=n)
-        var whole = True
-        for i in range(n):  # small-loop(a list argument's items)
-            var item = json_item(doc, node, i)
-            var k = json_kind(doc, item)
-            if k == JSON_TRUE or k == JSON_FALSE:
-                numbers.append(1.0 if k == JSON_TRUE else 0.0)
-                exact.append(Int64(1) if k == JSON_TRUE else Int64(0))
-            elif k == JSON_NUMBER and _is_integer_token(doc.text[item]):
-                var w = json_number_int(doc, item)
-                numbers.append(Float64(w))
-                exact.append(Int64(w))
-            elif k == JSON_NUMBER:
-                numbers.append(_number(doc.text[item].copy()))
-                whole = False
-            else:
-                raise Error("TypeError: run: " + name + " must be a list of str or of numbers")
-        var v = SchemaValue(numbers^)
-        if whole and n > 0:
-            v.exact = exact^
-        return v^
-    raise Error("TypeError: run: " + name + " is a dict, which no step of the workflow takes as a value")
+    of numbers): the one body, core/json_schema_value.mojo (lane w877: moved there unchanged; its refusals start with
+    "run" as before)."""
+    return json_schema_value(doc, node, String("run"), name)
 
 
 def _object_at(s: _StatePtr, doc: JsonDoc, node: Int) raises -> Int:
@@ -1512,12 +1445,12 @@ def _put_json(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, node: Int,
         var number = 0.0
         if kind == JSON_NUMBER:
             var token = doc.text[node].copy()
-            if _is_integer_token(token):
+            if json_integer_token(token):
                 dtype = MEMBER_I64
                 whole = json_number_int(doc, node)
             else:
                 dtype = MEMBER_F64
-                number = _number(token)
+                number = json_number_value(token)
         var e = ScdElement(SCD_SLOT_UNS, key.copy(), SCD_NUMERIC_SCALAR)
         e.data = scd_owned(ResultArray(String(""), dtype, 0, 1, 0, _scalar_bytes(dtype, whole, number)))
         _store(run, s, e^, String("uns"))
