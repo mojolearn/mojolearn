@@ -955,12 +955,14 @@ def _stable_reach(cut: D64, level: D64, slope: D64, goal: D64, rightwards: Bool,
     return dadd(cut, far) if rightwards else dsub(cut, far)
 
 
-def _stable_side[WHAT: Int](near_cut: D64, near_end: D64, far_cut: D64, leftwards: Bool, width: D64, log_z: D64,
+def _stable_side[WHAT: Int](reach: D64, near_end: D64, far_cut: D64, leftwards: Bool, width: D64, log_z: D64,
                             s: StableShape) -> D64:
-    """The integral of WHAT from the cut to where the distance to that side's end of (0, L) has fallen from `near_cut` to `near_end`
-    (`far_cut`: the cut's distance to the other end). The distance t from the cut is width (e^v - 1), v the variable of the tanh-sinh
-    rule: next to the cut the nodes stand by the width over which h changes there, further out by equal ratios."""
-    var reach = dsub(near_cut, near_end)
+    """The integral of WHAT from the cut over the length `reach`, to where the distance to that side's end of (0, L) has fallen to
+    `near_end` (`far_cut`: the cut's distance to the other end). The distance t from the cut is width (e^v - 1), v the variable of
+    the tanh-sinh rule: next to the cut the nodes stand by the width over which h changes there, further out by equal ratios.
+    (Lane w866: the length was formed here as the difference of the two distances to this side's end, which is 0 where the cut
+    stands within 1e-16 L of the other end: the side above the cut was lost from |x| = 3e10 on at alpha = 1.5, erfc(1) of the
+    tail. `_stable_integral` hands it in from the distances that are small.)"""
     if not dgt(reach, D64_ZERO):
         return D64_ZERO
     var scale = dmin(reach, width)
@@ -1041,8 +1043,15 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
     var low_rest = dmul(s.length, sd_expit(low_end if rising else dneg(low_end)))
     comptime ABOVE = SI_DENSITY if WHAT == SI_DENSITY else SI_FALL
     comptime BELOW = SI_DENSITY if WHAT == SI_DENSITY else SI_REST
-    var high = _stable_side[ABOVE](above_cut, high_rest, below_cut, not rising, width, log_z, s)
-    var low = _stable_side[BELOW](below_cut, low_rest, above_cut, rising, width, log_z, s)
+    # each side's length, from the distances to the end the cut stands nearer to (the others are L less them, to rounding)
+    var high_reach = dsub(above_cut, high_rest)
+    var low_reach = dsub(below_cut, low_rest)
+    if dlt(below_cut, above_cut):
+        high_reach = dsub(dmul(s.length, sd_expit(high_end if rising else dneg(high_end))), below_cut)
+    else:
+        low_reach = dsub(dmul(s.length, sd_expit(dneg(low_end) if rising else low_end)), above_cut)
+    var high = _stable_side[ABOVE](high_reach, high_rest, below_cut, not rising, width, log_z, s)
+    var low = _stable_side[BELOW](low_reach, low_rest, above_cut, rising, width, log_z, s)
     comptime if WHAT == SI_DENSITY:
         return dadd(high, low)
     elif WHAT == SI_FALL:
@@ -1054,6 +1063,44 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
 @always_inline
 def _is_levy(alpha: D64, beta: D64) -> Bool:
     return deq(alpha, D64_HALF) and deq(dabs(beta), D64_ONE)
+
+
+#: alpha log x from which a stable law's upper tail is its leading power to rounding (the next term is some x^-alpha of it)
+comptime _STABLE_FAR = bitcast[DType.uint64](Float64(45.0))
+
+
+@always_inline
+def _stable_far_log(lx: D64, alpha: D64, beta: D64) -> D64:
+    """log P(X > x) of levy_stable (S1's variable, alpha not 1, x > 0) from lx = log x where alpha lx is past `_STABLE_FAR`
+    (lane w866): Gamma(alpha) sin(pi alpha / 2) (1 + beta) x^-alpha / pi, the first term of the tail's series; -inf at
+    beta = -1, whose upper tail is no power. (Nolan's integral has its cut e^(-alpha lx) from an end of (0, L) there, past
+    the float64 range from x = 5e202 on at alpha = 1.5.)"""
+    var head = dsub(dadd(sd_gammaln(alpha), dlog(dsinpi(dmul(D64_HALF, alpha)))), _LOG_PI)
+    return dsub(dadd(head, sd_log1p(beta)), dmul(alpha, lx))
+
+
+def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
+    """The logarithm of a tail `own` of levy_stable that is below 1e-300 (lane w866): the normal law's own at alpha = 2, the
+    leading power where the tail is the far one (`_stable_far_log`), else log(own)."""
+    if deq(alpha, D64_TWO):
+        var z = ddiv(x_in, _SQRT2)
+        return d_log_ndtr(dneg(z) if upper else z)
+    if deq(alpha, D64_ONE):
+        return dlog(own)
+    var x = x_in
+    if not deq(zero_form, D64_ZERO):
+        x = dsub(x, stable_zeta(alpha, beta_in))
+    var beta = beta_in
+    var over = upper
+    if dlt(x, D64_ZERO):
+        x = dneg(x)
+        beta = dneg(beta)
+        over = not over
+    if over and dgt(x, D64_ZERO):
+        var lx = dlog(x)
+        if dgt(dmul(alpha, lx), _STABLE_FAR):
+            return _stable_far_log(lx, alpha, beta)
+    return dlog(own)
 
 
 def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool) -> D64:
@@ -1093,7 +1140,11 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
     var beyond = s.gap if below else dsub(_PI, s.length)
     if not dgt(x, D64_ZERO):
         return ddiv(s.length if over else beyond, _PI)
-    var level = dmul(s.power, dlog(x))
+    var lx = dlog(x)
+    if dgt(dmul(alpha, lx), _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
+        var far = dexp(_stable_far_log(lx, alpha, beta))
+        return far if over else dsub(D64_ONE, far)
+    var level = dmul(s.power, lx)
     if over:
         return dmin(D64_ONE, ddiv(_stable_integral[SI_REST](level, s) if below else _stable_integral[SI_FALL](level, s), _PI))
     var part = _stable_integral[SI_FALL](level, s) if below else _stable_integral[SI_REST](level, s)
@@ -1133,8 +1184,11 @@ def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
         var sine = _sin_of(s.gap if dlt(alpha, D64_ONE) else s.length)
         var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
         return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
-    var part = _stable_integral[SI_DENSITY](dmul(s.power, dlog(x)), s)
-    return dsub(dsub(dadd(dlog(part), dlog(dabs(s.power))), dlog(x)), _LOG_PI)
+    var lx = dlog(x)
+    if dgt(dmul(alpha, lx), _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
+        return dsub(dadd(_stable_far_log(lx, alpha, beta), dlog(alpha)), lx)
+    var part = _stable_integral[SI_DENSITY](dmul(s.power, lx), s)
+    return dsub(dsub(dadd(dlog(part), dlog(dabs(s.power))), lx), _LOG_PI)
 
 
 def landau_tail(x: D64, upper: Bool) -> D64:

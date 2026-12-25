@@ -47,6 +47,7 @@ from core.contin_laws_integral import (
     gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_far_log, kstwo_logpdf, kstwo_tail, landau_logpdf, landau_tail, mix_log_norm, mix_log_shape,
     mix_log_upper, mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
+from core.contin_laws_integral import stable_far_log_tail  # lane w866
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dfloor, dlog,
@@ -1559,11 +1560,11 @@ def law_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: 
                 comptime if DIST == LAW_DWEIBULL:
                     r = dneg(dadd(_LN2, _rate(s1, dabs(x)))) if not deq(x, D64_ZERO) else dneg(_LN2)
                 else:
-                    r = dlog(own) if dgt(own, _E_300) else _far_log_tail[DIST, UPPER](x, own, s1, s2)
+                    r = dlog(own) if dgt(own, _E_300) else _far_log_tail[DIST, UPPER](x, own, s1, s2, s3)
         return dadd(r, D64_ZERO)  # (-0 as +0)
 
 
-def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) -> D64:
+def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The logarithm of a tail `own` that has left the float64 range (below 1e-300: lane w831), from the law's own logarithm there."""
     comptime if DIST == LAW_FOLDNORM and UPPER:
         return _log_add(d_log_ndtr(dsub(s1, x)), d_log_ndtr(dneg(dadd(x, s1))))
@@ -1602,6 +1603,8 @@ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) ->
         return dneg(dabs(x)) if deq(s1, D64_ZERO) else _tukey_log_low(dabs(x), s1)
     elif DIST == LAW_KSTWO:
         return kstwo_far_log(x, s1, UPPER)
+    elif DIST == LAW_LEVY_STABLE:
+        return stable_far_log_tail(x, own, s1, s2, s3, UPPER)
     else:
         return dlog(own)
 
