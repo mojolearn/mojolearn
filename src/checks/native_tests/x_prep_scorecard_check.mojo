@@ -338,7 +338,8 @@ def test_scales_and_tails() raises:
     # the same number to 1e-15 (what the second leaves out there), and so are their slopes in x; at n x^2 = 4.5 the second is one less
     # twice Smirnov's tail and the paths that leave on both sides
     var t = dw(15.5)
-    for size in [100, 300]:  # small-loop(two sample sizes)
+    for i in range(2):  # small-loop(two sample sizes)
+        var size = 100 if i == 0 else 300
         var n = dw(Float64(size))
         var one = dv(_ks_matrix[False](t, size))
         var other = dv(_ks_modes[False](t, n))
