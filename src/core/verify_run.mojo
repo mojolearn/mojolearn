@@ -3971,9 +3971,9 @@ def _run_fit_call(target: Int, family: Int, op: Int, keys: List[String], values:
     call THROUGH mojolearn_member_fit, as an adapter's fit makes it (`_fit_c`): "X" the fit's X (rank 1 one row; rank
     3 n x t*f with t steps; a CSR its descriptor, as `_run_method_c` hands one: lane w875, it was passed over and the
     fit of a sparse X was given no X), "y" AS GIVEN with MOJOLEARN_CLASSES_GIVEN (rank 2 marked
-    MOJOLEARN_LAYOUT_Y_MATRIX: the core routes labels / targets by the method's schema inputs), "sample_weight" the weights in their own dtype, and
-    every other array ("classes", a forecaster's "exog", ...) a NAMED VALUE beside the call's keywords
-    (`_fit_keyword_value`: partial_fit's classes the exact INTEGERS form; the regressors given by name and an input
+    MOJOLEARN_LAYOUT_Y_MATRIX: the core routes labels / targets by the method's schema inputs), "sample_weight" the
+    weights in their own dtype, and every other array ("classes", a forecaster's "exog", ...) a NAMED VALUE beside the
+    call's keywords (`_fit_keyword_value`: partial_fit's classes the exact INTEGERS form; the regressors given by name and an input
     given as its columns are taken by the C layer as every caller's are). `tampered` False: the first float32 word of
     the first float32 array (a CSR X's first stored value) moves by `bump` (a copy of that one array). An array of a
     form this fit does not hand on is refused by name, never dropped. Once per such verify call."""
