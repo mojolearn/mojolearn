@@ -20,12 +20,13 @@ UserObjective once per session by {"@make": ...}):
         `hess` the exact Hessian at x0 (optimize/trust_body.mojo `opt_trust_region`)
   the inverse of a small matrix                          linalg.inv, and linalg.cholesky of the one number that says
         whether a digit of it is left (`_inverse_of`)
-  float64 times less the first one                       integrate.cumulative_trapezoid (`_since_start`)
 Neither question moves the point: no step is tried before the answer is formed, and no bound is given that would push it
 inside. A constraint's own `jac` ('2-point', NonlinearConstraint's default) is never read: its Jacobian is asked too.
 THE WIDTH: the solvers and the questions are float32 on every column, so a rule's gradient has their digits, about seven
-less those the system loses. Times are float64 where the solve answers them (`_since_start`); t_eval and t_span given as
-float64 numbers are read as float32 (a session's tensors are).
+less those the system loses. t_eval and t_span given as float64 numbers are read as float32 (a session's tensors are).
+A step of solve_ivp has the length the solver took, in its own time since t0, when the call answers its steps
+(dense_output=True); without them it is the difference of two answered times as float32, which keeps the spacing of t0:
+a step of 0.1 near t0 = 2000 has three digits. Give dense_output=True for a start far from 0.
 A program's inputs are the variables x0 holds, in order; the numbers of args fill its LAST inputs. Two derived forms of
 a saved program serve where its inputs are in another order or its output is a vector. They are a typed value of the
 UserObjective's `program`, the list [form, path], never a path (usermodel/lower.mojo `um_record_value`):
@@ -73,10 +74,13 @@ minimize (bounds).
   the projected methods on them, and a free variable may lie near one (a rate of 1e-5 whose lower bound is 0). So a
   bound holds a variable when the variable is near it, within ACTIVE (1 + |x|), AND the cost pushes it there: a Newton
   step of the variable alone, -g_i / H_ii, would use half its distance to the bound or more. A variable whose step stays
-  inside that is free, however near the bound; that test has no unit. Where constraints stand beside the bounds the
-  multiplier depends on the active set, and nearness alone decides.
+  inside that is free, however near the bound; that test has no unit. A bound the cost pushes AWAY from is never crossed,
+  whatever the sign of H_ii (a cost may be concave where a bound holds it). A variable exactly on a bound has no distance:
+  it is held unless the cost pulls it off by more than a multiplier's 0. Where constraints stand beside the bounds g is
+  the Lagrangian's gradient: the constraints' multipliers are formed with every near variable held, and the test is then
+  made with them (`_rejudged`).
   THE GUARD refuses, in words, before a backward writes a gradient: a held variable whose multiplier is 0 (up to
-  DEGENERATE |J_i| |r| for a fit, a cosine; up to DEGENERATE (1 + the largest) for minimize): the active set is
+  DEGENERATE |J_i| |r| for a fit, a cosine; up to DEGENERATE (1 + the largest gradient) for minimize): the active set is
   degenerate; a step that crosses a bound the variable is not near; under constraints, a Lagrangian's gradient that is
   not 0 on the free variables (`_unsettled`): some active row or bound was not found. A variable whose two bounds are one
   number is held whatever its multiplier is.
@@ -147,7 +151,9 @@ the one from below (from above, one more step of no length would follow).
   WHY THIS FORM (cost, and the same bits on every vendor). The continuous adjoint needs the state between the steps and
     a second integration whose steps a tolerance would choose again, and the library answers whole Jacobians, not
     vector products, so an adjoint saves no Jacobian. All of the work is in the BACKWARD program: a forward that is
-    never differentiated pays the copies of what it keeps and, without t_eval, one small call (`_since_start`).
+    never differentiated pays the copies of what it keeps and no call. In the backward, what is the same for every step
+    (the steps' times, each requested time's own step and place in it, the interpolant's terms there) is formed once,
+    before the steps.
   THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
     holds the steps one after another. A custom operation's program may hold no loop (autograd/nn_cbw.mojo
     `_check_program`: no scan, so that no function reaches itself).
@@ -199,17 +205,22 @@ comptime FN_RULE_SOLVE_IVP = 8884
 comptime FN_RULE_SOLVERS_LAST = 8884
 comptime _NO_RULE = -1
 
-#: near a bound: within the square root of float32's spacing, of 1 + |x| (module note BOUNDS)
+#: near a bound: within the square root of float32's spacing, 2^-23, of 1 + |x| (module note BOUNDS). A cost is flat to
+#: second order at its minimum, so values that agree to one spacing place x no closer than the spacing's square root
 comptime ACTIVE = Float32(3.4526698e-4)
-#: a multiplier that is 0: up to the square root of float32's spacing, of 1 + the largest multiplier, or for a fit of
-#: |J_i| |r| (the cosine between the residuals and the variable's column)
+#: a multiplier that is 0: up to the same square root, of 1 + the largest gradient, or for a fit of |J_i| |r| (the cosine
+#: between the residuals and the variable's column). The 1 is minimize's own: its gradient tests are absolute (gtol 1e-5
+#: by default, thirty times below), so a gradient of a cost of that size says nothing about a multiplier
 comptime DEGENERATE = Float32(3.4526698e-4)
-#: the Lagrangian's gradient is 0 on the free variables to this part of the terms `_unsettled` names: a solver that
-#: compares values alone (COBYLA, COBYQA) ends within 3.45e-4 of the solution, thirty times nearer
+#: the Lagrangian's gradient is 0 on the free variables to this part of the terms `_unsettled` names. A solver that stops
+#: where the value falls by less than f ends within sqrt(2 f / H) of the solution, with a gradient up to
+#: sqrt(2 f H) <= sqrt(2 f) (1 + H) / 2: for SLSQP's default ftol, 1e-6, 7.1e-4 (1 + H), and for a value good to float32's
+#: spacing 2.4e-4 (1 + H). LOOSE is the fourth root of the spacing (the square root of ACTIVE), rounded down to one digit:
+#: fourteen times the first, which leaves room for the variables H's diagonal does not show
 comptime LOOSE = Float32(0.01)
-#: an inequality is active: its value is within this of its limit (the solvers end a constrained solve with a
-#: violation of about 1e-6 of the constraints' size; a row this near that does not press is refused as degenerate,
-#: never differentiated as free)
+#: an inequality is active: its value is within this of its limit, the square root of float32's spacing as ACTIVE is (the
+#: solvers end a constrained solve with a violation of about 1e-6; a row this near that does not press is refused as
+#: degenerate, never differentiated as free, and one further off that does press is found by `_unsettled`)
 comptime HELD = Float32(3.4526698e-4)
 #: a limit given as an infinity, as float32 holds it
 comptime _FAR = Float32(3.0e38)
