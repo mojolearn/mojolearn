@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table image 548027594402071132 d467ee4aaca481904814f39017aeba365d62dd319b41a643d88ca25631537b3b
+MOJOLEARN-VERIFY-DATA 2 table image 548027594402071132 76e051fcbafe8007599c5111f011415a05d6dd454355049c21d7c299175989f0
 unit 5
 image
 layout 10
@@ -650,6 +650,6 @@ i4282355162;s34:identity.fn-ndimage-affine-float64i1;s0:i0;i0;i0;i58;t14906;i7;s
 row 333
 0
 i4282355162;s31:identity.fn-ndimage-zoom-outputi1;s0:i0;i0;i0;i58;t40843;i7;s4:zoomi8;i1;d1;i7;s5:orderi8;i0;i0;i11;s5:inputi0;i1;i3;i1;i1;t40927;i11;s6:outputi2;i1;i3;i1;i1;t40955;i82;s6:outputi44;s6:outputi45;i1;i46;i3;i43;d1;i43;d-2;i43;d4;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s3:outi45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 367
+row 426
 0
-i4282355162;s32:identity.fn-ndimage-label-outputi1;s0:i0;i0;i0;i58;t40555;i11;s5:inputi0;i1;i5;i1;i1;t40983;i11;s6:outputi1;i1;i5;i1;i1;t41027;i82;s6:outputi44;s6:outputi45;i1;i46;i5;i43;d1;i43;d1;i43;d0;i43;d2;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t40624;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t40634;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s32:identity.fn-ndimage-label-outputi1;s0:i0;i0;i0;i58;t40555;i11;s5:inputi0;i1;i5;i1;i1;t40983;i11;s6:outputi1;i1;i5;i1;i1;t41027;i82;s6:outputi44;s6:outputi45;i1;i46;i5;i43;d1;i43;d1;i43;d0;i43;d2;i43;d0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t40634;i45;i1;i46;i1;i43;d2;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t40624;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t40634;i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

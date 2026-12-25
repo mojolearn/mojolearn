@@ -1,11 +1,11 @@
-MOJOLEARN-VERIFY-DATA 2 table metricsfn 548027594402071132 bf612ff3c20642669130cdffab6bff1e06d02d70489feae020c0dda543d56345
+MOJOLEARN-VERIFY-DATA 2 table metricsfn 548027594402071132 01e7aec84b72716f935fbfc8a4b3d3d9e6d3069b087781aa680c951dd7f21199
 unit 9
 metricsfn
 layout 10
 4282355162
 lanes 3
 280
-reach 6933
+reach 6939
 BaggingRegressor
 Binarizer
 C
@@ -89,6 +89,7 @@ beta
 binary
 bootstrap
 both
+brute
 calibration.calibration_curve
 cat_features
 cdcccc3d6666663fcdcc4c3f3333b33e
@@ -1232,9 +1233,9 @@ i4282355162;s43:identity.partial-dependence.svr-precomputedi1;s0:i0;i0;i0;i58;t1
 row 738
 0
 i4282355162;s47:identity.partial-dependence.boosting-categoriesi1;s0:i0;i0;i0;i58;t17743;i14;s16:GradientBoostingi1;s4:lossi2;i3;s4:RMSEi1;t9069;i2;i0;i32;i1;t22000;i2;i1;x3fd3333333333333i1;t9085;i2;i0;i2;i1;t22272;i2;i5;i1;d0;i1;t921;i2;i0;i0;i4;i1;i5;s1:Xi0;i2;i16;i1;i1;i1;t22288;i5;s1:yi0;i1;i16;i1;i1;t22420;.i15;t1725;i0;i1;i0;i0;i7;t1803;i8;i0;i0;i11;s1:Xi0;i2;i2;i1;i1;i0;h8:000010410000a040i44;t17991;i45;i17;i46;i2;i43;d5;i43;d9;i47;d0;i48;s0:i49;i1;i50;i-1;i44;t1833;i45;i49;i46;i2;i43;d10;i43;d0;i47;x401399999999999ai48;s0:i49;i1;i50;i2;i51;i1;i51;i2;i44;t18008;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1833;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1843;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 746
+row 772
 0
-i4282355162;s44:identity.partial-dependence.boosting-poissoni1;s0:i0;i0;i0;i58;t17743;i14;s29:HistGradientBoostingRegressori1;s4:lossi2;i3;t22552;i1;t20224;i2;i0;i200;i1;t22000;i2;i1;x3fd3333333333333i1;t22562;i2;i0;i1;i1;t22582;i2;i2;i0;i1;t921;i2;i0;i0;i4;i1;i5;s1:Xi0;i2;i4;i1;i1;i1;t22038;i5;s1:yi0;i1;i4;i1;i1;t22600;.i15;t1725;i0;i1;i0;i0;i7;t1803;i8;i0;i0;i11;s1:Xi0;i2;i2;i1;i1;i0;h8:0000803f00000000i44;t17991;i45;i17;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i1;i50;i-1;i44;t1833;i45;i49;i46;i2;i43;d1;i43;d10;i47;x3fe0000000000000i48;s0:i49;i1;i50;i2;i51;i1;i51;i2;i44;t18008;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1833;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1843;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s44:identity.partial-dependence.boosting-poissoni1;s0:i0;i0;i0;i58;t17743;i14;s29:HistGradientBoostingRegressori1;s4:lossi2;i3;t22552;i1;t20224;i2;i0;i200;i1;t22000;i2;i1;x3fd3333333333333i1;t22562;i2;i0;i1;i1;t22582;i2;i2;i0;i1;t921;i2;i0;i0;i4;i1;i5;s1:Xi0;i2;i4;i1;i1;i1;t22038;i5;s1:yi0;i1;i4;i1;i1;t22600;.i15;t1725;i0;i1;i0;i0;i7;t1803;i8;i0;i0;i7;s6:methodi8;i3;s5:brutei11;s1:Xi0;i2;i2;i1;i1;i0;h8:0000803f00000000i44;t17991;i45;i17;i46;i2;i43;d0;i43;d1;i47;d0;i48;s0:i49;i1;i50;i-1;i44;t1833;i45;i49;i46;i2;i43;d1;i43;d10;i47;x3fe0000000000000i48;s0:i49;i1;i50;i2;i51;i1;i51;i2;i44;t18008;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1833;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1843;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 784
 0
 i4282355162;s54:identity.permutation-importance.boosting-three-classesi1;s0:i0;i0;i0;i58;t17599;i65;t921;i14;s30:HistGradientBoostingClassifieri1;t20224;i2;i0;i50;i1;t22000;i2;i1;x3fd3333333333333i1;t22562;i2;i0;i1;i1;t22582;i2;i2;i0;i1;t921;i2;i0;i0;i4;i1;i5;s1:Xi0;i2;i3;i1;i1;i1;t22636;i5;s1:yi3;i1;i3;i1;i1;t22664;.i15;t1725;i0;i1;i0;i0;i7;t7463;i8;i3;t22716;i7;t1737;i8;i0;i8;i7;t921;i8;i0;i0;i11;s1:Xi0;i2;i30;i1;i1;i1;t22727;i11;s1:yi3;i1;i30;i1;i1;t22972;i44;t1749;i45;i49;i46;i1;i43;x3fe5555555555555i47;x3fc999999999999ai48;s0:i49;i1;i50;i1;i51;i1;i44;t18008;i45;i1024;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1749;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1769;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t1788;i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
