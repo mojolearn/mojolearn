@@ -639,8 +639,13 @@ def test_steady_state_infusions_longer_than_the_queue_are_the_closed_form() rais
         for c in range(3):
             _near(a[row * 3 + c], steady[c] + Float64(b[row * 3 + c]), 5e-5,
                   "row " + String(row) + ", compartment " + String(c))
-    # the last piece is not nothing: it moves the central amount by more than the tolerance between 0.25 and 0.75
-    require(abs(Float64(b[2 * 3]) - Float64(b[3 * 3])) > 0.01, "the half-interval piece is seen")
+    # the last piece is not nothing: while it runs it raises the central amount from 0 to 0.25 by more than the
+    # tolerance. Its mean concentration is 0.0625 / CL = 0.03125 everywhere, so at the mean amounts (0.3125, 0.625,
+    # 1.25) 0.125 enters an hour, 0.125 returns from the peripheral compartments (3 and 1 times 0.03125) and 0.1875
+    # leaves (6 times 0.03125): +0.0625 an hour, and the amount is lowest at the start, so at least 0.0156 in a
+    # quarter hour. (0.25 and 0.75 do not show it: the rise and the fall are mirror images about 0.5 but for the
+    # curvature, so the two amounts nearly agree.)
+    require(Float64(b[2 * 3]) - Float64(b[1 * 3]) > 0.01, "the half-interval piece is seen")
     # the matrix and ODE propagators hold each running infusion in a slot of its own: the same regimen is refused
     # by name there, never served wrongly
     var k3 = _three_cmt_a(2.0, 10.0, 3.0, 20.0, 1.0, 40.0)

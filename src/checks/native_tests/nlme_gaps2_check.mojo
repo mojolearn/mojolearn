@@ -507,11 +507,18 @@ def test_dose_parameter_refusals() raises:
 
 
 def _addl_records(d_addl: Float32) raises -> NlmeRecords:
-    """Two subjects of the oral one-compartment model, each a RATE -2 dose of 100 at time 0 and one observation at
-    480: subject 7's dose alone, subject 9's with ADDL `d_addl` more every 12 hours."""
+    """Two subjects of the oral one-compartment model, each a RATE -2 dose of 100 at time 0 and one observation:
+    subject 7's dose alone, observed at 24; subject 9's with ADDL `d_addl` more every 12 hours, observed at 480.
+
+    The observations are near the predictions at both durations the test evaluates (`_modelled_settings`: ka 1.2,
+    k 0.1, V 20, F1 0.8, ALAG1 0.1). Past the infusion's end the concentration is
+    (80 / D) ka / (V (ka - k)) (e^(k D) - 1) / k e^(-k (t - 0.1)), which at D 1.5 is 4.708 e^(-0.1 (t - 0.1)):
+    0.431 at 24, and 2.05 at 480 for the 40 doses given by then; at D 400 the one infusion still runs at 24 and
+    gives 0.090. Subject 7 must not be observed at 480: a single dose has left 6.8e-21 there, so the proportional
+    error's (y - f)^2 / (0.01 f^2) is 2e42 for y = 1, a value no Float32 objective holds."""
     var ids: List[Float32] = [7.0, 7.0, 9.0, 9.0]
-    var tm: List[Float32] = [0.0, 480.0, 0.0, 480.0]
-    var dvv: List[Float32] = [0.0, 1.0, 0.0, 1.0]
+    var tm: List[Float32] = [0.0, 24.0, 0.0, 480.0]
+    var dvv: List[Float32] = [0.0, 0.2, 0.0, 2.0]
     var am: List[Float32] = [100.0, 0.0, 100.0, 0.0]
     var rt: List[Float32] = [-2.0, 0.0, -2.0, 0.0]
     var ii: List[Float32] = [0.0, 0.0, 12.0, 0.0]
