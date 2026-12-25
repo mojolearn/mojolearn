@@ -334,7 +334,7 @@ def test_the_accepted_rows_are_rows_of_the_grid():
         doc = json.loads((ROOT / rel).read_text(encoding="utf-8"))
         for spec in tool.row_units(rel, doc, True):
             asked |= {"%s::%s" % (spec["row"], method) for method in spec["want"]}
-    assert len(ACCEPTED) == 89 and all(proof for proof in ACCEPTED.values())
+    assert len(ACCEPTED) == 97 and all(proof for proof in ACCEPTED.values())
     assert sorted(set(ACCEPTED) - asked) == []
     # and `decide` fills an accepted row that it would otherwise report
     spec = {"kind": "law", "row": 'rice({"b": 1000.0})', "index": 0, "reference": "mpmath"}
@@ -509,3 +509,49 @@ def test_function_rows_of_lane_w832d():
             z = mp.expjpi(mpf(edge))
             response = mp.fprod((s[0] * z * z + s[1] * z + s[2]) / (s[3] * z * z + s[4] * z + s[5]) for s in sos)
             assert _near(abs(response), mpf(10) ** -2, 1e-20), (edge, abs(response))
+
+
+# ---- lane w832d, second pass (fill run 6) -----------------------------------------------------------------------------
+def test_a_function_row_beside_a_law_of_the_same_count_is_written(tmp_path, capsys):
+    """A file with both lists counts each from 0: the first function row and the first law are both written (run 6:
+    the function row took the law's kind in `rewrite` and its answers stayed 'FILL' though the report had them)."""
+    text = """{
+  "source": "a fixture",
+  "grid": {"q": [0.5], "rtol": {"cdf": 1e-9}},
+  "distributions": [
+    {"name": "expon", "at": {}, "why": "a law at 0", "grid": {"x": [0.7], "only": ["cdf"], "answers": "FILL mpmath"}}
+  ],
+  "calls": [
+    ["special.gamma", "a function at 0", {"z": [5.0]}, {}, {"y": "FILL mpmath"}, {"rtol": 1e-12}]
+  ]
+}
+"""
+    (tmp_path / REL).write_text(text, encoding="utf-8")
+    code, said = run(tmp_path, capsys)
+    doc = json.loads((tmp_path / REL).read_text(encoding="utf-8"))
+    assert code == 0 and doc["calls"][0][4] == {"y": [24.0]}, (said, doc["calls"])
+    assert abs(doc["distributions"][0]["grid"]["answers"]["cdf"][0] + math.expm1(-0.7)) <= 3e-16, doc
+
+
+def test_bode_at_a_negative_real_response_and_cheby2_with_real_poles():
+    """The phase where the response is real and negative is the side it leaves on as w rises: 1 / (s + 1) - 2 begins
+    at -180 and is atan(1/3) above it at w = 1; -1 / (s + 1) begins at +180 and is 135 at w = 1. cheby2 over a band
+    wide enough that the middle pole goes to two real poles: the stop band's edges are still at 10^(-rs/20), and one
+    section is of two real poles."""
+    from mpmath import mp, mpf
+    from agrid_special import WHOLE
+    Q = tool.Fraction
+    with _at(30):
+        system = {"s0": [[Q(-1)]], "s1": [[Q(1)]], "s2": [[Q(1)]], "s3": [[Q(-2)]]}
+        phase = WHOLE["signal.bode"](system, {"w": [0.0, 1.0]})["phase"]
+        assert abs(phase[0] + 180) <= mpf(10) ** -25 and _near(phase[1], -180 + mp.degrees(mp.atan(mpf(1) / 3)), 1e-25), phase
+        system = {"s0": [[Q(-1)]], "s1": [[Q(1)]], "s2": [[Q(-1)]], "s3": [[Q(0)]]}
+        phase = WHOLE["signal.bode"](system, {"w": [0.0, 1.0]})["phase"]
+        assert abs(phase[0] - 180) <= mpf(10) ** -25 and _near(phase[1], mpf(135), 1e-25), phase
+        settings = {"N": 3, "rs": 40.0, "Wn": [0.0001, 0.9], "btype": "bandpass", "output": "sos"}
+        sos = WHOLE["signal.cheby2"]({}, settings)["sos"]
+        assert len(sos) == 3 and sum(1 for s in sos if s[4] * s[4] > 4 * s[5]) == 1, sos  # one section of real poles
+        for edge in settings["Wn"]:
+            z = mp.expjpi(mpf(edge))
+            response = mp.fprod((s[0] * z * z + s[1] * z + s[2]) / (s[3] * z * z + s[4] * z + s[5]) for s in sos)
+            assert _near(abs(response), mpf(10) ** -2, 1e-18), (edge, abs(response))

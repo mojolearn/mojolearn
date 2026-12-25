@@ -185,6 +185,32 @@ _ROWS = [
      "the upper tail is (9/(10 x))^4.5 E U^4.5 / Gamma(5.5), U the noncentral chi-square: log sf(1e70) = 7.2561 - "
      "4.5 log(1e70) = -718.0583 (the Poisson sum by hand); SciPy's -718.167 is 1.5e-4 off and its other tails "
      "underflow"),
+    # ---- fill run 6 (lane w832d, second pass): eight more, each held the same way
+    ('ncx2({"df": 1000.0, "nc": 1000000.0})', ("entropy",),
+     "the law is normal to 3e-3 (skewness 0.003) with var 2 (k + 2 lambda) = 4002000: h = log sqrt(2 pi e) + "
+     "log(4002000)/2 = 1.41894 + 7.60115 = 9.0201. SciPy returns 0.0"),
+    ('gausshyper({"a": 0.001, "b": 0.001, "c": 1.0, "z": 5.0})', ("entropy",),
+     "h = log N - (a-1) E log X - (b-1) E log(1-X) + c E log(1+zX), N = 1000 + 1000/6: the mass is 6/7 at 0 and "
+     "1/7 at 1 with E log of each end -1000: 7.06 - 856.3 - 142.7 + 0.26 = -991.7 (-992.96 exactly). " + _QUAD),
+    ("interpolate.linear_nd_interpolator: a cluster of 1e-7 in space among far points: the simplices are "
+     "Delaunay's by the exact determinant (mpmath)", ("y",),
+     "in units of 1e-8 from point 5 the cluster is 6 = (10,0,2), 7 = (0,10,3), 8 = (3,2,10), 9 = (6,7,5) and the "
+     "first place (4,4,4): SciPy's value 1.2409 is the simplex (5,6,7,8), whose sphere (centre (4.518, 4.427, "
+     "3.409), r^2 = 51.64) holds point 9 at 11.35: not Delaunay's (Qhull's rounding at 1e-7 of the far points); "
+     "the place is in (5,6,8,9), whose sphere leaves 7 out, weights 0.299, 0.041, 0.124, 0.536: -1.742"),
+    ("interpolate.rbf: two near directions by their cosine and a third across", ("f",),
+     "two nodes A, B at the distance e = 5e-15 with values 2 and 3: the weights are +-(1 + 2e-7)/(2e), and at a "
+     "place P beside them f = (dA + dB)/2 + (dB - dA)(r_PA - r_PB)/(2e) = 2.5 + (2e-16 - 3.2e-15)/1e-14 = 2.2 "
+     "(2.200000008 with the next order). SciPy's cdist forms e in binary64, a few units of 1.1e-16: 2.2045"),
+    ("interpolate.rbf: the same by 'correlation', three coordinates", ("f",),
+     "the same two near nodes: f = 2.5 + (0.09 e - 0.49 e)/(2e) = 2.3 (the place is 0.3 of the way from A to B "
+     "and the distance is quadratic in the angle). SciPy's 2.5 is its solve at rcond 1e-16 (its own warning)"),
+    ("interpolate.rbf: and by 'jensenshannon'", ("f",),
+     "the same two near nodes, the distance linear in the step: f = 2.5 + (0.3 e - 0.7 e)/(2e) = 2.3. SciPy's "
+     "2.2918 is the rounding of the near distance"),
+    ('genhyperbolic({"p": -1000.0, "a": 3.0, "b": 1.0})', ("ppf", "isf"),
+     "the row's own tails are 0.0864 at -0.03, 0.4911 at 0 and 0.9064 at 0.03: every quantile between 0.09 and "
+     "0.9 lies in (-0.03, 0.03) and the median at 0.0005. SciPy returns -206.25 at every q (its kve overflows)"),
 ]
 
-ACCEPTED = {"%s::%s" % (row, method): proof for row, methods, proof in _ROWS for method in methods}
+ACCEPTED ={"%s::%s" % (row, method): proof for row, methods, proof in _ROWS for method in methods}

@@ -1198,8 +1198,23 @@ def _response(arrays, settings):
 
 
 def _bode(arrays, settings):
+    """THE PHASE'S CONVENTION. SciPy documents bode's phase in degrees and forms it as numpy's unwrap of
+    atan2(Im H, Re H) along the row's w: each angle is the principal one, and a step of more than 180 degrees
+    between neighbours is brought back by 360. Where H is real and negative (w = 0 of a system whose steady gain is
+    negative) the principal angle is +180 or -180 by the sign of a zero, which SciPy leaves to the rounding of its
+    poles and zeros. The row's convention is the one that is continuous: the side the phase leaves that w on as w
+    rises, the sign of Im H just above it (-180 where the imaginary part goes negative, which is what SciPy's row
+    has; lane w832d: the first version took atan2(0, negative) = +180 and every angle of the row stood 360 above
+    SciPy's). 1 / (s + 1) - 2 begins at -180 and -1 / (s + 1) at +180 (the tool test's closed values)."""
     values = _response(arrays, settings)
     angles = [mp.atan2(mp.im(h), mp.re(h)) for h in values]
+    positive = [Fraction(w) for w in settings["w"] if w > 0]
+    nudge = (min(positive) if positive else Fraction(1)) / 2 ** 40
+    for i, h in enumerate(values):
+        if mp.im(h) == 0 and mp.re(h) < 0:
+            above = _response(arrays, {"w": [Fraction(settings["w"][i]) + nudge]})[0]
+            if mp.im(above) < 0:
+                angles[i] = -mp.pi
     phase, shift = [], mpf(0)
     for i, angle in enumerate(angles):
         if i:
@@ -1267,7 +1282,10 @@ def _cheby2_sos(arrays, settings):
       zpk2sos    ('nearest', digital) the pole nearest the unit circle takes the zero nearest to it, with that
                  zero's conjugate, or, if that zero is real, the real zero nearest to it besides; the section so
                  made is the LAST, the next pole's the one before it; the gain on the first.
-    Written for complex pole pairs (an even count of poles, none real: every band pass of this family). THE CHECK
+                 Two real poles make a section together (a real pole takes the real pole next nearest the
+                 circle); zpk2sos' two special cases (a last lone real pole; one real pole and one real zero left
+                 with a complex pole in hand) are followed as its source has them.
+    Written for an even count of poles and as many zeros (every band pass of this family). THE CHECK
     of the tool test: at either edge of the stop band the product of the sections has the modulus 10^(-rs/20)."""
     if settings.get("btype") != "bandpass" or settings.get("output") != "sos" or set(settings) - {
             "N", "rs", "Wn", "btype", "output"}:
@@ -1296,26 +1314,49 @@ def _cheby2_sos(arrays, settings):
     poles = [(4 + p) / (4 - p) for p in poles]
     tiny = mpf(10) ** -(mp.dps - 10)
     real = lambda v: abs(mp.im(v)) <= tiny * max(abs(v), 1)  # noqa: E731
-    if any(real(p) for p in poles) or len(poles) % 2:
-        raise NotReached("cheby2: a real pole (the sections are written for complex pairs)")
-    poles = [p for p in poles if mp.im(p) > 0]
-    zeros = [mpc(mp.re(z), 0) for z in zeros if real(z)] + [z for z in zeros if not real(z) and mp.im(z) > 0]
+    if len(poles) % 2 or len(poles) != len(zeros):
+        raise NotReached("cheby2: the sections are written for an even count of poles and as many zeros")
+    # zpk2sos' own lists: one of each conjugate pair, and the real roots (a wide band's middle pole of an odd order
+    # goes to TWO REAL poles: at 1e-4 .. 0.9 of Nyquist the first version stopped at them, run 6)
+    poles = [p for p in poles if not real(p) and mp.im(p) > 0] + [mpc(mp.re(p), 0) for p in poles if real(p)]
+    zeros = [z for z in zeros if not real(z) and mp.im(z) > 0] + [mpc(mp.re(z), 0) for z in zeros if real(z)]
+    worst = lambda p: abs(1 - abs(p))  # noqa: E731
     sections = []
+
+    def take(pool, pole, kind):
+        """zpk2sos' _nearest_real_complex_idx: the root of the pool nearest the pole, of the kind asked."""
+        fit = [z for z in pool if kind == "any" or real(z) == (kind == "real")]
+        if not fit:
+            raise NotReached("cheby2: no %s zero is left for a pole" % kind)
+        chosen = min(fit, key=lambda z: abs(z - pole))
+        pool.remove(chosen)
+        return chosen
+
+    def pair(first, second=None):
+        """[1, -(sum), product] of a conjugate pair (second None) or of two real roots."""
+        if second is None:
+            return [mpf(1), -2 * mp.re(first), abs(first) ** 2]
+        return [mpf(1), -(mp.re(first) + mp.re(second)), mp.re(first) * mp.re(second)]
+
     while poles:
-        pole = min(poles, key=lambda p: abs(1 - abs(p)))
+        pole = min(poles, key=worst)
         poles.remove(pole)
-        first = min(zeros, key=lambda z: abs(z - pole))
-        zeros.remove(first)
-        if real(first):
-            others = [z for z in zeros if real(z)]
-            if not others:
-                raise NotReached("cheby2: a lone real zero")
-            second = min(others, key=lambda z: abs(z - pole))
-            zeros.remove(second)
-            top = [mpf(1), -(mp.re(first) + mp.re(second)), mp.re(first) * mp.re(second)]
+        real_poles = [p for p in poles if real(p)]
+        if real(pole) and not real_poles:  # zpk2sos' case 1: the last real pole, with a real zero and a root at 0
+            top, below = pair(take(zeros, pole, "real"), mpc(0)), pair(pole, mpc(0))
+        elif (len(poles) + 1 == len(zeros) and not real(pole) and len(real_poles) == 1
+              and sum(1 for z in zeros if real(z)) == 1):  # its case 2: a complex zero must go to this pole
+            top, below = pair(take(zeros, pole, "complex")), pair(pole)
         else:
-            top = [mpf(1), -2 * mp.re(first), abs(first) ** 2]
-        sections.append(top + [mpf(1), -2 * mp.re(pole), abs(pole) ** 2])
+            if real(pole):  # two real poles make a section: the next nearest the unit circle
+                other = min(real_poles, key=worst)
+                poles.remove(other)
+                below = pair(pole, other)
+            else:
+                below = pair(pole)
+            first = take(zeros, pole, "any")
+            top = pair(first, take(zeros, pole, "real")) if real(first) else pair(first)
+        sections.append(top + below)
     if zeros:
         raise NotReached("cheby2: zeros left without a pole")
     sections.reverse()

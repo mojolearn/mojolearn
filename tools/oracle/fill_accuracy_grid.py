@@ -86,7 +86,10 @@ CACHE_REV = 2  # 2: finite integration windows, closed raw moments (a unit that 
 #: the row moves); jf_skew_t's tails take the incomplete beta function on the side whose argument is below 1/2 (the
 #: same failure as beta's: a tail of 0.875 answered 1).
 FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1, "law:powernorm": 1,
-            "law:landau": 1, "law:jf_skew_t": 1}
+            "law:landau": 1, "law:jf_skew_t": 1,
+            # a response that is real and negative takes the phase the row comes from as w rises (run 6: +180 at
+            # w = 0 where SciPy's row begins at -180)
+            "call:signal.bode": 1}
 TIME_LIMIT = 300
 #: seconds past its limit after which a unit that has not answered is killed with its process
 GRACE = 20
@@ -659,10 +662,13 @@ def rewrite(text, doc, verdicts):
     """The case file's text with every decided answer in the place of its 'FILL ..' (formatting kept)."""
     where = spans(text)
     edits = {}
+    # A row is a law's OR a function's: a file that holds both (lane w834's) counts each list from 0, and grouped by
+    # the count alone a function row took the kind of the law of its count and none of its answers was written
+    # (run 6: signal.bode's twelve modes were answered in the report and stayed 'FILL' in the file; lane w832d).
     by_row = {}
     for (index, method), verdict in verdicts.items():
-        by_row.setdefault(index, {})[method] = verdict
-    for index, methods in by_row.items():
+        by_row.setdefault((verdict["cell"]["spec"]["kind"] == "call", index), {})[method] = verdict
+    for (_, index), methods in by_row.items():
         spec = next(iter(methods.values()))["cell"]["spec"]
         if spec["kind"] == "call":
             for method, verdict in methods.items():
