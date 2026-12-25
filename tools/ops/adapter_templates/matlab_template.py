@@ -109,7 +109,7 @@ def _matlab_own_names(path=MATLAB_OWN_PATH):
 MATLAB_OWN = _matlab_own_names()
 #: the hand-written classes beside the generated ones in +mojolearn (one file per name): an estimator of one of these
 #: names FAILS generation (NameClash)
-RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows"})
+RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows", "SessionFunctions"})
 #: +mojolearn/Model.m, the hand-written runtime every generated class extends (read by `runtime_names`)
 MODEL_M = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ROOT, "+mojolearn", "Model.m")
 
@@ -728,8 +728,34 @@ def method_forms_doc(m):
     return extra
 
 
-def estimator_file(e):
+def session_members(e, functions):
+    """lane w885: the library's functions as members of the class whose method calls them (Session): {"properties":
+    [(MATLAB name, path)], "shared": {a method's name: the module it is too}}, or None for any other class. The names are
+    the schema's (plan.session_names); a top-level function whose name the class or the runtime already has is not one
+    (Session's own cumsum is the operation)."""
+    if not any(m["calls_functions"] for m in e["methods"]):
+        return None
+    modules, top = plan.session_names(functions)
+    taken = {mname for mname, _m in e["matlab_methods"]}
+    own = taken | runtime_names() | RUNTIME_VERBS | {a["matlab_name"] for a in e["matlab_attributes"]}
+    out = {"properties": [], "shared": {}}
+    for path in sorted(modules) + top:
+        mname = identifier(path, "module" if path in modules else "function")
+        if mname in MATLAB_OWN:
+            mname += names.RENAME_SUFFIX[LANG][None]
+        if path in modules and mname in taken:
+            out["shared"][mname] = path
+        elif mname not in own:
+            out["properties"].append((mname, path))
+    return out
+
+
+def estimator_file(e, functions=()):
     name = e["name"]
+    session = session_members(e, functions)
+    if session:
+        # (its method "function" is what every one of these members calls, Model.m session_function: no member itself)
+        e = dict(e, matlab_methods=[(n, m) for n, m in e["matlab_methods"] if not m["calls_functions"]])
     lines = ["classdef %s < mojolearn.Model" % name,
              "%%%s  %s" % (name.upper(), doc_line(e["doc"])),
              "%",
@@ -771,7 +797,18 @@ def estimator_file(e):
     if e["matlab_attributes"]:
         lines.append("%   Fitted attributes (properties): " + ", ".join(a["matlab_name"]
                                                                    for a in e["matlab_attributes"]))
+    # lane w885: a session's modules and top-level functions as properties (s.signal.find_peaks(x, 'height', 0.5)); the two
+    # modules a method of the class shares its name with (fft, interpolate) are that method called with no argument
+    if session:
+        lines.append("%   The library's functions, by their references' names, on the session's tensors (help "
+                     "mojolearn.SessionFunctions): " + ", ".join(m for m, _path in session["properties"])
+                     + ", " + ", ".join(sorted(session["shared"])))
     lines += ["%", "%" + HEAD[1:], ""]
+    if session:
+        lines.append("    properties (Dependent)")
+        lines += ["        %s  %% The functions of %s on the session's tensors." % (m, path)
+                  for m, path in session["properties"]]
+        lines += ["    end", ""]
     if e["matlab_attributes"]:
         lines.append("    properties (Dependent)")
         for a in e["matlab_attributes"]:
@@ -786,6 +823,9 @@ def estimator_file(e):
         lines += ["", "        function v = get.%s(obj)" % a["matlab_name"],
                   "            v = obj.attribute('%s');" % a["name"],
                   "        end"]
+    for mname, path in session["properties"] if session else ():
+        lines += ["", "        function v = get.%s(obj)" % mname,
+                  "            v = mojolearn.SessionFunctions(obj, '%s');" % path, "        end"]
     if e["matlab_ctors"]:
         # lane wire-gen2 (C56): the named constructors, static: the state made by the entry's name, adopted as this
         # class (its methods and attributes are the class's)
@@ -836,19 +876,15 @@ def estimator_file(e):
                       "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
                       "        end"]
             continue
-        if m["calls_functions"]:
-            # lane w885: the library's functions in a session by their references' paths, the arguments as they are
-            # (Model.m session_function)
-            lines += ["        function varargout = %s(obj, path, varargin)" % mname,
-                      "            %%%s  [out1, out2, ...] = s.%s(path, arg1, arg2, ..., struct(name, value, ...)): "
-                      "%s%s" % (mname.upper(), mname, method_doc(m), core_note(method_source(m), mname, m["name"])),
-                      "            [varargout{1:max(nargout, 1)}] = obj.session_function(path, varargin);",
-                      "        end"]
-            continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
                   "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
                                                                                     m["name"]))]
         lines += method_value_help(m)  # (2026-12-16) its keywords' and outputs' texts, in its help
+        if session and mname in session["shared"]:
+            lines += ["            %%   With no argument, the functions of the module (s.%s.<name>(x))." % mname,
+                      "            if nargin == 1",
+                      "                varargout = {mojolearn.SessionFunctions(obj, '%s')};" % session["shared"][mname],
+                      "                return;", "            end"]
         lines += ["            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', varargin{:});" % m["name"],
                   "        end"]
         if m["protocol"] == "contains":
@@ -1591,8 +1627,12 @@ def identifiers(plans):
         yield (pkg, "estimator", e["name"], e["name"])
         yield ("file:" + INTERNAL + "ml_schema_data.m", "file", e["name"], schema_name(e["name"]))
         cls = "class:" + e["name"]
+        session = session_members(e, functions)  # (lane w885)
         for mname, m in e["matlab_methods"]:
-            yield (cls, "method", m["name"], mname)
+            if not m["calls_functions"]:
+                yield (cls, "method", m["name"], mname)
+        for mname, path in session["properties"] if session else ():
+            yield (cls, "attribute", "functions:" + path, mname)
         for a in e["matlab_attributes"]:
             yield (cls, "attribute", "attribute:" + a["name"], a["matlab_name"])
         for mctor, c in e["matlab_ctors"]:
@@ -1697,6 +1737,19 @@ def forms_typed_file(plans, estimators, functions):
             bodies.append("state = mojolearn.%s();" % plan.FORMS_STATE_CLASS)
         bodies += ["%s(%s);" % (matlab_qualified(f), ", ".join(args)),
                    "typed_check(last_record(), %s);" % expect_m(c["expect"], vectors), "end", ""]
+    for k, c in enumerate([c for c in cases["functions"] if c["session"]]):
+        # lane w885: the same function called in a session, s.<path>('name', value, ..), a tensor for each array
+        args = []
+        for n, _form, _rank in c["arrays"]:
+            args += [m_str(n), "x"]
+        for n, kind, v, _req in c["values"]:
+            args += [m_str(n), _m_value(kind, v)]
+        name = "t_typed_session_%d" % (k + 1)
+        tests.append("@" + name)
+        bodies += ["function %s()" % name, "%% %s in a session" % c["path"], "s = mojolearn.Session();",
+                   "x = s.tensor([1; 2]);" if any(a == "x" for a in args) else "",
+                   "s.%s(%s);" % (c["path"], ", ".join(args)),
+                   "typed_check(last_record(), %s);" % expect_m(c["session"]), "end", ""]
     for k, c in enumerate(cases["estimators"]):
         args = []
         for n, kind, v, _req in c["values"]:
@@ -1984,7 +2037,7 @@ def render(manifest, conformance, function_conformance=None):
            cross_language.RUNNERS["matlab"]: cross_language_m(plans, estimators, functions)}
     schemas = []
     for e in estimators:
-        out[PKG + "%s.m" % e["name"]] = estimator_file(e)
+        out[PKG + "%s.m" % e["name"]] = estimator_file(e, functions)
         schemas.append((e["name"], schema_file(e)))
         for _, c in e["matlab_ctors"]:
             # (lane wire-gen2, C56: the named constructor's own params, read by Model.construct_named; its data by

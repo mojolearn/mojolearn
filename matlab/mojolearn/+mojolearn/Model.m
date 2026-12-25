@@ -291,14 +291,14 @@ classdef Model < handle
         end
 
         function varargout = session_function(obj, path, args)
-            % lane w885: a function of the library in an ops Session, by the path its reference gives it (the generated
-            % Session.function_ calls this): s.function_('signal.find_peaks', x, struct('height', 0.5)). args are the
-            % function's arguments in the reference's order; a scalar struct given last holds the ones given by name. The
-            % core binds them. Several outputs come back in the reference's order.
+            % lane w885: a function of the library in an ops Session, by the path its reference gives it: what
+            % s.signal.find_peaks(x, 'height', 0.5) calls (SessionFunctions.m). args as every function of the package
+            % takes them: the leading arguments that are not text by position, then name-value pairs. The core binds
+            % them. Several outputs come back in the reference's order.
+            [args, names, values] = mojolearn.Model.split_args(args, [path '()']);
             named = struct();
-            if ~isempty(args) && isstruct(args{end}) && isscalar(args{end})
-                named = args{end};
-                args = args(1:end-1);
+            if ~isempty(names)
+                named = containers.Map(names, values, 'UniformValues', false);
             end
             pos = struct('ml_tree', {mojolearn.Model.function_args(args)});
             given = struct('ml_tree', {mojolearn.Model.function_args(named)});
@@ -1551,6 +1551,9 @@ classdef Model < handle
                 ks = keys(v);
                 vs = cellfun(@(e) mojolearn.Model.function_args(e), values(v), 'UniformOutput', false);
                 v = containers.Map(ks, vs, 'UniformValues', false);
+            elseif isstruct(v) && isscalar(v) && isfield(v, 'ml_given')
+                % an object that stands for the array it holds (BFGS: given_object), told from numbers by the core's mark
+                v = containers.Map({'@held'}, {v.ml_given}, 'UniformValues', false);
             elseif isstruct(v) && isscalar(v)
                 v = structfun(@(e) mojolearn.Model.function_args(e), v, 'UniformOutput', false);
             elseif mojolearn.Model.is_string(v) && isscalar(v)

@@ -9,7 +9,7 @@ function A = sparse_tensor(data, indices, indptr, shape, format)
 %   session's function takes it where its reference takes a sparse matrix, and answers one: A('data') is its values. Rows
 %   and columns count from 0.
 %
-%   x = s.function_('sparse.linalg.spsolve', mojolearn.sparse_tensor(data, indices, indptr, [3 3]), b);
+%   x = s.sparse.linalg.spsolve(mojolearn.sparse_tensor(data, indices, indptr, [3 3]), b);
     if nargin < 5
         format = 'csr';
     end

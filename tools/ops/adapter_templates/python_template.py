@@ -4439,6 +4439,13 @@ def forms_typed_py(plans):
         vals = tuple((n, k, v) for n, k, v, _r in c["values"])
         expect = tuple((h, tuple(p)) for h, p in c["expect"])
         out.append("    (%r, %r, %r)," % (c["name"], vals, expect))
+    out += ["]", "", "#: (lane w885) the function cases called in a session: (path, the arrays' names, values, expected lines)",
+            "SESSION_CASES = ["]
+    for c in cases["functions"]:
+        if c["session"]:
+            out.append("    (%r, %r, %r, %r)," % (c["path"], tuple(n for n, _form, _r in c["arrays"]),
+                                                  tuple((n, v) for n, _k, v, _r in c["values"]),
+                                                  tuple((h, tuple(p)) for h, p in c["session"])))
     out += ["]", "", "",
             "def _last_call():",
             '    fn = getattr(rt._LIB, "stub_last_call")',
@@ -4479,6 +4486,15 @@ def forms_typed_py(plans):
             "    _check(_last_call(), expect)",
             "    for m in made:",
             "        rt._Estimator.close(m)", "", "",
+            "@pytest.mark.parametrize(\"path, arrays, values, expect\", SESSION_CASES, ids=[c[0] for c in SESSION_CASES])",
+            "def test_a_typed_function_entry_in_a_session(path, arrays, values, expect):",
+            "    with ml.ops.Session() as s:",
+            "        x = s.tensor(np.ones(2, np.float32))",
+            "        fn = s",
+            "        for name in path.split(\".\"):",
+            "            fn = getattr(fn, name)",
+            "        fn(**dict({k: x for k in arrays}, **dict(values)))",
+            "        _check(_last_call(), expect)", "", "",
             "@pytest.mark.parametrize(\"name, values, expect\", ESTIMATOR_CASES, ids=[c[0] for c in ESTIMATOR_CASES])",
             "def test_a_typed_construction_sends_its_settings(name, values, expect):",
             "    cls = getattr(ml, name)",

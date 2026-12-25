@@ -14,7 +14,7 @@ that kind). Nothing is filtered away in silence.
 
 A case: {"path" | "name", "arrays": [(name, "positional" | "keyword", rank)], "offsets": {array name: k} (array k is
 sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k), "values": [(name, kind, value, required)], "outputs" (functions),
-"expect": [(head, [parts])]}.
+"expect": [(head, [parts])], "session": [(head, [parts])] or None (functions: the same call in a Session)}.
 """
 import json
 import os
@@ -64,7 +64,9 @@ def cases(language, offered_function=None, offered_estimator=None):
                 "values": [(v["name"], v["kind"], v["value"], v["required"]) for v in c["values"]],
                 "outputs": [(o["name"], o["kind"], o["dtype"], o["rank"]) for o in c["outputs"]],
                 "expect": [(h, list(p)) for h, p in c["expect"] if h[len("array "):] not in dropped
-                           or not h.startswith("array ")]}
+                           or not h.startswith("array ")],
+                # lane w885: the lines of the same function called in a Session, every argument by name (None: no such call)
+                "session": [(h, list(p)) for h, p in c["session"]] if c.get("session") else None}
         if _excluded(rules, "functions", c["path"], case["values"]):
             continue
         if offered_function is not None and not offered_function(case):

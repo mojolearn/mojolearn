@@ -788,10 +788,23 @@ print.mojolearn_session_function <- function(x, ...) {
   if (is.null(nm)) nm <- rep("", length(args))
   given <- list(path)
   names(given) <- "function"
+  args[] <- lapply(args, .ml_session_given)
   if (any(nm == "")) given$positional <- as_tree("positional", unname(args[nm == ""]))
   if (any(nm != "")) given$arguments <- as_tree("arguments", args[nm != ""])
   got <- .ml_call_rich(session, "function", given)
   .ml_session_answer(got$outputs, got$names)
+}
+
+# An argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
+# (autograd/function_bind.mojo "@held"), any other value as it is.
+.ml_session_given <- function(a) {
+  if (inherits(a, "mojolearn_object")) {
+    given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
+    if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
+    return(list("@held" = attr(a, "held", exact = TRUE)[[given]]))
+  }
+  if (is.list(a) && !is.object(a) && !.ml_is_model(a)) a[] <- lapply(a, .ml_session_given)
+  a
 }
 
 # A function's answer as R holds it: one output itself, several a named list; the parts of one output ("lap.indptr",

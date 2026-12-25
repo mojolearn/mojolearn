@@ -2122,6 +2122,30 @@ def offered_plans(estimators, rules=OFFER_RULES):
 # template's plans only spell how its language calls each case, so a mistake in these plans shows as a record that
 # differs instead of reappearing in the expectation.
 
+# ---- THE LIBRARY'S FUNCTIONS IN A SESSION (lane w885: s.fft.rfft(x); autograd/function_bind.mojo binds the arguments) ----
+
+
+def in_session(f):
+    """Whether function `f` (its plan) can be a call of a Session: it answers more than objects, and writes no array of
+    the caller's that it requires (nn.init's tensor)."""
+    return (any(o.get("kind") != "state" for o in f["outputs"])
+            and not any(a.get("inplace") and not a.get("optional") for a in f["arrays"]))
+
+
+def session_names(functions):
+    """({the first word of a module's path: its functions' paths}, [the top-level functions' names]) of the functions a
+    Session can call: what a Session offers by name beside its own methods, in every language."""
+    modules, top = {}, []
+    for f in functions:
+        if not in_session(f):
+            continue
+        if "." in f["path"]:
+            modules.setdefault(f["path"].split(".")[0], []).append(f["path"])
+        else:
+            top.append(f["path"])
+    return modules, sorted(top)
+
+
 #: the estimator class a state handle argument is made of (with its defaults): expected_calls.json "state_class"
 FORMS_STATE_CLASS = "KMeans"
 

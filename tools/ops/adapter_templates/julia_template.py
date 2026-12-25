@@ -2207,6 +2207,14 @@ def forms_typed_jl(plans):
         out += ["    @testset %s begin" % jl_string(c["path"]),
                 "        %s(%s%s)" % (where, ", ".join(pos), "; " + ", ".join(kws) if kws else ""),
                 "        check(last_call(), %s)" % expect_jl(c["expect"]), "    end"]
+    for c in [c for c in cases["functions"] if c["session"]]:
+        # lane w885: the same function called in a session, a tensor for each array
+        kws = ["%s = x_" % keyword(n) for n, _form, _r in c["arrays"]]
+        kws += ["%s = %s" % (keyword(n), _jl_value(k, v)) for n, k, v, _req in c["values"]]
+        out += ["    @testset %s begin" % jl_string(c["path"] + " in a session"),
+                "        s_ = ML.Session()", "        x_ = ML.tensor(s_, Float32[1, 2])",
+                "        s_.%s(; %s)" % (".".join(keyword(p) for p in c["path"].split(".")), ", ".join(kws)),
+                "        check(last_call(), %s)" % expect_jl(c["session"]), "        close(s_)", "    end"]
     for c in cases["estimators"]:
         kws = ["%s = %s" % (keyword(n), _jl_value(k, v)) for n, k, v, _req in c["values"]]
         out += ["    @testset %s begin" % jl_string(c["name"]),

@@ -874,10 +874,21 @@ Base.getproperty(f::SessionFunctions, s::Symbol) =
 
 function (f::SessionFunctions)(args...; kwargs...)
     given = Dict{Symbol,Any}(Symbol("function") => getfield(f, :path))
-    isempty(args) || (given[:positional] = _AsTree(collect(Any, args)))
-    isempty(kwargs) || (given[:arguments] = _AsTree(NamedTuple(kwargs)))
+    isempty(args) || (given[:positional] = _AsTree(Any[_session_given(a) for a in args]))
+    isempty(kwargs) || (given[:arguments] = _AsTree(Dict{String,Any}(String(k) => _session_given(a) for (k, a) in kwargs)))
     got = _call_rich(getfield(f, :session), _M_Session_function, (), given)
     return _function_answer(got.outputs, got.names)
+end
+
+# an argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
+# (autograd/function_bind.mojo "@held"), an array of more than two axes the nested list of its slices, any other as it is
+_session_given(a) = a
+_session_given(a::AbstractVector) = any(x -> x isa FittedObject, a) ? Any[_session_given(x) for x in a] : a
+_session_given(a::AbstractArray{<:Number,N}) where {N} = N < 3 ? a : Any[_session_given(collect(x)) for x in eachslice(a; dims = 1)]
+function _session_given(a::FittedObject)
+    name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
+    name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
+    return Dict{String,Any}("@held" => getfield(a, :held)[name])
 end
 
 # A session's properties: its fields, else the modules and functions of the library by name (it has no fitted attribute)

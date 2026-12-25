@@ -2705,6 +2705,14 @@ def forms_typed_r(plans):
         out += ["test_that(%s, {" % _r_text(c["path"]),
                 "  %s(%s)" % (where, ", ".join(args)),
                 "  check(last_record(), %s)" % expect_r(c["expect"]), "})", ""]
+    for c in [c for c in cases["functions"] if c["session"]]:
+        # lane w885: the same function called in a session, a tensor for each array
+        args = ["%s = x" % r_sym(n) for n, _form, _r in c["arrays"]]
+        args += ["%s = %s" % (r_sym(n), _r_value(k, v)) for n, k, v, _req in c["values"]]
+        out += ["test_that(%s, {" % _r_text(c["path"] + " in a session"),
+                "  s <- mojolearn:::%s()" % r_name("Session"), "  x <- tensor(s, x = c(1, 2))",
+                "  s$%s(%s)" % ("$".join(r_sym(p) for p in c["path"].split(".")), ", ".join(args)),
+                "  check(last_record(), %s)" % expect_r(c["session"]), "})", ""]
     for c in cases["estimators"]:
         args = ["%s = %s" % (r_sym(n), _r_value(k, v)) for n, k, v, _req in c["values"]]
         out += ["test_that(%s, {" % _r_text(c["name"]),

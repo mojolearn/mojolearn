@@ -105,6 +105,10 @@
     {"name": "gru", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3028,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
      "group": "session_gru_state"},
+    {"doc": "A FUNCTION OF THE LIBRARY IN A SESSION (s.fft.rfft(x), lane w885): whatever is called, its one answer is tensor 7, named 'result'",
+     "name": "function", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3090,
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "group": "session_function_answer"},
     {"doc": "MCMC's RESULT methods: the draws by site and the extra fields, each the canned group whole (one site, one field: the core answers only those the model and the run have, the others absent)",
      "name": "get_samples", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3013,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
@@ -400,6 +404,10 @@
     ],
     "session_gru_state": [
       {"name": "state", "dtype": "I64", "shape": [1], "values": [7]}
+    ],
+    "session_function_answer": [
+      {"name": "outputs", "dtype": "I64", "shape": [1], "values": [7]},
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["result"]}
     ],
     "mcmc_samples": [
       {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}
