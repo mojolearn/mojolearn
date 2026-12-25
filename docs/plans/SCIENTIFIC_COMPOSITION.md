@@ -571,6 +571,21 @@ private chaining (`meta_through_block`, `_through`, `_next_step`, `_no_column`, 
 `_take_notices`, `pipe_free_states`) is deleted. Bits: unchanged by reading (the same calls in the same order on every
 column).
 
+**F1 to F4 are done by lane w892 (2026-12-25; written, not compiled, not run), one row of F2 excepted.** The tables below
+say what each site was and became; the cost rows are `~/mojolearn-evidence/w892/costs.tsv`. Bits: unchanged by reading.
+
+| fold | state | verify test beside its one test; fault arm |
+|---|---|---|
+| F1 | done, five sites; `member_step_block` is inlined too, so no site gained a call | `identity.w892.composed-target-and-union`; `w892-target-wrong-entry` |
+| F2 | done, three sites of four; `vote_codes_into` is inlined, not called | `identity.w892.composed-stacking`; `w892-stack-stale-member` |
+| F2, `member_f32_block`'s rounding loop | **not folded**: `member_convert` adds, per float64 member, a call, one small allocation (its verdict words), the dtype tests and the task count, which the loop does not pay; whether splitting the pass over the cores wins that back is a measurement (OPEN_WORK_0.9.2.md section G) | none |
+| F3 | done; Ridge answers float32, so `identity.judged.regressor-chain` does not enter the branch: the new test does | `identity.w892.composed-chain`; `w892-unit-answer-skipped` |
+| F4 | done, both sites | `identity.w892.composed-nuisances`; `w892-propensity-export-skipped` |
+
+Each new test (`verify_lanes.d/composition_w892.json`) reads back the composed estimator less its steps called one after
+another, 0 in every place. It is one test and not a `same_as` pair: a digest names its class and method, so the digests of
+two classes never agree (`tools/ops/gen_verify_table.py` `check_same_as`).
+
 **The four lanes below were re-read against that rule (lane w887, follow-up). Each is mechanical: do what the table says
 and nothing else.** For all four: paths are under `src/`; the edited function keeps its name, arguments and callers
 unless the table deletes it; every refusal keeps its words; every `_ = len(...)` that keeps a buffer alive stays after
@@ -624,7 +639,8 @@ The one test: `identity.judged.regressor-chain`. Do not touch: the callers, the 
 The one test: `identity.fn-causal-uplift.xlearner-propensity`. Do not touch: `logit_proba`, `linear_predict`, the order of
 the two exports, the `finally` that frees the state. Bits: unchanged.
 
-**Read again and retired**, each because the rule forbids it:
+**Read again and retired**, each because the rule forbids it (read a second time at the code by lane w892: agreed, all
+four):
 
 - `_entry_run` and `_union_device` onto `member_step_through`: it asks a step's width itself, and a union has asked it
   already to size its answer: one question more per entry.
@@ -649,7 +665,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 
 ### (f.e) What follows
 
-- **T-f1.** Lanes F1 to F4 above: open, each ready for a lane.
+- **T-f1.** Lanes F1 to F4 above: written by lane w892, not compiled, not run; one row of F2 waits for its measurement.
 - **T-f2 to T-f6: written by lane w887 (2026-12-25), not compiled, not run.** Verify tests:
   `verify_lanes.d/composition_w887b.json` (seven, every answer by hand) beside the ten of `composition_w887.json`; the
   native check `tests/native/session_member_device_check.mojo`; fault arms `w887-map-factors`, `w887-fit-means`,
@@ -673,7 +689,7 @@ a derivative rule is the one gradient of its map and uses session operations. 3:
 of its path changed, but the slot of a lent X, tested where a hand-off was already tested). 4: met for predictions on
 CUDA and HIP; not met for fits, for scalers and decompositions alone, and for answers, as T-f6 says. 5: three Session
 methods, no new C entry. 6: a new estimator is a node by its schema row; a rule is one text row. 7: Pipeline's private
-chaining is deleted; F1 to F4 delete the copies that remain.
+chaining is deleted; F1 to F4 deleted the copies of its parts.
 
 ### The workflow, node by node
 

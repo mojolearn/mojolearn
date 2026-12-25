@@ -763,10 +763,10 @@ bodies they already have, never through a second implementation. Design and matr
   lists, per converted site, the loop it sits in and what the old code did there; an audit lane checks every wave
   against "No refactor adds cost on a hot path" before the compile; a fold that cannot be shown free of cost by
   reading keeps the old body until an A/B (section G) decides it.
-  State (lane w887; written, not compiled, not run): Pipeline is converted (`core/member_chain.mojo`). Left: lanes F1
-  (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal exports), each with its files, sites,
-  loops, one test and what not to touch in part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`; the folds the rule
-  forbids are named there.
+  State (lane w887; written, not compiled, not run): Pipeline is converted (`core/member_chain.mojo`). Lane w892
+  (written, not compiled, not run): F1 (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal
+  exports) of part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`, with a verify test and a fault arm each; the folds the
+  rule forbids are named there. Left: one rounding pass, which waits for its measurement (section G, lane w892).
 - **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
   r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
   progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.
@@ -1129,6 +1129,14 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   not routine.
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
+
+- (lane w892, 2026-12-25) `src/xtrees/trees_meta_vote_run.mojo` `member_f32_block`: a float64 member's block is
+  rounded to float32 by one serial loop. The B arm is `member_convert(wide, MEMBER_F64, cols, words, MEMBER_F32, rows,
+  cols, False)`: the same rounding split over the cores, at the price of a call, one small allocation, the dtype tests
+  and the task count per member. Time soft `VotingClassifier.predict_proba` and `StackingClassifier.fit` over
+  LogisticRegression members (their probabilities are float64), both arms on the same box in the same job, at 2^8,
+  2^14 and 2^20 rows, 2 and 32 classes, 3 and 20 members, on data of no board row, with the outputs compared equal. It
+  wins only if it is slower on none of them beyond the noise. No bits change.
 
 - (audit w874, 2026-12-25) The accurate log-sum-exp finish (the largest term plus `log1p` of the rest,
   `src/core/lse_line.mojo`) is not yet taken by `KernelDensity`, the tree density and the multinomial GLM loss:
