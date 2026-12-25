@@ -156,6 +156,7 @@ from autograd.function_node import (
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_rules import fn_rule_find, fn_rule_programs
+from autograd.function_rules_expr import fn_rule_words
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
@@ -6207,8 +6208,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.plan = pi
         if self.tape.is_recording():
             for i in range(len(x)):  # small-loop(the node's inputs)
-                if len(rec.grad_input) == 0 and self.tape.requires_grad(x[i]):
-                    rec.grad_input.append(x[i])
+                if self.tape.requires_grad(x[i]):
+                    # every input, once one requires a gradient: a further output's rule reads them (`_function_output`)
+                    for j in range(len(x)):  # small-loop(as above)
+                        rec.grad_input.append(x[j])
+                        rec.grad_ids.append(self.int_words[self._slot(hs[j])])
+                    break
         var block = FnBlock()
         var synced = False
         # by input: where this call's one download of it lies (0 none yet; a tensor two arguments name is read once)
@@ -6380,18 +6385,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: Session.function: an output of " + self.fnn.records[ri].name + " inside a "
                     + "scan cell, a checkpointed segment or a custom operation's program cannot carry a gradient")
             else:
-                # the function's other outputs have no rule of their own: a backward through one is refused by name. The
-                # node's edge is the function's input that requires a gradient, never its first output, which may be
-                # integers (find_peaks) and then requires none
-                var edge = self.fnn.records[ri].grad_input[0]
+                # a further output goes through the function's rule as the first does (a rule without this output is
+                # refused by name). The node's edges are the function's inputs, never its first output, which may be
+                # integers (find_peaks) and then requires no gradient
                 var pi = self.fnn.records[ri].plan
-                var edge_h = self._add(edge, 0, False, 0)
-                var edges: List[Int] = [edge_h]
-                var edge_t: List[Tensor] = [edge]
+                var edge_t = self.fnn.records[ri].grad_input.copy()
+                var edges = List[Int](capacity=len(edge_t))
+                for j in range(len(edge_t)):  # small-loop(the function's inputs)
+                    var edge_h = self._add(edge_t[j], 0, False, 0)
+                    self.int_words[self._slot(edge_h)] = self.fnn.records[ri].grad_ids[j]
+                    edges.append(edge_h)
                 var plan = FnPlan()
                 swap(plan, self.fnn.plans[pi])
                 try:
-                    h = self._function_graph(plan, edges, edge_t, h, -1, ints[0])
+                    var rule = plan.rule
+                    h = self._function_graph(plan, edges, edge_t, h, rule, ints[0])
                 finally:
                     swap(plan, self.fnn.plans[pi])
                     self._drop_temps(edges)
@@ -6417,11 +6425,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 wanted = True
         if not wanted:
             return h0
-        # the signature the operation is bound with: the output, its shape, each input's kind and shape
-        var sig = _function_signature(output + 2, self.shapes[slot0])
+        # which output this is and its dtype, as the node's record says
+        var ri = self.fnn.record_of(slot0, self.generation[slot0])
+        var which = output if output >= 0 else plan.primary
+        var out_dtype = self.fnn.records[ri].out_dtypes[which] if ri >= 0 else MEMBER_F32
+        # the signature the operation is bound with: the output, its dtype and shape, each input's kind, whether it
+        # requires a gradient, and its shape
+        var sig = _function_signature(256 * which + out_dtype, self.shapes[slot0])
         for i in range(len(hs)):  # small-loop(the node's inputs: their shapes' words)
             var s = self._slot(hs[i])
-            sig = _function_signature(2 * sig + (1 if self.int_words[s] else 0), self.shapes[s])
+            var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
+            sig = _function_signature(4 * sig + kind, self.shapes[s])
         var oi = -1
         var ruled = False
         for j in range(len(plan.bound_sigs)):  # small-loop(the shapes this node was bound with: one or two)
@@ -6431,15 +6445,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if oi < 0:
             var in_shapes = List[ShapeN](capacity=len(hs))
             var in_ids = List[Bool](capacity=len(hs))
+            var needs = List[Bool](capacity=len(hs))
             for i in range(len(hs)):  # small-loop(the node's inputs)
                 var s = self._slot(hs[i])
                 in_shapes.append(self.shapes[s])
                 in_ids.append(self.int_words[s])
+                needs.append(self.tape.requires_grad(x[i]))
             var forward = OpsProgram()
             var backward = OpsProgram()
             var saved = List[Int]()
             ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
-                                     in_shapes, in_ids, self.shapes[slot0], forward, backward, saved)
+                                     in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0], forward,
+                                     backward, saved)
             oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
             plan.bound_sigs.append(sig)
             plan.bound_ops.append(oi)
@@ -6481,7 +6498,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var reached = self.tape.reaches(roots, asked)
         for j in range(len(asked)):  # small-loop(as above)
             if reached[j]:
-                raise Error(fn_refusal_text(self.fnn.refusals[names[j]].name))
+                var name = self.fnn.refusals[names[j]].name.copy()
+                raise Error(fn_refusal_text(name) + fn_rule_words(name))
 
     def _function_leaf_state(self, t: Tensor) -> Int:
         """`Tape.leaf_state` of `t` on the tape of this session that holds it: the graph's, or the scratch tape of a
