@@ -33,7 +33,6 @@ from core.d64_words import D64_ONE, D64_SIGN, dsqrt64, dw
 from core.fn_entry_kit import FnIntPtr, FnResult, fn_shape_text, FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.host_parallel import host_parallelize
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from decomposition.matrix_balance import Balanced, balanced, transformation
@@ -1198,9 +1197,9 @@ def _put64(mut made: FnResult, which: Int, values: List[Float64], n: Int, single
             _F64P(unsafe_from_address=at)[k] = values[k]
 
 
-def _balance(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """matrix_balance: array 0 A; ints SF_P permute, SF_P + 1 scale, SF_P + 2 separate. In float64 on the host
-    (decomposition/matrix_balance.mojo says why)."""
+def _balance[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """matrix_balance: array 0 A; ints SF_P permute, SF_P + 1 scale, SF_P + 2 separate. In float64
+    (decomposition/matrix_balance.mojo)."""
     var x = _array(a, q, 0)
     var n = x.dims[0] if x.rank() == 2 else 1
     if x.rank() > 2 or (x.dims[1] if x.rank() == 2 else x.count()) != n:
@@ -1211,9 +1210,9 @@ def _balance(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var names: List[String] = [String("B"), String("T"), String("scale"), String("perm")]
     var kinds: List[Int] = [kind, kind, FN_F64, FN_I64]
     var made = FnResult(names^, kinds^)
-    var m = Balanced(List[Float64](), 0)
+    var m = Balanced(0)
     if n > 0:
-        m = balanced(_wide(x), n, q[SF_P] != 0, q[SF_P + 1] != 0)
+        m = balanced[DEVICE](_wide(x), n, q[SF_P] != 0, q[SF_P + 1] != 0)
     _put64(made, 0, m.b, n, single)
     if q[SF_P + 2] == 0:
         _put64(made, 1, transformation(m, n), n, single)
@@ -1223,9 +1222,6 @@ def _balance(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         for k in range(n):  # small-loop(two words per row)
             scale[k] = m.scale[k]
             perm[k] = Int64(m.perm[k])
-    comptime if HOST_RAN_REPORTS:
-        made.notice(1, host_ran_text(String("linalg.matrix_balance"), String("the sweeps"),
-                                     String("each step reads what the step before it changed")))
     return made^
 
 
@@ -1255,7 +1251,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     if operation == SF_BANDWIDTH or operation == SF_ISSYMMETRIC or operation == SF_ISHERMITIAN:
         return _structure[DEVICE](operation, a, q, f)
     if operation == SF_MATRIX_BALANCE:
-        return _balance(a, q)
+        return _balance[DEVICE](a, q)
     return _order_matrices[DEVICE](operation, q)
 
 
