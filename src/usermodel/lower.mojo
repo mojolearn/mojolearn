@@ -84,6 +84,9 @@ def _language() -> String:
 
 #: the most scratch words one evaluation may hold (S): 16 M float32 words of values
 comptime UM_MAX_SLOTS = 1 << 24
+#: the same for inputs of a call's own lengths, whose large evaluations are no thread's: their words are the launches'
+#: (optimize/program_over.mojo GROUPS), as many as the memory holds and an integer word of the plan can name
+comptime UM_MAX_SIZED_SLOTS = 1 << 30
 
 
 @fieldwise_init
@@ -145,8 +148,10 @@ struct _Plan(Movable):
     var number_count: List[Int]
     #: the instruction words whose number the lowering itself rounded (1 / K), and that number
     var wide: ProgramLiterals
+    var most: Int  # the most scratch words
 
-    def __init__(out self):
+    def __init__(out self, most: Int):
+        self.most = most
         self.inst = List[Float32]()
         self.consts = List[Float32]()
         self.n_inst = 0
@@ -166,8 +171,8 @@ struct _Plan(Movable):
     def alloc(mut self, n: Int, what: String) raises -> Int:
         var r = self.slots
         self.slots += n
-        if self.slots > UM_MAX_SLOTS:
-            raise Error("ValueError: " + what + ": the program's values need more than " + String(UM_MAX_SLOTS)
+        if self.slots > self.most:
+            raise Error("ValueError: " + what + ": the program's values need more than " + String(self.most)
                         + " float32 words per evaluation")
         return r
 
@@ -321,7 +326,7 @@ def um_lower_record_sized(xi: List[Int64], xf: List[Float32], params: List[Float
     if n_in < 1:
         raise Error("ValueError: " + what + ": a user model's program has at least one input (the unknowns), not "
                     + String(n_in))
-    var pl = _Plan()
+    var pl = _Plan(UM_MAX_SIZED_SLOTS if len(lengths) > 0 else UM_MAX_SLOTS)
     var vref = List[Int]()
     var vshape = List[UmShape]()
     var in_size = List[Int]()

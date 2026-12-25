@@ -9,6 +9,8 @@ across the host's cores, `QuadDevice` (optimize/device_quad.mojo) one GPU thread
 A column holds the programs' plans in 64-bit words (usermodel/lower.mojo `um_widen_plan`; put once, by its construction),
 the work words, the points of a sample and the words an evaluation needs. A driver keeps what every round reads (a rule,
 the elements' words) in front of what a round writes, so a longer round moves nothing the next one still needs."""
+from max.gpu.host import DeviceBuffer
+
 from optimize.quad_words import QuadArgs
 from randstreams.qmc import QmcTable
 
@@ -24,6 +26,10 @@ trait QuadColumn(Deinitable, Movable):
         """A column over the programs, their plans one after another."""
         ...
 
+    def __init__(out self, var plans: List[UInt64], asker: List[DeviceBuffer[DType.uint64]]) raises:
+        """The same; with an asker's buffers, on the device context they were made on (none: the family's own)."""
+        ...
+
     def room(mut self, keep: Int, total: Int) raises:
         """At least `total` work words, the first `keep` of them as they were."""
         ...
@@ -34,6 +40,14 @@ trait QuadColumn(Deinitable, Movable):
 
     def put_array(mut self, at: Int, address: Int, count: Int) raises:
         """The caller's `count` float64 numbers at `address` into the work words from `at`."""
+        ...
+
+    def put_device(mut self, at: Int, src: DeviceBuffer[DType.uint64], count: Int) raises:
+        """The first `count` words of an asker's buffer into the work words from `at`, on the device."""
+        ...
+
+    def take_device(mut self, at: Int, count: Int, dst: DeviceBuffer[DType.uint64]) raises:
+        """`count` work words from `at` into the first words of an asker's buffer, on the device; waits."""
         ...
 
     def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:

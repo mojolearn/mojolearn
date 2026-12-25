@@ -4,6 +4,8 @@
 """THE QUADRATURE FUNCTIONS ON THE HOST COLUMN (lane w751): `QuadHost`, optimize/quad_column.mojo's interface over the
 host's cores. A launch is one split of its units into contiguous runs, one a task; a task evaluates the program in its
 own words, kept from launch to launch. HOST ONLY: no launch on a device."""
+from max.gpu.host import DeviceBuffer
+
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from optimize.density_cells import DN_FIRST, density_cell
@@ -14,11 +16,21 @@ from optimize.quad_words import QC_LOGS, QuadArgs
 from randstreams.qmc import QmcTable, qmc_fill_host
 
 
+def _no_device(none: Bool) raises:
+    """A CPU library has no device memory: an asker in one never gives any (the interface's device calls end here)."""
+    if not none:
+        raise Error("RuntimeError: device memory was given to the CPU column")
+
+
 struct QuadHost(QuadColumn):
     var plans: List[UInt64]
     var words: List[UInt64]
     var points: List[UInt64]
     var scratch: List[UInt64]
+
+    def __init__(out self, var plans: List[UInt64], asker: List[DeviceBuffer[DType.uint64]]) raises:
+        self = Self(plans^)
+        _no_device(len(asker) == 0)
 
     def __init__(out self, var plans: List[UInt64]) raises:
         self.plans = plans^
@@ -38,6 +50,12 @@ struct QuadHost(QuadColumn):
         var src = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
         for k in range(count):  # native data loop (one copy of the caller's numbers, as their words)
             self.words[at + k] = src[k]
+
+    def put_device(mut self, at: Int, src: DeviceBuffer[DType.uint64], count: Int) raises:
+        _no_device(False)
+
+    def take_device(mut self, at: Int, count: Int, dst: DeviceBuffer[DType.uint64]) raises:
+        _no_device(False)
 
     def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:
         if len(self.points) < total * table.d:
@@ -60,7 +78,7 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                comptime if CELL >= PG_FIRST and CELL < QC_LOGS:
+                comptime if CELL >= PG_FIRST:
                     program_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
                 elif CELL >= DN_FIRST and CELL < QC_LOGS:
                     density_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
