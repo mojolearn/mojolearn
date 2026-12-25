@@ -628,10 +628,13 @@
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
         {
-          "name": "dtype", "type": "ignored", "default": null,
-          "kind_texts": ["", "", "", "", ""],
+          "name": "dtype", "type": "enum", "default": null, "pack": {"fit_option": 0}, "type_as_name": true,
+          "spellings": {"float32": 1, "f4": 1, "<f4": 1, "float64": 2, "f8": 2, "<f8": 2, "float": 2, "double": 2},
+          "enum_text": "InvalidParameterError: The 'dtype' parameter of KBinsDiscretizer must be 'float32', 'float64' or None. Got {repr} instead.",
+          "kind_texts": ["InvalidParameterError: The 'dtype' parameter of KBinsDiscretizer must be 'float32', 'float64' or None. Got {repr} instead.", "InvalidParameterError: The 'dtype' parameter of KBinsDiscretizer must be 'float32', 'float64' or None. Got {repr} instead.", "InvalidParameterError: The 'dtype' parameter of KBinsDiscretizer must be 'float32', 'float64' or None. Got {repr} instead.", "", ""],
+          "note": "lane w845: read (was type ignored); core/member_present.mojo `member_present_asked_dtype`: the member computes float32 and the core's one conversion writes the answer in this dtype",
           "stage": "fit", "value": "str|None",
-          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+          "doc": "The type of the array `transform` returns: 'float32' or 'float64'. None is float32."
         }
       ],
       "methods": [
@@ -826,10 +829,13 @@
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
-          "name": "dtype", "type": "ignored", "default": null,
-          "kind_texts": ["", "", "", "", ""],
+          "name": "dtype", "type": "enum", "default": null, "pack": {"fit_option": 0}, "type_as_name": true,
+          "spellings": {"float32": 1, "f4": 1, "<f4": 1, "float64": 2, "f8": 2, "<f8": 2, "float": 2, "double": 2, "int32": 3, "i4": 3, "<i4": 3, "int64": 4, "i8": 4, "<i8": 4, "int": 4},
+          "enum_text": "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}",
+          "kind_texts": ["TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "", ""],
+          "note": "lane w845: read (was type ignored); core/member_present.mojo `member_present_asked_dtype`: the member computes float32 and the core's one conversion writes the answer in this dtype",
           "stage": "fit", "value": "str|None",
-          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+          "doc": "The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64)."
         }
       ],
       "methods": [
@@ -916,10 +922,13 @@
           "doc": "Accepted for scikit-learn compatibility; the output is always dense."
         },
         {
-          "name": "dtype", "type": "ignored", "default": null,
-          "kind_texts": ["", "", "", "", ""],
+          "name": "dtype", "type": "enum", "default": null, "pack": {"fit_option": 0}, "type_as_name": true,
+          "spellings": {"float32": 1, "f4": 1, "<f4": 1, "float64": 2, "f8": 2, "<f8": 2, "float": 2, "double": 2, "int32": 3, "i4": 3, "<i4": 3, "int64": 4, "i8": 4, "<i8": 4, "int": 4},
+          "enum_text": "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}",
+          "kind_texts": ["TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "TypeError: {estimator}: dtype must be one of 'float32', 'float64', 'int32', 'int64' or None, got {repr}", "", ""],
+          "note": "lane w845: read (was type ignored); core/member_present.mojo `member_present_asked_dtype`: the member computes float32 and the core's one conversion writes the answer in this dtype",
           "stage": "fit", "value": "str|None",
-          "doc": "Accepted for scikit-learn compatibility; the output is always float32."
+          "doc": "The type of the values `transform` returns: 'float32', 'float64', 'int32' or 'int64'. None is float32 (scikit-learn's default is float64)."
         },
         {
           "name": "feature_name_combiner", "type": "enum", "default": "concat", "spellings": {"concat": 0},

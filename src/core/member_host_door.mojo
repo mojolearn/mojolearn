@@ -150,6 +150,7 @@ from core.member_present import member_present_text_coded  # lane core-labels-ou
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present import member_present_label_dtype  # a RESULT predict in the fit's label dtype
 from core.member_present import member_present_text_form  # lane w14-core item 1: the labels' TEXT form
+from core.member_present import member_present_asked_dtype  # an encoder's `dtype`
 from core.member_present import member_present_step_rank  # a recurrent predict of one row a step: (n, T[, width])
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.member_schema_types import method_x_field_axes, PRESENT_WORD_FIELD_SHIFT  # lane fix-round2b: field form
@@ -517,6 +518,7 @@ struct _Out(Movable):
     var convert: Bool
     var labels: Bool
     var column_major: Bool
+    var whole: Bool  # the member's float32 words become the caller's integers: a NaN or an infinity is refused
 
     def __init__(out self, caller: MemberMatrix):
         self.caller = caller
@@ -525,6 +527,7 @@ struct _Out(Movable):
         self.convert = False
         self.labels = False
         self.column_major = False
+        self.whole = False
 
 
 def _out_wide(dst: MemberMatrix, labels: Bool) -> Bool:
@@ -745,12 +748,13 @@ def _step_weights(mut call: MemberCall, rows: Int, per: Int, mut held: List[Floa
     return Int(held.unsafe_ptr())
 
 
-def _out_open(dst: MemberMatrix, labels: Bool, said: Int) raises -> _Out:
+def _out_open(dst: MemberMatrix, labels: Bool, said: Int, floats: Bool = False) raises -> _Out:
     """The member's view of the caller's `dst` (module note). `labels`: the member writes class codes the door
     decodes into the caller's labels. `said`: the member's own dtype of this output (`_member_said`, asked only for
     a wide request; MEMBER_DTYPE_UNSAID otherwise: float32 / int32). A float32 / int32 row-major dst (and a
     column-major one of one row or one column) of a call without labels is the member's own view: two compares, no
-    buffer, no copy; so is a float64 / int64 one of a member that said that dtype."""
+    buffer, no copy; so is a float64 / int64 one of a member that said that dtype. `floats`: the estimator was asked
+    this integer dtype (an encoder's `dtype`): the member writes float32, every code of it whole, converted once."""
     # `sink`, never `out`: `out` is an argument convention (AGENTS.md part 6; lane AUDIT-ADMIT renamed it here)
     var sink = _Out(dst)
     var dtype = dst.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
@@ -763,6 +767,9 @@ def _out_open(dst: MemberMatrix, labels: Bool, said: Int) raises -> _Out:
     if labels:
         # the member's class codes: int64 from a member that says so (LogisticRegression), else int32
         native = MEMBER_I64 if said == MEMBER_I64 else MEMBER_I32
+    elif floats and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
+        native = MEMBER_F32
+        sink.whole = True
     elif dtype == MEMBER_F64 or dtype == MEMBER_I64:
         # the member's own dtype when it said one the caller's dtype holds exactly (it refuses any other): the
         # caller's dst itself when they agree, else the held buffer of that dtype, converted once (an int32 / int64
@@ -811,6 +818,11 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
         else:
             member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
     else:
+        if sink.whole and rows * cols > 0 and not host_all_finite_f32(
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src), rows * cols):
+            # scikit-learn's OrdinalEncoder refusal (a missing or unknown value encoded as NaN has no integer)
+            raise Error("ValueError: There are missing values in features. For OrdinalEncoder to encode missing values "
+                + "with an integer dtype, set encoded_missing_value to a non-nan value, or set dtype to a float dtype")
         # published: a float NaN is written as its format's one word in this copy (core/nan_canon.mojo)
         member_convert_published(src, sink.member.dtype, cols, dst, dtype, rows, cols, sink.column_major)
     _ = len(sink.held)  # read through `src` above
@@ -2263,7 +2275,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # own dtype of the operation it writes, once per such fit (lane cfix-shared, the fit side of cfix-a's fix)
         said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0,
                             max(call.classes, 0))
-    var sink = _out_open(call.dst, False, said)
+    var sink = _out_open(call.dst, False, said, call.fit_output != 0
+                         and member_present_asked_dtype(plan.family, record.kind, record.fit_words, call.fit_output) >= 0)
     call.dst = sink.member
     # the array parameters lent as the member's auxiliary words (spec 2.5, lane R1 READER-3): the record's own copy,
     # by pointer, for this fit; a state with none pays one length test
@@ -2866,7 +2879,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             # else the float32 / int32 view as before (NB / LDA / QDA log proba). One text serves both lanes' needs:
             # only a query with a wide dst pays one method scan (and one OUTPUTS call when sized as another method)
             said = _query_said(plan, record, call, operation, query)
-    var sink = _out_open(call.dst, decoded, said)
+    var sink = _out_open(call.dst, decoded, said,
+                         member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation) >= 0)
     call.dst = sink.member
     # the second output (lane R1 READER-3, spec 2.6): written by the member into `call.y` in the schema's dtype; the
     # caller's own view when it asks that dtype row-major, else a held buffer written into the caller's once after.
@@ -3947,6 +3961,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
+    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation) if query < 0 else -1
+    if asked >= 0:
+        dtype = asked  # an encoder's `dtype`, as the presented form says it (`member_host_outputs`)
     if operation == MEMBER_OP_PREDICT and query < 0 and _labelled(record):
         # the labels in the dtype the fit's y had (int32 labels predict int32), as the presented form gives a dst
         # (core/member_present_entry.mojo, `member_present_label_dtype`) and the old adapters answered; was the labels'
@@ -4691,6 +4708,9 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     call.y.cols = targets
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     var answer: List[Int] = [call.out_cols, call.out_dtype, call.dst.rows]
+    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation)
+    if asked >= 0:
+        answer[1] = asked
     if operation == MEMBER_OP_PREDICT and state != 0 and _labelled(record):
         answer[1] = record.labels[0].output_dtype()  # TEXT labels: the class index, int32 (lane P3-W1B)
         for j in range(1, len(record.labels)):  # small-loop(the outputs: float64 when any output's labels are)
@@ -4932,7 +4952,8 @@ def _fit_outputs_before_state(plan: MemberPlan, record: MemberSchemaRecord, oper
     except:
         raise why^
     # (the NEW words the member read through call.params are the borrowed record's: alive for the whole call)
-    var sized: List[Int] = [rows, call.out_cols, call.out_dtype]
+    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation)
+    var sized: List[Int] = [rows, call.out_cols, call.out_dtype if asked < 0 else asked]
     return sized^
 
 
