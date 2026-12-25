@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -117,3 +117,3 @@ entr|x|-log(x)-1
+ rel_entr|x,y|Q=x/y;where(eq(y,0),1/abs(y),1+where(gt(Q,1/1e30)*lt(Q,1e30),log(Q),log(x)-log(y)))|where(eq(x,0),0,-x/y)
+-kl_div|x,y|Q=x/y;where(eq(y,0),1/abs(y),where(gt(Q,0.5)*lt(Q,2),log1p((x-y)/y),where(gt(Q,1/1e30)*lt(Q,1e30),log(Q),log(x)-log(y))))|where(eq(x,0),1,(y-x)/y)
++kl_div|x,y|Q=x/y;where(eq(y,0),1/abs(y),where(gt(Q,0.5)*lt(Q,2),log1p((x-y)/y),where(gt(Q,1/1e30)*lt(Q,1e30),log(Q),log(x)-log(y))))|(y-x)/y
+ huber|delta,r|where(le(abs(r),delta),0,abs(r)-delta)|where(le(abs(r),delta),r,delta*sign(r))
