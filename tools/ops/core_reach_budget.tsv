@@ -6,7 +6,7 @@
 # Written by --budget write from the checkout it is committed with.
 # margin_percent	2
 library	lines	core_lines	other_lines
-front	147448	132919	14529
+front	148059	133530	14529
 linear	186747	64664	122083
 prepsel	87453	41869	45584
 metricsfn	236704	113903	122801
@@ -26,7 +26,7 @@ series	113126	52356	60770
 stats	178680	85246	93434
 meta	212575	109565	103010
 recipe	101841	93956	7885
-evidence	125190	122334	2856
+evidence	125755	122899	2856
 formats	114064	90185	23879
 nnrt	333358	100911	232447
 linalg	123087	29736	93351
