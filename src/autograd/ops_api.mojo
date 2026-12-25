@@ -623,7 +623,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     var draws: Int
     #: lane w877: the session's function nodes (autograd/function_node.mojo): their plans, the records of the live
     #: graphs and the RESULT field kept beside each output tensor. Read and written by function nodes only
-    #: (`_function_node`, `_function_output`, `function_value`); released at close.
+    #: (`_function_node`, `_function_output`, `function_value`); released by the public Session.reset and at close.
     var fnn: FnNodes
 
     def __init__(out self, var ex: Self.E, record: Bool):
@@ -6158,7 +6158,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     # kernels, its bits) on VIEWS of its inputs and answers its outputs as tensors of this session, each with the
     # RESULT field it was made from kept beside it for the next function node. OPS_FUNCTION_OUTPUT answers one more
     # visible output of the same call. Both sit on the operation dispatch's no-match path; nothing else in the session
-    # reads `fnn`. Cost rows: ~/mojolearn-evidence/w877/costs.tsv.
+    # reads `fnn` but a backward of a graph with a custom node (`_function_refuse`: one length test).
     def _function_node[nested: Bool = False](
         mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
     ) raises -> Int:

@@ -13,9 +13,10 @@ passed through ONE custom operation whose forward program answers that output un
 reads, saved) and whose backward program is:
   - the function's RULE, when the table has one for these arguments (`fn_rule_programs` answers True), or
   - ONE node that REFUSES in words naming the function (OPS_FUNCTION_OUTPUT with the words of
-    autograd/function_node.mojo `fn_refusal_words`). The tape runs a rule only for a node the loss depends on through
-    a differentiable input, so the refusal is raised exactly when a backward would have needed the missing derivative,
-    and never for a function whose result is used as a constant or not used at all.
+    autograd/function_node.mojo `fn_refusal_words`). The refusal a caller meets comes earlier: the session lists such a
+    tensor and asks, before a backward writes any gradient, whether the loss depends on it through a differentiable
+    input (autograd/ops_api.mojo `_function_refuse`), so it is raised exactly when a backward would have needed the
+    missing derivative, and never for a function whose result is used as a constant or not used at all.
 
 THE RULES (each bound once per node and input shapes; float32, the session's width; the same operations on every
 vendor and the host column, so the same bits):
