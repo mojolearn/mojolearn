@@ -36,7 +36,7 @@ from extratrees.impl.randomforest.randomforest import (
 )
 from core.host_parallel import host_parallelize
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 
 def fit_classification(
@@ -276,7 +276,7 @@ def _fit_forest_exact_body[MONO: Bool](
     var slots = List[Optional[TreeMetaDataNode[DType.float32]]](capacity=n)
     for _ in range(n):
         slots.append(None)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 16 * n * Int(n_sampled) * Int(n_cols))
     var chunk = host_predict_chunk(n, tasks)
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))

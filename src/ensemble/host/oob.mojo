@@ -9,7 +9,7 @@ This is Mojo host runtime; no Python computation or GPU import is required.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count, host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, host_sampled_rows, host_weight_qcdf, n_sampled_rows_host
 from checks.numerics import ftz
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
@@ -36,7 +36,7 @@ def rf_host_oob[CLASSIFIER: Bool](
     var masks = List[UInt8](length=max(trees*rows,1),fill=UInt8(0))
     var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
     var seed = p.seed
-    var tree_tasks = host_predict_task_count(trees)
+    var tree_tasks = host_predict_task_count_work(trees, 32 * trees * sampled)
     var tree_chunk = host_predict_chunk(trees, tree_tasks)
 
     def mark(task: Int) {imm mp, imm tree_chunk, imm trees, imm rows, imm sampled, imm cdf, imm seed}:
@@ -219,7 +219,7 @@ def rf_host_oob_multi[CLASSIFIER: Bool](
     # the in-bag marks, tree by tree (each tree's draw is its own)
     var membership = List[UInt8](length=max(n_trees * rows, 1), fill=UInt8(0))
     var mem_p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(membership.unsafe_ptr()))
-    var tree_tasks = host_predict_task_count(n_trees)
+    var tree_tasks = host_predict_task_count_work(n_trees, 32 * n_trees * sampled)
     var tree_chunk = host_predict_chunk(n_trees, tree_tasks)
     var seed = p.seed
 

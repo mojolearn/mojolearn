@@ -86,7 +86,7 @@ from core.host_simd_identical import expf_v, ftz_v
 from kernel_methods.kernel_cells import (  # the one pairwise kernel body (lane w530-t4)
     poly_epilogue_cell, tanh_epilogue_cell, exp_kernel_cell, poly_epilogue_cell_v, tanh_epilogue_cell_v, exp_kernel_cell_v,
 )
-from core.host_predict_threads import HostF32Ptr, host_grain_cap, host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import HostF32Ptr, host_grain_cap, host_predict_chunk, host_predict_task_count_work
 from svm.impl.grid_fold import FOLD_TPB, fold_blocks
 from svm.impl.nu_rule import (
     NU_NOT_FINITE, NuStart, nu_bias, nu_margin, nu_scaled_bias, nu_svc_start, nu_svr_start,
@@ -1013,9 +1013,7 @@ def _add_delta[
     # SAME accumulator into `f` and into `f + n_rows`, which is
     # `smosolver.cuh:261-278`'s second gemv: one tile, one
     # delta_alpha, only the destination moves.
-    var update_tasks = host_predict_task_count(n_rows)
-    if n_rows * nnz * k < (1 << 18):
-        update_tasks = 1
+    var update_tasks = host_predict_task_count_work(n_rows, n_rows * nnz * (2 * k + 32))
     var update_chunk = host_predict_chunk(n_rows, update_tasks)
     # Every training row owns one independent kernel fold and one
     # (SVC) or two (SVR) disjoint gradient cells.  Preserve the

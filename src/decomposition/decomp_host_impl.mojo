@@ -20,7 +20,7 @@ from core.classical_host_predict import (
     host_pca_whiten_inverse_transform_into,
     host_pca_whiten_transform_into,
 )
-from core.host_predict_threads import HostF32Ptr, host_predict_task_count
+from core.host_predict_threads import HostF32Ptr, host_predict_task_count_work
 from x_decomp.pca_full_oracle import host_pca_fit_full, host_pca_full_validate
 from decomposition.impl.pca_rank import pca_rank_finish
 from core.soft_f64 import sf64_from_f32
@@ -127,7 +127,7 @@ def pca_project_host_run(
         return
     _positive(nr, "n_rows")
     _positive(nf, "n_features")
-    host_pca_transform_into(f32_ptr(x_address), mp, cp, op, nr, nf, nc, host_predict_task_count(nr))
+    host_pca_transform_into(f32_ptr(x_address), mp, cp, op, nr, nf, nc, host_predict_task_count_work(nr, 2 * nr * nf * nc))
 
 
 def pca_fit_owned_host_run(
@@ -274,11 +274,11 @@ def pca_whiten_host_run(
     if inverse:
         host_pca_whiten_inverse_transform_into(
             xp, components, singular, mu, op, nr, nf, nc, nfit,
-            host_predict_task_count(nr),
+            host_predict_task_count_work(nr, 2 * nr * nf * nc),
         )
     else:
         host_pca_whiten_transform_into(
             xp, mu, components, singular, op, nr, nf, nc, nfit,
-            host_predict_task_count(nr),
+            host_predict_task_count_work(nr, 2 * nr * nf * nc),
         )
     _whiten_finite_ptr(op, output_count, "output")

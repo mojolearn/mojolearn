@@ -42,7 +42,7 @@ from std.math import max, min
 from checks.numerics import ftz, identical_exp, identical_mul, identical_mul_add, identical_mul_add_simd
 from core.host_lanes import F32V, HOST_FW, ftz_lanes, lanes_are_identical, pinned_mul_lanes
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from mamba.checks.mamba3_fixture import M3_D_STATE, M3_HEADDIM
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
@@ -187,7 +187,7 @@ def mamba3_s16_qkv_backward_host(
     var rows = Int(b_in) * l * nh
     if rows <= 0:
         return
-    var tasks = host_predict_task_count(rows)
+    var tasks = host_predict_task_count_work(rows, 8 * rows * l * M3_HEADDIM)
     var chunk = (rows + tasks - 1) // tasks
 
     def _rows(t: Int) {imm d_q, imm d_k, imm d_v, imm d_y, imm q, imm k, imm v, imm seg_l, imm l, imm nh, imm qs, imm rows, imm chunk}:
@@ -315,7 +315,7 @@ def mamba3_s17_reverse_state_host(
     var units = Int(b_in) * nh * pblocks
     if units <= 0:
         return
-    var tasks = host_predict_task_count(units)
+    var tasks = host_predict_task_count_work(units, 8 * units * _S17_PBLOCK * M3_D_STATE * l)
     var chunk = (units + tasks - 1) // tasks
 
     def _units(t: Int) {imm d_state_direct, imm d_state_total, imm d_initial, imm d_y, imm q, imm dacs, imm l, imm nh, imm qs, imm units, imm chunk}:

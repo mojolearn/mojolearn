@@ -5,7 +5,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from core.host_finite_scan import host_finite_status
-from core.host_predict_threads import host_predict_task_count
+from core.host_predict_threads import host_predict_task_count_work
 from core.classical_host_predict import host_pca_transform_into, host_inverse_transform_into
 # lane binding-split-2: the bodies left glm/estimators_host_impl.mojo whole.
 from glm.estimators_host_positive import _positive
@@ -90,12 +90,12 @@ struct PCAHostKernels(PCANativeKernels):
             var components = read_f32(r.components, r.count * r.features)
             var mean = read_f32(r.mean, r.features)
             host_inverse_transform_into(f32_ptr(r.source), components, mean, dst,
-                r.rows, r.features, r.count, True, host_predict_task_count(r.rows))
+                r.rows, r.features, r.count, True, host_predict_task_count_work(r.rows, 2 * r.rows * r.features * r.count))
             return PCAQueryResult(0, 0)
         var finite = Int(host_finite_status(r.source, r.rows * r.features))
         if finite == 0:
             host_pca_transform_into(f32_ptr(r.source), f32_ptr(r.mean), f32_ptr(r.components), dst,
-                r.rows, r.features, r.count, host_predict_task_count(r.rows))
+                r.rows, r.features, r.count, host_predict_task_count_work(r.rows, 2 * r.rows * r.features * r.count))
         return PCAQueryResult(finite, 0)
 
 

@@ -91,7 +91,7 @@ from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
@@ -236,9 +236,7 @@ def host_regression_error_ptr(
     var chunks = (n + PINNED_SUM_W - 1) // PINNED_SUM_W
     var partials = List[Float32](length=chunks, fill=Float32(0.0))
     var pp = rebind[MutPointer[Float32, MutUntrackedOrigin]](partials.unsafe_ptr())
-    var tasks = host_predict_task_count(chunks)
-    if n < 32768:
-        tasks = 1
+    var tasks = host_predict_task_count_work(chunks, 4 * n)
     var per = host_predict_chunk(chunks, tasks)
     def _chunks(task: Int) {imm y, imm prediction, imm n, imm chunks, imm per, imm pp, imm absolute}:
         var lo = task * per
@@ -329,8 +327,8 @@ def host_confusion_counts_ptr(
     n: Int, k: Int, count_total: Bool,
 ) -> List[Int32]:
     """Pointer/parallel count table; task-local integer tables merge exactly."""
-    var tasks = host_predict_task_count(n)
-    if n < 32768 or k > 1024:
+    var tasks = host_predict_task_count_work(n, 4 * n)
+    if k > 1024:
         tasks = 1
     var width = k * k + 1
     var local = List[Int32](length=tasks * width, fill=Int32(0))

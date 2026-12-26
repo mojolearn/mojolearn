@@ -56,7 +56,7 @@ from isolation_forest.impl.isolation_tree_builder import (
 )
 from std.builtin.sort import sort
 from checks.numerics import ftz, identical_log, identical_mul_add, identical_pow
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 
 struct OracleTree(Movable):
@@ -381,7 +381,7 @@ def oracle_fit(
     for _ in range(n_trees):  # driver-loop: over the empty tree slots
         trees.append(OracleTree())
     var max_nodes_per_tree = f.max_nodes_per_tree
-    var tree_tasks = host_predict_task_count(n_trees)
+    var tree_tasks = host_predict_task_count_work(n_trees, 16 * n_trees * n_sampled_rows * max(max_depth, 1))
     var tree_chunk = host_predict_chunk(n_trees, tree_tasks)
     var xp = rebind[MutPointer[Float32, MutUntrackedOrigin]](
         x_rowmajor.unsafe_ptr()
@@ -433,7 +433,7 @@ def oracle_path_lengths(
     at the stored seams, `/ n_trees`."""
     var out = List[Float32](length=n_rows, fill=Float32(0.0))
     var n_trees = len(f.trees)
-    var tasks = host_predict_task_count(n_rows)
+    var tasks = host_predict_task_count_work(n_rows, 64 * n_rows * n_trees)
     var chunk = host_predict_chunk(n_rows, tasks)
     var tp = rebind[MutPointer[OracleTree, MutUntrackedOrigin]](
         f.trees.unsafe_ptr()

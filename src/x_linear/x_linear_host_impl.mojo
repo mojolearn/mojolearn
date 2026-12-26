@@ -12,7 +12,7 @@ from x_linear.enetcv_blocks import fb_host_words
 from x_decomp.ops import FP, IP, c1_code_targets_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
 from std.memory import bitcast, unsafe_memcpy
 from x_linear.dispatch_host import fit_dispatch
@@ -475,7 +475,7 @@ def x_linear_decision_rows_host(
     var u64p = u64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var u8 = List[UInt8](length=1, fill=UInt8(0))
     var u8p = u8.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var t = max(1, min(host_predict_task_count(n), n))
+    var t = max(1, min(host_predict_task_count_work(n, n * k * (2 * d + 64)), n))
     var chunk = host_predict_chunk(n, t)
 
     def _rows(c: Int) {imm x, imm wb, imm out, imm sp, imm u64p, imm u8p, imm chunk, imm n, imm d, imm k, imm link, imm rows_mode}:
@@ -518,7 +518,7 @@ def x_linear_decision_huber_out_host(
     var u64 = List[UInt64](length=1, fill=UInt64(0))
     var u64p = u64.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var scal = bitcast[DType.uint64](thr)
-    var t = max(1, min(host_predict_task_count(n), n))
+    var t = max(1, min(host_predict_task_count_work(n, n * (2 * d + 32)), n))
     var chunk = host_predict_chunk(n, t)
 
     def _rows(c: Int) {imm x, imm wb, imm y, imm flags, imm pp, imm u64p, imm scal, imm chunk, imm n, imm d, imm link}:

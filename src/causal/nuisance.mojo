@@ -26,7 +26,7 @@ STATE: none here; each fit mints a member state and frees it before returning.
 """
 from std.memory import unsafe_memcpy
 from core.classical_host_predict import host_qn_decision_into
-from core.host_predict_threads import host_predict_task_count, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
@@ -93,7 +93,7 @@ def logit_proba(x: F32P, coef: F32P, n: Int, d: Int, intercept: Bool, dst: F64P)
     if n <= 0:
         return
     var z = List[Float32](length=n, fill=0.0)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 2 * n * d)
     host_qn_decision_into(x, coef, ptr32(z), n, d, intercept, tasks)
     var zp = ptr32(z)
     var dw_ = w64(Int(dst))
@@ -132,7 +132,7 @@ def linear_predict(x: F32P, coef: F32P, n: Int, d: Int, dst: F64P):
     if n <= 0:
         return
     var z = List[Float32](length=n, fill=0.0)
-    var tasks = host_predict_task_count(n)
+    var tasks = host_predict_task_count_work(n, 2 * n * d)
     host_qn_decision_into(x, coef, ptr32(z), n, d, True, tasks)
     var zp = ptr32(z)
     var units = tasks_for(n, n)

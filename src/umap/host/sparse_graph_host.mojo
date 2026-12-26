@@ -24,7 +24,7 @@ from core.soft_f64 import sf64_is_nan, sf64_to_f32
 from core.host_predict_threads import (
     host_list_ptr,
     host_predict_chunk,
-    host_predict_task_count,
+    host_predict_task_count_work,
 )
 from core.host_parallel import host_parallelize
 from umap.graph import _finite
@@ -86,10 +86,7 @@ def sparse_fuzzy_simplicial_graph(
                 raise Error("UMAP k-NN distances must be finite and sorted")
             previous = d
         rhos[i] = ug_row_rho_kern(dp, i, n_neighbors, local_connectivity, tol)
-    var tasks = host_predict_task_count(n_samples)
-    # The thread-pool join is not worthwhile for small graph builds.
-    if n_samples < 256:
-        tasks = 1
+    var tasks = host_predict_task_count_work(n_samples, 2048 * n_samples * n_neighbors)
     var chunk = host_predict_chunk(n_samples, tasks)
     var rp = host_list_ptr(rhos)
     var sp = host_list_ptr(sigmas)
