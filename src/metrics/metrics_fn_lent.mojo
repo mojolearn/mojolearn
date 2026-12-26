@@ -82,7 +82,7 @@ def fn_lent_request(op: Int, a: FnWords, q: FnWords, mut lent: MetricLent) raise
         if op == FN_TRUSTWORTHINESS:
             cols = q[FI_D]
         _lend(op, a, q, FA_PRED, FI_PRED_DTYPE, FA_PRED_CODES, rows * max(cols, 1), lent)
-    if on_device(q[FI_WEIGHTS_DTYPE]):
+    if a[FA_WEIGHTS] != 0 and on_device(q[FI_WEIGHTS_DTYPE]):  # (int 27 is contingency_matrix's `dtype`: no weights there)
         _lend(op, a, q, FA_WEIGHTS, FI_WEIGHTS_DTYPE, 0, n, lent)
 
 

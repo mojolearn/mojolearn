@@ -11,7 +11,7 @@ words (file:line at each function):
                 bindings/mcls_common_unpack.mojo:518-559): the sorted distinct classes (integers by value, TEXT in
                 code-point order, as `sorted(set(...))`) and one int32 code per row; a float label dtype refused as
                 `mx_list_labels` refuses floats.
-  fn_pair       `mx_pair` / `mc_pair` (metrics_exp_common_unpack.mojo:436-461, mcls_classify_door.mojo:110-141): both
+  fn_pair_of    `mx_pair` / `mc_pair` (metrics_exp_common_unpack.mojo:436-461, mcls_classify_door.mojo:110-141): both
                 vectors, the kind check, the INT32 row bound, the weights' refusals, the sorted UNION of the classes
                 (`mx_union_sorted`) and each side's class -> union table.
   fn_selected   `mx_selected` / `mc_selected` (metrics_exp_common_unpack.mojo:361-371): the caller's `labels` (an
@@ -412,18 +412,6 @@ def fn_union(a: FnClasses, b: FnClasses, mut a_map: List[Int32], mut b_map: List
             b_map.append(at)
             j += 1
     return res^
-
-
-def fn_pair(true_at: Int, true_dtype: Int, n: Int, pred_at: Int, pred_dtype: Int, n_pred: Int, w: Int,
-            caller: String) raises -> FnPair:
-    """`mx_pair(y_true, y_pred, sample_weight, caller)` (metrics_exp_common_unpack.mojo:436-461) after the rank
-    checks: both vectors encoded (y_true first), the lengths, the kind check, the INT32 row bound, the weights'
-    refusals (`_reg_weights` body, core/metrics_reg_run.mojo `reg_check_weights`), the union. audit-p3-f1b: the two
-    row counts come apart (the call surface binds no common symbol for them), so the lengths are refused here in the
-    door's words and order (`mx_pair_encoded` / `mc_pair` / `mc_classification_pair` say it three ways)."""
-    var true = fn_lab(true_at, true_dtype, n, "y_true")
-    var pred = fn_lab(pred_at, pred_dtype, n_pred, "y_pred")
-    return fn_pair_of(true^, pred^, w, caller)
 
 
 def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises -> FnPair:
