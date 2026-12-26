@@ -256,6 +256,10 @@ struct MselSearchPlan(Movable):
     var steps: Int
     var y: Int
     var classes: Int        # 0: a regressor
+    # A FROZEN CLASSIFIER'S CLASSES (lane w941a): where y holds a class that every candidate's frozen classifier never saw,
+    # `classes` counts the classes of both and `kept[c]` is the classifier's class c among them. Its fit reads no y, and
+    # each fold is scored as one that lacks the others. Empty: every other search.
+    var kept: List[Int32]
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -376,6 +380,7 @@ struct MselSearchPlan(Movable):
         self.steps = 0
         self.y = y
         self.classes = classes
+        self.kept = List[Int32]()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -1669,11 +1674,25 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_held = List[List[Int32]]()
     var fold_codes = List[List[Int32]]()
     var any_lacking = False
-    var keeps = len(plan.plans) > 0  # lane w941: every candidate is a frozen classifier, whose fit keeps its own classes
-    for c in range(len(plan.plans)):  # small-loop(the candidates, once per search RUN)
-        keeps = keeps and msel_keeps_classes(plan.plans[c])
-    if classifier and y_cols == 1 and not y_free and plan.prefit == 0:
+    # what each unit's fit and the refit are given: every class and y, or a frozen classifier's own (`MselSearchPlan.kept`,
+    # lane w941a: its count, and codes that no fit reads)
+    var fit_k = k
+    var fit_y = plan.y
+    var unread = List[Int32]()
+    if len(plan.kept) > 0:
+        fit_k = len(plan.kept)
+        unread = List[Int32](length=max(n, 1), fill=Int32(0))
+        fit_y = Int(unread.unsafe_ptr())
+        any_lacking = True
+        for _ in range(used):  # small-loop(one held list per fold)
+            fold_held.append(plan.kept.copy())
+    elif classifier and y_cols == 1 and not y_free and plan.prefit == 0:
         # (a FITTED UNIT knows every class of its own fit: no cover pass, `MselSearchPlan.prefit`)
+        var keeps = m > 0  # lane w941: every candidate is a frozen classifier, whose fit keeps its own classes
+        for c in range(m):  # small-loop(the candidates, once per search RUN: the first that is none ends it)
+            keeps = msel_keeps_classes(plan.plans[c])
+            if not keeps:
+                break
         for _ in range(used):  # small-loop(one held list per fold)
             fold_held.append(List[Int32]())
             fold_codes.append(List[Int32]())
@@ -1794,7 +1813,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         nops = len(ops)
     var held_addr = List[Int](length=max(used, 1), fill=0)
     var held_count = List[Int](length=max(used, 1), fill=0)
-    for f in range(len(fold_held)):  # small-loop(the folds' held class views)
+    # (cross_val_predict places a frozen classifier's own answer: its classes are the ones the caller reads it by)
+    for f in range(0 if responding and len(plan.kept) > 0 else len(fold_held)):  # small-loop(the folds' held class views)
         if len(fold_held[f]) > 0:
             held_addr[f] = Int(fold_held[f].unsafe_ptr())
             held_count[f] = len(fold_held[f])
@@ -2014,10 +2034,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             var p = plan.plans[c].copy()
             if len(plan.seeded) > 0:
                 plan.seeded[plan.seeded_from + u].apply(p)  # THE SEED OF EVERY FIT (one length test otherwise)
-            p.classes = k
+            p.classes = fit_k
             p.class_counts = plan.class_counts.copy()
-            var target = plan.y
-            if f < len(fold_held) and len(fold_held[f]) > 0:
+            var target = fit_y
+            if f < len(fold_codes) and len(fold_held[f]) > 0:
                 # the fold's own classes: its fit sees its re-coded codes, and a
                 # class_weight dict narrowed to them (core/member_class_weight.mojo)
                 p.classes = len(fold_held[f])
@@ -2419,6 +2439,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(side_start)
     _ = len(fold_held)  # the folds' held classes and re-coded codes, read by every wave above
     _ = len(fold_codes)
+    _ = len(unread)
     _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, codes and counts, read by every wave
     _ = len(mcodes)
     _ = len(mcounts)
@@ -2491,7 +2512,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var best = plan.plans[res.best].copy()
         if res.best < len(plan.seeded_refit):
             plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
-        best.classes = k
+        best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
         var run = MemberSetRun(plan.x, n, d, y_dtype, MEMBER_I32)
@@ -2499,7 +2520,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         run.cap = plan.cap
         run.y_cols = y_cols
         run.scope = plan.scope
-        run.add(best^, plan.y, 0, 0, 0, 0, 0,
+        run.add(best^, fit_y, 0, 0, 0, 0, 0,
                 UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
         if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
@@ -2507,7 +2528,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var resident_refit = rows_route[res.best] == SEARCH_ROWS_RESIDENT
         if resident_refit:
             run.pin_tokens[0] = plan.pin  # every row: the whole X, the resident base
-            run.y_pin_tokens[0] = plan.y_pin  # THE PER-INPUT PINS: the whole target
+            run.y_pin_tokens[0] = plan.y_pin if fit_y == plan.y else 0  # THE PER-INPUT PINS: the whole target
         # lane w520-s5a: refit_time_ is the refit's fit (scikit-learn times `best_estimator_.fit` alone); two clock
         # reads once per search fit, outside every loop
         var refit_started = perf_counter_ns()
@@ -2532,6 +2553,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if len(words) > 0:
             res.notices.append(words^)
         run.states[0] = 0  # the caller owns the refit state
+        _ = len(unread)  # read through `fit_y` by the refit
         member_set_run_release(run)
     return res^
 
