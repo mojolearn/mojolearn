@@ -9,8 +9,10 @@ once at every point, so one factorization serves a call.
 WHAT A METRIC TAKES OF THE DATA. 'seuclidean' divides by the variances and 'mahalanobis' by the covariance of the NODES (one
 degree of freedom less), as scipy's pdist(nodes) finds them for its system, in the system and in the values alike: one
 function of space is interpolated. (scipy's Rbf finds them anew from the nodes and the points asked for at each call, so
-its answer does not meet the data.) No state."""
+its answer does not meet the data.) Those two sums are made on the host, one pass over the nodes: nodes on the device come home
+for them, under these two names alone (lane w912). No state."""
 from core.d64_words import D64_ZERO, dadd, ddiv, dfrom_int, dmul, dsub, dv, dw
+from interpolate.admit import Held, InterpArray
 from interpolate.run import InterpRun
 from interpolate.words import (
     IC_LAY, IC_LINES, IC_NORM_AT, IC_NORM_DOT, IC_NORM_FLAG, IC_NORM_LOG, IC_NORM_ROW, IC_NORM_SUM, IP_BLOCK, InterpArgs,
@@ -69,11 +71,12 @@ def _values[DEVICE: Bool](run: InterpRun[DEVICE], kind: Int, units: Int, work: I
         run.run[IC_NORM_AT + RBF_PLAIN](units, work, words)
 
 
-def rbf_with_norm[DEVICE: Bool](nodes: List[Float64], values: List[Float64], points: List[Float64], n: Int, curves: Int,
+def rbf_with_norm[DEVICE: Bool](nodes: InterpArray, values: InterpArray, points: InterpArray, n: Int, curves: Int,
                                 count: Int, d: Int, norm: Int, kind: Int, scale2: Float64,
-                                smooth: Float64) raises -> List[Float64]:
+                                smooth: Float64) raises -> Held[DEVICE]:
     """The values (count, curves) at `points` of the sum over the n nodes of the radial function `kind` (RBF_*) at sqrt(scale2)
-    times the distance `norm` (NORM_*), which meets `values` (n, curves) with `smooth` added to the diagonal."""
+    times the distance `norm` (NORM_*), which meets `values` (n, curves) with `smooth` added to the diagonal. Waits: the
+    three arrays are read."""
     var facts = 0
     if norm == NORM_SEUCLIDEAN:
         facts = d
@@ -87,13 +90,13 @@ def rbf_with_norm[DEVICE: Bool](nodes: List[Float64], values: List[Float64], poi
     var far_at = own_at + n * n
     var out_at = far_at + count * n
     var run = InterpRun[DEVICE](out_at + count * curves + facts)
-    run.put(0, nodes.copy())
-    run.put(points_at, points.copy())
-    run.put(values_at, values.copy())
+    run.load(0, nodes.address, n * d, nodes.lent)
+    run.load(points_at, points.address, count * d, points.lent)
+    run.load(values_at, values.address, n * curves, values.lent)
     var two: List[Float64] = [scale2, smooth]
     run.put(words_at, two^)
     if norm == NORM_SEUCLIDEAN:
-        var spread = _covariance(nodes, n, d, False)
+        var spread = _covariance(nodes.numbers(), n, d, False)
         for e in range(d):  # small-loop(the coordinates)
             if not (spread[e] > 0.0):
                 raise Error("ValueError: mojolearn.interpolate.rbf: norm='seuclidean': coordinate " + String(e)
@@ -105,7 +108,7 @@ def rbf_with_norm[DEVICE: Bool](nodes: List[Float64], values: List[Float64], poi
         var unit = List[Float64](length=d * d, fill=0.0)
         for e in range(d):  # small-loop(the coordinates)
             unit[e * d + e] = 1.0
-        run.put(facts_at, _covariance(nodes, n, d, True))
+        run.put(facts_at, _covariance(nodes.numbers(), n, d, True))
         run.put(out_at + count * curves, unit^)
         run.system(d * d, d * d)
         run.run[IC_LAY](d * d, 1, InterpArgs(facts_at))
@@ -122,4 +125,5 @@ def rbf_with_norm[DEVICE: Bool](nodes: List[Float64], values: List[Float64], poi
         raise Error("LinAlgError: Matrix is singular.")
     _values(run, kind, count * ip_blocks(curves), n * (30 + IP_BLOCK),
             InterpArgs(far_at, 0, 0, 0, n, 0, 0, kind, 0, 0, curves, out_at))
-    return run.values(out_at, count * curves)
+    run.finish()
+    return Held[DEVICE](run^, out_at, count * curves)

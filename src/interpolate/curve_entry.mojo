@@ -6,7 +6,7 @@ and splprep (the first two from lane w804's make_splrep). Each checks its reques
 and hands the data to interpolate/curve_run.mojo, or, at s = 0, to make_interp_spline's own driver. No state.
 
 A CURVE'S PARAMETER, where none is given, is the length of the chords up to each point over the whole: a running sum, made
-once a call where the call runs (`_points_and_places`; lane w912: a loop on the host on every column before it). It comes
+once a call where the call runs (`_Laid.places`; lane w912: a loop on the host on every column before it). It comes
 home, for the knots are chosen among it."""
 from core.d64_words import dsqrt, dv, dw
 from core.device_lent import LentAnswers

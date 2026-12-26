@@ -7,13 +7,17 @@ function's own driver, so there is one body of the numbers; under a `norm` other
 interpolate/norm_run.mojo's (lane w806). make_splrep, which is make_interp_spline at s = 0, is in
 interpolate/curve_entry.mojo and writes its request the same way. No state."""
 from checks.numerics import identical_mul64, identical_pow64
-from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_numbers
+from core.device_lent import LentAnswers
+from core.device_write import DEVICE_ARRAY_BIT
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from interpolate.admit import (
-    INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_LIST, IP_P, InterpArray, ip_field, ip_finite,
-    ip_items, ip_write,
+    INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_DTYPES, IP_LIST, IP_P, InterpArray, ip_field,
+    ip_finite, ip_items, ip_ranges_of,
 )
-from interpolate.field_entry import fn_rbf
+from interpolate.field_entry import rbf_values
 from interpolate.norm_run import rbf_with_norm
+from interpolate.piece_entry import axis_turned
+from interpolate.run import InterpRun
 from interpolate.words import NORM_EUCLIDEAN, RBF_LINEAR, RBF_MULTIQUADRIC, RBF_QUINTIC, RBF_THIN_PLATE
 
 
@@ -30,19 +34,12 @@ struct InterpRequest(Movable):
         self.f = List[Float64](length=INTERPOLATE_FN_FLOATS, fill=0.0)
 
     def lend(mut self, k: Int, array: InterpArray):
-        """Array k of the call."""
+        """Array k of the call, on the side it is on."""
         self.a[k] = array.address
-        self.extents(k, array.dims)
-
-    def lend_list(mut self, k: Int, values: List[Float64], dims: List[Int]):
-        """A list of this function's as array k; the caller names it after the call."""
-        self.a[k] = Int(values.unsafe_ptr())
-        self.extents(k, dims)
-
-    def extents(mut self, k: Int, dims: List[Int]):
-        self.q[9 * k] = len(dims)
-        for e in range(len(dims)):  # small-loop(the axes: at most 8)
-            self.q[9 * k + 1 + e] = dims[e]
+        self.q[IP_DTYPES + k] = DEVICE_ARRAY_BIT if array.lent else 0
+        self.q[9 * k] = len(array.dims)
+        for e in range(len(array.dims)):  # small-loop(the axes: at most 8)
+            self.q[9 * k + 1 + e] = array.dims[e]
 
     def addresses(mut self) -> FnIntPtr:
         return self.a.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
@@ -58,20 +55,48 @@ struct InterpRequest(Movable):
         pass
 
 
-def _field(made: FnResult, which: Int) -> List[Float64]:
-    """The float64 numbers of the which-th field allocated, copied."""
-    ref data = made.fields[which].data
-    return fn_numbers(Int(data.unsafe_ptr()), len(data) // 8)
+struct _Rows[DEVICE: Bool](Movable):
+    """n points of d coordinates, a row a point, from one array a coordinate: a host list, or, where a coordinate lies on the
+    device, words of a run there."""
+    var words: List[Float64]
+    var run: List[InterpRun[Self.DEVICE]]
+    var at: Int
+    var n: Int
+    var d: Int
 
+    def __init__(out self, parts: List[InterpArray], d: Int, n: Int) raises:
+        self.words = List[Float64]()
+        self.run = List[InterpRun[Self.DEVICE]]()
+        self.at = 0
+        self.n = n
+        self.d = d
+        var lent = False
+        for e in range(d):  # small-loop(the coordinates)
+            lent = lent or parts[e].lent
+        if lent:
+            var laid = InterpRun[Self.DEVICE](2 * n * d)
+            for e in range(d):  # driver-loop: over the coordinates' arrays
+                laid.load(e * n, parts[e].address, n, parts[e].lent)
+            self.at = axis_turned(laid, 0, d, n, 1)
+            self.run.append(laid^)
+            return
+        self.words = List[Float64](length=n * d, fill=0.0)
+        for e in range(d):  # small-loop(the coordinates)
+            var from_at = parts[e].f64()
+            for i in range(n):  # admission: the call's points laid as rows
+                self.words[i * d + e] = from_at[i]
 
-def _rows(parts: List[InterpArray], d: Int, n: Int) -> List[Float64]:
-    """n points of d coordinates, a row a point, from one array a coordinate."""
-    var rows = List[Float64](length=n * d, fill=0.0)
-    for e in range(d):  # small-loop(the coordinates)
-        var from_at = parts[e].f64()
-        for i in range(n):  # admission: the call's points laid as rows
-            rows[i * d + e] = from_at[i]
-    return rows^
+    def array(self) -> InterpArray:
+        """The points where they lie; this value is named after the last run that reads them."""
+        var dims: List[Int] = [self.n, self.d]
+        if len(self.run) > 0:
+            return InterpArray(self.run[0].address(self.at), dims^, True)
+        return InterpArray(Int(self.words.unsafe_ptr()), dims^, False)
+
+    def keep(mut self) raises:
+        """Named after the last run that reads the points. Waits where they are on the device."""
+        if len(self.run) > 0:
+            self.run[0].finish()
 
 
 def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -103,8 +128,9 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         if asked[e].dims != asked[0].dims:
             raise Error("ValueError: Array lengths must be equal")
     var count = asked[0].count()
-    var nodes = _rows(given, d, n)
-    var points = _rows(asked, d, count)
+    var node_rows = _Rows[DEVICE](given, d, n)
+    var nodes = node_rows.array()
+    var point_rows = _Rows[DEVICE](asked, d, count)
     var kind = q[IP_P]
     var call = InterpRequest()
     if kind >= RBF_MULTIQUADRIC and kind != RBF_THIN_PLATE:  # (the others have no scale)
@@ -112,14 +138,12 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         if q[IP_P + 1] == 0:  # the mean distance between the nodes of a box: its volume a node, to the power 1 / axes
             var volume = 1.0
             var axes = 0
+            var low = List[Float64]()  # the box of the nodes
+            var high = List[Float64]()
+            ip_ranges_of[DEVICE](nodes, n, d, low, high)
             for e in range(d):  # small-loop(the coordinates)
-                var low = nodes[e]
-                var high = nodes[e]
-                for i in range(n):  # admission: the box of the nodes
-                    low = min(low, nodes[i * d + e])
-                    high = max(high, nodes[i * d + e])
-                if high != low:
-                    volume = identical_mul64(volume, high - low)
+                if high[e] != low[e]:
+                    volume = identical_mul64(volume, high[e] - low[e])
                     axes += 1
             if axes == 0:
                 raise Error("ZeroDivisionError: float division by zero")
@@ -137,34 +161,38 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     call.q[IP_P + 4] = 1
     call.q[IP_P + 5] = -1  # no polynomial
     var curves = values.dims[1] if several else 1
-    var node_shape: List[Int] = [n, d]
     var value_shape: List[Int] = [n, curves]
-    var point_shape: List[Int] = [count, d]
-    call.lend_list(0, nodes, node_shape)
-    call.a[1] = values.address
-    call.extents(1, value_shape)
-    call.lend_list(2, points, point_shape)
-    var found = List[Float64]()
+    var heights = InterpArray(values.address, value_shape^, values.lent)
+    var points = point_rows.array()
+    var shape = asked[0].dims.copy()
+    if curves > 1:
+        shape.append(curves)
     var size = count * curves
     var norm = q[IP_P + 3]
     if norm == NORM_EUCLIDEAN:
-        var made = fn_rbf[DEVICE](call.addresses(), call.ints(), call.floats())
-        _ = len(nodes) + len(points)  # read through the addresses above
-        if size > 0:
-            found = _field(made, 0)
+        call.lend(0, nodes)
+        call.lend(1, heights)
+        call.lend(2, points)
+        var made = rbf_values[DEVICE](call.addresses(), call.ints(), call.floats(), False, shape)
+        call.keep()
+        node_rows.keep()  # read through their addresses above
+        point_rows.keep()
+        return made^
     else:
         for e in range(d + 1):  # small-loop(the coordinates and the values)
             ip_finite(given[e], String("ValueError: mojolearn.interpolate.rbf: args must be finite"))
         for e in range(d):  # small-loop(the coordinates)
             ip_finite(asked[e], String("ValueError: mojolearn.interpolate.rbf: xi must be finite"))
-        if size > 0:
-            var scale = call.f[1] if call.q[IP_P + 3] != 0 else 1.0
-            found = rbf_with_norm[DEVICE](nodes, values.numbers(), points, n, curves, count, d, norm, kind,
+        var fields = ip_field(String("f"))
+        if size == 0:
+            _ = fields.alloc(0, shape)
+            return fields^
+        var scale = call.f[1] if call.q[IP_P + 3] != 0 else 1.0
+        var found = rbf_with_norm[DEVICE](nodes, heights, points, n, curves, count, d, norm, kind,
                                           identical_mul64(scale, scale), call.f[0])
-    call.keep()
-    var shape = asked[0].dims.copy()
-    if curves > 1:
-        shape.append(curves)
-    var fields = ip_field(String("f"))
-    ip_write(fields, 0, found, shape)
-    return fields^
+        node_rows.keep()  # read through their addresses above
+        point_rows.keep()
+        var kept = LentAnswers(nodes.lent or heights.lent or points.lent)
+        found.write(kept, fields, 0, shape)
+        kept.give(fields)
+        return fields^
