@@ -3529,6 +3529,8 @@ _SPARSE_PARTS = frozenset(("data", "indices", "indptr", "shape"))
 _SESSION_KEYS = frozenset((b"positional", b"arguments"))
 #: {(the names an answer unpacks into, any other names): the answer's class}
 _ANSWER_CLASSES = {}
+#: the end of the name of an answer that is texts: Session.function_value of its tensor answers them
+_TEXTS_PART = ".@texts"
 
 
 def _session_tree(value, key, block, held):
@@ -3541,9 +3543,47 @@ def _session_tree(value, key, block, held):
     return _Tree(words, numbers, texts)
 
 
+#: Arrow's names of its number types, as a schema prints them
+_ARROW_NUMBERS = ("int", "uint", "float", "double", "halffloat", "bool")
+
+
+def _frame_given(x):
+    """A data frame (pandas, Polars, a pyarrow table) given to an estimator of a session, with its columns' names: a frame of
+    numbers as the matrix it is, any other column by column, one that holds no numbers as the list of its cells. Layout only:
+    the core keeps the names and reads the columns. Any other value as it is; so is a frame whose names are not text."""
+    library = _library_of(type(x))
+    if library == "pandas":
+        names = _column_names(x)
+        if names is None:
+            return x
+        plain = [_pandas_numeric(d) for d in x.dtypes]
+        columns = [x.iloc[:, j] for j in range(len(names))] if not all(plain) else None
+        cells = lambda c: [None if _TYPE_QUALNAME(type(v)) == "NAType" else v for v in c.tolist()]  # noqa: E731
+    elif library == "polars" and hasattr(x, "get_columns"):
+        names, columns = list(x.columns), x.get_columns()
+        plain = [c.dtype.is_numeric() or str(c.dtype) == "Boolean" for c in columns]
+        cells = lambda c: c.to_list()  # noqa: E731
+    elif library == "pyarrow" and hasattr(x, "column_names"):
+        names, columns = list(x.column_names), x.columns
+        plain = [str(c.type).startswith(_ARROW_NUMBERS) for c in columns]
+        cells = lambda c: c.to_pylist()  # noqa: E731
+    else:
+        return x
+    if not names:
+        return x
+    if all(plain):
+        return {"@table": names, "@array": x}
+    if len(set(names)) != len(names):
+        raise ValueError("a data frame with a column that holds no numbers has two columns of one name: %r" % (names,))
+    return {"@table": {name: c if number else cells(c) for name, c, number in zip(names, columns, plain)}}
+
+
 def _in_session(session, path, args, kwargs, model=None):
     """THE ONE CALL a session makes of a function, a class or a class's member at `path`: the arguments as they were
     written, by position and by name; the core binds them. `model`: the session's estimator it was called on."""
+    if model is not None:
+        args = [_frame_given(a) for a in args]
+        kwargs = {k: _frame_given(v) for k, v in kwargs.items()} if kwargs else None
     block, held = [], []
     positional = _session_tree(list(args or ()), b"positional", block, held)
     named = _session_tree(kwargs, b"arguments", block, held)
@@ -3580,6 +3620,9 @@ def _function_answer(session, model, tensors, names, leading, classes, state):
         del names[state - 1]
         if not tensors:
             return model
+    for k, name in enumerate(names):  # driver-loop: over one answer's tensors (a handful)
+        if name.endswith(_TEXTS_PART):  # lane w907: the tensor stands for texts (feature_names_in_, labels)
+            tensors[k], names[k] = session.function_value(tensors[k]), name[:-len(_TEXTS_PART)]
     first = _answer_parts(names[:leading], tensors[:leading])
     more = _answer_parts(names[leading:], tensors[leading:])
     if len(first) == 1 and not more:
