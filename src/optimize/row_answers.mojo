@@ -45,9 +45,12 @@ def opt_rows_launch[U: DType](ctx: DeviceContext, mut src: DeviceBuffer[U], mut 
     var words = width * count
     if words < 1:
         return
-    ctx.enqueue_function[opt_rows_kernel[U]](
-        src.unsafe_ptr(), dst.unsafe_ptr(), Int64(first), Int64(width), Int64(stride), Int64(words),
-        grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library)
+        raise Error("RuntimeError: mojolearn core: rows on a device in the CPU library")
+    else:
+        ctx.enqueue_function[opt_rows_kernel[U]](
+            src.unsafe_ptr(), dst.unsafe_ptr(), Int64(first), Int64(width), Int64(stride), Int64(words),
+            grid_dim=(_grid(words), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
 
 struct RowAnswers(Movable):

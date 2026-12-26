@@ -19,6 +19,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64, dcanon, dfrom_f32, dto_f32, dw
 from core.device_lent import device_answer_end, device_view, device_words_copy
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_list, transfer_upload_list
@@ -98,17 +99,20 @@ def wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: DW, count: Int64):
 
 def wide_words(address: Int, count: Int, dtype: Int) raises -> DeviceBuffer[DType.uint64]:
     """`samples_words` of an array on the device: float32 words widened exactly by one launch, float64 words as they lie."""
-    var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-    if dtype == FN_F64:
-        return device_view[DType.uint64](ctx, address, count)
-    var made = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
-    var src = device_view[DType.float32](ctx, address, count)
-    ctx.enqueue_function[wide_kernel](
-        src.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
-        grid_dim=((count + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
-    )
-    _ = src^  # a view: the lender owns the words the launch reads
-    return made^
+    comptime if MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library, whichever entry lends)
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+        if dtype == FN_F64:
+            return device_view[DType.uint64](ctx, address, count)
+        var made = ctx.enqueue_create_buffer[DType.uint64](max(count, 1))
+        var src = device_view[DType.float32](ctx, address, count)
+        ctx.enqueue_function[wide_kernel](
+            src.unsafe_ptr(), made.unsafe_ptr(), Int64(count),
+            grid_dim=((count + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        _ = src^  # a view: the lender owns the words the launch reads
+        return made^
 
 
 def few_words(address: Int, count: Int, dtype: Int) raises -> List[UInt64]:

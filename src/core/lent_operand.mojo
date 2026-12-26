@@ -27,6 +27,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.device_lent import device_view, lent_words
 from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.special_tails_eval import TailsP
 from core.tails_request import _bytes_up
 
@@ -59,10 +60,13 @@ def k_lent_recast[WIDE: Bool](src: TailsP, dst: TailsP, n: Int64):
 
 def _launch_recast[WIDE: Bool](ctx: DeviceContext, address: Int, dst: TailsP, count: Int) raises:
     """The one launch of `k_lent_recast` over the `count` lent numbers at device `address`, enqueued on `ctx`."""
-    ctx.enqueue_function[k_lent_recast[WIDE]](
-        TailsP(unsafe_from_address=address), dst, Int64(count),
-        grid_dim=max(1, min(_MAX_BLOCKS, (count + _TPB - 1) // _TPB)), block_dim=_TPB,
-    )
+    comptime if MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library)
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        ctx.enqueue_function[k_lent_recast[WIDE]](
+            TailsP(unsafe_from_address=address), dst, Int64(count),
+            grid_dim=max(1, min(_MAX_BLOCKS, (count + _TPB - 1) // _TPB)), block_dim=_TPB,
+        )
 
 
 def operand_up(ctx: DeviceContext, address: Int, nbytes: Int, lent: Int, slot: Int) raises -> DeviceBuffer[DType.uint8]:

@@ -431,20 +431,23 @@ def lent_marks[U: DType = DType.uint32, UNIT: Bool = False](ctx: DeviceContext, 
     values."""
     if count <= 0:
         return 0
-    var flags = ctx.enqueue_create_buffer[DType.int32](4)
-    ctx.enqueue_memset(flags, Int32(0))
-    ctx.enqueue_function[lent_marks_kernel[U, UNIT]](
-        MutPointer[Scalar[U], MutAnyOrigin](unsafe_from_address=address), flags.unsafe_ptr(), Int64(count),
-        grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
-    var home = List[Int32](length=4, fill=Int32(0))
-    ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flags)
-    ctx.synchronize()
-    _ = flags^  # written by the launch and read by the copy: named after the wait
-    var found = 0
-    for k in range(4):  # small-loop(the four flags)
-        if home[k] != 0:
-            found |= 1 << k
-    return found
+    comptime if MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library, whoever calls this)
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var flags = ctx.enqueue_create_buffer[DType.int32](4)
+        ctx.enqueue_memset(flags, Int32(0))
+        ctx.enqueue_function[lent_marks_kernel[U, UNIT]](
+            MutPointer[Scalar[U], MutAnyOrigin](unsafe_from_address=address), flags.unsafe_ptr(), Int64(count),
+            grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
+        var home = List[Int32](length=4, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=flags)
+        ctx.synchronize()
+        _ = flags^  # written by the launch and read by the copy: named after the wait
+        var found = 0
+        for k in range(4):  # small-loop(the four flags)
+            if home[k] != 0:
+                found |= 1 << k
+        return found
 
 
 def lent_slot_marks[U: DType = DType.uint32, UNIT: Bool = False](x_word: Int, count: Int) raises -> Int:

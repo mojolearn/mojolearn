@@ -9,6 +9,7 @@ WHERE. What is asked of each row, node or label runs on the library's own column
 fclusterdata in x_cluster's kernels through hierarchy/linkage_fn.mojo (lane w809); `dendrogram`'s order, coordinates and
 colours in hierarchy/dendro_steps.mojo (lane w842)."""
 from core.member_dtypes import MEMBER_F64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray
 from hierarchy.linkage_fn import GivenTree, LinkageTree, merge_sizes_run, slots_over
 from hierarchy.row_steps import (
@@ -55,15 +56,18 @@ def lent_from_mlab[O: ClusterOps](
     mut ops: O, z: GivenNumbers, m: Int, cols: Int, mut answers: ClusterAnswers, mut fields: List[ResultArray]
 ) raises:
     """`from_mlab` of a matrix on the device, its answer there."""
-    var form = LentMlab(z, m, cols)
-    _mlab_refuse(form.marks)
-    var children = ops.zeros_i(2 * m)
-    var hgt = ops.alloc(m)
-    form.tree(ops.at_i(children), ops.at(hgt))
-    var s = slots_over(ops, children, hgt, m + 1)
-    form.answer(ops.at_i(s.sizes), answers.held.make(String("Z"), MEMBER_F64, [m, cols + 1], 8 * m * (cols + 1),
-                                                     len(fields)))
-    answers.done(ops, fields)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:  # (no launch is compiled in a CPU library)
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var form = LentMlab(z, m, cols)
+        _mlab_refuse(form.marks)
+        var children = ops.zeros_i(2 * m)
+        var hgt = ops.alloc(m)
+        form.tree(ops.at_i(children), ops.at(hgt))
+        var s = slots_over(ops, children, hgt, m + 1)
+        form.answer(ops.at_i(s.sizes), answers.held.make(String("Z"), MEMBER_F64, [m, cols + 1], 8 * m * (cols + 1),
+                                                         len(fields)))
+        answers.done(ops, fields)
 
 
 def lent_mlab[O: ClusterOps](

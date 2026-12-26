@@ -186,36 +186,43 @@ struct DesignRun[DEVICE: Bool](Movable):
 
     def lend(mut self, at: Int, address: Int, count: Int, dtype: Int) raises:
         """The `count` numbers of member dtype `dtype` (float32 or float64) at device `address` as the words from `at` on."""
-        var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
-        if dtype == FN_F64:
-            var lent = device_view[DType.uint64](self.ctx[0], address, count)
-            self.ctx[0].enqueue_copy(dst_buf=part, src_buf=lent)
-            self.parts.append(lent^)
+        comptime if Self.DEVICE:
+            var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+            if dtype == FN_F64:
+                var lent = device_view[DType.uint64](self.ctx[0], address, count)
+                self.ctx[0].enqueue_copy(dst_buf=part, src_buf=lent)
+                self.parts.append(lent^)
+            else:
+                var narrow = device_view[DType.float32](self.ctx[0], address, count)
+                self.ctx[0].enqueue_function[wide_kernel](
+                    narrow.unsafe_ptr(), part.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB,
+                    block_dim=_TPB,
+                )
+                _ = narrow^  # a view: the lender owns the words the launch reads
+            self.parts.append(part^)
         else:
-            var narrow = device_view[DType.float32](self.ctx[0], address, count)
-            self.ctx[0].enqueue_function[wide_kernel](
-                narrow.unsafe_ptr(), part.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB,
-                block_dim=_TPB,
-            )
-            _ = narrow^  # a view: the lender owns the words the launch reads
-        self.parts.append(part^)
+            raise Error("RuntimeError: mojolearn core: a host run was lent an array on a device")
 
     def land(mut self, at: Int, count: Int, address: Int, dtype: Int) raises:
         """The `count` words from `at` on into device memory at `address`, as float32 or float64; waits."""
-        var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
-        if dtype == FN_F32:
-            var made = device_view[DType.float32](self.ctx[0], address, count)
-            self.ctx[0].enqueue_function[design_narrow_kernel](
-                part.unsafe_ptr(), made.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB,
-            )
-            device_answer_end(self.ctx[0], address, count, dtype)
-            _ = made^
+        comptime if Self.DEVICE:
+            var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+            if dtype == FN_F32:
+                var made = device_view[DType.float32](self.ctx[0], address, count)
+                self.ctx[0].enqueue_function[design_narrow_kernel](
+                    part.unsafe_ptr(), made.unsafe_ptr(), Int64(count), grid_dim=(count + _TPB - 1) // _TPB,
+                    block_dim=_TPB,
+                )
+                device_answer_end(self.ctx[0], address, count, dtype)
+                _ = made^
+            else:
+                var made = device_view[DType.uint64](self.ctx[0], address, count)
+                self.ctx[0].enqueue_copy(dst_buf=made, src_buf=part)
+                device_answer_end(self.ctx[0], address, count, dtype)
+                _ = made^
+            _ = part^  # read by the launch or the copy above
         else:
-            var made = device_view[DType.uint64](self.ctx[0], address, count)
-            self.ctx[0].enqueue_copy(dst_buf=made, src_buf=part)
-            device_answer_end(self.ctx[0], address, count, dtype)
-            _ = made^
-        _ = part^  # read by the launch or the copy above
+            raise Error("RuntimeError: mojolearn core: a host run has no answer on a device")
 
     def address(self, at: Int) -> Int:
         """The device address of word `at`."""
