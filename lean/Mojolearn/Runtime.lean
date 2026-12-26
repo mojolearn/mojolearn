@@ -1260,6 +1260,20 @@ def ofParts (owner : Estimator) (got : Value) (k : Nat) : IO SessionEstimator :=
 def make (owner : Estimator) (cls : String) (settings : Kwargs) : IO SessionEstimator := do
   ofParts owner (← Runtime.sessionCall owner cls #[] settings) 0
 
+/-- What `path` names, called as its reference writes it, `args` by position in the reference's order and `kwargs` by its
+names: `SessionEstimator.callIn s "fft.rfft" #[x, 8]` is `s.fft.rfft(x, 8)`. Lean has no attribute whose name is read at run
+time, and a member a function would write every wrapper twice: the path is a text. -/
+def callIn (session : Estimator) (path : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value := do
+  let given (v : Value) : Value := match v with
+    | .array a => Runtime.sessionValue session a
+    | other => other
+  Runtime.functionAnswer (← Runtime.sessionCall session path (args.map given) (kwargs.map fun (key, v) => (key, given v)))
+
+/-- The class made in a session as its reference writes it: `SessionEstimator.makeIn s "KMeans" #[4]` is `s.KMeans(4)`. -/
+def makeIn (session : Estimator) (cls : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) :
+    IO SessionEstimator := do
+  ofParts session (← Runtime.sessionCall session cls args kwargs) 0
+
 /-- The tensor of the session that is the estimator now: what another call, or another estimator as a setting, is given for
 it: `GridSearchCV.newIn s { estimator := (← ridge.tensor), paramGrid := grid }`. As a setting it goes by its own settings,
 as scikit-learn's `clone` makes it. -/
