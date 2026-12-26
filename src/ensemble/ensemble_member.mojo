@@ -414,7 +414,12 @@ from ensemble.meta_more_run import (
     SELF_DONE_ALL_LABELED,
 )
 from ensemble.meta_more_run import CHAIN_CV_PREFIT, TUN_CV_KIND, TUN_CV_PREFIT  # audit w550-a7a: cv='prefit'
-from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (FrozenEstimator, a prefit tuned threshold)
+from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (FrozenEstimator, every prefit form)
+# lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
+from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
+from core.member_labels_types import MEMBER_LABELS_TEXT
+from ensemble.select_fitted import fitted_selection
+from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels_types import MemberLabels
 from checks.numerics import identical_log64
@@ -444,6 +449,7 @@ from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_ne
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_entry import member_state_find
+from core.member_state_entry import member_state_find_held  # lane w931: THE ADOPTION reads a held caller's state too
 # lane meta-cross (wave 6): THE NESTED META OF THE OTHER LIBRARY (MetaPlanSlot `library` / `foreign`)
 from core.member_state_entry import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
@@ -688,12 +694,13 @@ comptime META_RFE_WORDS = 11
 #: `meta_rfe_renew`).
 #:   [11] the mode
 #:   SelectFromModel  [12] threshold kind (x_prep/select_rule.mojo SELECT_THRESHOLD_*), [13] its scale, [14] its
-#:                    number, [15] norm_order (+-inf as such), [16] max_features (-1: None)
+#:                    number, [15] norm_order (+-inf as such), [16] max_features (-1: None), [17] prefit (lane w931)
 #:   RFECV            [12] min_features_to_select
 #:   SequentialFeatureSelector  [12] n_features_to_select's kind (META_SFS_*), [13] its value, [14] 1.0: tol given,
 #:                    [15] tol, [16] direction (0 forward, 1 backward)
 comptime META_RFE_MODE = 11
 comptime META_RFE_P0 = 12
+comptime META_RFE_PREFIT = 17
 comptime META_SFS_AUTO = 0
 comptime META_SFS_COUNT = 1
 comptime META_SFS_FRACTION = 2
@@ -2335,9 +2342,21 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var more_fit: List[Float64]
     var more_label_words: List[String]
     var more_text: List[Int32]  # one text code an attribute read hands out (termination_condition_, chain_method_)
-    # audit w550-a7a: a TunedThresholdClassifierCV(cv='prefit')'s fitted copy of its estimator (core/meta_words.mojo
-    # META_BLOCK_ADOPT, adopted at the construction), owned here (freed at FREE); 0 for every other state
-    var more_prefit: Int
+    # THE ADOPTED ESTIMATORS (audit w550-a7a; lane w931: every prefit form, so a list): the fitted copies of the
+    # estimators a cv='prefit', prefit=True or calibrated FrozenEstimator state was given (core/meta_words.mojo
+    # META_BLOCK_ADOPT, adopted at the construction; `_prefit_keep`), one per adopted estimator, owned here (freed at
+    # FREE, `_prefit_drop`), and the plans they were made on. Empty for every other state
+    var more_prefit: List[Int]
+    var prefit_plans: List[MemberPlan]
+    # Lane w931: the classes each adopted base of a StackingClassifier was fitted on (META_BLOCK_PREFIT_LABELS; an empty
+    # list for a base fitted on codes) and their export words; a SelectFromModel(prefit=True)'s selection
+    # (META_BLOCK_RFE's words, made at the adoption, which a fit takes again) and the words that refuse its mask
+    # (scikit-learn's NotFittedError until an estimator is adopted)
+    var prefit_labels: List[List[MemberLabels]]
+    var fitted_labels: List[List[MemberLabels]]  # (those of the fitted estimators_: `prefit_labels` at the fit)
+    var prefit_label_words: List[Int64]
+    var prefit_words: List[Float64]
+    var prefit_refusal: String
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -2480,7 +2499,13 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.more_fit = List[Float64]()
         self.more_label_words = List[String]()
         self.more_text = List[Int32]()
-        self.more_prefit = 0
+        self.more_prefit = List[Int]()
+        self.prefit_plans = List[MemberPlan]()
+        self.prefit_labels = List[List[MemberLabels]]()
+        self.fitted_labels = List[List[MemberLabels]]()
+        self.prefit_label_words = List[Int64]()
+        self.prefit_words = List[Float64]()
+        self.prefit_refusal = String("")
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -2505,7 +2530,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV29", 29, "meta", _CHUNK, _INDEX_SPAN]  # V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV30", 30, "meta", _CHUNK, _INDEX_SPAN]  # V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3061,6 +3086,8 @@ def _new(call: _CallPtr) raises:
                     or (len(slot[].words) != META_RFE_WORDS and not tailed)):
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
                             + String(META_RFE_WORDS) + " settings words")
+            if tailed and _select_prefit(slot[].words):
+                slot[].prefit_refusal = String(META_SELECT_UNFITTED)  # lane w931: until an estimator is adopted
             slot[].base_plans = slot[].plans.copy()
             slot[].base_masks = slot[].masks.copy()
         elif _unit_kind(kind):
@@ -4100,6 +4127,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     bindings/trees_public_meta_door.mojo `_stacking_fit_run` at e9704b4913), and the final estimator reads
     the fit's own targets. Without it (a nested stack: a search candidate, a member of another
     meta-estimator) the folds are computed here over the fit's rows, as before."""
+    if len(slot[].words) > 0:
+        _fit_stack_prefit(slot, call)  # lane w931: cv='prefit' (META_STACK_PREFIT, a stack's only settings word)
+        return
     var classifier = slot[].kind == META_STACK_CLASSIFIER
     var k = call[].classes if classifier else 0
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
@@ -4495,6 +4525,13 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var k = call[].classes
     if k < 2:
         raise Error("y has fewer than 2 classes")
+    var frozen = _cal_frozen(slot)  # lane w931: a FrozenEstimator is not fitted, its adopted copy is (`_cal_frozen_run`)
+    if frozen and len(slot[].more_prefit) == 0:
+        raise Error("NotFittedError: This FrozenEstimator's estimator is not fitted yet. Fit the estimator before "
+                    + "freezing it.")
+    if frozen and slot[].prefit_plans[0].classes != k:
+        raise Error("ValueError: mojolearn: CalibratedClassifierCV: the frozen estimator was fitted on "
+                    + String(slot[].prefit_plans[0].classes) + " classes and y holds " + String(k))
     # THE FOLD IN PLACE (lane typed-core-L7, wave 4j; the public door's `_cal_native` two indexes, moved):
     # with an int32 row index (`_cal_reads_index`) X and y are the caller's whole base (`x_rows` rows) and
     # this fit's `n` rows are the index's. The folds are computed over the fold's own codes, each fold's
@@ -4639,7 +4676,10 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var answered = CAL_ALL_ANSWERED
     var failure = String("")
     try:
-        answered = calibrated_fit_run(glue, run, plan, res)
+        if frozen:
+            _cal_frozen_run(slot, run, plan, res, used)  # lane w931: the adopted estimator's scores, no unit fitted
+        else:
+            answered = calibrated_fit_run(glue, run, plan, res)
     except error:
         # A refused scoring call (its member's words; the door's `_cal_native` caught it the same way).
         failure = String(error)
@@ -7510,6 +7550,9 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     if mode == RFE_MODE_SEQUENTIAL:
         _fit_sequential(slot, call)
         return
+    if mode == RFE_MODE_FROM_MODEL and _select_prefit(slot[].words):
+        _fit_select_prefit(slot, call)  # lane w931: SelectFromModel(prefit=True) fits no estimator
+        return
     var classifier = slot[].kind == META_RFE_CLASSIFIER
     var d = call[].x.cols
     # The door's order: n_features_to_select, then step (its refusal), before any fit. SelectFromModel eliminates
@@ -9745,7 +9788,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     if prefit:
         if refit:
             raise Error("ValueError: When cv='prefit', refit cannot be True.")
-        if slot[].more_prefit == 0:
+        if len(slot[].more_prefit) == 0:
             raise Error("NotFittedError: When cv='prefit', `estimator` must be fitted.")
         all_rows = List[Int32](capacity=max(n, 1))
         for r in range(n):  # native data loop (every row: the prefit estimator's one validation side)
@@ -9760,13 +9803,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     var kept = 0
     if prefit:
         slot[].plans[0].classes = 2
-        var made = member_new(slot[].plans[0])
-        try:
-            meta_fitted_copy_late(slot[].plans[0], slot[].more_prefit, slot[].plans[0], made.state)
-        except error:
-            member_free(slot[].plans[0], made)
-            raise error^
-        kept = made.state
+        slot[].prefit_plans[0].classes = 2  # (the copy's class count, read by its completing import)
+        kept = _prefit_copy(slot, 0, 0)
     elif refit:
         kept = _fit_one(slot, call, 0, 2, y, 0, 0, True)
     else:
@@ -9951,6 +9989,420 @@ def _predict_threshold(slot: _SlotPtr, call: _CallPtr) raises:
                            neg, pos, False)
     _ = len(scores)
     _ = len(cut)
+
+
+# ---- THE ADOPTED ESTIMATORS (audit w550-a7a's kept copy; lane w931: one mechanism for every prefit form)
+#
+# TunedThresholdClassifierCV(cv='prefit'), SelectFromModel(prefit=True), Stacking*(cv='prefit') and a CalibratedClassifierCV
+# over a FrozenEstimator keep one fitted copy per estimator they were given (`more_prefit`, on `prefit_plans`), made at
+# the construction from the caller's states (IMPORT META_BLOCK_ADOPT) or, for a loaded state, from its own fitted
+# estimators. Each fit copies them into the fitted state's own units (`_prefit_copy`), so a refit starts from the same
+# estimators and the units are freed as any fit's. Nothing here runs for any other state.
+
+
+#: a Stacking's one settings word, written by its admission for cv='prefit' only (ensemble/meta_admit_vote.mojo
+#: `_admit_stack`; no word otherwise)
+comptime META_STACK_PREFIT = 1.0
+
+
+@always_inline
+def _select_prefit(words: List[Float64]) -> Bool:
+    """An RFE-kind state's words are a SelectFromModel(prefit=True)'s (META_RFE_PREFIT)."""
+    return len(words) > META_RFE_PREFIT and words[META_RFE_PREFIT] != 0.0
+
+
+@always_inline
+def _cal_frozen(slot: _SlotPtr) -> Bool:
+    """A CalibratedClassifierCV over a FrozenEstimator (scikit-learn 1.8's spelling of its former cv='prefit')."""
+    return (len(slot[].base_plans) > 0 and slot[].base_plans[0].family == MEMBER_FAMILY_ENSEMBLE
+            and len(slot[].base_plans[0].params) > 0 and Int(slot[].base_plans[0].params[0]) == META_FROZEN)
+
+
+def _prefit_form(slot: _SlotPtr) -> Bool:
+    """Whether the state keeps adopted estimators (the forms above). A few compares, at an adoption or an import."""
+    var kind = slot[].kind
+    if kind == META_TUNED_THRESHOLD:
+        return len(slot[].words) > TUN_CV_KIND and Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT
+    if _stack_kind_code(kind):
+        return len(slot[].words) > 0 and slot[].words[0] == META_STACK_PREFIT
+    if _rfe_kind(kind):
+        return _select_prefit(slot[].words)
+    return kind == META_CALIBRATED and _cal_frozen(slot)
+
+
+def _prefit_plan(slot: _SlotPtr, u: Int) -> MemberPlan:
+    """The plan adopted estimator `u` is kept on: this state's own clone of it (a stacked base's, a selector's final
+    plan, a unit kind's base), whose words the admission read from the same caller's state."""
+    if _stack_kind_code(slot[].kind):
+        return slot[].plans[u].copy()
+    if _rfe_kind(slot[].kind):
+        return rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)
+    return slot[].base_plans[0].copy()
+
+
+def _prefit_drop(slot: _SlotPtr):
+    """The kept copies freed, once each, and what was read with them. Never raises."""
+    for u in range(len(slot[].more_prefit)):  # small-loop(the adopted estimators)
+        _free_unit(slot[].prefit_plans[u], slot[].more_prefit[u])
+    slot[].more_prefit = List[Int]()
+    slot[].prefit_plans = List[MemberPlan]()
+    slot[].prefit_labels = List[List[MemberLabels]]()
+    slot[].prefit_words = List[Float64]()
+
+
+def _prefit_keep(slot: _SlotPtr, u: Int, src: MemberPlan, src_state: Int, classes: Int) raises:
+    """One more kept copy: the fitted `src_state` (on `src`, of `classes` classes) copied by the one walk of every
+    fitted copy into a new state on `_prefit_plan(slot, u)`."""
+    var source = src.copy()
+    source.classes = classes
+    var plan = _prefit_plan(slot, u)
+    plan.classes = classes
+    var made = member_new(plan)
+    try:
+        meta_fitted_copy_late(source, src_state, plan, made.state)
+    except error:
+        member_free(plan, made)
+        raise error^
+    slot[].more_prefit.append(made.state)
+    slot[].prefit_plans.append(plan^)
+
+
+def _prefit_copy(slot: _SlotPtr, u: Int, kept: Int) raises -> Int:
+    """A fitted state of this fit's own for nested member `u`: kept copy `kept` copied again on the slot's plan `u`. The
+    caller owns it. Once per fitted unit of a prefit form's fit."""
+    var made = member_new(slot[].plans[u])
+    try:
+        meta_fitted_copy_late(slot[].prefit_plans[kept], slot[].more_prefit[kept], slot[].plans[u], made.state)
+    except error:
+        member_free(slot[].plans[u], made)
+        raise error^
+    return made.state
+
+
+def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
+    """IMPORT META_BLOCK_ADOPT of the forms above: each C state handle of the call (one per adopted estimator, a stack's
+    in member order) copied once and kept; the copies of an earlier adoption go first. A SelectFromModel makes its
+    selection at once (`_prefit_select`): scikit-learn's mask reads the prefit estimator before any fit. A refusal
+    keeps nothing; a selector keeps its words for its fit and its mask. Once per construction or set_params."""
+    var count = call[].x.rows * call[].x.cols
+    var need = len(slot[].stack_kinds) if _stack_kind_code(slot[].kind) else 1
+    if count != need or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
+        raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle per estimator")
+    _prefit_drop(slot)
+    var handles = _I64P(unsafe_from_address=call[].x.data)
+    var select = _rfe_kind(slot[].kind)
+    try:
+        for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
+            var given = member_state_find_held(Int(handles[u]))
+            var shape = given[].record.fitted_shape.copy()
+            var classes = given[].plan.classes
+            if len(given[].record.labels) > 0:
+                classes = given[].record.labels[0].count()
+            elif len(shape) == 3 and shape[2] > 0:
+                classes = shape[2]
+            _prefit_keep(slot, u, given[].plan, given[].state, classes)
+            slot[].prefit_labels.append(given[].record.labels.copy())
+            if select:
+                _prefit_select(slot, given[].plan, given[].state, shape[0] if len(shape) == 3 else 0)
+                _drop_states(slot)
+                _prefit_install(slot)
+                _nested_outputs(slot)
+                _unit_views(slot)
+                slot[].prefit_refusal = String("")
+                slot[].fitted = True
+    except error:
+        _drop_states(slot)
+        _prefit_drop(slot)
+        if select:
+            slot[].prefit_refusal = String(error)
+        raise error^
+
+
+def _prefit_from_fit(slot: _SlotPtr):
+    """After the completing import of a prefit form that adopted nothing (a loaded state: it is made from its
+    estimators' settings; lane w696c for a tuned threshold, w931 for every form): scikit-learn's fitted estimators ARE the
+    given ones, so the imported ones are kept as the adopted ones, copied once. Best effort: a refused copy loses the
+    later refit (refused there in words), never the loaded fit. Once per such load."""
+    if len(slot[].more_prefit) > 0:
+        return
+    slot[].prefit_refusal = String("")
+    var count = len(slot[].stack_kinds) if _stack_kind_code(slot[].kind) else 1
+    try:
+        for u in range(count):  # small-loop(the adopted estimators)
+            _prefit_keep(slot, u, slot[].plans[u], slot[].states[u], slot[].plans[u].classes)
+        slot[].prefit_labels = slot[].fitted_labels.copy()
+        slot[].prefit_words = slot[].rfe_words.copy()
+    except:
+        _prefit_drop(slot)
+
+
+# ---- SelectFromModel(prefit=True)
+
+
+def _prefit_select(slot: _SlotPtr, plan: MemberPlan, state: Int, features: Int) raises:
+    """The selection over the fitted estimator `state` under this state's threshold, norm_order and max_features
+    (ensemble/select_fitted.mojo `fitted_selection`), kept as META_BLOCK_RFE's words. The admission's refusals first, as
+    a fit raises them. `features` 0: as many as its importances say."""
+    if slot[].rfe_door_at == META_RFE_DOOR_COUNTS or slot[].rfe_door_at == META_RFE_DOOR_STEP:
+        raise Error(slot[].rfe_door.copy())
+    if slot[].refusal.byte_length() > 0:
+        raise Error(slot[].refusal.copy())  # a kind with no importance block
+    var w = slot[].words.copy()
+    slot[].prefit_words = fitted_selection(plan, state, features, Int(w[META_RFE_BLOCK]), w[META_RFE_SQUARED] != 0.0,
+                                           slot[].rfe_hops, Int(w[META_RFE_P0]), w[META_RFE_P0 + 1],
+                                           w[META_RFE_P0 + 2], w[META_RFE_P0 + 3], Int(w[META_RFE_P0 + 4]))
+
+
+def _prefit_install(slot: _SlotPtr) raises:
+    """The kept copy copied into estimator_ and the kept selection into the fitted words (`_import_rfe`, the model file's
+    own reading of them)."""
+    slot[].plans = [slot[].prefit_plans[0].copy()]
+    slot[].masks = [slot[].base_masks[0]]
+    slot[].states = [0]
+    slot[].states[0] = _prefit_copy(slot, 0, 0)
+    slot[].classes = slot[].prefit_plans[0].classes if slot[].kind == META_RFE_CLASSIFIER else 0
+    var words = slot[].prefit_words.copy()
+    _import_rfe(slot, _F64P(unsafe_from_address=Int(words.unsafe_ptr())), len(words))
+    _ = len(words)  # read through its address above
+
+
+def _fit_select_prefit(slot: _SlotPtr, call: _CallPtr) raises:
+    """SelectFromModel(prefit=True).fit (scikit-learn's: `check_is_fitted(self.estimator)`, estimator_ a deep copy of it;
+    y read by nothing): the kept copy again, no member fitted. X must have the estimator's columns, which transform would
+    refuse otherwise. The selection is made again over the kept copy, so a loaded state's changed threshold counts; a
+    copy that exports no importances keeps the selection of its adoption."""
+    if len(slot[].more_prefit) == 0:
+        raise Error(slot[].prefit_refusal.copy() if slot[].prefit_refusal.byte_length() > 0
+                    else String(META_SELECT_UNFITTED))
+    var d = Int(slot[].prefit_words[0])
+    if call[].x.cols != d:
+        raise Error("ValueError: X has " + String(call[].x.cols) + " features, but SelectFromModel is expecting "
+                    + String(d) + " features as input.")
+    try:
+        _prefit_select(slot, slot[].prefit_plans[0], slot[].more_prefit[0], d)
+    except:
+        pass
+    _prefit_install(slot)
+
+
+def meta_state_prefit_fit(state: Int, rows: Int, mut fit: MetaAdmitFit) raises -> Bool:
+    """THE FIT-TIME ADMISSION of a SelectFromModel(prefit=True) (ensemble/meta_admit_named.mojo `meta_rfe_renew`): the
+    classes of the adopted classifier handed out as the fit's (estimator_ is that classifier whatever y is, and
+    scikit-learn's fit reads no y), with one code a row in y's place. Codes when it was fitted on codes; nothing for a
+    regressor. False: the state is no such selector. Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if not _rfe_kind(slot[].kind) or not _select_prefit(slot[].words):
+        return False
+    if slot[].kind != META_RFE_CLASSIFIER or len(slot[].more_prefit) == 0:
+        return True
+    if len(slot[].prefit_labels) > 0 and len(slot[].prefit_labels[0]) > 0:
+        fit.labels.append(slot[].prefit_labels[0][0].copy())
+    else:
+        var words = List[UInt64]()
+        for c in range(slot[].prefit_plans[0].classes):  # small-loop(the classes)
+            words.append(bitcast[DType.uint64](Int64(c)))
+        fit.labels.append(MemberLabels(MEMBER_I64, words^))
+    fit.codes = List[Int32](length=max(rows, 1), fill=Int32(0))
+    fit.rows = rows
+    fit.outputs = 1
+    return True
+
+
+def meta_state_prefit_labels(state: Int) raises -> List[List[MemberLabels]]:
+    """The classes each fitted base of a StackingClassifier(cv='prefit') knows (ensemble/meta_admit_result.mojo:
+    estimators_ ARE the given estimators); empty for every other state. Once per attribute read."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return slot[].fitted_labels.copy()
+
+
+def meta_state_prefit_classes(state: Int) raises -> List[MemberLabels]:
+    """The classes the FrozenEstimator a CalibratedClassifierCV adopted was fitted on, for its fit-time admission
+    (ensemble/meta_admit_vote.mojo `meta_vote_renew`); empty when they are not known (fitted on codes, or a loaded
+    state)."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if slot[].kind != META_CALIBRATED or len(slot[].prefit_labels) == 0:
+        return List[MemberLabels]()
+    return slot[].prefit_labels[0].copy()
+
+
+def meta_state_adopted(state: Int) raises -> Int:
+    """How many fitted estimators the state keeps (0: it adopted none). Once per fit of a cv='prefit' Stacking."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return len(slot[].more_prefit)
+
+
+# ---- Stacking*(cv='prefit')
+
+
+def _fit_stack_prefit(slot: _SlotPtr, call: _CallPtr) raises:
+    """StackingClassifier / StackingRegressor.fit with cv='prefit' (scikit-learn 1.9.1 ensemble/_stacking.py
+    `_BaseStacking.fit`): estimators_ the adopted estimators, no base fitted and no fold; the final estimator fitted on
+    their outputs over the fit's own rows (`_stack_meta`, predict's one body, so the meta features of a row are the same
+    words at the fit and at a predict), with y and the sample weights as given. A classifier's bases must know as many
+    classes as y holds (their columns are read as y's)."""
+    var classifier = slot[].kind == META_STACK_CLASSIFIER
+    var k = call[].classes if classifier else 0
+    var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var n = call[].x.rows
+    var d = call[].x.cols
+    var bases = len(slot[].stack_kinds)
+    if _index_given(call) or _stack_folds_call(slot, call):
+        raise Error("member ABI: a stacking member with cv='prefit' reads whole rows and no folds")
+    if len(slot[].more_prefit) != bases:
+        raise Error("NotFittedError: When cv='prefit', every one of `estimators` must be fitted.")
+    for u in range(bases if classifier else 0):  # small-loop(the stacked members)
+        if slot[].prefit_plans[u].classes != k:
+            raise Error("ValueError: mojolearn: StackingClassifier(cv='prefit'): estimator " + String(u)
+                        + " was fitted on " + String(slot[].prefit_plans[u].classes) + " classes and y holds "
+                        + String(k))
+    slot[].classes = k
+    slot[].states = List[Int](length=bases + 1, fill=0)
+    for u in range(bases):  # small-loop(the stacked members: one copy of a fitted state each)
+        slot[].plans[u].classes = k
+        slot[].states[u] = _prefit_copy(slot, u, u)
+    slot[].fitted_labels = slot[].prefit_labels.copy() if classifier else List[List[MemberLabels]]()
+    _nested_outputs(slot)
+    # the width probe over the first rows, as `_fit_stack`'s
+    var every = List[Int32]()
+    var counts = _stack_counts(slot, k, every)
+    var head_keep = List[List[Float32]]()
+    var head = VoteRows(call[].x.data, min(n, 2), d)
+    var members = _stack_members(slot, slot[].states, 0, head, every, head_keep)
+    var widths = List[Int]()
+    var refused = stack_place_run(slot[].glue, head, members, slot[].stack_kinds, counts, k, k == 2, 0, 0, 0, 0, 0,
+                                  widths, 0)
+    _ = len(head_keep)  # the label blocks are read through the RUN above
+    _ = len(every)
+    if refused != VOTE_ALL_ANSWERED:
+        vote_member_raise(members[refused], head)
+    var total = 0
+    for j in range(len(widths)):  # small-loop(the stacked members)
+        total += widths[j]
+    var width = total + (d if slot[].flag else 0)
+    slot[].widths = widths.copy()
+    slot[].total = total
+    var meta = List[Float64](length=max(n * width, 1), fill=0.0)
+    _stack_meta(slot, VoteRows(call[].x.data, n, d), Int(meta.unsafe_ptr()), width)
+    slot[].meta32 = List[Float32](length=max(n * width, 1), fill=0.0)
+    member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(slot[].meta32.unsafe_ptr()), MEMBER_F32, n, width,
+                   False)
+    _ = len(meta)
+    var last_set = _set_of(slot, Int(slot[].meta32.unsafe_ptr()), n, width, y_dtype)
+    _add(slot, last_set, bases, k, call[].y.data, call[].weights.data if call[].weights.given() else 0, 0, 0)
+    member_set_fit(last_set)
+    _keep_states(slot, last_set, bases)
+
+
+def _prefit_label_values(slot: _SlotPtr, mut keep: List[List[Float32]], n: Int) raises:
+    """The label blocks of a prefit stack (`_stack_members`: one per base stacked by predict, its class CODES over the n
+    rows) turned into the labels the base was fitted on: scikit-learn stacks a prefit estimator's own predictions. TEXT
+    labels are no meta feature, as numpy refuses them. Once per meta block; a base fitted on codes keeps them."""
+    var q = 0
+    for u in range(len(slot[].stack_kinds)):  # small-loop(the stacked members)
+        if slot[].stack_kinds[u] != STACK_PREDICT:
+            continue
+        if u < len(slot[].fitted_labels) and len(slot[].fitted_labels[u]) > 0 and q < len(keep):
+            ref labels = slot[].fitted_labels[u][0]
+            if labels.is_text():
+                raise Error("ValueError: could not convert string to float: a prefit estimator stacked by predict "
+                            + "answers text labels")
+            var values = List[Float32](capacity=labels.count())
+            for c in range(labels.count()):  # small-loop(the classes)
+                values.append(Float32(Int(bitcast[DType.int64](labels.words[c]))) if labels.dtype == MEMBER_I64
+                              else Float32(bitcast[DType.float64](labels.words[c])))
+            for i in range(n):  # small-loop(one pass over one base's label block)
+                keep[q][i] = values[Int(keep[q][i])]
+        q += 1
+
+
+def _prefit_labels_out(slot: _SlotPtr):
+    """EXPORT META_BLOCK_PREFIT_LABELS: per base its labels' dtype, count and text length, then the words and the text
+    bytes, one int64 each (three zeros: fitted on codes)."""
+    var w = List[Int64]()
+    for u in range(len(slot[].fitted_labels)):  # small-loop(the stacked members)
+        if len(slot[].fitted_labels[u]) == 0:
+            for _ in range(3):  # small-loop(the empty head)
+                w.append(Int64(0))
+            continue
+        ref labels = slot[].fitted_labels[u][0]
+        w.append(Int64(labels.dtype))
+        w.append(Int64(labels.count()))
+        w.append(Int64(len(labels.text)))
+        for c in range(labels.count()):  # small-loop(the classes)
+            w.append(bitcast[DType.int64](labels.words[c]))
+        for b in range(len(labels.text)):  # small-loop(the classes' bytes)
+            w.append(Int64(Int(labels.text[b])))
+    slot[].prefit_label_words = w^
+
+
+def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
+    """IMPORT META_BLOCK_PREFIT_LABELS (`_prefit_labels_out`'s layout), every length and byte checked: the words are a
+    file's. TEXT classes' offsets are counted again from their NUL-ended bytes."""
+    var bad = String("member ABI: a StackingClassifier member's class words are malformed")
+    var read = List[List[MemberLabels]]()
+    var at = 0
+    while at < count:  # small-loop(the stacked members)
+        if at + 3 > count or len(read) >= len(slot[].stack_kinds):
+            raise Error(bad)
+        var dtype = Int(words[at])
+        var classes = Int(words[at + 1])
+        var length = Int(words[at + 2])
+        at += 3
+        var one = List[MemberLabels]()
+        if classes == 0 and length == 0:
+            read.append(one^)
+            continue
+        if classes < 1 or length < 0 or classes > count - at or length > count - at - classes:
+            raise Error(bad)
+        if dtype == MEMBER_LABELS_TEXT:
+            var offsets = List[UInt64]()
+            var text = List[UInt8](capacity=length)
+            var start = 0
+            for b in range(length):  # small-loop(the classes' bytes)
+                var v = Int(words[at + classes + b])
+                if v < 0 or v > 255:
+                    raise Error(bad)
+                text.append(UInt8(v))
+                if v == 0:
+                    offsets.append(UInt64(start))
+                    start = b + 1
+            if start != length or len(offsets) != classes:
+                raise Error(bad)
+            one.append(MemberLabels(offsets^, text^))
+        elif (dtype == MEMBER_I64 or dtype == MEMBER_F64) and length == 0:
+            var values = List[UInt64](capacity=classes)
+            for c in range(classes):  # small-loop(the classes)
+                values.append(bitcast[DType.uint64](words[at + c]))
+            one.append(MemberLabels(dtype, values^))
+        else:
+            raise Error(bad)
+        at += classes + length
+        read.append(one^)
+    if len(read) != len(slot[].stack_kinds):
+        raise Error(bad)
+    slot[].fitted_labels = read^
+
+
+# ---- CalibratedClassifierCV over a FrozenEstimator
+
+
+def _cal_frozen_run(slot: _SlotPtr, mut run: MemberSetRun, plan: CalFitPlan, mut res: CalFitOut, used: Int) raises:
+    """`calibrated_fit_run` for a frozen base (scikit-learn 1.9.1: a fold's fit of a FrozenEstimator changes nothing):
+    no unit is fitted; every fold's scores are the adopted estimator's own over the fold's test rows and the calibrators
+    those of the RUN's one body (`calibrated_fit_scores_run`). The run borrows the kept copy for the scores only; the
+    units the fit keeps (each fold's pair, or with ensemble=False the one pair) are copies of their own."""
+    try:
+        for f in range(used):  # small-loop(the cv folds: the kept copy borrowed)
+            run.states[f] = slot[].more_prefit[0]
+        calibrated_fit_scores_run(slot[].glue, run, plan, res)
+    finally:
+        for f in range(used):  # small-loop(the cv folds: given back, never freed by the run)
+            run.states[f] = 0
+    if plan.ensemble:
+        for f in range(used):  # small-loop(the cv folds: one kept pair each)
+            run.states[f] = _prefit_copy(slot, f, 0)
+    else:
+        run.states[used] = _prefit_copy(slot, used, 0)
 
 
 # ---- FrozenEstimator
@@ -10228,17 +10680,8 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == META_CHAIN_REGRESSOR:
             c = 0
         slot[].plans[u].classes = c
-    if kind == META_TUNED_THRESHOLD and Int(slot[].words[TUN_CV_KIND]) == TUN_CV_PREFIT and slot[].more_prefit == 0:
-        # lane w696c: a loaded cv='prefit' state is made from its estimator's settings, so nothing was adopted and its
-        # next fit was refused as given an unfitted estimator. scikit-learn's estimator_ IS the prefit estimator, so the
-        # imported one is kept as it (`_fit_tuned` copies it at each fit). One copy of a fitted state, once per such load.
-        # Best effort: a refused copy loses the later refit (refused there in words), never the loaded fit
-        var made = member_new(slot[].plans[0])
-        try:
-            meta_fitted_copy_late(slot[].plans[0], slot[].states[0], slot[].plans[0], made.state)
-            slot[].more_prefit = made.state
-        except:
-            member_free(slot[].plans[0], made)
+    if kind == META_TUNED_THRESHOLD and _prefit_form(slot):
+        _prefit_from_fit(slot)  # lane w696c, w931: a loaded cv='prefit' state keeps its estimator_ as the adopted one
     _nested_outputs(slot)
     slot[].fitted = True
 
@@ -10656,7 +11099,9 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
         # scikit-learn's RFE.fit validates (X, y) with check_X_y, whatever its estimator reads (lane w4-core-owed,
         # parity_a meta2 row 3; the schema's y is optional so these words come, not the missing-argument TypeError)
         # (lane w550-a2: in the selector's own name: SelectFromModel, RFECV, SequentialFeatureSelector on this kind)
-        raise Error("ValueError: " + _rfe_class(slot[].words) + " requires y to be passed, but the target y is None")
+        if not _select_prefit(slot[].words):
+            raise Error("ValueError: " + _rfe_class(slot[].words) + " requires y to be passed, but the target y is None")
+        y_free = True  # (lane w931: SelectFromModel(prefit=True).fit reads no y, as scikit-learn's)
     # AN RFE OVER A TARGET-FREE ESTIMATOR (MEMBER_IGNORES_Y: NearestNeighbors, the scalers, PCA, ...): y is required
     # (above) and its rows checked (below), but nothing reads it, so any form check_X_y takes is taken: a 2-D y, labels
     # (their codes) (parity_a meta2 row 2; `_fit_rfe` hands the rounds no y). One compare per RFE fit
@@ -10796,6 +11241,8 @@ def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _fitted(slot: _SlotPtr) raises:
     if not slot[].fitted:
+        if slot[].prefit_refusal.byte_length() > 0:
+            raise Error(slot[].prefit_refusal.copy())  # lane w931: SelectFromModel(prefit=True)'s mask, in its words
         raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
 
 
@@ -11051,6 +11498,8 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     var counts = _stack_counts(slot, k, every)
     var keep = List[List[Float32]]()
     var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
+    if len(slot[].fitted_labels) > 0:
+        _prefit_label_values(slot, keep, n)  # lane w931: prefit bases stack the labels they were fitted on
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
     for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
         order[i] = Int32(i)
@@ -12032,6 +12481,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].width_words.unsafe_ptr()), 1 if len(slot[].width_words) > 0 else 0,
                                   len(slot[].width_words), MEMBER_I64)
+    elif block == META_BLOCK_PREFIT_LABELS and slot[].kind == META_STACK_CLASSIFIER:
+        _prefit_labels_out(slot)  # lane w931
+        call[].dst = MemberMatrix(Int(slot[].prefit_label_words.unsafe_ptr()),
+                                  1 if len(slot[].prefit_label_words) > 0 else 0, len(slot[].prefit_label_words),
+                                  MEMBER_I64)
     elif block == META_BLOCK_VOTE_FORM and call[].flags != MEMBER_BLOCK_BY_INDEX and (
             _stack_kind_code(slot[].kind) or slot[].kind == META_VOTE_CLASSIFIER or slot[].kind == META_VOTE_REGRESSOR):
         # rt4r2-walk: by name only (never in the restore walk); built once per export (a few words)
@@ -12199,6 +12653,8 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
             names.append(META_BLOCK_MORE_CODES)
     elif not _unit_kind(kind):
         names.append(META_BLOCK_WIDTHS)
+        if len(slot[].fitted_labels) > 0:
+            names.append(META_BLOCK_PREFIT_LABELS)  # lane w931: a StackingClassifier(cv='prefit')'s bases' classes
         if kind == META_COLUMNS:
             names.append(META_BLOCK_UNION_WORDS)  # lane w28-compose: the fit's resolved columns by name
     elif _ada_kind(kind):
@@ -12510,14 +12966,28 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
             slot[].more_words.append(words[i])
-    elif call[].block == META_BLOCK_ADOPT and (slot[].kind == META_FROZEN or slot[].kind == META_TUNED_THRESHOLD):
+    elif call[].block == META_BLOCK_PREFIT_LABELS and slot[].kind == META_STACK_CLASSIFIER:
+        # lane w931: the classes of a StackingClassifier(cv='prefit')'s bases (`_prefit_labels_out`'s words)
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
+            raise Error("member ABI: a StackingClassifier member imports its bases' classes as int64 words")
+        _prefit_labels_in(slot, _I64P(unsafe_from_address=call[].x.data), count)
+    elif call[].block == META_BLOCK_ADOPT and slot[].kind != META_FROZEN:
+        # lane w931, THE ADOPTION of every form that keeps its copies apart (`_prefit_adopt`). A plan the door refused
+        # first adopts nothing: its FIT raises the door's words
+        if _refused_first(slot):
+            return
+        if not _prefit_form(slot):
+            raise Error("member ABI: a " + _name(slot[].kind) + " member adopts no fitted estimator")
+        _prefit_adopt(slot, call)
+        return
+    elif call[].block == META_BLOCK_ADOPT:
         # audit w550-a7a, THE ADOPTION (core/meta_words.mojo META_BLOCK_ADOPT; core/member_host_params.mojo
         # `member_host_adopt_fitted`): the C state handle of a fitted estimator, copied ONCE here as this state's own by the
-        # one walk of every fitted copy; a FrozenEstimator's one unit (its scalars and DONE follow), a
-        # TunedThresholdClassifierCV(cv='prefit')'s kept copy (`more_prefit`, the estimator_ each fit copies)
+        # one walk of every fitted copy: a FrozenEstimator's one unit (its scalars and DONE follow)
         if call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
-        var given = member_state_find(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
+        var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
         var plan = given[].plan.copy()
         if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
             # lane w696: a LEAF state's construction words are its record's (what its NEW read: core/member_host_door.mojo
@@ -12532,14 +13002,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         except error:
             member_free(plan, made)
             raise error^
-        if slot[].kind == META_FROZEN:
-            _drop_states(slot)
-            _expand(slot, 1)
-            slot[].states = List[Int](length=1, fill=made.state)
-        else:
-            if slot[].more_prefit != 0 and len(slot[].base_plans) > 0:
-                _free_unit(slot[].base_plans[0], slot[].more_prefit)
-            slot[].more_prefit = made.state
+        _drop_states(slot)
+        _expand(slot, 1)
+        slot[].states = List[Int](length=1, fill=made.state)
         return
     elif call[].block == META_BLOCK_MORE_CODES and slot[].kind == META_SELF_TRAINING:
         var count = call[].x.rows * call[].x.cols
@@ -12649,6 +13114,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                             + " probability columns and holds " + String(held) + " classes; the state is damaged")
         _unit_views(slot)
         slot[].fitted = True
+        if _prefit_form(slot):
+            _prefit_from_fit(slot)  # lane w931: a loaded prefit form keeps its fitted estimators as the adopted ones
 
 
 # ------------------------------------------------------------------ PACK reads
@@ -13090,9 +13557,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _SlotPtr(unsafe_from_address=_held(call[].state))
         _drop_states(held)
-        if held[].more_prefit != 0 and len(held[].base_plans) > 0:
-            _free_unit(held[].base_plans[0], held[].more_prefit)  # audit w550-a7a: a prefit estimator's copy
-            held[].more_prefit = 0
+        if len(held[].more_prefit) > 0:
+            _prefit_drop(held)  # audit w550-a7a, lane w931: the adopted estimators' copies, each freed once
         _ = _STORE.release(call[].state)  # `held` passed the library check; the state is freed after the unlock
         call[].state = 0
         return 0

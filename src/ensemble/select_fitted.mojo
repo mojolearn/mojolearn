@@ -20,12 +20,16 @@ from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN,
 from x_prep.select_rule import select_importance_norm, select_threshold, select_model_support
 
 
-def fitted_importances(plan: MemberPlan, state: Int, d: Int, block: Int, squared: Bool, hops: List[Float64],
+def fitted_importances(plan: MemberPlan, state: Int, mut d: Int, block: Int, squared: Bool, hops: List[Float64],
                        mut rows: Int) raises -> List[Float32]:
     """The importance block `block` of the fitted member `state` (x_prep/prep_select_run.mojo `rfe_member_importances`
     after its fit: the block code, its row, the forwarded path `hops`, its refusals' words), `rows` x d float32 words.
-    BayesianRidge's computed sigma_ (importance_getter='sigma_') is refused in words: its body is the linear unit's."""
+    `d` 0: the features are the block's columns, written back. BayesianRidge's computed sigma_
+    (importance_getter='sigma_') is refused in words: its body is the linear unit's."""
     if block == RFE_COMPUTED_ONES:
+        if d < 1:
+            raise Error("ValueError: mojolearn: SelectFromModel(prefit=True): the fitted estimator does not say how many "
+                        + "features it was fitted on")
         rows = 1
         return List[Float32](length=d, fill=1.0)
     if block == RFE_COMPUTED_BAYES_SIGMA:
@@ -47,7 +51,9 @@ def fitted_importances(plan: MemberPlan, state: Int, d: Int, block: Int, squared
             raise Error("ValueError: mojolearn: RFE importances have 0 columns, expected " + String(d))
         first = row
         rows = 1
-    if view.cols != d:
+    if d < 1:
+        d = view.cols
+    if d < 1 or view.cols != d:
         raise Error("ValueError: mojolearn: RFE importances have " + String(view.cols) + " columns, expected "
                     + String(d))
     if rows == 0 and squared and row < 0:
@@ -74,12 +80,14 @@ def fitted_importances(plan: MemberPlan, state: Int, d: Int, block: Int, squared
     return words^
 
 
-def fitted_selection(plan: MemberPlan, state: Int, d: Int, block: Int, squared: Bool, hops: List[Float64],
+def fitted_selection(plan: MemberPlan, state: Int, features: Int, block: Int, squared: Bool, hops: List[Float64],
                      threshold_kind: Int, threshold_scale: Float64, threshold_number: Float64, norm_order: Float64,
                      max_features: Int) raises -> List[Float64]:
-    """SelectFromModel's fitted words over the fitted member `state` of d features, in the layout of
-    ensemble/ensemble_member.mojo META_BLOCK_RFE: [d, k, the d support words, the d ranking words, the k kept columns,
-    threshold_]. The threshold's words are the admission's (META_RFE_P0 note there)."""
+    """SelectFromModel's fitted words over the fitted member `state` of `features` features (0: as many as its
+    importances say), in the layout of ensemble/ensemble_member.mojo META_BLOCK_RFE: [d, k, the d support words, the d
+    ranking words, the k kept columns, threshold_]. The threshold's words are the admission's (META_RFE_P0 note
+    there)."""
+    var d = features
     var rows = 1
     var words = fitted_importances(plan, state, d, block, squared, hops, rows)
     var importances = select_importance_norm(words, rows, d, norm_order)
