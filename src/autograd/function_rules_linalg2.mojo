@@ -1428,7 +1428,7 @@ def _banded(call: RuleCall, mut r: RuleBuild, symmetric: Bool) raises -> Bool:
             var two = _band_products(r.backward, x, solved, rows, place)
             product = r.backward.add(one, two)
             # the main diagonal's entries stand for one each
-            product = r.backward.ends(product, -2, Float32(0.5 if lower else 1.0), Float32(1), Float32(1.0 if lower else 0.5))
+            product = r.backward.ends(product, -2, Float32(0.5) if lower else Float32(1.0), Float32(1), Float32(1.0) if lower else Float32(0.5))
         else:
             product = _band_products(r.backward, solved, x, rows, above)
         var da = r.backward.scale(product, Float32(-1))

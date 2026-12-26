@@ -271,7 +271,7 @@ def _solve(o: _Sqp, ws: PF, rhs: PF):
 def _solve_unit(o: _Sqp, ws: PF, k: Int):
     """The solution for the k-th unit vector: the k-th Lagrange polynomial's words."""
     for i in range(o.nn):  # small-loop(over the rows)
-        ws[o.tmp + i] = Float32(1.0 if i == k else 0.0)
+        ws[o.tmp + i] = Float32(1.0) if i == k else Float32(0.0)
     _solve(o, ws, ws + o.tmp)
 
 
@@ -491,10 +491,10 @@ def _low_penalty(o: _Sqp, ws: PF, rows: PF) -> Float32:
         if i >= o.linear + 2 * o.equal:  # a program's value, at `at` of a point's values
             at = i - o.linear - 2 * o.equal
             if at >= o.iq:
-                sign = Float32(1.0 if (at - o.iq) % 2 == 0 else -1.0)
+                sign = Float32(1.0) if (at - o.iq) % 2 == 0 else Float32(-1.0)
                 at = o.iq + (at - o.iq) // 2
         elif i >= o.linear:
-            sign = Float32(1.0 if (i - o.linear) % 2 == 0 else -1.0)
+            sign = Float32(1.0) if (i - o.linear) % 2 == 0 else Float32(-1.0)
             at = o.linear + (i - o.linear) // 2
         var low = _nd_inf()
         var high = -_nd_inf()
@@ -579,7 +579,7 @@ def _multipliers(o: _Sqp, ws: PF):
                     continue
                 for j in range(n):  # small-loop(over the variables)
                     a[1 + col * n + j] = Float32(0)
-                a[1 + col * n + i] = Float32(-1.0 if down else 1.0)
+                a[1 + col * n + i] = Float32(-1.0) if down else Float32(1.0)
                 col += 1
                 continue
             if pass_ == 1 and ws[o.bub + i] > Float32(0):
@@ -755,14 +755,14 @@ def _geometry_step(o: _Sqp, ws: PF, best: Int, k: Int, radius: Float32):
             size = opt_max(size, opt_abs(hi[i]))
     var near = _nd_mul(_nd_mul(Float32(10 * n), _EPS), size)
     for i in range(n):  # small-loop(over the variables)
-        free_lo[i] = Float32(1.0 if lo[i] <= -near else 0.0)
-        free_hi[i] = Float32(1.0 if hi[i] >= near else 0.0)
+        free_lo[i] = Float32(1.0) if lo[i] <= -near else Float32(0.0)
+        free_hi[i] = Float32(1.0) if hi[i] >= near else Float32(0.0)
     size = Float32(1)
     for i in range(o.mu):  # small-loop(over the inequalities)
         size = opt_max(size, opt_abs(ws[o.bub + i]))
     near = _nd_mul(_nd_mul(Float32(10 * max(o.mu, 1)), _EPS), size)
     for i in range(o.mu):  # small-loop(over the inequalities)
-        free_ub[i] = Float32(1.0 if ws[o.bub + i] >= near else 0.0)
+        free_ub[i] = Float32(1.0) if ws[o.bub + i] >= near else Float32(0.0)
     var active = tangent_space(ws + o.jub, o.mu, ws + o.jeq, o.me, n, free_lo, free_hi, free_ub, basis, v)
     span_out(basis, active, g, n, other)
     var length = opt_sqrt(opt_sum_sq(other, n))

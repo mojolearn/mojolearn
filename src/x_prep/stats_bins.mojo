@@ -295,7 +295,7 @@ def sb_reach_unit(t: Int, f: FP, q: IP):
 def sb_step_unit(t: Int, f: FP, q: IP):
     """q = [EDGES, OUT]; t = bin. A float32 flag: the bin's upper edge is not above its lower one."""
     var up = dgt(_get_d(f, p(q, 0) + 2 * t + 2), _get_d(f, p(q, 0) + 2 * t))
-    f.unsafe_store(p(q, 1) + t, Float32(0.0 if up else 1.0))
+    f.unsafe_store(p(q, 1) + t, Float32(0.0) if up else Float32(1.0))
 
 
 def sb_copy_unit(t: Int, f: FP, q: IP):

@@ -204,7 +204,7 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
     for i in range(values if given > 0 else 0):  # admission: the constraint's values
         var on = w[at + (i if given == values else 0)] != 0.0
         any = any or on
-        keep.append(Float32(1.0 if on else 0.0))
+        keep.append(Float32(1.0) if on else Float32(0.0))
     if not any:
         keep.clear()
     var hess = Int(w[_C_HESS])

@@ -239,15 +239,15 @@ def normal_step(a: PF, b: PF, mu: Int, c: PF, e: PF, me: Int, lo: PF, hi: PF, n:
         for i in range(me):  # small-loop(over the equalities)
             acc = _nd_sub(acc, _nd_mul(c[i * n + j], e[i]))
         grad[j] = acc
-        free_lo[j] = Float32(1.0 if lo[j] < Float32(0) or acc < Float32(0) else 0.0)
-        free_hi[j] = Float32(1.0 if hi[j] > Float32(0) or acc > Float32(0) else 0.0)
+        free_lo[j] = Float32(1.0) if lo[j] < Float32(0) or acc < Float32(0) else Float32(0.0)
+        free_hi[j] = Float32(1.0) if hi[j] > Float32(0) or acc > Float32(0) else Float32(0.0)
     var slack_room = opt_sum_sq(e, me)
     for i in range(mu):  # small-loop(over the inequalities)
         var s = opt_max(Float32(0), -b[i])
         grad[n + i] = s
         slack_room = _nd_add(slack_room, _nd_mul(s, s))
-        free_slack[i] = Float32(1.0 if b[i] < Float32(0) else 0.0)
-        free_ub[i] = Float32(1.0 if b[i] > Float32(0) or _nd_sub(opt_dot(a + i * n, grad, n), s) > Float32(0) else 0.0)
+        free_slack[i] = Float32(1.0) if b[i] < Float32(0) else Float32(0.0)
+        free_ub[i] = Float32(1.0) if b[i] > Float32(0) or _nd_sub(opt_dot(a + i * n, grad, n), s) > Float32(0) else Float32(0.0)
         resid[i] = _nd_add(b[i], s)
     slack_room = opt_sqrt(slack_room)
     var active = _normal_space(a, mu, n, free_lo, free_hi, free_slack, free_ub, basis, v)
@@ -473,11 +473,11 @@ def tangent_step(g: PF, h: PF, a: PF, b: PF, mu: Int, c: PF, me: Int, lo: PF, hi
     for i in range(n):  # small-loop(over the variables)
         step[i] = Float32(0)
         grad[i] = g[i]
-        free_lo[i] = Float32(1.0 if lo[i] < Float32(0) or g[i] < Float32(0) else 0.0)
-        free_hi[i] = Float32(1.0 if hi[i] > Float32(0) or g[i] > Float32(0) else 0.0)
+        free_lo[i] = Float32(1.0) if lo[i] < Float32(0) or g[i] < Float32(0) else Float32(0.0)
+        free_hi[i] = Float32(1.0) if hi[i] > Float32(0) or g[i] > Float32(0) else Float32(0.0)
     for i in range(mu):  # small-loop(over the inequalities)
         resid[i] = b[i]
-        free_ub[i] = Float32(1.0 if b[i] > Float32(0) or opt_dot(a + i * n, g, n) > Float32(0) else 0.0)
+        free_ub[i] = Float32(1.0) if b[i] > Float32(0) or opt_dot(a + i * n, g, n) > Float32(0) else Float32(0.0)
     if not (radius > Float32(0)):
         return
     var active = tangent_space(a, mu, c, me, n, free_lo, free_hi, free_ub, basis, v)

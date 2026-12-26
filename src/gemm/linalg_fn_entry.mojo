@@ -2589,7 +2589,7 @@ def _expm_half(mut kit: LinKit, parts: Int, items: Int, n: Int, turn: Int) raise
         # i (X + i Y) = -Y + i X, -(X + i Y), -i (X + i Y) = Y - i X
         var from_low = low != (turn % 2 == 1)
         p[t] = Float32((items * n if from_low else 0) + item * n + (r - n if low else r))
-        s[t] = Float32(-1.0 if turn == 2 or (turn == 1 and not low) or (turn == 3 and low) else 1.0)
+        s[t] = Float32(-1.0) if turn == 2 or (turn == 1 and not low) or (turn == 3 and low) else Float32(1.0)
     return kit.ew(OP_MUL, kit.take_rows(parts, place), signs)
 
 

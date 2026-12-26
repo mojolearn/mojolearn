@@ -453,7 +453,7 @@ def _inverse_error(x: _Simplex, ws: PF, inverse: Int) -> Float32:
     for i in range(n):  # small-loop(over the rows)
         for j in range(n):  # small-loop(over the vertices)
             var e = opt_dot(ws + (inverse + i * n), x.edge(ws, j), n)
-            e = opt_abs(_nd_sub(e, Float32(1.0 if i == j else 0.0)))
+            e = opt_abs(_nd_sub(e, Float32(1.0) if i == j else Float32(0.0)))
             if not (e <= most):
                 most = e if e == e else _HUGE
     return most

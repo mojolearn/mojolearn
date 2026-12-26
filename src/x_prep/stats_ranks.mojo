@@ -759,9 +759,9 @@ def sr_given_cell_unit(t: Int, f: FP, q: IP):
     whole number (nor finite), not 0."""
     var v = _get_d(f, p(q, 0) + 2 * t)
     var whole = deq(dfloor(v), v) and dlt(v, D64_INF) and dgt(v, D64_NEG_INF)
-    f.unsafe_store(p(q, 2) + t, Float32(1.0 if dlt(v, D64_ZERO) else 0.0))
-    f.unsafe_store(p(q, 3) + t, Float32(0.0 if whole else 1.0))
-    f.unsafe_store(p(q, 4) + t, Float32(0.0 if deq(v, D64_ZERO) else 1.0))
+    f.unsafe_store(p(q, 2) + t, Float32(1.0) if dlt(v, D64_ZERO) else Float32(0.0))
+    f.unsafe_store(p(q, 3) + t, Float32(0.0) if whole else Float32(1.0))
+    f.unsafe_store(p(q, 4) + t, Float32(0.0) if deq(v, D64_ZERO) else Float32(1.0))
     st_put64(f, p(q, 1) + 2 * t, dto_int(v) if whole else 0)
 
 

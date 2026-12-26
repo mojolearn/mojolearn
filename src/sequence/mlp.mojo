@@ -754,7 +754,7 @@ def mlp_val_hit(p: FP, y: FP, row: Int, O: Int, yw: Int) -> Float32:
     """1.0 when row's predicted class is its target's, else 0.0: one output, the predict's threshold p > 0.5 against
     the 0 / 1 target; O outputs, the first largest probability against the code (yw 1) or the one-hot row (yw O)."""
     if O == 1:
-        return Float32(1.0 if (ld(p, row) > Float32(0.5)) == (ld(y, row) > Float32(0.5)) else 0.0)
+        return Float32(1.0) if (ld(p, row) > Float32(0.5)) == (ld(y, row) > Float32(0.5)) else Float32(0.0)
     var best = 0
     var top = ld(p, row * O)
     for j in range(1, O):
@@ -763,8 +763,8 @@ def mlp_val_hit(p: FP, y: FP, row: Int, O: Int, yw: Int) -> Float32:
             top = v
             best = j
     if yw == 1:
-        return Float32(1.0 if Int(ld(y, row)) == best else 0.0)
-    return Float32(1.0 if ld(y, row * O + best) > Float32(0.5) else 0.0)
+        return Float32(1.0) if Int(ld(y, row)) == best else Float32(0.0)
+    return Float32(1.0) if ld(y, row * O + best) > Float32(0.5) else Float32(0.0)
 
 
 @always_inline

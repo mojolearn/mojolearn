@@ -150,8 +150,8 @@ def sw_total_unit(t: Int, f: FP, q: IP):
         sy = dadd(sy, _get_d(f, at + 6))
     _put_rec(f, p(q, 2) + 2 * SW_REC * t, cnt, nans, sx, sy)
     var apart = dgt(ddiv(dabs(dsub(sx, sy)), dmin(sx, sy)), _RTOL)
-    f.unsafe_store(p(q, 3) + t, Float32(1.0 if apart else 0.0))
-    f.unsafe_store(p(q, 4) + t, Float32(1.0 if nans > 0 else 0.0))
+    f.unsafe_store(p(q, 3) + t, Float32(1.0) if apart else Float32(0.0))
+    f.unsafe_store(p(q, 4) + t, Float32(1.0) if nans > 0 else Float32(0.0))
 
 
 @always_inline
@@ -380,7 +380,7 @@ def sw_cum_sum_unit(t: Int, f: FP, q: IP):
             bad = True
         s = dadd(s, dfrom_f32(w))
     _put_d(f, p(q, 2) + 2 * t, s)
-    f.unsafe_store(p(q, 3) + t, Float32(1.0 if bad else 0.0))
+    f.unsafe_store(p(q, 3) + t, Float32(1.0) if bad else Float32(0.0))
 
 
 def sw_cum_unit(t: Int, f: FP, q: IP):

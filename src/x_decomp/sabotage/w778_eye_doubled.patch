@@ -4,7 +4,7 @@ diff --git a/x_decomp/resident_qr.mojo b/x_decomp/resident_qr.mojo
 @@ -93,5 +93,5 @@
  def eye_word(t: Int, c: Int) -> Float32:
      """Word t of the identity of c columns, row by row."""
--    return Float32(1.0 if t // c == t % c else 0.0)
-+    return Float32(2.0 if t // c == t % c else 0.0)  # SABOTAGE w778-eye-doubled: the device's identity is twice one
+-    return Float32(1.0) if t // c == t % c else Float32(0.0)
++    return Float32(2.0) if t // c == t % c else Float32(0.0)  # SABOTAGE w778-eye-doubled: the device's identity is twice one
 
 

@@ -188,7 +188,7 @@ def lur_u_unit(f: F32Ptr, i: Int, n: Int, lo: Int, hi: Int, dst: F32Ptr):
 def lur_p_unit(one: Int, lo: Int, hi: Int, dst: F32Ptr):
     """The words lo .. hi - 1 of a row of the permutation matrix, its one in column `one`."""
     for j in range(lo, hi):
-        dst.unsafe_store(j, Float32(1.0 if j == one else 0.0))
+        dst.unsafe_store(j, Float32(1.0) if j == one else Float32(0.0))
 
 
 def lur_split_host(f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int, l_out: F32Ptr, u_out: F32Ptr,

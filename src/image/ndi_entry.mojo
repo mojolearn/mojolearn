@@ -436,7 +436,7 @@ struct _Flat(Copyable, Movable):
             return p.answer
         var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported for non-separable footprints")
         var values = Int(self.structure.unsafe_ptr()) if len(self.structure) > 0 else 0
-        var w = ndi_window(self.lengths, self.kept, values, Float32(-1.0 if least else 1.0), self.axes, rank, mirrored)
+        var w = ndi_window(self.lengths, self.kept, values, Float32(-1.0) if least else Float32(1.0), self.axes, rank, mirrored)
         p.window(NDI_WINDOW_MIN if least else NDI_WINDOW_MAX, src, first, w, ndi_spread(origins, self.axes, rank, 0),
                  fmode)
         return first
@@ -539,7 +539,7 @@ def _form(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
     elif operation == NDIMAGE_FN_PREWITT or operation == NDIMAGE_FN_SOBEL:
         var sobel = operation == NDIMAGE_FN_SOBEL
         var axis = r.axis(len(p.dims), _where("sobel" if sobel else "prewitt"))
-        _ = _edge(p, axis, Float32(2.0 if sobel else 1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)
+        _ = _edge(p, axis, Float32(2.0) if sobel else Float32(1.0), ndi_fmodes(r.mode_text(), len(p.dims)), 0, 1, 0)
     elif operation == NDIMAGE_FN_LAPLACE:
         _laplace(r, p)
     elif operation == NDIMAGE_FN_GAUSSIAN_LAPLACE:

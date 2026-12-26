@@ -586,12 +586,12 @@ def vode_step[F: OdeField](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, pb: Int
             ws[at + VO_HU] = h
             ws[at + VO_ETA] = eta
             ws[at + VO_NEWQ] = Float32(newq)
-            ws[at + VO_NEWH] = Float32(1.0 if eta != Float32(1) or newq != q else 0.0)
+            ws[at + VO_NEWH] = Float32(1.0) if eta != Float32(1) or newq != q else Float32(0.0)
             ws[at + VO_ETAMAX] = Float32(10)
             ws[at + VO_RC] = rc
             ws[at + VO_NQ] = Float32(q)
             ws[at + VO_WAIT] = Float32(wait)
-            ws[at + VO_IPUP] = Float32(1.0 if ipup else 0.0)
+            ws[at + VO_IPUP] = Float32(1.0) if ipup else Float32(0.0)
             ws[at + VO_NST] = int_word(nst)
             o.t_old = told
             o.t = t

@@ -136,7 +136,7 @@ independent 0/1 target writes replace the old boundary's scalar data loop.
         var target_ptr = target.unsafe_ptr()
         var selected = o.first_class + fit
         def encode(row: Int) {imm codes, imm target_ptr, imm selected}:
-            target_ptr[row] = Float32(1.0 if Int(codes[row]) == selected else 0.0)
+            target_ptr[row] = Float32(1.0) if Int(codes[row]) == selected else Float32(0.0)
         host_parallelize(encode, o.rows)
         var weights = List[Float32](length=width, fill=0)
         var info = List[Float32](length=2, fill=0)
