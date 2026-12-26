@@ -21,8 +21,20 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; this function's own words
         77 rtol's form (0 a number, 1 an array), 78 atol's; 80, 81 the arrays' lengths (addresses 8, 9);
         75 jac's form (IVJ_*), 74 its UserObjective handle; 82, 83 the matrix's length and columns (address 10)
   floats 0  first_step; 1 max_step; 2 rtol; 3 atol
-Python-free, no state. Once per call: one copy of the programs' plans; the records are taken when a state's is full."""
+  ints  56, 59  the dtype words of y0 and args, which a session may lend on the device (lane w922a)
+Python-free, no state. Once per call: one copy of the programs' plans; the records are taken when a state's is full.
+
+ON A GPU (lane w922a; optimize/ivp_lent.mojo) the workspace, the ints and the states at t_eval stay on the device between two
+full records of a call. Of a call that was lent an array, y and interpolants stay there. t, ts and the counts are host numbers
+in every call: the clock gives the times back in float64. So are the events' arrays, one an event and as long as its count, and
+a batch's own steps, a list with an array a state."""
 from checks.numerics import _nd_inf, _nd_nan
+from core.device_lent import LENT_INFINITE, LENT_NAN, device_view, lent_home, lent_marks, publish_words
+from core.device_write import on_device
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.device import _opt_ctx, _up, _up_i32
+from optimize.ivp_lent import IvpHeld, ivp_gather_launch
+from optimize.lent_parts import I_DTYPE
 from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_fill, f5_flags, f5_singles, f5_words32, f5_count, f5_field, f5_floats, f5_ints, f5_text_field, f5_addr, f5_mint, f5_shape_text,
 )
@@ -409,7 +421,8 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
     if q[_I_DENSE] != 0 and a[0] != 0 and len(opt_shape(q, 0)) != 1:
         raise Error("ValueError: " + String(_WHERE) + ": dense_output takes one initial state, y0 of shape (n,)")
-    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices, q[_I_DENSE] != 0)
+    var held = IvpHeld(ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
+    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices, q[_I_DENSE] != 0, held)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
@@ -447,8 +460,41 @@ struct IvpPlan(Movable):
     var words: Int
     var ints: Int
     var row: Int
+    # lane w922a: y0 and args that lie on the device. The words of such args are no words of `c`: their place is behind it
+    var y0_there: Bool
+    var args_there: Int  # their device address (0: `c` holds them)
+    var own_jac_args: Bool
 
-    def __init__(out self, var p: List[Int], var c: List[Float32], clock: _Clock, B: Int, is_batch: Bool):
+    def lay(mut self):
+        """The float block's length, and the place of args that lie on the device: after every word the host has made."""
+        self.p[IV_FLOATS] = len(self.c)
+        if self.args_there == 0:
+            return
+        self.p[IV_ARGS] = len(self.c)
+        if not self.own_jac_args:
+            self.p[IV_JAC_ARGS] = len(self.c)
+        self.p[IV_FLOATS] = len(self.c) + self.p[IV_NARGS]
+
+    def lend(mut self, held: Int, ints_at: Int):
+        """The operation's lent words (words.mojo OW_LENT): bits `held` of what the caller holds on the device, and what
+        the call was lent; `ints_at`: OW_STATE_INTS."""
+        var there = self.args_there != 0
+        var first = self.p[IV_ARGS] if there else 0
+        var count = self.p[IV_NARGS] if there else 0
+        self.p.resize(IV_LEN, 0)
+        self.p.append(held | (1 if self.y0_there else 0))
+        self.p.append(first)
+        self.p.append(self.args_there)
+        self.p.append(count)
+        self.p.append(0)
+        self.p.append(ints_at)
+        self.p.append(0)
+
+    def __init__(out self, var p: List[Int], var c: List[Float32], clock: _Clock, B: Int, is_batch: Bool, y0_there: Bool,
+                 args_there: Int, own_jac_args: Bool):
+        self.y0_there = y0_there
+        self.args_there = args_there
+        self.own_jac_args = own_jac_args
         self.n = p[IV_N]
         self.ne = p[IV_NE]
         self.words = ivp_words(p[IV_METHOD], self.n, self.ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
@@ -461,11 +507,29 @@ struct IvpPlan(Movable):
         self.is_batch = is_batch
 
 
+#: `ivp_plan`'s `lent`: y0 lies on the device; args do
+comptime IVP_LENT_Y0 = 1
+comptime IVP_LENT_ARGS = 2
+
+
+def ivp_lent_bits(q: F5IntPtr, y0: Int, args: Int) -> Int:
+    """The bits IVP_LENT_* of a request whose ints `y0` and `args` are those arrays' dtype words."""
+    return (IVP_LENT_Y0 if on_device(q[y0]) else 0) | (IVP_LENT_ARGS if on_device(q[args]) else 0)
+
+
+def _finite(address: Int, count: Int, there: Bool) raises -> Bool:
+    """Whether y0's `count` words are finite: the host's scan, or one launch over words on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            return (lent_marks(_opt_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f32(f5_singles(address), count)
+
+
 def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
-             own_given: String, mut notices: List[String]) raises -> IvpPlan:
+             own_given: String, mut notices: List[String], lent: Int = 0) raises -> IvpPlan:
     """The call read, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
     the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
-    only LSODA reads, `own_given` the names of what the caller gave of it."""
+    only LSODA reads, `own_given` the names of what the caller gave of it. `lent`: IVP_LENT_*, the arrays on the device."""
     if a[0] == 0 or a[1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
@@ -487,7 +551,7 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     var n = y_shape[len(y_shape) - 1]
     if B < 1 or n < 1:
         raise Error("ValueError: " + where + ": y0 is empty")
-    if not host_all_finite_f32(f5_singles(a[0]), B * n):
+    if not _finite(a[0], B * n, lent & IVP_LENT_Y0 != 0):
         raise Error("ValueError: All components of the initial state `y0` must be finite.")
     var method = q[_I_METHOD]
     var max_step = f[_F_MAX]
@@ -620,7 +684,8 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     c.extend(events^)
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
-    if nargs > 0:
+    var args_there = a[3] if nargs > 0 and lent & IVP_LENT_ARGS != 0 else 0
+    if nargs > 0 and args_there == 0:
         c.extend(Span(unsafe_ptr=f5_singles(a[3]), length=nargs))
     p[IV_JAC_ARGS] = len(c) if own.own_jac_args else p[IV_ARGS]
     p[IV_JAC_NARGS] = len(own.jac_args) if own.own_jac_args else nargs
@@ -632,7 +697,6 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
         c.append(Float32(direction[e]))
     p[IV_LIMITS] = len(c)
     c.extend(limits^)
-    p[IV_FLOATS] = len(c)
     p[IV_N] = n
     p[IV_NT] = nt
     p[IV_NE] = ne
@@ -642,21 +706,36 @@ def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: S
     p[IV_ROOM] = (_STEPS if B == 1 else _ROOM) + ne
     if own.notes:
         p[IV_NOTES] = LSODA_NOTES
-    return IvpPlan(p^, c^, clock, B, is_batch)
+    var plan = IvpPlan(p^, c^, clock, B, is_batch, lent & IVP_LENT_Y0 != 0, args_there, own.own_jac_args)
+    plan.lay()
+    return plan^
 
 
 def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, where: String, fun_name: String,
                 t_last: Bool, own: LsodaOptions, own_given: String,
-                mut notices: List[String], dense: Bool) raises -> List[ResultArray]:
+                mut notices: List[String], dense: Bool, mut held: IvpHeld, gathers: Bool = False) raises -> List[ResultArray]:
     """solve_ivp's answer (`ivp_plan` reads the call); with LSODA's `notes` it has the field "notes" too, LSODA_NOTES
     words a time of t_eval, NaN where the integration did not come. `dense` (one state): the fields "ts", the times of the
-    solver's own steps, and "interpolants", a row a step (optimize/dense_steps.mojo), kept as the steps are taken."""
-    var plan = ivp_plan(a, q, f, where, fun_name, t_last, own, own_given, notices)
+    solver's own steps, and "interpolants", a row a step (optimize/dense_steps.mojo), kept as the steps are taken. `held`: the
+    call's device words, made by the caller. `gathers` (odeint, one state): of a call that was lent an array the rows at t_eval
+    are left there for the caller, who then gives `held`, and there is no field y."""
+    var plan = ivp_plan(a, q, f, where, fun_name, t_last, own, own_given, notices,
+                        ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3))
     var kept = ds_words(plan.p[IV_METHOD], plan.n) if dense else 0
     if dense:
         plan.p[IV_RECORD] = 1
         plan.p[IV_DENSE] = kept
         plan.row = ivp_record_words(plan.n, plan.ne, True, plan.p[IV_STEPS], plan.p[IV_ROOM], kept)
+    var y0_there = plan.y0_there
+    # lane w922a: what the call keeps on the device (module note). `states_stay`: y at t_eval; `rows_stay`: the records of one
+    # state's own steps, for y and the interpolants
+    var states_stay = held.stays and plan.p[IV_NT] > 0
+    var rows_stay = held.stays and not plan.is_batch and plan.p[IV_RECORD] != 0
+    var wide = plan.n + plan.p[IV_NOTES]  # the words at one time of t_eval
+    var most = opt_range(plan.words + plan.ints + plan.row + plan.p[IV_NT] * wide, plan.B)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        held.open(most * plan.words, most * plan.ints, most * plan.p[IV_NT] * wide)
+        plan.lend(1 << 2 | 1 << 4 | (1 << 3 if rows_stay else 0), held.iw)
     ref p = plan.p
     ref c = plan.c
     var clock = plan.clock.copy()
@@ -669,8 +748,6 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var words = plan.words
     var ints = plan.ints
     var row = plan.row
-    var wide = n + p[IV_NOTES]  # the words at one time of t_eval
-    var most = opt_range(words + ints + row + nt * wide, B)
     # the answers a state gives: its status words, and with t_eval its states there
     var one = List[Int]()
     if is_batch:
@@ -687,18 +764,22 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var success_at = f5_flags(f5_addr(success))
     var texts = List[String]()
     var reached = List[Int](capacity=B)
-    var at_times = List[Float32](unsafe_uninit_length=max(B * nt * wide, 1))
+    var at_times = List[Float32](unsafe_uninit_length=1 if states_stay else max(B * nt * wide, 1))
     var rec = _Records()
     if stepwise or dense:  # scipy's first point is the start
         for b in range(B):  # driver-loop: over the states
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
-        rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[0]), length=B * n))  # y0
+        if y0_there and not rows_stay:  # (a batch's own steps are the host's lists)
+            rec.step_y.extend(lent_home(a[0], B * n))
+        elif not rows_stay:
+            rec.step_y.extend(Span(unsafe_ptr=f5_singles(a[0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
-    # be a second pass over them; the few ints a state are filled)
-    var ws = List[Float32](unsafe_uninit_length=most * words)
+    # be a second pass over them; the few ints a state are filled. A GPU library holds the workspace on the device alone)
+    var ws = List[Float32](unsafe_uninit_length=most * words if MEMBER_ROUTE_COLUMN_HOST else 1)
     var iw = List[Int32](length=most * ints, fill=Int32(0))
-    var rows = List[Float32](unsafe_uninit_length=max(most * row, 1))
+    var rows = List[Float32](unsafe_uninit_length=1 if rows_stay else max(most * row, 1))
+    var y_at = 0  # the device address of y at t_eval, where it stays
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, B - first)
@@ -706,15 +787,31 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         p[IV_RESUME] = 0
         var more = True
         while more:  # driver-loop: over the calls a full record needs
+            var states_at = held.states
+            var ws_at = held.ws
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                states_at = Int(at_times.unsafe_ptr()) + first * nt * wide * 4
+                ws_at = Int(ws.unsafe_ptr())
+            var rows_at = held.record(row) if rows_stay else Int(rows.unsafe_ptr())
             _ = native_descriptor_call(table, OPT_OP_IVP,
-                [a[0] + first * n * 4, Int(c.unsafe_ptr()), Int(at_times.unsafe_ptr()) + first * nt * wide * 4,
-                 Int(rows.unsafe_ptr()), Int(ws.unsafe_ptr()), Int(iw.unsafe_ptr())], p, List[Float64]())
+                [a[0] + first * n * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
+                List[Float64]())
             more = False
-            for t in range(count):  # driver-loop: over the states' status words
-                var at = t * ints
-                rec.take(rows, t * row, p[IV_STEPS] * (1 + n + kept) if p[IV_RECORD] != 0 else 0, Int(iw[at + IN_STEPS]),
-                         Int(iw[at + IN_HITS]), n, first + t, clock, kept)
-                more = more or Int(iw[at + IN_STATE]) == IVP_FULL
+            var events_at = p[IV_STEPS] * (1 + n + kept) if p[IV_RECORD] != 0 else 0
+            if rows_stay:  # (one state: the steps' times come home, and its few events' rows)
+                var steps = Int(iw[IN_STEPS])
+                var hits = Int(iw[IN_HITS])
+                held.steps.append(steps)
+                rec.take(held.rows_home(rows_at, 0, 1, 1 + n + kept, steps), 0, 0, steps, 0, 0, 0, clock, 0)
+                if hits > 0:
+                    rec.take(held.rows_home(rows_at, events_at, 2 + n, 2 + n, hits), 0, 0, 0, hits, n, 0, clock, 0)
+                more = Int(iw[IN_STATE]) == IVP_FULL
+            else:
+                for t in range(count):  # driver-loop: over the states' status words
+                    var at = t * ints
+                    rec.take(rows, t * row, events_at, Int(iw[at + IN_STEPS]), Int(iw[at + IN_HITS]), n, first + t, clock,
+                             kept)
+                    more = more or Int(iw[at + IN_STATE]) == IVP_FULL
             p[IV_RESUME] = 1
         for t in range(count):  # driver-loop: over the states (PACK of their status words)
             var at = t * ints
@@ -728,6 +825,21 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
                 success_at[b] = UInt8(1)
             texts.append(_message(state, Int(iw[at + IN_FAIL])))
             reached.append(Int(iw[at + IN_TIMES]))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:  # the states at t_eval, before the next range's are written over them
+            if not states_stay:
+                if nt > 0:
+                    held.home(count * nt * wide, Int(at_times.unsafe_ptr()) + first * nt * wide * 4)
+            elif gathers:
+                held.reached = reached[0]
+            else:
+                var m = nt if is_batch else reached[0]
+                if m > 0:
+                    if first == 0:  # (behind t, and behind LSODA's notes where the call has them)
+                        var y_shape = one.copy()
+                        y_shape.append(n)
+                        y_shape.append(m)
+                        y_at = held.made.make(String("y"), MEMBER_F32, y_shape, 4 * B * n * m, 2 if own.notes else 1)
+                    held.states_answer(y_at + 4 * first * n * m, count, n, nt, m, wide, ints)
         first += count
     _ = len(c)
     _ = len(ws)
@@ -736,7 +848,13 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     _ = len(at_times)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
-    if own.notes:
+    if own.notes and states_stay:  # (odeint's, one state: LSODA's words alone come home)
+        var notes = held.rows_home(held.states, n, LSODA_NOTES, wide, nt)
+        for k in range(reached[0] * LSODA_NOTES, nt * LSODA_NOTES):  # PACK: the times it did not come to
+            notes[k] = _nd_nan()
+        var noted: List[Int] = [nt, LSODA_NOTES]
+        fields.append(opt_put("notes", notes, 0, noted))
+    elif own.notes:
         var notes = List[Float32](capacity=B * nt * LSODA_NOTES)
         var states = List[Float32](capacity=B * nt * n)
         for k in range(B * nt):  # PACK: each time's words, parted into the state's and LSODA's
@@ -759,10 +877,12 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         var shape = one.copy()
         shape.append(n)
         shape.append(m)
-        if stepwise:
+        if stepwise and rows_stay:
+            held.step_states(fields, shape, a[0], y0_there, n, m, 1 + n + kept)
+        elif stepwise:
             reached[0] = m
             fields.append(_state_field(rec.step_y, reached, shape, B, n, m, m))
-        else:
+        elif y_at == 0 and not (gathers and states_stay):  # (else y stays on the device: made above, or by the caller)
             fields.append(_state_field(at_times, reached, shape, B, n, m, nt))
     if ne > 0:
         _event_fields(rec, ne, B, is_batch, n, fields, nesting)
@@ -780,7 +900,15 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         var ts = f5_field("ts", MEMBER_F64, List[Int](length=1, fill=steps + 1), False)
         f5_fill(ts, rec.step_t)
         fields.append(ts^)
-        fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
+        if rows_stay and steps > 0:
+            held.interpolants(fields, n, kept, steps)
+        else:
+            fields.append(opt_put("interpolants", rec.dense, 0, [steps, kept]))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if y_at != 0:
+            publish_words(_opt_ctx(), y_at, B * n * (nt if is_batch else reached[0]), MEMBER_F32)
+        if not (gathers and states_stay):
+            held.give(fields)
     return fields^
 
 
@@ -833,6 +961,32 @@ def _order(value: Int, highest: Int, name: String, where: String) raises -> Int:
     return highest if value == 0 else min(value, highest)
 
 
+def _rows_there(mut held: IvpHeld, row: List[Int], y0: Int, y0_there: Bool, shape: List[Int], wide: Int, distinct: Int,
+                mut fields: List[ResultArray]) raises:
+    """odeint's y, `shape` (times, n), on the device: each time's row of the held ones (`wide` words; of one distinct time
+    none was made, and every row is y0's); the call's one last wait."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = _opt_ctx()
+        var n = shape[1]
+        var index = List[Int32](capacity=len(row))
+        for k in range(len(row)):  # admission: the times
+            index.append(Int32(row[k]))
+        var rows = _up_i32(ctx, index)
+        var start = _up(ctx, y0, n, y0_there)
+        var address = held.made.make(String("y"), MEMBER_F32, shape, 4 * len(row) * n, 0)
+        var dst = device_view[DType.float32](ctx, address, len(row) * n)
+        var src = device_view[DType.float32](ctx, held.states if distinct > 1 else address, distinct * wide)
+        ivp_gather_launch(ctx, src, rows, start, dst, n, wide, held.reached, len(row))
+        publish_words(ctx, address, len(row) * n, MEMBER_F32)
+        held.give(fields)
+        _ = rows^
+        _ = start^
+        _ = src^
+        _ = dst^
+
+
 def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `odeint`: its signature and form of answer over LSODA, which it is in scipy (optimize/lsoda_body.mojo).
     The request is solve_ivp's, but for ints 82 and 83, whether rtol and atol are None, 84 full_output, 85 tfirst, 73
@@ -869,7 +1023,9 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var fields = List[ResultArray]()
     var notices = List[String]()
     var shape: List[Int] = [count, n]
-    var y = f5_field("y", MEMBER_F32, shape, False)
+    # lane w922a: y0 or args on the device: so is y, made there of the held rows (`_rows_there`)
+    var held = IvpHeld(n > 0 and ivp_lent_bits(q, I_DTYPE, I_DTYPE + 3) != 0)
+    var y = f5_field("y", MEMBER_F32, List[Int](length=1, fill=1) if held.stays else shape.copy(), False)
     var dst = f5_addr(y)
     var own = LsodaOptions()
     var given = String("")
@@ -891,9 +1047,10 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var along = 1.0
     var message = String("Nothing was done; the integration time was 0.")
     if distinct == 1:
-        for k in range(count):  # PACK: y0 at every time
-            for i in range(n):  # PACK: the components
-                f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
+        if not held.stays:
+            for k in range(count):  # PACK: y0 at every time
+                for i in range(n):  # PACK: the components
+                    f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
     else:
         var span: List[Float64] = [times[0], times[distinct - 1]]
         var addresses = List[Int](capacity=16)
@@ -935,24 +1092,25 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         floats[_F_MAX] = f[_F_MAX] if f[_F_MAX] > 0.0 else Float64(_nd_inf())
         var found = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())),
                                 f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[_I_TFIRST] == 0, own, given,
-                                notices, False)
+                                notices, False, held, True)
         _ = len(span)  # (read through their addresses by the integration)
         _ = len(times)
         _ = len(addresses)
         _ = len(ints)
         _ = len(floats)
-        var src = _field_address(found, "y")  # (1, n, distinct)
+        if not held.stays:
+            var src = _field_address(found, "y")  # (1, n, distinct)
 
-        def pack(k: Int) {imm row, imm src, imm dst, imm n, imm distinct}:
-            for i in range(n):  # PACK: one time's components
-                f5_singles(dst)[k * n + i] = f5_singles(src)[i * distinct + row[k]]
+            def pack(k: Int) {imm row, imm src, imm dst, imm n, imm distinct}:
+                for i in range(n):  # PACK: one time's components
+                    f5_singles(dst)[k * n + i] = f5_singles(src)[i * distinct + row[k]]
 
-        host_parallelize(pack, count, count * n)
-        for k in range(count):  # PACK: y0 itself at its own time (a step's polynomial meets it only within the tolerance)
-            if row[k] > 0:
-                break
-            for i in range(n):  # PACK: the components
-                f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
+            host_parallelize(pack, count, count * n)
+            for k in range(count):  # PACK: y0 itself at its own time (a step's polynomial meets it only within the tolerance)
+                if row[k] > 0:
+                    break
+                for i in range(n):  # PACK: the components
+                    f5_singles(dst)[k * n + i] = f5_singles(a[0])[i]
         if own.notes:
             var words = f5_singles(_field_address(found, "notes"))
             for k in range(LSODA_NOTES, distinct * LSODA_NOTES):  # PACK: the words of the times after the first
@@ -964,7 +1122,10 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
             message += "not reach are NaN."
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
         _ = len(found)
-    fields.append(y^)
+    if held.stays:
+        _rows_there(held, row, a[0], on_device(q[I_DTYPE]), shape, n + (LSODA_NOTES if own.notes else 0), distinct, fields)
+    else:
+        fields.append(y^)
     if own.notes:
         _information(notes, row, times[0], along, message, fields)
     if len(notices) > 0:

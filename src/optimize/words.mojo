@@ -496,7 +496,13 @@ comptime IVP_FULL = 4       # the record is full: the caller takes it and calls 
 comptime OW_LENT = 0  # bit k: address k of the operation is device memory (an input read, or an answer written, there)
 #: twice (the program's args_0 and args_1): where in the plan's words (minimize's A) a lent array's go, its device
 #: address, its count (0: none)
+#: Operation 6 (lane w922a) binds args alone, over their place at the END of its float block, whose host words stop there:
+#: no word of args is made on the host. Its address 4, the workspace, is device memory that the caller holds from one call to
+#: the next in every call of a GPU library (nothing of it crosses when a record fills)
 comptime OW_BOUND = 1
+#: operation 6: the device address of the states' ints, held as the workspace is (0: they go up on IV_RESUME); in the place
+#: of the second array's address, whose count is then 0
+comptime OW_STATE_INTS = 5
 comptime OPT_LENT_WORDS = 7
 
 

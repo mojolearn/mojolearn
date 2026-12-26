@@ -266,7 +266,8 @@ def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: I
 
 
 def opt_words32(p: List[Int]) -> List[Int32]:
-    """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31)."""
+    """The plan words as the Int32 words the bodies read (the door bounds every word below 2^31; the lent words behind them,
+    words.mojo OW_LENT, hold addresses, cut here and never read by a body)."""
     var y_out = List[Int32](capacity=len(p))
     for i in range(len(p)):  # small-loop(the operation's plan words)
         y_out.append(Int32(p[i]))
