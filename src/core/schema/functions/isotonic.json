@@ -37,7 +37,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn check_increasing: x must be 1-D, got shape {got_shape}", "doc": "Training data, (n_samples,)."},
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 5}, "shape_text": "ValueError: mojolearn check_increasing: x must be 1-D, got shape {got_shape}", "doc": "Training data, (n_samples,)."},
         {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn check_increasing: y must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]", "doc": "Training target, (n_samples,)."}
       ],
       "params": [
