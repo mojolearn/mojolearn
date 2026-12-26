@@ -200,20 +200,25 @@ struct FnArgs(Copyable, Movable):
             if self.forms[k] != FN_ARG_CONST:
                 continue
             var at = self.parts[k]
-            var bytes = self.held[at].copy() if self.held_dtypes[at] == MEMBER_F64 else self.held_floats[at].copy()
-            fields.append(result_shaped(String("numbers"), MEMBER_F64, self.held_dims[at], bytes^))
+            var dtype = self.held_dtypes[at]
+            var bytes = self.held[at].copy() if dtype == MEMBER_F64 or dtype == MEMBER_C128 else self.held_floats[at].copy()
+            var dims = self.held_dims[at].copy()
+            if dtype == MEMBER_C64 or dtype == MEMBER_C128:  # lane w917a: complex numbers as pairs, a last axis of 2
+                dims.append(2)
+            fields.append(result_shaped(String("numbers"), MEMBER_F64, dims^, bytes^))
         return fields^
 
-    def tensors_only(self) -> Bool:
+    def tensors_only(self, complex: Bool = False) -> Bool:
         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads
         those only: numbers reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`)
         is the caller's to judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo
-        `_function_node`). Complex numbers of the call are no tensor a rule reads."""
+        `_function_node`). Complex numbers of the call are no tensor a rule reads, but for a rule that reads them in the
+        node's arguments (`complex`: czt's w and a), to which they come as pairs."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
             var form = self.forms[k]
             if form != FN_ARG_INPUT and form != FN_ARG_CONST and form != FN_ARG_STATE:
                 return False
-            if form == FN_ARG_CONST:
+            if form == FN_ARG_CONST and not complex:
                 var dtype = self.held_dtypes[self.parts[k]]
                 if dtype == MEMBER_C64 or dtype == MEMBER_C128:
                     return False
@@ -738,7 +743,7 @@ def _typed_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args:
                 number = Float64(bitcast[DType.float32](bits))
         for b in range(width):  # small-loop(one element's bytes)
             bytes.append(UInt8(Int((word >> UInt64(8 * b)) & UInt64(255))))
-        if not pairs and dtype != MEMBER_F64:
+        if dtype != MEMBER_F64 and dtype != MEMBER_C128:  # (lane w917a: a complex64 pair's parts too, for a rule's tensor)
             _put_word(floats, bitcast[DType.uint64](number))
     if len(bytes) == 0:
         bytes.append(UInt8(0))  # (an array of no element: an address no entry reads through)

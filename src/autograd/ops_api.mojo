@@ -6257,7 +6257,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         arrays the function reads on the device. Once per node per session."""
         var made = fn_plan_build(ints)
         try:
-            if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
+            # (a rule reads tensors: a sparse or a text argument has none, lane w884; lane w917a: czt's rule reads a complex
+            # w or a given as a number in the node's arguments)
+            if made.args.tensors_only(made.name == "signal.czt"):
                 made.rule = fn_rule_find(made.name)
                 # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
                 # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's

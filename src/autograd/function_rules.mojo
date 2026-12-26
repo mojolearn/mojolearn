@@ -29,6 +29,8 @@ vendor and the host column, so the same bits):
 The last two are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   linear algebra by adjoints                                autograd/function_rules_linalg.mojo
   the Fourier family and the linear filters                 autograd/function_rules_linear.mojo
+  the other signal functions (zero phase, 2-D, resampling,  autograd/function_rules_signal2.mojo (lane w917)
+  short-time, densities, chirp, smoothing, wavelets)
   the summary statistics                                    autograd/function_rules_stats.mojo
   the solvers over a saved program (root, minimize,          autograd/function_rules_solvers.mojo (lane w883), which
   least_squares, curve_fit, solve_ivp)                      derives them: the implicit function theorem at the
@@ -70,6 +72,8 @@ from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn
 from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule
 # lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
 from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
+# lane w917: the other signal functions (8930 .. 8949)
+from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 
@@ -196,6 +200,8 @@ def _built_find(name: String) raises -> Int:
     if rule < 0:
         rule = fn_metrics_find(name)  # lane w918
     if rule < 0:
+        rule = fn_signal2_find(name)  # lane w917
+    if rule < 0:
         rule = fn_member_find(name)  # lane w887
     return rule
 
@@ -242,6 +248,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
     # statistics 8860, linear 8840, linalg 8820. A `find` answers numbers of its own range only
     if rule >= FN_RULE_MEMBER_FIRST:  # lane w887
         ruled = fn_member_rule(rule, call, build)
+    elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
+        ruled = fn_signal2_rule(rule, call, build, arguments)
     elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
         ruled = fn_metrics_rule(rule, call, build)
     elif rule >= FN_RULE_SOLVERS:  # lane w883

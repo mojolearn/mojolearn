@@ -53,6 +53,8 @@ from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 from autograd.function_rules_linalg import fn_linalg_words
 from autograd.function_rules_linear import fn_linear_words
 from autograd.function_rules_metrics import fn_metrics_words  # lane w918 (it imports rankn and the kit only: no cycle)
+# lane w917 (it imports the kit, function_rules_linear, function_bind and core/signal_lengths.mojo: none imports this module)
+from autograd.function_rules_signal2 import fn_signal2_words
 
 # the session operation codes the programs hold (autograd/ops_api.mojo OPS_*, autograd/special_session.mojo OPS_SPF_*;
 # not imported: ops_api imports this module)
@@ -1605,7 +1607,7 @@ def fn_rule_words(name: String) raises -> String:
     if name.startswith("linalg."):
         return fn_linalg_words(name)
     if name.startswith("fft.") or name.startswith("signal."):
-        return fn_linear_words(name)
+        return fn_linear_words(name) + fn_signal2_words(name)  # lane w917 (each name has words in one of the two only)
     if name.startswith("metrics.") or name.startswith("spatial."):
         return fn_metrics_words(name)  # lane w918
     var row = String("")
