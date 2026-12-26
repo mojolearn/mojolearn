@@ -6,18 +6,27 @@ matrix equations (decomposition/mateq_run.mojo) share around their triangular re
 real matrix as real and imaginary parts, a complex product as the kit's real products (x_decomp/linalg_ops_kit_run.mojo:
 the same words on every column), and the fields of the answers.
 
+BETWEEN TWO STEPS OF A GPU RUN A MATRIX STAYS ON THE DEVICE (lane w924a; `Planar.there`): `mx_keep` leaves a matrix of the kit
+there for the next step, `mx_lend` reads it, and `mx_end` ends a call with it: on the device when the call was lent an array,
+else on the host. What a run brings home is what the host decides by, and its body says which words those are.
+
 CARE: once per matrix or per product; a complex matrix's parts and pairs are laid out on the call's column (lane w778), and
 the host's loops over elements are the CPU library's. An imaginary part that is absent (`im` below 0, or no words) costs no product. No state."""
 from std.memory import unsafe_memcpy
+from max.gpu.host import DeviceBuffer
+from core.device_lent import LentAnswers, device_view, lent_marks
 from core.fn_entry_kit import FnResult, FN_C64, FN_F32
 from core.host_parallel import host_parallelize
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
 from core.result_array import result_shaped
 from core.result_store import ResultArray
 from decomposition.cplx_run import cx_form, cx_qr, cx_svd
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.schur_order_cells import SO_NONE
-from decomposition.tri_wave_run import Planar
-from gemm.linalg_fn_entry import LINALG_FN_RESULTS, _kit
+from decomposition.tri_wave_run import Planar, planar_on
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from gemm.linalg_fn_entry import LINALG_FN_CALL, LINALG_FN_RESULTS, _kit, _lent_call
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
 
 comptime MxIntPtr = MutPointer[Int, MutUntrackedOrigin]
@@ -65,6 +74,14 @@ def mx_parts(a: MxIntPtr, address: Int, rows: Int, cols: Int) raises -> Planar:
     return p^
 
 
+def mx_pairs_on(mut kit: LinKit, p: Planar) raises -> Int:
+    """p's words as the cells x 2 matrix of its (re, im) pairs on a GPU library's kit."""
+    var cells = p.rows * p.cols
+    var first = mx_on(kit, p.at(0), cells, 1, p.on_device())
+    var second = mx_on(kit, p.at(1), cells, 1, p.on_device()) if p.is_complex() else kit.zeros(cells, 1)
+    return kit.hstack2(first, second)
+
+
 def mx_pairs(a: MxIntPtr, p: Planar, dst: MxF32Ptr) raises:
     """p as complex64 words at dst (an absent imaginary part: zeros): on a GPU library its two parts set side by side as
     columns by the kit."""
@@ -72,9 +89,7 @@ def mx_pairs(a: MxIntPtr, p: Planar, dst: MxF32Ptr) raises:
     var kit = _kit(a)
     if kit.resident and cells > 0:
         try:
-            var first = kit.borrow(Int(p.re.unsafe_ptr()), cells, 1)
-            var second = kit.borrow(Int(p.im.unsafe_ptr()), cells, 1) if p.is_complex() else kit.zeros(cells, 1)
-            var both = kit.hstack2(first, second)
+            var both = mx_pairs_on(kit, p)
             unsafe_memcpy(dest=dst, src=kit.ptr(both), count=2 * cells)
             _ = len(p.re)  # lent to the kit above
         finally:
@@ -93,9 +108,10 @@ def mx_pairs(a: MxIntPtr, p: Planar, dst: MxF32Ptr) raises:
     host_parallelize(row, p.rows, 2 * p.rows * cols)
 
 
-def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raises:
+def mx_schur[DEVICE: Bool](src: Int, there: Bool, n: Int, mut t: Planar, mut z: Planar) raises:
     """A = Z T Z^H, T upper triangular, of the finite real n x n matrix at `src` (linalg.schur's own run,
-    decomposition/eig_general_run.mojo, with output='complex')."""
+    decomposition/eig_general_run.mojo, with output='complex'). there: the matrix lies on the device. On a GPU T and Z are
+    left there."""
     var run = GeRun()
     run.nb = 1
     run.n = n
@@ -104,37 +120,48 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
     run.wantt = True
     run.wantz = True
     run.complex = True
-    t = Planar(n, n, True)
-    z = Planar(n, n, True)
-    run.parts.append(mx_at(t.re))
-    run.parts.append(mx_at(t.im))
-    run.parts.append(mx_at(z.re))
-    run.parts.append(mx_at(z.im))
     var fields = FnResult(List[String](), List[Int]())  # the parts are written where they belong
     comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        t = planar_on(ctx, n, n, True, False)
+        z = planar_on(ctx, n, n, True, False)
+        run.wholes.append(t.there[2].copy())
+        run.wholes.append(z.there[2].copy())
+        run.there = 1 if there else 0
         ge_run_device(run, fields)
     else:
+        t = Planar(n, n, True)
+        z = Planar(n, n, True)
+        run.parts.append(mx_at(t.re))
+        run.parts.append(mx_at(t.im))
+        run.parts.append(mx_at(z.re))
+        run.parts.append(mx_at(z.im))
         ge_run_host(run, fields)
-    _ = len(t.re)  # written through their addresses above
-    _ = len(z.re)
+        _ = len(t.re)  # written through their addresses above
+        _ = len(z.re)
 
 
 @always_inline
-def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut t: Planar, mut z: Planar) raises:
-    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones, whose Schur form is the
-    complex iteration's own (decomposition/cplx_run.mojo)."""
+def mx_schur_of[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int, mut t: Planar,
+                                           mut z: Planar) raises:
+    """`mx_schur` of the finite n x n matrix at `src`: float32 words, or (PAIRS) complex64 ones on the host, whose Schur form
+    is the complex iteration's own (decomposition/cplx_run.mojo)."""
     comptime if PAIRS:
-        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE)
-        t = mx_split(a, form.s, n, n)
-        z = mx_split(a, form.z, n, n)
+        var form = cx_form[False, DEVICE](src, 0, n, SO_NONE, True)
+        comptime if DEVICE:
+            t = mx_split_there(a, form.there[0], n, n)
+            z = mx_split_there(a, form.there[1], n, n)
+        else:
+            t = mx_split(a, form.s, n, n)
+            z = mx_split(a, form.z, n, n)
     else:
-        mx_schur[DEVICE](src, n, t, z)
+        mx_schur[DEVICE](src, there, n, t, z)
 
 
 @always_inline
-def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int) raises -> KitPair:
-    """The rows x cols matrix at `address` on the kit: float32 words read in place, or (PAIRS) the two parts of complex64
-    ones, taken apart by the kit."""
+def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int, there: Bool = False) raises -> KitPair:
+    """The rows x cols matrix at `address` on the kit: float32 words read in place (`there`: on the device), or (PAIRS) the
+    two parts of complex64 ones on the host, taken apart by the kit."""
     comptime if PAIRS:
         var apart = kit.transpose(kit.borrow(address, rows * cols, 2))
         var first = kit.constant(Float32(0.0))
@@ -143,10 +170,23 @@ def mx_operand[PAIRS: Bool](mut kit: LinKit, address: Int, rows: Int, cols: Int)
         var im = kit.take_rows(apart, second)
         return KitPair(kit.reshape(re, rows, cols), kit.reshape(im, rows, cols))
     else:
-        return KitPair(kit.borrow(address, rows, cols), -1)
+        return KitPair(mx_on(kit, address, rows, cols, there), -1)
 
 
 # ---------------------------------------------------------------- complex operands (lane w797)
+
+
+def mx_split_there(a: MxIntPtr, pairs: DeviceBuffer[DType.float32], rows: Int, cols: Int) raises -> Planar:
+    """`mx_split` of pairs on the device, the parts left there: the pairs' cells x 2 matrix turned by the kit, whose two rows
+    are the two parts, one behind the other."""
+    var p = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, True, False)
+    var kit = _kit(a)
+    try:
+        var turned = kit.transpose(kit.lend(Int(pairs.unsafe_ptr()), rows * cols, 2))
+        kit.land(turned, p.at(0))
+    finally:
+        kit.close()
+    return p^
 
 
 def mx_split(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises -> Planar:
@@ -260,13 +300,26 @@ def mx_blocks(mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int, n
     return kit.take_rows(parts, place)
 
 
+def mx_rows(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
+    """Rows start .. stop - 1 of x: gathered on the device from a matrix that lies there, else x's own words, which are one
+    run."""
+    if start == 0 and stop == kit.r(x):
+        return x
+    if not kit.on_device(x):
+        return kit.borrow(kit.addr(x) + start * kit.c(x) * 4, stop - start, kit.c(x))
+    var index = kit.zeros(1, stop - start)
+    var p = kit.ptr(index)
+    for k in range(stop - start):  # small-loop(a row's index)
+        p[k] = Float32(start + k)
+    return kit.take_rows(x, index)
+
+
 def mx_stack_block(mut kit: LinKit, whole: Int, items: Int, side: Int, row: Int, col: Int, n: Int) raises -> Int:
-    """The n x n block at (row, col) of each of the `items` side x side matrices whose words are at address `whole`, one above
-    the other. More than one matrix: side^2 and items n below 2^24 (`mx_stack_most`)."""
+    """The n x n block at (row, col) of each of the `items` side x side matrices that lie one above the other in the kit matrix
+    `whole`. More than one matrix: side^2 and items n below 2^24 (`mx_stack_most`)."""
     if items == 1:
-        # (its rows are one run of words)
-        return mx_cols(kit, KitPair(kit.borrow(whole + row * side * 4, n, side), -1), col, col + n).re
-    var flat = kit.borrow(whole, items, side * side)
+        return mx_cols(kit, KitPair(mx_rows(kit, whole, row, row + n), -1), col, col + n).re
+    var flat = kit.reshape(whole, items, side * side)
     var rows = mx_cols(kit, KitPair(flat, -1), row * side, (row + n) * side)
     var lines = kit.reshape(rows.re, items * n, side)
     return kit.take_cols(lines, col, col + n)
@@ -280,13 +333,88 @@ def mx_stack_most(side: Int) -> Int:
     return max((F32_INDEX_MAX - 1) // (2 * side), 1)
 
 
-def mx_split_stack(mut kit: LinKit, stack: Int, items: Int, n: Int, mut parts: List[Planar]) raises:
-    """The n x n matrices that lie one above the other in the kit matrix `stack`, appended to parts, one copy each."""
-    var words = kit.ptr(stack)
-    for k in range(items):  # driver-loop: over the stack's matrices
-        var p = Planar(n, n, False)
-        unsafe_memcpy(dest=mx_at(p.re), src=words + k * n * n, count=n * n)
-        parts.append(p^)
+struct StackOut(Movable):
+    """The float32 words of a stack's answers, which a run writes (`put`). A field of the call (`name`): device memory when the
+    call was lent an array, else the field's own host bytes, which `end` hands over. Or words for the run's next step: device
+    memory in a GPU library, else host words, alive as long as this value."""
+    var at: Int
+    var there: Bool
+    var name: String
+    var shape: List[Int]
+    var data: List[UInt8]
+    var rooms: LentAnswers
+
+    def __init__(out self, count: Int) raises:
+        """`count` words for the run's next step."""
+        self.name = String("")
+        self.shape = List[Int]()
+        self.data = List[UInt8]()
+        self.rooms = LentAnswers(True)
+        self.there = not MEMBER_ROUTE_COLUMN_HOST
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+            self.at = Int(self.data.unsafe_ptr())
+        else:
+            self.at = self.rooms.room(count)
+
+    def __init__(out self, a: MxIntPtr, var name: String, shape: List[Int]) raises:
+        var count = 1
+        for k in range(len(shape)):  # small-loop(the field's axes)
+            count *= shape[k]
+        self.rooms = LentAnswers(False)
+        self.there = a[LINALG_FN_CALL] != 0 and count > 0
+        self.shape = shape.copy()
+        self.data = List[UInt8]()
+        if self.there:
+            self.name = String("")
+            self.at = _lent_call(a)[].make(_mx_results(a)[], name^, shape)
+        else:
+            self.name = name^
+            self.data = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+            self.at = Int(self.data.unsafe_ptr())
+
+    def put(self, mut kit: LinKit, m: Int, offset: Int) raises:
+        """The kit matrix m as the field's words from `offset` on: one copy."""
+        if self.there:
+            kit.land(m, self.at + 4 * offset)
+        else:
+            unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=self.at) + offset, src=kit.ptr(m), count=kit.n(m))
+
+    def end(mut self, a: MxIntPtr) raises:
+        """The field, once every word is written. (One on the device is the call's from the start.)"""
+        if self.there:
+            return
+        var data = List[UInt8]()
+        swap(data, self.data)
+        _mx_results(a)[].append(result_shaped(self.name.copy(), FN_F32, self.shape, data^))
+
+    def keep(self):
+        """Named after the last read of the words."""
+        pass
+
+
+def mx_gathered(mut kit: LinKit, addresses: List[Int], first: Int, count: Int, n: Int) raises -> Int:
+    """The n x n float32 matrices at device addresses[first .. first + count - 1], which lie in one stack in any order and
+    any number of times (a broadcast), one above the other: the stack lent to the kit once and one gather of its rows."""
+    var bytes = n * n * 4
+    var low = addresses[first]
+    var high = low
+    for k in range(count):  # small-loop(one address a matrix)
+        low = min(low, addresses[first + k])
+        high = max(high, addresses[first + k])
+    var whole = kit.lend(low, ((high - low) // bytes + 1) * n, n)
+    var index = kit.zeros(1, count * n)
+    var p = kit.ptr(index)
+    for k in range(count):  # small-loop(a row's index)
+        var start = (addresses[first + k] - low) // bytes * n
+        for r in range(n):
+            p[k * n + r] = Float32(start + r)
+    return kit.take_rows(whole, index)
+
+
+@always_inline
+def _mx_results(a: MxIntPtr) -> MutPointer[List[ResultArray], MutUntrackedOrigin]:
+    return MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
 
 
 def mx_real_form(mut kit: LinKit, x: KitPair) raises -> Int:
@@ -331,18 +459,18 @@ def mx_real_words(a: MxIntPtr, p: Planar) raises -> List[Float32]:
         kit.close()
 
 
-def mx_from_real(a: MxIntPtr, words: List[Float32], rows: Int, cols: Int) raises -> Planar:
-    """X + i Y of its real form (2 rows x 2 cols words): the first block column."""
+def mx_from_real(a: MxIntPtr, words: Int, there: Bool, rows: Int, cols: Int) raises -> Planar:
+    """X + i Y, on the host, of its real form (2 rows x 2 cols words at address `words`; there: on the device): the first
+    block column."""
     var kit = _kit(a)
     try:
-        var whole = kit.borrow(Int(words.unsafe_ptr()), 2 * rows, 2 * cols)
+        var whole = mx_on(kit, words, 2 * rows, 2 * cols, there)
         var half = mx_cols(kit, KitPair(whole, -1), 0, cols)
         # (the real part's rows lie before the imaginary part's: two runs of words)
         var p = Planar(rows, cols, True)
         var src = kit.ptr(half.re)
         unsafe_memcpy(dest=mx_at(p.re), src=src, count=rows * cols)
         unsafe_memcpy(dest=mx_at(p.im), src=src + rows * cols, count=rows * cols)
-        _ = len(words)  # lent to the kit above
         return p^
     finally:
         kit.close()
@@ -404,8 +532,14 @@ def mx_any(mut kit: LinKit, im: Int, words: List[Float32]) raises -> Bool:
 
 
 def mx_lend(mut kit: LinKit, p: Planar, keep_im: Bool = True) raises -> KitPair:
-    """p on the kit, read in place (the caller names p after the kit's last read); an imaginary part of zeros is left out."""
+    """p on the kit, read in place (the caller names p after the kit's last read); an imaginary part of zeros is left out. A
+    matrix on the device is one device copy a part, and one flag word home says whether its imaginary part is zeros."""
     var im = -1
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if p.on_device():
+            if keep_im and p.is_complex() and lent_marks(process_ctx[TD_CTX_SLOT](), p.at(1), p.rows * p.cols) != 0:
+                im = kit.lend(p.at(1), p.rows, p.cols)
+            return KitPair(kit.lend(p.at(0), p.rows, p.cols), im)
     if keep_im and p.is_complex():
         im = kit.borrow(Int(p.im.unsafe_ptr()), p.rows, p.cols)
         if not mx_any(kit, im, p.im):
@@ -449,6 +583,37 @@ def mx_take(mut kit: LinKit, x: KitPair) raises -> Planar:
     return p^
 
 
+def mx_keep(mut kit: LinKit, x: KitPair, whole: Bool = False) raises -> Planar:
+    """x for the next step of the run: left on the device of a GPU kit (one device copy a part), on the host `mx_take`.
+    whole: with an imaginary part, zeros when x has none."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if kit.resident:
+            var rows = kit.r(x.re)
+            var cols = kit.c(x.re)
+            var p = planar_on(process_ctx[TD_CTX_SLOT](), rows, cols, whole or x.im >= 0, whole and x.im < 0)
+            kit.land(x.re, p.at(0))
+            if x.im >= 0:
+                kit.land(x.im, p.at(1))
+            return p^
+    var p = mx_take(kit, x)
+    return mx_filled(p^) if whole else p^
+
+
+def mx_end(a: MxIntPtr, mut kit: LinKit, x: KitPair) raises -> Planar:
+    """x, a matrix the call answers: on the device when the call was lent an array, else on the host."""
+    return mx_keep(kit, x) if a[LINALG_FN_CALL] != 0 else mx_take(kit, x)
+
+
+def mx_address(mut kit: LinKit, m: Int, mut rooms: LentAnswers) raises -> Int:
+    """The address of the kit matrix m for a run that reads one: device words of `rooms`, which the caller names after that
+    run's wait, on a GPU kit; else the kit's own host words."""
+    if not kit.resident:
+        return kit.addr(m)
+    var at = rooms.room(kit.n(m))
+    kit.land(m, at)
+    return at
+
+
 def mx_on(mut kit: LinKit, address: Int, rows: Int, cols: Int, there: Bool) raises -> Int:
     """The rows x cols float32 matrix at `address` on the kit: host words read in place, or (`there`: the array was lent on
     the device; lane w924) one device copy of them."""
@@ -473,13 +638,42 @@ struct MxOut(Movable):
             self.part = mx_take(kit, KitPair(m, -1))
 
 
-def mx_back(mut kit: LinKit, z: Planar, u: Planar, want_im: Bool) raises -> Planar:
-    """Z U Z^H; want_im False: its real part alone."""
+def mx_back(a: MxIntPtr, mut kit: LinKit, z: Planar, u: Planar, want_im: Bool) raises -> Planar:
+    """Z U Z^H, a matrix the call answers; want_im False: its real part alone."""
     var zk = mx_lend(kit, z)
     var uk = mx_lend(kit, u)
     var half = mx_mul(kit, zk, uk)
     var whole = mx_mul(kit, half, zk, hy=True, want_im=want_im)
-    return mx_take(kit, whole)
+    return mx_end(a, kit, whole)
+
+
+def _field_there(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar],
+                 complex: Bool) raises:
+    """`mx_field` of answers on the device, of which there is one or more, each of a word or more (`mx_end`): the field is
+    device memory. One device copy a real answer; a complex one's parts set side by side as pairs by the kit."""
+    var cells = rows * cols
+    var shape = batch.copy()
+    shape.append(rows)
+    shape.append(cols)
+    var item = 8 if complex else 4
+    var at = _lent_call(a)[].made.make(name^, FN_C64 if complex else FN_F32, shape, len(parts) * cells * item,
+                                       len(_mx_results(a)[]))
+    if not complex:
+        # (each answer was published when the kit left it: `mx_keep`)
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var field = device_view[DType.float32](ctx, at, len(parts) * cells)
+        for k in range(len(parts)):  # driver-loop: over the stack's answers, one copy each, enqueued
+            ctx.enqueue_copy(dst_buf=field.create_sub_buffer[DType.float32](k * cells, cells), src_buf=parts[k].there[0])
+        ctx.synchronize()
+        _ = field^  # a view, written by the copies the wait ended
+        return
+    for k in range(len(parts)):  # driver-loop: over the stack's answers
+        var kit = _kit(a)
+        try:
+            var pairs = mx_pairs_on(kit, parts[k])
+            kit.land(pairs, at + k * cells * item)
+        finally:
+            kit.close()
 
 
 def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: Int, parts: List[Planar],
@@ -491,6 +685,10 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
         if parts[k].is_complex():
             complex = True
     var cells = rows * cols
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if a[LINALG_FN_CALL] != 0 and cells * len(parts) > 0:
+            _field_there(a, name^, batch, rows, cols, parts, complex)
+            return
     var width = 2 if complex else 1
     var data = List[UInt8](unsafe_uninit_length=max(len(parts) * cells * width * 4, 8))
     var dst = MxF32Ptr(unsafe_from_address=Int(data.unsafe_ptr()))
@@ -504,5 +702,4 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
     var shape = batch.copy()
     shape.append(rows)
     shape.append(cols)
-    MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])[].append(
-        result_shaped(name^, FN_C64 if complex else FN_F32, shape, data^))
+    _mx_results(a)[].append(result_shaped(name^, FN_C64 if complex else FN_F32, shape, data^))

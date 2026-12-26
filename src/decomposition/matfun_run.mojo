@@ -33,15 +33,26 @@ over the indices of a move, or over one matrix's n eigenvalues. No state."""
 from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
+from core.device_lent import LentAnswers
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.neural_context import process_ctx
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, MxOut, mx_at, mx_back, mx_blocks, mx_joined, mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_parts,
-    mx_real_form, mx_real_words, mx_schur_of, mx_solve, mx_split, mx_split_stack, mx_stack_block, mx_stack_most, mx_take,
+    KitPair, MxF32Ptr, MxIntPtr, StackOut, mx_address, mx_at, mx_back, mx_blocks, mx_end, mx_gathered, mx_joined, mx_keep,
+    mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_pairs_on, mx_parts, mx_real_form, mx_real_words, mx_rows, mx_schur_of,
+    mx_solve, mx_split, mx_stack_block, mx_stack_most, mx_take,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
-from decomposition.tri_wave_run import Planar, tw_log, tw_run, tw_spread
-from gemm.linalg_fn_entry import linalg_fn_expm_into, linalg_fn_expm_pairs_into, _kit
+from decomposition.tri_wave_run import (
+    Planar, planar_on, planar_zeros, tw_diagonal, tw_log, tw_run, tw_set_diagonal, tw_spread,
+)
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from gemm.linalg_fn_entry import (
+    LINALG_FN_LIN, linalg_fn_entry_ref, linalg_fn_expm_into, linalg_fn_expm_pairs_into, linalg_fn_expm_there,
+    _expm_pairs_there, _kit, _lin_call,
+)
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, LinKit, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_SVDVALS
 
 #: What stands for an exactly zero eigenvalue in logm (SciPy's ad hoc 1e-20)
 comptime MF_TRI_EPS = Float32(1.0e-20)
@@ -71,15 +82,15 @@ struct _Spectrum(Movable):
     var negative: Bool  # the principal value leaves the reals: an eigenvalue on the negative real axis, a complex matrix
     var pairs: Bool  # a complex pair
 
-    def __init__(out self, t: Planar, complex: Bool = False):
-        var n = t.rows
+    def __init__(out self, diagonal: List[Float32], complex: Bool = False):
+        """diagonal: the eigenvalues as (re, im) pairs (decomposition/tri_wave_run.mojo `tw_diagonal`)."""
         self.largest = Float32(0.0)
         self.zeros = False
         self.negative = complex
         self.pairs = False
-        for i in range(n):  # small-loop(the diagonal: n eigenvalues, once per matrix)
-            var re = t.re[i * n + i]
-            var im = t.im[i * n + i]
+        for i in range(len(diagonal) // 2):  # small-loop(the diagonal: n eigenvalues, once per matrix)
+            var re = diagonal[2 * i]
+            var im = diagonal[2 * i + 1]
             self.largest = max(self.largest, ge_hypot(re, im))
             if im != Float32(0.0):
                 self.pairs = True
@@ -89,14 +100,17 @@ struct _Spectrum(Movable):
                 self.zeros = True
 
 
-# PAIRS of the functions below: the matrix at `src` is complex64 words, and so is the answer.
+# PAIRS of the functions below: the matrix at `src` is complex64 words, and so is the answer. there: the (float32) matrix at
+# `src` lies on the device. BETWEEN THE STEPS of sqrtm, logm, signm and the powers the Schur form, the function of T and the
+# products stay on a GPU; the host reads the n eigenvalues (is the matrix singular, does the answer leave the reals), a flag
+# word a complex factor, and the recurrence's zero divisors, a word a row.
 
 
-def mf_estimate[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> Float32:
+def mf_estimate[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) raises -> Float32:
     """funm's errest (scipy/linalg/_matfuncs.py funm, disp=False) of the matrix at `src`."""
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
-    mx_schur_of[DEVICE, PAIRS](a, src, n, t, z)
+    mx_schur_of[DEVICE, PAIRS](a, src, there, n, t, z)
     var least = Float32(0.0)
     var size = Float32(0.0)
     tw_spread[DEVICE](t, least, size)
@@ -108,19 +122,19 @@ def mf_estimate[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises
 def _back(a: MxIntPtr, z: Planar, u: Planar, want_im: Bool) raises -> Planar:
     var kit = _kit(a)
     try:
-        return mx_back(kit, z, u, want_im)
+        return mx_back(a, kit, z, u, want_im)
     finally:
         kit.close()
 
 
-def mf_sqrt[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut notes: MfNotes) raises -> Planar:
+def mf_sqrt[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int, mut notes: MfNotes) raises -> Planar:
     """The principal square root of the matrix at `src`."""
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
-    mx_schur_of[DEVICE, PAIRS](a, src, n, t, z)
-    var spectrum = _Spectrum(t, PAIRS)
+    mx_schur_of[DEVICE, PAIRS](a, src, there, n, t, z)
+    var spectrum = _Spectrum(tw_diagonal[DEVICE](t), PAIRS)
     var none = Planar(1, 1, True)
-    var r = Planar(n, n, True)
+    var r = planar_zeros[DEVICE](n, n)
     if tw_run[TW_SQRT, DEVICE](t, none, r, tf_mul(Float32(n) * GE_EPS, spectrum.largest)):
         raise Error("LinAlgError: mojolearn.linalg.sqrtm: the matrix has no square root (its zero eigenvalue has too few "
             + "eigenvectors)")
@@ -130,35 +144,39 @@ def mf_sqrt[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut notes:
     return _back(a, z, r, spectrum.negative)
 
 
-def mf_log[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, mut notes: MfNotes) raises -> Planar:
+def mf_log[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int, mut notes: MfNotes) raises -> Planar:
     """The principal logarithm of the matrix at `src`."""
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
-    mx_schur_of[DEVICE, PAIRS](a, src, n, t, z)
-    var spectrum = _Spectrum(t, PAIRS)
+    mx_schur_of[DEVICE, PAIRS](a, src, there, n, t, z)
+    var diagonal = tw_diagonal[DEVICE](t)
+    var spectrum = _Spectrum(diagonal, PAIRS)
     if spectrum.zeros:
         notes.add(1, String("The logm input matrix is exactly singular."))
         for i in range(n):  # small-loop(the diagonal, of a singular matrix)
-            if t.re[i * n + i] == Float32(0.0) and t.im[i * n + i] == Float32(0.0):
-                t.re[i * n + i] = MF_TRI_EPS
+            if diagonal[2 * i] == Float32(0.0) and diagonal[2 * i + 1] == Float32(0.0):
+                diagonal[2 * i] = MF_TRI_EPS
+        tw_set_diagonal[DEVICE](t, diagonal)
     var l = tw_log[DEVICE](t)
     return _back(a, z, l, spectrum.negative)
 
 
-def mf_sign[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> Planar:
+def mf_sign[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) raises -> Planar:
     """The matrix sign function of the matrix at `src`: real for a real matrix."""
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
-    mx_schur_of[DEVICE, PAIRS](a, src, n, t, z)
-    var spectrum = _Spectrum(t)
-    var cut = tf_mul(MF_SIGN_CUT, spectrum.largest)
-    var s = Planar(n, n, True)
+    mx_schur_of[DEVICE, PAIRS](a, src, there, n, t, z)
+    var diagonal = tw_diagonal[DEVICE](t)
+    var cut = tf_mul(MF_SIGN_CUT, _Spectrum(diagonal).largest)
+    var signs = List[Float32](length=2 * n, fill=Float32(0.0))
     for i in range(n):  # small-loop(the diagonal: n eigenvalues, once per matrix)
-        var re = t.re[i * n + i]
+        var re = diagonal[2 * i]
         if re > cut:
-            s.re[i * n + i] = Float32(1.0)
+            signs[2 * i] = Float32(1.0)
         elif re < -cut:
-            s.re[i * n + i] = Float32(-1.0)
+            signs[2 * i] = Float32(-1.0)
+    var s = planar_zeros[DEVICE](n, n)
+    tw_set_diagonal[DEVICE](s, signs)
     var none = Planar(1, 1, True)
     _ = tw_run[TW_SIGN, DEVICE](t, none, s, Float32(0.0))
     return _back(a, z, s, PAIRS)
@@ -181,11 +199,11 @@ def _integer_power(mut kit: LinKit, x: Int, power: Int) raises -> Int:
     return result
 
 
-def _whole_power(mut kit: LinKit, src: Int, n: Int, power: Int) raises -> Int:
+def _whole_power(mut kit: LinKit, src: Int, there: Bool, n: Int, power: Int) raises -> Int:
     """A^power of the matrix at `src` for any integer: the identity for 0, the inverse's power below it."""
     if power == 0:
         return kit.eye(n, n)
-    var x = kit.borrow(src, n, n)
+    var x = mx_on(kit, src, n, n, there)
     if power > 0:
         return _integer_power(kit, x, power)
     var singular = False
@@ -223,11 +241,11 @@ def _pair_whole_power(mut kit: LinKit, src: Int, n: Int, power: Int) raises -> K
 
 
 @always_inline
-def _power_on[PAIRS: Bool](mut kit: LinKit, src: Int, n: Int, power: Int) raises -> KitPair:
+def _power_on[PAIRS: Bool](mut kit: LinKit, src: Int, there: Bool, n: Int, power: Int) raises -> KitPair:
     comptime if PAIRS:
         return _pair_whole_power(kit, src, n, power)
     else:
-        return KitPair(_whole_power(kit, src, n, power), -1)
+        return KitPair(_whole_power(kit, src, there, n, power), -1)
 
 
 @always_inline
@@ -243,9 +261,33 @@ def _power_of(z: CF, t: Float32) -> CF:
     return CF(tf_mul(size, identical_cos(turn)), tf_mul(size, identical_sin(turn)))
 
 
-def _exp_planar(a: MxIntPtr, x: Planar) raises -> Planar:
-    """exp of an n x n matrix, complex (linalg.expm's own route) or real."""
+def _exp_planar_there(a: MxIntPtr, x: Planar) raises -> Planar:
+    """`_exp_planar` of a matrix on the device: the same routes, and nothing comes home but their statuses."""
     var n = x.rows
+    var made = planar_on(process_ctx[TD_CTX_SLOT](), n, n, x.is_complex(), False)
+    if not x.is_complex():
+        linalg_fn_expm_there(a, x.at(0), made.at(0), 1, n)
+        return made^
+    var rooms = LentAnswers(True)
+    var kit = _kit(a)
+    try:
+        var source = mx_pairs_on(kit, x)
+        var pairs = _expm_pairs_there(a, rooms, kit, source, 1, n, 0)
+        # (turned, the pairs' two columns are the two parts, one behind the other)
+        var parts = kit.transpose(pairs)
+        kit.land(parts, made.at(0))
+    finally:
+        kit.close()
+    _ = rooms^  # the forms' words: the copy above has waited
+    return made^
+
+
+def _exp_planar(a: MxIntPtr, x: Planar) raises -> Planar:
+    """exp of an n x n matrix, complex (linalg.expm's own route) or real, where the matrix lies."""
+    var n = x.rows
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if x.on_device():
+            return _exp_planar_there(a, x)
     if not x.is_complex():
         var made = Planar(n, n, False)
         linalg_fn_expm_into(a, Int(x.re.unsafe_ptr()), made.re, 1, n)
@@ -267,8 +309,9 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     var made = False
     var none = Planar(1, 1, True)
     while left > Float32(0.0):  # driver-loop: over the bits of the exponent (a float32's: 24 past its first)
-        var next = Planar(n, n, True)
-        if tw_run[TW_SQRT, DEVICE](root, none, next, tf_mul(Float32(n) * GE_EPS, _Spectrum(root).largest)):
+        var next = planar_zeros[DEVICE](n, n)
+        var size = _Spectrum(tw_diagonal[DEVICE](root)).largest
+        if tw_run[TW_SQRT, DEVICE](root, none, next, tf_mul(Float32(n) * GE_EPS, size)):
             return False
         root = next^
         left = tf_mul(left, Float32(2.0))
@@ -284,7 +327,7 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
             var uk = mx_lend(kit, u)
             var rk = mx_lend(kit, root)
             var product = mx_mul(kit, uk, rk)
-            var held = mx_take(kit, product)
+            var held = mx_keep(kit, product)
             _ = len(root.re)  # lent to the kit above
             u = held^
         finally:
@@ -292,21 +335,22 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     return True
 
 
-def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises -> Planar:
+def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int, power: Float64) raises -> Planar:
     """The matrix at `src` to the power `power` (finite)."""
     var whole = Int(power)
     var rest = Float32(power - Float64(whole))
     if rest == Float32(0.0):
         var kit = _kit(a)
         try:
-            var made = _power_on[PAIRS](kit, src, n, whole)
-            return mx_take(kit, made)
+            var made = _power_on[PAIRS](kit, src, there, n, whole)
+            return mx_end(a, kit, made)
         finally:
             kit.close()
     var t = Planar(0, 0, True)
     var z = Planar(0, 0, True)
-    mx_schur_of[DEVICE, PAIRS](a, src, n, t, z)
-    var spectrum = _Spectrum(t, PAIRS)
+    mx_schur_of[DEVICE, PAIRS](a, src, there, n, t, z)
+    var diagonal = tw_diagonal[DEVICE](t)
+    var spectrum = _Spectrum(diagonal, PAIRS)
     var u = Planar(0, 0, False)
     if spectrum.zeros:
         if power < 0.0:
@@ -316,12 +360,12 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
                 raise Error("LinAlgError: mojolearn.linalg.fractional_matrix_power: the matrix has no power "
                     + String(power) + " (its zero eigenvalue has too few eigenvectors)")
             # A^whole A^rest does not exist as a product, A^power as a function of A does: SciPy's recurrence
-            var f = Planar(n, n, True)
             for i in range(n):  # small-loop(the diagonal: n eigenvalues, once per matrix)
-                var at = i * n + i
-                var v = _power_of(CF(t.re[at], t.im[at]), Float32(power))
-                f.re[at] = v[0]
-                f.im[at] = v[1]
+                var v = _power_of(CF(diagonal[2 * i], diagonal[2 * i + 1]), Float32(power))
+                diagonal[2 * i] = v[0]
+                diagonal[2 * i + 1] = v[1]
+            var f = planar_zeros[DEVICE](n, n)
+            tw_set_diagonal[DEVICE](f, diagonal)
             var none = Planar(1, 1, True)
             _ = tw_run[TW_PARLETT, DEVICE](t, none, f, Float32(0.0))
             return _back(a, z, f, spectrum.negative)
@@ -336,7 +380,7 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
             var im = -1
             if held.im >= 0:
                 im = kit.ew(OP_SCALE, held.im, scalar=Float64(rest))
-            scaled = mx_take(kit, KitPair(re, im))
+            scaled = mx_keep(kit, KitPair(re, im))
             _ = len(l.re)  # lent to the kit above
         finally:
             kit.close()
@@ -348,9 +392,9 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
         var half = mx_mul(last, zk, uk)
         var made = mx_mul(last, half, zk, hy=True, want_im=spectrum.negative)
         if whole != 0:
-            var left = _power_on[PAIRS](last, src, n, whole)
+            var left = _power_on[PAIRS](last, src, there, n, whole)
             made = mx_mul(last, left, made)
-        var answer = mx_take(last, made)
+        var answer = mx_end(a, last, made)
         _ = len(z.re)  # lent to the kit above
         _ = len(u.re)
         return answer^
@@ -361,8 +405,14 @@ def mf_power[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, src: Int, n: Int, power: Fl
 # ---------------------------------------------------------------- the functions of the exponential
 
 
-# The exponential's request is matrices in host memory (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`); the stacks that go
-# in and the blocks that come out are moved by the kit, on the call's column.
+# The exponential's request is matrices by address (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`, of host memory;
+# `linalg_fn_expm_there`, of device memory); the stacks that go in and the blocks that come out are moved by the kit, on the
+# call's column, and on a GPU neither comes home.
+
+#: which of the two functions of an exponential a call answers
+comptime MF_EVEN = 0  # cos, cosh
+comptime MF_ODD = 1  # sin, sinh
+comptime MF_QUOTIENT = 2  # tan, tanh
 
 #: The words of the block matrices one call of the exponential is given (256 MB): a longer stack goes in parts, so that the
 #: memory of a call does not grow with the stack
@@ -374,78 +424,102 @@ def _stack_most(side: Int) -> Int:
     return min(mx_stack_most(side), max(MF_STACK_WORDS // (side * side), 1))
 
 
-def _exp_of_blocks(a: MxIntPtr, mut kit: LinKit, b0: Int, b1: Int, b2: Int, b3: Int, items: Int,
-                   n: Int) raises -> List[Float32]:
-    """The exponentials of the `items` matrices [[b0, b1], [b2, b3]] of order 2 n (`mx_blocks`)."""
-    var stack = mx_blocks(kit, b0, b1, b2, b3, items, n)
-    var whole = List[Float32](length=items * 4 * n * n, fill=Float32(0.0))
-    linalg_fn_expm_into(a, kit.addr(stack), whole, items, 2 * n)
-    return whole^
+struct ExpWords(Movable):
+    """The words of one call's exponentials, alive until its kit has read them: a list on the host column, device rooms on a
+    GPU."""
+    var host: List[Float32]
+    var rooms: LentAnswers
+
+    def __init__(out self):
+        self.host = List[Float32]()
+        self.rooms = LentAnswers(True)
+
+    def exp(mut self, a: MxIntPtr, mut kit: LinKit, stack: Int, items: Int, side: Int) raises -> Int:
+        """The exponentials of the `items` matrices of order `side` that lie one above the other in the kit matrix `stack`, as
+        a matrix of the kit laid out the same. Once a value of this struct."""
+        var words = items * side * side
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if kit.resident:
+                var src = mx_address(kit, stack, self.rooms)
+                var dst = self.rooms.room(words)
+                linalg_fn_expm_there(a, src, dst, items, side)
+                return kit.lend(dst, items * side, side)
+        self.host = List[Float32](length=words, fill=Float32(0.0))
+        linalg_fn_expm_into(a, kit.addr(stack), self.host, items, side)
+        return kit.borrow(Int(self.host.unsafe_ptr()), items * side, side)
+
+    def keep(self):
+        """Named after the kit's last read."""
+        pass
 
 
-def mf_cos_sin(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
-    """cos and sin of the `items` real matrices at `src`, one exponential of order 2 n each."""
+def _answered(mut kit: LinKit, even: Int, odd: Int, want: Int, first: Int, items: Int, n: Int, dst: StackOut) raises:
+    """What the call answers of a part of its stack, `items` matrices from matrix `first` on: `even`, `odd` (stacks of the
+    kit; the one that is not wanted may be -1) or solve(even, odd) per matrix (SciPy's tanm and tanhm)."""
+    if want != MF_QUOTIENT:
+        dst.put(kit, even if want == MF_EVEN else odd, first * n * n)
+        return
+    for k in range(items):  # driver-loop: over the stack's matrices
+        var singular = False
+        var c = mx_rows(kit, even, k * n, (k + 1) * n)
+        var s = mx_rows(kit, odd, k * n, (k + 1) * n)
+        var x = kit.gesv(c, s, singular)
+        if singular:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + String(first + k) + "] are singular.")
+        dst.put(kit, x, (first + k) * n * n)
+
+
+def mf_cos_sin(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, want: Int, dst: StackOut) raises:
+    """cos, sin or tan (`want`) of the `items` real matrices at `src` (there: on the device), one exponential of order 2 n
+    each."""
     var most = _stack_most(2 * n)
     for first in range(0, items, most):  # driver-loop: over the parts of a large stack (one, else)
         var count = min(most, items - first)
+        var made = ExpWords()
         var kit = _kit(a)
         try:
-            var x = kit.borrow(src + first * n * n * 4, count * n, n)
+            var x = mx_on(kit, src + first * n * n * 4, count * n, n, there)
             var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
             var zero = kit.zeros(count * n, n)
-            var whole = _exp_of_blocks(a, kit, zero, minus, x, zero, count, n)
-            var at = Int(whole.unsafe_ptr())
-            var c = mx_stack_block(kit, at, count, 2 * n, 0, 0, n)
-            mx_split_stack(kit, c, count, n, cosines)
-            var s = mx_stack_block(kit, at, count, 2 * n, n, 0, n)
-            mx_split_stack(kit, s, count, n, sines)
-            _ = len(whole)  # lent to the kit above
+            var stack = mx_blocks(kit, zero, minus, x, zero, count, n)
+            var whole = made.exp(a, kit, stack, count, 2 * n)
+            var c = mx_stack_block(kit, whole, count, 2 * n, 0, 0, n) if want != MF_ODD else -1
+            var s = mx_stack_block(kit, whole, count, 2 * n, n, 0, n) if want != MF_EVEN else -1
+            _answered(kit, c, s, want, first, count, n, dst)
+            made.keep()  # lent to the kit above
         finally:
             kit.close()
 
 
-def mf_cosh_sinh(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
-    """cosh and sinh of the `items` real matrices at `src`, from exp(A) and exp(-A): the A of the stack, then the -A, so
-    that the sums and differences are one kit operation each for the whole stack."""
-    var words = items * n * n
-    var whole = List[Float32](length=2 * words, fill=Float32(0.0))
-    var kit = _kit(a)
-    try:
-        var x = kit.borrow(src, items * n, n)
-        var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
-        var both = mx_over(kit, x, minus)
-        linalg_fn_expm_into(a, kit.addr(both), whole, 2 * items, n)
-        var up = kit.borrow(Int(whole.unsafe_ptr()), items * n, n)
-        var down = kit.borrow(Int(whole.unsafe_ptr()) + words * 4, items * n, n)
-        var sum = kit.ew(OP_ADD, up, down)
-        var difference = kit.ew(OP_SUB, up, down)
-        var c = kit.ew(OP_SCALE, sum, scalar=0.5)
-        var s = kit.ew(OP_SCALE, difference, scalar=0.5)
-        mx_split_stack(kit, c, items, n, cosines)
-        mx_split_stack(kit, s, items, n, sines)
-        _ = len(whole)  # lent to the kit above
-    finally:
-        kit.close()
-
-
-def mf_quotient(a: MxIntPtr, cosines: List[Planar], sines: List[Planar], mut tangents: List[Planar]) raises:
-    """solve(cos, sin) per matrix (SciPy's tanm and tanhm)."""
-    var kit = _kit(a)
-    try:
-        for k in range(len(cosines)):  # driver-loop: over the stack's matrices
-            var singular = False
-            var c = mx_lend(kit, cosines[k])
-            var s = mx_lend(kit, sines[k])
-            var x = kit.gesv(c.re, s.re, singular)
-            if singular:
-                raise Error("LinAlgError: A singular matrix detected: slice(s) [" + String(k) + "] are singular.")
-            tangents.append(mx_take(kit, KitPair(x, -1)))
-    finally:
-        kit.close()
+def mf_cosh_sinh(a: MxIntPtr, src: Int, there: Bool, items: Int, n: Int, want: Int, dst: StackOut) raises:
+    """cosh, sinh or tanh (`want`) of the `items` real matrices at `src` (there: on the device), from exp(A) and exp(-A): the A
+    of the stack, then the -A, so that the sum and the difference are one kit operation each for the whole stack."""
+    var most = max(_stack_most(n) // 2, 1)
+    for first in range(0, items, most):  # driver-loop: over the parts of a large stack (one, else)
+        var count = min(most, items - first)
+        var made = ExpWords()
+        var kit = _kit(a)
+        try:
+            var x = mx_on(kit, src + first * n * n * 4, count * n, n, there)
+            var minus = kit.ew(OP_SCALE, x, scalar=-1.0)
+            var both = mx_over(kit, x, minus)
+            var whole = made.exp(a, kit, both, 2 * count, n)
+            var up = mx_rows(kit, whole, 0, count * n)
+            var down = mx_rows(kit, whole, count * n, 2 * count * n)
+            var c = -1
+            var s = -1
+            if want != MF_ODD:
+                c = kit.ew(OP_SCALE, kit.ew(OP_ADD, up, down), scalar=0.5)
+            if want != MF_EVEN:
+                s = kit.ew(OP_SCALE, kit.ew(OP_SUB, up, down), scalar=0.5)
+            _answered(kit, c, s, want, first, count, n, dst)
+            made.keep()  # lent to the kit above
+        finally:
+            kit.close()
 
 
 def mf_pair_quotient(a: MxIntPtr, cosines: List[Planar], sines: List[Planar], mut tangents: List[Planar]) raises:
-    """`mf_quotient` of complex matrices."""
+    """solve(cos, sin) per complex matrix (SciPy's tanm and tanhm)."""
     var kit = _kit(a)
     try:
         for k in range(len(cosines)):  # driver-loop: over the stack's matrices
@@ -476,14 +550,27 @@ def mf_pair_even_odd(a: MxIntPtr, src: Int, items: Int, n: Int, circular: Bool, 
     """cosh and sinh, or (circular) cos and sin, of the complex64 matrices at `src`: SciPy's half sums and differences of
     exp(A) and exp(-A), of exp(i A) and exp(-i A). One kit operation each for the whole stack."""
     var cells = items * n * n
-    var up = List[Float32](length=2 * cells, fill=Float32(0.0))
-    var down = List[Float32](length=2 * cells, fill=Float32(0.0))
-    linalg_fn_expm_pairs_into(a, src, up, items, n, 1 if circular else 0)
-    linalg_fn_expm_pairs_into(a, src, down, items, n, 3 if circular else 2)
+    var turn = 1 if circular else 0  # exp(i A), or exp(A)
+    var up = List[Float32]()
+    var down = List[Float32]()
+    var rooms = LentAnswers(True)
     var kit = _kit(a)
     try:
-        var one = kit.borrow(Int(up.unsafe_ptr()), cells, 2)
-        var two = kit.borrow(Int(down.unsafe_ptr()), cells, 2)
+        var one = -1
+        var two = -1
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # (the row numbers of a call's real forms are exact float32 numbers: a longer stack takes the lists' way)
+            if kit.resident and items <= (F32_INDEX_MAX - 1) // (2 * n):
+                var source = kit.borrow(src, cells, 2)
+                one = _expm_pairs_there(a, rooms, kit, source, items, n, turn)
+                two = _expm_pairs_there(a, rooms, kit, source, items, n, turn + 2)
+        if one < 0:
+            up = List[Float32](length=2 * cells, fill=Float32(0.0))
+            down = List[Float32](length=2 * cells, fill=Float32(0.0))
+            linalg_fn_expm_pairs_into(a, src, up, items, n, turn)
+            linalg_fn_expm_pairs_into(a, src, down, items, n, turn + 2)
+            one = kit.borrow(Int(up.unsafe_ptr()), cells, 2)
+            two = kit.borrow(Int(down.unsafe_ptr()), cells, 2)
         var sum = kit.ew(OP_ADD, one, two)
         var c = kit.ew(OP_SCALE, sum, scalar=0.5)
         _pair_items(kit, kit.transpose(c), items, n, cosines)
@@ -531,12 +618,12 @@ def _solved(mut kit: LinKit, lhs: Int, rhs: Int) raises -> Int:
 
 
 def mf_frechet_sps(a: MxIntPtr, src: Int, src_there: Bool, dir: Int, dir_there: Bool, n: Int, want_exp: Bool,
-                   mut exp_out: MxOut, mut l_out: MxOut) raises:
+                   exp_out: StackOut, l_out: StackOut, item: Int) raises:
     """exp(A) and L(A, E) by the scaling-Pade-squaring algorithm of Al-Mohy and Higham (2009, algorithm 6.4), SciPy's
     method='SPS' with its degrees and its bounds (scipy/linalg/_expm_frechet.py, for float64: float32 needs no more): the
     diagonal Pade approximant of degree 3, 5, 7, 9 or 13 and its derivative term by term, then the squarings and theirs.
     The coefficients are taken over the constant one, so that no product leaves float32's range. src_there, dir_there: A,
-    E lies on the device (lane w924)."""
+    E lies on the device (lane w924). The two answers are matrix `item` of the stacks l_out and exp_out."""
     var kit = _kit(a)
     try:
         var x = mx_on(kit, src, n, n, src_there)
@@ -623,17 +710,17 @@ def mf_frechet_sps(a: MxIntPtr, src: Int, src_there: Bool, dir: Int, dir_there: 
         for _ in range(squarings):  # driver-loop: over the squarings
             l = _both_ways(kit, r, l, r, l)
             r = kit.mm(r, r)
-        l_out.take(kit, l)
+        l_out.put(kit, l, item * n * n)
         if want_exp:
-            exp_out.take(kit, r)
+            exp_out.put(kit, r, item * n * n)
     finally:
         kit.close()
 
 
-def mf_frechet(a: MxIntPtr, srcs: List[Int], dirs: List[Int], n: Int, mut exps: List[Planar],
-               mut frechets: List[Planar], want_exp: Bool) raises:
+def mf_frechet(a: MxIntPtr, srcs: List[Int], src_there: Bool, dirs: List[Int], dir_there: Bool, n: Int, exp_out: StackOut,
+               l_out: StackOut, want_exp: Bool) raises:
     """exp(A) and the derivative L(A, E) of the exponential at A in the direction E, for each pair of addresses, from the
-    exponential of [[A, E], [0, A]] (SciPy's method='blockEnlarge')."""
+    exponential of [[A, E], [0, A]] (SciPy's method='blockEnlarge'). src_there, dir_there: the A, the E lie on the device."""
     var items = len(srcs)
     var cells = n * n
     var most = _stack_most(2 * n)
@@ -641,46 +728,50 @@ def mf_frechet(a: MxIntPtr, srcs: List[Int], dirs: List[Int], n: Int, mut exps: 
         var count = min(most, items - first)
         var held_a = List[Float32]()
         var held_e = List[Float32]()
-        var from_a = _one_run(srcs, first, count, cells, held_a)
-        var from_e = _one_run(dirs, first, count, cells, held_e)
+        var made = ExpWords()
         var kit = _kit(a)
         try:
-            var x = kit.borrow(from_a, count * n, n)
-            var e = kit.borrow(from_e, count * n, n)
+            var x = _one_run(kit, srcs, src_there, first, count, n, held_a)
+            var e = _one_run(kit, dirs, dir_there, first, count, n, held_e)
             var zero = kit.zeros(count * n, n)
-            var whole = _exp_of_blocks(a, kit, x, e, zero, x, count, n)
-            var at = Int(whole.unsafe_ptr())
+            var stack = mx_blocks(kit, x, e, zero, x, count, n)
+            var whole = made.exp(a, kit, stack, count, 2 * n)
             if want_exp:
-                var plain = mx_stack_block(kit, at, count, 2 * n, 0, 0, n)
-                mx_split_stack(kit, plain, count, n, exps)
-            var moved = mx_stack_block(kit, at, count, 2 * n, 0, n, n)
-            mx_split_stack(kit, moved, count, n, frechets)
-            _ = len(whole)  # lent to the kit above
+                var plain = mx_stack_block(kit, whole, count, 2 * n, 0, 0, n)
+                exp_out.put(kit, plain, first * cells)
+            var moved = mx_stack_block(kit, whole, count, 2 * n, 0, n, n)
+            l_out.put(kit, moved, first * cells)
+            made.keep()  # lent to the kit above
             _ = len(held_a)
             _ = len(held_e)
         finally:
             kit.close()
 
 
-def _one_run(addresses: List[Int], first: Int, count: Int, cells: Int, mut held: List[Float32]) -> Int:
-    """The address of `count` matrices of `cells` words that lie one after the other: the caller's own where they do, else
-    `held`, a copy (a broadcast stack)."""
+def _one_run(mut kit: LinKit, addresses: List[Int], there: Bool, first: Int, count: Int, n: Int,
+             mut held: List[Float32]) raises -> Int:
+    """`count` n x n matrices by address (there: on the device) as one kit matrix, one above the other: the caller's own words
+    where they lie one after the other, else (a broadcast stack) `held`, a copy, or a gather on the device."""
+    var cells = n * n
     var together = True
     for k in range(count):  # small-loop(one address a matrix)
         together = together and addresses[first + k] == addresses[first] + k * cells * 4
     if together:
-        return addresses[first]
+        return mx_on(kit, addresses[first], count * n, n, there)
+    if there:
+        return mx_gathered(kit, addresses, first, count, n)
     held = List[Float32](unsafe_uninit_length=count * cells)
     for k in range(count):  # driver-loop: over the stack's matrices, one copy each
         unsafe_memcpy(dest=mx_at(held) + k * cells, src=MxF32Ptr(unsafe_from_address=addresses[first + k]), count=cells)
-    return Int(held.unsafe_ptr())
+    return kit.borrow(Int(held.unsafe_ptr()), count * n, n)
 
 
-def mf_kronecker[PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> List[Float32]:
-    """The n^2 x n^2 matrix K of the derivative of the exponential at the matrix at `src` (SciPy's expm_frechet_kronform):
-    column i n + j holds L(A, e_i e_j^T) column by column. One exponential of [[A, E], [0, A]] per column, as many in one call
-    as MF_STACK_WORDS holds. PAIRS: A is complex64 and taken as its real form, as is each (real) direction, and the answer is
-    K's real form [[re, -im], [im, re]] of order 2 n^2."""
+def mf_kronecker_norm[PAIRS: Bool](a: MxIntPtr, src: Int, there: Bool, n: Int) raises -> Float32:
+    """The largest singular value of the n^2 x n^2 matrix K of the derivative of the exponential at the matrix at `src` (there:
+    on the device; SciPy's expm_frechet_kronform): column i n + j holds L(A, e_i e_j^T) column by column. One exponential of
+    [[A, E], [0, A]] per column, as many in one call as MF_STACK_WORDS holds. PAIRS: A is complex64 and taken as its real form,
+    as is each (real) direction, and K as its real form [[re, -im], [im, re]] of order 2 n^2, whose largest singular value is
+    K's. On a GPU K is made and read on the device, and the one value comes home."""
     var cells = n * n
     comptime parts = 2 if PAIRS else 1
     var form = parts * n
@@ -693,13 +784,13 @@ def mf_kronecker[PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> List[Floa
         at = Int(real.unsafe_ptr())
     var per = min(max(MF_STACK_WORDS // words, 1), cells)
     # K^T, a row for each direction, a part after the other
-    var turned = List[Float32](unsafe_uninit_length=parts * cells * cells)
-    var whole = List[Float32](length=per * words, fill=Float32(0.0))
+    var turned = StackOut(parts * cells * cells)
     for first in range(0, cells, per):  # driver-loop: over the directions, `per` at a time
         var count = min(per, cells - first)
+        var held = ExpWords()
         var kit = _kit(a)
         try:
-            var x = kit.borrow(at, form, form)
+            var x = mx_on(kit, at, form, form, there)
             var zero = kit.zeros(form, form)
             var plain = kit.reshape(mx_blocks(kit, x, zero, zero, x, 1, form), 1, words)
             # one row a direction: E's words are 1 where column t of the identity is taken, else 0 (the column after it)
@@ -718,9 +809,7 @@ def mf_kronecker[PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> List[Floa
                     p[(n + i) * side + form + n + j] = Float32(t)
             var directions = kit.take_cols_m(units, place, words)
             var stack = kit.ew(OP_ADD, directions, plain)
-            linalg_fn_expm_into(a, kit.addr(stack), whole, count, side)
-            var made = kit.borrow(Int(whole.unsafe_ptr()), count, words)
-            _ = kit.device(made) if kit.resident else 0  # both parts are read from it: one upload
+            var made = kit.reshape(held.exp(a, kit, stack, count, side), count, words)
             for part in range(parts):  # small-loop(the real part, then the imaginary one)
                 # the derivative's words, column by column
                 var order = kit.zeros(1, cells)
@@ -729,23 +818,29 @@ def mf_kronecker[PAIRS: Bool](a: MxIntPtr, src: Int, n: Int) raises -> List[Floa
                     var c = t // n
                     o[t] = Float32((part * n + t - c * n) * side + form + c)
                 var got = kit.take_cols_m(made, order, cells)
-                unsafe_memcpy(dest=mx_at(turned) + (part * cells + first) * cells, src=kit.ptr(got), count=count * cells)
-            _ = len(whole)  # lent to the kit above
+                turned.put(kit, got, (part * cells + first) * cells)
+            held.keep()  # lent to the kit above
             _ = len(real)
         finally:
             kit.close()
     var last = _kit(a)
     try:
-        var start = Int(turned.unsafe_ptr())
-        var re = last.transpose(last.borrow(start, cells, cells))
+        var re = last.transpose(mx_on(last, turned.at, cells, cells, turned.there))
         var k = re
         comptime if PAIRS:
-            var im = last.transpose(last.borrow(start + cells * cells * 4, cells, cells))
+            var im = last.transpose(mx_on(last, turned.at + cells * cells * 4, cells, cells, turned.there))
             k = mx_real_form(last, KitPair(re, im))
-        var held = mx_take(last, KitPair(k, -1))
-        _ = len(turned)  # lent to the kit above
-        var answer = List[Float32]()
-        swap(answer, held.re)
-        return answer^
+        var largest = Float32(0.0)
+        if last.resident:
+            largest = last.word(last.svdvals(k))
+        else:
+            var order = parts * cells
+            var values = List[Float32](length=order, fill=Float32(0.0))
+            var addresses: List[Int] = [last.addr(k), Int(values.unsafe_ptr())]
+            var params: List[Int] = [order, order]
+            _ = _lin_call(linalg_fn_entry_ref(a, LINALG_FN_LIN), LIN_OP_SVDVALS, addresses, params)
+            largest = values[0]
+        turned.keep()  # lent to the kit above
+        return largest
     finally:
         last.close()

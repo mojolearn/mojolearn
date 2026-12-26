@@ -320,6 +320,7 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
         mx_field(a, name^, batch, n, n, parts)
         return
     var src = a[LINALG_FN_IN0]
+    var there = _lies(a, 0)
     var kind = operation
     if operation == MX_FUNM:
         var kinds: List[Int] = [-1, MX_LOGM, MX_SQRTM, MX_SINM, MX_COSM, MX_SINHM, MX_COSHM, MX_TANHM]
@@ -330,6 +331,10 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
             linalg_fn_expm_pairs_into(a, src, pairs, items, n)
             _own_field(a, name^, shape, pairs)
         else:
+            comptime if DEVICE:
+                if there:
+                    linalg_fn_expm_there(a, src, _made_there(a, name^, shape, True), items, n)
+                    return
             var dst = List[Float32](length=items * cells, fill=Float32(0.0))
             linalg_fn_expm_into(a, src, dst, items, n)
             _f32_field(a, name^, shape, dst)
@@ -338,34 +343,40 @@ def _matrix_function[DEVICE: Bool, PAIRS: Bool](operation: Int, a: MxIntPtr, q: 
         for k in range(items):  # driver-loop: over the stack's matrices (each is spread over the column)
             var at = src + k * cells * _word[PAIRS]()
             if kind == MX_SQRTM:
-                parts.append(mf_sqrt[DEVICE, PAIRS](a, at, n, notes))
+                parts.append(mf_sqrt[DEVICE, PAIRS](a, at, there, n, notes))
             elif kind == MX_LOGM:
-                parts.append(mf_log[DEVICE, PAIRS](a, at, n, notes))
+                parts.append(mf_log[DEVICE, PAIRS](a, at, there, n, notes))
             elif kind == MX_SIGNM:
-                parts.append(mf_sign[DEVICE, PAIRS](a, at, n))
+                parts.append(mf_sign[DEVICE, PAIRS](a, at, there, n))
             else:
-                parts.append(mf_power[DEVICE, PAIRS](a, at, n, f[0]))
+                parts.append(mf_power[DEVICE, PAIRS](a, at, there, n, f[0]))
         mx_field(a, name^, batch, n, n, parts)
         return
-    var cosines = List[Planar]()
-    var sines = List[Planar]()
+    var circular = kind == MX_COSM or kind == MX_SINM or kind == MX_TANM
+    var want = MF_QUOTIENT
+    if kind == MX_COSM or kind == MX_COSHM:
+        want = MF_EVEN
+    elif kind == MX_SINM or kind == MX_SINHM:
+        want = MF_ODD
     comptime if PAIRS:
-        mf_pair_even_odd(a, src, items, n, kind == MX_COSM or kind == MX_SINM or kind == MX_TANM, cosines, sines)
-    else:
-        if kind == MX_COSM or kind == MX_SINM or kind == MX_TANM:
-            mf_cos_sin(a, src, items, n, cosines, sines)
-        else:
-            mf_cosh_sinh(a, src, items, n, cosines, sines)
-    if kind == MX_TANM or kind == MX_TANHM:
-        comptime if PAIRS:
+        var cosines = List[Planar]()
+        var sines = List[Planar]()
+        mf_pair_even_odd(a, src, items, n, circular, cosines, sines)
+        if want == MF_QUOTIENT:
             mf_pair_quotient(a, cosines, sines, parts)
+            mx_field(a, name^, batch, n, n, parts)
+        elif want == MF_EVEN:
+            mx_field(a, name^, batch, n, n, cosines)
         else:
-            mf_quotient(a, cosines, sines, parts)
-        mx_field(a, name^, batch, n, n, parts)
-    elif kind == MX_COSM or kind == MX_COSHM:
-        mx_field(a, name^, batch, n, n, cosines)
+            mx_field(a, name^, batch, n, n, sines)
     else:
-        mx_field(a, name^, batch, n, n, sines)
+        # one field for the stack, written by the kit where it is
+        var dst = StackOut(a, name^, shape)
+        if circular:
+            mf_cos_sin(a, src, there, items, n, want, dst)
+        else:
+            mf_cosh_sinh(a, src, there, items, n, want, dst)
+        dst.end(a)
 
 
 def _estimates[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr) raises:
@@ -376,7 +387,7 @@ def _estimates[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr) raises:
     var items = _items_of(batch)
     var words = List[Float32](length=max(items, 1), fill=GE_EPS)
     for k in range(items if n > 0 else 0):  # driver-loop: over the stack's matrices
-        words[k] = mf_estimate[DEVICE, PAIRS](a, a[LINALG_FN_IN0] + k * n * n * _word[PAIRS](), n)
+        words[k] = mf_estimate[DEVICE, PAIRS](a, a[LINALG_FN_IN0] + k * n * n * _word[PAIRS](), _lies(a, 0), n)
     _f32_field(a, String("errest"), batch, words)
 
 
@@ -404,8 +415,6 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     for k in range(items):  # small-loop(the stack's pairs)
         srcs.append(_item_at[PAIRS](a, 0, k, batch, a_batch, cells))
         dirs.append(_item_at[PAIRS](a, 1, k, batch, e_batch, cells))
-    var exps = List[Planar]()
-    var made = List[Planar]()
     var want = q[1] != 0
     var order = n
     var forms = List[List[Float32]]()
@@ -419,37 +428,53 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         for k in range(items if n > 0 else 0):  # driver-loop: over the stack's pairs
             srcs[k] = Int(forms[2 * k].unsafe_ptr())
             dirs[k] = Int(forms[2 * k + 1].unsafe_ptr())
-    if n > 0 and q[0] == 1:
-        mf_frechet(a, srcs, dirs, order, exps, made, want)
-    elif n > 0:
-        # ('SPS' of arrays lent on the device; `_brought_home` has the other method's on the host)
-        var stays = _stays(a)
-        var a_there = _lies(a, 0)
-        var e_there = _lies(a, 1)
-        var exp_at = _made_there(a, String("expm_A"), _joined(batch, [n, n]), True) if stays and want else 0
-        var l_at = _made_there(a, String("expm_frechet_AE"), _joined(batch, [n, n]), True) if stays else 0
-        for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
-            var e = MxOut(0, 0, _word_at(exp_at, k * cells))
-            var l = MxOut(0, 0, _word_at(l_at, k * cells))
-            mf_frechet_sps(a, srcs[k], a_there, dirs[k], e_there, order, want, e, l)
-            if stays:
-                continue
-            made.append(Planar(0, 0, False))
-            swap(made[k], l.part)  # (moved out of the answer, not copied)
-            if want:
-                exps.append(Planar(0, 0, False))
-                swap(exps[k], e.part)
-        if stays:
-            return
+    var shape = _joined(batch, [n, n])
     comptime if PAIRS:
-        for k in range(len(made)):  # driver-loop: over the stack's answers
-            made[k] = mx_from_real(a, made[k].re, n, n)
-        for k in range(len(exps)):  # driver-loop: over the stack's answers
-            exps[k] = mx_from_real(a, exps[k].re, n, n)
+        # the answers' real forms, then their first block columns
+        var count = items if n > 0 else 0
+        var made = List[Planar]()
+        var exps = List[Planar]()
+        if count > 0:
+            var l_forms = StackOut(count * order * order)
+            var exp_forms = StackOut(count * order * order if want else 1)
+            _frechet_runs(a, q, srcs, dirs, order, exp_forms, l_forms, want)
+            for k in range(count):  # driver-loop: over the stack's answers
+                var at = k * order * order * 4
+                made.append(mx_from_real(a, l_forms.at + at, l_forms.there, n, n))
+                if want:
+                    exps.append(mx_from_real(a, exp_forms.at + at, exp_forms.there, n, n))
+            l_forms.keep()
+            exp_forms.keep()
         _ = len(forms)  # read through their addresses above
-    if want:
-        mx_field(a, String("expm_A"), batch, n, n, exps)
-    mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
+        if want:
+            mx_field(a, String("expm_A"), batch, n, n, exps)
+        mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
+    else:
+        if not want:
+            var l_out = StackOut(a, String("expm_frechet_AE"), shape)
+            if n > 0:
+                _frechet_runs(a, q, srcs, dirs, order, l_out, l_out, False)
+            l_out.end(a)
+            return
+        var exp_out = StackOut(a, String("expm_A"), shape)
+        var l_out = StackOut(a, String("expm_frechet_AE"), shape)
+        if n > 0:
+            _frechet_runs(a, q, srcs, dirs, order, exp_out, l_out, True)
+        exp_out.end(a)
+        l_out.end(a)
+
+
+def _frechet_runs(a: MxIntPtr, q: MxIntPtr, srcs: List[Int], dirs: List[Int], order: Int, exp_out: StackOut,
+                  l_out: StackOut, want: Bool) raises:
+    """expm_frechet's method (int 0) over the stack's pairs of matrices of order `order`, by address (exp_out is not written
+    unless `want`)."""
+    var a_there = _lies(a, 0)
+    var e_there = _lies(a, 1)
+    if q[0] == 1:
+        mf_frechet(a, srcs, a_there, dirs, e_there, order, exp_out, l_out, want)
+        return
+    for k in range(len(srcs)):  # driver-loop: over the stack's pairs (each is spread over the column)
+        mf_frechet_sps(a, srcs[k], a_there, dirs[k], e_there, order, want, exp_out, l_out, k)
 
 
 def _expm_cond[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
@@ -467,34 +492,50 @@ def _expm_cond[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var cells = n * n
     comptime parts = 2 if PAIRS else 1
     var words = parts * cells  # float32 words of a matrix
-    var exps = List[Float32](length=items * words, fill=Float32(0.0))
-    comptime if PAIRS:
-        linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], exps, items, n)
-    else:
-        linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
-    # the norms of every A and of every exp(A): one reduction each for the stack
+    var there = _lies(a, 0)
+    # the norms of every A and of every exp(A): one reduction each for the stack, one number a matrix home
     var a_norms = List[Float32](length=items, fill=Float32(0.0))
     var e_norms = List[Float32](length=items, fill=Float32(0.0))
-    var kit = _kit(a)
-    try:
-        norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, words, 1, NORM_SUMSQ, Float32(0))
-        norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, words, 1, NORM_SUMSQ, Float32(0))
-        _ = len(exps)  # read through its address above
-    finally:
-        kit.close()
-    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
-    # (the derivative's matrix; of a complex A its real form, which has the same largest singular value)
-    var values = List[Float32](length=words, fill=Float32(0.0))
-    var params: List[Int] = [words, words]
+    _exp_norms[DEVICE, PAIRS](a, there, items, n, words, a_norms, e_norms)
     var kappa = List[Float32](length=items, fill=Float32(0.0))
     for k in range(items):  # driver-loop: over the stack's matrices
-        var at = a[LINALG_FN_IN0] + k * words * 4
-        var kron = mf_kronecker[PAIRS](a, at, n)
-        var addresses: List[Int] = [Int(kron.unsafe_ptr()), Int(values.unsafe_ptr())]
-        _ = _lin_call(lin, LIN_OP_SVDVALS, addresses, params)
-        _ = len(kron)  # read through its address above
-        kappa[k] = Float32(Float64(values[0]) * Float64(a_norms[k]) / Float64(e_norms[k]))
+        # (the derivative's matrix; of a complex A its real form, which has the same largest singular value)
+        var largest = mf_kronecker_norm[PAIRS](a, a[LINALG_FN_IN0] + k * words * 4, there, n)
+        kappa[k] = Float32(Float64(largest) * Float64(a_norms[k]) / Float64(e_norms[k]))
     _f32_field(a, String("kappa"), batch, kappa)
+
+
+def _exp_norms[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, there: Bool, items: Int, n: Int, words: Int,
+                                          mut a_norms: List[Float32], mut e_norms: List[Float32]) raises:
+    """The Frobenius norm of each of the stack's matrices of `words` float32 words and that of its exponential."""
+    comptime if DEVICE and not PAIRS:
+        # the exponentials stay on the device, and A goes up once
+        var made = ExpWords()
+        var kit = _kit(a)
+        try:
+            var x = mx_on(kit, a[LINALG_FN_IN0], items * n, n, there)
+            var e = made.exp(a, kit, x, items, n)
+            var xs = kit.ptr(kit.norm(x, items, words, 1, NORM_SUMSQ))
+            var es = kit.ptr(kit.norm(e, items, words, 1, NORM_SUMSQ))
+            for k in range(items):  # small-loop(one number a matrix)
+                a_norms[k] = xs[k]
+                e_norms[k] = es[k]
+            made.keep()  # lent to the kit above
+        finally:
+            kit.close()
+    else:
+        var exps = List[Float32](length=items * words, fill=Float32(0.0))
+        comptime if PAIRS:
+            linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], exps, items, n)
+        else:
+            linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
+        var kit = _kit(a)
+        try:
+            norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, words, 1, NORM_SUMSQ, Float32(0))
+            norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, words, 1, NORM_SUMSQ, Float32(0))
+            _ = len(exps)  # read through its address above
+        finally:
+            kit.close()
 
 
 # ---------------------------------------------------------------- the matrix equations
