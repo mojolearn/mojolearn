@@ -729,8 +729,9 @@ def _extreme(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var made = _chosen(call, r.backward, median, given_y, given_q, given_w, answer, n, d)
     var dy = r.backward.mul(r.backward.mul(made[0], r.backward.sign(made[2])), share)
     r.give(yi, r.backward.reshape(dy, call.in_shapes[yi].dims()))
-    var dq = r.backward.scale(dy, Float32(-1))
-    r.give(qi, r.backward.reshape(dq, call.in_shapes[qi].dims()))
+    if r.wants(qi):
+        var dq = r.backward.scale(dy, Float32(-1))
+        r.give(qi, r.backward.reshape(dq, call.in_shapes[qi].dims()))
     var there = _chosen(call, r.guard, median, yi, qi, wi, r.n, n, d)
     var count = r.guard.sum(there[0], [0])
     var lines: List[Int] = [
@@ -775,6 +776,17 @@ def _classes(mut p: RuleProgram, y: Int, labels: Int, n: Int, k: Int) raises -> 
                            rule_mark(String("a"), 0) + ", \"method\": \"dense\"", [n])
         place = p.reshape(ranks, [n, 1])
     return p.compare(RULE_EQ, place, _columns(p, k))
+
+
+def _label_lines(call: RuleCall, mut r: RuleBuild, yi: Int, li: Int) raises -> List[Int]:
+    """Lines of the guard: 1.0 for each class label of y_true and of `labels` that float32 may take for another."""
+    var lines = List[Int]()
+    var given: List[Int] = [yi, li]
+    for k in range(2):  # small-loop(y_true and labels)
+        if given[k] >= 0:
+            var size = r.guard.abs(r.guard.values(given[k], call.in_ids[given[k]]))
+            lines.append(_line_where(r.guard, RULE_GE, size, _WHOLE))
+    return lines^
 
 
 def _all_one(mut p: RuleProgram, y: Int, top: Int) raises -> Int:
@@ -906,12 +918,15 @@ def _probability(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             if mean:
                 over = r.backward.sub(t, r.backward.reshape(answer, [1, 1]))
             dw = r.backward.mul(share, over)
-    var rows = share if w < 0 else r.backward.mul(share, w)
-    var dp = r.backward.mul(rows, slope)
-    r.give(pi, r.backward.reshape(dp, call.in_shapes[pi].dims()))
+    if r.wants(pi):
+        var rows = share if w < 0 else r.backward.mul(share, w)
+        var dp = r.backward.mul(rows, slope)
+        r.give(pi, r.backward.reshape(dp, call.in_shapes[pi].dims()))
     if by_w:
         r.give(wi, r.backward.reshape(dw, call.in_shapes[wi].dims()))
-    r.refuse_answer(False, String("the answer is not a finite number (every sample of one class, or no weight)"))
+    var lines = _label_lines(call, r, yi, li)
+    _refuse_lines(r, lines^, String("the answer is not a finite number (every sample of one class, ")
+                  +"or no weight), or a class label is 2^24 or more, which float32 does not tell from the next")
     return True
 
 
@@ -947,24 +962,25 @@ def _hinge(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         share = r.backward.div(share, r.backward.sum(w, [0]))
     var half = r.backward.scale(r.backward.sign(made[0]), Float32(0.5))
     var active = r.backward.add(half, r.backward.number(half, Float32(0.5)))
-    var rows = r.backward.mul(share, active)
-    if w >= 0:
-        rows = r.backward.mul(rows, w)
-    var ds = r.backward.mul(rows, made[1])
-    r.give(si, r.backward.reshape(ds, call.in_shapes[si].dims()))
+    if r.wants(si):
+        var rows = r.backward.mul(share, active)
+        if w >= 0:
+            rows = r.backward.mul(rows, w)
+        var ds = r.backward.mul(rows, made[1])
+        r.give(si, r.backward.reshape(ds, call.in_shapes[si].dims()))
     if by_w:
         var zero = r.backward.number(made[0], Float32(0))
         var t = r.backward.pick(r.backward.compare(RULE_GT, made[0], zero), made[0], zero)
         var over = r.backward.sub(t, r.backward.reshape(answer, [1, 1]))
         r.give(wi, r.backward.reshape(r.backward.mul(share, over), call.in_shapes[wi].dims()))
-    var lines = List[Int]()
+    var lines = _label_lines(call, r, yi, li)
     if k > 1:
         var there = _margins(call, r.guard, yi, si, li, n, k)
         var zero = r.guard.number(there[0], Float32(0))
         var counts = r.guard.compare(RULE_GE, there[0], zero)
         lines.append(_line_where(r.guard, RULE_GT, r.guard.mul(there[2], counts), Float32(1)))
     _refuse_lines(r, lines^, String("two other classes tie for the greatest decision of a row within its margin, or the answer ")
-                  + "is not a finite number")
+                  + "is not a finite number, or a class label is 2^24 or more, which float32 does not tell from the next")
     return True
 
 
