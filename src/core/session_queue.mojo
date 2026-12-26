@@ -42,7 +42,8 @@ ONE NAME A MODE. A fast library serves numeric_mode='identical' from the identic
 (core/column_forward.mojo), and each mode has a session context of its own. A listed name both modes spell would be the
 context of whichever library asked first, and the other's lent calls would run on a queue that does not follow its session.
 
-TO ADD A FAMILY: its slot's name here, one a mode, taken from here by the family, and one line of `on_session_queue`
+TO ADD A FAMILY: its slot's name here (or in core/science_ctx_slots.mojo, the names of mcrisk, portfolio, neuralops and the
+cluster functions), one a mode, taken from here by the family, and one line of `on_session_queue`
 (checks/native_tests/session_queue_check.mojo gains the same line). No state."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.science_ctx_slots import on_science_queue
