@@ -2104,13 +2104,11 @@ is_live <- function(model) {
 }
 
 # A CSR RESULT (data, indices, indptr: the logical matrix's 0-based CSR; shape; only a "csr" container attribute) as
-# an R user received it at ff270fa293: the unnamed list of its three arrays (indptr, indices, data), the attribute's list
-# items 0, 1, 2, each as stored (an int64 one by its schema range, `.ml_int_answer`: indptr and indices exact, a
-# bit64::integer64 or their decimal texts; `.ml_whole` gives R's numbers of them). Restored by thin2-g2: adapters-thin
-# had made it a Matrix dgRMatrix, a change of what user code receives; the old form was no temporary workaround (plan.py
-# RUNTIME_CARRIED_KEYS "csr_shape": "a csr container is presented as the list of its three arrays ... no sparse class
-# of the base language takes the shape"). The shape field is not part of it.
-.ml_csr <- function(f) list(f$indptr, f$indices, f$data)
+# the unnamed list of its three arrays, in the one order of every sparse answer (lane w907a: data, indices, indptr; it was
+# indptr first here alone), each as stored (an int64 one by its schema range, `.ml_int_answer`: indptr and indices exact, a
+# bit64::integer64 or their decimal texts; `.ml_whole` gives R's numbers of them). No sparse class of the base language
+# takes the shape (plan.py RUNTIME_CARRIED_KEYS "csr_shape"). The shape field is not part of it.
+.ml_csr <- function(f) list(f$data, f$indices, f$indptr)
 
 # ROW / COLUMN / NODE POSITIONS: the core writes them in the state's index base (1 for R:
 # mojolearn_estimator_index_base on every adopted state, "__index_base__" on every function call; src/core/index_base.mojo)

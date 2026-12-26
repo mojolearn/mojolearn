@@ -4837,7 +4837,7 @@ Base.show(io::IO, o::FittedObject) = print(io, "<mojolearn ", getfield(o, :kind)
 #                       array: `_result_field`)
 #   FIELDS / nested     a NamedTuple of the fields by name in the core's order (a mapping with a digit key a Dict with
 #                       Int keys), dotted names nested, the paths "@nesting" lists made Vectors / Tuples of their items
-#   CSR                 the Vector of its three arrays (indptr, indices, data) as stored (`_csr_items`)
+#   CSR                 the Vector of its three arrays (data, indices, indptr) as stored (`_csr_items`)
 # Every container attribute, list answer, nested_result method and cut / list function output arrives this way.
 # (Deleted: `_result_fields`' one-field rule, `_result_names`' '@' / notices filter, `_nest`, `_contain`,
 # `_split_outputs` x2, `_per_item_fields`.)
@@ -5177,12 +5177,10 @@ function _finish(x, dicts::Bool = false)
 end
 
 # A CSR RESULT's record (MOJOLEARN_RESULT_FORM_CSR: data, indices, indptr, shape; only a "csr" container attribute):
-# what a Julia user received at ff270fa293, `Any[indptr, indices, data]` (the attribute's list items 0, 1, 2, each as
-# stored, 0-based), restored by thin2-g2 (adapters-thin had made it a SparseMatrixCSC with SparseArrays loaded: a
-# change of what user code receives). The old form was not a temporary workaround: plan.py RUNTIME_CARRIED_KEYS
-# "csr_shape" (Julia, R) "a csr container is presented as the list of its three arrays ... no sparse class of the base
-# language takes the shape". The shape field is not part of it.
-_csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
+# `Any[data, indices, indptr]`, each as stored, 0-based, in the one order of every sparse answer (lane w907a; it was indptr
+# first here alone). No sparse class of the base language takes the shape (plan.py RUNTIME_CARRIED_KEYS "csr_shape"). The
+# shape field is not part of it.
+_csr_items(f) = f isa NamedTuple ? Any[get(f, :data, nothing), get(f, :indices, nothing), get(f, :indptr, nothing)] : f
 
 # The lane of the verify test named `test` (mojolearn_verify_find: an unknown name is refused in the core's words).
 # Once per mojolearn_verify call that names a test.

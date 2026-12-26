@@ -1170,6 +1170,26 @@ def own_multi_device(p):
         p["name"] == "devices" or p["name"].endswith("_per_shard"))
 
 
+#: the parts of a sparse matrix in the order SciPy writes them, csr_matrix((data, indices, indptr), shape)
+SPARSE_PARTS = ("data", "indices", "indptr", "shape")
+
+
+def sparse_answers_in_order(methods):
+    """AN ESTIMATOR'S SPARSE ANSWER COMES IN THE ONE ORDER OF EVERY SPARSE ANSWER, data, indices, indptr, shape (lane w907a,
+    lane w902's needs; a function's: autograd/function_node.mojo `_parts_in_order`, core/sparse_result.mojo), whatever order
+    its row lists them in (the vectorizers' and the neighbor graphs' rows give their blocks: indptr, indices, data). Each
+    output keeps its own block and words, so only its place moves. Applied to every row as it is read, so no row can answer
+    another order. A graph without values (decision_path) is indices, indptr. A ragged list (radius_neighbors' distances
+    beside them) is no sparse matrix and keeps its row's order."""
+    for m in methods if isinstance(methods, list) else []:
+        outs = m.get("outputs") if isinstance(m, dict) else None
+        if not isinstance(outs, list) or not all(isinstance(o, dict) for o in outs):
+            continue
+        names = {o.get("name") for o in outs}
+        if {"indices", "indptr"} <= names <= set(SPARSE_PARTS):
+            m["outputs"] = sorted(outs, key=lambda o: SPARSE_PARTS.index(o["name"]))
+
+
 def own_params_last(params, where):
     """THE TABLE ORDER OF MOJOLEARN'S OWN PARAMETERS (lane w696; AGENTS.md "Parameters are what people expect" and "The
     interface hierarchy": the reference's parameters first, Mojolearn's own after them): `params` with every
@@ -4956,6 +4976,7 @@ def load_all():
             e["_family_name"] = fam
             # lane w696: MOJOLEARN'S OWN MULTI-DEVICE PARAMETERS LAST, for every row (`own_params_last`)
             e["params"] = own_params_last(e.get("params"), "%s %s" % (path.name, e.get("name")))
+            sparse_answers_in_order(e.get("methods"))
             e["_devices"] = list(e.get("devices", doc.get("devices", [])))
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
