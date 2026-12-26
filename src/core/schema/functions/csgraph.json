@@ -10,8 +10,9 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 0, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The adjacency matrix: a dense square array (any nonzero entry is an edge) or a CSR descriptor (its stored entries are the edges; data may be NULL, the (indptr, indices, n) form)."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The adjacency matrix: a dense square array (any nonzero entry is an edge) or a CSR descriptor (its stored entries are the edges; data may be NULL, the (indptr, indices, n) form)."}
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Whether the graph is directed (Python truthiness)."},
@@ -35,7 +36,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "normed", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Return the symmetrically normalized Laplacian."},
@@ -64,7 +65,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 10}}],
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "auto", "pack": {"int": 3}, "spellings": {"auto": 0, "D": 1, "FW": 2, "BF": 3, "J": 4}, "enum_text": "ValueError: unrecognized method '{str}'", "kind_texts": ["TypeError: shortest_path: method must be a string, got {type}", "TypeError: shortest_path: method must be a string, got {type}", "TypeError: shortest_path: method must be a string, got {type}", "", "TypeError: shortest_path: method must be a string, got {type}"], "stage": "construct", "value": "str", "doc": "'D' (Dijkstra: non-negative weights, a negative one is refused), 'FW' (Floyd-Warshall: every pair at once, indices not taken), 'BF' (Bellman-Ford) or 'J' (Johnson); the last three take negative weights. 'auto': Dijkstra, or Johnson when a weight is negative. The methods agree on the distances up to float32 rounding; where several shortest paths tie, each keeps its own predecessor.", "note": "lane w780: each word runs its own method (x_neighbors/csgraph_run.mojo csg_shortest_path and csg_bellman_ford, x_neighbors/csgraph_more.mojo csg_floyd_warshall); until then the five words ran Dijkstra's row"},
@@ -92,7 +93,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 7, "count": {"int": 6}}],
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way."},
@@ -120,7 +121,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true,
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
       ],
       "params": [
         {"name": "overwrite", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Accepted for SciPy's signature: the input is never changed."},
