@@ -17,7 +17,12 @@ comptime PORTFOLIO_CTX_SLOT: StaticString = ("MojolearnPortfolioContextIdentical
 comptime OPTIMIZE_CTX_SLOT: StaticString = ("MojolearnOptimizeContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOptimizeContextFastV1")
 
+#: the graph convolutions, the spectral convolutions and DeepONet (neuralops/device/no_device.mojo)
+comptime NEURALOPS_CTX_SLOT: StaticString = ("MojolearnXNeuralopsContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXNeuralopsContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
-    return name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == OPTIMIZE_CTX_SLOT
+    return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == OPTIMIZE_CTX_SLOT
+            or name == NEURALOPS_CTX_SLOT)
