@@ -52,15 +52,13 @@ comptime CAUSAL_TABLE_BLOCK = 2
 comptime CAUSAL_TABLE_MAMBA = 3
 
 # The schema strings and operation counts each family's publisher and reader
-# agree on. LINALG mirrors `gemm/linalg_dispatch.mojo` LINALG_NATIVE_ABI_NAME
-# and LINALG_NATIVE_OPERATION_COUNT (repeated here so a caller does not import
-# the linalg kernels); the others are the counts the capsule readers already
+# agree on. LINALG names `gemm/linalg_native_abi.mojo` LINALG_NATIVE_ABI_NAME
+# and the operations this family calls (`_causal_operations`: up to its own
+# last code below, whatever the linalg table has after it; lane w946a: the
+# table's whole count was restated here, so every new linalg operation rebuilt
+# this family); the others are the counts the capsule readers already
 # admit (`neural_descriptor_reuse(..., 29)`, `(..., 36)`, default 6).
 comptime CAUSAL_LINALG_SCHEMA = "mojolearn.linalg.v1"
-# lane vdf-linalg5 (2026-11-24): 29, the linalg table's count (it was 15, stale since gemm_fused became op 15 and
-# the device-array forms ops 16-28; the published and the read count are both this word, so a reader saw no
-# mismatch, only a wrong width).
-comptime CAUSAL_LINALG_OPERATIONS = 42  # lane w946: 40, 41 block-scaled FP8 / FP4; lane w705b: 39 gemm_stack; lane vdf-linalg6: op 29 copy_dev; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r; wave 4f: 32-34 Cholesky; lane XG-A wave 7b: 35-37 two-phase; lane w530-t6: 38 trsm
 comptime CAUSAL_PRIMITIVE_OPERATIONS = 29
 # The block family reads the neural table's block-forward slot: the same count
 # (37 since lane transformer-session-native added session create, op 36).
@@ -128,7 +126,7 @@ def _causal_schema[family: Int]() -> String:
 
 def _causal_operations[family: Int]() -> Int:
     comptime if family == CAUSAL_TABLE_LINALG:
-        return CAUSAL_LINALG_OPERATIONS
+        return CAUSAL_LIN_FROM_BF16 + 1  # the publisher and the reader both pass this word; it bounds no call
     elif family == CAUSAL_TABLE_PRIMITIVES:
         return CAUSAL_PRIMITIVE_OPERATIONS
     elif family == CAUSAL_TABLE_BLOCK:

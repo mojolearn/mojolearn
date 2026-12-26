@@ -57,8 +57,9 @@ comptime LIN_OP_TRSM = 38
 # op, then for each axis of the broadcast its extent and the matrices a and b advance by along it: gemm/stack_axes.mojo);
 # returns 0.
 comptime LIN_OP_GEMM_STACK = 39
-# lane w946 (2026-12-26): block-scaled FP8 and FP4 (gemm/mx_cells.mojo), on both columns; params (rows, cols, element).
-# LIN_OP_TO_MX: addresses (codes, scales, x). LIN_OP_FROM_MX: addresses (values, codes, scales). LIN_OP_LENT takes both.
+# lane w946 (2026-12-26): block-scaled FP8 and FP4 (gemm/mx_cells.mojo), on both columns. LIN_OP_TO_MX: addresses (codes,
+# scales, x), params (rows, cols, element, saturate). LIN_OP_FROM_MX: addresses (values, codes, scales), params (rows, cols,
+# element). LIN_OP_LENT takes both.
 comptime LIN_OP_TO_MX = 40
 comptime LIN_OP_FROM_MX = 41
 comptime LIN_OPERATION_COUNT = 42

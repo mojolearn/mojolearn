@@ -1458,10 +1458,10 @@ def _mx_extents(a: _IntP, which: Int, name: String, who: String) raises -> List[
     return shape^
 
 
-def _to_mx(a: _IntP, element: Int, who: String) raises:
-    """Ops 44 `to_mxfp8(x, element, *, device)` and 46 `to_mxfp4(x, *, device)`: x of any rank from 1 (cast once to
-    float32 by the call); the fields `codes` and `scales` (uint8), x's shape with its last extent the row's code bytes
-    and blocks."""
+def _to_mx(a: _IntP, element: Int, saturate: Int, who: String) raises:
+    """Ops 44 `to_mxfp8(x, element, *, saturate, device)` and 46 `to_mxfp4(x, *, device)`: x of any rank from 1 (cast once
+    to float32 by the call); the fields `codes` and `scales` (uint8), x's shape with its last extent the row's code bytes
+    and blocks. `saturate` is 0 for the specification's overflow method (an 8-bit element's only), else 1."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var shape = _mx_extents(a, 0, String("x"), who)
     var last = len(shape) - 1
@@ -1475,12 +1475,12 @@ def _to_mx(a: _IntP, element: Int, who: String) raises:
         var there = _inputs_there(a, 0, 1) << 2
         var codes_at = _out_at(a, 0, "codes", MEMBER_U8, code_shape, there)
         var scales_at = _out_at(a, 1, "scales", MEMBER_U8, scale_shape, there)
-        _lin_run(lin, LIN_OP_TO_MX, there, [codes_at, scales_at, a[LINALG_FN_IN0]], [rows, cols, element])
+        _lin_run(lin, LIN_OP_TO_MX, there, [codes_at, scales_at, a[LINALG_FN_IN0]], [rows, cols, element, saturate])
         return
     var codes = List[UInt8](unsafe_uninit_length=max(linalg_fn_count(code_shape), 8))
     var scales = List[UInt8](unsafe_uninit_length=max(linalg_fn_count(scale_shape), 8))
     _ = _lin_call(lin, LIN_OP_TO_MX, [Int(codes.unsafe_ptr()), Int(scales.unsafe_ptr()), a[LINALG_FN_IN0]],
-                  [rows, cols, element])
+                  [rows, cols, element, saturate])
     linalg_fn_field(a, String("codes"), MEMBER_U8, code_shape, codes^)
     linalg_fn_field(a, String("scales"), MEMBER_U8, scale_shape, scales^)
 
@@ -1501,22 +1501,25 @@ def _mx_bytes(a: _IntP, q: _IntP, which: Int, count: Int, name: String, who: Str
     return Int(owned.unsafe_ptr())
 
 
-def _from_mx(a: _IntP, q: _IntP, element: Int, count_given: Bool, who: String) raises:
-    """Ops 45 `from_mxfp8(codes, scales, element, *, device)` and 47 `from_mxfp4(codes, scales, *, count, device)`: the
-    field or the caller's dst `values` (float32), the codes' shape with its last extent the row's elements."""
+def _from_mx(a: _IntP, q: _IntP, element: Int, who: String) raises:
+    """Ops 45 `from_mxfp8(codes, scales, element, *, count, device)` and 47 `from_mxfp4(codes, scales, *, count, device)`:
+    the field or the caller's dst `values` (float32), the codes' shape with its last extent the row's elements, which
+    `count` (ints 1, given where ints 2 is 1) states: one form for both widths, though only two 4-bit elements a byte
+    leave a choice."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var shape = _mx_extents(a, 0, String("codes"), who)
     var given = _mx_extents(a, 1, String("scales"), who)
     var last = len(shape) - 1
     var code_count = linalg_fn_count(shape)
     var rows = code_count // shape[last]
-    if element == MX_E2M1:
-        var held = 2 * shape[last]
-        if count_given and q[0] != held and q[0] != held - 1:
-            raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[0]) + ", and rows of "
-                + String(shape[last]) + " code bytes hold " + String(held - 1) + " or " + String(held) + " elements")
-        shape[last] = q[0] if count_given else held
-    var cols = shape[last]
+    var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
+    var least = held - 1 if element == MX_E2M1 else held
+    if q[2] != 0 and (q[1] < least or q[1] > held):
+        raise Error("ValueError: mojolearn.linalg." + who + ": count is " + String(q[1]) + ", and rows of "
+            + String(shape[last]) + " code bytes hold " + (String(least) + " or " if least != held else String(""))
+            + String(held) + " elements")
+    var cols = q[1] if q[2] != 0 else held
+    shape[last] = cols
     var wanted = shape.copy()
     wanted[last] = mx_blocks(cols)
     var fits = len(given) == len(wanted)
@@ -1549,15 +1552,16 @@ def _from_mx(a: _IntP, q: _IntP, element: Int, count_given: Bool, who: String) r
 
 
 def _mx(operation: Int, a: _IntP, q: _IntP) raises:
-    """Ops 44 .. 47: ints 0 the element of the FP8 pair, or from_mxfp4's count with ints 1 (1 given, 0 None)."""
+    """Ops 44 .. 47: ints 0 the element of the FP8 pair; ints 1 to_mxfp8's saturate, or the count of an unpacking with ints
+    2 (1 given, 0 None)."""
     if operation == LINALG_FN_TO_MXFP8:
-        _to_mx(a, q[0], String("to_mxfp8"))
+        _to_mx(a, q[0], q[1], String("to_mxfp8"))
     elif operation == LINALG_FN_FROM_MXFP8:
-        _from_mx(a, q, q[0], False, String("from_mxfp8"))
+        _from_mx(a, q, q[0], String("from_mxfp8"))
     elif operation == LINALG_FN_TO_MXFP4:
-        _to_mx(a, MX_E2M1, String("to_mxfp4"))
+        _to_mx(a, MX_E2M1, 1, String("to_mxfp4"))
     else:
-        _from_mx(a, q, MX_E2M1, q[1] != 0, String("from_mxfp4"))
+        _from_mx(a, q, MX_E2M1, String("from_mxfp4"))
 
 
 def _quantize_int15(a: _IntP, q: _IntP) raises:
