@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -636,7 +636,7 @@
+         if record.keys[i] == "voting" and record.values[i].kind == SCHEMA_VALUE_TEXT and record.values[i].text == "hard":
+             hard = True
+     var classifier = record.role == SCHEMA_ESTIMATOR_CLASSIFIER
+-    if classifier and not hard and (caps & MEMBER_CAN_PREDICT_PROBA) != 0:
++    if classifier and hard and (caps & MEMBER_CAN_PREDICT_PROBA) != 0:  # SABOTAGE w926-vote-explained-by-predict
+         s.operation = MEMBER_OP_PREDICT_PROBA
+     elif (caps & MEMBER_CAN_PREDICT) != 0:
+         s.operation = MEMBER_OP_PREDICT
