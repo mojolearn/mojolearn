@@ -171,13 +171,13 @@ from core.member_device_io import (
 )
 from core.member_host_door import member_host_fit_checks
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.session_context import sequence_ctx
 from core.sparse_admit import SPARSE_COUNTED, SPARSE_CSR
 from core.store_entry_table import xp_store_ref
 from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import fn_prog_run_kept
-from core.device_route import DeviceRoute
+from core.device_route import DeviceRoute, VENDOR_METAL
 from x_prep.maxabs_native_run import MAXABS_FUSED_LIMIT, maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse
 from x_prep.prep_select_run import mi_class_check, mi_class_count_stage, mi_int_words
 from x_prep.prep_stateless_native_run import (
@@ -1130,7 +1130,8 @@ def _logreg_slot(made: MemberNamed, mask: Int, address: Int, n: Int, d: Int, row
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
-        if not member_device_x(mask, MEMBER_OP_FIT) or not member_handoff_route(made.plan.route):
+        if (made.plan.route.vendor == VENDOR_METAL or not member_device_x(mask, MEMBER_OP_FIT)
+                or not member_handoff_route(made.plan.route)):  # (a Metal context copies no buffer of another)
             var whole = lent_home(address, n * d)
             if not some:
                 swap(block, whole)
@@ -1513,13 +1514,16 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
     (`_scaler_there`), the others by their fit programs with the affine or apply stage behind them (`_programs_there`).
     The transform stays on the device, a field of the RESULT returned, or is written to the caller's memory (address 2)
     and 0 returned. MaxAbsScaler and RobustScaler fuse the two stages below their own word limit; an X past it comes to
-    the host for the class's ordinary fit. Once per call."""
+    the host for the class's ordinary fit, as a scaler's does on Metal, where the member's queue copies no buffer of
+    another. Once per call."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var fields = FnResult([String("X_tr")], [FN_F32])
         if ((operation == PREP_FN_MAXABS_SCALE and n * d >= MAXABS_FUSED_LIMIT)
-                or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)):
+                or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)
+                or (MEMBER_ROUTE_VENDOR == VENDOR_METAL
+                    and (operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE))):
             var home = lent_home(a[0], n * d)
             var to = a[2] if a[2] != 0 else fields.alloc(0, [n, d])
             var form = EstimatorForm(name, public, keys, values)
