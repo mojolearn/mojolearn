@@ -2022,6 +2022,11 @@ def _arrays_from_base(plan: FunctionPlan, view_of: List[Int], arrays: List[Funct
             # (w408a) a sparse matrix given instead (shared_neighbors_graph's sparse kNN graph): its own index arrays
             # are the sparse format's, converted whole by the language as every CSR is, never shifted
             continue
+        if (held.dtype[i] & _FUNCTION_LAYOUT_DEVICE) != 0:
+            # (lane w911a) positions lent on the device: this pass reads them on the host, and a device address is no
+            # host memory. Refused in words; only a caller with a base (R, Julia, MATLAB) reaches this function
+            raise Error("TypeError: " + plan.params.name + ": " + lay.arrays[i].name + " holds positions counted from "
+                + String(base) + " in this language: give a host array, not a device tensor")
         var n = arrays[view_of[i]].count()
         var code = held.dtype[i] & 255
         if code != MEMBER_I64 and code != MEMBER_I32:
