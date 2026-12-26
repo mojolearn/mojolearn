@@ -301,14 +301,14 @@ def _renews_callers(entry: MemberStatePtr) -> Bool:
 
 def _prefit_form(entry: MemberStatePtr) -> Bool:
     """Whether the ENSEMBLE state at `entry` keeps fitted copies of the estimators it was given and reads the caller's
-    states again when set_params makes it anew (lane w931; core/member_host_params.mojo `member_host_adopts`):
-    cv='prefit', prefit=True, a CalibratedClassifierCV over a FrozenEstimator. Not a FrozenEstimator itself, whose fit is
-    carried. Once per construction, set_params or clone."""
+    states again when set_params or a clone makes it anew (lane w931; core/member_host_params.mojo
+    `member_host_adopts`): cv='prefit', prefit=True, a FrozenEstimator, a CalibratedClassifierCV over one. Once per
+    construction, set_params or clone."""
     if entry[].record.index < 0:
         return False
     try:
         ref e = schema_estimator_ref(entry[].record.index)[]
-        return e.kind != META_FROZEN and member_host_adopts(e, entry[].record.keys, entry[].record.values)
+        return member_host_adopts(e, entry[].record.keys, entry[].record.values)
     except:
         return False
 
@@ -1116,10 +1116,14 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         # compares per clone of a meta-estimator
         var meta_kind = Int(entry[].plan.params[0])
         if meta_kind == META_FROZEN and entry[].record.fitted:
-            family = fam
-            return seam_meta_fitted_clone(entry[].record.index, entry[].record.keys, entry[].record.values, entry[].plan,
-                                          entry[].state, entry[].record.labels, entry[].record.fitted_shape,
-                                          entry[].record.y_dtype)
+            try:
+                var frozen = seam_meta_fitted_clone(entry[].record.index, entry[].record.keys, entry[].record.values,
+                                                    entry[].plan, entry[].state, entry[].record.labels,
+                                                    entry[].record.fitted_shape, entry[].record.y_dtype)
+                family = fam
+                return frozen
+            except:
+                pass  # (its estimator's state is gone, a file's that names none: the settings hand-over, as before)
         if meta_kind == META_CALIBRATED and _prefit_form(entry):
             var again = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
             family = fam
