@@ -76,11 +76,11 @@
 
   {"lane": "identity.w938.linear-regression-one-column-target", "profile": "identity",
    "note": "LinearRegression fitted on a y of shape (2, 1) answers a prediction of shape (n, 1), which stands beside a column of the same height (the join along the columns takes matrices alone). The tamper moves y's first number.",
-   "expect": {"values": [6.0, 3.0, 8.0, 4.0], "atol": 1e-4},
-   "expect_source": "scikit-learn's LinearRegression keeps y's columns: coef_ is (1, 1), intercept_ (1,), so predict is (n, 1). Two points fix the line 2 x, which is 6 at 3 and 8 at 4; the column beside it is x. Fault arm w938-target-column-lost: the answer is a vector, which the join refuses: REFUSED.",
+   "expect": {"values": [6.0, 3.0, -12.0, -6.0], "atol": 1e-4},
+   "expect_source": "scikit-learn's LinearRegression keeps y's columns: coef_ is (1, 1), intercept_ (1,), so predict is (n, 1). Two points fix the line 2 x, which is 6 at 3 and -12 at -6; the column beside it is x. Fault arm w938-target-column-lost: the answer is a vector, which the join refuses: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [2.0, 4.0]}], "as": "$y"},
-             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [3.0, 4.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [3.0, -6.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression"}], "also": {"$new": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[1.0], [2.0]], {\"@input\": 1}]"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$y"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "LinearRegression.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@input\": 1}]"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$x"}], "also": {"$p": "field:outputs#0"}},
@@ -89,14 +89,14 @@
 
   {"lane": "identity.w938.ridge-one-column-target", "profile": "identity",
    "note": "Ridge(alpha=1) fitted on the same kind of y of shape (2, 1) answers a vector, which stands after a vector: scikit-learn's Ridge ravels coef_ for a y of one column, where LinearRegression keeps it. The tamper moves y's first number.",
-   "expect": {"values": [4.0, 9.0], "atol": 1e-4},
-   "expect_source": "The rows 1, 2 and the targets 2, 4 lie 1/2 and 1 on each side of their means 3/2 and 3: the weight is (1/2 + 1/2) / (1/4 + 1/4 + 1) = 2/3, and the prediction at 3 is 3 + 2/3 * 3/2 = 4. The 9 is a vector's of one number, joined after it. Fault arm w938-one-output-kept-a-matrix: the answer is (1, 1), which does not join a vector: REFUSED.",
+   "expect": {"values": [-4.0, 9.0], "atol": 1e-4},
+   "expect_source": "The rows 1, 2 and the targets 2, 4 lie 1/2 and 1 on each side of their means 3/2 and 3: the weight is (1/2 + 1/2) / (1/4 + 1/4 + 1) = 2/3, and the prediction at -9 is 3 - 2/3 * 21/2 = -4 (at 3 it would not depend on the first target, which the tamper moves). The 9 is a vector's of one number, joined after it. Fault arm w938-one-output-kept-a-matrix: the answer is (1, 1), which does not join a vector: REFUSED.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [2.0, 4.0]}], "as": "$y"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [9.0]}], "as": "$nine"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge"}, {"key": "positional", "kind": "str", "text": "[1.0]"}], "also": {"$new": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[1.0], [2.0]], {\"@input\": 1}]"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$y"}], "also": {"$fit": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[3.0]]]"}, {"key": "inputs", "ref": "$fit"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "Ridge.predict"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[-9.0]]]"}, {"key": "inputs", "ref": "$fit"}], "also": {"$p": "field:outputs#0"}},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$p"}, {"key": "tensors", "ref": "$nine"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}
