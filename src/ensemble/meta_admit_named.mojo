@@ -415,7 +415,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     except error:
         member_state_free_made(carrier)
         raise error^
-    member_state_free_made(carrier)  # the minted plan is the carrier's own entry; its C state is not needed from here
+    member_state_free_made(carrier)  # the minted plan has a store entry of its own; the carrier is not needed from here
     var mask = 0
     try:
         mask = member_kind_capabilities(minted)

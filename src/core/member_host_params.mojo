@@ -1700,12 +1700,7 @@ def member_host_apply_pending(mut plan: MemberPlan, mut state: Int, mut record: 
         raise Error(record.pending_text)
     var handle = record.pending
     var entry = member_state_find(handle)
-    var old = MemberCall(plan.route, state)
-    try:
-        _ = member_call(plan.member, MEMBER_OP_FREE, old)
-    except:
-        pass
-    seam_meta_admit_release(plan)
+    member_state_unmade(plan, state)
     plan = entry[].plan.copy()
     state = entry[].state
     swap(record, entry[].record)  # the entry holds the old record now; its table slot goes below

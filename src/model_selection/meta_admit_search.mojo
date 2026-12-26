@@ -2809,12 +2809,9 @@ def meta_renew_state(entry: MemberStatePtr, plan: MemberPlan) raises:
         entry[].record.mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)
     except error:
         if state != 0:
-            var free = MemberCall(plan.route, state)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # best effort: the first refusal is raised
-        meta_admit_release(plan)
+            member_state_unmade(plan, state)
+        else:
+            meta_admit_release(plan)
         raise error^
     # THE SWAP: the entry's state and plan are this fit's; the previous ones go (their FREE frees their nested
     # states; their plan store entry goes with every clone it owns)
@@ -2823,12 +2820,7 @@ def meta_renew_state(entry: MemberStatePtr, plan: MemberPlan) raises:
     entry[].plan = plan.copy()
     entry[].state = state
     entry[].record.words = plan.params.copy()
-    try:
-        var free = MemberCall(old_plan.route, old_state)
-        _ = member_call(old_plan.member, MEMBER_OP_FREE, free)
-    except:
-        pass  # the old state's free cannot refuse a live state; the new one is kept whatever it answers
-    meta_admit_release(old_plan)
+    member_state_unmade(old_plan, old_state)  # (its FREE's refusal is dropped: the new state is kept)
 
 
 # ------------------------------------------------------------ THE PACK: attributes and warnings
