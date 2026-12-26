@@ -1054,6 +1054,86 @@
         {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "doc": "The basis, one unit column per direction of the range, (M, K) after the stack's extents."}
       ],
       "conformance": {"refusal": {"param": "rcond", "kind": "str", "value": "tiny", "text": "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got 'tiny'"}}
+    },
+    {
+      "name": "to_mxfp8",
+      "doc": "Pack float32 values into 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP8 formats of the Open Compute Project's Microscaling Formats specification, version 1.0). The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes has x's shape, one byte an element; scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for 'e5m2'), and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past the largest finite element (448, or 57344) becomes that element. An infinity counts as the largest finite float32 and becomes the largest element; a NaN stays a NaN and does not change the scale. The same bytes on the CPU and on every GPU, in both modes. from_mxfp8 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp8([1.0, 2.0, -0.5]) is codes [0x70, 0x78, 0xE8] and scales [120].",
+      "signature": ["x", "element", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 44, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "note": "lane w946 (2026-12-26): the four block-scaled conversions, to_mxfp8, from_mxfp8, to_mxfp4 and from_mxfp4, are one body a direction (gemm/mx_cells.mojo, which cites the specification) reached with the element format; a program differentiated through one is refused by its name, as through every function without a derivative rule.",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: to_mxfp8(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values with at least one axis, converted to float32 once."}
+      ],
+      "params": [
+        {"name": "element", "type": "enum", "default": "e4m3", "pack": {"int": 0}, "spellings": {"e4m3": 0, "e5m2": 1}, "enum_text": "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "kind_texts": ["ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}"], "stage": "construct", "value": "str", "doc": "The element format: 'e4m3' (4 exponent and 3 fraction bits) or 'e5m2' (5 and 2: a wider range, fewer digits)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "codes", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "doc": "The elements, one uint8 each, x's shape: the sign in the highest bit, then the exponent, then the fraction."},
+        {"name": "scales", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "doc": "One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127)."}
+      ],
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "e3m4", "text": "ValueError: element must be 'e4m3' or 'e5m2', got 'e3m4'"}}
+    },
+    {
+      "name": "from_mxfp8",
+      "doc": "Unpack 8-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp8's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. Every such product is a float32 exactly, except one of 2**128 or more, which to_mxfp8 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN; an element that is a NaN, or an infinity ('e5m2'), stays one. The same bits on the CPU and on every GPU, in both modes. Raises ValueError unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].",
+      "signature": ["codes", "scales", "element", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 45, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "dims": {"n": null, "ns": null},
+      "arrays": [
+        {"name": "codes", "role": "codes", "dtypes": ["U8", "I32", "I64"], "device_read": ["U8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: from_mxfp8(): codes are uint8 (int32 and int64 codes are converted once), not {dtype_name}", "doc": "The elements, one uint8 each."},
+        {"name": "scales", "role": "codes", "dtypes": ["U8", "I32", "I64"], "device_read": ["U8"], "shape": "[ns]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn core C API: from_mxfp8(): scales are uint8 (int32 and int64 scales are converted once), not {dtype_name}", "doc": "One uint8 scale for every 32 elements of a row."}
+      ],
+      "params": [
+        {"name": "element", "type": "enum", "default": "e4m3", "pack": {"int": 0}, "spellings": {"e4m3": 0, "e5m2": 1}, "enum_text": "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "kind_texts": ["ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}", "", "ValueError: element must be 'e4m3' or 'e5m2', got {repr}"], "stage": "construct", "value": "str", "doc": "The element format the codes were packed in: 'e4m3' or 'e5m2'."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "codes", "pack": {"address": 9}, "doc": "The float32 values, codes' shape."}
+      ],
+      "conformance": {"refusal": {"param": "element", "kind": "str", "value": "e3m4", "text": "ValueError: element must be 'e4m3' or 'e5m2', got 'e3m4'"}}
+    },
+    {
+      "name": "to_mxfp4",
+      "doc": "Pack float32 values into 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (the MXFP4 format of the Open Compute Project's Microscaling Formats specification, version 1.0). An element holds 0, 0.5, 1, 1.5, 2, 3, 4 or 6 and a sign. The blocks lie along the last axis: each row is cut into blocks of 32 from its start, and the last block of a row may be shorter. codes holds two elements a byte, the first in the low four bits; a row of odd length leaves the high four bits of its last byte 0. scales has x's shape with its last extent the number of blocks of a row, and a scale byte s stands for 2**(s - 127). The scale is the largest power of two not above the block's largest magnitude, divided by 4, and at least 2**-127. Each value divided by its scale is rounded to the nearest element, ties to even; a magnitude past 6 becomes 6. An infinity counts as the largest finite float32 and becomes 6. The format has no NaN: a NaN makes the scale of its block the NaN 255, and every element of that block unpacks to NaN. The same bytes on the CPU and on every GPU, in both modes. from_mxfp4 is the way back. Raises ValueError for an x without an axis or without an element. Example: to_mxfp4([4.0, 1.0, -2.0]) is codes [0x26, 0x0C] and scales [127].",
+      "signature": ["x", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 46, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: to_mxfp4(): x of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "Values with at least one axis, converted to float32 once."}
+      ],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "codes", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "doc": "The elements, two a uint8, the first in the low four bits: x's shape with its last extent halved, rounded up."},
+        {"name": "scales", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "doc": "One uint8 scale for every 32 elements of a row: s stands for 2**(s - 127), and 255 for NaN."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "from_mxfp4",
+      "doc": "Unpack 4-bit floating-point elements with one shared power-of-two scale for every 32 of them (to_mxfp4's answer) to float32: each value is its element times 2**(s - 127), s the scale byte of its block. codes holds two elements a byte, the first in the low four bits, so a row of k bytes holds 2 k elements; a row of odd length is asked for with count=2 k - 1, which drops the last byte's high four bits. Every product is a float32 exactly, except one of 2**128 or more, which to_mxfp4 never writes: it is the infinity of its sign. The scale byte 255 is a NaN and makes every element of its block NaN. The same bits on the CPU and on every GPU, in both modes. Raises ValueError for another count, or unless scales has codes' shape with its last extent one for every 32 elements of a row, the last block of a row being possibly shorter. Example: from_mxfp4([0x26, 0x0C], [127], count=3) is [4.0, 1.0, -2.0].",
+      "signature": ["codes", "scales", "*", "count", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry_result": true, "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 47, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "dims": {"n": null, "ns": null},
+      "arrays": [
+        {"name": "codes", "role": "codes", "dtypes": ["U8", "I32", "I64"], "device_read": ["U8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn core C API: from_mxfp4(): codes are uint8 (int32 and int64 codes are converted once), not {dtype_name}", "doc": "The elements, two a uint8, the first in the low four bits."},
+        {"name": "scales", "role": "codes", "dtypes": ["U8", "I32", "I64"], "device_read": ["U8"], "shape": "[ns]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn core C API: from_mxfp4(): scales are uint8 (int32 and int64 scales are converted once), not {dtype_name}", "doc": "One uint8 scale for every 32 elements of a row."}
+      ],
+      "params": [
+        {"name": "count", "type": "number", "default": null, "none": 0, "none_flag_word": 1, "integral_only": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.linalg.from_mxfp4: count must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.from_mxfp4: count must be an integer or None, got {repr}", "TypeError: mojolearn.linalg.from_mxfp4: count must be an integer or None, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "The elements of a row: twice codes' last extent (None), or one less for a row of odd length."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The float32 values, codes' shape with its last extent the elements of a row."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     }
   ]
 }
