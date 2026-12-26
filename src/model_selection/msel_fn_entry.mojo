@@ -60,12 +60,12 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
   3 get_scorer         a: 0 the scoring name's UTF-8 bytes (0: not a name); q: 0 the scoring handle (0: not a handle),
                        1 the name's byte count
   4 get_scorer_names   a: 0 names (TEXT bytes out), 1 counts (1 Int64: the byte count); q: 0 the names' capacity
-  5 split_descriptor   a: 0 X, 1 y, 2 groups (0: none), 3 schema, 4 X_sha256, 5 y_sha256, 6 groups_sha256,
-                       7 fold_assignment_sha256, 8 sha256 (TEXT out), 9 fold_sizes (Int64 out: n_train, n_test per
-                       fold), 10 n_rows, 11 n_features (one Int64 each), 12 counts (7 Int64: the six texts' byte counts,
-                       then fold_sizes' element count)
+  5 split_descriptor   a: 0 X, 1 y, 2 groups (0: none)
                        q: 0 n, 1 X's columns, 2 X's dtype, 3 y's dtype, 4 groups' dtype, 5 the estimator handle (0:
-                       None), 6 cv (as check_cv's), 7 fold_sizes' capacity
+                       None), 6 cv (as check_cv's)
+                       result: the RESULT minted here: schema, X_sha256, y_sha256, groups_sha256 (no value: none
+                       given), fold_assignment_sha256, sha256 (TEXT), n_rows, n_features, n_folds, fold_sizes (Int64:
+                       n_train, n_test per fold); on a GPU library a notice that the digests ran on the CPU (lane w911)
   6 scorer_call        a: 0 X (float32, cast by the call), 1 y (float32), 2 sample_weight (float32; 0: none), 3 score
                        (one float64 out), 4 the scoring name's UTF-8 bytes (0: not a name)
                        q: 0 n, 1 X's columns, 5 the scoring handle (0: not a handle), 6 the estimator handle, 7 y's
@@ -84,6 +84,10 @@ get_scorer mint their states in the C state table, as a construction by name doe
 from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
 from core.device_write import on_device
+from core.fn_entry_kit import field_bytes, field_i64, field_text, field_vector, fields_mint
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import ResultArray, result_notices_append
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -782,12 +786,9 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     var folds = _descriptor_folds(a, q)
     if len(folds.test) == 0:
         raise Error("ValueError: cv must produce at least one fold")
-    var counts = _I64P(unsafe_from_address=a[12])
     # the fold sizes (n_train, n_test per fold) and the folds' digest
-    var sizes = _I64P(unsafe_from_address=a[9])
-    if 2 * len(folds.test) > q[7]:
-        raise Error("NotImplementedError: mojolearn core C API: split_descriptor describes at most n_rows folds through "
-            + "the C library (fold_sizes is sized 2 * n_rows); this cv makes " + String(len(folds.test)))
+    var size_data = field_bytes(2 * len(folds.test), MEMBER_I64)
+    var sizes = _I64P(unsafe_from_address=Int(size_data.unsafe_ptr()))
     var train_at = List[Int]()
     var train_n = List[Int]()
     var test_at = List[Int]()
@@ -823,16 +824,25 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
         + "," + _json_text("schema") + ":" + _json_text(MSEL_FN_SPLIT_SCHEMA)
         + "," + _json_text("y_sha256") + ":" + _json_text(y_hex) + "}")
     var digest = sha256_hex_text(canonical)
-    counts[0] = Int64(_put_text(a[3], 65, 0, MSEL_FN_SPLIT_SCHEMA))
-    counts[1] = Int64(_put_text(a[4], 65, 0, x_hex))
-    counts[2] = Int64(_put_text(a[5], 65, 0, y_hex))
-    counts[3] = Int64(_put_text(a[6], 65, 0, groups_hex)) if a[2] != 0 else Int64(0)
-    counts[4] = Int64(_put_text(a[7], 65, 0, fold_hex))
-    counts[5] = Int64(_put_text(a[8], 65, 0, digest))
-    counts[6] = Int64(2 * len(folds.test))
-    _I64P(unsafe_from_address=a[10])[0] = Int64(n)
-    _I64P(unsafe_from_address=a[11])[0] = Int64(d)
-    return len(folds.test)
+    var fields = List[ResultArray]()
+    fields.append(field_text("schema", [String(MSEL_FN_SPLIT_SCHEMA)]))
+    fields.append(field_i64("n_rows", n))
+    fields.append(field_i64("n_features", d))
+    fields.append(field_text("X_sha256", [x_hex]))
+    fields.append(field_text("y_sha256", [y_hex]))
+    fields.append(field_text("groups_sha256", [groups_hex] if a[2] != 0 else List[String]()))
+    fields.append(field_text("fold_assignment_sha256", [fold_hex]))
+    fields.append(field_i64("n_folds", len(folds.test)))
+    fields.append(field_vector("fold_sizes", MEMBER_I64, 2 * len(folds.test), size_data^))
+    fields.append(field_text("sha256", [digest]))
+    comptime if HOST_RAN_REPORTS:
+        # lane w911: the digests read every byte of X, y and groups on the CPU, which a GPU request is told
+        var texts: List[String] = [host_ran_text("model_selection.split_descriptor",
+                                                 "the SHA-256 digests of X, y, groups and the folds",
+                                                 "each block of a digest continues the one before it")]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+        result_notices_append(fields, texts, kinds)
+    return fields_mint(fields^)
 
 
 # ---------------------------------------------------------------- 6 scorer_call

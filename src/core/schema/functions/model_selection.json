@@ -12,6 +12,7 @@
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 5, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
       "takes_estimator": true,
       "result_object": true,
+      "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "ValueError: y must be a 1-D buffer array matching X rows",
       "arrays": [
@@ -25,17 +26,16 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "schema", "kind": "data", "dtype": "TEXT", "pack": {"address": 3}, "bound": "65", "count": {"output": "counts", "at": 0}, "doc": "'mojolearn.split_descriptor.v1'."},
-        {"name": "n_rows", "kind": "scalar", "dtype": "I64", "pack": {"address": 10}, "elements": 1, "doc": "The rows of X."},
-        {"name": "n_features", "kind": "scalar", "dtype": "I64", "pack": {"address": 11}, "elements": 1, "doc": "The columns of X."},
-        {"name": "X_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 4}, "bound": "65", "count": {"output": "counts", "at": 1}, "doc": "SHA-256 (hex) of X's dtype, shape and bytes in arrival order."},
-        {"name": "y_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 5}, "bound": "65", "count": {"output": "counts", "at": 2}, "doc": "SHA-256 (hex) of y."},
-        {"name": "groups_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 6}, "bound": "65", "count": {"output": "counts", "at": 3}, "doc": "SHA-256 (hex) of groups; empty (no bytes) where Python answers None."},
-        {"name": "fold_assignment_sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 7}, "bound": "65", "count": {"output": "counts", "at": 4}, "doc": "SHA-256 (hex) of the folds' row indices."},
-        {"name": "n_folds", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The number of folds."},
-        {"name": "fold_sizes", "kind": "data", "dtype": "I64", "pack": {"address": 9}, "container": "list", "container_rows": true, "item_types": ["int"], "capacity": {"int": 7}, "bound": "n * 2", "count": {"output": "counts", "at": 6}, "doc": "n_train, n_test of each fold, one pair after the other (Python's list of [n_train, n_test] pairs, flattened)."},
-        {"name": "sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 8}, "bound": "65", "count": {"output": "counts", "at": 5}, "doc": "SHA-256 (hex) of the canonical JSON of every other field."},
-        {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 7, "hidden": true, "doc": "The six texts' byte counts (each with its NUL), then fold_sizes' element count."}
+        {"name": "schema", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "'mojolearn.split_descriptor.v1'."},
+        {"name": "n_rows", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The rows of X."},
+        {"name": "n_features", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The columns of X."},
+        {"name": "X_sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "SHA-256 (hex) of X's dtype, shape and bytes in arrival order."},
+        {"name": "y_sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "SHA-256 (hex) of y."},
+        {"name": "groups_sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "SHA-256 (hex) of groups; empty (no bytes) where Python answers None."},
+        {"name": "fold_assignment_sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "SHA-256 (hex) of the folds' row indices."},
+        {"name": "n_folds", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of folds."},
+        {"name": "fold_sizes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "container": "list", "container_rows": true, "item_types": ["int"], "doc": "n_train, n_test of each fold, one pair after the other (Python's list of [n_train, n_test] pairs, flattened)."},
+        {"name": "sha256", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "SHA-256 (hex) of the canonical JSON of every other field."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a Ridge (a regressor: plain KFold) with cv 2 over eight rows of two features (the fold assignment and the inputs' hashes digested)", "makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}], "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}]}}
     },
