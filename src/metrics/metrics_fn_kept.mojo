@@ -21,6 +21,7 @@ were uploaded on every call.
                     caller's label buffer.
   `fn_kept_input`   a buffer the admission hands the entry as is (the caller's own, or the scope's kept conversion of
                     it: core/resident_scope.mojo `resident_conversion`), in the scope's x_prep cache.
+  `fn_kept_lab`     a side's codes: a lent side's own slot (lane w911), else `fn_kept_codes`.
   `fn_kept_buffer`  `fn_kept_input` entered in the call's MetricKeptInputs (core/arena_prog_run.mojo).
   `fn_code_input`   the address a program or table entry reads as a label vector's codes through a class table: the
                     side's own codes kept (the table applied first by the program, or on the device by the cluster
@@ -32,7 +33,8 @@ kernels either way: the same bits.
 """
 from core.arena_prog_run import MetricRoute, MetricKeptInputs
 from core.member_abi import MEMBER_I32, MEMBER_I64, MEMBER_SCOPE_NONE
-from metrics.metrics_fn_labels import fn_mapped
+from core.fold_x_word import fold_x_slot
+from metrics.metrics_fn_labels import FnLab, fn_mapped
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.resident_scope import (
     resident_active, resident_codes_slot, resident_input_slot, resident_kept_slot, RESIDENT_NARROW_I32_PREFIX,
@@ -83,29 +85,43 @@ def fn_kept_signed(route: MetricRoute, key_address: Int, dtype: Int, codes_addre
 
 def fn_kept_input(route: MetricRoute, address: Int, words: Int) raises -> Int:
     """The slot of the `words` 4-byte words the admission handed the entry at `address` (a float32 array, weights),
-    in the scope's x_prep cache; -1 for none (0) or below the floor."""
+    in the scope's x_prep cache; -1 for none (0) or below the floor. A hand-off word (an array lent on the device, lane
+    w911) is its own slot."""
     if address == 0:
         return -1
+    if address < 0:
+        return fold_x_slot(address)
     return resident_input_slot(route.program, address, words)
 
 
+def fn_kept_lab(route: MetricRoute, key_address: Int, dtype: Int, lab: FnLab) raises -> Int:
+    """The slot of one side's codes: a lent side's own (`FnLab.slot`), else `fn_kept_codes`' (-1 outside a scope)."""
+    if lab.slot >= 0:
+        return lab.slot
+    return fn_kept_codes(route, key_address, dtype, lab.codes, lab.n)
+
+
 def fn_kept_buffer(route: MetricRoute, keeping: Bool, address: Int, words: Int, mut kept: MetricKeptInputs) raises:
-    """`fn_kept_input` entered in `kept` (`keeping`: `fn_kept_open`'s answer; nothing when False or for address 0)."""
-    if not keeping or address == 0:
+    """`fn_kept_input` entered in `kept` (`keeping`: `fn_kept_open`'s answer; nothing when False or for address 0). An
+    array lent on the device (a hand-off word: below 0) is entered in every call: its slot is where its words are."""
+    if address == 0 or (not keeping and address > 0):
         return
     kept.add(address, fn_kept_input(route, address, words), List[Int32]())
 
 
-def fn_code_input(route: MetricRoute, keeping: Bool, key_address: Int, dtype: Int, codes: List[Int32], n: Int,
+def fn_code_input(route: MetricRoute, keeping: Bool, key_address: Int, dtype: Int, lab: FnLab,
                   var table: List[Int32], mut kept: MetricKeptInputs, mut mapped: List[Int32]) raises -> Int:
     """THE CODE INPUT of a program or table entry: the address to hand it as a label vector's codes through `table`
     (its class -> code table: the flags of a positive label, the indices in an order). Inside a caller-held scope
     (`keeping`) with the side kept (`fn_kept_codes`): the side's own codes, entered in `kept` with `table`, which the
     program or the table entry applies first (the same codes reach the kernel). Otherwise the host map
-    (`fn_mapped`) into `mapped`, as before. Once per code vector per call."""
-    var slot = fn_kept_codes(route, key_address, dtype, codes, n) if keeping else -1
+    (`fn_mapped`) into `mapped`, as before. A side lent on the device (lane w911: `FnLab.slot`) is entered as a kept one
+    is, in every call: its codes never cross. Once per code vector per call."""
+    var slot = lab.slot
+    if keeping and slot < 0:
+        slot = fn_kept_codes(route, key_address, dtype, lab.codes, lab.n)
     if slot >= 0:
-        kept.add(Int(codes.unsafe_ptr()), slot, table^)
-        return Int(codes.unsafe_ptr())
-    mapped = fn_mapped(codes, table)
+        kept.add(Int(lab.codes.unsafe_ptr()), slot, table^)
+        return Int(lab.codes.unsafe_ptr())
+    mapped = fn_mapped(lab.codes, table)
     return Int(mapped.unsafe_ptr())
