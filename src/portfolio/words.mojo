@@ -105,7 +105,9 @@ comptime CW_STARGET = 11
 comptime CW_SA = 12
 comptime CW_SB = 13
 comptime CW_MAX_ITER = 14
-comptime CW_LEN = 15
+#: THE LENT WORD, as PW_LENT: the returns, mu, A and b (addresses 0, 1, 5, 6) may be device memory (audit w913c).
+comptime CW_LENT = 15
+comptime CW_LEN = 16
 
 comptime CF_BETA = 0
 comptime CF_BUDGET = 1
