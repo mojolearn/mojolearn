@@ -14,7 +14,10 @@ parameter blocks.
 Module state: none here (the DeviceContext slot is bayes/device.mojo's, shared with the samplers).
 """
 from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer
+from core.lent_operand import words_up
 from core.neural_context import process_ctx
+from core.session_queue import on_session_queue
 from core.transfer import transfer_upload_ptr
 from bayes.common import U64P
 from bayes.diagnostics import diag_series, diag_stride, SUM_COUNT
@@ -37,14 +40,21 @@ def k_diag(src: U64P, ws: U64P, dst: U64P, which: Int32, method: Int32, relative
 
 
 def diag_run_device(which: Int, method: Int, relative: Bool, q_low: UInt64, q_high: UInt64, addr: Int, m: Int, n: Int,
-                    k: Int, dst: Int) raises:
-    """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`."""
+                    k: Int, dst: Int, lent: Int = 0) raises:
+    """The device column of `diagnostics.diag_run`: the same arguments, the same answers at `dst`. `lent` (lane w923;
+    core/lent_operand.mojo's lent word of operand 0, 0: `addr` is a host address): the draws are read where they lie on
+    the device, widened there by one launch where they are float32."""
+    comptime assert on_session_queue(_BAYES_DEVCTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var ctx = process_ctx[_BAYES_DEVCTX_SLOT]()
     var total = m * n * k
     var width = SUM_COUNT if which < 0 else 1
-    var src = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), total, max(total, 1),
-    )
+    var src: DeviceBuffer[DType.uint64]
+    if lent != 0:
+        src = words_up[DType.uint64](ctx, addr, total, lent, 0)
+    else:
+        src = transfer_upload_ptr[DType.uint64](
+            ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), total, max(total, 1),
+        )
     var res = ctx.enqueue_create_buffer[DType.uint64](max(k * width, 1))
     var stride = diag_stride(m, n)
     var block = _DIAG_WS_WORDS // stride

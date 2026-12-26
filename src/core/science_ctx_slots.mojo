@@ -30,8 +30,12 @@ comptime ECG_CTX_SLOT: StaticString = ("MojolearnBiomedEcgContextIdenticalV1"
 comptime TSA_CTX_SLOT: StaticString = ("MojolearnTsaContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaContextFastV3")
 
+#: the samplers and the convergence diagnostics (bayes/device.mojo, bayes/diag_device.mojo; lane w923)
+comptime BAYES_CTX_SLOT: StaticString = ("MojolearnXBayesContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXBayesContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
-            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT)
+            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT)

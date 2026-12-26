@@ -22,7 +22,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.science_ctx_slots import BAYES_CTX_SLOT
 from bayes.common import F32P, I64P, fp
 from bayes.models import MODEL_MVN, MODEL_MAX_SITES, model_data_words, constrain_body
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
@@ -36,11 +36,8 @@ from bayes.run import WordReader, McmcRequest, RUN_MCMC, request_schedule, data_
 #: threads per block of every launch (a chain is a heavy thread: small blocks keep many SMs busy)
 comptime BAYES_TPB = 64
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _BAYES_DEVCTX_SLOT = (
-    "MojolearnXBayesContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnXBayesContextFastV1"
-)
+#: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
+comptime _BAYES_DEVCTX_SLOT = BAYES_CTX_SLOT
 
 
 @always_inline

@@ -21,15 +21,23 @@ THE REQUEST (descriptor; every address borrowed for the call):
     9 ess's prob as a pair: its float64 values (0: not a pair)
    10 the column's device entry: the address of a `NativeDescriptorCall` (0: the host cores)
   ints (BAYES_FN_INTS): 0 m (chains), 1 n (draws), 2 k (parameters), 3 method (the RHAT_* / ESS_* / MCSE_* code),
-    4 relative (0 / 1), 5 unused (0), 6 the pair's element count
+    4 relative (0 / 1), 5 data's dtype word (float64; core/device_write.mojo DEVICE_ARRAY_BIT with float64 or float32 where
+    it is lent on the device, lane w923: read there; the answers, a number a parameter, are the host's), 6 the pair's
+    element count
   floats (BAYES_FN_FLOATS): 0 prob's form (ESS_PROB_NONE / _ONE / _PAIR, a float word), 1 prob's one number
 THE RESULT word: 0. A refusal is the door's text.
 Module state: none (a second binary compiling this file holds nothing).
 """
 from std.memory import bitcast
+from core.device_lent import LENT_INFINITE, LENT_NAN, lent_marks
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.lent_operand import LENT_RECAST, lent_bit
+from core.member_dtypes import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f64
+from core.session_context import sequence_ctx
 from bayes.native_abi import BAYES_OP_DEVICE_DIAG
 from bayes.diagnostics import (
     diag_run, DIAG_SUMMARY, DIAG_RHAT, DIAG_ESS, DIAG_MCSE, ESS_PROB_NONE, ESS_PROB_ONE, ESS_PROB_PAIR, SUM_COUNT,
@@ -97,7 +105,28 @@ def _prob(f: MutPointer[Float64, MutUntrackedOrigin], a: _API, q: _API, method: 
     return ess_prob_words(method, ESS_PROB_NONE, 0.0, 0.0)
 
 
-def _draws_check(a: _API, m: Int, n: Int, k: Int, who: String, name: String) raises:
+def _lent_draws(dtype: Int) -> Int:
+    """core/lent_operand.mojo's lent word of the draws: 0 for host words."""
+    var word = lent_bit(dtype, 0)
+    if word != 0 and (dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
+        word |= 1 << LENT_RECAST  # widened where they lie
+    return word
+
+
+def _draws_finite(address: Int, count: Int, dtype: Int) raises -> Bool:
+    """Whether every draw is finite: the host's one parallel scan, or one launch over draws lent on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if on_device(dtype):
+            var marks: Int
+            if (dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
+                marks = lent_marks[DType.uint32](sequence_ctx(), address, count)
+            else:
+                marks = lent_marks[DType.uint64](sequence_ctx(), address, count)
+            return (marks & (LENT_NAN | LENT_INFINITE)) == 0
+    return host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address), count)
+
+
+def _draws_check(a: _API, m: Int, n: Int, k: Int, dtype: Int, who: String, name: String) raises:
     """The door's `_draws` checks after the shape (bindings/bayes_diag_door.mojo:131-137), in its order and words:
     one chain and 4 draws, a parameter, every draw finite (one parallel scan over the cast words). `name` is the
     door's: "data" for rhat / ess / mcse (:253), "x" for summary, which wraps one array as the dict {"x": data}
@@ -107,18 +136,18 @@ def _draws_check(a: _API, m: Int, n: Int, k: Int, who: String, name: String) rai
                     + String(m) + ", " + String(n) + ", ...)")
     if k < 1:
         raise Error("ValueError: " + who + ": " + name + " has no parameters")
-    if not host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0]), m * n * k):
+    if not _draws_finite(a[0], m * n * k, dtype):
         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")
 
 
 def _run(device: Int, which: Int, method: Int, relative: Bool, q_low: UInt64, q_high: UInt64, src: Int, m: Int,
-         n: Int, k: Int, dst: Int) raises:
+         n: Int, k: Int, dst: Int, lent: Int) raises:
     """RUN on this library's column (the door's `_run`): the host cores (`diag_run`) when no device entry is named,
     else operation BAYES_OP_DEVICE_DIAG of the column's device entry over the same ten words. One call per call."""
     if device == 0:
         diag_run(which, method, relative, q_low, q_high, src, m, n, k, dst)
         return
-    var words: List[Int64] = [Int64(which), Int64(method), Int64(1) if relative else Int64(0), Int64(src), Int64(m),
+    var words: List[Int64] = [Int64(which), Int64(method), Int64((1 if relative else 0) | (lent << 1)), Int64(src), Int64(m),
                               Int64(n), Int64(k), Int64(dst), bitcast[DType.int64](q_low),
                               bitcast[DType.int64](q_high)]
     var call = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=device)[0]
@@ -140,11 +169,12 @@ def _diagnostic(op: Int, a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOr
         var words = _prob(f, a, q, method)
         q_low = words[0]
         q_high = words[1]
-    _draws_check(a, m, n, k, who, String("x") if op == BAYES_FN_SUMMARY else String("data"))
+    var lent = _lent_draws(q[5])
+    _draws_check(a, m, n, k, q[5], who, String("x") if op == BAYES_FN_SUMMARY else String("data"))
     if op != BAYES_FN_SUMMARY:
         if a[1] == 0:
             raise Error("RuntimeError: bayes function entry: the request layout differs")
-        _run(a[BAYES_FN_DEVICE_SLOT], which, method, relative, q_low, q_high, a[0], m, n, k, a[1])
+        _run(a[BAYES_FN_DEVICE_SLOT], which, method, relative, q_low, q_high, a[0], m, n, k, a[1], lent)
         return
     for c in range(SUM_COUNT):  # small-loop(the summary's seven column addresses)
         if a[2 + c] == 0:
@@ -153,7 +183,7 @@ def _diagnostic(op: Int, a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOr
     # (bindings/bayes_diag_door.mojo:306-312, the door's own split)
     var res = List[Float64](length=k * SUM_COUNT, fill=0.0)
     _run(a[BAYES_FN_DEVICE_SLOT], DIAG_SUMMARY, 0, False, UInt64(0), UInt64(0), a[0], m, n, k,
-         Int(res.unsafe_ptr()))
+         Int(res.unsafe_ptr()), lent)
     for c in range(SUM_COUNT):  # small-loop(the seven columns)
         var col = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2 + c])
         for j in range(k):  # a strided copy of k words (PACK's split; cheaper than a pool hop)
