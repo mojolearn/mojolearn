@@ -1,7 +1,7 @@
 {
   "module": "feature_selection",
   "source": "lane w520-s5 (2026-12-20, docs/plans/NO_DUPLICATES_2026-12-20.md T12, SKLEARN_ALIGNMENT_2026-12-20.md item 2): the six univariate score functions of sklearn.feature_selection, moved from the top level (core/schema/functions/prep.json, lane P3-F2a FN-STATS) into the module a scikit-learn user imports them from, and only there (no second path). Same entry and operations (mojolearn.preprocessing.functions.v1, operations 0 to 5).",
-  "note": "Labels (y of f_classif, chi2, mutual_info_classif; rank_genes_groups' groupby) are numbers of any of the four dtypes or TEXT (F6b's S-TEXT array form: m NUL-ended UTF-8 values in t bytes), taken as given and encoded by the core (sorted classes; code-point order for TEXT). rank_genes_groups' X is dense float32 or a CSR descriptor (\"sparse\": its dtype word, with MOJOLEARN_LAYOUT_SPARSE, packed for the entry). Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md (audit-p3-f2a).",
+  "note": "Labels (y of f_classif, chi2, mutual_info_classif; rank_genes_groups' groupby) are numbers of any of the four dtypes or TEXT (F6b's S-TEXT array form: m NUL-ended UTF-8 values in t bytes), taken as given and encoded by the core (sorted classes; code-point order for TEXT). rank_genes_groups' X is dense float32 or a CSR descriptor (\"sparse\": its dtype word, with MOJOLEARN_LAYOUT_SPARSE, packed for the entry). Shared needs: ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md (audit-p3-f2a). Lane w925: X and a float32 y lent on the device are read there and the scores and p-values stay there; labels are encoded on the host; a discrete column of mutual_info_* brings X to the host once, which the call says.",
   "functions": [
     {
       "name": "f_classif",
@@ -10,8 +10,9 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 0, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Feature matrix (n_samples, n_features)."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row (numbers of any dtype)."}
       ],
       "params": [
@@ -30,8 +31,9 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 1, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Nonnegative feature matrix (counts or frequencies)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Nonnegative feature matrix (counts or frequencies)."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
       ],
       "params": [
@@ -50,9 +52,10 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 2, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Feature matrix."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[m]", "pack": {"address": 1},"doc": "Target values."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -72,9 +75,10 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 3, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Feature matrix."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[m]", "pack": {"address": 1},"doc": "Target values."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -93,9 +97,10 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 4, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}, "t": {"int": 18}},
+      "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Feature matrix."},
         {"name": "y", "role": "labels", "dtypes": ["labels", "text"], "dtype_pack": {"int": 3}, "shape": "[m] or [m,t]", "pack": {"address": 1}, "doc": "Class labels, one per row."}
       ],
       "params": [
@@ -118,10 +123,11 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.preprocessing.functions.v1", "operation": 5, "host": "x_prep/prep_fn_entry.mojo prep_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 20, "floats": 2},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 9}}],
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[n,d]", "pack": {"address": 0}, "doc": "Feature matrix."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[m]", "pack": {"address": 1}, "doc": "Target values."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "shape": "[n,d]", "pack": {"address": 0},"doc": "Feature matrix."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[m]", "pack": {"address": 1},"doc": "Target values."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

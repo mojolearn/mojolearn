@@ -162,7 +162,7 @@ from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEM
 # lane w925: the arrays lent on the device (module note)
 from core.admitted_refusals import admitted_finite_wording
 from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, lent_home, lent_marks, publish_words
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_F32, FN_I32, FnResult, fn_lent
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_abi import MEMBER_HOME_HANDOFF
@@ -720,30 +720,28 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     # audit w656a: SciPy 1.18's ranks take the input's floating type (scipy/stats/_stats_py.py `_rankdata`: dtype =
     # xp_result_type(x, force_floating=True)): a float32 `a` (the caller's dtype, ints 12: prep.json's dtype_pack)
     # answers float32, every other dtype (float64, the integers, bool) float64. Read once per call
-    var wide = q[12] != MEMBER_F32
-    var width = 8 if wide else 4
+    var there = on_device(q[_X_DTYPE])
+    var wide = (q[_X_DTYPE] & ~DEVICE_ARRAY_BIT) != MEMBER_F32
     var plan = rankdata_stages(prog, xo, nb_rows, nb_cols, by_column, method, policy, wide)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var shape: List[Int] = [total]
+    if not flat and nd != 1:
+        shape = [rows, cols]
+    var fields = FnResult([String("ranks")], [MEMBER_F64 if wide else MEMBER_F32])
+    var lent = FnProgLent()
+    if there and total > 0:
+        lent.source(0, a[0], total)
+    var to = lent.answer(fields, 0, shape, plan.out)
+    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     if plan.total >= 0:
         var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[0])
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
     # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array). Lane w656:
-    # the program writes the ranks in the answer's dtype (binary64 word pairs, or float32 words), so the copy is
-    # `width` bytes a rank and nothing is converted here
-    var data = List[UInt8](unsafe_uninit_length=max(total * width, 8))  # every rank is copied below (no zero pass)
-    if total > 0:
-        unsafe_memcpy(dest=data.unsafe_ptr(),
-                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ran.address() + 4 * plan.out),
-                      count=total * width)
+    # the program writes the ranks in the answer's dtype (binary64 word pairs, or float32 words), so nothing is converted
+    # here; the ranks of an `a` lent on the device stay there (lane w925)
+    lent.land(ran, plan.out, to, total * (2 if wide else 1))
     _ = ran^  # read above
-    var dtype = MEMBER_F64 if wide else MEMBER_F32
-    var fields = List[ResultArray]()
-    if flat or nd == 1:
-        fields.append(ResultArray(String("ranks"), dtype, 1, total, 0, data^))
-    else:
-        fields.append(ResultArray(String("ranks"), dtype, 2, rows, cols, data^))
-    return result_mint(-1, fields^)
+    return fields.mint()
 
 
 # ---------------------------------------------------------------- rank_genes_groups
