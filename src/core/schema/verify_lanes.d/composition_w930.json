@@ -21,5 +21,16 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.fit"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"sample_weight\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$km"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$w"}], "also": {"$fit": "field:outputs#0"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KMeans.transform"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[3.0], [5.0]]]"}, {"key": "inputs", "ref": "$fit"}], "also": {"$d": "field:outputs#0"}},
              {"method": "reshape", "values": [{"key": "x", "ref": "$d"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$d1"},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$d1"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$d1"}], "digest": true}]},
+
+  {"lane": "identity.w930.trees-of-lent-rows", "profile": "identity",
+   "note": "The points 0, 1 and 3 of a line, a tensor of the session: the merge distances of cluster.ward_tree and of cluster.linkage_tree (complete linkage), which the residency join converted and gave no test of their own. On a GPU library the rows are read where they lie. The tamper moves the first point.",
+   "expect": {"values": [1.0, 2.8867513, 1.0, 3.0], "atol": 1e-5},
+   "expect_source": "By hand, scikit-learn's definitions. Both trees merge 0 and 1 first, then that pair with 3. Ward's distance is sqrt(2 |u| |v| / (|u| + |v|)) times the distance of the centers: sqrt(2 / 2) * 1 = 1, then sqrt(4 / 3) * (3 - 0.5) = 2.8867513. Complete linkage is the largest distance between the two sides: 1, then 3 - 0 = 3. Fault arm w880-lent-one-word-on (a lent array read one float32 past its start): WRONG on a GPU library.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 3.0]}], "as": "$q"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cluster.ward_tree"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"return_distance\": true}"}, {"key": "inputs", "ref": "$q"}], "also": {"$w": "field:outputs#4"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cluster.linkage_tree"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"linkage\": \"complete\", \"return_distance\": true}"}, {"key": "inputs", "ref": "$q"}], "also": {"$l": "field:outputs#4"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$w"}, {"key": "tensors", "ref": "$l"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}
