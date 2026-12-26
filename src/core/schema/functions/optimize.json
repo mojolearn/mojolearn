@@ -225,7 +225,7 @@
       "result_class": {"name": "OptimizeResult", "fields": ["x", "weights", "blocks"]},
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.optimize.isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The response variable, (N,)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 5}, "shape_text": "ValueError: mojolearn.optimize.isotonic_regression: y must be 1-D, got shape {got_shape}", "doc": "The response variable, (N,)."},
         {"name": "weights", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Input arrays y and w must have one dimension of equal length.", "mismatch_text": "ValueError: Input arrays y and w must have one dimension of equal length.", "doc": "Case weights, (N,), each strictly positive (scipy's words refuse another); None: weight 1 on every case."}
       ],
       "params": [

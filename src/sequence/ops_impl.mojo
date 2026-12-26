@@ -12,6 +12,8 @@ from sequence.perf3_seq_resident_words import seq_resident_words
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from sequence.exec_trait import Exec
 from sequence.lengths import check_recurrent_lengths
+from sequence.exec_device import exec_lent, exec_in, exec_out, exec_land, exec_free  # lane w923
+from sequence.ops import dummy_ptr
 from sequence.ops import OP_THETA_FORECAST
 from sequence.prophet_prep import prophet_features_on
 from sequence.ops import TSA2_STL, TSA2_VAR
@@ -941,6 +943,15 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     return n
 
 
+def _ln_matrix[E: Exec](mut ex: E, address: Int, what: String, count: Int) raises -> FP:
+    """layer_norm's x or dy on the executor."""
+    var host = fptr(address, what)
+    comptime if LN_NOFILL:
+        if not exec_lent[E](address):
+            return ex.bind(host, count)
+    return exec_in(ex, Int(host), count)
+
+
 def layer_norm_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """LayerNorm forward and, with dy, backward (`sequence/layernorm.mojo`).
     addrs = [x (M, D), weight (D) or 0, bias (D) or 0, y (M, D) out (0 allowed
@@ -955,43 +966,43 @@ def layer_norm_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: Lis
     var bwd = ival(ip, 4) != 0
     if M < 1 or D < 1:
         raise Error("layer_norm: M and D must be >= 1")
-    var X: FP
-    comptime if LN_NOFILL:
-        X = ex.bind(fptr(addrs[0], "x"), M * D)
-    else:
-        X = ex.alloc(M * D)
-        ex.upload(X, fptr(addrs[0], "x"), M * D)
-    var W = ex.alloc(D)
-    var Bb = ex.alloc(D)
-    if hw:
-        ex.upload(W, fptr(addrs[1], "weight"), D)
-    if hb:
-        ex.upload(Bb, fptr(addrs[2], "bias"), D)
-    var Y = ex.alloc(M * D)
+    # (lane w923) each array is a host address or a hand-off word, read and written where it lies
+    # (sequence/exec_device.mojo `exec_in`); the order of addrs is the order of `held` below
+    var lent = False
+    for k in range(8):  # small-loop(the call's eight arrays)
+        lent = lent or exec_lent[E](addrs[k])
+    var X = _ln_matrix(ex, addrs[0], "x", M * D)
+    var W = exec_in(ex, Int(fptr(addrs[1], "weight")), D) if hw else ex.alloc(D)
+    var Bb = exec_in(ex, Int(fptr(addrs[2], "bias")), D) if hb else ex.alloc(D)
+    var Y = exec_out(ex, addrs[3], M * D)
     var mean = ex.alloc(M)
     var rstd = ex.alloc(M)
     layer_norm_fwd_core(ex, X, W, Bb, Y, mean, rstd, M, D, hw, hb, fval(fp, 0))
+    var DY = dummy_ptr()
+    var DX = dummy_ptr()
+    var DW = dummy_ptr()
+    var DB = dummy_ptr()
     if bwd:
-        var DY: FP
-        comptime if LN_NOFILL:
-            DY = ex.bind(fptr(addrs[4], "dy"), M * D)
-        else:
-            DY = ex.alloc(M * D)
-            ex.upload(DY, fptr(addrs[4], "dy"), M * D)
-        var DX = ex.alloc(M * D)
-        var DW = ex.alloc(D)
-        var DB = ex.alloc(D)
+        DY = _ln_matrix(ex, addrs[4], "dy", M * D)
+        DX = exec_out(ex, addrs[5], M * D)
+        DW = exec_out(ex, addrs[6], D)
+        DB = exec_out(ex, addrs[7], D)
         layer_norm_bwd_core(ex, X, W, DY, DX, DW, DB, mean, rstd, M, D, hw)
-        ex.download_async(fptr(addrs[5], "dx"), DX, M * D)
+        exec_land(ex, Int(fptr(addrs[5], "dx")), DX, M * D)
         if hw:
-            ex.download_async(fptr(addrs[6], "dweight"), DW, D)
+            exec_land(ex, Int(fptr(addrs[6], "dweight")), DW, D)
         if hb:
-            ex.download_async(fptr(addrs[7], "dbias"), DB, D)
+            exec_land(ex, Int(fptr(addrs[7], "dbias")), DB, D)
     # a backward call may pass y = 0: y is then recomputed on the device (for
     # mean / rstd) but never crosses back (lane py-sequence)
     if not bwd or addrs[3] != 0:
-        ex.download_async(fptr(addrs[3], "y"), Y, M * D)
+        exec_land(ex, Int(fptr(addrs[3], "y")), Y, M * D)
     ex.sync()
+    if lent:  # (the lent words forgotten by the executor, whose queue has drained)
+        var held: List[FP] = [X, W, Bb, Y, DY, DX, DW, DB]
+        for k in range(8):  # small-loop(the call's eight arrays)
+            if exec_lent[E](addrs[k]):
+                exec_free(ex, addrs[k], held[k])
     return M * D
 
 

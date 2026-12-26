@@ -17,6 +17,8 @@ from core.fn_entry_kit import (
 )
 from core.fn_words import fn_given
 from core.host_parallel import host_parallelize
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -98,6 +100,8 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var fields = FnResult(List[String](), List[Int]())
     if several:
         svm_files_fields(fields, parts, features, shift, narrow, multilabel, q[7] != 0)
+        comptime if HOST_RAN_REPORTS:
+            result_ran_on_cpu(fields.fields, "the files are texts, parsed into host memory")
         return fields.mint()
     svm_matrix_fields(fields, String("X"), parts[0], features, shift, narrow)
     svm_label_field(fields, String("y_multilabel" if multilabel else "y"), parts[0], 0, len(parts[0].labels))
@@ -106,6 +110,8 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         fields.alloc_ints(ends, [parts[0].samples()], parts[0].label_ends)
     if q[7] != 0:
         svm_query_field(fields, String("query_id"), parts[0])
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(fields.fields, "the file is a text, parsed into host memory")
     return fields.mint()
 
 

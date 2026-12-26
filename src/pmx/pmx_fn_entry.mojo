@@ -53,6 +53,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_I32
 from core.result_store import ResultArray
+from core.lent_call import LentCall  # lane w923
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
@@ -90,6 +91,9 @@ comptime _A_TEXT3 = 23
 comptime _A_OUT = 24
 comptime _A_PKPD = 30
 comptime _A_PMX = 31
+#: vpc and npde: the dtype word of array k (0 .. 4) at 10 + k, slots of the axes of arrays these two do not have (lane
+#: w923; core/device_write.mojo DEVICE_ARRAY_BIT where the array is lent on the device)
+comptime _I_DTYPE = 10
 comptime _I_TEXT0 = 40
 comptime _I_TEXT1 = 41
 comptime _I_TEXT2 = 42
@@ -645,7 +649,6 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
             raise Error("ValueError: mojolearn vpc: pred_corr=True needs pred, the population predictions")
         if _rows(q, 4) != n:
             raise Error("ValueError: mojolearn vpc: pred has " + String(_rows(q, 4)) + " values, time has " + String(n))
-        pred_at = a[4]
     var lower = f[_F_LOWER]
     var lloq = _limit(f, _F_LLOQ, _F_LLOQ_GIVEN, "lloq", where, True)
     var uloq = _limit(f, _F_ULOQ, _F_ULOQ_GIVEN, "uloq", where, False)
@@ -658,11 +661,18 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
     var n_strata = 1
     var strata_stub = List[Int32](length=1, fill=Int32(0))
     var strata_at = Int(strata_stub.unsafe_ptr())
+    # (lane w923) the arrays lent on the device are read there, and the answers of such a call stay there
+    var lent = LentCall()
+    var time_at = lent.lend(a[0], n, q[_I_DTYPE])
+    var observed_at = lent.lend(a[1], n, q[_I_DTYPE + 1])
+    var simulated_at = lent.lend(a[2], n_rep * n, q[_I_DTYPE + 2])
+    if correct:
+        pred_at = lent.lend(a[4], n, q[_I_DTYPE + 4])
     if a[3] != 0:
         if _rows(q, 3) != n:
             raise Error("ValueError: mojolearn vpc: stratify has " + String(_rows(q, 3)) + " values, time has "
                         + String(n))
-        strata_at = a[3]
+        strata_at = lent.lend(a[3], n, q[_I_DTYPE + 3])
         n_strata = native_descriptor_call(table, PMX_OP_STRATA, [strata_at], [n], List[Float64]())
         if n_strata < 1:
             raise Error("ValueError: mojolearn vpc: stratify must hold non-negative integer codes")
@@ -672,27 +682,27 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
     if n_rep * n >= _INT32_MAX or n_rep * G * P >= _INT32_MAX:
         raise Error("ValueError: mojolearn vpc: n_replicates times the observations or the bins exceeds 2^31")
     var fields = List[ResultArray]()
-    fields.append(f5_field("bin_edges", MEMBER_F32, [n_bins + 1], True))
-    fields.append(f5_field("bin_count", MEMBER_I32, [n_strata, n_bins], True))
-    fields.append(f5_field("bin_mid", MEMBER_F32, [n_strata, n_bins], True))
-    fields.append(f5_field("obs_quantiles", MEMBER_F32, [n_strata, n_bins, P], True))
-    fields.append(f5_field("sim_quantiles", MEMBER_F32, [n_rep, n_strata, n_bins, P], True))
-    fields.append(f5_field("sim_quantiles_ci", MEMBER_F32, [n_strata, n_bins, P, C], True))
-    fields.append(f5_field("obs_blq_fraction", MEMBER_F32, [n_strata, n_bins], True))
-    fields.append(f5_field("sim_blq_fraction_ci", MEMBER_F32, [n_strata, n_bins, C], True))
-    fields.append(f5_field("pred_bin_median", MEMBER_F32, [n_strata, n_bins], True))
+    var o0 = lent.field(fields, "bin_edges", MEMBER_F32, [n_bins + 1], True)
+    var o1 = lent.field(fields, "bin_count", MEMBER_I32, [n_strata, n_bins], True)
+    var o2 = lent.field(fields, "bin_mid", MEMBER_F32, [n_strata, n_bins], True)
+    var o3 = lent.field(fields, "obs_quantiles", MEMBER_F32, [n_strata, n_bins, P], True)
+    var o4 = lent.field(fields, "sim_quantiles", MEMBER_F32, [n_rep, n_strata, n_bins, P], True)
+    var o5 = lent.field(fields, "sim_quantiles_ci", MEMBER_F32, [n_strata, n_bins, P, C], True)
+    var o6 = lent.field(fields, "obs_blq_fraction", MEMBER_F32, [n_strata, n_bins], True)
+    var o7 = lent.field(fields, "sim_blq_fraction_ci", MEMBER_F32, [n_strata, n_bins, C], True)
+    var o8 = lent.field(fields, "pred_bin_median", MEMBER_F32, [n_strata, n_bins], True)
+    var h = len(fields)  # the host fields so far: 9, or 0 where they stay on the device
     fields.append(f5_field("pi", MEMBER_F32, [P], True))
     fields.append(f5_field("ci", MEMBER_F32, [C], True))
     if P > 0:
-        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[9])),
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[h])),
                       src=pi.unsafe_ptr(), count=P)
     if C > 0:
-        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[10])),
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[h + 1])),
                       src=ci.unsafe_ptr(), count=C)
     var code = native_descriptor_call(table, PMX_OP_VPC,
-        [a[0], a[1], a[2], pred_at, strata_at, Int(edges_in.unsafe_ptr()), Int(pi.unsafe_ptr()),
-         Int(ci.unsafe_ptr()), f5_addr(fields[0]), f5_addr(fields[1]), f5_addr(fields[2]), f5_addr(fields[3]),
-         f5_addr(fields[4]), f5_addr(fields[5]), f5_addr(fields[6]), f5_addr(fields[7]), f5_addr(fields[8])],
+        [time_at, observed_at, simulated_at, pred_at, strata_at, Int(edges_in.unsafe_ptr()), Int(pi.unsafe_ptr()),
+         Int(ci.unsafe_ptr()), o0, o1, o2, o3, o4, o5, o6, o7, o8],
         [n, n_rep, n_strata, n_bins, P, C, 1 if explicit else 0, 1 if correct else 0, mid_mode], [lower, lloq, uloq])
     _ = len(edges_in)
     _ = len(pi)
@@ -700,12 +710,16 @@ def _vpc(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) r
     _ = len(pred_stub)
     _ = len(strata_stub)
     _pm_raise(code, where)
+    lent.end(fields)
+    lent.keep()
     return fields^
 
 
-def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) raises:
+def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) raises -> List[ResultArray]:
     """The door's `_pm_npde`, in its order. Arrays: 0 observed, 1 simulated, 2 ids; outputs npde, npd, pde, pd,
-    npde_tests, npd_tests (the two dicts' eleven values each, in the door's key order)."""
+    npde_tests, npd_tests (the two dicts' eleven values each, in the door's key order). An output whose address is 0 (a
+    call that was lent an array on the device; lane w923) is a field of the RESULT, answered here: npde, npd, pde and pd
+    on the device, the two test blocks on the host. None for a call of host arrays."""
     var where = String("npde")
     var n = _rows(q, 0)
     if _cols(q, 1) != n:
@@ -738,15 +752,35 @@ def _npde(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall) 
     if k * n >= _INT32_MAX:
         raise Error("ValueError: mojolearn npde: n_replicates times the observations exceeds 2^31")
     var tests = List[Float32](length=2 * PMX_TEST_SLOTS, fill=Float32(0))
+    var lent = LentCall()
+    var fields = List[ResultArray]()
+    var observed_at = lent.lend(a[0], n, q[_I_DTYPE])
+    var simulated_at = lent.lend(a[1], k * n, q[_I_DTYPE + 1])
+    var ids_at = lent.lend(a[2], n, q[_I_DTYPE + 2])
+    var npde_at = a[_A_OUT] if a[_A_OUT] != 0 else lent.field(fields, "npde", MEMBER_F32, [n], False)
+    var npd_at = a[_A_OUT + 1] if a[_A_OUT + 1] != 0 else lent.field(fields, "npd", MEMBER_F32, [n], False)
+    var pde_at = a[_A_OUT + 2] if a[_A_OUT + 2] != 0 else lent.field(fields, "pde", MEMBER_F32, [n], False)
+    var pd_at = a[_A_OUT + 3] if a[_A_OUT + 3] != 0 else lent.field(fields, "pd", MEMBER_F32, [n], False)
     var code = native_descriptor_call(table, PMX_OP_NPDE,
-        [a[0], a[1], a[2], a[_A_OUT + 3], a[_A_OUT + 2], a[_A_OUT + 1], a[_A_OUT], Int(tests.unsafe_ptr())],
+        [observed_at, simulated_at, ids_at, pd_at, pde_at, npd_at, npde_at, Int(tests.unsafe_ptr())],
         [n, k, PMX_DECORR_CHOLESKY if method == 0 else PMX_DECORR_INVERSE], [lloq])
     _pm_raise(code, where)
-    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_OUT + 4]),
+    var npde_tests_at = a[_A_OUT + 4]
+    if npde_tests_at == 0:
+        fields.append(f5_field("npde_tests", MEMBER_F32, [PMX_TEST_SLOTS], False))
+        npde_tests_at = f5_addr(fields[len(fields) - 1])
+    var npd_tests_at = a[_A_OUT + 5]
+    if npd_tests_at == 0:
+        fields.append(f5_field("npd_tests", MEMBER_F32, [PMX_TEST_SLOTS], False))
+        npd_tests_at = f5_addr(fields[len(fields) - 1])
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=npde_tests_at),
                   src=tests.unsafe_ptr(), count=PMX_TEST_SLOTS)
-    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_OUT + 5]),
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=npd_tests_at),
                   src=tests.unsafe_ptr() + PMX_TEST_SLOTS, count=PMX_TEST_SLOTS)
     _ = len(tests)
+    lent.end(fields)
+    lent.keep()
+    return fields^
 
 
 def pmx_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -763,8 +797,11 @@ def pmx_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if operation == 2:
                 f5_mint(_vpc(a, q, f, table), result)   # audit-p3-f3b SN2 "entry_result"
                 return 0
-            _npde(a, q, f, table)
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            var fields = _npde(a, q, f, table)
+            if len(fields) > 0:
+                f5_mint(fields^, result)
+            else:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
             return 0
         if operation != 1:
             raise Error("RuntimeError: mojolearn.pharmacometrics: unknown operation " + String(operation))

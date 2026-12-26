@@ -41,6 +41,7 @@ from core.class_weight_plan import class_weight_absent_values, class_weight_abse
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
 from core.device_lent import lent_home, on_device_array
 from core.device_write import on_device
+from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import (
@@ -65,7 +66,7 @@ from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_fn_entry import (
-    SPARSE_GROUPING_PART, SPARSE_GROUPING_WHY, SparseHome, _Labels, _copy_f32, _encode, _offsets_i32, sparse_values_lent,
+    SPARSE_GROUPING_PART, SPARSE_GROUPING_WHY, _Labels, _copy_f32, _encode, _offsets_i32,
 )
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.preprocessing_program import prep_program_stage
@@ -281,7 +282,7 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
 def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
     """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
     admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
-    var home = SparseHome(address)
+    var home = HomeSparse(address)
     x.held = member_csr_admit(MemberMatrix(home.address(), x.n, x.d, dtype), who)
     _ = home^  # read through its address above
     p.grouped = True
@@ -716,7 +717,12 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         codes.append(held.codes.copy())
         var at = p.given(Int(codes[k].unsafe_ptr()), n)
         weight = _scaled(p, weight, n, table, 1, 1, -1, at)
-    var word = _answered(p, _named([String("sample_weight")], [FN_F32]), [n], weight)
+    var fields = _named([String("sample_weight")], [FN_F32])
+    comptime if HOST_RAN_REPORTS:
+        # (lane w923: a data-sized pass over the labels ran on the CPU; the program lays the weights out after it)
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_sample_weight",
+                      "the encoding of the labels", "labels are sorted into classes by the CPU's encoder"))
+    var word = _answered(p, fields^, [n], weight)
     _ = len(codes)  # read through the owners' addresses above
     return word
 
@@ -1087,13 +1093,13 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         # (lane w925) the product's admission sorts and sums each matrix's entries on the host: lent values come home
         var x_at = a[0]
         var y_at = a[1]
-        var x_home = SparseHome()
-        var y_home = SparseHome()
+        var x_home = HomeSparse()
+        var y_home = HomeSparse()
         if sparse_values_lent(x_at):
-            x_home = SparseHome(x_at)
+            x_home = HomeSparse(x_at)
             x_at = x_home.address()
         if sparse_values_lent(y_at):
-            y_home = SparseHome(y_at)
+            y_home = HomeSparse(y_at)
             y_at = y_home.address()
         var word = seam_sparse_product(x_at, q[_Q_DTYPE], y_at, q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
         _ = x_home^  # read by the product through their addresses

@@ -45,7 +45,7 @@
          keys.append(String("ignore_implicit_zeros"))
          values.append(_flag(q[5]))
          keys.append(String("subsample"))
-@@ -1346,7 +1346,7 @@
+@@ -1381,7 +1381,7 @@
          # fill_unit q = [X, n, d, STAT, OUT, KEEP, dout]: X the one NaN word read with stride 0, one output column
          prep_program_stage(prog.program, _OP_FILL, n, nan_at, n, 0, stat, column, keep, 1)
          # hcat_unit q = [A, pa, B, pb, OUT]

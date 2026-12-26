@@ -7,6 +7,6 @@ diff --git a/geostat/device.mojo b/geostat/device.mojo
      ctx.enqueue_function[k_bins_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d), Int64(q.nb),
 -                                     q.max_dist, dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
 +                                     q.max_dist * Float32(2.0), dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
-     _down(ctx, dedges, q.dst, 0, q.nb + 1)
+     answer_land(ctx, dedges, q.dst, q.nb + 1, there, MEMBER_F32)
      ctx.synchronize()
      _ = dpos^

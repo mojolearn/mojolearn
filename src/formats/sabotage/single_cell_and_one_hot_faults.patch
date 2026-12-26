@@ -14,13 +14,13 @@
 +        counts.append(Int(src[lists - 1 - j]))  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): intersect_names reads the list lengths in reverse
      var answer = intersect_names(names, counts)
      var out_names: List[String] = [String("keep"), String("starts"), String("subset")]
-@@ -229,5 +229,5 @@
+@@ -235,5 +235,5 @@
      var values_out = r.alloc(2, shape)
      long_frame_into(values.address, NAMES_F64 if values.dtype == FN_F64 else NAMES_F32, rows, cols, bins.address,
 -                    NAMES_F64 if bins.dtype == FN_F64 else NAMES_F32, bins_out, rows_out, values_out)
 +                    NAMES_F64 if bins.dtype == FN_F64 else NAMES_F32, values_out, rows_out, bins_out)  # SABOTAGE single-cell-and-one-hot-faults (lane w654b): long_frame writes the tiled bins into the values column and the values into the bins column
-     return r.mint()
-
+     comptime if HOST_RAN_REPORTS:
+         result_ran_on_cpu(r.fields, "the columns are laid out for the host's data frame")
 --- a/formats/formats_entry.mojo
 +++ b/formats/formats_entry.mojo
 @@ -369,5 +369,5 @@

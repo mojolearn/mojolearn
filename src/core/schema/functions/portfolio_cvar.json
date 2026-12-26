@@ -233,7 +233,7 @@
          "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 8}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
          "doc": "Expected returns."},
         {"name": "target_returns", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m]", "min_rows": 1,
-         "pack": {"address": 15}, "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
+         "pack": {"address": 15}, "dtype_pack": {"int": 11}, "device_read": ["F32"], "finite_text": "ValueError: {fn}: {name} holds NaN or infinity",
          "shape_text": "ValueError: {fn}: {name} must be a 1-D array of at least one target return",
          "doc": "The least expected returns mu @ w, one portfolio each (the frontier's points)."},
         {"name": "A_ub", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k,n]", "optional": true,

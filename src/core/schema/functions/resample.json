@@ -75,7 +75,8 @@
       ],
       "outputs": [
         {"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": true, "dtype": "as_item", "bound": "m", "count": {"output": "drawn", "at": 0}, "doc": "The resampled arrays: a list in the given order (one array given unnamed: that array itself; columns given by name: a mapping by column), each its n_samples drawn rows in its own dtype and rank ((m,) for a vector, (m, c) for a matrix, (m, ...) for a higher rank), the same rows for every array."},
-        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."}
+        {"name": "drawn", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 1, "hidden": true, "doc": "The rows drawn (0: the empty outputs)."},
+        {"name": "ran", "kind": "scalar", "dtype": "I64", "result": true, "hidden": true, "notices": [{"bit": 0, "category": "user", "text": "mojolearn resample.resample: the moving of an array's drawn rows ran on the CPU for this GPU request: the GPU moves rows of whole 4-byte words, and a text column, a row of another size or an array of more than 2147483647 words is moved by the CPU"}], "doc": "1: the CPU moved an array's rows for a GPU request."}
       ],
       "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn resample: random_state must be an int"}}
     }

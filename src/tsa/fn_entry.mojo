@@ -19,7 +19,9 @@ THE REQUEST (borrowed until return):
             it: THE LAYOUT; a vector: one series), 1 kpss: the `stationary` flags out (n_series uint8), 2 kpss: the `statistic` out (n_series float32;
             0 when return_statistic is false: the entry keeps its own), 3 select_d: the orders out (n_series int32),
             4 the tsa operations entry (the address of a `NativeDescriptorCall`)
-  ints (TSA_FN_INTS): 0 n_obs, 1 n_series, 2 d, 3 D, 4 s, 5 d_max (-1: None, 2 - D), 6 return_statistic (0 / 1)
+  ints (TSA_FN_INTS): 0 n_obs, 1 n_series, 2 d, 3 D, 4 s, 5 d_max (-1: None, 2 - D), 6 return_statistic (0 / 1),
+            7 y's dtype word (float32; core/device_write.mojo DEVICE_ARRAY_BIT where y is lent on the device, lane w923:
+            then C order (n_obs, n_series), laid out by the operation there, tsa/tsa_store.mojo `tsa_series_fill`)
   floats (TSA_FN_FLOATS): 0 pval_threshold
 THE RESULT: n_series.
 
@@ -39,7 +41,8 @@ dtype and the scalar settings' kinds are refused before this entry, by the funct
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from tsa.tsa_entry_table import TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
+from core.device_write import on_device
+from tsa.tsa_entry_table import TSA_LAYOUT_LENT, TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): the series kept in the caller's scope
 
 comptime TSA_FN_ABI = "mojolearn.tsa.stationarity.v1"
@@ -47,7 +50,7 @@ comptime TSA_FN_OP_KPSS = 0
 comptime TSA_FN_OP_SELECT_D = 1
 comptime TSA_FN_OPERATION_COUNT = 2
 comptime TSA_FN_ADDRESSES = 5
-comptime TSA_FN_INTS = 7
+comptime TSA_FN_INTS = 8
 comptime TSA_FN_FLOATS = 1
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
@@ -84,7 +87,10 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # the operation's scope block and layout 0 (series-major), the old door's two optional words; none outside a
         # scope and on the CPU column (one atomic load), where the operations take their five words as before
         var scope_block = List[Int]()
-        var block_at = resident_scope_block(y, n_obs * batch, scope_block)
+        # (a lent y is device memory: no scope is asked for it)
+        var lent = on_device(q[7])
+        var block_at = 0 if lent else resident_scope_block(y, n_obs * batch, scope_block)
+        var layout = TSA_LAYOUT_LENT if lent else 0
         if operation == TSA_FN_OP_KPSS:
             if not a[1]:
                 raise Error("RuntimeError: tsa stationarity entry: the flags buffer is not lent")
@@ -96,9 +102,9 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 stat = Int(own_stat.unsafe_ptr())
             var addresses: List[Int] = [y, a[1], stat]
             var words: List[Int] = [batch, n_obs, q[2], q[3], q[4]]
-            if block_at != 0:
+            if block_at != 0 or lent:
                 words.append(block_at)
-                words.append(0)
+                words.append(layout)
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_KPSS_TEST, addresses, words, floats)
             _ = own_stat
@@ -112,9 +118,9 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("RuntimeError: tsa stationarity entry: the orders buffer is not lent")
             var addresses: List[Int] = [y, a[3]]
             var words: List[Int] = [batch, n_obs, seasonal, q[4], d_max]
-            if block_at != 0:
+            if block_at != 0 or lent:
                 words.append(block_at)
-                words.append(0)
+                words.append(layout)
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_SELECT_D, addresses, words, floats)
         _ = len(scope_block)  # read by the operation through `block_at`

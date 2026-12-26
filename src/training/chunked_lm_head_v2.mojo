@@ -17,6 +17,7 @@ from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_m
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from core.host_parallel import host_parallelize
 from core.device_scan import device_first_nonfinite
+from core.device_lent import handed_answer, handed_words, is_lent_word
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from training.chunked_lm_head_panel_math import (
     LMHEAD_GP_LEAF,
@@ -545,6 +546,14 @@ def _gp_first_nonfinite(values: MutPointer[Float32, MutUntrackedOrigin], count: 
     return -1
 
 
+def _gp_refused(ctx: DeviceContext, values: MutPointer[Float32, MutUntrackedOrigin], count: Int) raises -> Int:
+    """`_gp_first_nonfinite` of a host array; the device's own scan of a lent one (lane w923): the same index."""
+    if not is_lent_word(Int(values)):
+        return _gp_first_nonfinite(values, count)
+    var words = handed_words[DType.float32](ctx, Int(values), count)
+    return device_first_nonfinite(ctx, words, count)
+
+
 def _gp_first_bad_target(targets: MutPointer[Int32, MutUntrackedOrigin], rows: Int, vocab: Int) -> Int:
     """The lowest row whose target is outside [0, vocab), or -1; split as above."""
     var tasks = host_predict_task_count_work(rows, rows)
@@ -669,28 +678,28 @@ def _gp_door(
     upload, the forward, the backward, one download and one final wait.
     Without `with_grad` the two gradient pointers are not written."""
     _gp_spans(rows, vocab, width)
-    var bad = _gp_first_nonfinite(hidden_in, rows * width)
+    var bad = _gp_refused(ctx, hidden_in, rows * width)
     if bad >= 0:
         raise Error("chunked lm head v2: non-finite hidden at flat index " + String(bad))
-    bad = _gp_first_nonfinite(weight_in, vocab * width)
+    bad = _gp_refused(ctx, weight_in, vocab * width)
     if bad >= 0:
         raise Error("chunked lm head v2: non-finite weight at flat index " + String(bad))
     bad = _gp_first_bad_target(targets_in, rows, vocab)
     if bad >= 0:
         raise Error("chunked lm head v2: target outside [0, vocab) at row " + String(bad))
     var cells = rows * width
-    var hidden = ctx.enqueue_create_buffer[DType.float32](cells)
-    var weight = ctx.enqueue_create_buffer[DType.float32](vocab * width)
-    var targets = ctx.enqueue_create_buffer[DType.int32](rows)
-    # Without gradients the two gradient owners are one-cell placeholders.
-    var d_hidden = ctx.enqueue_create_buffer[DType.float32](cells if with_grad else 1)
-    var d_weight = ctx.enqueue_create_buffer[DType.float32](vocab * width if with_grad else 1)
-    ctx.enqueue_copy(dst_buf=hidden, src_ptr=hidden_in)
-    ctx.enqueue_copy(dst_buf=weight, src_ptr=weight_in)
-    ctx.enqueue_copy(dst_buf=targets, src_ptr=targets_in)
+    # Without gradients the two gradient owners are one-cell placeholders. (lane w923) hidden, weight and the two
+    # gradients are host addresses, copied, or hand-off words, read and written where they lie (core/device_lent.mojo)
+    var d_hidden = handed_answer[DType.float32](ctx, Int(d_hidden_out) if with_grad else 0, cells if with_grad else 1)
+    var d_weight = handed_answer[DType.float32](
+        ctx, Int(d_weight_out) if with_grad else 0, vocab * width if with_grad else 1)
+    var hidden = handed_words[DType.float32](ctx, Int(hidden_in), cells)
+    var weight = handed_words[DType.float32](ctx, Int(weight_in), vocab * width)
+    var targets = handed_words[DType.int32](ctx, Int(targets_in), rows)
     var no_out = Optional[MutPointer[Float32, MutUntrackedOrigin]]()
     _gp_run(ctx, hidden, weight, targets, d_hidden, d_weight, loss_out, Optional(max_out), Optional(denom_out),
-            Optional(d_hidden_out) if with_grad else no_out, Optional(d_weight_out) if with_grad else no_out,
+            Optional(d_hidden_out) if with_grad and not is_lent_word(Int(d_hidden_out)) else no_out,
+            Optional(d_weight_out) if with_grad and not is_lent_word(Int(d_weight_out)) else no_out,
             rows, vocab, width, with_grad)
     _ = hidden^
     _ = weight^

@@ -56,7 +56,8 @@ THE REQUEST (all words borrowed until return):
     6 force_finite / rankdata nan_policy (PREP_FN_NP_*) / corr_method (0 benjamini-hochberg, 1 bonferroni),
     7 n_neighbors / rankdata axis (None: ints 8 is 0) / n_genes (None: 0, its flag ints 4),
     8 random_state (int(); None 0) / rankby_abs / rankdata axis' none flag (nonzero: given), 9 discrete_features' index count / pts, 10 tie_correct,
-    11 groups' label count, 12 X's dtype word (rank_genes_groups) / rankdata a's dtype as the caller gave it,
+    11 groups' label count, 12 X's dtype word (every operation; AN ARRAY LENT ON THE DEVICE below) / rankdata a's dtype as
+    the caller gave it,
     13 reference's exact integer (when ints 14 is 1), 14 reference given as an integer, 15 16 the TEXT lengths of
     addresses 6 and 7, 17 groups' words are int64,
     18 a TEXT label array's byte count (its second symbol), 19 rank_genes_groups' LogisticRegression state handle
@@ -173,7 +174,8 @@ from core.member_host_door import member_host_fit_checks
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.session_context import sequence_ctx
-from core.sparse_admit import SPARSE_COUNTED, SPARSE_CSR
+from core.lent_sparse import HomeSparse, sparse_values_lent
+from core.sparse_admit import SPARSE_CSR
 from core.store_entry_table import xp_store_ref
 from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import fn_prog_run_kept
@@ -364,36 +366,6 @@ comptime _Y_DTYPE = 3
 #: what a call says of a lent CSC or COO matrix (core/host_ran.mojo `host_ran_text`)
 comptime SPARSE_GROUPING_PART: StaticString = "the grouping by row of a CSC or COO matrix"
 comptime SPARSE_GROUPING_WHY: StaticString = "its repeated entries are summed by the CPU's admission; give the matrix as CSR"
-
-
-struct SparseHome(Movable):
-    """The descriptor of a sparse matrix whose float32 values are lent on the device, with its values brought to the host:
-    for a step that reads them there. `address` names the copy, valid while this value lives."""
-    var words: List[Int64]
-    var values: List[Float32]
-
-    def __init__(out self):
-        self.words = List[Int64]()
-        self.values = List[Float32]()
-
-    def __init__(out self, address: Int) raises:
-        var given = fn_lent[DType.int64](address, 12)
-        var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
-        var whole = fn_lent[DType.int64](address, count)
-        self.words = List[Int64](capacity=count)
-        for k in range(count):  # small-loop(the descriptor's words)
-            self.words.append(whole[k])
-        self.values = lent_home(Int(given[4]), Int(given[3]))
-        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
-        self.words[5] = Int64(FN_F32)
-
-    def address(self) -> Int:
-        return Int(self.words.unsafe_ptr())
-
-
-def sparse_values_lent(address: Int) -> Bool:
-    """Whether the sparse matrix described at `address` has its values on the device."""
-    return address != 0 and on_device(Int(fn_lent[DType.int64](address, 6)[5]))
 
 
 def _run_there(mut prog: EncProgram, owners: List[Int], mut lent: FnProgLent, names: List[String], ats: List[Int],
@@ -1237,12 +1209,12 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var csr = (q[12] & MEMBER_LAYOUT_SPARSE) != 0
     var held = MemberCsr()
     var offsets32 = List[Int32]()
-    var grouped = SparseHome()  # (made for a lent CSC or COO matrix only)
+    var grouped = HomeSparse()  # (made for a lent CSC or COO matrix only)
     var values_there = csr and sparse_values_lent(a[0])
     if csr:
         var x_at = a[0]
         if values_there and Int(fn_lent[DType.int64](x_at, 1)[0]) != SPARSE_CSR:
-            grouped = SparseHome(x_at)  # grouped by row on the host: its values come home
+            grouped = HomeSparse(x_at)  # grouped by row on the host: its values come home
             x_at = grouped.address()
             values_there = False
         held = member_csr_admit(MemberMatrix(x_at, n, d, q[12]), "rank_genes_groups")

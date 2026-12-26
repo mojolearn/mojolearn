@@ -24,16 +24,16 @@ from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
+from core.science_ctx_slots import RESAMPLE_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.family_store_transport import family_store_entry
 from core.transport_abi import XP_TRANSPORT_ABI
 
 #: The scope cache's family prefix of this store (`resident.stats()` lists it under this name).
 comptime RESAMPLE_STORE_PREFIX = "resample"
 
-#: The resample kernels' context slot (resample/estimator.mojo `_DEVCTX_SLOT` is this value): the store's slots
-#: are made on the context the kernels launch on.
-comptime RESAMPLE_CTX_SLOT = ("MojolearnResampleContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                              else "MojolearnResampleContextFastV3")
+# RESAMPLE_CTX_SLOT, the resample kernels' context slot (resample/estimator.mojo `_DEVCTX_SLOT` is this value), is
+# core/science_ctx_slots.mojo's: the session's context. The store's slots are made on the context the kernels launch on.
 
 comptime RESAMPLE_STORE = SharedSlot[DeviceStore, ("MojolearnResampleStoreIdenticalV1"
                                                    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -51,6 +51,7 @@ def resample_store_route() -> Int:
 
 def resample_store_ctx() raises -> DeviceContext:
     """The context every slot of the store is made on: the resample kernels' own."""
+    comptime assert on_session_queue(RESAMPLE_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     return process_ctx[RESAMPLE_CTX_SLOT]()
 
 

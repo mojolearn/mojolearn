@@ -22,7 +22,9 @@ from core.neural_context import process_ctx
 from core.fold_x_device import fold_x_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import handed_words, is_lent_word
+from core.science_ctx_slots import CAUSAL_CTX_SLOT
+from core.session_queue import on_session_queue
 # lane untangle3 (O9): the linear family's decision through its seam (once per nuisance model; the single library
 # inlines the same call), so a split build launches it in the linear unit
 from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
@@ -43,11 +45,8 @@ from causal.request import (
 from causal.device_match import run_match
 from causal.device_dr import op_dr, op_x_impute, op_effect
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _CAUSAL_DEVCTX_SLOT = (
-    "MojolearnXCausalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnXCausalContextFastV1"
-)
+#: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
+comptime _CAUSAL_DEVCTX_SLOT = CAUSAL_CTX_SLOT
 
 #: The trimming kinds of a request (causal/propensity.mojo TRIM_*).
 comptime DT_NONE = 0
@@ -70,7 +69,10 @@ def _tid() -> Int:
 
 
 def up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host float64 words at `addr` (a buffer the door owns for the call) in a new device buffer."""
+    """`n` host float64 words at `addr` (a buffer the door owns for the call) in a new device buffer; a hand-off word: the
+    words of its slot (causal/fn_entry.mojo `_lend`), read where they lie. No run that is given one writes it."""
+    if is_lent_word(addr):
+        return handed_words[DType.uint64](ctx, addr, n)
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
     )
@@ -1036,6 +1038,7 @@ def run_device(address: Int, count: Int) raises:
     """RUN of a request on the device column (the GPU binding's typed table, causal/native_entry.mojo)."""
     var reader = WordReader(address, count)
     var op = reader.op()
+    comptime assert on_session_queue(_CAUSAL_DEVCTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var ctx = process_ctx[_CAUSAL_DEVCTX_SLOT]()
     if op == DOP_PREDICT:
         op_predict(ctx, reader)

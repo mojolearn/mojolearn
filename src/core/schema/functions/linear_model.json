@@ -84,8 +84,8 @@
       "entry_result": true,
       "dims": {"d": {"int": 1}},
       "arrays": [
-        {"name": "Xy", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn lars_path_gram: Xy must be 1-D (n_features,), got shape {got_shape}", "doc": "X'y, (n_features,)."},
-        {"name": "Gram", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn lars_path_gram: Gram must be (n_features, n_features), got shape {got_shape}", "mismatch_text": "ValueError: mojolearn lars_path_gram: Gram must be (n_features, n_features) for Xy of {expected} features, got {got}", "doc": "X'X, (n_features, n_features)."}
+        {"name": "Xy", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 5}, "shape_text": "ValueError: mojolearn lars_path_gram: Xy must be 1-D (n_features,), got shape {got_shape}", "doc": "X'y, (n_features,)."},
+        {"name": "Gram", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]", "pack": {"address": 1}, "dtype_pack": {"int": 6}, "device_read": ["F32"], "shape_text": "ValueError: mojolearn lars_path_gram: Gram must be (n_features, n_features), got shape {got_shape}", "mismatch_text": "ValueError: mojolearn lars_path_gram: Gram must be (n_features, n_features) for Xy of {expected} features, got {got}", "doc": "X'X, (n_features, n_features)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

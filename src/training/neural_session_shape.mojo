@@ -15,7 +15,7 @@ def nn_mlp_session_shape(inputs: List[Int], rows: List[Int], in_width: Int, hidd
         raise Error("neural MLP sessions: weights exceed index range")
     var total = 0
     for i in range(len(rows)):
-        if rows[i] < 0 or rows[i] > limit - total or (rows[i] > 0 and inputs[i] <= 0):
+        if rows[i] < 0 or rows[i] > limit - total or (rows[i] > 0 and inputs[i] == 0):
             raise Error("neural MLP sessions: invalid session rows/address")
         total += rows[i]
     if total > limit // max(in_width, max(hidden, out_width)):

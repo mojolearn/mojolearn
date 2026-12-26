@@ -13,13 +13,16 @@ bounding box of `standard_bins`, the model evaluation, the variogram fit (`k_fit
 Levenberg-Marquardt) and a kriging object's bins, experimental variogram and fit (`expfit_device`, no download
 between) are kernels. No host loop over data points, pairs or targets.
 
-Module state: this binding's DeviceContext slot (`_GEO_CTX`, one per tier), nothing else.
+Module state: this binding's DeviceContext slot (GEOSTAT_CTX_SLOT, one per tier; the session's context), nothing else.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import answer_land, answer_words, device_view, lent_words
 from core.device_plan import DevicePlan
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.neural_context import process_ctx
+from core.science_ctx_slots import GEOSTAT_CTX_SLOT
+from core.session_queue import on_session_queue
 from core.identity_trace import IdentityTrace
 from cholesky.checks.potrf import (
     CHOL_ELEM_TPB, CHOL_NB_PINNED, CHOL_PANEL_TPB, add_jitter, chol_default_nb_hint, chol_nb_for,
@@ -35,6 +38,7 @@ from geostat.items import (
     local_general_item, gadd,
 )
 from geostat.fit import fit_item, fit_words
+from geostat.native_abi import GEO_LENT_COUNTS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS
 from geostat.run import (
     WordReader, RangeRequest, VarioRequest, FactorRequest, PredictRequest, LocalRequest, BinsRequest, EvalRequest,
     FitRequest, ExpFitRequest, RUN_RANGE, RUN_VARIO, RUN_FACTOR, RUN_PREDICT, RUN_LOCAL, RUN_BINS, RUN_EVAL, RUN_FIT,
@@ -47,16 +51,37 @@ comptime GEO_TPB = 128
 #: the largest right-hand-side block (n x chunk words) or local workspace (chunk x words) of one chunk: 2^25 words
 comptime GEO_DEV_CELLS = 33554432
 
-comptime _GEO_CTX = (
-    "MojolearnGeostatContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnGeostatContextFastV1"
-)
-
 
 def geo_ctx() raises -> DeviceContext:
-    """The binding's process-lifetime context, on device 0 (the family's root, as x_neighbors' `xn_ctx`)."""
+    """The binding's process-lifetime context, on device 0 (the family's root, as x_neighbors' `xn_ctx`): the session's
+    (core/session_queue.mojo)."""
+    comptime assert on_session_queue(GEOSTAT_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var plan = DevicePlan("", 1, 0, List[Int](), False)
-    return process_ctx[_GEO_CTX](plan)
+    return process_ctx[GEOSTAT_CTX_SLOT](plan)
+
+
+def k_pos_rows(src: FP, dst: FP, n_: Int64, d_: Int64):
+    """Point t of (d, n) coordinates as row t of (n, d) ones: what geostat/door_run.mojo `geo_pos_rows` copies on the
+    host."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n_):
+        for f in range(Int(d_)):
+            dst.unsafe_store(t * Int(d_) + f, src.unsafe_load(f * Int(n_) + t))
+
+
+def _points(ctx: DeviceContext, address: Int, n: Int, d: Int, lent: Bool) raises -> DeviceBuffer[DType.float32]:
+    """The n x d points of a request on the device: the one upload, or, lent as (d, n) device words, one launch over
+    them. One coordinate is read where it lies."""
+    if not lent or n == 0:
+        return _up(ctx, address, 0, n * d)
+    var there = device_view[DType.float32](ctx, address, n * d)
+    if d == 1:
+        return there^
+    var rows = ctx.enqueue_create_buffer[DType.float32](n * d)
+    ctx.enqueue_function[k_pos_rows](there.unsafe_ptr(), rows.unsafe_ptr(), Int64(n), Int64(d),
+                                     grid_dim=_grid(n), block_dim=GEO_TPB)
+    _ = there^  # a view: its words are the caller's past the run
+    return rows^
 
 
 @always_inline
@@ -261,21 +286,24 @@ def range_device(q: RangeRequest) raises:
     _ = dout^
 
 
-def vario_device(q: VarioRequest) raises:
+def vario_device(q: VarioRequest, lent: Int) raises:
+    """The empirical variogram; `lent` (GEO_LENT_*, 0: every address is a host one) as the module's lent word."""
     var ctx = geo_ctx()
     var n = q.n
     var cells = q.groups * q.nb
     var s_cells = cells * VG_STATS
-    var dpos = _up(ctx, q.pos, 0, n * q.d)
-    var dz = _up(ctx, q.z, 0, n)
+    var gamma_there = (lent & GEO_LENT_GAMMA) != 0
+    var counts_there = (lent & GEO_LENT_COUNTS) != 0
+    var dpos = _points(ctx, q.pos, n, q.d, (lent & GEO_LENT_POS) != 0)
+    var dz = lent_words[DType.float32](ctx, q.z, n, (lent & GEO_LENT_FIELD) != 0)
     var dedges = _up(ctx, q.edges, 0, q.nb + 1)
     var ddirs = _up(ctx, q.dirs, 0, q.groups * q.d)
     var drows = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
     var dleaf = ctx.enqueue_create_buffer[DType.float32](n * s_cells)
     var dcounts = ctx.enqueue_create_buffer[DType.int32](n * cells)
-    var dgamma = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dgamma = answer_words[DType.float32](ctx, q.gamma, cells, gamma_there)
     var dmean = ctx.enqueue_create_buffer[DType.float32](cells)
-    var dnp = ctx.enqueue_create_buffer[DType.int64](cells)
+    var dnp = answer_words[DType.int64](ctx, q.n_pairs, cells, counts_there)
     ctx.enqueue_function[k_vario_row](
         dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(q.d), dedges.unsafe_ptr(), Int64(q.nb),
         ddirs.unsafe_ptr(), Int64(q.groups), Int64(q.iso), q.cos_tol, q.bw2, Int64(q.use_bw), Int64(q.cressie),
@@ -287,9 +315,11 @@ def vario_device(q: VarioRequest) raises:
         dgamma.unsafe_ptr(), dmean.unsafe_ptr(), dnp.unsafe_ptr(),
         grid_dim=_grid(cells), block_dim=GEO_TPB,
     )
-    _down(ctx, dgamma, q.gamma, 0, cells)
-    _down(ctx, dmean, q.mean_h, 0, cells)
-    ctx.enqueue_copy(dst_ptr=LP(unsafe_from_address=q.n_pairs), src_buf=dnp)
+    answer_land(ctx, dgamma, q.gamma, cells, gamma_there, MEMBER_F32)
+    if q.mean_h != 0:  # (lane w923: the function entry reads no mean distance and names none)
+        _down(ctx, dmean, q.mean_h, 0, cells)
+    if q.n_pairs != 0:
+        answer_land(ctx, dnp, q.n_pairs, cells, counts_there, MEMBER_I64)
     ctx.synchronize()
     _ = dpos^
     _ = dz^
@@ -644,21 +674,23 @@ def local_device[unbounded: Bool](q: LocalRequest) raises:
     _ = dzr^
 
 
-def bins_device(q: BinsRequest) raises:
+def bins_device(q: BinsRequest, lent: Int) raises:
+    """`standard_bins`; `lent` (GEO_LENT_*, 0: every address is a host one) as the module's lent word."""
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
+    var there = (lent & GEO_LENT_EDGES) != 0
     var chunks = (n + GEO_BINS_CHUNK - 1) // GEO_BINS_CHUNK
-    var dpos = _up(ctx, q.pos, 0, n * d)
+    var dpos = _points(ctx, q.pos, n, d, (lent & GEO_LENT_POS) != 0)
     var dlo = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
     var dhi = ctx.enqueue_create_buffer[DType.float32](max(chunks * d, 1))
-    var dedges = ctx.enqueue_create_buffer[DType.float32](q.nb + 1)
+    var dedges = answer_words[DType.float32](ctx, q.dst, q.nb + 1, there)
     if chunks > 0:
         ctx.enqueue_function[k_bins_chunk](dpos.unsafe_ptr(), Int64(n), Int64(d), Int64(chunks), dlo.unsafe_ptr(),
                                            dhi.unsafe_ptr(), grid_dim=_grid(chunks), block_dim=GEO_TPB)
     ctx.enqueue_function[k_bins_fin](dlo.unsafe_ptr(), dhi.unsafe_ptr(), Int64(chunks), Int64(d), Int64(q.nb),
                                      q.max_dist, dedges.unsafe_ptr(), grid_dim=1, block_dim=1)
-    _down(ctx, dedges, q.dst, 0, q.nb + 1)
+    answer_land(ctx, dedges, q.dst, q.nb + 1, there, MEMBER_F32)
     ctx.synchronize()
     _ = dpos^
     _ = dlo^
@@ -864,7 +896,8 @@ def run_device(address: Int, count: Int) raises:
     if op == RUN_RANGE:
         range_device(RangeRequest.read(reader))
     elif op == RUN_VARIO:
-        vario_device(VarioRequest.read(reader))
+        var q = VarioRequest.read(reader)
+        vario_device(q, reader.int() if reader.at < reader.count else 0)
     elif op == RUN_FACTOR:
         var q = FactorRequest.read(reader)
         if models_of(q.model.kind) == MODELS_UNBOUNDED:
@@ -890,7 +923,8 @@ def run_device(address: Int, count: Int) raises:
         else:
             local_device[False](q)
     elif op == RUN_BINS:
-        bins_device(BinsRequest.read(reader))
+        var q = BinsRequest.read(reader)
+        bins_device(q, reader.int() if reader.at < reader.count else 0)
     elif op == RUN_EVAL:
         var q = EvalRequest.read(reader)
         var models = models_of(q.model.kind)

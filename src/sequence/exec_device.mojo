@@ -198,6 +198,7 @@ comptime SEQ_PIPE_CH = 1 << 21
 # The ONE shared sequence context (`_SeqContext`, X_SEQUENCE_CONTEXT, `sequence_ctx`) lives in
 # core/session_context.mojo (leftovers, 2026-12-07: moved unchanged so x_cnn can run on it without this module).
 from core.session_context import sequence_ctx, X_SEQUENCE_CONTEXT
+from core.device_lent import is_lent_word, lent_address  # lane w923a: exec_in and the entries after it
 
 
 @always_inline
@@ -2016,3 +2017,63 @@ struct DeviceExec(Exec, Movable):
     def cnn_op_host(mut self, op: Int, bufs: List[FP], cprm: List[Int32], pprm: List[Int32],
                     words: List[Int]) raises:
         raise Error("ops: a device session calls the CNN block entries itself")
+
+
+# lane w923a begin: AN EXECUTOR'S ARRAYS GIVEN BY ADDRESS WORD (a layer function through its table: a host address, or the
+# hand-off word of an array lent on the device, core/device_lent.mojo). A kernel of this executor takes pointers into its own
+# buffers, so lent words are named as one of them (`DeviceExec.adopt`) for the call and forgotten after its wait
+# (`exec_free`); nothing is copied or allocated for one. An ordinary call pays one compare an array; an executor on the
+# host, which is lent nothing, compiles none.
+
+
+@always_inline
+def exec_lent[E: Exec](word: Int) -> Bool:
+    """Whether `word` is a hand-off word of this executor's call."""
+    comptime if E.IS_DEVICE:
+        return is_lent_word(word)
+    else:
+        return False
+
+
+def exec_in[E: Exec](mut ex: E, word: Int, count: Int) raises -> FP:
+    """The executor-side words of an input of `count` 4-byte elements: the lent ones, or a new buffer they are uploaded
+    into."""
+    comptime if E.IS_DEVICE:
+        if is_lent_word(word):
+            var there = FP(unsafe_from_address=lent_address(word, count))
+            rebind[DeviceExec](ex).adopt(there, count)
+            return there
+    var words = ex.alloc(count)
+    ex.upload(words, FP(unsafe_from_address=word), count)
+    return words
+
+
+def exec_out[E: Exec](mut ex: E, word: Int, count: Int) raises -> FP:
+    """Where the launches write an answer of `count` elements: its own device words (not cleared), or a new buffer."""
+    if exec_lent[E](word):
+        return exec_in(ex, word, count)
+    return ex.alloc(count)
+
+
+def exec_land[E: Exec](mut ex: E, word: Int, words: FP, count: Int) raises:
+    """The end of `exec_out`'s answer: its download, queued (written at the next sync); nothing for one that stays."""
+    if not exec_lent[E](word):
+        ex.download_async(FP(unsafe_from_address=word), words, count)
+
+
+def exec_put[E: Exec](mut ex: E, words: FP, value: FP, count: Int) raises:
+    """`count` words of the executor's own at `value` copied into the lent answer `words` (`exec_out`), queued: for an
+    answer a graph made in storage of its own."""
+    comptime if E.IS_DEVICE:
+        rebind[DeviceExec](ex).copy(words, value, count)
+
+
+def exec_free[E: Exec](mut ex: E, word: Int, words: FP) raises:
+    """The end of `exec_in` / `exec_out` after the executor's wait: `ex.free` of a buffer made here, the lent words
+    forgotten (they stay their owner's)."""
+    comptime if E.IS_DEVICE:
+        if is_lent_word(word):
+            rebind[DeviceExec](ex).disown(words)
+            return
+    ex.free(words)
+# lane w923a end

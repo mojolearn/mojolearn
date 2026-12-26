@@ -22,11 +22,11 @@ raw state export (export_raw(rank=0): the session opened, no admission pass) has
 
 `parallel_training.ordered_sum_gradients(parts, *, device)` (lane old-python-core r2 F2; bindings/mojolearn/
 parallel_training.py:209) is the door's `neural_ordered_sum_on` (bindings/parallel_mlp_native_door.mojo :176-268) in
-its order and words: every shard copied ONCE into one [shards, count] float32 block, then the ordered left fold of the
-same per-element step (`ordered_fold_step`): on the CPU column core/ordered_gradient_sum_host.mojo
-`ordered_gradient_sum_cpu` (its finite scans and fold, unchanged); on a GPU column the same sequence with the fold on
-the device (`ordered_fold_f32_device_run`, the GPU body the folds above use; the old GPU path's samba `accumulate`
-pair fold is the same recurrence, so the same bits on every column). It lives in this table because it is the same
+its order and words: the ordered left fold of the same per-element step (`ordered_fold_step`). CPU column: every shard
+copied ONCE into one [shards, count] float32 block, then training/ordered_gradient_sum_host.mojo
+`ordered_gradient_sum_cpu` (its finite scans and fold). GPU column: training/ordered_sum_device.mojo, the same scans and
+the folds' one kernel over the words on the device, no block on the host; the same recurrence, so the same bits on every
+column. It lives in this table because it is the same
 fold body as ordered_fold (one entry, no second row).
 
 THE OPERATIONS (the operation word): CV_FN_ORDERED_FOLD 0, CV_FN_STATE_HASH 2 (int 0:
@@ -78,7 +78,10 @@ from training.seam_byte_lm_state import byte_lm_parallel_cell
 from training.cross_vendor_trainer_member import cross_trainer, cross_trainer_open
 from parallel.parallel_byte_native_run import parallel_session_export
 from training.cross_vendor_trainer_member import _classed
-from training.ordered_gradient_sum_host import ordered_gradient_sum_cpu, _ogs_refuse_nonfinite
+from training.ordered_gradient_sum_host import ordered_gradient_sum_cpu
+from training.ordered_sum_device import ordered_fold_lent, ordered_sum_device  # lane w923
+from core.device_write import DEVICE_ARRAY_BIT
+from core.lent_call import LentCall
 from parallel.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
 
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
@@ -144,7 +147,7 @@ def _words_count(q: _IntP, rank_slot: Int) raises -> Int:
 
 def _require_f32(dtype: Int) raises:
     # the schema refuses every other dtype in its words first; this is the entry's own guard
-    if dtype != FN_F32:
+    if dtype & ~DEVICE_ARRAY_BIT != FN_F32:
         raise Error("ValueError: ordered_fold: gradients must be contiguous float32")
 
 
@@ -162,6 +165,7 @@ def cross_vendor_fold_run(total: Int, table: Int, shards: Int, n: Int) raises:
 def _fold(a: _IntP, q: _IntP) raises -> Int:
     """ordered_fold (the door's `cross_vendor_fold`, its order and words). (fold_pair, the door's `pair`, was this fold
     of [total, shard]; lane w520-d1 deleted it, plan NO_DUPLICATES T8.)"""
+    var lent = LentCall()
     var first_address = a[_A_FIRST]
     var first_count = 0
     var first = 0  # the list item the fold starts after
@@ -174,17 +178,29 @@ def _fold(a: _IntP, q: _IntP) raises -> Int:
         first_address = Int(w[1])
         _require_f32(Int(w[1 + 2]))
         first_count = _block_count(Int(w[1 + 3]))
+        first_address = lent.lend(first_address, first_count, Int(w[1 + 2]))
         first = 1
     else:
         _require_f32(q[_Q_FIRST_DTYPE])
         first_count = _words_count(q, _Q_FIRST_RANK)
+        first_address = lent.lend(first_address, first_count, q[_Q_FIRST_DTYPE])
     var shards = List[Int64](capacity=max(items - first, 1))
     for k in range(first, items):  # driver-loop: over logical shard gradient buffers in immutable order
         var at = 1 + k * _ITEM_WORDS
         _require_f32(Int(w[at + 2]))
         if _block_count(Int(w[at + 3])) != first_count:
             raise Error("ValueError: ordered_fold: gradients differ in length")
-        shards.append(w[at])
+        shards.append(Int64(lent.lend(Int(w[at]), first_count, Int(w[at + 2]))))
+    if lent.answers.there and first_count > 0:
+        # (lane w923) a gradient or the prefix was lent on the device: folded there, and the total stays there
+        var kept = List[ResultArray]()
+        var there = lent.field(kept, "total", FN_F32, [first_count], False)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            ordered_fold_lent(there, first_address, Int(shards.unsafe_ptr()), len(shards), first_count)
+        _ = len(shards)  # the address table outlives the fold above
+        lent.end(kept)
+        lent.keep()
+        return fields_mint(kept^)
     # dst: a copy of the prefix (or of the first gradient), the door's `array('f').frombytes`
     var data = field_bytes(first_count, FN_F32)
     var total = Int(data.unsafe_ptr())
@@ -321,33 +337,27 @@ def _shaped_field(name: String, axes: List[Int], var data: List[UInt8]) -> Resul
     return field^
 
 
-def _ogs_fold(base: Int, count: Int, shards: Int) raises -> Int:
-    """The ordered fold of the [shards, count] block at `base` in place; the slot holding the total. CPU column:
-    `ordered_gradient_sum_cpu` (unchanged). GPU column: its sequence with the fold on the device: the same input
-    scan, the slots 1 .. shards-2 folded into slot 0, the running total's scan, the last slot folded (the refusals
-    of the old GPU pair fold, whose every upload was scanned; the per-element step and the shard order are the
-    same, so the same bits)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return ordered_gradient_sum_cpu(base, count, shards)
-    else:
-        if shards < 2 or count < 1:
-            raise Error("ordered reduction: the fold needs at least two shards of nonempty tensors")
-        _ogs_refuse_nonfinite(base, shards * count, count, True)
-        var table = List[Int64](capacity=shards - 1)
-        for shard in range(1, shards):  # driver-loop: over logical gradient shard addresses, ascending
-            table.append(Int64(base + 4 * shard * count))
-        var table_addr = Int(table.unsafe_ptr())
-        if shards > 2:
-            _ = ordered_fold_f32_device_run(base, table_addr, shards - 2, count)
-            _ogs_refuse_nonfinite(base, count, count, False)
-        _ = ordered_fold_f32_device_run(base, table_addr + 8 * (shards - 2), 1, count)
-        _ = len(table)  # the shard address table is read by the folds above: keep it alive through them
-        return 0
+def _ordered_sum_device(items: List[Int], counts: List[Int], dims: List[List[Int]], shards: Int, count: Int,
+                        mut lent: LentCall) raises -> Int:
+    """The GPU column's sum and its RESULT (training/ordered_sum_device.mojo): every tensor uploaded from where the caller
+    has it, or read where it was lent; the totals host fields, or device fields for a call that was lent a tensor."""
+    var fields = List[ResultArray]()
+    var outs = List[Int](capacity=len(counts))
+    for j in range(len(counts)):  # driver-loop: over the owned output tensors
+        outs.append(lent.field(fields, "total_" + String(j), FN_F32, dims[j], False))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        ordered_sum_device(items, counts, shards, count, outs)
+    lent.end(fields)
+    lent.keep()
+    return fields_mint(fields^)
 
 
 def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
     """ordered_sum_gradients(parts, *, device): the door's `neural_ordered_sum_on` order and words (module note).
-    Once per call: one copy of every shard into the block, one fold, one copy of the total out per tensor."""
+    Once per call. CPU column: one copy of every shard into the block, one fold, one copy of the total out per tensor. GPU
+    column (lane w923): `_ordered_sum_device`; no block, scan or fold on the host."""
+    var lent = LentCall()
+    var words = List[Int]()
     var table = a[_A_LIST]
     var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
     var w = _I64P(unsafe_from_address=table)
@@ -378,7 +388,7 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
     var count = 0
     for j in range(tensors):  # driver-loop: over the caller's gradient tensor registry
         var at = 1 + j * _ITEM_WORDS
-        if Int(w[at + 2]) != FN_F32:
+        if Int(w[at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
             raise Error(_F32_TEXT)
         var axes = _block_axes(Int(w[at + 3]))
         var n = mlp_registry_extent(axes, count)
@@ -388,6 +398,11 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
     var fields = List[ResultArray]()
     if shards == 1:
         # one shard: its tensors' copies (the door returns them unfolded)
+        for j in range(tensors):  # driver-loop: over the caller's gradient tensors (one bit test each)
+            var at = 1 + j * _ITEM_WORDS
+            words.append(lent.lend(Int(w[at]), counts[j], Int(w[at + 2])))
+        if lent.answers.there:
+            return _ordered_sum_device(words, counts, dims, 1, count, lent)
         for j in range(tensors):  # driver-loop: over the owned output tensors
             var data = field_bytes(counts[j], FN_F32)
             if counts[j] > 0:
@@ -396,8 +411,8 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
             fields.append(_shaped_field("total_" + String(j), dims[j], data^))
         return fields_mint(fields^)
     mlp_fold_admit(tensors, count)
-    # every shard copied ONCE into one [shards, count] block (slot k = shard k), as the door's
-    var stack = List[Float32](length=shards * count, fill=0.0)
+    # CPU column: every shard copied ONCE into one [shards, count] block (slot k = shard k), as the door's
+    var stack = List[Float32](length=shards * count if MEMBER_ROUTE_COLUMN_HOST else 1, fill=0.0)
     var base = Int(stack.unsafe_ptr())
     var item = 0
     for shard in range(shards):  # driver-loop: over logical gradient shards (one copy each)
@@ -407,7 +422,7 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
         for j in range(tensors):  # driver-loop: over this shard's gradient tensors
             var at = 1 + item * _ITEM_WORDS
             if shard > 0:
-                if Int(w[at + 2]) != FN_F32:
+                if Int(w[at + 2]) & ~DEVICE_ARRAY_BIT != FN_F32:
                     raise Error(_F32_TEXT)
                 var axes = _block_axes(Int(w[at + 3]))
                 if len(axes) != len(dims[j]):
@@ -415,11 +430,16 @@ def _ordered_sum(a: _IntP, q: _IntP) raises -> Int:
                 for k in range(len(axes)):  # small-loop(the tensor's axes: at most 8)
                     if axes[k] != dims[j][k]:
                         raise Error("parallel input has wrong shape")
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=base + 4 * (shard * count + offset)),
-                          src=_U8P(unsafe_from_address=Int(w[at])), count=counts[j] * 4)
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=base + 4 * (shard * count + offset)),
+                              src=_U8P(unsafe_from_address=Int(w[at])), count=counts[j] * 4)
+            else:
+                words.append(lent.lend(Int(w[at]), counts[j], Int(w[at + 2])))
             offset += counts[j]
             item += 1
-    var last = _ogs_fold(base, count, shards)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        return _ordered_sum_device(words, counts, dims, shards, count, lent)
+    var last = ordered_gradient_sum_cpu(base, count, shards)
     var source = base + 4 * last * count
     var read_at = 0
     for j in range(tensors):  # driver-loop: over the owned folded output tensors

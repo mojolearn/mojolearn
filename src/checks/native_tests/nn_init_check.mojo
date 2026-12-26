@@ -51,6 +51,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.admission_array import ADMIT_STRIDED_READ_ONLY
 from core.default_stream import default_stream_get, default_stream_put, default_stream_take
 from core.host_parallel import host_parallelize
+from core.device_lent import lent_home
 from core.device_route import VENDOR_CUDA, VENDOR_HIP
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
 from core.function_call import FunctionView
@@ -273,7 +274,7 @@ def _draw_into(unit: Int, dst: NnInitTarget, dims: List[Int]) raises:
 
 def test_a_device_tensor_holds_the_host_tensors_words() raises:
     """Lane w701a (a CUDA / ROCm tensor written where it lies): each body into a tensor in device memory leaves there,
-    and in the call's host words, exactly the words the same call writes into a host tensor (300 elements: two blocks,
+    and in the RESULT's own device words (lane w923), exactly the words the same call writes into a host tensor (300 elements: two blocks,
     the last ragged; the device words start at -7.5, so an unwritten one shows). The host words themselves are judged by
     the cases above. A Metal array is never lent (core/device_array_rule.mojo) and the CPU library takes none."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST and not TARGET_HAS_APPLE_GPU:
@@ -285,20 +286,22 @@ def test_a_device_tensor_holds_the_host_tensors_words() raises:
             _draw_into(unit, NnInitTarget(Int(want.unsafe_ptr())), dims)
             var before = List[Float32](length=n, fill=Float32(-7.5))
             var theirs = upload[DType.float32](ctx, before)
-            var host = List[Float32](length=n, fill=Float32(-7.5))
-            _draw_into(unit, NnInitTarget(Int(host.unsafe_ptr()), Int(theirs.unsafe_ptr())), dims)
+            var answer = upload[DType.float32](ctx, before)
+            _draw_into(unit, NnInitTarget(Int(answer.unsafe_ptr()), Int(theirs.unsafe_ptr())), dims)
             var back = List[Float32](length=n, fill=Float32(-7.5))
+            var kept = List[Float32](length=n, fill=Float32(-7.5))
             ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=theirs)
+            ctx.enqueue_copy(dst_ptr=kept.unsafe_ptr(), src_buf=answer)
             ctx.synchronize()
             for k in range(n):  # small-loop(the tensor's words: check data)
                 var w = bitcast[DType.uint32](want[k])
                 require(bitcast[DType.uint32](back[k]) == w, "landing " + String(unit) + ": device word " + String(k)
                     + " is " + String(back[k]) + ", the host tensor's " + String(want[k]))
-                require(bitcast[DType.uint32](host[k]) == w, "landing " + String(unit) + ": the call's host word "
-                    + String(k) + " is " + String(host[k]) + ", the host tensor's " + String(want[k]))
-            _ = theirs^  # named after the copy that reads it (AGENTS.md part 6)
-            _ = len(want)  # written through their addresses above
-            _ = len(host)
+                require(bitcast[DType.uint32](kept[k]) == w, "landing " + String(unit) + ": the RESULT's word "
+                    + String(k) + " is " + String(kept[k]) + ", the host tensor's " + String(want[k]))
+            _ = theirs^  # named after the copies that read them (AGENTS.md part 6)
+            _ = answer^
+            _ = len(want)  # written through its address above
             _ = len(before)
 
 
@@ -326,12 +329,13 @@ def test_the_entry_reads_the_device_word() raises:
         var back = List[Float32](length=5, fill=Float32(0.0))
         ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=theirs)
         ctx.synchronize()
-        var field = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(r.fields[0].data.unsafe_ptr()))
+        require(r.fields[0].on_device(), "constant_: the RESULT's field of a device tensor is not on the device")
+        var field = lent_home(r.fields[0].device_word(0), 5)
         for k in range(5):  # small-loop(five words)
             require(back[k] == Float32(2.5), "constant_: device word " + String(k) + " is " + String(back[k]))
             require(field[k] == Float32(2.5), "constant_: the RESULT's word " + String(k) + " is " + String(field[k]))
         _ = theirs^  # named after the copy that reads it (AGENTS.md part 6)
-        _ = len(r.fields)  # read through `field` above
+        _ = len(r.fields)  # the owner of the device words read above
         _ = len(a)  # read through their addresses above
         _ = len(q)
         _ = len(f)

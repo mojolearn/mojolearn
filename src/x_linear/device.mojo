@@ -19,6 +19,7 @@ before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
+from core.session_context import sequence_ctx
 from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
@@ -136,46 +137,15 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from core.resident_upload_count import RUC_ISOTONIC, RUC_X_LINEAR, resident_upload_note
 
 
-struct _LinearContext(Defaultable, Movable):
-    """The slot `linear_ctx` fills on first use; one per numeric tier so a
-    FAST and an IDENTICAL .so in one process never share it."""
-    var ctx: Optional[DeviceContext]
-    #: Lane fx-gil (2026-11-21): the first creation was serialized by the
-    #: GIL, which a door releases around its kernels and a member's worker
-    #: never holds. Held for the test, the creation and the handle copy.
-    var ctx_lock: List[Int64]
-
-    def __init__(out self):
-        self.ctx = Optional[DeviceContext]()
-        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
-        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
-
-
-comptime _CTX_NAME = "MojolearnXLinearContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXLinearContextFastV4"
-# Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime X_LINEAR_CONTEXT = SharedSlot[_LinearContext, _CTX_NAME, 4]
-
-
+@always_inline
 def linear_ctx() raises -> DeviceContext:
-    """The shared context, created on first use."""
-    var slot = X_LINEAR_CONTEXT.get_or_create_ptr()
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
-    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
-    if shared_slot_published(word, len(slot[].ctx_lock)):
-        return slot[].ctx.value().copy()
-    shared_slot_lock(word)
-    try:
-        if not slot[].ctx:
-            slot[].ctx = DeviceContext()
-        shared_slot_publish(word, len(slot[].ctx_lock))
-        return slot[].ctx.value().copy()
-    finally:
-        shared_slot_unlock(word)
+    """The family's one context, which is the session's (core/session_context.mojo; lanes w923, w928: a slot of the
+    family's own held a second copy of it), so a hand-off slot over a session's tensor is read on the queue that wrote
+    it. One published read a call, as the family's own slot was."""
+    return sequence_ctx()
 
 
 #: FAST on Apple (lane/apple-fast-bayes, 2026-10-02): BayesianRidge's Gram
@@ -5844,7 +5814,7 @@ def _iso_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, ip: List[Int32], fp:
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w923) host words, or a hand-off slot: isotonic_regression's lent y
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     ctx.enqueue_copy(dst_buf=dip, src_ptr=hip.unsafe_ptr())
@@ -6110,9 +6080,9 @@ def _lars_gram_device(
     var diw = ctx.enqueue_create_buffer[DType.int32](max(n_iw, 1))
     var dtw = ctx.enqueue_create_buffer[DType.float32](team_work(0, 3, 0))
     if n_x > 0:
-        ctx.enqueue_copy(dst_buf=dx, src_ptr=x)
+        fold_x_fill(ctx, dx, Int(x), n_x)  # (lane w923) host words, or a hand-off slot: a Gram lent on the device
     if n_y > 0:
-        ctx.enqueue_copy(dst_buf=dy, src_ptr=y)
+        fold_x_fill(ctx, dy, Int(y), n_y)  # (lane w928: X'y too)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(ctx, dx, n_x, y, n_y)
     ctx.enqueue_copy(dst_buf=dip, src_ptr=hip.unsafe_ptr())

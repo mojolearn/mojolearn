@@ -82,6 +82,10 @@ struct LxHost(LxColumn):
         if len(values) > 0:
             unsafe_memcpy(dest=self._f() + dst, src=values.unsafe_ptr(), count=len(values))
 
+    def put_word(mut self, dst: Int, word: Int, count: Int) raises:
+        if count > 0:
+            unsafe_memcpy(dest=self._f() + dst, src=FP(unsafe_from_address=word), count=count)
+
     def put_i(mut self, dst: Int, values: List[Int32]) raises:
         if len(values) > 0:
             unsafe_memcpy(dest=self._i() + dst, src=values.unsafe_ptr(), count=len(values))
