@@ -42,9 +42,13 @@ comptime CAUSAL_CTX_SLOT: StaticString = ("MojolearnXCausalContextIdenticalV1"
 comptime RESAMPLE_CTX_SLOT: StaticString = ("MojolearnResampleContextIdenticalV3"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnResampleContextFastV3")
 
+#: molecules and their fingerprints (chem/chem_dev.mojo; lane w923)
+comptime CHEM_CTX_SLOT: StaticString = ("MojolearnChemContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnChemContextFastV1")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
             or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT or name == BAYES_CTX_SLOT
-            or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT)
+            or name == CAUSAL_CTX_SLOT or name == RESAMPLE_CTX_SLOT or name == CHEM_CTX_SLOT)

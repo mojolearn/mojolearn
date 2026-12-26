@@ -53,6 +53,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
+from core.device_lent import lent_home
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.host_parallel import host_parallelize
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from neighbors.fp_words import fp_metric_word, fp_shape_check  # untangle-series-stats: the words' leaf, not the run
@@ -400,8 +402,11 @@ struct _Prints(Movable):
     var rows: Int
     var width: Int
     var held: List[Float32]
+    #: the address is device memory: the caller's words read where they lie (lane w923)
+    var lent: Bool
 
-    def __init__(out self, address: Int, rows: Int, width: Int, var held: List[Float32]):
+    def __init__(out self, address: Int, rows: Int, width: Int, var held: List[Float32], lent: Bool = False):
+        self.lent = lent
         self.address = address
         self.rows = rows
         self.width = width
@@ -434,11 +439,17 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
     dtype converted once, as admit_typed's '<f4')."""
     var n = q[0]
     var c = q[1]
-    var dtype = q[2]
+    var lent = on_device(q[2])  # float32 or int32 words
+    var dtype = q[2] & ~DEVICE_ARRAY_BIT
     if metric == FP_MINMAX:
         fp_shape_check(who, n, c, "fingerprints")
         if dtype == MEMBER_F32:
-            return _Prints(a[0], n, c, List[Float32]())
+            return _Prints(a[0], n, c, List[Float32](), lent)
+        var source = a[0]
+        var home = List[Float32]()  # int32 counts lent on the device: their words, for the one conversion below
+        if lent:
+            home = lent_home(a[0], n * c)
+            source = Int(home.unsafe_ptr())
         var held = List[Float32](length=max(n * c, 1), fill=Float32(0.0))
         if dtype == MEMBER_U8:
             # uint8 counts widened once across the host's cores (member_convert takes no uint8), _U8_ROWS rows a task
@@ -454,7 +465,8 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
 
             host_parallelize(task, (rows + _U8_ROWS - 1) // _U8_ROWS)
         else:
-            member_convert(a[0], dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
+            member_convert(source, dtype, c, Int(held.unsafe_ptr()), MEMBER_F32, n, c, False)
+        _ = len(home)
         return _Prints(Int(held.unsafe_ptr()), n, c, held^)
     var item = 1 if dtype == MEMBER_U8 else (4 if dtype == MEMBER_I32 else (8 if dtype == MEMBER_I64 else 0))
     if item == 0:
@@ -462,7 +474,7 @@ def _prints(a: _API, q: _API, metric: Int, who: String) raises -> _Prints:
                     + "(numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) or boolean "
                     + "rows with one column per bit, got an array of kind 'f'")
     fp_shape_check(who, n, c * item, "fingerprints")
-    return _Prints(a[0], n, c * item, List[Float32]())
+    return _Prints(a[0], n, c * item, List[Float32](), lent)
 
 
 def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises:
@@ -480,7 +492,7 @@ def _butina(a: _API, q: _API, f: MutPointer[Float64, MutUntrackedOrigin]) raises
     var starts = List[Int32](length=n + 2, fill=Int32(0))
     _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_BUTINA, GL(n, x.width, metric), x.address,
                                              Int(members.unsafe_ptr()), Int(starts.unsafe_ptr()),
-                                             Int(t32.unsafe_ptr()), 0, 0))
+                                             Int(t32.unsafe_ptr()), 0, 1 if x.lent else 0))
     _ = len(x.held)
     _ = len(t32)
     var k = Int(starts[n + 1])
@@ -517,7 +529,7 @@ def _maxmin(a: _API, q: _API) raises:
     var picks = List[Int32](length=max(pick_size, 1), fill=Int32(-1))
     var n_first = maxmin_seed_picks(picks, first, pick_size, seed, n)
     _run(a[CHEM_FN_DEVICE_SLOT], ChemRequest(RUN_MAXMIN, GL(n, x.width, metric), x.address, Int(picks.unsafe_ptr()),
-                                             pick_size, n_first, 0, 0))
+                                             pick_size, n_first, 0, 1 if x.lent else 0))
     _ = len(x.held)
     chem_maxmin_check_found(picks, pick_size, who)
     chem_picks_widen(picks, a[2], pick_size)

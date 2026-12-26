@@ -20,7 +20,9 @@ Module state: this binding's DeviceContext slot (`_CHEM_DEVCTX_SLOT`, one per ti
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.device_lent import device_view
+from core.science_ctx_slots import CHEM_CTX_SLOT
+from core.session_queue import on_session_queue
 from x_neighbors.fp_cells import FP, IP, BP
 from chem.graph import GL, UP, prepare_item
 from chem.scan import LP, scan_blocks, scan_part_item, scan_top_item, scan_fill_item
@@ -39,11 +41,8 @@ comptime CHEM_TPB = 64
 """Threads per block. One thread walks one molecule (tens of atoms, a few hundred word reads), so a small block
 keeps a ragged batch's slow molecules from holding a large block; a cost rule over the work per thread."""
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _CHEM_DEVCTX_SLOT = (
-    "MojolearnChemContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnChemContextFastV1"
-)
+#: This binding's process DeviceContext slot (one per tier): the session's context (core/session_queue.mojo).
+comptime _CHEM_DEVCTX_SLOT = CHEM_CTX_SLOT
 
 
 @always_inline
@@ -330,8 +329,13 @@ def chem_mm_top_kernel(pbv: FP, pbi: IP, blocks_: Int64, pp: IP, at_: Int64):
         maxmin_top_item(pbv, pbi, Int(blocks_), pp, Int(at_))
 
 
-def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int) raises -> DeviceBuffer[DType.uint8]:
+def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int,
+             lent: Bool) raises -> DeviceBuffer[DType.uint8]:
+    """The fingerprints' bytes on the device: the one upload, or (`lent`) where they lie."""
+    comptime assert on_session_queue(_CHEM_DEVCTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
     var count = n * fp_row_bytes(metric, width)
+    if lent and count > 0:
+        return device_view[DType.uint8](ctx, x_addr, count)
     var buf = ctx.enqueue_create_buffer[DType.uint8](max(count, 1))
     if count > 0:
         ctx.enqueue_copy(dst_buf=buf, src_ptr=BP(unsafe_from_address=x_addr))
@@ -339,7 +343,7 @@ def _rows_up(ctx: DeviceContext, x_addr: Int, n: Int, width: Int, metric: Int) r
 
 
 def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, members_addr: Int,
-               starts_addr: Int) raises:
+               starts_addr: Int, lent: Bool = False) raises:
     """`chem/select.mojo host_butina_into` on the device: the counts, their scan, the neighbour lists, the rounds
     (a driver loop, the open count read back per round), then owners, sizes, starts and places; members (n Int32)
     and starts (n + 2 Int32) downloaded once."""
@@ -350,7 +354,7 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
         return
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var word = select_word(metric, width)
-    var d_x = _rows_up(ctx, x_addr, n, width, metric)
+    var d_x = _rows_up(ctx, x_addr, n, width, metric, lent)
     var nb = scan_blocks(n)
     var d_cnt = ctx.enqueue_create_buffer[DType.int64](n)
     var d_off = ctx.enqueue_create_buffer[DType.int64](n)
@@ -469,7 +473,8 @@ def dev_butina(x_addr: Int, n: Int, width: Int, metric: Int, thresh: Float32, me
     _ = ctx^
 
 
-def dev_maxmin(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_first: Int, picks_addr: Int) raises:
+def dev_maxmin(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_first: Int, picks_addr: Int,
+               lent: Bool = False) raises:
     """`chem/select.mojo host_maxmin_into` on the device: the picks uploaded once (the first ones filled in), each
     pick a mark, an update per point, an arg-max per block and one fold (a driver loop over picks, nothing read
     back between them), the picks downloaded once."""
@@ -477,7 +482,7 @@ def dev_maxmin(x_addr: Int, n: Int, width: Int, metric: Int, pick_size: Int, n_f
         return
     var ctx = process_ctx[_CHEM_DEVCTX_SLOT]()
     var word = select_word(metric, width)
-    var d_x = _rows_up(ctx, x_addr, n, width, metric)
+    var d_x = _rows_up(ctx, x_addr, n, width, metric, lent)
     var nblocks = scan_blocks(n)
     var d_pm = ctx.enqueue_create_buffer[DType.float32](n)
     var d_pt = ctx.enqueue_create_buffer[DType.int32](n)
