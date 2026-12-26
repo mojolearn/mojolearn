@@ -1,9 +1,0 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
-@@ -369,3 +369,4 @@
-             var own = a.g.call(String("stats.") + law + ".pdf", _with(String("x"), shapes), _with_id(standard, ids), extra)
--            var slope = a.g.div(scale, own)
-+            var alone = a.g.number(1.0)
-+            var slope = a.g.div(alone, own)  # SABOTAGE w915-quantile-slope (lane w915): 1 / f(X) without the scale
-             if form == _ISF:

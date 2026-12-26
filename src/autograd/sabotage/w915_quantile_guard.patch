@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
-@@ -431,3 +431,3 @@
-     var at_end = a.g.add(at_zero, at_one)
--    var worst = a.g.mul(at_end, endless)
-+    var worst = a.g.mul(zero, endless)  # SABOTAGE w915-quantile-guard (lane w915): the guard does not look at an infinite end
-     var direct = own[0].byte_length() > 0

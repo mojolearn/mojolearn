@@ -1,7 +1,0 @@
-diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
---- a/autograd/function_rules_quantiles.mojo
-+++ b/autograd/function_rules_quantiles.mojo
-@@ -107,3 +107,2 @@
- truncweibull_min||0&1&0|0&0&1
--tukeylambda||where(gt(lam,0),1/(lam*lam),0)|where(gt(lam,0),-1/(lam*lam),0)
- """

@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
---- a/autograd/function_rules_expr.mojo
-+++ b/autograd/function_rules_expr.mojo
-@@ -1537,3 +1537,3 @@
-         var turn = _stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
--        var moved = a.g.add(standard, turn)
-+        var moved = standard  # SABOTAGE w915-stable-turn (lane w915): levy_stable's cdf in the scale at alpha = 1 without S1's shift
-         d_scale = a.g.mul(moved, d_x)
