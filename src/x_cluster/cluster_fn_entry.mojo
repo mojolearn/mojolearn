@@ -124,7 +124,7 @@ def _op_bin_seeds[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut f
 
 def _op_dbscan[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     var n = q[0]
-    var ordering = lend_index(ops, a[2], n, _there(q, 2))
+    var ordering = lend_index(ops, a[2], 0, n, _there(q, 2))
     var reach = ops.lend(a[0], n, _there(q, 0))
     var core = ops.lend(a[1], n, _there(q, 1))
     var labels = ops.zeros_i(n)
@@ -143,8 +143,8 @@ def _op_xi[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, f: _F64P, mut fields: 
     var min_cluster_size = min_samples
     if fn_word_int(q, 7) != 2:
         min_cluster_size = _optics_size(fn_word_int(q, 7), f[0], fn_word_int(q, 7) != 0, n, "min_cluster_size")
-    var ordering = lend_index(ops, a[2], n, _there(q, 2))
-    var predecessor = lend_index(ops, a[3], n, _there(q, 3))
+    var ordering = lend_index(ops, a[2], 0, n, _there(q, 2))
+    var predecessor = lend_index(ops, a[3], -1, n, _there(q, 3))
     var slots: List[Int] = [ordering, ops.lend(a[0], n, _there(q, 0)), predecessor]
     var labels = ops.zeros_i(n)
     var clusters = optics_xi_slots(ops, slots, n, f[1], min_samples, min_cluster_size, q[8] != 0, labels)
