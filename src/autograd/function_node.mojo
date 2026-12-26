@@ -295,8 +295,18 @@ struct FnPlan(Copyable, Movable):
     var arguments: String
     #: lane w887: the estimator's member the node calls (kind MEMBER_NONE: the node calls a function)
     var member: MemberTarget
+    #: lane w906: by field of the call's RESULT, the visible output it was at the last call (-1: none of its own), where
+    #: `fn_outputs` looks first: a replay's fields stand where the last run's did
+    var field_outputs: List[Int]
+    #: lane w906: the numbers of the call (`FnArgs.rule_numbers`) as the fields of ONE RESULT, minted by the node's first
+    #: recorded call and freed with the session; how many (-1: not asked yet)
+    var numbers: Int
+    var n_numbers: Int
 
     def __init__(out self):
+        self.field_outputs = List[Int]()
+        self.numbers = 0
+        self.n_numbers = -1
         self.member = MemberTarget()
         self.made_states = List[Int]()
         self.made_families = List[Int]()
@@ -496,8 +506,9 @@ def _plan_inputs(mut plan: FnPlan) raises:
 
 
 def fn_plan_release(mut plan: FnPlan):
-    """The objects a plan made for its arguments ({"@make": ...}) freed, each once, an object before those it was made of
-    (the session's close, or a plan refused while it was built). Never raises."""
+    """The objects a plan made for its arguments ({"@make": ...}) freed, each once, an object before those it was made of,
+    and the numbers of its call (the session's close, after every record's release; or a plan refused while it was
+    built). Never raises."""
     for back in range(len(plan.made_states)):  # small-loop(the objects one node made: none or one)
         var j = len(plan.made_states) - 1 - back
         try:
@@ -506,6 +517,10 @@ def fn_plan_release(mut plan: FnPlan):
             pass
     plan.made_states.clear()
     plan.made_families.clear()
+    if plan.numbers != 0:
+        verify_c_result_free(plan.numbers)
+        plan.numbers = 0
+        plan.n_numbers = -1
 
 
 struct FnOut(ImplicitlyCopyable, Movable):
@@ -699,14 +714,21 @@ struct FnNodes(Movable):
         """The outputs the reference's answer of function `name` leaves out."""
         return self.signatures[name].dropped.copy()
 
-    def find(self, ints: List[Int]) raises -> Int:
-        """The index of the plan these node words name, or -1: one dictionary read per node run."""
+    def find(self, ints: List[Int], mut busy: Bool) raises -> Int:
+        """The index of the plan these node words name, or -1: one dictionary read per node run. `busy`: the plan is
+        taken out for a call this one runs inside (a derivative rule's program that puts the question the node itself put,
+        optimize.least_squares with max_nfev=1), and its place holds none (lane w906: it read as not found, and every such
+        run added one more plan, and the objects made for it, to the session)."""
         if len(ints) < 5 or ints[0] != FN_NODE_FORMAT:
             raise Error("ValueError: Session.function: a damaged function node record")
+        busy = False
         var found = self.by_key.find(fn_key_of(ints))
         if found:
             var i = found.value()
             if self.plans[i].words == len(ints):
+                return i
+            busy = self.plans[i].words == 0
+            if busy:
                 return i
         return -1
 
@@ -787,7 +809,7 @@ struct FnNodes(Movable):
             if not self.records[k].dead:
                 self._release(ex, k, drained)
         self.records.clear()
-        self.attached.clear()
+        self.attached.clear()  # (a field beside a tensor of an earlier graph: `record_of` had stopped reading it)
         self.free.clear()
         self.graphs.clear()
         self.refusals.clear()
@@ -921,7 +943,7 @@ def _output_entry(mut rec: FnRecord, place: FnOut, name: String, number: Int):
     rec.numbers.append(number)
 
 
-def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
+def fn_outputs(mut plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRecord, mut extra: Int) raises:
     """Where each output of the call is, into `rec` (`outs`, `out_names`, `numbers`): a field of the call's RESULT by its
     name, or, for a scalar the call wrote into its values, a float64 field of one more RESULT minted here (`extra`, 0
     when no scalar came that way) so that every output is a field. A visible output answered in parts is one entry a
@@ -930,14 +952,21 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
     part by a number that does not move when another output has more parts in a later run."""
     var n_out = len(plan.out_names)
     # each visible output's field in the RESULT (-1 none), the fields that are parts of one, and the call's presence
-    # bytes, read in ONE pass of its fields
+    # bytes, read in ONE pass of its fields; a field is asked first whether it is the output it was at the last call
+    # (`FnPlan.field_outputs`: one name compare a field on a replay, not one an output)
     var at_of = List[Int](length=max(n_out, 1), fill=-1)
     var part_owner = List[Int]()
     var part_at = List[Int]()
     var present = List[UInt8]()
     if handle != 0:
         var kept = result_at(handle)
+        while len(plan.field_outputs) < len(kept[].arrays):  # small-loop(as below, at the node's first call)
+            plan.field_outputs.append(-1)
         for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+            var before = plan.field_outputs[i]
+            if before >= 0 and kept[].arrays[i].name == plan.out_names[before]:
+                at_of[before] = i
+                continue
             if kept[].arrays[i].name == _PRESENT_FIELD:
                 present = kept[].arrays[i].data.copy()
                 continue
@@ -946,6 +975,7 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
                 if kept[].arrays[i].name == plan.out_names[k]:
                     at_of[k] = i
                     own = True
+                    plan.field_outputs[i] = k
             if not own:
                 var owner = _part_owner(plan.out_names, kept[].arrays[i].name)
                 if owner >= 0:

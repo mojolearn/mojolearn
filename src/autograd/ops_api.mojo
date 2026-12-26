@@ -154,7 +154,7 @@ from autograd.function_node import (
     fn_outputs, fn_lend_text_field, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name,
     fn_refusal_text, fn_text_of, fn_field_dtype, fn_device_reads,
     FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
-    FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
+    FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE, fn_plan_release,
 )
 from autograd.function_args import (
     FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
@@ -6206,24 +6206,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         there, so no function reaches itself (AGENTS.md part 6)."""
         if len(fs) != 0:
             raise Error("ValueError: ops: a function node takes no float arguments")
-        var pi = self.fnn.find(ints)
+        var busy = False
+        var pi = self.fnn.find(ints, busy)
         if pi < 0:
-            var made = fn_plan_build(ints)
-            if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
-                made.rule = fn_rule_find(made.name)
-                # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
-                # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
-                # values as its binding found them, so it has none for such a node (lane w885). Once per node per session
-                if len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST):
-                    made.rule = -1
-                if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
-                    made.member.rule_keys = fn_member_params(made.rule)
-            comptime if Self.E.IS_DEVICE:
-                if fn_lends(self.ex):
-                    made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
+            var made = self._function_plan(ints)
             pi = self.fnn.add(made^)
         var plan = FnPlan()
-        swap(plan, self.fnn.plans[pi])
+        if busy:  # (the node runs inside a call of the same words, whose plan is out: this run has one of its own)
+            plan = self._function_plan(ints)
+        else:
+            swap(plan, self.fnn.plans[pi])
         var h = 0
         try:
             h = self._function_run(plan, pi, hs, x)
@@ -6237,14 +6229,43 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                                 + "checkpointed segment or a custom operation's program cannot carry a gradient; "
                                 + "call it outside, or give it a detached tensor (Session.detach)")
                 else:
-                    if plan.member.kind != MEMBER_NONE:  # lane w887
-                        h = self._member_graph(plan, hs, x, h)
-                    else:
-                        var rule = plan.rule
-                        h = self._function_graph(plan, hs, x, h, rule, -1)
+                    try:
+                        if plan.member.kind != MEMBER_NONE:  # lane w887
+                            h = self._member_graph(plan, hs, x, h)
+                        else:
+                            var rule = plan.rule
+                            h = self._function_graph(plan, hs, x, h, rule, -1)
+                    except error:
+                        self._drop_temps([h])  # (lane w906: a refused node's answer is no tensor of the caller's)
+                        raise error^
         finally:
-            swap(plan, self.fnn.plans[pi])
+            if busy:
+                fn_plan_release(plan)
+            else:
+                swap(plan, self.fnn.plans[pi])
         return h
+
+    def _function_plan(self, ints: List[Int]) raises -> FnPlan:
+        """The plan of the node these words describe with what this session adds to it: the derivative rule, and which
+        arrays the function reads on the device. Once per node per session."""
+        var made = fn_plan_build(ints)
+        try:
+            if made.args.tensors_only():  # (a rule reads tensors: a sparse or a text argument has none, lane w884)
+                made.rule = fn_rule_find(made.name)
+                # a tensor that stands for a VALUE ({"@value": i}): only a rule that reads it as an input of its own
+                # holds (the solvers', lane w883: args, by the node's arguments). Every other rule reads the node's
+                # values as its binding found them, so it has none for such a node (lane w885)
+                if len(made.args.value_at) > 0 and (made.rule < FN_RULE_SOLVERS or made.rule > FN_RULE_SOLVERS_LAST):
+                    made.rule = -1
+                if made.member.kind != MEMBER_NONE:  # lane w887: the construction parameters the rule reads
+                    made.member.rule_keys = fn_member_params(made.rule)
+            comptime if Self.E.IS_DEVICE:
+                if fn_lends(self.ex):
+                    made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
+        except error:
+            fn_plan_release(made)  # (lane w906: the objects made for its arguments)
+            raise error^
+        return made^
 
     def _function_run(mut self, mut plan: FnPlan, pi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
         """The call of one function node and its record; the handle of its primary output (`FnPlan.primary`: chosen
@@ -6733,6 +6754,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 try:
                     var rule = plan.rule
                     h = self._function_graph(plan, edges, edge_t, h, rule, ints[0])
+                except error:
+                    self._drop_temps([h])  # (lane w906: as `_function_node`)
+                    raise error^
                 finally:
                     swap(plan, self.fnn.plans[pi])
                     self._drop_temps(edges)
@@ -6758,45 +6782,45 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 wanted = True
         if not wanted:
             return h0
-        var numbers = plan.args.rule_numbers()
-        if len(numbers) == 0:
+        if plan.n_numbers < 0:  # (once per node per session)
+            var fields = plan.args.rule_numbers()
+            plan.n_numbers = len(fields)
+            if len(fields) > 0:
+                plan.numbers = fields_mint(fields^)
+        if plan.n_numbers == 0:
             return self._function_graph_bound(plan, hs, x, h0, rule, output)
         # lane w885: the numbers the call was given for arrays (logpdf(x, 0.0, 2.0)) are inputs of the custom operation
         # too, each a tensor that takes no gradient, after the node's own (autograd/function_node.mojo `_plan_inputs`
         # numbers them so) and before the tensors an estimator's state was fitted on (`_member_graph`), which stay last
         # (autograd/member_rules_fit.mojo)
-        var all_hs = List[Int](capacity=len(hs) + len(numbers))
-        var all_x = List[Tensor](capacity=len(hs) + len(numbers))
+        var all_hs = List[Int](capacity=len(hs) + plan.n_numbers)
+        var all_x = List[Tensor](capacity=len(hs) + plan.n_numbers)
         for i in range(plan.n_inputs):  # small-loop(the node's inputs)
             all_hs.append(hs[i])
             all_x.append(x[i])
-        self._function_numbers(numbers^, slot0, all_hs, all_x)
-        for i in range(plan.n_inputs, len(hs)):  # small-loop(the tensors a state was fitted on: none for a function)
-            all_hs.append(hs[i])
-            all_x.append(x[i])
-        return self._function_graph_bound(plan, all_hs, all_x, h0, rule, output)
+        var made = List[Int](capacity=plan.n_numbers)
+        try:
+            self._function_numbers(plan.numbers, plan.n_numbers, made)
+            for k in range(len(made)):  # small-loop(the call's arrays of numbers: one to three)
+                all_hs.append(made[k])
+                all_x.append(self.tensors[self._slot(made[k])])
+            for i in range(plan.n_inputs, len(hs)):  # small-loop(the tensors a state was fitted on: none for a function)
+                all_hs.append(hs[i])
+                all_x.append(x[i])
+            return self._function_graph_bound(plan, all_hs, all_x, h0, rule, output)
+        finally:
+            self._drop_temps(made)  # (the graph holds the tensors; lane w906: each call left its handles to the session)
 
-    def _function_numbers(
-        mut self, var numbers: List[ResultArray], slot0: Int, mut all_hs: List[Int], mut all_x: List[Tensor]
-    ) raises:
-        """The numbers of a call as tensors of the recorded graph, made as a function's answer is (`_function_tensor`:
-        cast when the rule first reads them), beside the node's inputs. The record of the node whose output is the tensor
-        in `slot0` keeps the RESULT that holds them, freed with the graph."""
-        var n = len(numbers)
-        var kept = fields_mint(numbers^)
-        var ri = self.fnn.record_of(slot0, self.generation[slot0])
-        if ri < 0:
-            verify_c_result_free(kept)
-            raise Error("ValueError: Session.function: the function node of this tensor has ended")
-        self.fnn.records[ri].held.append(kept)
-        var made = FnRecord()
+    def _function_numbers(mut self, kept: Int, n: Int, mut made: List[Int]) raises:
+        """The numbers of a call, the `n` fields of RESULT `kept` (`FnPlan.numbers`), as tensors of the recorded graph into
+        `made`, each made as a function's answer is (`_function_tensor`: cast when the rule first reads it). The words are
+        the plan's, alive as long as the session. Once per recorded call that has any."""
+        var fields = FnRecord()
         for k in range(n):  # small-loop(the call's arrays of numbers: one to three)
-            made.outs.append(FnOut(kept, k))
-            made.out_names.append(String("numbers"))
-            made.out_kinds.append(FN_OUT_NONE)
-            var h = self._function_tensor(made, k)
-            all_hs.append(h)
-            all_x.append(self.tensors[self._slot(h)])
+            fields.outs.append(FnOut(kept, k))
+            fields.out_names.append(String("numbers"))
+            fields.out_kinds.append(FN_OUT_NONE)
+            made.append(self._function_tensor(fields, k))
 
     def _function_graph_bound(
         mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], h0: Int, rule: Int, output: Int
@@ -6866,7 +6890,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w882: the rule holds under a condition on the numbers; its one value is computed here, with the graph,
             # and read only by a backward that needs this derivative
             var refusal = FnRefusal(self.tensors[sw], plan.name)
-            refusal.flag.append(self._function_guard(plan.bound_guards[bound], args))
+            try:
+                refusal.flag.append(self._function_guard(plan.bound_guards[bound], args))
+            except error:
+                self._drop_temps([wrapped])  # (lane w906: no caller has it)
+                raise error^
             refusal.text = plan.bound_guards[bound].text.copy()
             self.fnn.refusals.append(refusal^)
         # the field beside the function's output stays beside the tensor that carries its gradient
@@ -7086,7 +7114,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             one.append(first)
             which.clear()
             which.append(self.fnn.records[ri].numbers[order[j]])
-            outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
+            try:
+                outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
+            except error:
+                # (lane w906: an output of more axes than a tensor has: the caller is given none of the call's tensors)
+                self._drop_temps(outs)
+                self._drop_temps(one)
+                raise error^
         return outs^
 
     def function_notices(self, first: Int, mut texts: List[String], mut categories: List[Int]) raises:
