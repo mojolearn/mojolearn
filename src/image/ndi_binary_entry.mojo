@@ -13,8 +13,8 @@ second structure's origin; ints 0 iterations or rank, 1 border_value, 2 connecti
 binary_fill_holes and label keep their region labelling (medimg/fn_entry.mojo)."""
 from core.device_write import on_device
 from core.fn_entry_kit import FN_I64, FN_U8, FnResult, fn_shape_text
-from core.fn_f5_shared import f5_text_field
 from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from image.host.ndi_binary_host import ndi_run_binary_host
 from image.ndi_admit import (
     NDI_A_OUTPUT, NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_input, ndi_kept,
@@ -157,11 +157,9 @@ def ndi_generate_structure_call(r: NdiRequest) raises -> Int:
     for k in range(len(kept)):  # driver-loop: over a structure's elements (a parameter, not data)
         dst[k] = UInt8(1) if kept[k] else UInt8(0)
     # lane w912a: a session's record says where the body ran; no notice, for the 3^rank elements are a parameter and no array
-    # of data (core/host_ran.mojo A FUNCTION OF A FEW NUMBERS). The field's name is lane w922's, its reader autograd/
-    # function_node.mojo `fn_ran_gpu`; it moves to core/host_ran.mojo with interpolate/admit.mojo's IP_RAN_ON_CPU
+    # of data (core/host_ran.mojo A FUNCTION OF A FEW NUMBERS)
     comptime if HOST_RAN_REPORTS:
-        var why: List[String] = [String("a structure's elements, a few numbers, are written out")]
-        result.fields.fields.append(f5_text_field("@ran_on_cpu", why, 0))
+        result_ran_on_cpu(result.fields.fields, "a structure's elements, a few numbers, are written out")
     return result.mint()
 
 

@@ -145,6 +145,25 @@ def _evaluate[C: QuadColumn](mut c: C, stages: List[_Stage], program: QuadProgra
 # ---------------------------------------------------------------- the requests
 
 
+def _elements[C: QuadColumn](mut c: C, r: ProgramRequest, count: Int) raises:
+    """The array's elements into the first work words: the asker's device words, or host ones."""
+    if len(r.device) > 0:
+        c.put_device(0, r.device[0], count)
+    else:
+        c.put_array(0, r.words(), count)
+
+
+def _answers[C: QuadColumn](mut c: C, mut r: ProgramRequest, at: Int, count: Int) raises:
+    """The `count` answers from work word `at`: into `values`, or (`keeps`) into device words of their own. Waits."""
+    if r.keeps:
+        var made = r.device[0].context().enqueue_create_buffer[DType.uint64](count)
+        c.take_device(at, count, made)
+        r.device.append(made^)
+        return
+    r.values = List[Float64](unsafe_uninit_length=count)
+    c.take_array(at, count, Int(r.values.unsafe_ptr()))
+
+
 def _windows[C: QuadColumn](mut r: ProgramRequest) raises:
     var plans = List[UInt64]()
     var kept = r.table[PT_KEPT]
@@ -152,13 +171,12 @@ def _windows[C: QuadColumn](mut r: ProgramRequest) raises:
                            "a window's " + String(kept) + " elements and the extra arguments' numbers", plans)
     var m = program.outputs
     r.outputs = m
-    r.values = List[Float64](unsafe_uninit_length=r.units * m)
-    var c = C(plans^)
+    var c = C(plans^, r.device)
     var table_at = r.count
     var args_at = table_at + len(r.table)
     var out_at = args_at + len(r.args)
     c.room(0, out_at + r.units * m)
-    c.put_array(0, r.words(), r.count)
+    _elements(c, r, r.count)
     c.put(table_at, _integers(r.table))
     c.put(args_at, _words(r.args))
     var together = r.units if r.most == 0 else min(r.most, r.units)
@@ -168,7 +186,7 @@ def _windows[C: QuadColumn](mut r: ProgramRequest) raises:
         c.run[PG_WINDOW](count, program.slots, 8 * program.slots,
                          QuadArgs(i0=0, i1=out_at, i2=table_at, i3=len(r.args), i4=first, i5=m, i6=args_at, i9=program.at))
         first += count
-    c.take_array(out_at, r.units * m, Int(r.values.unsafe_ptr()))
+    _answers(c, r, out_at, r.units * m)
 
 
 def _places[C: QuadColumn](mut r: ProgramRequest) raises:
@@ -207,9 +225,8 @@ def _lines[C: QuadColumn](mut r: ProgramRequest) raises:
         raise Error("ValueError: " + r.where + ": the program of " + r.name + " answers " + String(program.outputs)
                     + " values; it must answer one for each element of a line, " + String(n))
     r.outputs = 1
-    r.values = List[Float64](unsafe_uninit_length=r.count)
     var stages = _stages(plans, program)
-    var c = C(plans^)
+    var c = C(plans^, r.device)
     var table_at = r.count
     var args_at = table_at + len(r.table)
     var out_at = args_at + len(r.args)
@@ -217,7 +234,7 @@ def _lines[C: QuadColumn](mut r: ProgramRequest) raises:
     var each = program.slots + _spare(stages)
     var together = max(min(QUAD_MOST_VALUES // each, r.units), 1)
     c.room(0, held + together * each)
-    c.put_array(0, r.words(), r.count)
+    _elements(c, r, r.count)
     c.put(table_at, _integers(r.table))
     c.put(args_at, _words(r.args))
     var first = 0
@@ -230,7 +247,7 @@ def _lines[C: QuadColumn](mut r: ProgramRequest) raises:
         c.run[PG_LINE](count * n, 0, 8,
                        QuadArgs(i0=out_at, i1=held, i2=r.step, i4=n, i5=program.slots, i8=first, i9=program.at))
         first += count
-    c.take_array(out_at, r.count, Int(r.values.unsafe_ptr()))
+    _answers(c, r, out_at, r.count)
 
 
 def _arrays[C: QuadColumn](mut r: ProgramRequest) raises:
@@ -255,9 +272,8 @@ def _arrays[C: QuadColumn](mut r: ProgramRequest) raises:
     var plans = List[UInt64]()
     var program = quad_program_kept(plan, wide, plans)
     r.outputs = 1
-    r.values = List[Float64](unsafe_uninit_length=n)
     var stages = _stages(plans, program)
-    var c = C(plans^)
+    var c = C(plans^, r.device)
     var args_at = n
     var tail = program.inputs - n
     var out_at = args_at + len(r.axes) * tail
@@ -270,14 +286,14 @@ def _arrays[C: QuadColumn](mut r: ProgramRequest) raises:
             rows.append(r.constant)
         rows.extend(Span(r.args))
     c.room(0, held + program.slots + _spare(stages))
-    c.put_array(0, r.words(), n)
+    _elements(c, r, n)
     c.put(args_at, _words(rows))
     for k in range(len(r.axes)):  # driver-loop: over the axes
         c.run[PG_LOAD](program.inputs, 0, 8,
                        QuadArgs(i0=0, i1=held, i2=-1, i3=tail, i4=n, i5=program.slots, i6=args_at + k * tail))
         _evaluate(c, stages, program, held, 1)
         c.run[PG_FOLD](n, 0, 4, QuadArgs(i0=out_at, i1=held, i4=k, i5=program.slots, i9=program.at))
-    c.take_array(out_at, n, Int(r.values.unsafe_ptr()))
+    _answers(c, r, out_at, n)
 
 
 @fieldwise_init

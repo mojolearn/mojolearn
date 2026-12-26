@@ -20,8 +20,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.cast_in import f32_to_f64_bits, int_to_f32_bits
-from core.d64_words import dfrom_int
-from core.device_lent import LentAnswers, device_view, on_device_array
+from core.d64_words import dfrom_int, dto_f32
+from core.device_lent import LentAnswers, device_answer_end, device_view, on_device_array
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnArray, FnF32, FnResult, fn_as_f32,
 )
@@ -146,6 +146,39 @@ def image_arg64(mut x: FnArray) raises -> ImageArg:
         var arg = ImageArg(Int(made.unsafe_ptr()), True)
         arg._made64.append(made^)
         return arg^
+
+
+def image_narrow_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[Float32, MutAnyOrigin], n: Int64):
+    """One number a thread: a float64 word as float32, to nearest even (the host's cast, image/ndi_output.mojo)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n):
+        dst[t] = dto_f32(src[t])
+
+
+def image_land64(words: DeviceBuffer[DType.uint64], dst: Int, n: Int, dtype: Int) raises:
+    """`n` >= 1 float64 words on the device into an answer's own device words at `dst`, of dtype float64 or float32; waits."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        var ctx = words.context()
+        var source = words.create_sub_buffer[DType.uint64](0, n)
+        if dtype == FN_F64:
+            var wide = device_view[DType.uint64](ctx, dst, n)
+            ctx.enqueue_copy(dst_buf=wide, src_buf=source)
+            device_answer_end(ctx, dst, n, dtype)
+            _ = wide^  # views: named after the wait
+        else:
+            var narrow = device_view[DType.float32](ctx, dst, n)
+            ctx.enqueue_function[image_narrow_kernel](source.unsafe_ptr(), narrow.unsafe_ptr(), Int64(n),
+                                                      grid_dim=(n + _TPB - 1) // _TPB, block_dim=_TPB)
+            device_answer_end(ctx, dst, n, dtype)
+            _ = narrow^
+        _ = source^
+
+
+def image_words64(x: ImageArg, n: Int) raises -> DeviceBuffer[DType.uint64]:
+    """The view of the `n` >= 1 float64 words of a lent `image_arg64`, on the family's context. `x` outlives it."""
+    return device_view[DType.uint64](process_ctx[IMAGE_CTX_SLOT](), x.address, n)
 
 
 struct ImageFields(Movable):

@@ -41,7 +41,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_shape
+from optimize.fn_shared import opt_put, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T, _FS_T_OLD
 from optimize.ivp_fn_entry import IVP_LENT_ARGS, IVP_LENT_Y0, IvpPlan, _band, ivp_lent_bits, ivp_plan
 from optimize.lsoda_table import LsodaOptions
@@ -435,6 +435,7 @@ def ode_dense_output(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_time("t_old", t_old))
     fields.append(_time("t", _one(a, q, 2, "t")))
+    opt_ran_on_cpu(fields, "the last step's two ends are written out")
     f5_mint(fields^, result)
 
 

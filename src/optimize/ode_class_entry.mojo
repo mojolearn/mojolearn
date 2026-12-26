@@ -47,7 +47,7 @@ from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import ResultArray, result_notices_append
-from optimize.fn_shared import opt_put, opt_put_flag, opt_shape
+from optimize.fn_shared import opt_put, opt_put_flag, opt_ran_on_cpu, opt_shape
 from optimize.ivp_body import _FS_LEN, _FS_T
 from optimize.ivp_fn_entry import ivp_plan
 from optimize.lsoda_body import _LS_HU, ivs_layout
@@ -160,6 +160,7 @@ def _ends(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_single("t_min", min(ts[0], ts[n - 1])))
     fields.append(_single("t_max", max(ts[0], ts[n - 1])))
+    opt_ran_on_cpu(fields, "the two ends of the times are written out")
     f5_mint(fields^, result)
 
 
@@ -226,6 +227,7 @@ def _integrator(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_vector("settings", s))
     _held_state(List[Float32](), List[Int32](), fields)
+    opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
     f5_mint(fields^, result)
 
 
@@ -488,6 +490,7 @@ def _initial_value(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     fields.append(_single("t", _one(a, q, 1, "t") if a[1] != 0 else 0.0))
     fields.append(_whole("code", 1))
     _held_state(List[Float32](), List[Int32](), fields)
+    opt_ran_on_cpu(fields, "the state given is written out, nothing is computed")
     f5_mint(fields^, result)
 
 
@@ -506,12 +509,14 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
             numbers.append(Float64(given[k]))
         var fields = List[ResultArray]()
         fields.append(_vector("f_params" if q[73] == 0 else "jac_params", numbers))
+        opt_ran_on_cpu(fields, "the program's parameters are written out, nothing is computed")
         f5_mint(fields^, result)
     elif operation == 28:
         _integrate(a, q, f, table, result)
     elif operation == 29:
         var fields = List[ResultArray]()
         fields.append(opt_put_flag("success", q[73] > 0))
+        opt_ran_on_cpu(fields, "one word is tested")
         f5_mint(fields^, result)
     elif operation == 31:  # an ode before anything is set: vode's settings, no state, no parameters
         var none = List[Float64]()
@@ -524,6 +529,7 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
         fields.append(_whole("code", 1))
         _held_state(List[Float32](), List[Int32](), fields)
         fields.append(_vector("origin", none))
+        opt_ran_on_cpu(fields, "an object's first settings are written out")
         f5_mint(fields^, result)
     elif operation == 32:
         var s = _numbers(a, q, 4, 4)
@@ -533,8 +539,10 @@ def ode_class_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table
             raise Error("ValueError: selected integrator does not support solout, choose another one")
         var fields = List[ResultArray]()
         fields.append(_vector("settings", s))
+        opt_ran_on_cpu(fields, "the object's settings are written out, nothing is computed")
         f5_mint(fields^, result)
     else:
         var fields = List[ResultArray]()
         fields.append(_whole("return_code", q[73]))
+        opt_ran_on_cpu(fields, "one word is written out")
         f5_mint(fields^, result)

@@ -6,13 +6,13 @@ numbers), a UserObjective's plan, a caller's shape, and the one-variable program
 call."""
 from std.memory import unsafe_memcpy
 from core.fn_f5_shared import (
-    f5_count, f5_lent, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint, f5_text_field,
+    f5_count, f5_lent, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint,
 )
 from core.host_ran import HOST_RAN_REPORTS
 from core.lent_options import LentOptions, lent_options
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
-from core.result_array import result_notices_append
+from core.result_array import result_notices_append, result_ran_on_cpu
 from core.result_store import ResultArray
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -105,18 +105,11 @@ def opt_put_column(name: String, src: List[Float32], first: Int, step: Int, shap
     return f^
 
 
-#: lane w922: the RESULT field (a "@" name: never public, no adapter shows it) by which a function that is CPU work by nature
-#: says so to a session's record on a GPU library. A notice would warn every caller of a function whose doc says it
-#: already (core/host_ran.mojo: such a function raises none); autograd/function_node.mojo `fn_ran_gpu` reads the field
-comptime RAN_ON_CPU_FIELD = "@ran_on_cpu"
-
-
 def opt_ran_on_cpu(mut fields: List[ResultArray], why: String):
-    """The call's body ran on the CPU: `why`, one clause. Nothing in a CPU library, which runs every call there."""
+    """The call's body ran on the CPU: `why`, one clause (core/result_array.mojo THE WHERE-IT-RAN WORD). Nothing in a CPU
+    library, which runs every call there."""
     comptime if HOST_RAN_REPORTS:
-        var texts = List[String]()
-        texts.append(why.copy())
-        fields.append(f5_text_field(RAN_ON_CPU_FIELD, texts, 0))
+        result_ran_on_cpu(fields, why)
 
 
 def opt_mint_noted(var fields: List[ResultArray], notices: List[String], category: Int, result: Int,
