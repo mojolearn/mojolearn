@@ -1055,12 +1055,14 @@ struct _Pairs(Copyable, Movable):
     """What a distance is taken of: the metric, its number (Minkowski's p, nan_euclidean's missing value, the logarithm of
     jensenshannon's base), and the node's inputs x, y, w, V and VI (-1: not given) with the layout x and y are read in.
     `table`: every row of x with every row of y; else row with row, their extents broadcast. `same`: a table of x with
-    itself. `back`: the axis of the coordinates, from the end."""
+    itself. `back`: the axis of the coordinates, from the end. `chosen`: the backward's value that names the row of y each row of
+    x is measured to (-1: none, y holds the rows themselves)."""
     var code: Int
     var order: Float64
     var table: Bool
     var same: Bool
     var back: Int
+    var chosen: Int
     var at: List[Int]
     var x_dims: List[Int]
     var y_dims: List[Int]
@@ -1071,6 +1073,7 @@ struct _Pairs(Copyable, Movable):
         self.table = table
         self.same = table and (y < 0 or y == x)
         self.back = -1
+        self.chosen = -1
         self.at = [x, x if self.same else y, -1, -1, -1]
         self.y_dims = x_dims.copy() if self.same else y_dims.copy()
         self.x_dims = x_dims^
@@ -1098,6 +1101,15 @@ struct _Pairs(Copyable, Movable):
                 or self.code == _NAN_EUCLIDEAN or self.code == _CHEBYSHEV or self.code == _MINKOWSKI
                 or self.code == _JENSENSHANNON or self.code == _HAVERSINE)
 
+    def is_angle(self) -> Bool:
+        """The distance is one of unit rows."""
+        return self.code == _COSINE or self.code == _CORRELATION or self.code == _SIMILARITY
+
+    def has_edges(self) -> Bool:
+        """One coordinate alone can leave the distance without a derivative (`_edges`)."""
+        return ((self.code == _MINKOWSKI or self.code == _POWERS) and self.order < 1.0) or (
+            self.code == _CANBERRA or self.code == _JENSENSHANNON)
+
     def serves(self, r: RuleBuild) -> Bool:
         """The parameters that need a gradient have one, and those the metric needs were given."""
         if self.code <= _GIVEN:
@@ -1118,9 +1130,9 @@ struct _Pairs(Copyable, Movable):
                 held.append(r.keep_input(self.at[k]) if self.at[k] >= 0 else -1)
         return held^
 
-    def read_in(self, call: RuleCall, mut p: RuleProgram, held: List[Int]) raises -> List[Int]:
-        """The five as numbers, laid out: x, y, w (1, d), V (1, d), VI (d, d); w and V of a wider layout line up from the
-        right."""
+    def read_in(self, call: RuleCall, mut p: RuleProgram, held: List[Int], ids: Int) raises -> List[Int]:
+        """The five as numbers, laid out: x, y (its rows `ids` where that is not -1), w (1, d), V (1, d), VI (d, d); w and V of a
+        wider layout line up from the right."""
         var made = List[Int]()
         for k in range(5):  # small-loop(the five arguments of a distance)
             if held[k] < 0:
@@ -1134,6 +1146,8 @@ struct _Pairs(Copyable, Movable):
                 v = p.reshape(v, self.x_dims)
             elif k == 1:
                 v = p.reshape(v, self.y_dims)
+                if ids >= 0:
+                    v = p.node(_TAKE, [v, ids], [0], List[Float32](), ShapeN.of(self.x_dims))
             elif k < 4:
                 v = p.reshape(v, [1, p.shapes[v].count()])
             made.append(v)
@@ -1164,15 +1178,24 @@ def _turn(mut p: RuleProgram, table: Bool, k: Int) raises -> Int:
     return p.transpose(k) if table else k
 
 
+def _give_side(mut r: RuleBuild, s: _Pairs, side: Int, v: Int) raises:
+    """The gradient v of the rows of x (side 0) or y (1); of rows of y that `chosen` names, summed at the rows they are."""
+    if side == 1 and s.chosen >= 0:
+        var rows = r.backward.node(_SEGMENT_SUM, [v, s.chosen], [s.y_dims[0]], List[Float32](), ShapeN.of(s.y_dims))
+        r.give(s.at[1], rows)
+        return
+    r.give(s.at[side], v)
+
+
 def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g: Int, y: Int) raises:
     """The gradients of a distance under its gradient `g`: one value a pair, (m, n) of a table and with one coordinate of
     length 1 of rows with rows; y the distance (-1: not read), of g's shape or one that broadcasts to it. Of a table with
     itself g is symmetric with nothing on its diagonal."""
-    var v = s.read_in(call, r.backward, held)
+    var v = s.read_in(call, r.backward, held, s.chosen)
     if s.code >= _FIRST_APART:
         _apart(r, s, v, g, y)
         return
-    if s.code == _COSINE or s.code == _CORRELATION or s.code == _SIMILARITY:
+    if s.is_angle():
         _angles(r, s, v, g, y)
         return
     if s.code == _NAN_EUCLIDEAN or s.code == _NAN_SQEUCLIDEAN:
@@ -1191,7 +1214,7 @@ def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g:
     if r.wants(s.at[0]) or by_parameter:
         dx = _draw(r.backward, s.table, k, x, z)
     var dz = -1
-    if not s.same and (r.wants(s.at[1]) or by_parameter):
+    if not s.same and (r.wants(s.at[1]) or (by_parameter and s.table)):
         dz = _draw(r.backward, s.table, _turn(r.backward, s.table, k), z, x)
     var form = v[2]
     if s.code == _SEUCLIDEAN:
@@ -1207,24 +1230,23 @@ def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g:
             moved = r.backward.matmul(moved, form)
         elif form >= 0:
             moved = r.backward.mul(moved, form)
-        r.give(s.at[side], moved)
+        _give_side(r, s, side, moved)
     if not by_parameter:
         return
-    # sum of K T T' over the pairs = X' dX + Y' dY (of a table with itself, whose pairs count twice, X' dX), halved
+    # sum of K T T' over the pairs, halved: of rows with rows T' dX; of a table X' dX + Y' dY (with itself, whose pairs count
+    # twice, X' dX)
+    var by = x if s.table else r.backward.sub(x, z)
     if s.code == _MAHALANOBIS:
-        var second = r.backward.matmul(r.backward.transpose(x), dx)
-        if not s.same:
+        var second = r.backward.matmul(r.backward.transpose(by), dx)
+        if s.table and not s.same:
             second = r.backward.add(second, r.backward.matmul(r.backward.transpose(z), dz))
         r.give(s.at[4], r.backward.scale(second, Float32(0.5)))
         return
-    var second = r.backward.mul(x, dx)
+    var second = r.backward.mul(by, dx)
     if s.table:
         second = r.backward.sum(second, [0])
-    if not s.same:
-        var other = r.backward.mul(z, dz)
-        if s.table:
-            other = r.backward.sum(other, [0])
-        second = r.backward.add(second, other)
+        if not s.same:
+            second = r.backward.add(second, r.backward.sum(r.backward.mul(z, dz), [0]))
     if s.code == _SEUCLIDEAN:
         var square = r.backward.mul(form, form)
         r.give(s.at[3], r.backward.scale(r.backward.mul(second, square), Float32(-0.5)))
@@ -1276,7 +1298,7 @@ def _angles(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
         var moved = r.backward.div(across, norms[side])
         if v[2] >= 0:
             moved = r.backward.mul(moved, v[2])
-        r.give(s.at[side], moved)
+        _give_side(r, s, side, moved)
 
 
 def _there(mut p: RuleProgram, x: Int, missing: Float64) raises -> Int:
