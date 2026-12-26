@@ -18,7 +18,7 @@ from survival.scan import chunk_count
 from survival.run import CoxFitRequest, check_moments
 from survival.survival_device import (
     Scratch, Sorter, DeviceCoxSteps, dev_colsum, k_cox_moment, k_cox_square, SURV_TPB, SURV_DEVCTX_SLOT,
-    surv_up_w, surv_up_i, surv_new_w, surv_down_w,
+    surv_up_w, _in_w, surv_up_i, surv_new_w, surv_down_w,
 )
 from survival.cox_path import (
     CoxPath, CoxPathSpec, cox_path_steps, cox_path_scale, cox_null_loglik_positions,
@@ -31,11 +31,12 @@ def _grid(total: Int) -> Int:
 
 def cox_path_device(x: Int, t: Int, e: Int, w: Int, codes: Int, has_strata: Bool, k: Int, entry: Int,
                     has_entry: Bool, n: Int, p: Int, factor: List[Float64], given: List[Float64],
-                    spec: CoxPathSpec, plain: Bool) raises -> CoxPath:
+                    spec: CoxPathSpec, plain: Bool, x_there: Int = 0) raises -> CoxPath:
     """survival/cox_path.mojo `cox_path_host` on the device (module note). The addresses are the admitted float64
     (and int32 codes) words of the call. The path's scale (survival/cox_path.mojo `cox_path_scale`, p host words
     from the downloaded standard deviations) is uploaded once and takes the standard deviations' place in the
-    shared device steps, as `cox_path_host` passes it to `cox_prepare`."""
+    shared device steps, as `cox_path_host` passes it to `cox_prepare`. `x_there` nonzero: X lies in device memory (lent
+    by the call's caller: lane w911) and is read there."""
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var r = CoxFitRequest()
     r.n = n
@@ -50,7 +51,7 @@ def cox_path_device(x: Int, t: Int, e: Int, w: Int, codes: Int, has_strata: Bool
     r.codes = codes
     r.has_entry = has_entry
     r.entry = entry
-    var xd = surv_up_w(ctx, x, n * p)
+    var xd = _in_w(ctx, x, n * p, x_there)
     var td = surv_up_w(ctx, t, n)
     var ed = surv_up_w(ctx, e, n)
     var wd = surv_up_w(ctx, w, n)

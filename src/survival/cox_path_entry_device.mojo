@@ -8,8 +8,10 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P
 from survival.cox_path_entry import (
-    SURVIVAL_PATH_ADDRESSES, SURVIVAL_PATH_INTS, SURVIVAL_PATH_FLOATS, cox_path_admit, cox_path_publish,
+    SURVIVAL_PATH_ADDRESSES, SURVIVAL_PATH_INTS, SURVIVAL_PATH_FLOATS, SURVIVAL_PATH_X_DTYPE, cox_path_admit,
+    cox_path_publish,
 )
+from core.device_write import on_device
 from survival.cox_path_device import cox_path_device
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -30,7 +32,8 @@ def survival_path_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
         var entry = List[Float64](length=1, fill=0.0)
         var ea = a[5] if a[5] != 0 else Int(entry.unsafe_ptr())
         var path = cox_path_device(a[0], a[1], Int(c.e.unsafe_ptr()), Int(c.w.unsafe_ptr()), Int(c.codes.unsafe_ptr()),
-                                   c.has_strata, c.k, ea, a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain)
+                                   c.has_strata, c.k, ea, a[5] != 0, c.n, c.p, c.factor, c.alphas, c.spec, c.plain,
+                                   1 if on_device(q[SURVIVAL_PATH_X_DTYPE]) else 0)
         _IntP(unsafe_from_address=result)[] = cox_path_publish(path, a, q[3])
         _ = len(entry)
         _ = c^
