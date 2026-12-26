@@ -17,9 +17,9 @@ SciPy 1.18.1's order of checks and its words are kept (scipy/linalg/_matfuncs.py
 _solvers.py, _decomp_qz.py, _decomp_schur.py, _decomp_qr.py, _decomp_ldl.py, _decomp_cossin.py, _decomp_svd.py,
 _sketches.py, _basic.py, _decomp.py); a stack is SciPy's `_apply_over_batch`.
 
-AN ARRAY LENT ON THE DEVICE (lane w924): qr_multiply, rq, pinvh, subspace_angles, ldl and clarkson_woodruff_transform read a
-float32 one where it lies and leave their float32 matrices there (`_reads_there`); angles, ranks and column orders are host
-fields, made of words the host has read.
+AN ARRAY LENT ON THE DEVICE (lane w924): expm_frechet (method 'SPS'), qr_multiply, rq, pinvh, subspace_angles, ldl and
+clarkson_woodruff_transform read a float32 one where it lies and leave their float32 matrices there (`_reads_there`);
+angles, ranks and column orders are host fields, made of words the host has read.
 
 CARE: once per call outside the loops over a stack. No state: a second binary compiling this file holds nothing."""
 from std.memory import unsafe_memcpy
@@ -237,11 +237,11 @@ def _complex_operands(a: MxIntPtr, q: MxIntPtr, mut held: List[List[Float32]]) r
 
 
 def _reads_there(operation: Int) -> Bool:
-    """The operations that read an array on the device: the factorizations whose steps are the kit's own, and the two runs
-    that take and leave whole device buffers. The others go through host words between their launches (the schema marks
-    none of their arrays): float64 or complex parts of a Schur or QZ form, a stack's Pade terms, the transforms' pairs."""
-    return (operation == MX_QR_MULTIPLY or operation == MX_RQ or operation == MX_PINVH or operation == MX_ANGLES
-            or operation == MX_LDL or operation == MX_SKETCH)
+    """The operations that read an array on the device: those whose steps are the kit's own, and the two runs that take and
+    leave whole device buffers. The others go through host words between their launches (the schema marks none of their
+    arrays): the parts of a Schur or QZ form, linalg.expm's answer, the transforms' pairs."""
+    return (operation == MX_FRECHET or operation == MX_QR_MULTIPLY or operation == MX_RQ or operation == MX_PINVH
+            or operation == MX_ANGLES or operation == MX_LDL or operation == MX_SKETCH)
 
 
 @always_inline
@@ -272,10 +272,13 @@ def _word_at(at: Int, words: Int) -> Int:
     return at + 4 * words if at != 0 else 0
 
 
-def _brought_home(a: MxIntPtr, q: MxIntPtr, there: Int, mut held: List[List[Float32]]) raises -> Int:
-    """`there` (x_decomp/lent_call.mojo `lent_inputs`), or 0 when another array of the call is complex64: the call then runs
-    on pairs, which are made of host words, so the arrays that lie on the device are brought home into `held`."""
-    if q[LINALG_FN_DTYPE0] != FN_C64 and q[LINALG_FN_DTYPE0 + 1] != FN_C64:
+def _brought_home(operation: Int, a: MxIntPtr, q: MxIntPtr, there: Int, mut held: List[List[Float32]]) raises -> Int:
+    """`there` (x_decomp/lent_call.mojo `lent_inputs`), or 0 when the call runs on host words: another of its arrays is
+    complex64, and pairs are made of host words; or it is expm_frechet by the exponential of a block matrix (method
+    'blockEnlarge'), which linalg.expm's run takes and leaves on the host. The arrays that lie on the device are then brought
+    home into `held`."""
+    if (q[LINALG_FN_DTYPE0] != FN_C64 and q[LINALG_FN_DTYPE0 + 1] != FN_C64
+            and not (operation == MX_FRECHET and q[0] == 1)):
         return there
     comptime if not MEMBER_ROUTE_COLUMN_HOST:  # (the CPU library is lent nothing on a device)
         for which in range(2):  # small-loop(the two inputs an operation of `_reads_there` has)
@@ -419,13 +422,25 @@ def _frechet[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     if n > 0 and q[0] == 1:
         mf_frechet(a, srcs, dirs, order, exps, made, want)
     elif n > 0:
+        # ('SPS' of arrays lent on the device; `_brought_home` has the other method's on the host)
+        var stays = _stays(a)
+        var a_there = _lies(a, 0)
+        var e_there = _lies(a, 1)
+        var exp_at = _made_there(a, String("expm_A"), _joined(batch, [n, n]), True) if stays and want else 0
+        var l_at = _made_there(a, String("expm_frechet_AE"), _joined(batch, [n, n]), True) if stays else 0
         for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
-            var e = Planar(0, 0, False)
-            var l = Planar(0, 0, False)
-            mf_frechet_sps(a, srcs[k], dirs[k], order, want, e, l)
+            var e = MxOut(0, 0, _word_at(exp_at, k * cells))
+            var l = MxOut(0, 0, _word_at(l_at, k * cells))
+            mf_frechet_sps(a, srcs[k], a_there, dirs[k], e_there, order, want, e, l)
+            if stays:
+                continue
+            made.append(Planar(0, 0, False))
+            swap(made[k], l.part)  # (moved out of the answer, not copied)
             if want:
-                exps.append(e^)
-            made.append(l^)
+                exps.append(Planar(0, 0, False))
+                swap(exps[k], e.part)
+        if stays:
+            return
     comptime if PAIRS:
         for k in range(len(made)):  # driver-loop: over the stack's answers
             made[k] = mx_from_real(a, made[k].re, n, n)
@@ -1720,7 +1735,7 @@ def linalg_matrix_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             if not _reads_there(operation):
                 raise Error("RuntimeError: mojolearn.linalg matrix entry: operation " + String(operation)
                     + " reads no array on the device")
-            there = _brought_home(a, q, there, widened)
+            there = _brought_home(operation, a, q, there, widened)
         _complex_operands(a, q, widened)
         var f = _F64P(unsafe_from_address=ff)
         if there != 0:

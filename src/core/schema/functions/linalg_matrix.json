@@ -155,8 +155,8 @@
       "signature": ["A", "E", "method", "compute_expm", "check_finite", "*", "device"],
       "entry": {"operation": 11},
       "arrays": [
-        "A",
-        {"name": "E", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The direction, (N, N), or a stack (..., N, N)."}
+        {"like": "A", "device_read": ["F32"]},
+        {"name": "E", "role": "data", "dtypes": ["F32", "C64"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64, complex64 and complex128 arrays are supported", "doc": "The direction, (N, N), or a stack (..., N, N)."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": null, "pack": {"int": 0}, "none": 0, "spellings": {"SPS": 0, "blockEnlarge": 1}, "enum_text": "ValueError: Unknown implementation {str}", "kind_texts": ["ValueError: Unknown implementation {repr}", "ValueError: Unknown implementation {repr}", "ValueError: Unknown implementation {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "'SPS' (None is that) or 'blockEnlarge'."},

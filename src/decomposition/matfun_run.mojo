@@ -34,7 +34,7 @@ from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
 from decomposition.planar_kit import (
-    KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_blocks, mx_joined, mx_lend, mx_mul, mx_operand, mx_over, mx_parts,
+    KitPair, MxF32Ptr, MxIntPtr, MxOut, mx_at, mx_back, mx_blocks, mx_joined, mx_lend, mx_mul, mx_on, mx_operand, mx_over, mx_parts,
     mx_real_form, mx_real_words, mx_schur_of, mx_solve, mx_split, mx_split_stack, mx_stack_block, mx_stack_most, mx_take,
 )
 from decomposition.tri_wave_cells import TW_PARLETT, TW_SIGN, TW_SQRT, tw_clog
@@ -530,16 +530,17 @@ def _solved(mut kit: LinKit, lhs: Int, rhs: Int) raises -> Int:
     return x
 
 
-def mf_frechet_sps(a: MxIntPtr, src: Int, dir: Int, n: Int, want_exp: Bool, mut exp_out: Planar,
-                   mut l_out: Planar) raises:
+def mf_frechet_sps(a: MxIntPtr, src: Int, src_there: Bool, dir: Int, dir_there: Bool, n: Int, want_exp: Bool,
+                   mut exp_out: MxOut, mut l_out: MxOut) raises:
     """exp(A) and L(A, E) by the scaling-Pade-squaring algorithm of Al-Mohy and Higham (2009, algorithm 6.4), SciPy's
     method='SPS' with its degrees and its bounds (scipy/linalg/_expm_frechet.py, for float64: float32 needs no more): the
     diagonal Pade approximant of degree 3, 5, 7, 9 or 13 and its derivative term by term, then the squarings and theirs.
-    The coefficients are taken over the constant one, so that no product leaves float32's range."""
+    The coefficients are taken over the constant one, so that no product leaves float32's range. src_there, dir_there: A,
+    E lies on the device (lane w924)."""
     var kit = _kit(a)
     try:
-        var x = kit.borrow(src, n, n)
-        var e = kit.borrow(dir, n, n)
+        var x = mx_on(kit, src, n, n, src_there)
+        var e = mx_on(kit, dir, n, n, dir_there)
         var size = kit.onenorm(x)
         if size - size != Float32(0.0):
             raise Error("ValueError: expm_frechet: A has a non-finite entry")
@@ -622,9 +623,9 @@ def mf_frechet_sps(a: MxIntPtr, src: Int, dir: Int, n: Int, want_exp: Bool, mut 
         for _ in range(squarings):  # driver-loop: over the squarings
             l = _both_ways(kit, r, l, r, l)
             r = kit.mm(r, r)
-        l_out = mx_take(kit, KitPair(l, -1))
+        l_out.take(kit, l)
         if want_exp:
-            exp_out = mx_take(kit, KitPair(r, -1))
+            exp_out.take(kit, r)
     finally:
         kit.close()
 
