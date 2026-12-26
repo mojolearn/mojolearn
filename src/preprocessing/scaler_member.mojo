@@ -30,7 +30,7 @@ it: the core fills and restores it); StandardScaler fit reads
 kind 0 only: a MinMaxScaler member refuses a given weight). No y, no column
 index, no device-home view. THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo, answered with
 MEMBER_DEVICE_X_FIT | _X_TRANSFORM | _DST_TRANSFORM on the direct slot route below): X may be a hand-off slot (copied
-once device to device into the member store, `_rows_for`) and transform's dst a hand-off slot (written by the direct
+once device to device into the member store, `_rows_for`; a partial_fit's too, under the fit's bit) and transform's dst a hand-off slot (written by the direct
 slot kernels, preprocessing/estimator.mojo `fold_x_emit`); a NaN X's per-column restore is the one host step (a
 counted bounce of the dst). ROW INDEX and SCOPE (lane vdf-scope-neural2;
 answered only on a route holding the GPU image's preprocessing member store,
@@ -115,8 +115,8 @@ from core.entry_table import entry_ref_call
 from preprocessing.scaler_core import scaler_transform_rows_valid
 from preprocessing.scaler_fit_impl import scaler_check_stats, scaler_counts
 from preprocessing.scaler_lifecycle_run import (
-    ScalerSeenView, scaler_standard_partial_fit_run, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64,
-    SCALER_SEEN_SOURCE_F32,
+    ScalerSeenView, ScalerStandardMerged, scaler_standard_merge_run, scaler_standard_partial_fit_run,
+    SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32,
 )
 from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
@@ -502,12 +502,14 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
     state's data_min_ / data_max_ rows; the five new rows are copied IN PLACE into the stats block (5 d words: the
     door copied them into five new arrays), so a public view of the block stays valid; n_samples_seen_ += rows.
     The range words: the caller's current `feature_range` (`call.params` [3], [4] when it passes the six words, as
-    the door passed its configuration), else the state's. Host rows only (no row index, no fit output)."""
+    the door passed its configuration), else the state's. No row index, no fit output. A HAND-OFF X (lane w925a) is
+    fitted where it lies, by the fit's own slot kernels (`_batch_fit`), and its statistics are merged: MinMaxScaler's
+    by the same run over the batch's two extrema rows, which have the batch's extrema and its all-NaN columns."""
     if not slot[].fitted:
         _fit(slot, call)
         return
     var estimator = _name(slot)
-    _dense(call[].x, "X", estimator)
+    _dense_or_handoff(call[].x, "X", estimator)
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     if call[].row_index.rows > 0:
@@ -525,15 +527,41 @@ def _partial_fit(slot: _Slot, call: _Call) raises:
             lower = Float32(given[3])
             upper = Float32(given[4])
         var old = _F32P(unsafe_from_address=Int(slot[].stats.unsafe_ptr()))
-        var rows = scaler_minmax_partial_fit_run(calls, old, old + d, d, _F32P(unsafe_from_address=call[].x.data), n,
-                                                 call[].x.cols, lower, upper)
-        unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=rows.unsafe_ptr(), count=5 * d)
-        _ = rows^
+        var batch = _batch_fit(slot, call, lower, upper) if member_is_handoff(call[].x) else 0
+        try:
+            var at = call[].x.data
+            var count = n
+            if batch != 0:
+                at = Int(_Slot(unsafe_from_address=_STORE.lookup(batch))[].stats.unsafe_ptr())  # data_min_, data_max_
+                count = 2
+            var rows = scaler_minmax_partial_fit_run(calls, old, old + d, d, _F32P(unsafe_from_address=at), count,
+                                                     call[].x.cols, lower, upper)
+            unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=rows.unsafe_ptr(), count=5 * d)
+            _ = rows^
+        finally:
+            if batch != 0:
+                _ = _STORE.release(batch)
         slot[].scalars[1] = slot[].scalars[1] + Float64(n)
         slot[].rows = List[Float32]()  # the derived transform rows of the old extrema
         slot[].rows_ready = 0
         return
     _standard_partial_fit(slot, call, calls, d, n)
+
+
+def _batch_fit(slot: _Slot, call: _Call, lower: Float32, upper: Float32) raises -> Int:
+    """The fit of a hand-off batch as a state of its own (lane w925a), with this state's settings and the call's range
+    and weights: its handle, which the caller releases after the merge read its statistics. A refused batch leaves the
+    fitted state as it was."""
+    var words = slot[].words.copy()
+    words[3] = Float64(lower)
+    words[4] = Float64(upper)
+    var handle = _mint(words^)
+    try:
+        _fit(_Slot(unsafe_from_address=_STORE.lookup(handle)), call)
+    except error:
+        _ = _STORE.release(handle)
+        raise error^
+    return handle
 
 
 def _standard_counts(slot: _Slot, d: Int):
@@ -569,6 +597,26 @@ def _seen_held(slot: _Slot) -> ScalerSeenView:
     return ScalerSeenView(SCALER_SEEN_SOURCE_I64, 0, Int64(0), False, Int(slot[].counts.unsafe_ptr()))
 
 
+def _standard_merged(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: Int, n: Int, with_mean: Bool, with_std: Bool,
+                     weight: Int, old: ScalerSeenView, old_mean: Int, old_var: Int) raises -> ScalerStandardMerged:
+    """`scaler_standard_partial_fit_run` of the call's batch, or, of a hand-off batch (lane w925a), its steps with the
+    batch fitted where it lies: that fit, the width refusal, then the one merge
+    (preprocessing/scaler_lifecycle_run.mojo `scaler_standard_merge_run`)."""
+    if not member_is_handoff(call[].x):
+        return scaler_standard_partial_fit_run(calls, call[].x.data, n, call[].x.cols, d, with_mean, with_std, weight, old,
+                                               old_mean, old_var)
+    var handle = _batch_fit(slot, call, Float32(slot[].words[3]), Float32(slot[].words[4]))
+    try:
+        if call[].x.cols != d:
+            raise Error("StandardScaler input feature count differs from fit")
+        var batch = _Slot(unsafe_from_address=_STORE.lookup(handle))
+        var fresh = Int(batch[].stats.unsafe_ptr())
+        return scaler_standard_merge_run(calls, d, weight != 0, old, _seen_held(batch), old_mean != 0, old_mean, fresh,
+                                         old_var, fresh + 4 * d if with_std else 0)
+    finally:
+        _ = _STORE.release(handle)
+
+
 def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: Int, n: Int) raises:
     """StandardScaler's partial_fit of a fitted state (lane pyout-w4c-L6): the door's
     (bindings/scaler_lifecycle_native_door.mojo `scaler_partial_fit`) RUN, moved here unchanged:
@@ -597,8 +645,8 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     var old = _seen_given(call[].y, d) if (call[].flags & MEMBER_SEEN_GIVEN) != 0 else _seen_held(slot)
     var stats = Int(slot[].stats.unsafe_ptr())
     var kept = with_mean or with_std
-    var merged = scaler_standard_partial_fit_run(calls, call[].x.data, n, call[].x.cols, d, with_mean, with_std,
-                                                 weight, old, stats if kept else 0, stats + 4 * d if with_std else 0)
+    var merged = _standard_merged(slot, call, calls, d, n, with_mean, with_std, weight, old, stats if kept else 0,
+                                  stats + 4 * d if with_std else 0)
     if merged.kept:
         unsafe_memcpy(dest=slot[].stats.unsafe_ptr(), src=merged.stats.unsafe_ptr(), count=(3 if with_std else 1) * d)
     slot[].scalars[1] = Float64(merged.seen_kind)
