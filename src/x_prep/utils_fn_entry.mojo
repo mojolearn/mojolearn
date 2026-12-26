@@ -39,7 +39,7 @@ from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.class_weight_plan import class_weight_absent_values, class_weight_absent_words
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
-from core.device_lent import lent_home
+from core.device_lent import lent_home, on_device_array
 from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
@@ -256,7 +256,7 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
         return x^
     x.csr = True
     # (lane w891) the values may be lent on the device: the structure is checked here, the values are never read here
-    var lent = a[which] != 0 and on_device(Int(fn_lent[DType.int64](a[which], 6)[5]))
+    var lent = _values_lent(a[which])
     if lent and Int(fn_lent[DType.int64](a[which], 1)[0]) != SPARSE_CSR:
         _grouped(p, x, a[which], q[at + _Q_DTYPE], who)
         lent = False
@@ -274,21 +274,55 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
     return x^
 
 
+struct _HomeSparse(Movable):
+    """A sparse descriptor whose float32 values are lent on the device, with its values brought to the host: for an
+    admission that reads them there."""
+    var words: List[Int64]
+    var values: List[Float32]
+
+    def __init__(out self, address: Int) raises:
+        var given = fn_lent[DType.int64](address, 12)
+        var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
+        self.words = List[Int64](capacity=count)
+        for k in range(count):  # small-loop(the descriptor's words)
+            self.words.append(fn_lent[DType.int64](address, count)[k])
+        self.values = lent_home(Int(given[4]), Int(given[3]))
+        self.words[4] = Int64(Int(self.values.unsafe_ptr()))
+        self.words[5] = Int64(FN_F32)
+
+    def address(self) -> Int:
+        return Int(self.words.unsafe_ptr())
+
+
+def _values_lent(address: Int) -> Bool:
+    """Whether the sparse descriptor at `address` lends its values on the device."""
+    return address != 0 and on_device(Int(fn_lent[DType.int64](address, 6)[5]))
+
+
 def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
     """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
     admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
-    var given = fn_lent[DType.int64](address, 12)
-    var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
-    var words = List[Int64](capacity=count)
-    for k in range(count):  # small-loop(the descriptor's words)
-        words.append(fn_lent[DType.int64](address, count)[k])
-    var values = lent_home(Int(given[4]), Int(given[3]))
-    words[4] = Int64(Int(values.unsafe_ptr()))
-    words[5] = Int64(FN_F32)
-    x.held = member_csr_admit(MemberMatrix(Int(words.unsafe_ptr()), x.n, x.d, dtype), who)
-    _ = len(words)  # read through their addresses above
-    _ = len(values)
+    var home = _HomeSparse(address)
+    x.held = member_csr_admit(MemberMatrix(home.address(), x.n, x.d, dtype), who)
+    _ = len(home.words)  # read through their addresses above
+    _ = len(home.values)
     p.grouped = True
+
+
+def _sparse_by_sparse(a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """Two sparse operands: their product by sparse.linalg's one body, whose admission reads the values on the host (it
+    orders each row and sums repeated entries): values lent on the device are brought there first."""
+    if not _values_lent(a[0]) and not _values_lent(a[1]):
+        return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+    var at: List[Int] = [a[0], a[1]]
+    var homes = List[_HomeSparse]()
+    for k in range(2):  # small-loop(the two operands)
+        if _values_lent(a[k]):
+            homes.append(_HomeSparse(a[k]))
+            at[k] = homes[len(homes) - 1].address()
+    var made = seam_sparse_product(at[0], q[_Q_DTYPE], at[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+    _ = len(homes)  # read through their addresses above
+    return made
 
 
 def _dense(mut p: _Program, x: _Matrix) -> Int:
@@ -989,7 +1023,11 @@ def _cartesian(a: FnIntPtr) raises -> Int:
     var same = True
     var whole = True
     var rows = 1
+    var there = List[Bool](length=k, fill=False)  # lane w923: a float32 vector lent on the device
+    var lent = False
     for j in range(k):  # small-loop(the arrays)
+        there[j] = on_device_array(arrays[j])
+        lent = lent or there[j]
         if arrays[j].rank() != 1:
             raise Error("ValueError: cartesian: array " + String(j) + " must be 1-D, got shape "
                         + fn_shape_text(arrays[j].dims))
@@ -1011,6 +1049,33 @@ def _cartesian(a: FnIntPtr) raises -> Int:
     var p = _Program()
     var joined = List[UInt64]()  # several dtypes, or 8-byte elements: one list of the common dtype's bits
     var narrow = List[UInt32]()
+    var homes = List[List[Float32]]()
+    if lent and not same:
+        # (a vector of another dtype is beside it: the few elements of its axis are widened on the host)
+        for j in range(k):  # small-loop(the arrays)
+            if there[j]:
+                homes.append(lent_home(arrays[j].address, arrays[j].count()))
+                arrays[j].address = Int(homes[len(homes) - 1].unsafe_ptr())
+    if lent and same:
+        # float32 vectors, one lent or more: each an owner of the program, end to end in its arena, and the product stays
+        var first = -1
+        for j in range(k):  # small-loop(the arrays)
+            var count = arrays[j].count()
+            fills //= count
+            plan.append(before)
+            plan.append(count)
+            plan.append(fills)
+            var at = p.there(arrays[j].address, count) if there[j] else p.given(arrays[j].address, count)
+            if j == 0:
+                first = at
+            elif at != first + before:
+                raise Error("RuntimeError: cartesian: the vectors do not lie end to end in the program's arena")
+            before += count
+        var axes = p.prog.put_ints(plan)
+        var total = rows * k
+        var cells = p.prog.alloc(total)
+        prep_program_stage(p.prog.program, SP_UT_BASE + UT_CARTESIAN, total, first, axes, k, 1, cells)
+        return _answered(p, fields^, [rows, k], cells)
     for j in range(k):  # driver-loop: over the arrays
         var count = arrays[j].count()
         fills //= count
@@ -1037,6 +1102,7 @@ def _cartesian(a: FnIntPtr) raises -> Int:
     var ran = p.run()
     _ = len(narrow)  # read through the owner's address above
     _ = len(joined)
+    _ = len(homes)
     _copy_f32(ran.address() + 4 * to, fields.alloc(0, [rows, k]), total)
     _ = ran^  # read above
     return fields.mint()
@@ -1060,7 +1126,7 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if q[_Q_N2] != q[_Q_D]:
             raise Error("ValueError: dimension mismatch: the left operand has " + String(q[_Q_D])
                         + " columns, the right one " + String(q[_Q_N2]) + " rows")
-        return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+        return _sparse_by_sparse(a, q)
     var p = _Program()
     var x = _matrix(p, a, q, "safe_sparse_dot")
     var y = _matrix(p, a, q, "safe_sparse_dot", 1)
