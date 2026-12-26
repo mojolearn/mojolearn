@@ -34,6 +34,17 @@
      {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 7.0, 8.0, 9.0]}], "expect": [{"values": [5.0, 7.0, 8.0, 9.0], "tolerance": 0}]},
      {"method": "fit", "on": "$l", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 3.0, 4.0]}]},
      {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 7.0, 8.0, 9.0]}], "expect": [{"values": [5.0, 7.0, 8.0, 9.0], "tolerance": 0}]}
+   ]},
+  {"name": "w934a_frozen_linear_svc_saved",
+   "fixture": "FrozenEstimator(LinearSVC fitted on x = -2, -1, 1, 2 with labels 5, 5, 7, 7): the points and labels are symmetric about 0, so the boundary is 0 and the weight is positive: -3 is 5 and 3 is 7; the saved and loaded one answers the same",
+   "calls": [
+     {"make": {"estimator": "LinearSVC", "construct": []}, "as": "$svc"},
+     {"method": "fit", "on": "$svc", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-2.0, -1.0, 1.0, 2.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [5, 5, 7, 7]}]},
+     {"make": {"estimator": "FrozenEstimator", "construct": [{"param": "estimator", "ref": "$svc"}]}, "as": "$f"},
+     {"method": "predict", "on": "$f", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-3.0, 3.0]}], "expect": [{"values": [5, 7]}]},
+     {"save": true, "on": "$f", "as": "$blob"},
+     {"load": "$blob", "estimator": "FrozenEstimator", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-3.0, 3.0]}], "expect": [{"values": [5, 7]}]}
    ]}
  ]
 }

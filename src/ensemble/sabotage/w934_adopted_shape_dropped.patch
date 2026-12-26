@@ -1,0 +1,11 @@
+diff --git a/core/member_host_params.mojo b/core/member_host_params.mojo
+--- a/core/member_host_params.mojo
++++ b/core/member_host_params.mojo
+@@ -176,5 +176,6 @@
+     none, core/member_host_surface.mojo `member_host_shape_from_fit`, so a SelectFromModel(prefit=True) over one had no
+     shape; its set_params, and that of a loaded one, then read it as not fitted and dropped its selection). Empty when
+     neither says it. One length test, or one or two block views, once per adoption; never raises."""
+-    if len(src[].record.fitted_shape) == 3:
++    # SABOTAGE w934-adopted-shape-dropped: only a kept shape is taken (host code of both columns)
++    if len(src[].record.fitted_shape) >= 0:
+         return src[].record.fitted_shape.copy()

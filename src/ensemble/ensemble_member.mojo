@@ -418,6 +418,7 @@ from core.meta_words import META_BLOCK_ADOPT  # audit w550-a7a: THE ADOPTION (Fr
 # lane w931: the prefit forms (SelectFromModel, Stacking, a calibrated FrozenEstimator)
 from core.meta_words import META_BLOCK_PREFIT_LABELS, META_SELECT_UNFITTED, MetaAdmitFit
 from core.member_labels_types import MEMBER_LABELS_TEXT
+from core.state_copy_words import state_copy_refusal  # audit w934a: a refused copy of a given estimator, in the user's words
 # lane w931a: the read of a fitted estimator's importances and SelectFromModel's rule, one body with RFE's rounds
 from core.rfe_source import RFE_COMPUTED_BAYES_SIGMA, rfe_block_of
 from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importances, fitted_l1_ratio, select_support
@@ -10454,10 +10455,13 @@ def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
     refusal keeps nothing; a selector keeps its words for its fit and its mask. Once per construction or set_params."""
     var count = call[].x.rows * call[].x.cols
     var need = len(slot[].stack_kinds) if slot[].adopts == META_ADOPTS_BASES else 1
-    if count != need or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
-        raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle per estimator")
+    if count != need or call[].x.dtype != MEMBER_I64 or call[].x.data == 0 or call[].class_counts == 0:
+        raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle and one class count per "
+                    + "estimator")
     _prefit_drop(slot)
     var handles = _I64P(unsafe_from_address=call[].x.data)
+    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)
+    var asked_name = String("estimator")
     var select = slot[].adopts == META_ADOPTS_SELECT
     try:
         for u in range(count):  # small-loop(the adopted estimators)
@@ -10469,16 +10473,12 @@ def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
                 return
         for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
             var given = member_state_find_held(Int(handles[u]))
-            var shape = given[].record.fitted_shape.copy()
-            var classes = given[].plan.classes
-            if len(given[].record.labels) > 0:
-                classes = given[].record.labels[0].count()
-            elif len(shape) == 3 and shape[2] > 0:
-                classes = shape[2]
-            _prefit_keep(slot, u, given[].plan, given[].state, classes, given[].record.name)
+            asked_name = given[].record.name.copy()
+            _prefit_keep(slot, u, given[].plan, given[].state, counts[u], given[].record.name)
             slot[].prefit_labels.append(given[].record.labels.copy())
             if select:
-                _prefit_read(slot, given[].plan, given[].state, shape[0] if len(shape) == 3 else 0, classes)
+                ref shape = given[].record.fitted_shape
+                _prefit_read(slot, given[].plan, given[].state, shape[0] if len(shape) == 3 else 0, counts[u])
                 _drop_states(slot)
                 _prefit_install(slot)
                 _nested_outputs(slot)
@@ -10488,9 +10488,11 @@ def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
     except error:
         _drop_states(slot)
         _prefit_drop(slot)
+        var words = state_copy_refusal(String("SelectFromModel(prefit=True)") if select else _name(slot[].kind), asked_name,
+                                       String(error))  # audit w934a: a refused copy in the user's words
         if select:
-            slot[].prefit_refusal = String(error)
-        raise error^
+            slot[].prefit_refusal = words.copy()
+        raise Error(words^)
 
 
 def _prefit_from_fit(slot: _SlotPtr) raises:
@@ -13442,8 +13444,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # audit w550-a7a, THE ADOPTION (core/meta_words.mojo META_BLOCK_ADOPT; core/member_host_params.mojo
         # `member_host_adopt_fitted`): the C state handle of a fitted estimator, copied ONCE here as this state's own by the
         # one walk of every fitted copy: a FrozenEstimator's one unit (its scalars and DONE follow)
-        if call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
-            raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
+        if (call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0
+                or call[].class_counts == 0):
+            raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
         var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
         var plan = given[].plan.copy()
         if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
@@ -13453,12 +13456,15 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             # fitted LogisticRegression). The same reading as ensemble/meta_admit.mojo `meta_nested_of_state` and
             # model_selection/msel_cv_entry.mojo `_asked_plan`; a META's plan keeps its admitted words. Once per adoption
             plan.params = given[].record.words.copy()
+        # audit w934a: the fit's class count, which the completing import of a LinearSVC, a recurrent classifier .. reads (a
+        # state made by name keeps none in its plan: "a fitted LinearSVC state needs its class count")
+        plan.classes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].class_counts)[0]
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
         except error:
             member_free(plan, made)
-            raise error^
+            raise Error(state_copy_refusal(_name(slot[].kind), given[].record.name, String(error)))
         _drop_states(slot)
         _expand(slot, 1)
         slot[].states = List[Int](length=1, fill=made.state)
@@ -14160,12 +14166,17 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
             var given = member_state_find(Int(v.handles[u]))
             var made = member_new(slot[].plans[u])
             fresh.append(made.state)
-            meta_fitted_copy_late(given[].plan, given[].state, slot[].plans[u], made.state)
+            var source = given[].plan.copy()
+            source.classes = slot[].plans[u].classes  # audit w934a: its member's (checked above), which its own plan lacks
+            meta_fitted_copy_late(source, given[].state, slot[].plans[u], made.state)
     except error:
         for u in range(len(fresh)):  # driver-loop: over the copies made so far (each freed)
             var free = MemberCall(slot[].plans[u].route, fresh[u])
             member_free(slot[].plans[u], free)
-        raise error^
+        if len(fresh) == 0:
+            raise error^
+        raise Error(state_copy_refusal(name, member_state_find(Int(v.handles[len(fresh) - 1]))[].record.name,
+                                       String(error)))  # audit w934a: the refused copy is the last one begun
     for u in range(count):  # driver-loop: over the members (the old state freed, the copy in its place)
         if slot[].states[u] != 0:
             var old = MemberCall(slot[].plans[u].route, slot[].states[u])

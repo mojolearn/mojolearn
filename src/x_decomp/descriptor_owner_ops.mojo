@@ -57,7 +57,7 @@ def xd_word_out(address: Int, value: Int) raises:
 
 
 def xd_als_args(p: List[Int], floats: Int) raises -> AlsArgs:
-    """`_als_args`: p = [n, m, f, iterations, use_cg, cg_steps, calc_loss]; f = [reg]."""
+    """`_als_args`: p = [n, m, f, iterations, use_cg, cg_steps, calc_loss, C's pool id (the caller's to read)]; f = [reg]."""
     return AlsArgs(p[3], p[4] != 0, p[5], p[6] != 0, xd_float(floats, 0))
 
 

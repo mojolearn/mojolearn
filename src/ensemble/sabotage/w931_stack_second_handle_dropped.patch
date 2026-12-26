@@ -1,13 +1,13 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -10468,7 +10468,8 @@
+@@ -10472,7 +10472,8 @@
                      _drop_states(slot)  # (an earlier estimator's mask is not this one's)
                  return
          for u in range(count):  # small-loop(the adopted estimators: one copy of a fitted state each)
 -            var given = member_state_find_held(Int(handles[u]))
 +            # SABOTAGE w931-stack-second-handle-dropped: the first estimator adopted in every place (host code of both columns)
 +            var given = member_state_find_held(Int(handles[0]))
-             var shape = given[].record.fitted_shape.copy()
-             var classes = given[].plan.classes
-             if len(given[].record.labels) > 0:
+             asked_name = given[].record.name.copy()
+             _prefit_keep(slot, u, given[].plan, given[].state, counts[u], given[].record.name)
+             slot[].prefit_labels.append(given[].record.labels.copy())

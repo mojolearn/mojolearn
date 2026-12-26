@@ -17,7 +17,7 @@ from core.special_d64 import sd_expit_core, sd_expm1_core, sd_log_choose
 from core.special_scalar import special_expm1
 from core.sym_jacobi64 import sym_jacobi64
 from core.tails64 import softplus64
-from signal.csp import CspCodes, csp_ged64_serial, csp_ged64_words
+from signal.csp import csp_ged64_serial, csp_ged64_words
 from survival.km_words import km_log_term
 
 
@@ -121,7 +121,7 @@ def test_two_class_decomposition() raises:
     var codes: List[Int32] = [0, 1]
     var w = List[UInt64](length=csp_ged64_words(2), fill=0)
     var f = List[Float32](length=10, fill=Float32(0))
-    var info = csp_ged64_serial(_words(g), CspCodes(codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()), _words(w),
+    var info = csp_ged64_serial(_words(g), codes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), _words(w),
                                 f.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 2, 2, 4, False, False, 0, 2, 6)
     require(info == 0, "the decomposition answers " + String(info))
     _near(Float64(f[0]), 0.1, 1e-7, "the lesser share")
