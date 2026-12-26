@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -1173,3 +1173,3 @@
-             var one = r.backward.matmul(z, x_turned)
--            var two = r.backward.matmul(z_turned, x)
-+            var two = r.backward.matmul(z, x)  # SABOTAGE w916-lyapunov-turned (lane w916): Z for Z' in the second term
-             da = r.backward.scale(r.backward.add(one, two), Float32(-1))

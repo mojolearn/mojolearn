@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -591,3 +591,3 @@
-             var product = r.backward.matmul(r.backward.transpose(l2), below)
--            phi = r.backward.sub(phi, _triangle(r.backward, product, False, False))
-+            phi = r.backward.sub(phi, _triangle(r.backward, product, False, True))  # SABOTAGE w916-lu-below (lane w916): the rows below the square part do not act on the pivots
-     else:

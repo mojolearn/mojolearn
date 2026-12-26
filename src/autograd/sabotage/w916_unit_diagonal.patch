@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -483,3 +483,3 @@
-         var whole = r.backward.scale(product, Float32(-1))
--        var part = _triangle(r.backward, whole, lower, unit)
-+        var part = _triangle(r.backward, whole, lower, False)  # SABOTAGE w916-unit-diagonal (lane w916): a diagonal that is not read takes a gradient
-         r.give(ia, part)

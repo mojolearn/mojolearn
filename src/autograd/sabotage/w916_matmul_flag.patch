@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -444,3 +444,3 @@
-         if ta:
--            da = r.backward.transpose(da)
-+            da = r.backward.scale(da, Float32(1))  # SABOTAGE w916-matmul-flag (lane w916): transpose_a is not undone
-         r.give(ia, da)  # (a row's own axis of 1 is summed away with the stack's)

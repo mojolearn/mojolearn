@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -949,3 +949,3 @@
-     var second = r.backward.matmul(r.backward.matmul(turned, inner), turned)
--    var dx = r.backward.sub(first, second)
-+    var dx = r.backward.add(first, second)  # SABOTAGE w916-cond-inverse (lane w916): the inverse's change has the opposite sign
-     r.give(0, dx)

@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -835,3 +835,3 @@
-     var trace = r.guard.sum(each, [rank - 2, rank - 1])
--    var least = r.guard.number(trace, Float32(full) - Float32(0.5))
-+    var least = r.guard.number(trace, Float32(full) - Float32(1.5))  # SABOTAGE w916-rank-unread (lane w916): a matrix one short of full rank passes
-     var enough = r.guard.compare(RULE_GE, trace, least)

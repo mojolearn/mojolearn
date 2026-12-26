@@ -1,8 +1,0 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -818,3 +818,3 @@
-             var inside = r.backward.matmul(a, r.backward.matmul(b, term))
--            term = r.backward.sub(term, inside)
-+            term = r.backward.sub(inside, term)  # SABOTAGE w916-pinv-outside (lane w916): the part outside a's columns has the opposite sign
-         else:
