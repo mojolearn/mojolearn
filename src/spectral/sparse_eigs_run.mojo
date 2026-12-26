@@ -27,6 +27,7 @@ the residual of the k vectors together, which rounding alone leaves.
 State: none."""
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
@@ -42,11 +43,12 @@ from spectral.impl.sparse.solver.detail.lobpcg_device import lobpcg_eigenpairs_d
 from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_BE, LANCZOS_LA, LANCZOS_LM, LANCZOS_SA, LANCZOS_SM, LanczosSolverConfig, LanczosStatus, lanczos_which_split,
 )
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, eigs_sizes, eigs_solve
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, eigs_sizes, eigs_solve
 from spectral.krylov_cells import KRY_HUGE, KW_WORDS, kry_hypot
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.krylov_small import dense_eigen, f32_words
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
+from spectral.sparse_lent import SolveMatrix
 from spectral.sparse_operand import (
     sparse_augmented, sparse_dense_words, sparse_row_norm, sparse_scaled, sparse_unit_exponent,
 )
@@ -360,11 +362,11 @@ def eigsh_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, ask: EigsAsk, mut fie
     _ = len(rows)  # read through its address by the kit above
 
 
-def _eigs[O: KrylovOps](mut ops: O, n: Int, e: Int, ask: EigsAsk, mut fields: FnResult) raises:
+def _eigs[O: KrylovOps](mut ops: O, n: Int, e: Int, ask: EigsAsk, mut held: LentAnswers, mut fields: FnResult) raises:
     var values = List[Float32]()
     var start = Int(ask.v0.unsafe_ptr()) if len(ask.v0) > 0 else 0
     # v is written into its field, which nobody receives when the solve is refused
-    var vectors = fields.alloc(1, [n, ask.k]) if ask.vectors else 0
+    var vectors = KrylovWords(held.alloc(fields, 1, [n, ask.k]) if ask.vectors else 0, held.there)
     var status = eigs_solve(ops, n, ask.k, ask.ncv, ask.which, _bound(ask.tol, ask.k), ask.maxiter, start, ask.seed,
                             values, vectors)
     if not status.converged:
@@ -451,28 +453,29 @@ def eigs_answer(n: Int, w: List[Float32], keys: List[Float32], v: List[Float32],
     _ = len(v)  # read through its address above
 
 
-def eigs_run[DEVICE: Bool](a: KrylovCsr, ask: EigsAsk, mut fields: FnResult) raises:
-    """eigs: the fields w (k complex64) and v (n x k complex64)."""
-    var n = a.rows
-    var norm = sparse_row_norm(a, String("eigs"))
+def eigs_run[DEVICE: Bool](n: Int, mut a: SolveMatrix[DEVICE], ask: EigsAsk, mut fields: FnResult) raises:
+    """eigs of the n x n A: the fields w (k complex64: host numbers, which the small Schur form answers) and v (n x k
+    complex64, on the device where A was lent there)."""
+    var norm = a.norm(String("eigs"))
     if ask.shifted or ask.m != 0:  # (Minv comes with M, OPinv with sigma)
         _eigs_dense[DEVICE](n, ask, fields)
         return
     var e = sparse_unit_exponent(norm)
-    var scaled = sparse_scaled(a, e)
-    var unit = a.copy()
-    unit.values = Int(scaled.unsafe_ptr())
+    a.scale(e)
+    var unit = a.csr()
+    var held = LentAnswers(a.there())
     var sizes = eigs_sizes(n, ask.k, ask.ncv)
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var ops = KrylovDeviceOps(ctx, KrylovMatrices.of(unit), sizes, ask.ncv + 1)
-        _eigs(ops, n, e, ask, fields)
+        _eigs(ops, n, e, ask, held, fields)
         _ = ops^
     else:
         var ops = KrylovHostOps(KrylovMatrices.of(unit), sizes)
-        _eigs(ops, n, e, ask, fields)
+        _eigs(ops, n, e, ask, held, fields)
         _ = ops^
-    _ = len(scaled)  # read through its address above
+    held.give(fields)  # (the vectors' last launch was waited for)
+    a.keep()  # read through its addresses above
 
 
 def _block_product[O: KrylovOps](mut ops: O, a: KrylovCsr, k: Int, x: Int, y: Int) raises:

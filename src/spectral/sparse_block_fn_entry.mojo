@@ -39,7 +39,13 @@ SciPy.
 THE SIGN. Each eigenvector is answered with its entry of largest magnitude positive, the convention eigsh and svds have
 here, so that the answer is one vector and not one of two; SciPy answers whichever sign its eigensolver gave.
 
+ON THE DEVICE (lane w913b). funm_multiply_krylov reads A (a dense one, or a sparse one's values) and b where a session has
+them and leaves y there (spectral/sparse_lent.mojo); the projected matrix, whose function linalg.funm takes, is the host's.
+lobpcg reads the host: its start and its restarts are dense problems of host words, and its last step, the signs, runs on
+the x_decomp kit (x_decomp/linalg_ops_kit_run.mojo), whose matrices are host words.
+
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing."""
+from core.device_lent import LentAnswers, on_device_array
 from core.entry_table import EntryRef, entry_ref_call
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64,
@@ -53,11 +59,12 @@ from decomposition.matrix_fn_request import MATRIX_FN_WORD_COUNT
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.funm_krylov import FunmAsk, funm_krylov, funm_krylov_basis, funm_krylov_sizes
 from spectral.host.krylov_host import KrylovHostOps
-from spectral.krylov import KrylovCsr, KrylovMatrices
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovWords
 from spectral.krylov_cells import KRY_EPS
 from spectral.krylov_device import KrylovDeviceOps
 from spectral.lobpcg_block import LobpcgAnswer, LobpcgAsk, lobpcg_block, lobpcg_block_sizes
 from spectral.sparse_eigs_run import _index_row, _kit_words
+from spectral.sparse_lent import SolveMatrix, lent_largest
 from spectral.sparse_operand import SparseOperand, sparse_dense_words, sparse_operand, sparse_row_norm
 from x_decomp.cells import OP_SQRT
 from x_decomp.descriptor_schema import XD_CAPABILITIES
@@ -350,6 +357,7 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     if word < 0 or word >= MATRIX_FN_WORD_COUNT:
         raise Error("RuntimeError: mojolearn.sparse.linalg block entry: the request names function " + String(word))
     var b = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+    var b_there = on_device_array(b)
     if not b.given() or b.rank() != 1:
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: argument 'b' must be a 1D array.")
     var n = b.dims[0]
@@ -383,24 +391,38 @@ def _funm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         raise Error("ValueError: mojolearn.sparse.linalg.funm_multiply_krylov: restart_every_m * max_restarts = "
             + String(m * max_restarts) + " is the order of the dense matrix whose function is taken, at most 46340; "
             + "pass fewer restarts")
-    var bf = fn_as_f32(b)
-    _finite(who, String("b"), bf.address, n)
-    var op = _matrix(who, String("A"), a[_A_A], q[_Q_A_DTYPE], n)
-    var ask = FunmAsk(n, bf.address, word, q[_Q_ASSUME] != 0, t, atol, rtol, m, max_restarts, a[SB_FN_LIN],
-                      a[SB_FN_XD], a[SB_FN_PKPD])
+    var held = List[Float32]()  # b's float32 words when they are not the caller's own
+    var b_at = b.address
+    comptime if DEVICE:
+        if b_there and lent_largest(b_at, n) < Float32(0.0):
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": b must not contain infs or NaNs")
+    if not b_there:
+        var bf = fn_as_f32(b)
+        _finite(who, String("b"), bf.address, n)
+        b_at = bf.address
+        swap(held, bf.held)
+    var matrix = SolveMatrix[DEVICE](a[_A_A], q[_Q_A_DTYPE], n, n, who)
+    _ = matrix.norm(who)  # every entry finite
+    # y stays where the call was lent an array; a float64 b's is widened on the host
+    var answers = LentAnswers((b_there or matrix.there()) and b.dtype != FN_F64)
+    var ask = FunmAsk(n, KrylovWords(b_at, b_there), word, q[_Q_ASSUME] != 0, t, atol, rtol, m, max_restarts,
+                      a[SB_FN_LIN], a[SB_FN_XD], a[SB_FN_PKPD])
     var sizes = funm_krylov_sizes(n, m)
-    var dst = fields.alloc(0, [n])
+    var dst = KrylovWords(answers.alloc(fields, 0, [n]), answers.there)
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ops = KrylovDeviceOps(ctx, KrylovMatrices.of(op.csr), sizes, funm_krylov_basis(m))
+        var ops = KrylovDeviceOps(ctx, KrylovMatrices.of(matrix.csr()), sizes, funm_krylov_basis(m))
         funm_krylov(ops, ask, dst)
+        if answers.there:
+            ctx.synchronize()  # y is complete
         _ = ops^
     else:
-        var ops = KrylovHostOps(KrylovMatrices.of(op.csr), sizes)
+        var ops = KrylovHostOps(KrylovMatrices.of(matrix.csr()), sizes)
         funm_krylov(ops, ask, dst)
         _ = ops^
-    _ = op^  # read through its addresses above
-    _ = len(bf.held)
+    answers.give(fields)
+    matrix.keep()  # read through its addresses above
+    _ = len(held)
     if b.dtype == FN_F64:
         _widen(fields, 1)
 

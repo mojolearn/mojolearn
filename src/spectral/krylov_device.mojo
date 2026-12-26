@@ -13,19 +13,22 @@ buffers. An operand handed to an entry is a counted handle on one of those. A vi
 copy's wait."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from core.device_lent import answer_land, answer_words, device_view, publish_words
 from core.device_zero import enqueue_fill
+from core.member_dtypes import MEMBER_F32
 from decomposition.eig_general_run import ge_reorder
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
 from spectral.impl.sparse.solver.detail.lanczos import (
     ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
 )
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M, OF_M2, OF_M2T
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
     kry_ritz_word, kry_ritz_words, kry_step,
 )
 from spectral.krylov_small import krylov_eigen, krylov_schur
+from spectral.sparse_lent import sparse_ldexp_enqueue
 from spectral.spmv_order import IDN_SPMV_LANES
 from core.step_gate import step_gate_open_word
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -158,9 +161,15 @@ struct _DeviceCsr(Movable):
     var values: DeviceBuffer[DType.float32]
 
     def __init__(out self, ctx: DeviceContext, m: KrylovCsr) raises:
-        """`m` uploaded (one word each for a matrix without rows); the caller waits before m's words go."""
+        """`m` uploaded (one word each for a matrix without rows); the caller waits before m's words go. A matrix on the
+        device is read in place, and its owner keeps it past the solve."""
         var entries = max(m.entries, 1)
         self.rows = m.rows
+        if m.there:
+            self.offsets = device_view[DType.int32](ctx, m.offsets, m.rows + 1)
+            self.columns = device_view[DType.int32](ctx, m.columns, entries)
+            self.values = device_view[DType.float32](ctx, m.values, entries)
+            return
         self.offsets = ctx.enqueue_create_buffer[DType.int32](m.rows + 1)
         self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
         self.values = ctx.enqueue_create_buffer[DType.float32](entries)
@@ -314,6 +323,28 @@ struct KrylovDeviceOps(KrylovOps):
         self.ctx.synchronize()
         _ = view^
 
+    def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
+        if not src.there:
+            self.put(dst, src.address, count)
+            return
+        var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
+        var theirs = device_view[DType.float32](self.ctx, src.address, count)
+        self.ctx.enqueue_copy(dst_buf=view, src_buf=theirs)
+        if src.k != 0:
+            sparse_ldexp_enqueue(self.ctx, self._ptr(dst, 0), count, src.k)
+        _ = view^  # views: the solve owns the one buffer, the call's caller the other
+        _ = theirs^
+
+    def give(mut self, src: Int, count: Int, dst: KrylovWords) raises:
+        var view = self.f[src].create_sub_buffer[DType.float32](0, count)
+        var theirs = device_view[DType.float32](self.ctx, dst.address, count)
+        self.ctx.enqueue_copy(dst_buf=theirs, src_buf=view)
+        if dst.k != 0:
+            sparse_ldexp_enqueue(self.ctx, F32Ptr(unsafe_from_address=dst.address), count, dst.k)
+        publish_words(self.ctx, dst.address, count, MEMBER_F32)
+        _ = view^
+        _ = theirs^
+
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         self.put(dst, Int(words.unsafe_ptr()), count)
         _ = len(words)  # read through its address above
@@ -382,12 +413,12 @@ struct KrylovDeviceOps(KrylovOps):
             grid_dim=(_grid(total, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
         )
 
-    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
+    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: KrylovWords) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK
         var total = 2 * n * k
         var parts = self.ctx.enqueue_create_buffer[DType.float32](3 * slices * k)
         var units = self.ctx.enqueue_create_buffer[DType.float32](2 * k)
-        var words = self.ctx.enqueue_create_buffer[DType.float32](total)
+        var words = answer_words[DType.float32](self.ctx, dst.address, total, dst.there)
         self.ctx.enqueue_function[krylov_peak_kernel](
             self._ptr(re, 0), self._ptr(im, 0), parts.unsafe_ptr(), Int64(n), Int64(slices), Int64(slices * k),
             grid_dim=(_grid(slices * k, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
@@ -400,7 +431,7 @@ struct KrylovDeviceOps(KrylovOps):
             self._ptr(re, 0), self._ptr(im, 0), units.unsafe_ptr(), words.unsafe_ptr(), Int64(n), Int64(k),
             Int64(total), grid_dim=(_grid(total, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
         )
-        self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=words)
+        answer_land(self.ctx, words, dst.address, total, dst.there, MEMBER_F32)
         self.ctx.synchronize()
         _ = parts^  # read and written by the launches above
         _ = units^
