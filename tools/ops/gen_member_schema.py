@@ -10163,8 +10163,11 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:   denormal  float32 subnormal values     mod    integers i % k (labels, group ids), "k" given
 #:   superdiag k on the first superdiagonal (j == i + 1), 0 elsewhere: k N for the nilpotent shift N, whose exponential
 #:             is known by hand (exp(k N)[i, i + d] = k^d / d!), "k" given (lane w649: linalg.expm's wide route)
+#:   flat      hash with the last column 0: a singular covariance of one null direction (lane w942)
+#:   loading   2 m x m: a near-diagonal matrix of separated entries over an eighth of hash, then its negative: factor
+#:             loadings near a simple structure, whose rotation settles in a few steps (lane w942)
 VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
-                    "denormal", "mod", "superdiag")
+                    "denormal", "mod", "superdiag", "flat", "loading")
 
 
 def _case_array_ok(a, keys=None, text=True, parts=False):

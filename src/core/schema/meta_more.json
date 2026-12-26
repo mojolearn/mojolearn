@@ -326,7 +326,7 @@
     {
       "name": "TunedThresholdClassifierCV",
       "modules": ["model_selection"],
-      "conformance_verify": {"make": [{"estimator": "LogisticRegression"}], "refs": {"estimator": 0}, "construct": {"cv": 2, "thresholds": 5, "store_cv_results": true}, "call": {"method": "predict"}},
+      "conformance_verify": {"make": [{"estimator": "LogisticRegression", "construct": {"max_iter": 10}}], "refs": {"estimator": 0}, "construct": {"cv": 2, "thresholds": 5, "store_cv_results": true}, "call": {"method": "predict"}},
       "kind": 28,
       "role": "classifier",
       "doc": "A binary classifier whose decision threshold is tuned by cross-validation to maximize a score.",
