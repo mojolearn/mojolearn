@@ -41,7 +41,8 @@ same words before the call).
                            (flags: batch uint8, 1 stationary, 0 not; stat: batch float32)
   TSA_OP_SELECT_D          a [y, out]          p [batch, n_obs, D, s, d_max]  f [pval_threshold]  -> batch
                            (both: an optional [scope block, layout] pair after p, GPU image only, lane
-                           gd-resident-2: the series from the `resident()` scope's slot, C order when layout 1)
+                           gd-resident-2: the series from the `resident()` scope's slot, C order when layout 1;
+                           lane w923: layout TSA_LAYOUT_LENT with scope block 0, y a device address of C-order words)
 
 The two stationarity operations (`kpss_test`, `select_d`; every image holds
 them) are functions with no estimator: bindings/tsa_public_native_door.mojo
@@ -69,6 +70,9 @@ comptime TSA_OP_HW_QUERY_RESIDENT = 9
 comptime TSA_OP_KPSS_TEST = 10
 comptime TSA_OP_SELECT_D = 11
 comptime TSA_OPERATION_COUNT = 12
+
+#: The layout word of a stationarity request whose y lies on the device, on the session's queue, in C order.
+comptime TSA_LAYOUT_LENT = 2
 
 # TSA_OP_FLAGS bits.
 comptime TSA_HAS_FIT = 1

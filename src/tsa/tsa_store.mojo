@@ -4,7 +4,7 @@
 """The tsa GPU image's resident store and the stationarity functions' series input (lane gd-resident-2,
 2026-11-25).
 
-A `DeviceStore` (core/device_store.mojo) on the tsa context (tsa/estimator.mojo `_DEVCTX_SLOT`, the same name),
+A `DeviceStore` (core/device_store.mojo) on the tsa context (core/science_ctx_slots.mojo TSA_CTX_SLOT, the session's),
 so a slot is a buffer the KPSS kernels read directly. `tsa_store_v1` is the image's transport entry with the x_prep
 numbering (core/family_store_transport.mojo). Inside `resident()` the caller's series (`kpss_test`, `select_d`)
 is found or put ONCE in the scope's cache of the family `TSA_STORE_PREFIX` (core/scope_store_slot.mojo).
@@ -31,12 +31,13 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.family_store_transport import family_store_entry
 from core.native_descriptor_call import native_descriptor_report
 from core.scope_store_slot import ScopeInput, scope_store_ref, scope_store_slot
+from core.device_lent import device_view
+from core.science_ctx_slots import TSA_CTX_SLOT
+from core.session_queue import on_session_queue
+from tsa.tsa_entry_table import TSA_LAYOUT_LENT
 
 #: The scope cache's family prefix of this store.
 comptime TSA_STORE_PREFIX = "tsa"
-
-#: tsa/estimator.mojo `_DEVCTX_SLOT` (the same name: the same process context).
-comptime _TSA_CTX_SLOT = "MojolearnTsaContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaContextFastV3"
 
 comptime TSA_STORE = SharedSlot[DeviceStore, ("MojolearnTsaStoreIdenticalV1" if GLOBAL_NUMERIC_MODE
                                               == NUMERIC_IDENTICAL else "MojolearnTsaStoreFastV1"), 2]
@@ -64,7 +65,7 @@ def _tsa_store_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
                  context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The store's transport entry (ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE / READ)."""
     try:
-        var ctx = process_ctx[_TSA_CTX_SLOT]()
+        var ctx = process_ctx[TSA_CTX_SLOT]()
         return family_store_entry(TSA_STORE.get_or_create_ptr()[], ctx, "tsa", operation, aa, na, pp, np,
                                   nf, result, context, sink)
     except problem:
@@ -92,11 +93,16 @@ struct TsaSeriesIn(Movable):
     def __init__(out self, host: MutPointer[Float32, MutUntrackedOrigin], given: ScopeInput, layout: Int,
                  count: Int) raises:
         """The request's series: `layout` 1 says the caller's words are C order (only with a scope block the
-        door kept); inside the scope the slot is found or put once here."""
+        door kept); inside the scope the slot is found or put once here. `layout` TSA_LAYOUT_LENT (lane w923): `host` is
+        the device address of C-order words on the session's queue, which are the slot themselves."""
+        comptime assert on_session_queue(TSA_CTX_SLOT), "core/session_queue.mojo lists the slots of core/science_ctx_slots.mojo"
         self.host = host
-        self.rows = layout == 1
+        self.rows = layout != 0
         self.slot = Optional[DeviceBuffer[DType.float32]]()
-        if given.wanted() and count > 0:
+        if layout == TSA_LAYOUT_LENT:
+            self.slot = Optional[DeviceBuffer[DType.float32]](
+                device_view[DType.float32](process_ctx[TSA_CTX_SLOT](), Int(host), count))
+        elif given.wanted() and count > 0:
             var id = scope_store_slot(tsa_store_ref(), String(TSA_STORE_PREFIX), given, Int(host), count)
             self.slot = Optional[DeviceBuffer[DType.float32]](TSA_STORE.get_or_create_ptr()[]._held(id, count))
         elif self.rows:

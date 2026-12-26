@@ -26,8 +26,12 @@ comptime GEOSTAT_CTX_SLOT: StaticString = ("MojolearnGeostatContextIdenticalV1"
 comptime ECG_CTX_SLOT: StaticString = ("MojolearnBiomedEcgContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnBiomedEcgContextFastV1")
 
+#: the stationarity tests (tsa/estimator.mojo, tsa/tsa_store.mojo; holtwinters/ spells the same name; lane w923)
+comptime TSA_CTX_SLOT: StaticString = ("MojolearnTsaContextIdenticalV3"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnTsaContextFastV3")
+
 
 def on_science_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is one of this file's (module note). Evaluated at compile time."""
     return (name == MCRISK_CTX_SLOT or name == PORTFOLIO_CTX_SLOT or name == NEURALOPS_CTX_SLOT
-            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT)
+            or name == GEOSTAT_CTX_SLOT or name == ECG_CTX_SLOT or name == TSA_CTX_SLOT)
