@@ -345,8 +345,11 @@ def gpc_proba(mean: List[Float32], variance: List[Float32]) raises -> List[Float
         )
     var n = len(mean)
     var out = List[Float64](length=n, fill=Float64(0.0))
-    # a row: five terms, each an error function, three roots and four divisions: about 128 operations a term
-    var tasks = host_predict_task_count_work(n, 640 * n)
+    # a row: five terms, each a software float64 error function (fdlibm's rational forms: some thirty software
+    # operations of about forty scalar ones) with three roots and four divisions: about 1,600 operations a term (lane
+    # w944a: it was priced 128 a term, which put the split at 1,638 rows; this file's own floor had been 128 rows,
+    # where this weight puts it again)
+    var tasks = host_predict_task_count_work(n, 8192 * n)
     var chunk = host_predict_chunk(n, tasks)
     var op = out.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
