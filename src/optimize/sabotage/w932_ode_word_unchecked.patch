@@ -1,7 +1,7 @@
 diff --git a/optimize/ode_class_entry.mojo b/optimize/ode_class_entry.mojo
 --- a/optimize/ode_class_entry.mojo
 +++ b/optimize/ode_class_entry.mojo
-@@ -283,7 +283,7 @@
+@@ -282,7 +282,7 @@
          s = _default_settings()
      # The settings are the caller's own numbers (`_integrator` answered them): the counts say where the tolerances stand, the
      # orders reach into the methods' tables and the word into the texts, so a list that is not one is refused here, once.
