@@ -299,7 +299,7 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_lines: Int,
         var top = _line_norms(kit, given, 1, NORM_MAXABS)
         # (2^-126 is the smallest power that is a normal float32)
         by = max(td_pow2_exponent(top[0]), -126)
-        var scaled =kit.ew(OP_SCALE, given, scalar=Float64(tf_ldexp(Float32(1.0), by)))
+        var scaled = kit.ew(OP_SCALE, given, scalar=Float64(tf_ldexp(Float32(1.0), by)))
         var fb = Planar(0, 0, False)
         if pairs:
             fc = mx_split(a, ft_pairs[DEVICE](kit.addr(scaled), c_lines, n, 1, n, False), c_lines, n)

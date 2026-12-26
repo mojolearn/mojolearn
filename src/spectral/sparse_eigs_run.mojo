@@ -51,7 +51,7 @@ from spectral.krylov_small import dense_eigen, f32_words
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
 from spectral.sparse_lent import HomeOperand, SolveMatrix, lent_home_operand, operand_there
 from spectral.sparse_operand import (
-    sparse_augmented, sparse_dense_words, sparse_row_norm, sparse_scaled, sparse_unit_exponent,
+    sparse_augmented, sparse_dense_words, sparse_row_norm, sparse_unit_exponent,
 )
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_div, tf_fma, tf_ldexp, tf_mul, tf_sqrt, tf_sub

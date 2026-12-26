@@ -715,8 +715,10 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
     ask.v0 = _start_vector(who, a, q, n, 0, n)
     var home = List[HomeOperand]()
     comptime if DEVICE:
-        if (ask.shifted or ask.m != 0) and operand_there(ask.address, ask.dtype):
-            # (eigs' dense route reads A as host words: one download, then the factorization's own upload)
+        var by_host = ask.opinv != 0 if symmetric else ask.shifted
+        if (by_host or ask.m != 0) and operand_there(ask.address, ask.dtype):
+            # (the pencil's routes and eigs' dense one read A as host words: one download, then the factorization's own
+            # upload; eigsh with sigma alone reads it where it lies)
             home.append(lent_home_operand(ask.address, ask.dtype, n, n))
             ask.address = home[0].address()
             ask.dtype = home[0].dtype
