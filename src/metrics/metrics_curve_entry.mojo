@@ -80,7 +80,7 @@ from core.arena_prog_run import MetricRoute
 from core.device_lent import lent_home
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from metrics.metric_lent import MetricLent
+from metrics.metric_lent import CurveLent, MetricLent
 from metrics.metrics_exp_curve_run import (
     curve_request_run, curve_sized_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY,
     CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT, CV_RESULT_NOT_MONOTONIC,
@@ -219,7 +219,8 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             route = route.with_kept(lent.kept)
         if sized:
             # the counts at a[4]; the six output addresses are words 6 .. 11 of the request
-            word = curve_sized_run(route, program, a[0], a[1], w, n, form, slots, a[3], a[4], aa + 6 * 8)
+            var home = CurveLent(False)  # this entry's caller gives every row its buffer
+            word = curve_sized_run(route, program, a[0], a[1], w, n, form, slots, a[3], a[4], aa + 6 * 8, home)
         else:
             word = curve_request_run(route, program, first_at, second_at, w, n, k, form, topk, q[4] != 0, threshold,
                                      slots, a[3], a[4])

@@ -45,9 +45,10 @@ from metrics.metrics_exp_curve_run import (
     CV_RESULT_ZERO_DIVISION,
 )
 from metrics.metrics_exp_rank_run import rank_request_run, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE
-from metrics.metric_lent import metric_check_weights
+from metrics.metric_lent import CurveLent, metric_check_weights
 from metrics.metric_side_run import side_all_finite
-from metrics.metrics_fn_lent import fn_codes_home, fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
+# lane w911: arrays lent on the device
+from metrics.metrics_fn_lent import fn_answers_there, fn_codes_home, fn_lab_of, fn_unit_range
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
@@ -428,7 +429,8 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 # ---- precision_recall_curve (bindings/mcls_ranking_door.mojo:507-655)
 
 
-def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop: Bool) raises -> Tuple[Int, Int]:
+def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop: Bool,
+                      mut curves: CurveLent) raises -> Tuple[Int, Int]:
     """`_pr_options`' program (bindings/mcls_ranking_door.mojo:524-541, the same stage records in the same order:
     the door switches to this builder in the Python pass) over its inputs: the scores (n), the positive flags (n
     int32) and, weighted, the weights (n). (the 6-word head, the 6 (n + 1) output words: precision, recall,
@@ -447,7 +449,7 @@ def pr_options_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool, drop:
     var head = plan.want(plan.alloc(6), 6, -1, 1)
     var res = plan.alloc(6 * (n + 1))
     for b in range(3):  # driver-loop: over the three output arrays
-        _ = plan.want(res + 2 * b * (n + 1), 2 * (n + 1), head, 2)
+        curves.want(plan, res + 2 * b * (n + 1), 2 * (n + 1), head)
     plan.stage_op("curve_out", 1, [_CO_PR, n, fps, tps, thr, cnt, 1 if drop else 0, res, head])
     return (head, res)
 
@@ -474,7 +476,8 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         fn_kept_buffer(options_route, flags.keeping, a[FA_PRED], n, flags.kept)
         fn_kept_buffer(options_route, flags.keeping, w, n, flags.kept)
         var plan = MetricProgramPlan()
-        var got = pr_options_stages(plan, n, w != 0, drop)
+        var curves = CurveLent(fn_answers_there(a, lab))  # lane w928: given an array on the device, the rows stay there
+        var got = pr_options_stages(plan, n, w != 0, drop, curves)
         var addresses: List[Int] = [a[FA_PRED], flags.at]
         var sizes: List[Int] = [n, n]
         if w != 0:
@@ -496,6 +499,9 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         # status CO_ZERO_CLASS for DET only, so the "no curve" return here, which no call reached, is deleted)
         var rows: List[Int] = [m, m, m - 1]
         var names: List[String] = ["precision", "recall", "thresholds"]
+        if curves.there():
+            curves.land(names, rows, res)
+            return res.mint()
         for b in range(3):  # small-loop(3: the three curves): fixed
             res.copy_in(names[b], MEMBER_F64, arena.base() + 4 * (outs + 2 * b * (n + 1)), rows[b])
         return res.mint()
@@ -514,9 +520,12 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     # scratch Lists of n words and no three copies per call. The one-call CLUSTER_OP_PR_CURVE (no GIL in a C call:
     # no heap handle, one entry call, the same body and copies); inside a caller-held scope its device-input form
     # (MS_PR_CURVE: the same kernel and copies, the flags mapped on the device from the kept codes)
-    var precision = res.vector("precision", MEMBER_F32, n + 1)
-    var recall = res.vector("recall", MEMBER_F32, n + 1)
-    var thresholds = res.vector("thresholds", MEMBER_F32, n)
+    # lane w928: given an array on the device, the three rows are answers there and the same entry copies them on the device
+    # (its outputs are hand-off words: a lent call always takes the device-input form)
+    var curves = CurveLent(fn_answers_there(a, lab))
+    var precision = curves.place(n + 1) if curves.there() else res.vector("precision", MEMBER_F32, n + 1)
+    var recall = curves.place(n + 1) if curves.there() else res.vector("recall", MEMBER_F32, n + 1)
+    var thresholds = curves.place(n) if curves.there() else res.vector("thresholds", MEMBER_F32, n)
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var size: Int
     if flags.kept.active():
@@ -533,6 +542,9 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
         res.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
+    if curves.there():
+        curves.land(["precision", "recall", "thresholds"], [size + 1, size + 1, size], res, MEMBER_F32)
+        return res.mint()
     res.cut("precision", size + 1)
     res.cut("recall", size + 1)
     res.cut("thresholds", size)

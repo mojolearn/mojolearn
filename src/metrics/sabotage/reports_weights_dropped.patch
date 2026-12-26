@@ -9,10 +9,10 @@
      var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, 3 * k, -1, -1, -1, q[FI_TRUE_DTYPE],
 --- a/metrics/metrics_fn_entry.mojo
 +++ b/metrics/metrics_fn_entry.mojo
-@@ -360,5 +360,5 @@
+@@ -388,5 +388,5 @@
          outs[4] = res.vector("pr_recall", MEMBER_F64, n + 1)
          outs[5] = res.vector("pr_thresholds", MEMBER_F64, n + 1)
 -    var word = curve_sized_run(route.with_kept(kept), CV_REPORT, a[FA_PRED], flags_at, a[FA_WEIGHTS], n,
 +    var word = curve_sized_run(route.with_kept(kept), CV_REPORT, a[FA_PRED], flags_at, 0, n,  # SABOTAGE reports-weights-dropped (lane w654b): ranking_report ignores sample_weight (host driver, both columns)
                                 1 if curves else 0, List[Int](), Int(values.unsafe_ptr()), Int(counts.unsafe_ptr()),
-                                Int(outs.unsafe_ptr()) if curves else 0)
+                                Int(outs.unsafe_ptr()) if curves else 0, lent)

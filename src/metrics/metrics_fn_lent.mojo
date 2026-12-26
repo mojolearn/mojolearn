@@ -86,6 +86,13 @@ def fn_lent_request(op: Int, a: FnWords, q: FnWords, mut lent: MetricLent) raise
         _lend(op, a, q, FA_WEIGHTS, FI_WEIGHTS_DTYPE, 0, n, lent)
 
 
+@always_inline
+def fn_answers_there(a: FnWords, lab: FnLab) -> Bool:
+    """Whether a curve function's rows stay on the device (lane w928, metrics/metric_lent.mojo `CurveLent`): the scores, the
+    weights or the labels were lent there."""
+    return a[FA_PRED] < 0 or a[FA_WEIGHTS] < 0 or lab.slot >= 0
+
+
 # ---- the label step of a side
 
 

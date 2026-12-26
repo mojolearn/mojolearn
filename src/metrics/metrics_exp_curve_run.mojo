@@ -13,6 +13,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.family_cast_impl import family_min_f32, family_max_f32
 from metrics.metric_side_run import side_all_finite, side_on_device  # lane w708c: host scores, or a device slot's
 from metrics.metrics_exp_common_run import MX_NONE
+from metrics.metric_lent import CurveLent
 from core.arena_prog_run import (
     MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run, metric_slots_run_words,
 )
@@ -722,7 +723,7 @@ def _cv_curve_copy(arena: MetricArenaOwner, rows: Int, n: Int, m: Int, kind: Int
     var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outs)
     for b in range(3):  # small-loop(3: the three output arrays): fixed
         var length = m - 1 if (kind == CV_CO_PR and b == 2) else m
-        if length > 0:
+        if length > 0 and dst[first + b] != 0:  # (0: the row stays on the device, metrics/metric_lent.mojo `CurveLent`)
             unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst[first + b]),
                           src=MutPointer[UInt32, MutUntrackedOrigin](
                               unsafe_from_address=arena.base() + 4 * (rows + 2 * b * (n + 1))),
@@ -730,7 +731,7 @@ def _cv_curve_copy(arena: MetricArenaOwner, rows: Int, n: Int, m: Int, kind: Int
 
 
 def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, n: Int, form: Int,
-                    slots: List[Int], value: Int, counts: Int, outs: Int) raises -> Int:
+                    slots: List[Int], value: Int, counts: Int, outs: Int, mut curves: CurveLent) raises -> Int:
     """roc_curve / det_curve (CV_ROC, CV_DET; `form` 1: drop_intermediate)
     and ranking_report (CV_REPORT; `form` 1: include the curves) over the
     scores `a0` (n float32), the positive flags `a1` (n int32) and the
@@ -743,6 +744,8 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     ROC and the PR lengths, 0 without curves). `outs`: six buffer addresses,
     each n + 1 binary64 (the first curve's fpr / tpr / thresholds or
     precision / recall / thresholds; CV_REPORT's PR curve in words 3 .. 5).
+    `curves` (lane w928): given an array on the device, each row whose address
+    is 0 stays there and the caller lands it; otherwise nothing.
     The result word: CV_RESULT_ZERO_CLASS, the CV_REPORT_* bits, else 0."""
     var plan = MetricProgramPlan()
     var S = plan.input(n)
@@ -760,7 +763,7 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     var count = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=counts)
     if program == CV_REPORT:
         var word = _cv_report(route, plan, S, POS, W, n, form != 0, Int(addresses.unsafe_ptr()),
-                              Int(sizes.unsafe_ptr()), inputs, slots, score, count, outs)
+                              Int(sizes.unsafe_ptr()), inputs, slots, score, count, outs, curves)
         _ = addresses
         _ = sizes
         return word
@@ -781,8 +784,9 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
     plan.stage_op("bin_curve", 1, [S, 1, POS, W, n, order, fps, tps, thr, cnt, keep, 1 if roc_drop else 0, CF, CM])
     var LEN = plan.want(plan.alloc(6), 6, -1, 1)
     var OUT = plan.alloc(6 * (n + 1))
+    var given = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=outs)
     for b in range(3):  # small-loop(3: the three output arrays): fixed
-        _ = plan.want(OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, 2)
+        curves.want(plan, OUT + 2 * b * (n + 1), 2 * (n + 1), LEN, given[b] != 0)
     var drop_flag = 1 if (form != 0 and kind != CV_CO_ROC) else 0
     if roc_drop:
         plan.stage_op("curve_out", 1, [kind, n, CF, CF + n, CF + 2 * n, CM, drop_flag, OUT, LEN])
@@ -808,9 +812,10 @@ def curve_sized_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, 
 def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int, W: Int, n: Int, curves: Bool,
                addresses: Int, sizes: Int, inputs: Int, slots: List[Int],
                score: MutPointer[Float64, MutUntrackedOrigin], count: MutPointer[Int, MutUntrackedOrigin],
-               outs: Int) raises -> Int:
+               outs: Int, mut lent: CurveLent) raises -> Int:
     """`curve_sized_run`'s CV_REPORT: the door's two curves (ROC, AP), their
-    folds and scores and, with `curves`, their sized outputs. `addresses` /
+    folds and scores and, with `curves`, their sized outputs (`lent`: its
+    `curves`). `addresses` /
     `sizes`: the caller's `inputs` input words (`metric_slots_run_words`)."""
     var made = List[Int](capacity=8)
     for _ in range(2):  # driver-loop: the report's fixed ROC/AP pair
@@ -844,7 +849,7 @@ def _cv_report(route: MetricRoute, mut plan: MetricProgramPlan, S: Int, POS: Int
             var lengths = plan.want(plan.alloc(6), 6, -1, 1)
             var output = plan.alloc(6 * (n + 1))
             for channel in range(3):  # driver-loop: three curve output channels
-                _ = plan.want(output + 2 * channel * (n + 1), 2 * (n + 1), lengths, 2)
+                lent.want(plan, output + 2 * channel * (n + 1), 2 * (n + 1), lengths)
             plan.stage_op("curve_out", 1, [CV_CO_ROC if fold == 0 else CV_CO_PR, n, fps, tps, thr, cnt, 0, output,
                                            lengths])
             curve_out.append(output)

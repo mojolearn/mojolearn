@@ -13,7 +13,9 @@ from x_metrics.common import FP, IP, STAGE_INTS
 from x_metrics.units import N_OPS, run_unit
 from x_metrics.plan import Plan, plan_program, is_user_op, OP_SORT_MERGE
 from x_metrics.par import sort_merge_path_unit, merge_path_chunks
-from x_prep.arena_io import check_in_ranges, check_out_ranges, upload_ranges, download_ranges
+from x_prep.arena_io import (
+    check_in_ranges, check_out_ranges, copy_out_ranges_to_store, download_ranges, upload_ranges,
+)
 from x_prep.store_slot import X_PREP_STORE, x_prep_ctx
 
 #: x_metrics program profile: `-D MOJOLEARN_XMETRICS_PROFILE` builds drain and
@@ -52,9 +54,10 @@ def run_program_device_ranges(arena_addr: Int, arena_len: Int, prog_addr: Int, s
     at `ins_addr`; every other arena word starts zero on the device, as the
     host arena's words do. src >= 0 names a slot of the resident store
     (x_prep/store_slot.mojo `X_PREP_STORE`, the x_prep transport's put)
-    copied device to device. `nouts` quads as `run_program_device_out`."""
+    copied device to device. `nouts` quads as `run_program_device_out`, and a
+    quad whose CNT names a slot of that store (<= -2; lane w928) stays there."""
     check_in_ranges(ins_addr, nins, arena_len)
-    check_out_ranges(outs_addr, nouts, arena_len)
+    check_out_ranges(outs_addr, nouts, arena_len, True)
     run_program_device_ptr(
         FP(unsafe_from_address=arena_addr), arena_len, IP(unsafe_from_address=prog_addr), stages,
         False, outs_addr, nouts, ins_addr, nins,
@@ -173,6 +176,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         # the shared runner's download (x_prep/arena_io.mojo), the loop this
         # lane wrote first (metrics-apple2), moved there unchanged
         download_ranges(ctx, df, host_f, outs_addr, nouts)
+        copy_out_ranges_to_store(ctx, df, outs_addr, nouts, X_PREP_STORE.get_or_create_ptr()[])
     elif arena_len > 0:
         ctx.enqueue_copy(dst_ptr=host_f, src_buf=df.create_sub_buffer[DType.float32](0, arena_len))
     ctx.synchronize()

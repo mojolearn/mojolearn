@@ -36,6 +36,9 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_R2_W             y, yh, w f32            n                               -       -              1
     MS_ROC_AUC          y i32, scores f32       n                               -       -              1
     MS_PR_CURVE         y i32, scores f32       n                               -       prec, rec, thr returns m
+                                                                                        (n+1, n+1, n;
+                                                                                        slots' words:
+                                                                                        stay there)
     MS_LOG_LOSS         y i32, proba f32        n, k, normalize                 -       -              1
     MS_CONFUSION        yt, yp                  n, k, normalization             -       out (k*k)      returns k*k
     MS_PRFS             yt, yp                  n, k, avg, pos, zero, selected  -       out            returns count
@@ -316,6 +319,10 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
                 raise Error("ValueError: roc_auc_score: both classes required")
             var result = binary_ranking[False](ctx, dy, ds, n)
             values.append(Float64(result[0][0]))
+        elif outs[0] < 0:
+            # lane w928: the three rows are hand-off words (module table): they stay there
+            var result = binary_ranking[True](ctx, dy, ds, n, outs)
+            count = result[1]
         else:
             var result = binary_ranking[True](ctx, dy, ds, n)
             var m = result[1]

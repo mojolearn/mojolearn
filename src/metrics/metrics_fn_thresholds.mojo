@@ -48,9 +48,9 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from checks.numerics import identical_mul64
 from metrics.metrics_exp_common_run import MX_NONE
 from core.device_write import on_device
-from metrics.metric_lent import MetricLent, metric_check_weights
+from metrics.metric_lent import CurveLent, MetricLent, metric_check_weights
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
-from metrics.metrics_fn_lent import fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
+from metrics.metrics_fn_lent import fn_answers_there, fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
 from metrics.metrics_fn_labels import (
     FnClasses, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_curve_pos, fn_flag_table,
     fn_list_text,
@@ -161,8 +161,9 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
     _counts_stage(plan, n, weighted, S, POS, fps, tps, thr, cnt)
     var LEN = plan.want(plan.alloc(6), 6, -1, 1)
     var OUT = plan.alloc(10 * (n + 1))
+    var curves = CurveLent(fn_answers_there(a, lab))  # lane w928: given an array on the device, the rows stay there
     for k in range(5):  # small-loop(5: the five output arrays): fixed
-        _ = plan.want(OUT + 2 * k * (n + 1), 2 * (n + 1), LEN, 2)
+        curves.want(plan, OUT + 2 * k * (n + 1), 2 * (n + 1), LEN)
     plan.stage(OP_CMT_EMIT, n + 1, [n, fps, tps, thr, cnt, OUT, LEN])
     var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
     var sizes: Array[Int, 3] = [n, n, n]
@@ -178,6 +179,9 @@ def fn_cm_thresholds(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var res = FnOut()
     var names: List[String] = [String("tns"), String("fps"), String("fns"), String("tps"), String("thresholds")]
+    if curves.there():
+        curves.land(names, [m, m, m, m, m], res)
+        return res.mint()
     for k in range(5):  # small-loop(5: the five output arrays): fixed
         var dst = res.vector(names[k], MEMBER_F64, m)
         _copy_f64(arena, OUT + 2 * k * (n + 1), dst, m)
@@ -362,8 +366,9 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     var P = plan.input_words(words^)
     var LEN = plan.want(plan.alloc(6), 6, -1, 1)
     var OUT = plan.alloc(4 * (n + 1))
-    _ = plan.want(OUT, 2 * (n + 1), LEN, 2)
-    _ = plan.want(OUT + 2 * (n + 1), 2 * (n + 1), LEN, 2)
+    var curves = CurveLent(fn_answers_there(a, lab))  # lane w928: given an array on the device, the rows stay there
+    curves.want(plan, OUT, 2 * (n + 1), LEN)
+    curves.want(plan, OUT + 2 * (n + 1), 2 * (n + 1), LEN)
     plan.stage(OP_MAT_EMIT + code, n + 1, [n, fps, tps, thr, cnt, OUT, LEN, 0, P])
     var addresses: Array[Int, 3] = [a[FA_PRED], flags_at, a[FA_WEIGHTS]]
     var sizes: Array[Int, 3] = [n, n, n]
@@ -378,8 +383,11 @@ def fn_metric_thresholds(a: FnWords, q: FnWords) raises -> Int:
     if arena.i32(LEN + 1) != 0 or m <= 0:
         raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
     var res = FnOut()
-    _copy_f64(arena, OUT, res.vector("metric_values", MEMBER_F64, m), m)
-    _copy_f64(arena, OUT + 2 * (n + 1), res.vector("thresholds", MEMBER_F64, m), m)
+    if curves.there():
+        curves.land(["metric_values", "thresholds"], [m, m], res)
+    else:
+        _copy_f64(arena, OUT, res.vector("metric_values", MEMBER_F64, m), m)
+        _copy_f64(arena, OUT + 2 * (n + 1), res.vector("thresholds", MEMBER_F64, m), m)
     # the metric's own warnings, once (each call of scikit-learn's metric warns; Python shows one)
     var negatives = arena.f64(LEN + 2)
     var positives = arena.f64(LEN + 4)

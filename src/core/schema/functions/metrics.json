@@ -635,6 +635,7 @@
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
+      "entry_result": true,
       "arrays": [
         {"name": "y_true", "role": "labels", "doc": "The true labels, one per sample.", "dtypes": ["labels"], "device_read": ["I32", "I64"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "ValueError: y_true must be one-dimensional single-label data"},
         {"name": "y_score", "role": "scores", "doc": "The score of each sample, larger for the positive class; where the function ranks several labels or classes, one column for each.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,c]", "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn det_curve: y_score must have dtype float32 or float64", "shape_text": "ValueError: mojolearn det_curve: y_score must be 1-D, got shape {got_shape}", "finite_text": "ValueError: mojolearn det_curve: y_score must be finite", "mismatch_text": "ValueError: mojolearn det_curve: y_score has {got} rows for {expected} samples"},
