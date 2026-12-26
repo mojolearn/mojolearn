@@ -259,7 +259,8 @@ OneHotEncoder: OrdinalEncoder's blocks 1-3, then
   8 `PREP_BLOCK_DROP_IDX` float32 features (drop_idx_, -1 None; 1 x 0 for drop=None)
 TargetEncoder (lane pyout-w5-L6):
   0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, kmax, T, cmax]
-  1 `PREP_BLOCK_CENTER` / 2 `PREP_BLOCK_SCALE`: the category block and sizes, as OrdinalEncoder's
+  1 `PREP_BLOCK_CENTER` / 2 `PREP_BLOCK_SCALE`: the category block and sizes, as OrdinalEncoder's (and last, for a
+    column of texts, its `PREP_BLOCK_TEXTS`)
   3 `PREP_BLOCK_EXTRA` float32 d x cmax x T (`_enc`), 4 `PREP_BLOCK_ANCHOR` float32 T x 2 (`_meta`)
 MEMBER_BLOCK_NOTICES (by name, every kind; OneHotEncoder only sets it): the
 last fit_transform's or transform's MEMBER_NOTICE_ONEHOT_UNKNOWN words.
