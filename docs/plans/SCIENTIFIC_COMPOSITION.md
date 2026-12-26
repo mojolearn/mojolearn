@@ -833,8 +833,11 @@ The object holds the session, the class name and the NEWEST state tensor. The an
 replaces it (Python's own object semantics); the first `leading` outputs are what the method returns, a call that answers
 the state alone returns the object, and `classes` names the class of an output that is an estimator. The method's
 arguments go by position in its reference's order or by name, the reference's (a vectorizer's `raw_documents`) or the
-core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator given as an argument is
-its own handle, as in the single call.
+core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator of the session given to
+another, or to a function, goes as it is: by its settings while it is unfitted, else its state is lent to the call, its fit
+with it (autograd/member_node.mojo AN ESTIMATOR GIVEN AS A VALUE; a fitted one of the caller's own goes by its saved words,
+and one the library does not save is refused by its class's name). An answer of texts is no tensor's value: the node answers
+beside it the output `<name>.@texts`, and Session.function_value answers them. Settings go by position too: `s.PCA(3)`.
 
 **What it costs** (per site: `costs.tsv`). Beyond the single call: one descriptor per lent array; one word of four bytes
 for an answered state; one question per state made (where it runs). A function node pays one compare. Not resolved by

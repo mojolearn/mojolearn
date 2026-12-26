@@ -189,6 +189,11 @@ var z = pca.call(s, "transform", [x])
 var axes = pca.attribute(s, "components_")
 ```
 
+Arguments go by position in the reference's order or by name: `s.KMeans(4)`, `model.fit(x, y, weights)`. An estimator of
+the session may be a setting of another, `s.GridSearchCV(s.Ridge(), {"alpha": [0.1, 1.0]})`; it goes there as it is, a
+fitted one with its fit. A data frame keeps its columns' names: `model.feature_names_in_` and
+`model.get_feature_names_out()` answer them.
+
 [Build your own model](autograd.md#scientific-functions-in-a-session) describes what the functions answer, which have
 gradients, and how a captured program holds them.
 
