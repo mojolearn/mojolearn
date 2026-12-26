@@ -11,7 +11,7 @@ never written here: it is asked of the function itself.
                   from (`_fold`; ndimage.map_coordinates of order 0 over 0, 1, 2, .. says which those are: `_read_from`).
   A LOCAL SUM     an answer that reads q neighbouring values (a piece, k + 1 B-splines, the corners of a cell): the
                   function's value for values that are 1 in every q-th place is the one weight of that place (`_tiles`,
-                  `_picked`), the function of 0, 1, 2, .. says which value is the first (`_interval`), and the session's
+                  `_Picked`), the function of 0, 1, 2, .. says which value is the first (`_interval`), and the session's
                   scatter adds the products up (`_add_at`). Answers times q numbers: what the forward reads, never a table
                   of answers times values.
   A FIT           c = A^-1 y, A the collocation matrix, banded: y's gradient is A^-T g by linalg.solve_banded of the band
@@ -22,12 +22,13 @@ never written here: it is asked of the function itself.
                   would do without it is named in the lane's notes: a transposed evaluation.
   A SPLINE'S PREFILTER   its matrix is symmetric for the half-sample and periodic boundaries, and D A = A^T D with D =
                   diag(1/2, 1, .., 1, 1/2) for the whole-sample one, so the prefilter is its own adjoint between two scalings.
-  A GEOMETRIC MAP the prefilter, then a local sum of (order + 1) taps an axis (`_Taps`).
+  A GEOMETRIC MAP the prefilter, then a local sum of (order + 1) taps an axis (`_taps`).
 The derivative in the place of evaluation is the function's own next derivative (nu + 1, der + 1). A rotation's gradients
 are rotations and quaternion products. Elsewhere the derivative is an expression, read and differentiated by
 autograd/function_rules_expr.mojo (`_formula`).
 
-WHERE IT RUNS. Every number a rule computes is computed on the session's device. Places inside a line are whole numbers kept as
+WHERE IT RUNS. Every number a rule computes is computed on the session's device; a function node that reads an argument on
+the host (knots, breakpoints, `_mesh`'s triangles) does so for its own call, as the forward's does. Places inside a line are whole numbers kept as
 float values (`_index`, `_add_at`), exact up to 2^24 (`_MOST_PLACES`; a longer line has no rule). No family's body is
 compiled here: the library is reached through function nodes alone.
 
@@ -2797,9 +2798,9 @@ def _bases(mut p: RuleProgram, t: Int, k: Int, n: Int, at: Int, m: Int, nu: Int)
 
 def _spline_back(mut p: RuleProgram, t: Int, k: Int, n: Int, at: Int, m: Int, nu: Int, g: Int) raises -> Int:
     """(n, curves): the gradient of the coefficients of the spline read at m places, g (m, curves)."""
-    var read = _Picked(p, _interval(p, t, k, n, at, m, False), m, n, k + 1, False)
+    var picked = _Picked(p, _interval(p, t, k, n, at, m, False), m, n, k + 1, False)
     var table = _bases(p, t, k, n, at, m, nu)
-    return read.back(p, table, p.reshape(g, [m, 1, p.dim(g, 1)]))
+    return picked.back(p, table, p.reshape(g, [m, 1, p.dim(g, 1)]))
 
 
 def _knots(mut p: RuleProgram, x: Int, n: Int, k: Int, more: String, count: Int) raises -> Int:
@@ -2826,10 +2827,10 @@ def _fit_back(mut p: RuleProgram, x: Int, n: Int, t: Int, count: Int, g: Int, k:
         var end = p.narrow(x, 0, n - 1, 1)
         tables.append(_bases(p, t, k, count, end, 1, right))
         firsts.append(_interval(p, t, k, count, end, 1, False))
-    var read = _Picked(p, p.join(firsts, 0), count, count, q, False)
-    var own = read.weights(p, p.reshape(p.join(tables, 0), [count, q]))
+    var picked = _Picked(p, p.join(firsts, 0), count, count, q, False)
+    var own = picked.weights(p, p.reshape(p.join(tables, 0), [count, q]))
     var rows = p.reshape(_counting(p, count), [count, 1])
-    var diagonal = p.add(p.sub(read.at, rows), p.full([1, 1], Float32(k)))
+    var diagonal = p.add(p.sub(picked.at, rows), p.full([1, 1], Float32(k)))
     var band = p.transpose(_add_at(p, [count, 2 * k + 1], [rows, diagonal], [count, q], own))
     var solved = p.call(String("linalg.solve_banded"), [band, g],
                         String("\"l\": ") + String(k) + ", \"u\": " + String(k)
@@ -2866,8 +2867,8 @@ def _spalde(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var tables = List[Int]()
         for nu in range(k + 1):  # small-loop(the orders of derivative)
             tables.append(_bases(p, t, k, n, x, m, nu))
-        var read = _Picked(p, _interval(p, t, k, n, x, m, False), m, n, k + 1, False)
-        var made = read.back(p, p.join(tables, 1), p.reshape(g, [m, k + 1, 1]))
+        var picked = _Picked(p, _interval(p, t, k, n, x, m, False), m, n, k + 1, False)
+        var made = picked.back(p, p.join(tables, 1), p.reshape(g, [m, k + 1, 1]))
         r.give(ic, p.reshape(p.fit(made, 0, call.in_shapes[ic].count()), call.in_shapes[ic].dims()))
     return True
 
@@ -2958,8 +2959,8 @@ def _local(call: RuleCall, mut r: RuleBuild, kept: List[Int], g: Int, jx: Int, j
         arrays[jc] = tiles
         basis = _again(p, call, name, arrays, settings, [m, k + 1])
     var knots = p.values(kept[_entry(call, String("t"))], call.in_ids[it])
-    var read = _Picked(p, _interval(p, knots, k, n, x, m, periodic), m, n, k + 1, False)
-    var made = read.back(p, p.reshape(basis, [m, 1, k + 1]), p.reshape(weights, [m, 1, curves]))
+    var picked = _Picked(p, _interval(p, knots, k, n, x, m, periodic), m, n, k + 1, False)
+    var made = picked.back(p, p.reshape(basis, [m, 1, k + 1]), p.reshape(weights, [m, 1, curves]))
     var sums = p.fit(made, 0, held)
     if curves_first:
         sums = p.transpose(sums)
@@ -3265,8 +3266,8 @@ def _hermite_back(mut p: RuleProgram, x: Int, n: Int, g: Int, slopes: Bool) rais
     var none = p.full([n, 2], Float32(0))
     var table = p.call(String("interpolate.cubic_hermite_spline"), [x, none if slopes else ends, ends if slopes else none],
                        String("\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}, \"dydx\": {\"@input\": 2}"), [4, n - 1, 2])
-    var read = _Picked(p, _counting(p, n - 1), n - 1, n, 2, False)
-    return read.back(p, p.permute(table, [1, 0, 2]), p.permute(g, [1, 0, 2]))
+    var picked = _Picked(p, _counting(p, n - 1), n - 1, n, 2, False)
+    return picked.back(p, p.permute(table, [1, 0, 2]), p.permute(g, [1, 0, 2]))
 
 
 def _widths(mut p: RuleProgram, x: Int, m: Int) raises -> Int:
@@ -3305,9 +3306,9 @@ def _pieces(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var first = _interval(p, x, k, n, p.narrow(starts, 0, 0, m), m, False)
         var table = p.call(name, [x, _tiles(p, n, k + 1)], String("\"t\": {\"@input\": 0}, \"c\": {\"@input\": 1}, \"k\": ")
                            + String(k), [k + 1, m, k + 1])
-        var read = _Picked(p, first, m, n, k + 1, False)
+        var picked = _Picked(p, first, m, n, k + 1, False)
         g = p.permute(p.reshape(g, [k + 1, m, p.shapes[g].count() // ((k + 1) * m)]), [1, 0, 2])
-        var made = read.back(p, p.permute(table, [1, 0, 2]), g)
+        var made = picked.back(p, p.permute(table, [1, 0, 2]), g)
         r.give(ic, p.reshape(p.fit(made, 0, c_dims[0]), c_dims))
         return True
     var g = r.gradient()
@@ -3471,8 +3472,8 @@ def _splines(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var first = _counting(p, made)
     if into:
         first = p.sub(first, p.number(first, Float32(q - 1)))
-    var read = _Picked(p, first, made, n, q, into)
-    var sums = read.back(p, p.reshape(table, [made, 1, q]), p.reshape(p.narrow(g, 0, 0, made), [made, 1, curves]))
+    var picked = _Picked(p, first, made, n, q, into)
+    var sums = picked.back(p, p.reshape(table, [made, 1, q]), p.reshape(p.narrow(g, 0, 0, made), [made, 1, curves]))
     r.give(ic, p.reshape(p.fit(sums, 0, held), c_dims))
     return True
 
@@ -3549,18 +3550,18 @@ def _fit(call: RuleCall, mut r: RuleBuild, iy: Int, ix: Int, it: Int) raises -> 
     else:
         # the normal equations A^T W^2 A z = g in their band, then W^2 A z
         var q = k + 1
-        var read = _Picked(p, _interval(p, t, k, count, x, n, False), n, count, q, False)
-        var own = read.weights(p, p.reshape(_bases(p, t, k, count, x, n, 0), [n, q]))
+        var picked = _Picked(p, _interval(p, t, k, count, x, n, False), n, count, q, False)
+        var own = picked.weights(p, p.reshape(_bases(p, t, k, count, x, n, 0), [n, q]))
         if w >= 0:
             own = p.mul(own, w)
         var products = List[Int]()
         for e in range(q):  # small-loop(the band's diagonals)
             var pair = p.mul(p.narrow(own, 1, 0, q - e), p.narrow(own, 1, e, q - e))
             products.append(p.reshape(p.pad(pair, 1, 0, e), [n, q, 1]))
-        var band = p.transpose(_add_at(p, [count, q], [read.at], [n, q], p.join(products, 2)))
+        var band = p.transpose(_add_at(p, [count, q], [picked.at], [n, q], p.join(products, 2)))
         var z = p.call(String("linalg.solveh_banded"), [band, g],
                        String("\"ab\": {\"@input\": 0}, \"b\": {\"@input\": 1}, \"lower\": true"), [count, curves])
-        var around = _index(p, z, [read.at], [n, q])
+        var around = _index(p, z, [picked.at], [n, q])
         made = p.reshape(p.matmul(p.reshape(own, [n, 1, q]), around), [n, curves])
         if w >= 0:
             made = p.mul(made, w)
@@ -3803,9 +3804,9 @@ def _tensor_back(mut p: RuleProgram, knots: List[Int], degrees: List[Int], sizes
     var spots = List[Int]()
     for d in range(many):  # small-loop(the axes): the axis in front picks its neighbours and goes to the end
         var line = p.reshape(p.narrow(at, 1, d, 1), [m])
-        var read = _Picked(p, _interval(p, knots[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
-        spots.append(read.at)
-        var turned = p.matmul(read.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
+        var picked = _Picked(p, _interval(p, knots[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
+        spots.append(picked.at)
+        var turned = p.matmul(picked.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
         table = p.reshape(p.permute(turned, [0, 2, 1]), [m, count])
     return _product_back(p, sizes, spots, table, g, m)
 
@@ -3882,9 +3883,9 @@ def _tensor(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var found = List[Int]()
         for d in range(many):  # small-loop(as in `_tensor_back`)
             var line = p.reshape(p.narrow(at, 1, d, 1), [m])
-            var read = _Picked(p, _interval(p, lines[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
-            found.append(read.at)
-            var turned = p.matmul(read.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
+            var picked = _Picked(p, _interval(p, lines[d], degrees[d], sizes[d], line, m, False), m, sizes[d], widths[d], False)
+            found.append(picked.at)
+            var turned = p.matmul(picked.pick, p.reshape(table, [m, widths[d], count // widths[d]]))
             table = p.reshape(p.permute(turned, [0, 2, 1]), [m, count])
         r.give(ic, p.reshape(_product_back(p, sizes, found, table, g, m), c_dims))
         return True
