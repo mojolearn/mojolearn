@@ -5,7 +5,7 @@ for the whole solve; one launch an operation, the matrix-vector product the Lanc
 products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
 
 ARRAYS LENT ON THE DEVICE (lane w924). With `lent` set, `given` copies b, x0 or a block of vectors device to device and does
-not wait, and `answer` leaves an answer in the RESULT's device words; every other step is the same.
+not wait; with `stays`, `answer` leaves an answer in the RESULT's device words. Every other step is the same.
 
 HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
 of a restart) and `put` / `load` (the start, a restart) wait; nothing else does, but `ritz` asked again for a problem of 64
@@ -210,6 +210,7 @@ struct KrylovDeviceOps(KrylovOps):
     var small: Optional[_SmallSolve]  # `ritz`'s buffers, for the solvers that ask for it
     var wide: Optional[_WideSolve]  # and those of its problems of 64 rows or more
     var lent: Bool  # the call's own arrays lie on the device (`given`); set by the entry before the solve
+    var stays: Bool  # and so do its answers (`answer`)
     var views: List[DeviceBuffer[DType.float32]]  # of `given`'s copies, which are not waited for
 
     def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
@@ -247,6 +248,7 @@ struct KrylovDeviceOps(KrylovOps):
         self.small = Optional[_SmallSolve](None)
         self.wide = Optional[_WideSolve](None)
         self.lent = False
+        self.stays = False
         self.views = List[DeviceBuffer[DType.float32]]()
         ctx.synchronize()  # the matrix' host words may go
 
@@ -336,7 +338,7 @@ struct KrylovDeviceOps(KrylovOps):
         self.views.append(view^)
 
     def answer(mut self, src: Int, count: Int, dst: Int, k: Int) raises:
-        if not self.lent:
+        if not self.stays:
             self.fetch(src, count, dst)
             if k != 0:
                 sparse_scale_in_place(dst, count, k)
