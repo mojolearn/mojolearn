@@ -8,18 +8,28 @@ HOW A RULE USES THE LIBRARY. Most of these maps are linear in one argument, y = 
 never written here: it is asked of the function itself.
   A FILTER        L = C E, E the extension past the ends and C the filter over zeros. C^T is the same filter with every axis
                   read backwards, over G with zeros around it; E^T adds what lies outside back to the elements it was read
-                  from (`_fold`, by image/resample_body.mojo img_fold_filter, the filters' own place of a sample).
-  A LOCAL SUM     a piecewise polynomial or a B-spline: the function's value for coefficients that are 1 in every (k + 1)-th
-                  place is the one basis function of that place at each point; interpolate.bspline_design_matrix says which
-                  coefficient that is; a segment sum adds the products up. Points times (k + 1) numbers.
-  THE COLUMNS     a fit, a global polynomial, a grid of values: the function of the identity matrix is L (`_columns`). It is
-                  a table of answers times values. A fit's L has no zeros, so nothing smaller holds it.
+                  from (`_fold`; ndimage.map_coordinates of order 0 over 0, 1, 2, .. says which those are: `_read_from`).
+  A LOCAL SUM     an answer that reads q neighbouring values (a piece, k + 1 B-splines, the corners of a cell): the
+                  function's value for values that are 1 in every q-th place is the one weight of that place (`_tiles`,
+                  `_picked`), the function of 0, 1, 2, .. says which value is the first (`_interval`), and the session's
+                  scatter adds the products up (`_add_at`). Answers times q numbers: what the forward reads, never a table
+                  of answers times values.
+  A FIT           c = A^-1 y, A the collocation matrix, banded: y's gradient is A^-T g by linalg.solve_banded of the band
+                  turned (`_fit_back`); least squares: W^2 A (A^T W^2 A)^-1 g by linalg.solveh_banded; the smoothing spline
+                  is its own adjoint between two scalings by the weights.
+  THE COLUMNS     a global polynomial, a rational function, radial functions: every answer reads every value, and the
+                  function of the identity matrix is L (`_column_terms`): answers times values numbers. The kernel that
+                  would do without it is named in the lane's notes: a transposed evaluation.
   A SPLINE'S PREFILTER   its matrix is symmetric for the half-sample and periodic boundaries, and D A = A^T D with D =
                   diag(1/2, 1, .., 1, 1/2) for the whole-sample one, so the prefilter is its own adjoint between two scalings.
-  A GEOMETRIC MAP a tensor product over the axes: the weights of each axis are the function of an identity matrix.
+  A GEOMETRIC MAP the prefilter, then a local sum of (order + 1) taps an axis (`_Taps`).
 The derivative in the place of evaluation is the function's own next derivative (nu + 1, der + 1). A rotation's gradients
 are rotations and quaternion products. Elsewhere the derivative is an expression, read and differentiated by
 autograd/function_rules_expr.mojo (`_formula`).
+
+WHERE IT RUNS. Every number a rule computes is computed on the session's device. Places inside a line are whole numbers kept as
+float values (`_index`, `_add_at`), exact up to 2^24 (`_MOST_PLACES`; a longer line has no rule). No family's body is
+compiled here: the library is reached through function nodes alone.
 
 WHERE NO DERIVATIVE EXISTS. A place at a breakpoint has the slope of the piece the function takes it in (the one to its
 right; at the last, to its left): a one-sided derivative. The guard refuses in words, before a gradient is written: an
@@ -28,10 +38,10 @@ the Earth's axis, a gradient magnitude, norm or deviation of 0, sample points th
 
 WIDTHS. The session's: float32 between the nodes. The nodes compute in the functions' own widths.
 
-NO RULE, in words (`fn_maps_words`): zetac (the derivative of zeta in its argument is no function of the library); minimum,
-maximum, rank, median and grey filters (the answer does not say which element it took, and where two are equal there is no
-derivative); fits whose knots, smoothing or iterations the data choose; monotone and Akima fits in the values (their slopes
-switch with the data); what a table in the words names.
+NO RULE, in words (`fn_maps_words`): minimum, maximum, rank, median and grey filters (the answer does not say which element it
+took, and where two are equal there is no derivative); fits whose knots, smoothing or iterations the data choose; monotone and
+Akima fits in the values (their slopes switch with the data); the places of a radial or a Clough-Tocher surface (the library
+answers no derivative of either); what a table in the words names.
 
 CARE: once per node, output and set of shapes; the loops are over axes, arguments, taps past the ends. Nothing runs per call
 or per element. State: none. Unsafe memory operations: none."""
@@ -45,13 +55,8 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )
 from autograd.function_rules_expr import RuleGraph, rule_build, rule_diff, rule_cut, ROW_LINE_MOST
-from image.resample_body import (
-    img_fold_filter, IMG_MODE_NEAREST, IMG_MODE_WRAP, IMG_MODE_REFLECT, IMG_MODE_MIRROR, IMG_MODE_CONSTANT,
-    IMG_MODE_GRID_WRAP, IMG_MODE_GRID_CONSTANT, IMG_FMODE_WRAP, IMG_FMODE_CONSTANT, IMG_NPAD,
-)
-from image.image_plan import img_scipy_mode_word
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8970 .. 8989
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8970 .. 8989 (all twenty are taken)
 comptime FN_RULE_MAPS_FIRST = 8970
 comptime _INTEGRAL = 8970   # integrate.trapezoid and its kin
 comptime _EXTMATH = 8971    # utils.extmath
@@ -63,21 +68,39 @@ comptime _MAGNITUDE = 8976  # ndimage: gradient magnitudes
 comptime _PREFILTER = 8977  # ndimage.spline_filter, spline_filter1d
 comptime _MOVE = 8978       # ndimage: zoom, shift, rotate, affine_transform, map_coordinates
 comptime _FOURIER = 8979    # ndimage.fourier_*
-comptime _MEASURE = 8980    # ndimage: sum_labels, mean, variance, standard_deviation
+comptime _MEASURE = 8980    # ndimage: sum_labels, mean, variance, standard_deviation, center_of_mass
 comptime _EVALUATE = 8981   # interpolate: evaluation in the place and in the values
 comptime _COLUMNS = 8982    # interpolate: linear in one argument, by the function's columns
-comptime _SURFACE = 8983    # interpolate.bisplev, bivariate_spline_evaluate
+comptime _SURFACE = 8983    # interpolate: bisplev, bivariate_ and sphere_bivariate_spline_evaluate, bivariate_spline_integral
+comptime _TENSOR = 8984     # interpolate: interpn, ndbspline, ndppoly
+comptime _SCATTERED = 8985  # interpolate: griddata, linear_nd_interpolator, nearest_nd_interpolator
+comptime _PIECES = 8986     # interpolate: the calculus of piecewise polynomials
+comptime _SPLINES = 8987    # interpolate: the calculus of splines and the fits
+comptime _POLYNOMIAL = 8988  # interpolate: lagrange, pade
+comptime _ZETAC = 8989
 
-# session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: ops_api
-# imports the rules)
+# session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo, session_ops_extra.mojo;
+# not imported: ops_api imports the rules)
+comptime _OP_RESHAPE = 33
+comptime _OP_ARGMAX = 72
 comptime _OP_TAKE = 41
 comptime _OP_FLOOR = 58
+comptime _OP_ROUND = 60
 comptime _OP_SIN = 61
 comptime _OP_COS = 62
 comptime _OP_MINIMUM = 66
 comptime _OP_MAXIMUM = 67
 comptime _OP_CUMSUM = 75
+comptime _OP_INDEX = 76
 comptime _OP_SEGMENT_SUM = 114
+comptime _OP_SCATTER_ND = 117
+comptime _OP_TOPK = 181
+
+#: float32 holds every whole number up to here: the longest line whose places a rule counts
+comptime _MOST_PLACES = 16777216
+#: how far ndimage extends a line before the prefilter of 'nearest' and 'grid-constant' (scipy's number, and this library's:
+#: image/resample_body.mojo IMG_NPAD). A compile-time number, no state
+comptime _SPLINE_PAD = 12
 # the expression graph's nodes that are no session operation (autograd/function_rules_expr.mojo _G_*)
 comptime _NODE_INPUT = -1
 comptime _NODE_NUMBER = -2
@@ -94,36 +117,21 @@ comptime _RAD = Float32(57.29577951308232)
 #: a line a function linear in one argument, by its columns: name | argument | how many of its axes the map mixes (0: the
 #: axis `axis` names; -1: one an array of `points`; -2, -3: one, two an axis of the grid) | which output | 1: the answer
 #: has the points in the axis' place, 0: they come first | the axis when it is not given | arguments a column leaves out
-comptime _COLUMN_ROWS = """interp1d_values|y|0|0|1|-1|fill_value,fill_value_above
-barycentric_interpolate|yi|0|0|1|0|
+comptime _COLUMN_ROWS = """barycentric_interpolate|yi|0|0|1|0|
 krogh_interpolate|yi|0|0|1|0|
 floater_hormann_interpolate|values|0|0|1|0|
 cubic_spline|y|0|0|0|0|bc_start,bc_end
-make_interp_spline|y|0|1|0|0|
-make_lsq_spline|y|0|1|0|0|
-make_smoothing_spline|y|0|1|0|0|
-cubic_hermite_spline|y|0|0|0|0|
 rbf_interpolator|d|1|0|0|0|
 griddata|values|1|0|0|0|fill_value
 linear_nd_interpolator|values|1|0|0|0|fill_value
-nearest_nd_interpolator|y|1|0|0|0|
 interpn|values|-1|0|0|0|fill_value
 ndbspline|c|-2|0|0|0|
 ndppoly|c|-3|0|0|0|
-ppoly_derivative|c|2|0|0|0|
-ppoly_antiderivative|c|2|0|0|0|
-ppoly_integrate|c|2|0|0|0|
-bpoly_derivative|c|2|0|0|0|
-bpoly_antiderivative|c|2|0|0|0|
-bpoly_integrate|c|2|0|0|0|
-ppoly_from_bernstein_basis|c|2|0|0|0|
-bpoly_from_power_basis|c|2|0|0|0|
-ppoly_from_spline|c|1|0|0|0|
-splint|c|1|0|0|0|full_output
-splder|c|1|1|0|0|
-splantider|c|1|1|0|0|
 insert|c|1|1|0|0|
 """
+# (cubic_spline: through two or three points alone. griddata: 'cubic' in the plane and three dimensions or more;
+# linear_nd_interpolator: three dimensions or more, whose simplices the library does not answer. interpn, ndbspline, ndppoly:
+# places given as several arrays, axes given as one table. insert: a periodic spline)
 
 
 # ================================================================================================ the table
@@ -142,6 +150,8 @@ def fn_maps_find(name: String) raises -> Int:
     """The rule of the map `name`, -1 for none. Once per function node per session."""
     if name == "special.voigt_profile":
         return _VOIGT
+    if name == "special.zetac":
+        return _ZETAC
     if name.startswith("integrate."):
         if (name == "integrate.trapezoid" or name == "integrate.cumulative_trapezoid" or name == "integrate.simpson"
                 or name == "integrate.cumulative_simpson" or name == "integrate.romb"):
@@ -150,7 +160,8 @@ def fn_maps_find(name: String) raises -> Int:
     if name.startswith("utils.extmath."):
         if (name == "utils.extmath.softmax" or name == "utils.extmath.squared_norm" or name == "utils.extmath.row_norms"
                 or name == "utils.extmath.safe_sparse_dot" or name == "utils.extmath.fast_logdet"
-                or name == "utils.extmath.make_nonnegative" or name == "utils.extmath.cartesian"):
+                or name == "utils.extmath.make_nonnegative" or name == "utils.extmath.cartesian"
+                or name == "utils.extmath.svd_flip"):
             return _EXTMATH
         return -1
     if name.startswith("astro."):
@@ -180,25 +191,43 @@ def fn_maps_find(name: String) raises -> Int:
         if name.startswith("ndimage.fourier_"):
             return _FOURIER
         if (name == "ndimage.sum_labels" or name == "ndimage.mean" or name == "ndimage.variance"
-                or name == "ndimage.standard_deviation"):
+                or name == "ndimage.standard_deviation" or name == "ndimage.center_of_mass"):
             return _MEASURE
         return -1
     if not name.startswith("interpolate."):
         return -1
-    if name == "interpolate.bisplev" or name == "interpolate.bivariate_spline_evaluate":
+    if (name == "interpolate.bisplev" or name.endswith("bivariate_spline_evaluate")
+            or name == "interpolate.bivariate_spline_integral"):
         return _SURFACE
     if (name == "interpolate.ppoly" or name == "interpolate.bpoly" or name == "interpolate.bspline"
-            or name == "interpolate.splev" or name == "interpolate.interp" or name == "interpolate.interp1d_values"
-            or name == "interpolate.pchip_interpolate" or name == "interpolate.barycentric_interpolate"
-            or name == "interpolate.krogh_interpolate" or name == "interpolate.ndbspline" or name == "interpolate.ndppoly"):
+            or name == "interpolate.splev" or name == "interpolate.spalde" or name == "interpolate.interp"
+            or name == "interpolate.interp1d_values" or name == "interpolate.pchip_interpolate"
+            or name == "interpolate.barycentric_interpolate" or name == "interpolate.krogh_interpolate"
+            or name == "interpolate.floater_hormann_interpolate"):
         return _EVALUATE
+    if name == "interpolate.interpn" or name == "interpolate.ndbspline" or name == "interpolate.ndppoly":
+        return _TENSOR
+    if (name == "interpolate.griddata" or name == "interpolate.linear_nd_interpolator"
+            or name == "interpolate.nearest_nd_interpolator"):
+        return _SCATTERED
+    if name == "interpolate.lagrange" or name == "interpolate.pade":
+        return _POLYNOMIAL
+    if (name == "interpolate.ppoly_derivative" or name == "interpolate.ppoly_antiderivative"
+            or name == "interpolate.ppoly_integrate" or name == "interpolate.bpoly_derivative"
+            or name == "interpolate.bpoly_antiderivative" or name == "interpolate.bpoly_integrate"
+            or name == "interpolate.ppoly_from_bernstein_basis" or name == "interpolate.bpoly_from_power_basis"
+            or name == "interpolate.ppoly_from_spline" or name == "interpolate.cubic_hermite_spline"):
+        return _PIECES
+    if (name == "interpolate.splint" or name == "interpolate.splder" or name == "interpolate.splantider"
+            or name == "interpolate.insert" or name == "interpolate.cubic_spline"
+            or name == "interpolate.make_interp_spline" or name == "interpolate.make_lsq_spline"
+            or name == "interpolate.make_smoothing_spline"):
+        return _SPLINES
     return _COLUMNS if len(_column_row(name)) > 0 else -1
 
 
 def fn_maps_words(name: String) raises -> String:
     """What the rule of the map `name` serves, or why it has none, for a refusal; empty: nothing to add. Error path only."""
-    if name == "special.zetac":
-        return String(". The derivative of the zeta function in its argument is no function of the library")
     if name == "special.voigt_profile":
         return String(". Its rule serves x, sigma and gamma")
     if name.startswith("integrate."):
@@ -230,10 +259,11 @@ def fn_maps_words(name: String) raises -> String:
                 or name.find("median") >= 0 or name.find("percentile") >= 0):
             return String(". Its answer picks elements and does not say which; where two are equal there is no derivative")
         if name == "ndimage.map_coordinates":
-            return String(". Its rule serves input and coordinates (coordinates not in the modes 'wrap' and 'grid-constant', "
-                          "input and coordinates not with prefilter=False in 'nearest' or 'grid-constant' above order 1)")
+            return String(". Its rule serves a real input and coordinates")
         if name == "ndimage.affine_transform":
-            return String(". Its rule serves input and matrix, as map_coordinates' serves input and coordinates")
+            return String(". Its rule serves a real input and matrix; the offset and the output's shape are numbers")
+        if fn_maps_find(name) == _MEASURE:
+            return String(". Its rule serves input, not the labels")
         if name.startswith("ndimage.corr") or name.startswith("ndimage.conv"):
             return String(". Its rule serves real input and weights (weights without axes)")
         if fn_maps_find(name) >= 0:
@@ -244,8 +274,26 @@ def fn_maps_words(name: String) raises -> String:
         return String("")
     if (name == "interpolate.ppoly" or name == "interpolate.bpoly" or name == "interpolate.bspline"):
         return String(". Its rule serves the coefficients c and the places of evaluation, not the breakpoints")
-    if name == "interpolate.splev":
+    if name == "interpolate.splev" or name == "interpolate.spalde":
         return String(". Its rule serves c and x, not the knots")
+    if name == "interpolate.interpn":
+        return String(". Its rule serves values and xi, not the grid's points, and method 'pchip' in xi on one axis alone: its "
+                      "slopes switch with the values")
+    if name == "interpolate.rbf_interpolator":
+        return String(". Its rule serves the data d, not the points: the library answers no derivative of the surface in x")
+    if name == "interpolate.griddata":
+        return String(". Its rule serves values, and xi but for method 'cubic' in the plane and 'linear' above it, whose "
+                      "slopes the library does not answer")
+    if name == "interpolate.linear_nd_interpolator":
+        return String(". Its rule serves values, and in the plane xi")
+    if name == "interpolate.nearest_nd_interpolator":
+        return String(". Its rule serves y and xi (its answer does not move with xi), not the points x")
+    if name == "interpolate.floater_hormann_interpolate":
+        return String(". Its rule serves values and x, not the points")
+    if name == "interpolate.lagrange":
+        return String(". Its rule serves x and w")
+    if name == "interpolate.pade":
+        return String(". Its rule serves an")
     if name == "interpolate.interp":
         return String(". Its rule serves x, xp and fp without a period")
     if name == "interpolate.interp1d_values":
@@ -257,14 +305,15 @@ def fn_maps_words(name: String) raises -> String:
     if name.find("pchip") >= 0 or name.find("akima") >= 0:
         return String(". The fit's slopes switch with the data, so it has no rule in the values; pchip_interpolate has one in x")
     if fn_maps_find(name) == _SURFACE:
-        return String(". Its rule serves c and the places of evaluation, not the knots")
-    var row = _column_row(name)
-    if len(row) > 0:
-        var also = String(" and dydx") if row[0] == "cubic_hermite_spline" else String("")
-        return String(". Its rule serves ") + row[1] + also + (", where the answer is linear in it: no periodic ends, no "
-                      "given end derivatives, no lam=None, no method 'pchip'")
-    if name == "interpolate.spalde":
-        return String(". interpolate.splev has a rule for the derivative of each order")
+        return String(". Its rule serves c and the places of evaluation, not the knots or the area's ends")
+    if fn_maps_find(name) == _PIECES or name == "interpolate.splder" or name == "interpolate.splantider":
+        return (String(". Its rule serves y and dydx, not the places x") if name == "interpolate.cubic_hermite_spline"
+                else String(". Its rule serves the coefficients c, not the breakpoints or knots"))
+    if name == "interpolate.splint" or name == "interpolate.insert":
+        return String(". Its rule serves the coefficients c, not the knots")
+    if fn_maps_find(name) == _SPLINES:
+        return String(". Its rule serves y, where the answer is linear in it: no periodic ends, no given end derivatives, no "
+                      "lam=None")
     if (name.find("splrep") >= 0 or name.find("splprep") >= 0 or name.endswith("_spline_fit") or name.find("aaa") >= 0
             or name.find("knots") >= 0 or name.find("clough_tocher") >= 0):
         return String(". The data choose its knots, its terms or its smoothing step by step; make_interp_spline and "
@@ -275,10 +324,11 @@ def fn_maps_words(name: String) raises -> String:
 def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
     # an argument that no call of the function can be given again (a table, an object), or one the answer is written into
+    # (but what fills a part of the answer: no rule hands it on, and NaN is the usual one)
     for k in range(len(call.values)):  # small-loop(the node's named values)
         var fine = True
         _ = _value_text(call.values[k], fine)
-        if not fine:
+        if not fine and not (call.keys[k].startswith("fill_value") or call.keys[k] == "left" or call.keys[k] == "right"):
             return False
     if call.array("output") >= 0 or call.array("out") >= 0:
         return False
@@ -296,6 +346,8 @@ def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return _fourier(call, r)
     if call.complex:
         return False
+    if rule == _ZETAC:
+        return _zetac(call, r)
     if rule == _FILTER:
         return _filter(call, r)
     if rule == _MAGNITUDE:
@@ -310,6 +362,16 @@ def fn_maps_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return _surface(call, r)
     if rule == _EVALUATE:
         return _evaluate(call, r)
+    if rule == _TENSOR:
+        return _tensor(call, r)
+    if rule == _SCATTERED:
+        return _scattered(call, r)
+    if rule == _POLYNOMIAL:
+        return _polynomial(call, r)
+    if rule == _PIECES:
+        return _pieces(call, r)
+    if rule == _SPLINES:
+        return _splines(call, r)
     return _columns(call, r)
 
 
@@ -616,15 +678,90 @@ def _scatter(mut p: RuleProgram, rows: Int, ids: Int, n: Int) raises -> Int:
     return p.node(_OP_SEGMENT_SUM, [rows, ids], [n], List[Float32](), ShapeN.of([n, p.dim(rows, 1)]))
 
 
-def _outer(mut p: RuleProgram, a: Int, b: Int) raises -> Int:
-    """(m, i), (m, j) -> (m, i j): the products of each row."""
-    var m = p.dim(a, 0)
-    var i = p.dim(a, 1)
-    var j = p.dim(b, 1)
-    var left = p.reshape(a, [m, i, 1])
-    var right = p.reshape(b, [m, 1, j])
-    var both = p.mul(left, right)
-    return p.reshape(both, [m, i * j])
+def _axis_front(mut p: RuleProgram, v: Int, axis: Int) raises -> Int:
+    """v as (its extent along `axis`, the rest): two axes."""
+    return _points_first(p, v, axis, 1)
+
+
+def _axis_home(mut p: RuleProgram, v: Int, dims: List[Int], axis: Int) raises -> Int:
+    """The other way: v, (dims[axis], the rest), as an array of extents `dims`."""
+    var front: List[Int] = [dims[axis]]
+    var order = List[Int]()
+    for d in range(len(dims)):  # small-loop(the axes)
+        if d != axis:
+            front.append(dims[d])
+        order.append(0 if d == axis else (d + 1 if d < axis else d))
+    return p.permute(p.reshape(v, front), order)
+
+
+def _index(mut p: RuleProgram, v: Int, places: List[Int], shape: List[Int]) raises -> Int:
+    """v read at whole-number places (float values), one array of them for each of its first axes, which broadcast to
+    `shape`: `shape` and v's other axes."""
+    var args: List[Int] = [v]
+    var axes = List[Int]()
+    for k in range(len(places)):  # small-loop(the indexed axes)
+        args.append(places[k])
+        axes.append(k)
+    var dims = shape.copy()
+    for d in range(len(places), p.rank(v)):  # small-loop(the axes)
+        dims.append(p.dim(v, d))
+    return p.node(_OP_INDEX, args, axes, List[Float32](), ShapeN.of(dims))
+
+
+def _add_at(mut p: RuleProgram, dims: List[Int], places: List[Int], shape: List[Int], rows: Int) raises -> Int:
+    """The adjoint of `_index`: zeros of extents `dims` with every row of `rows`, (`shape`, the other extents), added at its
+    place. One order of the additions on every column (autograd/nn_scatter.mojo nn_scatter_nd)."""
+    var columns = List[Int]()
+    var last = shape.copy()
+    last.append(1)
+    for k in range(len(places)):  # small-loop(the indexed axes)
+        columns.append(p.reshape(_spread(p, places[k], shape), last))
+    var at = p.join(columns, -1)
+    var zeros = p.full(dims, Float32(0))
+    return p.node(_OP_SCATTER_ND, [zeros, at, rows], [1], List[Float32](), ShapeN.of(dims))
+
+
+def _tiles(mut p: RuleProgram, n: Int, q: Int) raises -> Int:
+    """(n, q): row i has its 1 in column i mod q."""
+    var times = (n + q - 1) // q
+    var block = p.reshape(_eye(p, q), [1, q, q])
+    var many = _spread(p, block, [times, q, q])
+    return p.narrow(p.reshape(many, [times * q, q]), 0, 0, n)
+
+
+struct _Picked(Movable):
+    """Answers that read q neighbouring ones of n values, the first at `first`: the places (m, q) and, `pick`, (m, q, q),
+    which column of a table over `_tiles` holds each of them. An answer may read past the values' ends (`loose`): `held`
+    is then 0 there, and the place a value's own."""
+    var m: Int
+    var n: Int
+    var q: Int
+    var at: Int
+    var pick: Int
+
+    def __init__(out self, mut p: RuleProgram, first: Int, m: Int, n: Int, q: Int, loose: Bool) raises:
+        self.m = m
+        self.n = n
+        self.q = q
+        self.at = p.add(p.reshape(first, [m, 1]), p.reshape(_counting(p, q), [1, q]))
+        var held = -1
+        if loose:
+            held = p.mul(p.compare(RULE_GE, self.at, p.number(self.at, Float32(0))),
+                         p.compare(RULE_LT, self.at, p.number(self.at, Float32(n))))
+            self.at = p.mul(self.at, held)
+        self.pick = _index(p, _tiles(p, n, q), [self.at], [m, q])
+        if loose:
+            self.pick = p.mul(self.pick, p.reshape(held, [m, q, 1]))
+
+    def back(self, mut p: RuleProgram, table: Int, g: Int) raises -> Int:
+        """(n, curves): the gradient of the values, `table` (m, per, q) the answers for `_tiles`, g (m, per, curves)."""
+        var curves = p.dim(g, 2)
+        var rows = p.matmul(self.pick, p.matmul(p.transpose(table), g))
+        return _add_at(p, [self.n, curves], [self.at], [self.m, self.q], p.reshape(rows, [self.m, self.q, curves]))
+
+    def weights(self, mut p: RuleProgram, table: Int) raises -> Int:
+        """(m, q): the weight of each value read, `table` (m, q) the answers for `_tiles`."""
+        return p.reshape(p.matmul(self.pick, p.reshape(table, [self.m, self.q, 1])), [self.m, self.q])
 
 
 # ================================================================================================ integrals
