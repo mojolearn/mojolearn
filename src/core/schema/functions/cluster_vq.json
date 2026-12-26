@@ -13,7 +13,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature)."}
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 14},"doc": "The observations, one a row (1-D: one feature)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -34,8 +34,8 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "k": {"int": 4}, "e": {"int": 5}},
       "arrays": [
-        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature)."},
-        {"name": "code_book", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k] or [k,e]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "doc": "The codes, one a row, of obs' rank and features."}
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 14},"doc": "The observations, one a row (1-D: one feature)."},
+        {"name": "code_book", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[k] or [k,e]", "rank_pack": {"int": 6}, "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 15},"doc": "The codes, one a row, of obs' rank and features."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -58,7 +58,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 2, "count": {"int": 8}}],
       "arrays": [
-        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The observations, one a row (1-D: one feature); whiten them first when their features have different scales."}
+        {"name": "obs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 14},"doc": "The observations, one a row (1-D: one feature); whiten them first when their features have different scales."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -85,7 +85,7 @@
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "aux_counts": [{"address": 2, "count": {"int": 8}}],
       "arrays": [
-        {"name": "data", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "shape_text": "ValueError: Input of rank > 2 is not supported.", "doc": "The observations, one a row (1-D: one feature)."}
+        {"name": "data", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n] or [n,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 14},"shape_text": "ValueError: Input of rank > 2 is not supported.", "doc": "The observations, one a row (1-D: one feature)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
