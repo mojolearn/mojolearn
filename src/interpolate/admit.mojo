@@ -23,9 +23,11 @@ from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
 from core.device_write import on_device
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
+from core.fn_f5_shared import f5_text_field
 from core.host_finite_scan import host_all_finite_f64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_ran import HOST_RAN_REPORTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
@@ -600,6 +602,19 @@ def ip_write(mut fields: FnResult, which: Int, values: List[Float64], shape: Lis
     var dst = FnF64Ptr(unsafe_from_address=fields.alloc(which, shape))
     for k in range(len(values)):  # PACK: the places, or a small table
         dst[k] = values[k]
+
+
+#: the RESULT field that says a call's body ran on the CPU (lane w922's name; its home is core/host_ran.mojo once lane w906 has it
+#: there: a "@" name is never public, and autograd/function_node.mojo `fn_ran_gpu` reads it for a session's record)
+comptime IP_RAN_ON_CPU = "@ran_on_cpu"
+
+
+def ip_ran_on_cpu(mut fields: FnResult, why: String):
+    """The call's body ran on the CPU: `why`, one clause. Nothing in a CPU library, which runs every call there; no notice, for
+    a few numbers are no array work (core/host_ran.mojo A FUNCTION OF A FEW NUMBERS)."""
+    comptime if HOST_RAN_REPORTS:
+        var texts: List[String] = [why.copy()]
+        fields.fields.append(f5_text_field(IP_RAN_ON_CPU, texts, 0))
 
 
 def ip_one(n: Int) -> List[Int]:

@@ -20,7 +20,8 @@ from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
     ip_ends, ip_field, ip_fields, ip_finite,
-    ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_product, ip_replaced, ip_shape, ip_write,
+    ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_replaced,
+    ip_shape, ip_write,
 )
 from interpolate.curve_run import CurveJob, close_ring, curves_on_knots
 from interpolate.lent_checks import cubics_fit, lent_cubics_part
@@ -181,6 +182,7 @@ def fn_spline_knots(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         inner.append(t[i])
     var fields = ip_field(String("knots"))
     ip_write(fields, 0, inner, ip_one(len(inner)))
+    ip_ran_on_cpu(fields, "the knots are a slice of the caller's, copied")
     return fields^
 
 
@@ -260,6 +262,7 @@ def fn_bspline_basis_element(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     ip_write(fields, 0, t, ip_one(len(t)))
     ip_write(fields, 1, c, ip_one(len(c)))
     _put_int(fields, 2, k)
+    ip_ran_on_cpu(fields, "one basis function's knots and coefficients are written out, a few numbers")
     return fields^
 
 

@@ -15,7 +15,7 @@ from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
 from interpolate.admit import (
     Asked, Held, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line, ip_needed,
-    ip_one, ip_order, ip_outside, ip_product, ip_write,
+    ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_write,
 )
 from interpolate.curve_run import close_ring, curves_through
 from interpolate.run import InterpRun
@@ -920,6 +920,7 @@ def fn_surface_knots(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     for e in range(2):  # small-loop(the two axes)
         var t = ip_line(InterpArray(a, q, e), where, String("tx") if e == 0 else String("ty"))
         ip_write(fields, e, t, ip_one(len(t)))
+    ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
     return fields^
 
 
