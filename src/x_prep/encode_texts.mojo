@@ -36,17 +36,10 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I64
 from core.member_labels import member_labels_encode_text
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.text_utf8 import text_utf8_first_invalid
+from x_prep.encode_given import ENC_GIVEN_MISSING
 
 #: what a text the fit did not see becomes in the dense X: no category (they are 0 .. k-1)
 comptime ENC_TEXT_UNKNOWN = Float32(-1.0)
-
-#: how a given category or drop value was written (x_prep/prep_schema_hooks.mojo writes it; each value travels as
-#: `[flag, value, m, its m codepoints]`): a number; a missing value (a float NaN or, among texts, None); a text that is
-#: no number; a text that float() reads as a number, which a column of numbers takes as that number
-comptime ENC_GIVEN_NUMBER = 0
-comptime ENC_GIVEN_MISSING = 1
-comptime ENC_GIVEN_TEXT = 2
-comptime ENC_GIVEN_TEXT_NUMBER = 3
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
