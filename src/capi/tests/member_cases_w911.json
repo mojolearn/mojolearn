@@ -32,7 +32,7 @@
      {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "metrics.silhouette_samples"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"labels\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "inputs", "from": "$l.result", "kind": "tensors"}]},
      {"function": "metrics.silhouette_samples", "as": "$one", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.1, 0.2, 5.5, 4.9, 0.4, -0.3, 6.1, 5.2, 5.8, 4.4]}, {"key": "labels", "dtype": "I32", "shape": [5], "data": [7, 3, 7, 3, 3]}]},
      {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
-      "expect": [{"of": "array", "same_as": "$one.values"}, {"of": "array", "dtype": "F32", "shape": [5]}]}
+      "expect": [{"of": "array", "same_as": "$one.samples"}, {"of": "array", "dtype": "F32", "shape": [5]}]}
    ]},
   {"name": "w911_lent_points_are_refused_like_host_ones",
    "fixture": "co_occurrence refuses points that are not finite. The session makes one (the logarithm of 0 is minus infinity), so on a GPU library the points lie on the device and their rule is a launch there; the words are the host pass's.",
