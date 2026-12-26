@@ -961,8 +961,10 @@ def host_transform_memberships(distances: List[Float32], rows: Int, k: Int) rais
     var wp = rebind[TR_F32P](weights.unsafe_ptr())
     var target = tr_target(k)
     # whole rows a core (lane w944: one loop on the calling thread): a row reads its own k distances and writes its own k
-    # words. A row's search is a bisection over k software float64 exponentials (umap/host/sparse_graph_host.mojo)
-    var tasks = ann_task_count(rows, 2048 * k)
+    # words. A row's search is 64 bisection steps (`tr_row_memberships` keeps the count fixed), each k software float64
+    # exponentials with a division and an addition: about 1024 scalar operations a neighbour and step (lane w944a: it
+    # was priced 2048 a neighbour, a thirtieth, which held a call of some hundred rows to a few threads)
+    var tasks = ann_task_count(rows, 65536 * k)
     var codes = List[Int](length=tasks, fill=TR_FLAGS)
     var cp = codes.unsafe_ptr()
 
@@ -1060,8 +1062,10 @@ def host_refine_transform(
     var alphas = List[Float32](capacity=epochs)
     for epoch in range(epochs):  # small-loop(one word an epoch, read by every row)
         alphas.append(tr_alpha(epoch, epochs, learning_rate))
-    # an epoch tests k edges and moves along those that are due, each with its negatives: a distance and a float64 power
-    var tasks = ann_task_count(rows, epochs * k * (16 + 32 * min(negative_sample_rate, 64)))
+    # an epoch tests k edges (two software float64 products and their integer parts: some 160 operations) and moves
+    # along those that are due, each with its negatives: a distance and a software float64 power, some 2800 operations a
+    # move. An edge is due its membership's share of the epochs, taken as a quarter (lane w944a: priced 16 and 32)
+    var tasks = ann_task_count(rows, epochs * k * (160 + 700 * (min(negative_sample_rate, 64) + 1)))
     var codes = List[Int](length=tasks, fill=TR_FLAGS)
     var cp = codes.unsafe_ptr()
 

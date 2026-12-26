@@ -86,7 +86,9 @@ def sparse_fuzzy_simplicial_graph(
                 raise Error("UMAP k-NN distances must be finite and sorted")
             previous = d
         rhos[i] = ug_row_rho_kern(dp, i, n_neighbors, local_connectivity, tol)
-    var tasks = host_predict_task_count_work(n_samples, 2048 * n_samples * n_neighbors)
+    # a row's sigma: at most 64 bisection steps (`ug_row_sigma`), each a software float64 exponential, division and
+    # addition a neighbour, about 1024 scalar operations (lane w944a: priced 2048 a neighbour, a thirtieth)
+    var tasks = host_predict_task_count_work(n_samples, 65536 * n_samples * n_neighbors)
     var chunk = host_predict_chunk(n_samples, tasks)
     var rp = host_list_ptr(rhos)
     var sp = host_list_ptr(sigmas)

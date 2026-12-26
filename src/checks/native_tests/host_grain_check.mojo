@@ -3,7 +3,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A host split moves no bit, and a small one is not made (lane w944). For the splits whose rule or schedule that lane
 changed: the answer of a call large enough to split over the cores is, word for word, the answer of calls of one row,
-which never split (Gaussian-process kernels, UMAP.transform); a launch of the networks' host executor taken range by
+which never split (Gaussian-process kernels, UMAP.transform); two folds over partials give the same words at every
+worker ceiling from 1 to 7, set inside the check (lane w944a: the row comparisons cover maps, where a row is one
+task's whatever the count; a fold's partials are cut where the task count puts them); a launch of the networks' host executor taken range by
 range is its element bodies' words wherever a range starts (sequence/host_ranges.mojo); the tridiagonal eigensolver's
 shortened fold is the device's 256-slot fold; and the grain rule keeps the small calls on their thread.
 
@@ -16,8 +18,9 @@ from autograd.rankn_bmm_ops import OP_RN_BMM, op_rn_bmm
 from autograd.rankn_conv_ops import OP_RNV_CONV_OUT, OP_RNV_IM2COL, op_rnv_conv_out, op_rnv_im2col
 from autograd.rules_conv2d import RNG_DCOLS, RNG_DW, RNG_FWD, rn_conv_group_words
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.host_predict_threads import host_predict_task_count_work, host_predict_workers
+from core.host_predict_threads import _HOST_THREAD_POLICY, host_predict_task_count_work, host_predict_workers
 from core.sha256 import sha256_hex_addr
+from gemm.contract import OP_NN
 from gaussian_process.gp_leaf_cells import GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_RATQUAD
 from gaussian_process.host.gp_leaf_rows import gp_host_leaf_rows, gp_host_matern_nu_rows
 from isolation_forest.impl.rng.xorwow import XORWOW_TABLES, build_xorwow_tables
@@ -27,9 +30,11 @@ from sequence.host_ranges import host_bmm_weight, host_range
 from sequence.ops import Args, FP
 from umap.host.umap_oracle import host_umap_transform
 from umap.params import UMAPParams
+from x_cnn.host.gemm_host import gemm_host_into
 from x_cnn.shape_words import CP_LEN, CP_OC, CP_OH, CP_OW, conv_params
 from x_decomp.eigh_tridiag_cells import TD_TPB, tf_add
 from x_decomp.eigh_tridiag_host import _td_tree
+from x_decomp.pca_oracle import host_gram_splitk
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 
@@ -81,6 +86,66 @@ def test_a_small_call_stays_on_its_thread() raises:
         require(host_launch_tasks(400000, 22, 64) > 1, "400,000 depthwise words are split")
 
 
+# ================================================================ the folds over partials, at every ceiling
+
+
+def _ceiling(workers: Int) raises -> Int:
+    """Set the worker ceiling of this process (the policy a split reads, made once a process) and answer the one it
+    had. For this check alone: the task count of a split follows the ceiling, so a fold whose words follow its task
+    count gives other words at another ceiling, in one execution of the check, on a machine of any core count."""
+    var policy = _HOST_THREAD_POLICY.get_or_create_ptr()
+    var before = policy[].workers
+    policy[].workers = workers
+    return before
+
+
+def _fold_words(workers: Int) raises -> List[Float32]:
+    """Two folds over partials whose task count the grain rule now sets, at a ceiling of `workers`: a Gram matrix over
+    its 128 chunk partials (x_decomp/pca_oracle.mojo `host_gram_splitk`, 5.5 million operations) and the identical
+    product in its two schedules (x_cnn/host/gemm_host.mojo: 48 rows split by rows, 3 rows of many leaves split by
+    leaves where the ceiling gives more tasks than rows; 3.8 million multiply-adds each). Each is work enough for
+    seven tasks, so every ceiling from 2 to 7 cuts the partials at other places."""
+    var before = _ceiling(workers)
+    comptime GM = 24
+    comptime GK = 4800
+    var x = _wave(GK * GM, 71)
+    var mu = _wave(GM, 72)
+    var out = host_gram_splitk(x, mu, True, GM, GK)
+    comptime M = 48
+    comptime N = 40
+    comptime K = 2000
+    var a = _wave(M * K, 73)
+    var b = _wave(K * N, 74)
+    var c = List[Float32](length=M * N, fill=Float32(9.0))
+    gemm_host_into(_at(a), _at(b), _at(c), OP_NN, M, N, K)
+    for i in range(M * N):
+        out.append(c[i])
+    comptime LM = 3
+    comptime LN = 64
+    comptime LK = 20000
+    var la = _wave(LM * LK, 75)
+    var lb = _wave(LK * LN, 76)
+    var lc = List[Float32](length=LM * LN, fill=Float32(9.0))
+    gemm_host_into(_at(la), _at(lb), _at(lc), OP_NN, LM, LN, LK)
+    for i in range(LM * LN):
+        out.append(lc[i])
+    _ = _ceiling(before)
+    # read or written through their addresses above
+    _ = len(a)
+    _ = len(b)
+    _ = len(la)
+    _ = len(lb)
+    return out^
+
+
+def test_folds_at_every_ceiling() raises:
+    # serial on purpose: the ceiling is the process's. One task, then counts that cut the partials at other places
+    var one = _fold_words(1)
+    for workers in range(2, 8):
+        _same(_fold_words(workers), one, "the folds at a ceiling of " + String(workers))
+    _digest(one, "folds")
+
+
 # ================================================================ the Gaussian-process kernels
 
 
@@ -128,7 +193,7 @@ def test_umap_transform_rows() raises:
     comptime D = 3
     comptime C = 2
     comptime K = 6
-    comptime Q = 256  # 256 rows x 10 epochs x 6 edges x 176 operations: above the grain
+    comptime Q = 256  # 256 rows x 10 epochs x 6 edges x 4,360 operations: above the grain many times
     var training = _wave(N * D, 5)
     var embedding = _wave(N * C, 6)
     var queries = _wave(Q * D, 7)
