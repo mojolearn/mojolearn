@@ -65,42 +65,43 @@ from core.member_schema_types import SCHEMA_VALUE_NUMBERS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
 )
+# the lengths the functions decide by, in a leaf with no import: no body of signal is compiled here (its module note)
+from core.signal_lengths import (
+    PAD_NONE, PAD_ODD, SIG_EXT_ANTIREFLECT, SIG_EXT_ANTISYMMETRIC, SIG_EXT_CONSTANT, SIG_EXT_PERIODIC, SIG_EXT_PERIODIZATION,
+    SIG_EXT_REFLECT, SIG_EXT_SMOOTH, SIG_EXT_ZERO, dwt_length, dwt_max_level, idwt_length, sig_gcd, sig_istft_lengths,
+    sig_output_len, sig_pad_edge, sig_resample_cut, sig_resample_identity, sig_seg_finish, sig_seg_nperseg,
+    sig_stft_geometry, wave_mode_code, wavelet_order,
+)
 from autograd.function_bind import FnBinding, FnBlock, _flat, _plain, _VALUE_TREE
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE,
 )
 from autograd.function_rules_linear import _filter_back
 from autograd.rankn import ShapeN
-from signal.sig_body import PAD_NONE, PAD_ODD
-from signal.sig_decide import (
-    sig_istft_lengths, sig_output_len, sig_pad_edge, sig_resample_identity, sig_resample_plan, sig_seg_finish,
-    sig_seg_nperseg, sig_stft_geometry,
-)
-from signal.wavelets import dwt_max_level, wavelet_order
 
-#: the rules' numbers in the table of autograd/function_rules.mojo: 8940 .. 8969
-comptime FN_RULE_SIGNAL2_FIRST = 8940
-comptime FN_RULE_SIGNAL2_LAST = 8969
-comptime _ZERO_PHASE = 8940   # filtfilt, sosfiltfilt
-comptime _DECIMATE = 8941
-comptime _UPFIRDN = 8942
-comptime _RESAMPLE_POLY = 8943
-comptime _PLANE = 8944        # convolve2d, correlate2d
-comptime _SEPARABLE = 8945    # sepfir2d
-comptime _RESAMPLE = 8946
-comptime _SYMMETRIC_MAP = 8947  # detrend and the spline filters
-comptime _HILBERT = 8948
-comptime _STFT = 8949
-comptime _ISTFT = 8950
-comptime _POWER = 8951        # welch, periodogram, spectrogram
-comptime _CSD = 8952
-comptime _CHIRP = 8953        # czt, zoom_fft
-comptime _SAVGOL = 8954
-comptime _DWT = 8955
-comptime _IDWT = 8956
-comptime _WAVEDEC = 8957
-comptime _WAVEREC = 8958
-comptime _CWT = 8959
+#: the rules' numbers in the table of autograd/function_rules.mojo: 8930 .. 8949
+comptime FN_RULE_SIGNAL2_FIRST = 8930
+comptime FN_RULE_SIGNAL2_LAST = 8949
+comptime _ZERO_PHASE = 8930   # filtfilt, sosfiltfilt
+comptime _DECIMATE = 8931
+comptime _UPFIRDN = 8932
+comptime _RESAMPLE_POLY = 8933
+comptime _PLANE = 8934        # convolve2d, correlate2d
+comptime _SEPARABLE = 8935    # sepfir2d
+comptime _RESAMPLE = 8936
+comptime _SYMMETRIC_MAP = 8937  # detrend and the spline filters
+comptime _HILBERT = 8938
+comptime _STFT = 8939
+comptime _ISTFT = 8940
+comptime _POWER = 8941        # welch, periodogram, spectrogram
+comptime _CSD = 8942
+comptime _CHIRP = 8943        # czt, zoom_fft
+comptime _SAVGOL = 8944
+comptime _DWT = 8945
+comptime _IDWT = 8946
+comptime _WAVEDEC = 8947
+comptime _WAVEREC = 8948
+comptime _CWT = 8949
 
 # the session operation codes beside the kit's (autograd/ops_api.mojo OPS_*; the adjoints of a transform over one axis,
 # autograd/spectral_session.mojo OPS_SPX_ADJOINT plus its kind; not imported: they import the tape)
@@ -895,8 +896,8 @@ def _decimate(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if zero_phase and q == 1:
             dx = g  # the answer is a copy
         elif zero_phase:
-            var plan = sig_resample_plan(1, q, n, List[Float64](length=count, fill=0.0), String("decimate"))
-            dx = _polyphase_back(r.backward, taps, count, g, 1, plan.down, plan.pre, plan.r, n)
+            var cut = sig_resample_cut(1, q, n, count)
+            dx = _polyphase_back(r.backward, taps, count, g, 1, cut.down, cut.pre, cut.r, n)
         else:
             dx = _polyphase_back(r.backward, taps, count, g, 1, q, 0, 0, n)
     else:
@@ -996,25 +997,20 @@ def _resample_poly(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.give(0, g)  # the answer is a copy
         return True
     var n = shape[axis]
-    var values = _given_values(call, String("window"))
-    var fir = List[Float64](length=1, fill=0.0)
-    var rate = 1
-    if values:
-        fir = call.values[call.at("window")].numbers.copy()
-    else:
-        # the taps' number alone is read of `fir`: firwin(20 rate + 1, 1 / rate), rate the larger reduced one
-        var reduced = sig_resample_plan(up, down, n, fir, String("resample_poly"))
-        rate = max(reduced.up, reduced.down)
-        fir = List[Float64](length=20 * rate + 1, fill=0.0)
-    var plan = sig_resample_plan(up, down, n, fir, String("resample_poly"))
+    var count: Int
     var taps: Int
-    if values:
-        taps = _constant(r.backward, fir)
+    if _given_values(call, String("window")):
+        count = len(call.values[call.at("window")].numbers)
+        taps = _constant(r.backward, call.values[call.at("window")].numbers)
     else:
-        taps = _lowpass(r.backward, len(fir), rate, _window_text(call, String("[\"kaiser\", \"5.0\"]")))
+        # firwin(20 rate + 1, 1 / rate), rate the larger reduced one
+        var rate = max(up, down) // sig_gcd(up, down)
+        count = 20 * rate + 1
+        taps = _lowpass(r.backward, count, rate, _window_text(call, String("[\"kaiser\", \"5.0\"]")))
+    var cut = sig_resample_cut(up, down, n, count)
     var lines = _rows(r.backward, g, axis)
-    var dx = _polyphase_back(r.backward, taps, len(fir), lines, plan.up, plan.down, plan.pre, plan.r, n)
-    dx = r.backward.scale(dx, Float32(plan.up))
+    var dx = _polyphase_back(r.backward, taps, count, lines, cut.up, cut.down, cut.pre, cut.r, n)
+    dx = r.backward.scale(dx, Float32(cut.up))
     dx = _unrows(r.backward, dx, shape, axis)
     r.give(0, dx)
     return True
@@ -1244,7 +1240,7 @@ def _resample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 # ---------------------------------------------------------------- the short-time transforms and the spectral densities
 
 struct _Segments(Copyable, Movable):
-    """How a spectral function cuts its signal (signal/sig_decide.mojo decides, as for the call)."""
+    """How a spectral function cuts its signal (core/signal_lengths.mojo decides, as for the call)."""
     var size: Int
     var step: Int
     var nfft: Int
@@ -1767,32 +1763,33 @@ def _savgol(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 # ---------------------------------------------------------------- wavelets
 
 struct _Wavelet(Copyable, Movable):
-    """A discrete wavelet transform's settings: the wavelet's JSON text and its filters' length, and the mode's extension;
-    `periodic`: periodization, whose transforms have forms of their own."""
+    """A discrete wavelet transform's settings: the wavelet's JSON text and its filters' length, the mode (SIG_EXT_*) and its
+    extension; `periodic`: periodization, whose transforms have forms of their own."""
     var text: String
     var taps: Int
+    var mode: Int
     var kind: Int
     var periodic: Bool
 
     def __init__(out self, call: RuleCall) raises:
         self.text = _value_text(call, String("wavelet"), String("null"))
         self.taps = 2 * wavelet_order(call.text("wavelet", String("")))
-        var mode = call.text("mode", String("symmetric")).lower()
-        self.periodic = mode == "periodization" or mode == "per"
+        self.mode = wave_mode_code(call.text("mode", String("symmetric")).lower())
+        self.periodic = self.mode == SIG_EXT_PERIODIZATION
         self.kind = _SYMMETRIC
-        if mode == "zero" or mode == "zpd":
+        if self.mode == SIG_EXT_ZERO:
             self.kind = _ZERO
-        elif mode == "constant" or mode == "cpd":
+        elif self.mode == SIG_EXT_CONSTANT:
             self.kind = _NEAREST
-        elif mode == "reflect":
+        elif self.mode == SIG_EXT_REFLECT:
             self.kind = _MIRROR
-        elif mode == "periodic" or mode == "ppd":
+        elif self.mode == SIG_EXT_PERIODIC:
             self.kind = _WRAP
-        elif mode == "antisymmetric":
+        elif self.mode == SIG_EXT_ANTISYMMETRIC:
             self.kind = _ANTISYMMETRIC
-        elif mode == "smooth" or mode == "sp1":
+        elif self.mode == SIG_EXT_SMOOTH:
             self.kind = _SMOOTH
-        elif mode == "antireflect":
+        elif self.mode == SIG_EXT_ANTIREFLECT:
             self.kind = _ODD
 
     def settings(self) -> String:
@@ -1802,11 +1799,11 @@ struct _Wavelet(Copyable, Movable):
 
     def length(self, n: Int) -> Int:
         """The coefficients of n samples."""
-        return (n + 1) // 2 if self.periodic else (n + self.taps - 1) // 2
+        return dwt_length(n, self.taps, self.mode)
 
     def samples(self, m: Int) -> Int:
         """The samples of m coefficients."""
-        return 2 * m if self.periodic else 2 * m - self.taps + 2
+        return idwt_length(m, self.taps, self.mode)
 
 
 def _dwt_back(mut p: RuleProgram, g: Int, detail: Bool, n: Int, wave: _Wavelet) raises -> Int:
