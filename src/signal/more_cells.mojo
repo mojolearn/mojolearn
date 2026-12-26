@@ -21,6 +21,7 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_COHERENCE     |Pxy|^2 / (Pxx Pyy) at one frequency of one line
   MC_REMAINDER     one term of a division's remainder
   MC_REGISTER_BIT  one bit of a shift register's sequence, by the powers of its step
+  MC_TAKEN         the sample at one place of a list of places (what a peak's host steps read of a signal on the device)
   MC_IMPULSE       one word at one place, zero elsewhere
   MC_ROOT, MC_SPIRAL, MC_ARC  one point of a chirp transform: a root of one, a power of a ratio, a frequency's place
   MC_PRODUCT, MC_RADIAL  one tap of a filter of two dimensions: the product of two filters' taps, or one filter read at
@@ -95,6 +96,8 @@ comptime DUAL_RUN = 256
 comptime _DECIBELS = bitcast[DType.uint64](Float64(8.685889638065035))  # 20 / log 10
 comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
 comptime _DEGREES = bitcast[DType.uint64](Float64(180.0))
+
+comptime MC_TAKEN = 99
 
 #: the places one count covers, and the points one noise sum covers
 comptime FLAG_RUN = 256
@@ -746,6 +749,8 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return _bases(e, a, q)
     elif OP == MC_WIDTH:
         return _width(e, a, b, q)
+    elif OP == MC_TAKEN:
+        return CW(a.unsafe_load(Int(q.unsafe_load(e))), D64_ZERO)  # q: the places
     elif OP == MC_IMPULSE:
         # q[0] the place; c[0] the word there (a float64 word, or a whole number's), 0 being zero in both
         return CW(c.unsafe_load(0) if e == Int(q.unsafe_load(0)) else D64_ZERO, D64_ZERO)

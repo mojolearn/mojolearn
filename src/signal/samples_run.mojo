@@ -50,6 +50,8 @@ struct SampleTables(Movable):
     var on_b: List[DeviceBuffer[DType.uint64]]
     #: lane w890: the addresses the runs write are device memory
     var there: Bool
+    #: lane w910: a was lent (`lend_a`): the list `a` does not hold the samples
+    var lent_a: Bool
 
     def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64],
                  holds_a: Bool = False, holds_b: Bool = False):
@@ -62,6 +64,7 @@ struct SampleTables(Movable):
         self.on_a = List[DeviceBuffer[DType.uint64]]()
         self.on_b = List[DeviceBuffer[DType.uint64]]()
         self.there = False
+        self.lent_a = False
         if len(self.a) == 0:
             self.a.append(0)
         if len(self.b) == 0:
@@ -76,6 +79,7 @@ struct SampleTables(Movable):
         these tables."""
         self.on_a.append(wide_words(address, count, dtype))
         self.holds_a = True
+        self.lent_a = True
 
     def lend_b(mut self, address: Int, count: Int, dtype: Int) raises:
         """`lend_a` for b."""
