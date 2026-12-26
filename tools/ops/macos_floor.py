@@ -34,16 +34,18 @@ from pathlib import Path
 # Pinned Mojo 1.0 supports macOS 15+. Native dylib minos alone does not describe the runtime/GPU contract:
 # https://mojolang.static.modular.com/1.0.0/docs/requirements/
 SUPPORTED_RUNTIME_FLOOR = "15.0"
-#: THE METAL LIBRARY'S MINIMUM MACOS, stated once (lane w704, 2026-12-22). The Mojo compiler writes one of two targets
-#: into every kernel, macOS 15 or macOS 26 (Metal 4), chosen by the accelerator's name; the lower one is the runtime's
-#: own floor, so no lower minimum can be built. Read by: tools/ops/capi_build.sh (METAL_ACCELERATOR, the target that
-#: compiles for it), the build of every Metal library (`target_problems`: one compiled for another macOS is refused),
+#: THE METAL LIBRARY'S MINIMUM MACOS, stated once (lane w704, 2026-12-22; how it is reached: lane w943, 2026-12-26).
+#: It is the runtime's own floor, so no lower minimum is useful. Every kernel is compiled for it because
+#: tools/compile_slot.sh gives the compile of a Metal target MACOSX_DEPLOYMENT_TARGET with this value: the Mojo compiler
+#: names no macOS to Apple's `metal`, which otherwise takes the installed SDK's newest. Also read by: the build of every
+#: Metal library (`target_problems`: one compiled for another macOS is refused), the store key of a Metal library
+#: (tools/ops/unit_store.py fields_of),
 #: the release's pack (tools/release_tool/build_macos.py, .github/workflows/apple-release-build.yml: a payload above it
 #: refuses the wheel, whose tag is this number), the Metal rows of columns.json ("minimum_macos", what the library
 #: choice, adapters/select/mojolearn_select.c, compares the Mac with) and the docs (docs-site/conf.py {{macos_minimum}};
 #: the README files' generated paragraph, tools/ops/adapter_templates/descriptions.py `mac_minimum`).
 METAL_MINIMUM_MACOS = SUPPORTED_RUNTIME_FLOOR
-#: the accelerator name whose kernels are compiled for METAL_MINIMUM_MACOS (`apple-m1-metal4` would be macOS 26)
+#: the accelerator name of the Metal libraries: Metal 3.2 without Metal 4 (`apple-m1-metal4` would need macOS 26)
 METAL_ACCELERATOR = "apple-m1"
 #: the set's small Metal library, beside the libraries: the library choice loads it to see whether Metal starts here
 PROBE_FILE = "metal_probe.metallib"
