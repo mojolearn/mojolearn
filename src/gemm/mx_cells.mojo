@@ -20,9 +20,11 @@ THE SCALE. Scale byte s is 2^(s - 127), s = 0 .. 254; 255 is NaN. Packing takes 
 block's largest magnitude, divided by the largest power of two of the element format (2^8, 2^15, 2^2), and never below
 2^-127 (a block of zeros has scale byte 0). An infinity counts as float32's largest finite value; a NaN counts as nothing.
 
-THE ELEMENT. x / scale rounded to nearest, ties to even, subnormal elements kept, a magnitude past the largest finite
-element (an infinity among them) clamped to it with its sign. A NaN is the element's NaN; E2M1 has none, so a NaN there
-makes the block's scale NaN and its codes 0: the whole block unpacks to NaN.
+THE ELEMENT. x / scale rounded to nearest, ties to even, subnormal elements kept. A magnitude past the largest finite
+element after rounding (an infinity among them) is, with its sign, that element (saturate, 6.3's rule and the default) or
+the code after it (`mx_limit`: the overflow method of Table 3, E4M3's NaN and E5M2's infinity; E2M1 has no such code and
+only saturates). The scale is the same either way. A NaN is the element's NaN; E2M1 has none, so a NaN there makes the
+block's scale NaN and its codes 0: the whole block unpacks to NaN.
 
 UNPACKING is element times scale. Every finite product is a float32 exactly (at most four significant bits, none below
 2^-143), except one of 2^128 or more, which packing never writes: it is the infinity of its sign, IEEE 754's overflow. A
@@ -30,8 +32,12 @@ NaN scale makes every element NaN, an element's NaN or infinity stays one, and t
 # PROVENANCE: "OCP Microscaling Formats (MX) Specification", Version 1.0 (Open Compute Project, September 2023),
 # https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf, read 2026-12-26: 5.1 (the value
 # of a block; a product past float32's range is implementation-defined), 5.2 Table 1 (the formats, k = 32), 5.3.1 Tables 2
-# and 3 (E4M3, E5M2; saturation), 5.3.3 Table 5 (E2M1; NaN inputs implementation-defined), 5.4.1 Table 7 (E8M0), 6.3 (the
-# scale and the rounding of a conversion). binary32's fields: IEEE Std 754-2019, 3.4. Nothing else was read for this.
+# and 3 (E4M3, E5M2; an implementation must support both the saturate and the overflow method), 5.3.3 Table 5 (E2M1;
+# saturation required, NaN inputs implementation-defined), 5.4.1 Table 7 (E8M0), 6.3 (the scale and the rounding of a
+# conversion, which clamps). LEFT OPEN BY THE TEXT, and this file's choice: the scale of a block that holds an infinity, a
+# NaN or only zeros (section 4 puts the scale's algorithm out of scope), a scale below 2^-127 (Table 7 has none), a short
+# last block, and the order of 4-bit elements in a byte (5.1: the layout is not prescribed). binary32's fields: IEEE Std
+# 754-2019, 3.4. Nothing else was read for this.
 from std.bit import count_leading_zeros
 
 comptime MX_E4M3 = 0
@@ -73,6 +79,13 @@ def mx_top_code(element: Int) -> Int:
 
 
 @always_inline
+def mx_limit(element: Int, saturate: Bool) -> Int:
+    """The largest code, without its sign, that packing writes for a number: the largest finite element, or the code after
+    it, which is E4M3's NaN and E5M2's infinity (Table 3's overflow method)."""
+    return mx_top_code(element) if saturate else mx_top_code(element) + 1
+
+
+@always_inline
 def mx_sign_shift(element: Int) -> Int:
     return 3 if element == MX_E2M1 else 7
 
@@ -89,15 +102,19 @@ def mx_code_bytes(element: Int, cols: Int) -> Int:
     return (cols + 1) // 2 if element == MX_E2M1 else cols
 
 
-def mx_request_check(who: String, addresses: List[Int], params: List[Int]) raises:
-    """The table entries' request, on both columns: three addresses, params (rows, cols, element)."""
-    if len(addresses) != 3 or len(params) != 3:
-        raise Error("linalg native ABI: " + who + " takes 3 addresses and 3 params (rows, cols, element)")
+def mx_request_check(who: String, addresses: List[Int], params: List[Int], pack: Bool) raises:
+    """The table entries' request, on both columns: three addresses, params (rows, cols, element) and, to pack, saturate
+    (1, or 0 for the overflow method of an 8-bit element)."""
+    if len(addresses) != 3 or len(params) != (4 if pack else 3):
+        raise Error("linalg native ABI: " + who + " takes 3 addresses and the params rows, cols, element"
+                    + (", saturate" if pack else ""))
     if params[0] <= 0 or params[1] <= 0 or params[0] > MX_MAX_COUNT // params[1]:
         raise Error(who + ": rows and cols must be positive and hold at most 2^30 elements, got " + String(params[0])
                     + " x " + String(params[1]))
     if params[2] < MX_E4M3 or params[2] > MX_E2M1:
         raise Error("linalg native ABI: " + who + ": unknown element " + String(params[2]))
+    if pack and params[2] == MX_E2M1 and params[3] == 0:
+        raise Error("linalg native ABI: " + who + ": a 4-bit element has no code past its largest and only saturates")
 
 
 @always_inline
@@ -114,11 +131,10 @@ def mx_scale_byte[ELEMENT: Int](largest: UInt32) -> UInt32:
 
 
 @always_inline
-def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32) -> UInt32:
-    """The code of the float32 `word` in a block of scale byte `scale` (0 .. 254)."""
+def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32, limit: UInt32) -> UInt32:
+    """The code of the float32 `word` in a block of scale byte `scale` (0 .. 254); `limit`: `mx_limit`'s, once a call."""
     comptime FRACTION = mx_fraction_bits(ELEMENT)
     comptime LEAST = 1 - mx_bias(ELEMENT)
-    comptime TOP = mx_top_code(ELEMENT)
     comptime SIGN = mx_sign_shift(ELEMENT)
     var magnitude = word & _MAGNITUDE
     comptime if ELEMENT == MX_E4M3:
@@ -138,7 +154,8 @@ def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32) -> UInt32:
     # the exponent the element is written with: its own, or the least one (a subnormal element)
     var written = max(exponent, Int32(LEAST))
     # the element's last place is 2^(written - FRACTION): the significand, three places up so that no shift is to the
-    # left, loses `shift` bits; past 28 everything is below half a last place, as it is at 28
+    # left, loses `shift` bits; past 28 everything is below half a last place, as it is at 28. With h the significand's
+    # highest bit, written - unit >= h, so shift >= h - FRACTION + 3: 0 .. 28, and `wide` < 2^27
     var shift = UInt32(min(written - Int32(FRACTION) - unit + 3, Int32(28)))
     var wide = significand << 3
     var kept = wide >> shift
@@ -148,7 +165,7 @@ def mx_pack_value[ELEMENT: Int](word: UInt32, scale: UInt32) -> UInt32:
         kept += 1
     # `kept` carries the leading one of a normal element, and a carry into the next exponent, by itself
     var code = (UInt32(written - Int32(LEAST)) << UInt32(FRACTION)) + kept
-    return ((word >> 31) << UInt32(SIGN)) | min(code, UInt32(TOP))
+    return ((word >> 31) << UInt32(SIGN)) | min(code, limit)
 
 
 @always_inline
@@ -182,7 +199,7 @@ def mx_unpack_value[ELEMENT: Int](code: UInt32, scale: UInt32) -> UInt32:
     var exponent = unit + highest
     if exponent > 127:
         return sign | _INFINITY
-    if exponent < -126:
+    if exponent < -126:  # unit + 149 is 6 .. 22; below, 23 - highest is 20 .. 23
         return sign | (significand << UInt32(unit + 149))
     return sign | (UInt32(exponent + 127) << 23) | ((significand << UInt32(23 - highest)) & UInt32(0x7FFFFF))
 
@@ -195,8 +212,9 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
     row: Int,
     block: Int,
     cols: Int,
+    limit: UInt32,
 ):
-    """Block `block` of row `row`: its scale byte and its codes."""
+    """Block `block` of row `row`: its scale byte and its codes (`limit`: `mx_limit`'s)."""
     var first = block * MX_BLOCK
     var width = min(MX_BLOCK, cols - first)
     var words = x + (row * cols + first)
@@ -219,25 +237,25 @@ def mx_pack_block[oc: MutOrigin, os: MutOrigin, ox: MutOrigin, //, ELEMENT: Int]
             return
         scales.unsafe_store(scale_at, UInt8(scale))
         for i in range(width // 2):
-            var low = mx_pack_value[ELEMENT](words.unsafe_load(2 * i), scale)
-            var high = mx_pack_value[ELEMENT](words.unsafe_load(2 * i + 1), scale)
+            var low = mx_pack_value[ELEMENT](words.unsafe_load(2 * i), scale, limit)
+            var high = mx_pack_value[ELEMENT](words.unsafe_load(2 * i + 1), scale, limit)
             into.unsafe_store(i, UInt8(low | (high << 4)))
         if width % 2 != 0:
-            into.unsafe_store(width // 2, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(width - 1), scale)))
+            into.unsafe_store(width // 2, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(width - 1), scale, limit)))
     else:
         var into = codes + (row * cols + first)
         scales.unsafe_store(scale_at, UInt8(scale))
         for i in range(width):
-            into.unsafe_store(i, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(i), scale)))
+            into.unsafe_store(i, UInt8(mx_pack_value[ELEMENT](words.unsafe_load(i), scale, limit)))
 
 
 @always_inline
 def mx_unpack_at[oc: MutOrigin, //, ELEMENT: Int](
-    codes: MutPointer[UInt8, oc], row: Int, col: Int, cols: Int, scale: UInt32
+    codes: MutPointer[UInt8, oc], start: Int, col: Int, scale: UInt32
 ) -> UInt32:
-    """The float32 word of element `col` of row `row`, whose block has scale byte `scale`."""
+    """The float32 word of element `col` of the row whose codes start at byte `start`, in a block of scale byte `scale`."""
     comptime if ELEMENT == MX_E2M1:
-        var pair = UInt32(codes.unsafe_load(row * mx_code_bytes(ELEMENT, cols) + col // 2))
+        var pair = UInt32(codes.unsafe_load(start + col // 2))
         return mx_unpack_value[ELEMENT](pair >> UInt32(4 * (col % 2)), scale)
     else:
-        return mx_unpack_value[ELEMENT](UInt32(codes.unsafe_load(row * cols + col)), scale)
+        return mx_unpack_value[ELEMENT](UInt32(codes.unsafe_load(start + col)), scale)
