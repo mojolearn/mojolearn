@@ -1,0 +1,12 @@
+diff --git a/core/member_present.mojo b/core/member_present.mojo
+--- a/core/member_present.mojo
++++ b/core/member_present.mojo
+@@ -219,7 +219,7 @@
+         e2 = cols // steps
+         return
+     var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
+-                                                            and not y_matrix) or (
++                                                            ) or (  # SABOTAGE w938-target-column-lost (lane w938): one column of answers is a vector whatever the fit's y was
+         shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1) or (
+         shape_form == SCHEMA_SHAPE_FORM_SERIES_BY_Y and rows == 1 and not y_matrix)  # (round 2: one series of a 1-D y)
+     if vector:

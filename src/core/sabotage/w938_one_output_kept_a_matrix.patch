@@ -1,0 +1,12 @@
+diff --git a/core/member_present.mojo b/core/member_present.mojo
+--- a/core/member_present.mojo
++++ b/core/member_present.mojo
+@@ -220,7 +220,7 @@
+         return
+     var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
+                                                             and not y_matrix) or (
+-        shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1) or (
++        shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 0) or (  # SABOTAGE w938-one-output-kept-a-matrix (lane w938): one column of answers of an estimator that ravels its coefficients is a matrix
+         shape_form == SCHEMA_SHAPE_FORM_SERIES_BY_Y and rows == 1 and not y_matrix)  # (round 2: one series of a 1-D y)
+     if vector:
+         rank = 1
