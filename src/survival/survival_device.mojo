@@ -1723,7 +1723,7 @@ def metric_device(r: MetricRequest) raises:
     var n = r.n
     var t = _in_w(ctx, r.t, n, r.there & MR_THERE_T)
     var e = _in_w(ctx, r.e, n, r.there & MR_THERE_E)
-    var tol =bitcast[DType.uint64](r.tol)
+    var tol = bitcast[DType.uint64](r.tol)
     if r.op == RUN_PAIRS:
         var risk = _in_w(ctx, r.risk, n, r.there & MR_THERE_RISK)
         var rneg = surv_new_w(ctx, n if r.negate else 1)
@@ -2066,28 +2066,29 @@ def _lr_filled(ctx: DeviceContext, count: Int, value: UInt64) raises -> DeviceBu
 def _joined_w(ctx: DeviceContext, a: Int, b: Int, na: Int, nb: Int, a_there: Int,
               b_there: Int) raises -> DeviceBuffer[DType.uint64]:
     """The two groups' words end to end on the device, a group whose address is 0 ones (survival/door_run.mojo
-    `surv_join`): one buffer, a copy per given group from the host or from where it lies on the device."""
+    `surv_join`): one buffer, a copy per given group from the host or from where it lies on the device, one wait (the
+    caller's words are read before the return)."""
     var joined = _lr_filled(ctx, na + nb, W_ONE) if a == 0 or b == 0 else surv_new_w(ctx, na + nb)
+    var first = joined.create_sub_buffer[DType.uint64](0, na)
+    var second = joined.create_sub_buffer[DType.uint64](na, nb)
     if a != 0:
-        _part_w(ctx, joined, 0, a, na, a_there)
+        _part_w(ctx, first, a, na, a_there)
     if b != 0:
-        _part_w(ctx, joined, na, b, nb, b_there)
+        _part_w(ctx, second, b, nb, b_there)
+    ctx.synchronize()
+    _ = first^
+    _ = second^
     return joined^
 
 
-def _part_w(ctx: DeviceContext, mut dst: DeviceBuffer[DType.uint64], start: Int, addr: Int, count: Int,
-            there: Int) raises:
-    """`count` words at `addr` into dst's words from `start`; waits (the caller's words are read before the return)."""
-    var part = dst.create_sub_buffer[DType.uint64](start, count)
+def _part_w(ctx: DeviceContext, mut part: DeviceBuffer[DType.uint64], addr: Int, count: Int, there: Int) raises:
+    """`count` words at `addr` into `part`, enqueued (the caller waits)."""
     if there != 0:
         var source = device_view[DType.uint64](ctx, addr, count)
         ctx.enqueue_copy(dst_buf=part, src_buf=source)
-        ctx.synchronize()
         _ = source^
     else:
         ctx.enqueue_copy(dst_buf=part, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr))
-        ctx.synchronize()
-    _ = part^
 
 
 def k_two_group_codes(dst: IP32, n: Int32, na: Int32):
