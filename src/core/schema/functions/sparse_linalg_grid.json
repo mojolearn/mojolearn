@@ -25,7 +25,7 @@
       "doc": "The product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's LaplacianNd(grid_shape, boundary_conditions=)(x), without forming the matrix. The grid's points are numbered with the last axis running fastest. The answer has x's shape, float32 for a float32 x and float64 otherwise, computed in float64 on every device with the same bits. Example: laplacian_nd_apply([1, 0, 0, 0], (2, 2)) is [-2, 1, 1, 0].",
       "signature": ["x", "grid_shape", "boundary_conditions", "*", "device"],
       "entry": {"operation": 13},
-      "arrays": [{"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "One number a grid point, (N,), or (N, K)."}],
+      "arrays": [{"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "One number a grid point, (N,), or (N, K)."}],
       "params": ["grid_shape", "boundary_conditions", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The product, x's shape."}]
     },

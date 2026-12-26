@@ -37,10 +37,16 @@ SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsol
 _matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly singular' and answers NaN, every other
 factorization raises 'Factor is exactly singular', as SciPy's.
 
+ON THE DEVICE (lane w913b). A dense right side of spsolve, splu_solve and spsolve_triangular and laplacian_nd_apply's x are
+read where a session has them, and the answer stays there (decomposition/sparse_sides.mojo). Every matrix is read on the
+host: the ordering, the elimination tree, the sorting and summing of its entries and the triangle's test read its host
+arrays (above), and splu's factors, a sparse answer, are packed there for the same reason.
+
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
 from std.memory import unsafe_memcpy
 from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import (
     FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, fn_text, FnArray, FN_F32, FN_F64,
     FN_I32, FN_I64, FN_U8,
@@ -54,7 +60,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.sparse_admit import sparse_desc_read
 from decomposition.laplacian_nd import (
-    Grid, GridModes, grid_csr, grid_dense, grid_fits, grid_product, grid_values, grid_vectors,
+    Grid, GridModes, grid_csr, grid_dense, grid_fits, grid_product, grid_product_there, grid_values, grid_vectors,
 )
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import (
@@ -68,6 +74,9 @@ from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send64, sp_sent64, sp_tasks, sp_turned, sp_words,
+)
+from decomposition.sparse_sides import (
+    HomeSides, sides_finite, sides_in, sides_nan, sides_out, sides_there,
 )
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver, factor_solve
@@ -196,6 +205,10 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var who = String("sparse.linalg.spsolve")
     var x = _array(a, q, 0)
     var b = _array(a, q, 1)
+    var there = sides_there(b)
+    var home = HomeSides()  # (a sparse b's values: the admission sorts and sums them on the host)
+    comptime if DEVICE:
+        home.take(b)
     var n = _square(x, "ValueError: matrix must be square (has shape " + fn_shape_text(x.dims) + ")")
     if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
         raise Error("ValueError: matrix - rhs dimension mismatch (" + fn_shape_text(x.dims) + " - "
@@ -206,6 +219,7 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     if sp_given(b) and k != 1:
         # SciPy: a sparse solution of a sparse matrix of right sides
         var sides = sp_turned(sp_admit(b, who))
+        home.keep()
         var solution = SpCsr(n, k, 0)
         if n > 0 and k > 0:
             var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
@@ -221,17 +235,21 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var shape: List[Int] = [n]
     if k != 1:
         shape.append(k)
-    var words: List[Float64]
+    var words = List[Float64]()
     if sp_given(b):
         words = List[Float64](length=max(n, 1), fill=0.0)
         var column = sp_admit(b, who)
+        home.keep()
         for r in range(n):  # small-loop(one word a row of a sparse vector)
             if column.ptr.host[r + 1] > column.ptr.host[r]:
                 words[r] = dv(column.val.host[Int(column.ptr.host[r])])
+    elif there:
+        _finite_there[DEVICE](b)
     else:
         _finite(b)
         words = _wide(b)
-    var dst = _field(fields, "x", FN_F32 if single else FN_F64, shape)
+    var answers = LentAnswers(there)
+    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), shape)
     if n == 0 or k == 0:
         return
     var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
@@ -240,12 +258,21 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     if lu.singular:
         # SciPy: MatrixRankWarning, a UserWarning, and NaN
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
+        comptime if DEVICE:
+            if there:
+                sides_nan(dst, single, n * k)
+                answers.give(fields)
+                return
         var blank = SpD64(1)
         blank.count = n * k
         blank.host = List[D64](length=n * k, fill=D64_NAN)
         sp_words(blank, n * k, dst, single)
         return
-    lu.solve_words(words, k, dst, single)
+    if there:
+        lu.solve_there(b.address, b.dtype == FN_F64, k, dst, single)
+        answers.give(fields)
+    else:
+        lu.solve_words(words, k, dst, single)
     _served[DEVICE](lu.ran)
 
 
@@ -529,10 +556,38 @@ def _triangle(a: SpCsr, lower: Bool, unit: Bool, other: String) raises:
                 + "] is nonzero.")
 
 
-def _sides(b: SfArray) raises -> List[Float64]:
-    """A right side's words, (n,) or (n, k), n k >= 1."""
+def _finite_there[DEVICE: Bool](b: SfArray) raises:
+    """`_finite` of an array on the device."""
+    comptime if DEVICE:
+        if not sides_finite(b.address, b.count(), b.dtype == FN_F64):
+            raise Error("ValueError: array must not contain infs or NaNs")
+
+
+def _sides[DEVICE: Bool](b: SfArray, there: Bool, n: Int, k: Int, mut words: List[Float64]) raises -> StWords[DType.uint64,
+                                                                                                      DEVICE]:
+    """A right side as the run's words, (n,) or (n, k), n k >= 1. `words` is read by the upload: named after the run's
+    wait."""
+    comptime if DEVICE:
+        if there:
+            _finite_there[DEVICE](b)
+            var y = StWords[DType.uint64, DEVICE](n * k, 0, False)
+            sides_in(b.address, b.dtype == FN_F64, y.at(), n, k)
+            return y^
     _finite(b)
-    return _wide(b)
+    words = _wide(b)
+    return sp_sent64[DEVICE](words, n * k)
+
+
+def _solution[DEVICE: Bool](y: StWords[DType.uint64, DEVICE], n: Int, k: Int, dst: Int, single: Bool,
+                            mut answers: LentAnswers, mut fields: FnResult) raises:
+    """The run's n x k words as the answer at dst, on the device when it is there. Waits."""
+    comptime if DEVICE:
+        if answers.there:
+            sides_out(y.at(), dst, single, n, k)
+            y.keep()  # read by the launch the wait ended
+            answers.give(fields)
+            return
+    sp_words(y, n * k, dst, single)
 
 
 def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -542,6 +597,7 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var x = _array(a, q, 0)
     var u = _array(a, q, 1)
     var b = _array(a, q, 2)
+    var there = sides_there(b)
     var n = _square(x, String("ValueError: mojolearn.sparse.linalg.splu_solve: L must be a square matrix"))
     if n == 0 or u.rank() != 2 or u.dims[0] != n or u.dims[1] != n:
         raise Error("ValueError: mojolearn.sparse.linalg.splu_solve: L and U must be square matrices of one order")
@@ -555,18 +611,19 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     _triangle(low, True, True, "mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L")
     _triangle(up, False, False, "mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U")
     var k = b.dims[1] if b.rank() == 2 else 1
-    var dst = _field(fields, "x", FN_F32 if single else FN_F64, b.dims)
+    var answers = LentAnswers(there)
+    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), b.dims)
     if k == 0:
         return
-    var words = _sides(b)
-    var y = sp_sent64[DEVICE](words, n * k)
+    var words = List[Float64]()
+    var y = _sides[DEVICE](b, there, n, k, words)
     var turned = q[_Q] != 0
     if turned:
         low = sp_turned(low)
         up = sp_turned(up)
     _served[DEVICE](factor_solve[DEVICE](low, up, perm_r, perm_c, turned, y, k))
     _ = len(words)  # read by the upload the waits ended
-    sp_words(y, n * k, dst, single)
+    _solution[DEVICE](y, n, k, dst, single, answers, fields)
 
 
 def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -574,6 +631,7 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var who = String("sparse.linalg.spsolve_triangular")
     var x = _array(a, q, 0)
     var b = _array(a, q, 1)
+    var there = sides_there(b)
     var n = _square(x, "ValueError: A must be a square matrix but its shape is " + fn_shape_text(x.dims) + ".")
     var lower = q[_Q] != 0
     var unit = q[_Q + 1] != 0
@@ -587,15 +645,16 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
         raise Error("ValueError: The size of the dimensions of A must be equal to the size of the first dimension of b but "
             + "the shape of A is " + fn_shape_text(x.dims) + " and the shape of b is " + fn_shape_text(b.dims) + ".")
     var k = b.dims[1] if b.rank() == 2 else 1
-    var dst = _field(fields, "x", FN_F32 if single else FN_F64, b.dims)
+    var answers = LentAnswers(there)
+    var dst = answers.alloc(fields, fields.named("x", FN_F32 if single else FN_F64), b.dims)
     if n == 0 or k == 0:
         return
-    var words = _sides(b)
-    var y = sp_sent64[DEVICE](words, n * k)
+    var words = List[Float64]()
+    var y = _sides[DEVICE](b, there, n, k, words)
     var ran = tri_solve[DEVICE](matrix, lower, unit, y, k)
     _ = len(words)  # read by the upload the wait ended
     _served[DEVICE](ran)
-    sp_words(y, n * k, dst, single)
+    _solution[DEVICE](y, n, k, dst, single, answers, fields)
 
 
 def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -857,13 +916,18 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
     var n = grid.n
     if operation == SD_LAPLACIAN_APPLY:
         var x = _array(a, q, 0)
+        var there = sides_there(x)
         if x.rank() < 1 or x.rank() > 2 or x.dims[0] != n:
             raise Error("ValueError: dimension mismatch: the matrix is (" + String(n) + ", " + String(n) + "), x "
                 + fn_shape_text(x.dims))
         var k = x.dims[1] if x.rank() == 2 else 1
         var single = x.dtype == FN_F32
-        var dst = _field(fields, "y", FN_F32 if single else FN_F64, x.dims)
-        if k > 0:
+        var answers = LentAnswers(there)
+        var dst = answers.alloc(fields, fields.named("y", FN_F32 if single else FN_F64), x.dims)
+        if k > 0 and there:
+            grid_product_there[DEVICE](grid, x.address, x.dtype == FN_F64, k, dst, single)
+            answers.give(fields)
+        elif k > 0:
             grid_product[DEVICE](grid, _wide(x), k, dst, single)
         return
     if operation == SD_LAPLACIAN_DENSE:
