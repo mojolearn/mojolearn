@@ -14,12 +14,12 @@ result, 13 .., 22 .. likewise of the mask, 30 the result's element count, 31 the
 
 CARE: a call without `where` pays one compare. With it: one pass over the elements on the call's column. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view
 from core.device_write import land_words, on_device
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.session_queue import SPECIAL_TABLES_CTX_SLOT
 from core.lent_operand import operand_up
 from core.neural_context import process_ctx
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F64
@@ -159,7 +159,7 @@ def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_wor
     var mask_bytes = Int(plan[_W_MASK_COUNT])
     comptime if DEVICE:
         var lent = 1 if src_there else 0
-        var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
+        var ctx = process_ctx[SPECIAL_TABLES_CTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
         var plan_up = _bytes_up(ctx, plan_at, WHERE_PLAN_WORDS * 8)
         var src_up = operand_up(ctx, src, src_bytes, lent, 0)
         var mask_up = _bytes_up(ctx, mask, mask_bytes)
@@ -167,7 +167,7 @@ def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_wor
         var view = landed.create_sub_buffer[DType.uint8](0, nbytes)
         if plan[_W_KEEP] != 0:  # what the caller's array holds
             if on_device(dst_word):
-                var theirs = DeviceBuffer[DType.uint8](ctx, WhereByteP(unsafe_from_address=dst), nbytes, owning=False)
+                var theirs = device_view[DType.uint8](ctx, dst, nbytes)
                 ctx.enqueue_copy(dst_buf=view, src_buf=theirs)
                 _ = theirs^
             else:
