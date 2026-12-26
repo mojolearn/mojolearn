@@ -102,7 +102,11 @@ the index and the tables are DATA read at run time, AGENTS.md part 5 "Compilatio
 --check compares every one of them, and refuses a table file of a unit the map no longer has and a retired .mojo
 table still in the tree.
 
-Serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
+THE TESTS' OWN WORDS FIRST (lane w939, 2026-12-26): before anything is written, every verify test file is read for what the
+product would refuse or nobody derived (tools/ops/check_verify_test_words.py: its CHECKS; a pool of one process a core, a
+file a unit), and a refused test stops the generation with its name and what is wrong.
+
+The rest is serial by nature: three JSON files and the unit map read once and a few dozen text files written, about a second in
 all; a worker process would pay more in start-up and in reading the same JSON than the one table it writes.
 """
 import argparse
@@ -1873,8 +1877,8 @@ def _calls_expects(lane, src, e, by_class, fixtures):
     judged = -1  # the call the test's own "expect" judges: the first digested one that makes no state
     for k, call in enumerate(src.get("calls") or []):
         on = call.get("on", -1)
-        if call.get("function") and call.get("digest") and judged < 0:
-            judged = k
+        if call.get("digest") and judged < 0 and (call.get("function") or isinstance(on, str)):
+            judged = k  # (its own outputs are not read here)
         if (call.get("function") or call.get("make") or call.get("load") or not call.get("method")
                 or call.get("refusal")  # (lane w703e: a refused call answers nothing)
                 or isinstance(on, str)

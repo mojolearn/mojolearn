@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Lane w939: tools/ops/check_verify_test_words.py, the checks tools/ops/gen_verify_table.py stops its generation on. Each
+check has a test it lets by and one it refuses, on a small manifest written here (no product code, no file of the tree
+but where a test says so). Independent tests: pytest-xdist splits them.
+
+    python3 -m pytest -q tools/tests/test_check_verify_test_words.py
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+OPS = Path(__file__).resolve().parents[2] / "tools" / "ops"
+sys.path.insert(0, str(OPS))
+import check_verify_test_words as CW  # noqa: E402
+import gen_verify_table as T  # noqa: E402
+
+
+def _array(name, dtypes=("F32",), cast_from=("F64",), **more):
+    return dict({"name": name, "dtypes": list(dtypes), "cast": dtypes[0], "cast_from": list(cast_from), "optional": False},
+                **more)
+
+
+def _function(path, arrays, outputs, params=(), **more):
+    names = [a["name"] for a in arrays] + [p["name"] for p in params]
+    return dict({"path": path, "arrays": list(arrays), "params": list(params), "doc": "left out",
+                 "signature": [{"name": n, "keyword_only": n == "device"} for n in names],
+                 "outputs": [o if isinstance(o, dict) else {"name": o, "dtype": "F32", "kind": "data"} for o in outputs]}, **more)
+
+
+def _method(name, outputs=(), params=(), **more):
+    return dict({"name": name, "op": "PREDICT", "inputs": [], "params": [{"name": p} for p in params], "positional": [],
+                 "outputs": list(outputs)}, **more)
+
+
+STATE = {"name": "program", "kind": "state", "kind_name": "Program"}
+MANIFEST = {
+    "functions": [
+        _function("m.solve", [_array("A"), _array("b")], ["x"], [{"name": "device"}]),
+        _function("m.mask", [_array("a")], [{"name": "out", "dtype": "BOOL", "kind": "data"}]),
+        _function("m.tree", [_array("X")], ["children", {"name": "distances", "dtype": "F32", "kind": "data"}],
+                  [{"name": "return_distance"}]),
+        _function("m.graph", [_array("a")], [{"name": "g", "dtype": "F32", "kind": "data", "sparse": True}]),
+        _function("m.joined", [_array("arrs", list=True)], ["out"]),
+        _function("m.shards", [_array("parts", list=True, optional=True, python_shards={"counts": "n"})], ["out"],
+                  [{"name": "n"}]),
+        _function("cv.validate", [_array("X")], ["test_score", "fit_time"]),
+        _function("interpolate.splrep", [_array("x", ("F64",), ("F32",)), _array("y", ("F64",), ("F32",))], ["t", "c", "k"],
+                  [{"name": "k", "default": 3}]),
+        _function("interpolate.bivariate_spline_derivative", [_array("c")], ["c"],
+                  [{"name": n, "required": True} for n in ("kx", "ky", "dx", "dy")])],
+    "estimators": [
+        {"name": "Session", "params": [{"name": "record"}], "methods": [
+            _method("tensor", [{"name": "result", "kind": "tensor"}], ["requires_grad"], arrays=[_array("x")]),
+            _method("ids", [{"name": "result", "kind": "tensor"}], arrays=[_array("x")]),
+            _method("numpy", [{"name": "array", "kind": "data"}], ["h"]),
+            _method("cat", [{"name": "result", "kind": "tensor"}], ["tensors", "dim"]),
+            _method("backward", [], ["loss"]), _method("grad", [{"name": "array", "kind": "data"}], ["h"]),
+            _method("capture", [STATE], ["inputs", "outputs"]),
+            _method("function", [{"name": "outputs", "kind": "tensors"}, {"name": "names", "kind": "data"}],
+                    ["function", "positional", "arguments", "inputs"])]},
+        {"name": "Program", "params": [], "methods": [_method("run", [], arrays=[_array("arrays", variadic=True)])]},
+        {"name": "Net", "params": [], "methods": [
+            _method("fit", arrays=[_array("lengths", optional=True), _array("validation_data", variadic=True)])]},
+        {"name": "FoldsCV", "role": "classifier", "params": [{"name": "cv"}], "attributes": [{"name": "coef_"}], "methods": [
+            _method("fit", [{"name": "self", "kind": "self"}], op="FIT", positional=["X", "y"],
+                    inputs=[{"name": "X"}, {"name": "y"}]),
+            _method("predict", inputs=[{"name": "X"}], positional=["X"])]}]}
+#: m.tree leaves its distances out unless return_distance is set (the schema's own words of it)
+SCHEMA = {"m.tree": {"params": [{"name": "return_distance", "type": "truthy", "default": False, "pack": {"int": 4}}],
+                     "outputs": [{"name": "children"}, {"name": "distances", "when": {"int": 4, "equals": 1}}]}}
+
+
+def _checks(test):
+    """The checks that refuse `test`, as a sorted list."""
+    return sorted({check for check, _why in CW.test_problems(test, CW.Reader(CW.tables(MANIFEST, SCHEMA)))})
+
+
+def _x(name="$x", data=(1.0, 2.0), **more):
+    return dict({"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [len(data)], "data": list(data)}],
+                 "as": name}, **more)
+
+
+def _node(path, arguments, inputs=(), also=None, positional=None):
+    values = [{"key": "function", "kind": "str", "text": path},
+              {"key": "arguments", "kind": "str", "text": arguments if isinstance(arguments, str) else json.dumps(arguments)}]
+    if positional is not None:
+        values.append({"key": "positional", "kind": "str", "text": json.dumps(positional)})
+    return {"method": "function", "values": values + [{"key": "inputs", "ref": r} for r in inputs], "also": also or {}}
+
+
+def _session(*calls, record=False, **more):
+    return dict({"lane": "t", "estimator": "Session", "construct": {"record": record}, "calls": list(calls)}, **more)
+
+
+SOLVE = {"A": {"@input": 0}, "b": {"@input": 1}}
+READ = {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": True}
+
+
+# ---- output
+
+def test_a_functions_output_is_named_by_its_schema():
+    assert _checks({"function": "m.solve", "expect": [{"name": "x", "values": [1.0]}]}) == []
+    assert _checks({"function": "m.solve", "expect": [{"name": "result", "values": [1.0]}]}) == ["output"]
+    # a scorer's own column (conformance_cases.py `_has_output`), a part of an output, the notices
+    for name in ("test_accuracy", "fit_time.data", "notices"):
+        assert _checks({"function": "cv.validate", "expect": [{"name": name, "values": [1.0]}]}) == []
+    assert _checks({"function": "cv.validate", "expect": [{"name": "score_accuracy", "values": [1.0]}]}) == ["output"]
+    # an absence is of an output too: a name nobody answers is always absent
+    assert _checks({"function": "m.solve", "expect": [{"name": "xs", "absent": True}]}) == ["output"]
+
+
+def test_an_output_the_settings_leave_out_is_refused():
+    on = {"function": "m.tree", "values": [{"key": "return_distance", "kind": "bool", "integer": 1}],
+          "expect": [{"name": "distances", "values": [1.0]}]}
+    assert _checks(on) == []
+    assert _checks(dict(on, values=[])) == ["output"]
+    assert _checks(dict(on, values=[], expect=[{"name": "distances", "absent": True}])) == []
+
+
+def test_an_estimator_tests_list_is_of_the_first_digested_call():
+    good = _session(_x("$y"), READ, expect=[{"name": "array", "values": [1.0]}])
+    assert _checks(good) == []
+    assert _checks(dict(good, expect=[{"name": "result", "values": [1.0]}])) == ["output"]
+    assert _checks({"estimator": "FoldsCV", "expect": [{"name": "nothing", "values": [1.0]}],
+                    "call": {"method": "predict", "input": "x"}}) == []  # (its schema names no output)
+
+
+def test_a_later_array_reads_a_field_the_earlier_answer_has():
+    calls = [{"function": "m.solve", "as": "$s"},
+             {"function": "m.mask", "arrays": [{"key": "a", "ref": "$s", "field": "x"}], "digest": True}]
+    assert _checks(_session(*calls)) == []
+    calls[1]["arrays"][0]["field"] = "result"
+    assert _checks(_session(*calls)) == ["output"]
+
+
+@pytest.mark.parametrize("path,arguments,last", [("m.solve", {"A": {"@input": 0}, "b": {"@input": 0}}, 0),
+                                                 ("m.graph", {"a": {"@input": 0}}, 3),
+                                                 ("m.tree", {"X": {"@input": 0}, "return_distance": True}, 1),
+                                                 ("m.tree", {"X": {"@input": 0}}, 0)])
+def test_a_nodes_outputs_are_counted(path, arguments, last):
+    # one tensor an output, four a sparse one, none one the settings leave out
+    assert _checks(_session(_x(), _node(path, arguments, ["$x"], {"$y": "field:outputs#%d" % last}), READ)) == []
+    assert _checks(_session(_x(), _node(path, arguments, ["$x"], {"$y": "field:outputs#%d" % (last + 1)}), READ)) == ["output"]
+
+
+# ---- argument
+
+def test_an_argument_the_callee_does_not_take():
+    good = {"function": "m.solve", "values": [{"key": "device", "kind": "str", "text": "cpu"}],
+            "arrays": [{"key": "A", "data": []}, {"key": "b", "data": []}]}
+    assert _checks(good) == []
+    assert _checks(dict(good, values=[{"key": "driver", "kind": "int", "integer": 1}])) == ["argument"]
+    assert _checks(dict(good, arrays=[{"key": "B", "data": []}])) == ["argument"]
+    assert _checks(_session({"method": "numpy", "values": [{"key": "x", "ref": "$x"}], "digest": True})) == ["argument"]
+    # a test that expects its refusal may be of that very form
+    assert _checks(dict(good, values=[{"key": "driver"}], expect_refusal="TypeError")) == []
+
+
+def test_only_earlier_answers_join_under_one_key():
+    ref, whole = {"key": "tensors", "ref": "$x"}, {"key": "tensors", "kind": "int", "integer": 1}
+    assert _checks(_session(_x(), {"method": "cat", "values": [ref, ref], "digest": True})) == []
+    assert _checks(_session(_x(), {"method": "cat", "values": [ref, whole], "digest": True})) == ["argument"]
+    a = {"key": "arrs", "data": [1.0]}
+    assert _checks({"function": "m.joined", "arrays": [a, a]}) == []
+    assert _checks({"function": "m.mask", "arrays": [{"key": "a"}, {"key": "a"}]}) == ["argument"]
+
+
+def test_a_nodes_arguments_are_the_functions():
+    def of(arguments, inputs=("$x", "$z"), positional=None):
+        return _checks(_session(_x(), _x("$z"), _node("m.solve", arguments, inputs, {"$y": "field:outputs"}, positional), READ))
+    assert of(SOLVE) == [] and of({"b": {"@input": 1}}, positional=[{"@input": 0}]) == []
+    assert of(dict(SOLVE, c=1)) == ["argument"]                                   # no such name
+    assert of({"A": {"@input": [0, 1]}}) == ["argument"]                           # b is left out
+    assert of(SOLVE, positional=[{"@input": 0}]) == ["argument"]                   # A by position and by name
+    assert of('{"A": {"@input": 0}, "A": {"@input": 0}, "b": {"@input": 1}}') == ["argument"]
+    assert of('{"A": {"@input": 0}, "b": {"@input": 1}') == ["argument"]           # no JSON text
+
+
+def test_a_list_of_shards_is_a_list_of_lists():
+    good = _node("m.shards", {"parts": [[{"@input": 0}], [{"@input": 1}]]}, ["$x", "$z"], {"$y": "field:outputs#0"})
+    flat = _node("m.shards", {"parts": [{"@input": 0}, {"@input": 1}]}, ["$x", "$z"], {"$y": "field:outputs#0"})
+    assert _checks(_session(_x(), _x("$z"), good, READ)) == []
+    assert _checks(_session(_x(), _x("$z"), flat, READ)) == ["argument"]
+
+
+# ---- input, state
+
+def test_every_input_is_given_and_named():
+    also = {"$y": "field:outputs#0"}
+    assert _checks(_session(_x(), _node("m.solve", SOLVE, ["$x", "$x"], also), READ)) == []
+    assert _checks(_session(_x(), _node("m.solve", SOLVE, ["$x"], also), READ)) == ["input"]
+    assert _checks(_session(_x(), _node("m.solve", SOLVE, ["$x", "$x", "$x"], also), READ)) == ["input"]
+
+
+def test_a_state_is_an_estimators_answer():
+    new = _node("FoldsCV", {"@new": {"cv": 2}}, (), {"$e": "field:outputs#0"})
+
+    def fit(ref):
+        return _node("FoldsCV.fit", {"@state": {"@input": 0}, "X": {"@input": 1}, "y": {"@array": [0, 0, 1, 1]}},
+                     [ref, "$x"], {"$y": "field:outputs#0"})
+    assert _checks(_session(_x(), new, fit("$e"), READ)) == []
+    assert _checks(_session(_x(), new, fit("$x"), READ)) == ["state"]
+    # by position, as a user writes it
+    assert _checks(_session(_x(), _node("FoldsCV.predict", {}, ["$x", "$x"], {"$y": "field:outputs#0"},
+                                        [{"@input": 0}, {"@input": 1}]), READ)) == ["state"]
+
+
+# ---- derivation
+
+def test_a_stated_number_says_where_it_comes_from():
+    stated = {"lane": "t", "expect": {"values": [2.0]}}
+    assert not CW.derived(stated) and CW.states_numbers(stated)
+    for more in ({"expect_source": "the median of 1, 2, 3"}, {"note": "worked by hand"}, {"note": "(6 - 2) / 2 = 2"},
+                 {"note": "a third is 1/3"}, {"expect": [{"values": [2.0], "note": "SciPy's docstring"}]}):
+        assert CW.derived(dict(stated, **more))
+    for note in ("ppf, then logcdf", "alpha=0.5 on 3 rows", "lane w817, 2026-12-23"):
+        assert not CW.derived(dict(stated, note=note))
+    assert not CW.states_numbers({"expect": [{"name": "report", "text": "a"}]})
+    # a rider is a test of its own: its owner's words are not its derivation
+    reader = CW.Reader(CW.tables(MANIFEST))
+    owner = dict(stated, note="by hand", digests=[{"lane": "r", "digest_call": 0, "expect": {"values": [1.0]}}])
+    assert CW.file_problems([owner], reader)[1] == ["r"]
+
+
+def test_the_derivation_list_only_shrinks(tmp_path):
+    assert CW.derivation_problems(["a"], ["a"]) == []
+    assert [p[0] for p in CW.derivation_problems(["a", "new"], ["a"])] == ["new"]
+    assert [p[0] for p in CW.derivation_problems([], ["done"])] == ["done"]
+    listed = tmp_path / "allow.txt"
+    listed.write_text("# why\ncount 2\na\nb\n")
+    assert CW.read_allow(listed) == (["a", "b"], [])
+    listed.write_text("count 1\na\nb\n")
+    assert len(CW.read_allow(listed)[1]) == 1
+    listed.write_text("count %d\n" % (CW.ALLOW_MOST + 1) + "".join("t%d\n" % k for k in range(CW.ALLOW_MOST + 1)))
+    assert len(CW.read_allow(listed)[1]) == 1
+
+
+def test_the_trees_own_list_is_well_formed():
+    names, wrong = CW.read_allow()
+    assert wrong == [] and len(names) <= CW.ALLOW_MOST
+
+
+# ---- session
+
+@pytest.mark.parametrize("call,needs", [({"method": "backward", "values": [{"key": "loss", "ref": "$x"}]}, True),
+                                        ({"method": "grad", "values": [{"key": "h", "ref": "$x"}], "digest": True}, True),
+                                        (_x("$w", values=[{"key": "requires_grad", "kind": "bool", "integer": 1}]), True),
+                                        ({"method": "capture", "values": [{"key": "inputs", "ref": "$x"},
+                                                                          {"key": "outputs", "ref": "$x"}]}, False)])
+def test_a_session_is_made_for_what_its_calls_do(call, needs):
+    assert _checks(_session(_x(), call, record=needs)) == []
+    assert _checks(_session(_x(), call, record=not needs)) == ["session"]
+    # a call that is refused on purpose, and a make of the other kind that the call runs on
+    refused = {k: v for k, v in call.items() if k not in ("as", "digest")}
+    assert _checks(_session(_x(), dict(refused, refusal="needs"), record=not needs)) == []
+    other = _session(_x(), dict(call, on=0), record=not needs, make=[{"estimator": "Session", "construct": {"record": needs}}])
+    assert _checks(other) == []
+
+
+# ---- judged, order, dtype, precondition
+
+def test_two_leading_lists_are_of_one_call():
+    calls = (_x("$y"), READ, READ)
+    same = [{"values": [1.0], "atol": 1e-6}, {"values": [1.0, 2.0], "atol": 1e-3}]
+    assert _checks(_session(*calls, expect=same)) == []
+    two = [{"values": [1.0, 2.0], "atol": 0}, {"values": [5.0, 6.0], "atol": 0}]
+    assert _checks(_session(*calls, expect=two)) == ["judged"]
+
+
+def test_an_optional_array_before_a_list_is_marked_absent():
+    held = {"key": "validation_data", "dtype": "F32", "shape": [1], "data": [0.0]}
+
+    def of(*arrays):
+        return _checks({"estimator": "Net", "calls": [{"method": "fit", "arrays": list(arrays), "digest": True}]})
+    assert of({"key": "lengths", "absent": True}, held, held) == []
+    assert of(held, held) == ["order"]
+
+
+def test_an_answers_type_is_one_the_reader_takes():
+    chain = [_x(), _node("m.mask", {"a": {"@input": 0}}, ["$x"], {"$m": "field:outputs#0"}),
+             _node("m.solve", SOLVE, ["$m", "$x"], {"$y": "field:outputs#0"}), READ]
+    assert _checks(_session(*chain)) == ["dtype"]  # (BOOL into F32, F64)
+    wider = json.loads(json.dumps(MANIFEST))
+    wider["functions"][0]["arrays"][0]["cast_from"].append("BOOL")
+    assert CW.test_problems(_session(*chain), CW.Reader(CW.tables(wider, SCHEMA))) == []
+
+
+def test_the_references_own_refusals():
+    def spline(n, **values):
+        return _checks({"function": "interpolate.splrep", "arrays": [{"key": "x", "rows": n, "cols": 0}, {"key": "y"}],
+                        "values": [{"key": k, "kind": "int", "integer": v} for k, v in values.items()]})
+    assert spline(4) == [] and spline(3, k=2) == []
+    assert spline(3) == ["precondition"]  # (the default degree is 3)
+
+    def derivative(dx):
+        return _checks({"function": "interpolate.bivariate_spline_derivative", "values": [
+            {"key": k, "kind": "int", "integer": v} for k, v in (("kx", 1), ("ky", 1), ("dx", dx), ("dy", 0))]})
+    assert derivative(0) == [] and derivative(1) == ["precondition"]
+
+    def folds(cv):
+        return _checks({"estimator": "FoldsCV", "construct": {"cv": cv}, "calls": [{"method": "fit", "arrays": [
+            {"key": "X"}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]}]})
+    assert folds(2) == [] and folds(3) == ["precondition"]
+    node = _node("FoldsCV", {"@new": {"cv": 3}}, (), {"$e": "field:outputs#0"})
+    fit = _node("FoldsCV.fit", {}, ["$e", "$x"], {"$y": "field:outputs#0"}, [{"@input": 0}, {"@input": 1}, [0, 0, 1, 1]])
+    assert _checks(_session(_x(), node, fit, READ)) == ["precondition"]
+
+
+# ---- the files, on every core, and the table's own reading
+
+def test_the_files_are_read_by_a_pool_in_their_order(tmp_path):
+    for k in range(3):
+        (tmp_path / ("f%d.json" % k)).write_text(json.dumps({"lanes": [
+            {"lane": "bad%d" % k, "function": "m.solve", "expect": [{"name": "y%d" % k, "values": [1.0]}]}]}))
+    problems, underived = CW.tree_read(MANIFEST, SCHEMA, sorted(tmp_path.glob("*.json")))
+    assert [(name, check) for name, check, _why in problems] == [("bad%d" % k, "output") for k in range(3)]
+    assert underived == ["bad0", "bad1", "bad2"]
+
+
+def test_no_finite_check_stands_beside_a_stated_infinity():
+    # w935's C2: the schema's "finite" on the output an estimator test states an infinity of
+    held = [{"of": "array", "dtype": "F32", "finite": True}, {"of": "other", "finite": True}]
+    assert T._less_stated_nonfinite(held, {"expect": [{"values": [1.0], "atol": 0.0}]}) == held
+    assert T._less_stated_nonfinite(held, {"expect": [{"values": ["inf"], "atol": 0.0}]}) == [
+        {"of": "array", "dtype": "F32"}, {"of": "other", "finite": True}]
+    assert T._less_stated_nonfinite(held, {"expect": [{"name": "other", "values": ["nan"], "atol": 0.0}]}) == [
+        held[0], {"of": "other", "answered": True}]
