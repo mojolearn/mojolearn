@@ -41,7 +41,7 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
 
 AN ARRAY LENT ON THE DEVICE (lanes w923, w925, w928; the schema's "device_read") is a slot of the resident store over the
 lent words (core/device_lent.mojo `LentSlots.word`), which the companion's own upload copies device to device
-(core/fold_x_device.mojo `fold_x_fill`), or a device record Ridge's fit reads (`_ridge_there`). The family's context is the
+(core/fold_x_device.mojo `fold_x_fill`), or the record Ridge's fit reads (core/estimator_form.mojo `FormX`). The family's context is the
 session's (x_linear/device.mojo `linear_ctx`), so nothing waits before the fit and Metal reads it there too. Read this way:
 X, lars_path's and check_increasing's y, lars_path_gram's two arrays, the isotonic functions' y. Every answer is a host
 field: a path's steps, a model's coefficients or one number, which the fits hand home as model structure. The other
@@ -58,21 +58,19 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.member_abi import MemberMatrix
+from core.member_abi import MEMBER_OP_FIT, MemberMatrix
 from core.lent_sparse import HomeSparse, sparse_values_lent
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
-from core.device_array_rule import DEVICE_ARRAY_OWN
 from core.device_lent import LentAnswers, LentSlots, device_view, lent_home
-from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_METAL
-from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.estimator_form import EstimatorForm
+from core.device_route import VENDOR_METAL
+from core.device_write import on_device
+from core.estimator_form import EstimatorForm, FormX
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.session_context import sequence_ctx
-from core.verify_c import verify_c_fit
 from core.result_store import ResultArray, result_mint
 from core.result_array import result_notices_append
 from core.host_parallel import host_parallelize
@@ -297,19 +295,18 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var t = max(q[_T], 1) if q[_RANK] == 2 else 1
     var weights = MemberMatrix(a[2], n, 1, MEMBER_F32) if a[2] != 0 else MemberMatrix()
     var dense = List[Float32]()
-    var there = (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0 and on_device(q[_X_DTYPE]) and n * q[_D] > 0
-    if there and MEMBER_ROUTE_VENDOR != VENDOR_METAL:
-        _ridge_there(form, a, n, q[_D], t, weights)
-    else:
-        var x_at: Int
-        if there:  # (Metal: Ridge's fit runs on a context of its own, which reads no buffer of the session's)
-            dense = lent_home(a[0], n * q[_D])
-            x_at = Int(dense.unsafe_ptr())
-        else:
-            var lent = LentSlots()  # (a dense X is the host's here: no slot is made)
-            x_at = _x_words(a, q, String("ridge_regression"), dense, lent)
-        form.fit(MemberMatrix(x_at, n, q[_D], MEMBER_F32),
-                 MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x_at = a[0]
+    var x_dtype = q[_X_DTYPE]
+    if (x_dtype & SPARSE_LAYOUT_BIT) != 0:
+        var lent = LentSlots()  # (a sparse X is made dense on the host: no slot is made)
+        x_at = _x_words(a, q, String("ridge_regression"), dense, lent)
+        x_dtype = MEMBER_F32
+    # rows lent on the device (lane w925): Ridge reads its hand-off X (glm/linear_member.mojo `_handoff_op`) under the
+    # class's own admission and refusals, but on Metal, whose contexts copy no buffer of another: there they come home
+    var x = FormX(form, x_at, n, q[_D], x_dtype, MEMBER_OP_FIT, MEMBER_ROUTE_VENDOR != VENDOR_METAL)
+    form.fit(x.view, MemberMatrix(a[1], n, t, MEMBER_F32), weights, 0, MemberMatrix(), List[String](),
+             List[SchemaValue]())
+    x.keep()
     _ = len(dense)  # read by the fit through X's address
     form.attribute(String("coef_"), String("coef"), fields)
     if q[_I + 2] != 0:
@@ -322,30 +319,6 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         form.notices(texts, categories)
     _say_dense(a, q, String("ridge_regression"), texts, categories)
     result_notices_append(fields, texts, categories)  # (nothing without a notice)
-
-
-def _ridge_there(form: EstimatorForm, a: _IntP, n: Int, d: Int, t: Int, weights: MemberMatrix) raises:
-    """`EstimatorForm.fit` of an X that lies on the device: the C fit is given the record a session's estimator node gives
-    it (autograd/function_lend.mojo `fn_lend_record`; capi `_strided_in`), so Ridge reads its hand-off X
-    (glm/linear_member.mojo `_handoff_op`) under the class's own admission and refusals. Once per such call."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
-    else:
-        sequence_ctx().synchronize()  # the member copies the words on its own queue
-        var record = List[Int64](length=DEVICE_ARRAY_WORDS, fill=Int64(0))
-        record[0] = Int64(a[0])
-        record[1] = Int64(MEMBER_F32)
-        record[2] = 2
-        record[3] = Int64(MEMBER_ROUTE_VENDOR)
-        record[6] = Int64(n)  # the extents
-        record[7] = Int64(d)
-        record[14] = Int64(4 * d)  # the byte strides
-        record[15] = 4
-        verify_c_fit(form.family, form.state, Int(record.unsafe_ptr()), n, d,
-                     MEMBER_F32 | DEVICE_ARRAY_BIT | DEVICE_ARRAY_OWN, a[1], n, t, MEMBER_F32,
-                     weights.data if weights.rows > 0 else 0, weights.rows, MEMBER_F32, 0, 0, List[String](),
-                     List[SchemaValue]())
-        _ = len(record)  # read through its address by the fit
 
 
 def _given_gram(a: _IntP, q: _IntP, d: Int, name: String) raises -> List[Float32]:

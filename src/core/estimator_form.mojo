@@ -25,6 +25,7 @@ x_prep/prep_fn_entry.mojo `_form` (the preprocessing function forms, lane w520-s
   .attribute(name, field, fields)              fitted attribute `name` as presented, appended under the name `field`
   .call(operation, x, field, fields)           one call of a rows method (transform) on the fitted state, its first
                                                output appended under the name `field`
+  FormX(form, address, rows, cols, dtype_word) the X such a fit or call takes, lent on the device or the host's
   .notices(texts, categories)                  the warnings the fit left, as the class's caller reads them (lane w708a)
 
 Imports: the slot's wrappers (core/verify_c.mojo: the slot, the named values' C form, column calls), the member ABI's
@@ -34,12 +35,18 @@ CARE: once per public call: one construction, one fit (the class's own program),
 read an adapter makes after `Class().fit(X)`), one free. Nothing per row, element or iteration runs here. State: none
 kept between calls (the C state lives for the call only).
 """
+from core.device_array_rule import device_lend_record, device_lend_word
+from core.device_lent import lent_home
+from core.device_write import on_device
 from core.member_abi import MemberMatrix, MEMBER_OP_FIT
 from core.member_dtypes import MEMBER_F32
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray, result_at
+from core.session_context import sequence_ctx
 from core.verify_c import (
-    verify_c_new, verify_c_fit, verify_c_call, verify_c_present, verify_c_free, verify_c_result_free, verify_c_notices,
+    verify_c_new, verify_c_fit, verify_c_call, verify_c_present, verify_c_free, verify_c_member_reads,
+    verify_c_result_free, verify_c_notices,
 )
 
 
@@ -85,18 +92,18 @@ struct EstimatorForm(Movable):
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int, dst: MemberMatrix,
             fit_keys: List[String], fit_values: List[SchemaValue]) raises:
-        """ONE fit of the class on X (float32 rows x cols; y and the weights given or not: rows 0), with the fit
-        method's keywords (`fit_keys` / `fit_values`: NMF's W and H), through mojolearn_member_fit, or with a fit
+        """ONE fit of the class on X (float32 rows x cols, the host's or the record `FormX` lends; y and the weights given
+        or not: rows 0), with the fit method's keywords (`fit_keys` / `fit_values`: NMF's W and H), through mojolearn_member_fit, or with a fit
         output (`fit_output` the op, `dst` its float32 rows x cols buffer) through mojolearn_member_call_named."""
         var y_at = y.data if y.rows > 0 else 0
         var w_at = weights.data if weights.rows > 0 else 0
         var w_len = weights.rows * max(weights.cols, 1) if weights.rows > 0 else 0
         if fit_output == 0:
-            verify_c_fit(self.family, self.state, x.data, x.rows, x.cols, MEMBER_F32, y_at, y.rows, y.cols,
+            verify_c_fit(self.family, self.state, x.data, x.rows, x.cols, x.dtype, y_at, y.rows, y.cols,
                          MEMBER_F32, w_at, w_len, MEMBER_F32, 0, 0, fit_keys, fit_values)
             return
         var shape: List[Int64] = [Int64(dst.rows), Int64(dst.cols)]
-        var handle = verify_c_call(self.family, self.state, MEMBER_OP_FIT, x.data, x.rows, x.cols, MEMBER_F32, y_at,
+        var handle = verify_c_call(self.family, self.state, MEMBER_OP_FIT, x.data, x.rows, x.cols, x.dtype, y_at,
                                    y.rows, y.cols, MEMBER_F32, w_at, w_len, MEMBER_F32, fit_keys, fit_values,
                                    List[String](), List[Int](), List[Int64](), List[Int](), List[Int64](), dst.data, 2,
                                    Int(shape.unsafe_ptr()), MEMBER_F32, fit_output)
@@ -115,7 +122,7 @@ struct EstimatorForm(Movable):
     def call(mut self, operation: Int, x: MemberMatrix, field: String, mut fields: List[ResultArray]) raises:
         """One call of a rows method (MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT) on the fitted state over X (float32): its
         first output, sized and kept by the core, appended under `field`."""
-        var handle = verify_c_call(self.family, self.state, operation, x.data, x.rows, x.cols, MEMBER_F32, 0, 0, 0,
+        var handle = verify_c_call(self.family, self.state, operation, x.data, x.rows, x.cols, x.dtype, 0, 0, 0,
                                    MEMBER_F32, 0, 0, MEMBER_F32, List[String](), List[SchemaValue](), List[String](),
                                    List[Int](), List[Int64](), List[Int](), List[Int64](), 0, 0, 0, 0, 0)
         if handle == 0:
@@ -127,3 +134,46 @@ struct EstimatorForm(Movable):
             verify_c_free(self.family, self.state)
         except:
             pass
+
+
+struct FormX(Movable):
+    """The X of one operation of a form's class, as `EstimatorForm.fit` and `.call` take it (`view`): the caller's rows x cols
+    host words, or float32 rows lent on the device (lane w925a's `_FormX` of decomposition/forms_entry.mojo, moved here by
+    lane w928 to serve x_linear/linear_fn_entry.mojo too). The class is asked, as a session asks it of an estimator of its own
+    (core/verify_c.mojo `verify_c_member_reads`), whether it reads that operation's rows where they lie; it is then lent the
+    record a session lends (core/device_array_rule.mojo `device_lend_record`), and its member tests them there before its
+    state changes. Rows it reads on the host come home once. Named after the operation (`keep`). One bit test and two empty
+    lists for host rows."""
+    var record: List[Int64]
+    var home: List[Float32]
+    var view: MemberMatrix
+
+    def __init__(out self, form: EstimatorForm, address: Int, rows: Int, cols: Int, dtype_word: Int,
+                 operation: Int = MEMBER_OP_FIT, known: Bool = False) raises:
+        """`dtype_word`: the array's (core/device_write.mojo DEVICE_ARRAY_BIT); `known`: the entry knows that the class reads
+        such rows there, and does not ask."""
+        self.record = List[Int64]()
+        self.home = List[Float32]()
+        self.view = MemberMatrix(address, rows, cols, MEMBER_F32)
+        if not on_device(dtype_word) or rows * cols <= 0:
+            return
+        if not known and not verify_c_member_reads(form.family, form.state, operation, -1):
+            self.home = lent_home(address, rows * cols)
+            self.view.data = Int(self.home.unsafe_ptr())
+            return
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            sequence_ctx().synchronize()  # the member copies the words on its own queue
+            self.record = device_lend_record(address, MEMBER_F32, [rows, cols])
+            self.view.data = Int(self.record.unsafe_ptr())
+            self.view.dtype = device_lend_word(MEMBER_F32)
+
+    def fit(self, mut form: EstimatorForm, fit_output: Int, dst: MemberMatrix, keys: List[String],
+            values: List[SchemaValue]) raises:
+        """`EstimatorForm.fit` on these rows alone (no y, no weights)."""
+        form.fit(self.view, MemberMatrix(), MemberMatrix(), fit_output, dst, keys, values)
+
+    def keep(self):
+        """Named after the operation that read the rows."""
+        pass

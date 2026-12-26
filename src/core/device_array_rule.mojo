@@ -8,7 +8,9 @@ w701b; `_live_device_address`, lane w703b). A leaf over the library's column wor
 imports another's layer.
 CARE: two compares per device array per call, and its extents once; the texts are built on the refusal only. A caller
 that runs once a training step tests `device_array_served` first and names the array for the refusals after it."""
-from core.device_route import VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
+from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
+from core.device_write import DEVICE_ARRAY_BIT
+from core.member_dtypes import member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
 
@@ -32,6 +34,33 @@ comptime _READ_ONLY = 16
 #: comes from a caller (whose device array is a DLPack tensor), so it needs no vendor test, and it is the one device
 #: array a Metal library's function reads: DLPack hands out no Metal address
 comptime DEVICE_ARRAY_OWN = 1 << 40
+
+#: where a device record holds its extents and its byte strides (core/device_route.mojo DEVICE_ARRAY_WORDS)
+comptime DEVICE_LEND_EXTENTS = 6
+comptime _DEVICE_LEND_STRIDES = 14
+
+
+def device_lend_word(dtype: Int) -> Int:
+    """The dtype word of an array of MEMBER dtype `dtype` this library lends where it lies (DEVICE_ARRAY_OWN)."""
+    return dtype | DEVICE_ARRAY_BIT | DEVICE_ARRAY_OWN
+
+
+def device_lend_record(address: Int, dtype: Int, dims: List[Int]) -> List[Int64]:
+    """The device record of the C-order array of `dims` at device `address` (this library's device 0): what a session lends a
+    function or an estimator (autograd/function_lend.mojo) and a function's entry the class it fits
+    (core/estimator_form.mojo `FormX`). Once per lent array."""
+    var words = List[Int64](length=DEVICE_ARRAY_WORDS, fill=Int64(0))
+    words[0] = Int64(address)
+    words[1] = Int64(dtype)
+    words[2] = Int64(len(dims))
+    words[3] = Int64(MEMBER_ROUTE_VENDOR)
+    var step = member_dtype_bytes(dtype)
+    for back in range(len(dims)):  # small-loop(one array's axes, last first: at most 8)
+        var axis = len(dims) - 1 - back
+        words[DEVICE_LEND_EXTENTS + axis] = Int64(dims[axis])
+        words[_DEVICE_LEND_STRIDES + axis] = Int64(step)
+        step *= dims[axis]
+    return words^
 
 
 def _c_order(words: MutPointer[Int64, MutUntrackedOrigin], item: Int) -> Bool:

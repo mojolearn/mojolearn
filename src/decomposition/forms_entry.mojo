@@ -44,7 +44,7 @@ THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowe
             float64 elements, their count in ints 7), 5 reserved. A dict parameter (lane w849: metric_params, fun_args)
             takes two free addresses, its numbers and its keys (`_Settings.put_dict`); the trees' connectivity is at 2
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
-  ints      0 n, 1 d, 2 3 the rows and columns of address 2 (k_means: the element count in 2), 4 5 of address 3, 6 X's dtype word (`_FormX`), 7 the element count of address 4;
+  ints      0 n, 1 d, 2 3 the rows and columns of address 2 (k_means: the element count in 2), 4 5 of address 3, 6 X's dtype word (`_form_x`), 7 the element count of address 4;
             8 .. the operation's parameters (each operation's `_op_*` names its words), every enum as the code of the
             function row's spellings, every int-or-None with its given flag
   floats    0 .. the operation's float parameters
@@ -61,17 +61,14 @@ from core.member_abi import (
     MemberMatrix, MEMBER_OP_TRANSFORM, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     member_new, member_call, member_call_of, member_free,
 )
-# lane w925a: X lent on the device (`_FormX`, `_nmf_fixed_h`)
-from core.device_array_rule import DEVICE_ARRAY_OWN
+# lane w925a: X lent on the device (`_form_x`, `_nmf_fixed_h`)
 from core.device_lent import LentSlots, lent_home
-from core.device_route import DEVICE_ARRAY_WORDS, VENDOR_METAL
-from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.estimator_form import _take_fields
+from core.device_route import VENDOR_METAL
+from core.device_write import on_device
 from core.member_abi import MEMBER_HOME_HANDOFF, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT
 from core.member_device_io import member_device_x
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
-from core.verify_c import verify_c_call, verify_c_fit, verify_c_member_reads, verify_c_result_free
 # lane w849: non_negative_factorization(update_H=False) runs the NMF member's transform on a given H
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -82,7 +79,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 from core.fn_words import fn_given, fn_word_int
-from core.estimator_form import EstimatorForm
+from core.estimator_form import EstimatorForm, FormX
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.lent_options import lent_options  # lane w849: a dict parameter (metric_params, fun_args)
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
@@ -133,11 +130,9 @@ comptime _M2_ROWS = 2
 comptime _M2_COLS = 3
 comptime _M3_ROWS = 4
 comptime _M3_COLS = 5
-comptime _X_DTYPE = 6  # X's dtype word where its row may be lent on the device (`_FormX`); 0 elsewhere
+comptime _X_DTYPE = 6  # X's dtype word where its row may be lent on the device (`_form_x`); 0 elsewhere
 comptime _P_ROWS = 7
 comptime _I = 8
-#: the dtype word of the rows a form lends its class (autograd/function_lend.mojo `fn_lend_word`)
-comptime _LENT_X = MEMBER_F32 | DEVICE_ARRAY_BIT | DEVICE_ARRAY_OWN
 
 
 # ---------------------------------------------------------------- the values a class's constructor reads
@@ -232,71 +227,10 @@ def _x(a: _IntP, q: _IntP) -> MemberMatrix:
     return MemberMatrix(a[0], q[_N], q[_D], MEMBER_F32)
 
 
-struct _FormX(Movable):
-    """The X of one operation of a form's class: the caller's host words, or float32 rows lent on the device (lane w925a;
-    ints 6 is X's dtype word). The class is asked, as a session asks it of an estimator of its own (core/verify_c.mojo
-    `verify_c_member_reads`), whether it reads that operation's rows where they lie; it is then lent the record a
-    session lends, and its member tests them there before its state changes. Rows it reads on the host come home once.
-    Named after the operation. One bit test and two empty lists for host rows."""
-    var record: List[Int64]
-    var home: List[Float32]
-    var view: MemberMatrix
-
-    def __init__(out self, form: EstimatorForm, a: _IntP, q: _IntP, operation: Int = MEMBER_OP_FIT) raises:
-        self.record = List[Int64]()
-        self.home = List[Float32]()
-        self.view = _x(a, q)
-        if not on_device(q[_X_DTYPE]) or q[_N] * q[_D] <= 0:
-            return
-        if not verify_c_member_reads(form.family, form.state, operation, -1):
-            self.home = lent_home(a[0], q[_N] * q[_D])
-            self.view.data = Int(self.home.unsafe_ptr())
-            return
-        comptime if not MEMBER_ROUTE_COLUMN_HOST:
-            sequence_ctx().synchronize()  # the member copies the words on its own queue
-        self.record = List[Int64](length=DEVICE_ARRAY_WORDS, fill=Int64(0))
-        self.record[0] = Int64(a[0])
-        self.record[1] = Int64(MEMBER_F32)
-        self.record[2] = 2
-        self.record[3] = Int64(MEMBER_ROUTE_VENDOR)
-        self.record[6] = Int64(q[_N])  # the extents
-        self.record[7] = Int64(q[_D])
-        self.record[14] = Int64(4 * q[_D])  # the byte strides
-        self.record[15] = 4
-        self.view.data = Int(self.record.unsafe_ptr())
-
-    def fit(self, mut form: EstimatorForm, fit_output: Int, dst: MemberMatrix, keys: List[String],
-            values: List[SchemaValue]) raises:
-        """`EstimatorForm.fit` on these rows alone (no y, no weights)."""
-        if len(self.record) == 0:
-            form.fit(self.view, MemberMatrix(), MemberMatrix(), fit_output, dst, keys, values)
-            return
-        if fit_output == 0:
-            verify_c_fit(form.family, form.state, self.view.data, self.view.rows, self.view.cols, _LENT_X, 0, 0, 0,
-                         MEMBER_F32, 0, 0, MEMBER_F32, 0, 0, keys, values)
-            return
-        var shape: List[Int64] = [Int64(dst.rows), Int64(dst.cols)]
-        var handle = verify_c_call(form.family, form.state, MEMBER_OP_FIT, self.view.data, self.view.rows, self.view.cols,
-                                   _LENT_X, 0, 0, 0, MEMBER_F32, 0, 0, MEMBER_F32, keys, values, List[String](),
-                                   List[Int](), List[Int64](), List[Int](), List[Int64](), dst.data, 2,
-                                   Int(shape.unsafe_ptr()), MEMBER_F32, fit_output)
-        _ = len(shape)  # read through its address during the call (AGENTS.md part 6)
-        verify_c_result_free(handle)
-
-    def transform(self, mut form: EstimatorForm, var name: String, mut fields: List[ResultArray]) raises:
-        """The class's transform of these rows, as the field `name`."""
-        if len(self.record) == 0:
-            form.call(MEMBER_OP_TRANSFORM, self.view, name, fields)
-            return
-        var handle = verify_c_call(form.family, form.state, MEMBER_OP_TRANSFORM, self.view.data, self.view.rows,
-                                   self.view.cols, _LENT_X, 0, 0, 0, MEMBER_F32, 0, 0, MEMBER_F32, List[String](),
-                                   List[SchemaValue](), List[String](), List[Int](), List[Int64](), List[Int](),
-                                   List[Int64](), 0, 0, 0, 0, 0)
-        _take_fields(handle, String(""), name, fields)
-
-    def keep(self):
-        """Named after the operation that read the rows."""
-        pass
+@always_inline
+def _form_x(form: EstimatorForm, a: _IntP, q: _IntP, operation: Int = MEMBER_OP_FIT) raises -> FormX:
+    """The X of one operation of a form's class, whose schema row may lend it on the device (core/estimator_form.mojo)."""
+    return FormX(form, a[0], q[_N], q[_D], q[_X_DTYPE], operation)
 
 
 @always_inline
@@ -424,7 +358,7 @@ def _op_mean_shift(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) 
     s.put_flag(String("cluster_all"), q[_I + 3])
     s.put_int(String("max_iter"), fn_word_int(q, _I + 4))
     var form = EstimatorForm(String("MeanShift"), String("mean_shift"), s.keys, s.values)
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     form.attribute(String("cluster_centers_"), String("cluster_centers"), fields)
@@ -475,7 +409,7 @@ def _op_compute_optics_graph(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         String("kd_tree"), String("brute")]))
     s.put_int(String("leaf_size"), fn_word_int(q, _I + 4))
     var form = EstimatorForm(String("OPTICS"), String("compute_optics_graph"), s.keys, s.values)
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     form.attribute(String("ordering_"), String("ordering_"), fields)
@@ -587,7 +521,7 @@ def _op_dict_learning(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray
     var form = EstimatorForm(String("DictionaryLearning"), String("dict_learning"), s.keys, s.values)
     var n = q[_N]
     var code = List[Float32](length=max(n * k, 1), fill=Float32(0))
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, MEMBER_OP_TRANSFORM, MemberMatrix(Int(code.unsafe_ptr()), n, k, MEMBER_F32), List[String](),
           List[SchemaValue]())
     x.keep()
@@ -624,12 +558,12 @@ def _op_dict_learning_online(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     s.put_float(String("tol"), f[1])
     s.put_int_or_none(String("max_no_improvement"), q, _I + 11, _I + 12)
     var form = EstimatorForm(String("MiniBatchDictionaryLearning"), String("dict_learning_online"), s.keys, s.values)
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     if q[_I + 2] != 0:
-        var rows = _FormX(form, a, q, MEMBER_OP_TRANSFORM)  # (the fitted state is asked for its transform's rows)
-        rows.transform(form, String("code"), fields)
+        var rows = _form_x(form, a, q, MEMBER_OP_TRANSFORM)  # (the fitted state is asked for its transform's rows)
+        form.call(MEMBER_OP_TRANSFORM, rows.view, String("code"), fields)
         rows.keep()
     form.attribute(String("components_"), String("dictionary"), fields)
 
@@ -784,7 +718,7 @@ def _op_nmf(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     fit.put_matrix(String("H"), a[3], q[_M3_ROWS], q[_M3_COLS])
     var form = EstimatorForm(String("NMF"), String("non_negative_factorization"), s.keys, s.values)
     var w = List[Float32](length=max(n * k, 1), fill=Float32(0))
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, MEMBER_OP_TRANSFORM, MemberMatrix(Int(w.unsafe_ptr()), n, k, MEMBER_F32), fit.keys, fit.values)
     x.keep()
     fields.append(_float32_field(String("W"), w^, n, k))
@@ -815,7 +749,7 @@ def _op_lle(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     s.put_float(String("modified_tol"), f[3])
     _random_state(s, q, _I + 5)
     var form = EstimatorForm(String("LocallyLinearEmbedding"), String("locally_linear_embedding"), s.keys, s.values)
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     form.attribute(String("embedding_"), String("Y"), fields)
@@ -879,7 +813,7 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     var n = q[_N]
     var d = q[_D]
     var compute = q[_I + 9] != 0
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     if compute:
         # the sources' width, as the member sizes them (decomposition/xdecomp_member.mojo `_fit_ica_rows`):
         # min(n, d), or min(n_components, min(n, d)) when whitening with n_components given
@@ -930,7 +864,7 @@ def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
         s.put_none(String("support_fraction"))
     _random_state(s, q, _I + 1)
     var form = EstimatorForm(String("MinCovDet"), String("fast_mcd"), s.keys, s.values)
-    var x = _FormX(form, a, q)
+    var x = _form_x(form, a, q)
     x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
     x.keep()
     form.attribute(String("raw_location_"), String("location"), fields)
