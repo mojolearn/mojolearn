@@ -47,7 +47,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import identical_mul64
 from metrics.metrics_exp_common_run import MX_NONE
-from metrics.metric_lent import metric_check_weights
+from core.device_write import on_device
+from metrics.metric_lent import MetricLent, metric_check_weights
 from metrics.metrics_fn_kept import fn_kept_open, fn_kept_buffer, fn_code_input
 from metrics.metrics_fn_lent import fn_lab_of, fn_unit_range  # lane w911: arrays lent on the device
 from metrics.metrics_fn_labels import (
@@ -527,7 +528,7 @@ struct _Indicators(Movable):
         self.held = held^
 
 
-def _indicators(table: Int, i: Int, which: String) raises -> _Indicators:
+def _indicators(table: Int, i: Int, which: String, mut lent: MetricLent) raises -> _Indicators:
     """Item i of the ARRAY LIST `which` (a or b): a 2-D array, float32 or bool (module note)."""
     var t = _I64P(unsafe_from_address=table)
     var at = 1 + _LIST_WORDS * i
@@ -548,6 +549,8 @@ def _indicators(table: Int, i: Int, which: String) raises -> _Indicators:
         raise Error("ValueError: consensus_score: " + which + " holds two 2-D indicator arrays (rows, columns), each "
                     + "(n_biclusters, n); got an array of rank " + String(rank))
     var count = rows * cols
+    if on_device(dtype):  # float32 lent on the device (lane w911): the hand-off word of its slot, entered in `lent.kept`
+        return _Indicators(lent.side(address, dtype, count), rows, cols, List[Float32]())
     if dtype == _DTYPE_F32:
         return _Indicators(address, rows, cols, List[Float32]())
     if dtype != _DTYPE_BOOL:
@@ -571,7 +574,7 @@ def _indicators(table: Int, i: Int, which: String) raises -> _Indicators:
     return _Indicators(at_held, rows, cols, held^)
 
 
-def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicators) raises:
+def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicators, mut lent: MetricLent) raises:
     """`_check_rows_and_columns` of one tuple: exactly two arrays, of one length (`check_consistent_length`)."""
     # an empty tuple lends no table (core/function_call.mojo: address 0 for an ARRAY LIST of no item)
     var items = Int(_I64P(unsafe_from_address=table)[0]) if table != 0 else 0
@@ -579,8 +582,8 @@ def _pair(table: Int, which: String, mut rows: _Indicators, mut cols: _Indicator
         raise Error("ValueError: too many values to unpack (expected 2)")
     if items < 2:
         raise Error("ValueError: not enough values to unpack (expected 2, got " + String(items) + ")")
-    rows = _indicators(table, 0, which)
-    cols = _indicators(table, 1, which)
+    rows = _indicators(table, 0, which, lent)
+    cols = _indicators(table, 1, which, lent)
     if rows.rows != cols.rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows.rows)
                     + ", " + String(cols.rows) + "]")
@@ -594,8 +597,9 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     var a_cols = _Indicators(0, 0, 0, List[Float32]())
     var b_rows = _Indicators(0, 0, 0, List[Float32]())
     var b_cols = _Indicators(0, 0, 0, List[Float32]())
-    _pair(a[FA_TRUE], "a", a_rows, a_cols)
-    _pair(a[FA_PRED], "b", b_rows, b_cols)
+    var lent = MetricLent()
+    _pair(a[FA_TRUE], "a", a_rows, a_cols, lent)
+    _pair(a[FA_PRED], "b", b_rows, b_cols, lent)
     var ka = a_rows.rows
     var kb = b_rows.rows
     var nr = a_rows.cols
@@ -632,8 +636,9 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     plan.stage(OP_BIC_PAIR, ka * kb, [AR, AC, BR, BC, ka, kb, nr, nc, SZ, J])
     var addresses: List[Int] = [a_rows.address, a_cols.address, b_rows.address, b_cols.address]
     var sizes: List[Int] = [ka * nr, ka * nc, kb * nr, kb * nc]
-    var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), 4,
-                                       List[Int]())
+    var arena = metric_slots_run_words(route.with_kept(lent.kept), plan, Int(addresses.unsafe_ptr()),
+                                       Int(sizes.unsafe_ptr()), 4, List[Int]())
+    _ = lent^  # its slots and kept words were the run's
     _ = len(addresses)
     _ = len(sizes)
     _ = len(a_rows.held)  # a bool array's float32 rows, read by the run above
