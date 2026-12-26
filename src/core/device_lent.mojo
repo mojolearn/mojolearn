@@ -28,13 +28,25 @@ file keeps is the special functions' own reading of an operand in another WIDTH,
                  `room` is device words of the run's own. A call that raises before the hand-over frees them.
   LentSlots      lent arrays as slots of the one resident store, for the runs that read an input from a slot (the x_prep
                  and metric programs, and every fit that takes a hand-off X).
-  lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below or above zero), of an array
-                 lent on the device: one launch, one word read back with its wait. No word of the array crosses.
+  lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below or above zero; with
+                 UNIT, 0, 1, another number, one outside the open unit interval), of an array lent on the device: one
+                 launch, one word read back with its wait. No word of the array crosses.
+  handed_words   the same three steps for a run whose request gives each array by ONE address word, a host address or the
+  handed_answer  hand-off word of a slot (`LentSlots.word`, core/fold_x_word.mojo; core/lent_call.mojo makes both): the view
+  handed_land    of the slot's words, or the upload, the new buffer and the download the run always made. One compare an
+                 array. An answer's words are published by the call that made them (core/lent_call.mojo `end`).
+                 (Lane w923a: core/lent_io.mojo, a second body of these steps, is deleted.)
+  lent_home      a lent array brought to the host, for a step the library runs on the CPU.
+
+ON METAL a kernel reads a buffer only through a pointer argument of its launch, on the context that made it. Every view
+here is a `DeviceBuffer` over the lent words on the session's one context, passed as that argument; no kernel receives a hand-off
+word or an address in an integer. What is read is the word order the owner wrote: a view at a multiple of its element size.
 
 A view never outlives the call: the caller's session, or the caller, owns the lent words until the call returns, and an
 answer's words belong to its owner. CARE: every step once per array of a call; a host array pays one Bool test at its
 upload and one at its answer, and makes no list entry. The session's context is asked once per call that answers on the
 device, at its first answer. A CPU library compiles none of the launches (its entries' `comptime if DEVICE`). No state."""
+from std.sys.info import size_of
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_nan_words import device_nan_words
@@ -54,6 +66,11 @@ comptime LENT_NAN = 1
 comptime LENT_INFINITE = 2
 comptime LENT_NEGATIVE = 4
 comptime LENT_POSITIVE = 8
+#: what `lent_marks[.., True]` answers, OR-ed: a word that is neither 0 nor 1; a 0; a 1; a word not strictly inside (0, 1)
+comptime LENT_NOT_BINARY = 1
+comptime LENT_ZERO = 2
+comptime LENT_ONE = 4
+comptime LENT_OUTSIDE_UNIT = 8
 
 comptime _TPB = 256
 #: words a thread of `lent_marks_kernel` reads: a run long enough that the launch has few threads, short enough that a
@@ -140,6 +157,49 @@ def answer_land[D: DType](ctx: DeviceContext, words: DeviceBuffer[D], address: I
         publish_words(ctx, address, count, dtype)
         return
     ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), src_buf=words)
+
+
+@always_inline
+def is_lent_word(word: Int) -> Bool:
+    """Whether an address word is a hand-off word (core/fold_x_word.mojo): a host address is never negative."""
+    return word < 0
+
+
+def lent_address(word: Int, words: Int) raises -> Int:
+    """The device address of the first `words` 4-byte words of the slot hand-off word `word` names."""
+    return Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(word), words))
+
+
+def handed_words[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
+    """`lent_words` of an input a request gives by address word (module note). The upload of host words is enqueued: they
+    stay as they are until the run's wait."""
+    if is_lent_word(word):
+        return device_view[D](ctx, lent_address(word, count * size_of[Scalar[D]]() // 4), count)
+    return lent_words[D](ctx, word, count, False)
+
+
+def handed_answer[D: DType](ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[D]:
+    """`answer_words` of an answer a request places by address word: its own device words, or a buffer to download. Its
+    words are not cleared."""
+    if is_lent_word(word):
+        return device_view[D](ctx, lent_address(word, count * size_of[Scalar[D]]() // 4), count)
+    return answer_words[D](ctx, word, count, False)
+
+
+def handed_land[D: DType, ELSEWHERE: Bool = False](ctx: DeviceContext, words: DeviceBuffer[D], word: Int,
+                                                   count: Int) raises:
+    """The end of an answer of `count` elements placed by address word, enqueued (the caller waits, then names `words`,
+    which holds exactly `count` elements where there are any): the one download, or nothing where `handed_answer` had the
+    run write it where it stays. ELSEWHERE: the run wrote it in storage of its own, so one that stays is copied there."""
+    if count <= 0:
+        return
+    if is_lent_word(word):
+        comptime if ELSEWHERE:
+            var there = handed_answer[D](ctx, word, count)
+            ctx.enqueue_copy(dst_buf=there, src_buf=words)
+            _ = there^  # a view: the slot's owner keeps the words past the run
+        return
+    ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=word), src_buf=words)
 
 
 struct _LentField(Movable):
@@ -273,13 +333,13 @@ struct LentAnswers(Movable):
         self.rooms.clear()
 
 
-def lent_home(address: Int, count: Int) raises -> List[Float32]:
-    """The `count` float32 words lent at device `address`, brought to the host: for a step the library runs on the CPU, whose
-    caller says so in a notice (core/host_ran.mojo). Waits."""
-    var home = List[Float32](length=max(count, 1), fill=Float32(0.0))
+def lent_home[D: DType = DType.float32](address: Int, count: Int) raises -> List[Scalar[D]]:
+    """The `count` elements lent at device `address`, brought to the host: for a step the library runs on the CPU, whose
+    caller says so in a notice (core/host_ran.mojo), or for the words of a refusal. Waits."""
+    var home = List[Scalar[D]](length=max(count, 1), fill=Scalar[D](0))
     if count > 0:
         var ctx = sequence_ctx()
-        var there = lent_words[DType.float32](ctx, address, count, True)
+        var there = lent_words[D](ctx, address, count, True)
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=there)
         ctx.synchronize()
         _ = there^  # read by the copy: named after the wait
@@ -308,33 +368,51 @@ def _mark[U: DType](w: Scalar[U]) -> Int:
         return _marks_of(size > Scalar[U](0x7F800000), size == Scalar[U](0x7F800000), size == Scalar[U](0), size != w)
 
 
-def lent_marks_kernel[U: DType](words: MutPointer[Scalar[U], MutAnyOrigin], flags: MutPointer[Int32, MutAnyOrigin],
-                                count: Int64):
-    """One thread a run of `_RUN` words: 1 stored in the flag of each mark a word of it has. The flags start at 0 and only
-    1 is ever stored, so the threads' order does not matter."""
+@always_inline
+def _unit_mark[U: DType](w: Scalar[U]) -> Int:
+    """The UNIT marks of one finite float word, by integer tests. A word below zero has the sign bit, so as an integer it is
+    above the word of 1."""
+    comptime SIZE = (UInt64(0x7FFFFFFFFFFFFFFF) if U == DType.uint64 else UInt64(0x7FFFFFFF)).cast[U]()
+    comptime ONE = (UInt64(0x3FF0000000000000) if U == DType.uint64 else UInt64(0x3F800000)).cast[U]()
+    if (w & SIZE) == Scalar[U](0):
+        return LENT_ZERO | LENT_OUTSIDE_UNIT
+    if w == ONE:
+        return LENT_ONE | LENT_OUTSIDE_UNIT
+    return LENT_NOT_BINARY | (LENT_OUTSIDE_UNIT if w > ONE else 0)
+
+
+def lent_marks_kernel[U: DType, UNIT: Bool = False](
+    words: MutPointer[Scalar[U], MutAnyOrigin], flags: MutPointer[Int32, MutAnyOrigin], count: Int64,
+):
+    """One thread a run of `_RUN` words: 1 stored in the flag of each mark a word of it has (mark 1 << k in flag k). The
+    flags start at 0 and only 1 is ever stored, so the threads' order does not matter."""
     var n = Int(count)
     var lo = (Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)) * _RUN
     var found = 0
     for i in range(lo, min(lo + _RUN, n)):
-        found |= _mark[U](words.unsafe_load(i))
-    if (found & LENT_NAN) != 0:
+        comptime if UNIT:
+            found |= _unit_mark[U](words.unsafe_load(i))
+        else:
+            found |= _mark[U](words.unsafe_load(i))
+    if (found & 1) != 0:
         flags.unsafe_store(0, Int32(1))
-    if (found & LENT_INFINITE) != 0:
+    if (found & 2) != 0:
         flags.unsafe_store(1, Int32(1))
-    if (found & LENT_NEGATIVE) != 0:
+    if (found & 4) != 0:
         flags.unsafe_store(2, Int32(1))
-    if (found & LENT_POSITIVE) != 0:
+    if (found & 8) != 0:
         flags.unsafe_store(3, Int32(1))
 
 
-def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count: Int) raises -> Int:
-    """The marks (LENT_*) of the `count` float words at device `address` (U uint32: float32; uint64: float64). Waits. Once
-    per lent array whose admission has a rule on its values."""
+def lent_marks[U: DType = DType.uint32, UNIT: Bool = False](ctx: DeviceContext, address: Int, count: Int) raises -> Int:
+    """The marks (LENT_*; with UNIT, of finite words, LENT_NOT_BINARY and the three after it) of the `count` float words at
+    device `address` (U uint32: float32; uint64: float64). Waits. Once per lent array whose admission has a rule on its
+    values."""
     if count <= 0:
         return 0
     var flags = ctx.enqueue_create_buffer[DType.int32](4)
     ctx.enqueue_memset(flags, Int32(0))
-    ctx.enqueue_function[lent_marks_kernel[U]](
+    ctx.enqueue_function[lent_marks_kernel[U, UNIT]](
         MutPointer[Scalar[U], MutAnyOrigin](unsafe_from_address=address), flags.unsafe_ptr(), Int64(count),
         grid_dim=(count + _RUN * _TPB - 1) // (_RUN * _TPB), block_dim=_TPB)
     var home = List[Int32](length=4, fill=Int32(0))
@@ -342,23 +420,18 @@ def lent_marks[U: DType = DType.uint32](ctx: DeviceContext, address: Int, count:
     ctx.synchronize()
     _ = flags^  # written by the launch and read by the copy: named after the wait
     var found = 0
-    if home[0] != 0:
-        found |= LENT_NAN
-    if home[1] != 0:
-        found |= LENT_INFINITE
-    if home[2] != 0:
-        found |= LENT_NEGATIVE
-    if home[3] != 0:
-        found |= LENT_POSITIVE
+    for k in range(4):  # small-loop(the four flags)
+        if home[k] != 0:
+            found |= 1 << k
     return found
 
 
-def lent_slot_marks(x_word: Int, words: Int) raises -> Int:
-    """`lent_marks` of the first `words` float32 words of the slot a hand-off word names (core/fold_x_word.mojo)."""
+def lent_slot_marks[U: DType = DType.uint32, UNIT: Bool = False](x_word: Int, count: Int) raises -> Int:
+    """`lent_marks` of the first `count` float words of the slot a hand-off word names (core/fold_x_word.mojo)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
-        return lent_marks(sequence_ctx(), Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(fold_x_slot(x_word), words)), words)
+        return lent_marks[U, UNIT](sequence_ctx(), lent_address(x_word, count * size_of[Scalar[U]]() // 4), count)
 
 
 struct LentSlots(Movable):
