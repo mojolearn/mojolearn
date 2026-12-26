@@ -50,10 +50,14 @@ comptime AGN_BUDGET = 1 << 25
 #: MOJOLEARN_IDN_PSHAP_RESIDENT: 2^28 float32 words (1 GiB of synthetic rows on the device), a memory bound that
 #: fits every supported GPU.
 comptime AGN_BUDGET_RESIDENT = 1 << 28
-#: x_trees_fast_switches bits (bindings/xtrees_api_pyapi_door.mojo XTREES_FAST_SWITCHES).
+#: bits of the glue image's switch word (xtrees/glue_runs.mojo XTREES_FAST_SWITCHES).
 comptime AGN_SW_KSHAP_FAST_BATCH = 8
 comptime AGN_SW_IDN_SYN_POOL = 16
 comptime AGN_SW_PSHAP_DELTA = 32
+#: the image runs a flat forest on the device inside the explainer's stream (a GPU image: `identical`, and `fast` on
+#: NVIDIA and AMD); an `identical` image that sets it holds the resident linear route too
+#: (xtrees/agnostic_device.mojo PSHAP_IDN_RESIDENT)
+comptime AGN_SW_DEVICE_MODEL = 64
 
 
 trait AgnModel(Movable & Deinitable):
