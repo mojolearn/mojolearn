@@ -8,7 +8,7 @@ HELD FOR THE CALL (`IvpHeld`, every call of a GPU library): the states' workspac
 whose record fills goes on from them, where the workspace came home and went up again at every full record. STAYING (a call
 that was lent an array): the full records too, and the answers made of them.
 
-  ivp_states_launch   the states at t_eval, a row a time, as y: (n, m) a state, NaN where the state did not come
+  states_answer       (of `IvpHeld`) the states at t_eval, a row a time, as y: (n, m) a state, NaN where the state did not come
   ivp_turn_launch     rows [.., y, ..] of a record as the columns of y, (n, m), from column `at` on
   ivp_order_launch    a state a row, in the order `order` gives the columns
   ivp_gather_launch   odeint's y, (times, n): each time the held row `row` names, y0 itself at the first
@@ -20,7 +20,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import _nd_nan
 from core.cast_in import f64_to_f32_bits
-from core.d64_words import dneg, dsub, dw
+from core.d64_words import dsub, dw
 from core.device_lent import LentAnswers, device_view, publish_words
 from core.hostptr import f32_ptr
 from core.member_abi import MEMBER_F32
@@ -86,8 +86,7 @@ def ivp_times_kernel(src: PW, dst: PF, start: UInt64, down: Int32, words: Int64)
     var t = _gid()
     if t >= Int(words):
         return
-    var since = dsub(src[t], start)
-    dst[t] = bitcast[DType.float32](f64_to_f32_bits(dneg(since) if down != 0 else since))
+    dst[t] = bitcast[DType.float32](f64_to_f32_bits(dsub(start, src[t]) if down != 0 else dsub(src[t], start)))
 
 
 def ivp_times_launch(ctx: DeviceContext, address: Int, mut dst: DeviceBuffer[DType.float32], start: Float64, down: Bool,
