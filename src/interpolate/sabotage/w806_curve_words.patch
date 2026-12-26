@@ -1,11 +1,9 @@
 diff --git a/interpolate/curve_run.mojo b/interpolate/curve_run.mojo
 --- a/interpolate/curve_run.mojo
 +++ b/interpolate/curve_run.mojo
-@@ -401,6 +401,6 @@
-     answer.made = smooth_curves(run, curve, answer.t, job.s, fp)
+@@ -456,4 +456,4 @@
      answer.fp = fp
-     if answer.made:
--        answer.c = run.values(curve.c_at, (len(answer.t) - job.k - 1) * job.curves)
-+        answer.c = run.values(curve.c_at + 1, (len(answer.t) - job.k - 1) * job.curves)  # SABOTAGE (w806-curve-words): one on
      run.finish()
+-    answer.c = Held[DEVICE](run^, curve.c_at, (len(answer.t) - job.k - 1) * job.curves)
++    answer.c = Held[DEVICE](run^, curve.c_at + 1, (len(answer.t) - job.k - 1) * job.curves)  # SABOTAGE (w806-curve-words): one on
      return answer^
