@@ -1,12 +1,21 @@
 diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
 --- a/spectral/sparse_linalg_fn_entry.mojo
 +++ b/spectral/sparse_linalg_fn_entry.mojo
-@@ -204,7 +204,7 @@
-     """The field x: the solution times 2^back."""
-     var at = fields.alloc(0, [n])
-     ops.fetch(KB_X, n, at)
--    if back != 0:
-+    if back != 0 and n < 0:  # SABOTAGE w740a-system-scale-lost: the scaled system's solution is answered, both columns
-         _scale_in_place(at, n, back)
+@@ -237,7 +237,7 @@
+             itn = lsqr_solve(ops, m, n, ask, words)
+         else:
+             itn = lsmr_solve(ops, m, n, ask, words)
+-        ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), e - f)
++        ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), 0)  # SABOTAGE w740a-system-scale-lost: the scaled system's solution, both columns
+         _word(fields, 1, Int(words[BD_STATE]))
+         _word(fields, 2, itn)
+         if operation == SL_OP_LSQR:
+@@ -277,7 +277,7 @@
+         info = gcrotmk_solve(ops, n, ask, kept)
+     else:
+         info = minres_solve(ops, n, ask)
+-    ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), e - f)
++    ops.answer(KB_X, n, answers.alloc(fields, 0, [n]), 0)  # SABOTAGE w740a-system-scale-lost: the scaled system's solution, both columns
+     _word(fields, 1, info)
 
 

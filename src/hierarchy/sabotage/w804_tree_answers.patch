@@ -67,25 +67,24 @@ diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo
-@@ -125,7 +125,7 @@
-                         + " merges of X's " + String(n) + " observations")
-         r = read_f32(a[1], 4 * m)
+@@ -139,7 +139,7 @@
+     var monocrit = GivenWords(0, 0, False)
      var tree = linkage_admit(_narrow(z), m)
--    fields.append(result_words(String("T"), fcluster_run(ops, tree, t, q[16], q[15], r, List[Float32]())))
-+    fields.append(result_words(String("T"), fcluster_run(ops, tree, 0.0, q[16], q[15], r, List[Float32]())))
+     var own = List[Int32]()
+-    var labels = fcluster_run(ops, tree, t, q[16], q[15], r, monocrit, own)
++    var labels = fcluster_run(ops, tree, 0.0, q[16], q[15], r, monocrit, own)
+     if labels < 0:
+         fields.append(result_words(String("T"), own))
+         return
+@@ -176,6 +176,7 @@
+         var rs = r.slot(ops)
+         ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, rs, 4, column, n, n, s.sizes, most)
+     var answers = ClusterAnswers(r.there)
++    most = ops.zeros(m)  # SABOTAGE (w804-tree-answers): zeros for the subtrees' maxima
+     answers.wide(ops, name^, most, [m], fields)
+     answers.done(ops, fields)
 
-
- def _greatest[O: ClusterOps](
-@@ -159,7 +159,7 @@
-     var got = ops.get(most, m)
-     var wide = List[Float64](capacity=m)
-     for t in range(m):  # small-loop(one widening per merge, once per call)
--        wide.append(Float64(got[t]))
-+        wide.append(Float64(got[t]) + 1.0)
-     fields.append(result_words(name^, wide))
-
-
-@@ -171,7 +171,7 @@
+@@ -188,7 +189,7 @@
      False, with every fault a warning (`warns`)."""
      if len(faults) > 0 and throws:
          raise Error("ValueError: " + faults[0])
@@ -94,7 +93,7 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
      if warns:
          for k in range(len(faults)):  # small-loop(at most seven texts)
              notices.append(faults[k].copy())
-@@ -231,7 +231,7 @@
+@@ -248,7 +249,7 @@
          left[n + t] = Int32(Int(z[4 * t]))
          right[n + t] = Int32(Int(z[4 * t + 1]))
          dist[n + t] = z[4 * t + 2]
@@ -103,7 +102,7 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
      fields.append(field_i64(String("id"), 2 * n - 2))
      fields.append(result_words(String("left"), left))
      fields.append(result_words(String("right"), right))
-@@ -321,9 +321,9 @@
+@@ -351,9 +352,9 @@
      elif operation == TREE_FN_MONOTONIC:
          fields.append(_bool_field(String("monotonic"), monotonic(z, m)))
      elif operation == TREE_FN_CORRESPOND:
