@@ -66,11 +66,11 @@ A session has no float64 tensor to hold more.
 MEMORY of a backward (m, n rows, d coordinates; every value of a backward lives until its end). The errors, scores and
 probabilities: a constant number of arrays of the inputs' size, and no second run of the function but for the median of
 several outputs averaged into one, which the answer does not hold; a matrix of probabilities without `labels` ranks y_true by
-stats.rankdata, which reads the labels on the host, where the function itself encodes them. Tables of the euclidean kind, cosine, correlation and the
-inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of cityblock, chebyshev,
-minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for cityblock, up to
-twelve: their sums over the rows are no product of matrices, and the session has no kernel that folds them a pair at a
-time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
+stats.rankdata, which reads the labels on the host, where the function itself encodes them. Tables of the euclidean kind,
+cosine, correlation and the inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of
+cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for
+cityblock, up to some fifteen: their sums over the rows are no product of matrices, and the session has no kernel that folds
+them a pair at a time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
@@ -569,8 +569,11 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var given_y = r.keep_input(yi)
     var given_q = r.keep_input(qi)
     var given_w = r.keep_input(wi) if wi >= 0 else -1
-    var each_at = root or (by_w and not score)
-    var answer = r.keep_answer() if each_at else -1
+    # the value of each output's mean, where the backward reads it: the answer, or the mean of the terms where the answer is
+    # the outputs' average
+    var each = call.out_shape.count() == d
+    var levels = root or (by_w and not score)
+    var answer = r.keep_answer() if levels and each else -1
     var g = r.gradient()
     var y = r.backward.reshape(r.backward.values(given_y, call.in_ids[yi]), [n, d])
     var q = r.backward.reshape(r.backward.values(given_q, call.in_ids[qi]), [n, d])
@@ -581,17 +584,21 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         # e less its mean is y - (q + that mean)
         var shift = _average(r.backward, r.backward.sub(y, q), w, n)
         q = r.backward.add(q, shift)
-    var term = _term(r.backward, kind, y, q, option, by_w or score, by_y)
+    var term = _term(r.backward, kind, y, q, option, by_w or score or (root and not each), by_q, by_y)
     var dq = -1
     var dy = -1
     var dw = -1
     if not score:
         var share = _shares(call, r.backward, g, d)
-        var each = -1
-        if each_at:
-            each = _each(call, r.backward, name, given_y, given_q, given_w, answer, d)
+        var level = -1
+        if levels and each:
+            level = r.backward.reshape(answer, [1, d])
+        elif levels:
+            level = _average(r.backward, term[0], w, n)
+            if root:
+                level = r.backward.sqrt(level)
         if root:
-            share = r.backward.scale(r.backward.div(share, each), Float32(0.5))
+            share = r.backward.scale(r.backward.div(share, level), Float32(0.5))
         if w < 0:
             share = r.backward.scale(share, Float32(1.0 / Float64(n)))
         else:
@@ -602,7 +609,7 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if by_y:
             dy = r.backward.mul(rows, term[2])
         if by_w:
-            var mean = r.backward.mul(each, each) if root else each
+            var mean = r.backward.mul(level, level) if root else level
             dw = r.backward.sum(r.backward.mul(share, r.backward.sub(term[0], mean)), [1])
     else:
         var axes: List[Int] = [0]
@@ -617,7 +624,7 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             centre = _quantile(r.backward, y, w, option)
         else:
             centre = _average(r.backward, y, w, n)
-        var flat = _term(r.backward, kind, y, centre, option, True, by_y)
+        var flat = _term(r.backward, kind, y, centre, option, True, False, by_y)
         var under = _total(r.backward, flat[0], w, axes)
         var left = r.backward.div(_total(r.backward, term[0], w, axes), under)  # 1 - S
         var weight = r.backward.div(share, under)
@@ -648,15 +655,17 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     # the conditions
     var lines = List[Int]()
     var words = String("the answer is not a finite number")
-    if root:
-        var each = _each(call, r.guard, name, yi, qi, wi, r.n, d)
-        lines.append(_line_where(r.guard, RULE_EQ, each, Float32(0)))
-        words = String("every prediction of an output is exact, where the root of its mean error has no derivative")
-    if score or (kind == _DEVIANCE and by_y):
+    if root and each:
+        lines.append(_line_where(r.guard, RULE_EQ, r.n, Float32(0)))
+    if (root and not each) or score or (kind == _DEVIANCE and by_y):
         var there = r.guard.reshape(r.guard.values(yi, call.in_ids[yi]), [n, d])
         var weights = -1
         if wi >= 0:
             weights = r.guard.reshape(r.guard.values(wi, call.in_ids[wi]), [n, 1])
+        if root and not each:
+            var guess = r.guard.reshape(r.guard.values(qi, call.in_ids[qi]), [n, d])
+            var errors = _term(r.guard, kind, there, guess, option, True, False, False)
+            lines.append(_line_where(r.guard, RULE_EQ, _average(r.guard, errors[0], weights, n), Float32(0)))
         if score:
             lines.append(_constant(r.guard, there, weights))
             words = String("y_true is constant in an output (or the score is not a finite number), where the score jumps")
@@ -668,6 +677,8 @@ def _errors(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             var count = r.guard.sum(r.guard.compare(RULE_EQ, there, centre), [0])
             lines.append(_line_where(r.guard, RULE_GT, count, Float32(1)))
             words += ", or two samples share the quantile it is compared with"
+    if root:
+        words = String("every prediction of an output is exact, where the root of its mean error has no derivative")
     _refuse_lines(r, lines^, words)
     return True
 
