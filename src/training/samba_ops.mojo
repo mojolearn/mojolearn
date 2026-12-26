@@ -21,6 +21,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul_add, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_scan import device_first_nonfinite
 from core.device_zero import enqueue_fill
+from core.lent_io import is_lent_word, lent_in, lent_out, lent_land
 from embedding.checks.embedding_identical import identical_embedding_forward_into
 from autograd.kernels.embedding import identical_embedding_backward_into
 from embedding.checks.embedding_oracle import EmbConfig
@@ -69,14 +70,6 @@ def _refuse_nonfinite(
     )
 
 
-def _upload_f32(
-    ctx: DeviceContext, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int
-) raises -> DeviceBuffer[DType.float32]:
-    var buf = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
-    return buf^
-
-
 #: lane fam2-neural (2026-10-04): THE NON-FINITE REFUSAL ON THE DEVICE. Every
 #: op here walked each float input on the host, one thread, before
 #: uploading it (`_refuse_nonfinite`: m*k + n*k + m*n `isfinite` calls for a
@@ -96,31 +89,27 @@ def _refuse_host(
 ) raises:
     """The host walk, where it is still the refusal (not IDN_SAMBA_DEV_REFUSE)."""
     comptime if not IDN_SAMBA_DEV_REFUSE:
-        _refuse_nonfinite(name, ptr, n)
+        if not is_lent_word(Int(ptr)):  # (lent words are scanned on the device: `_upload_checked`)
+            _refuse_nonfinite(name, ptr, n)
 
 
 def _upload_checked(
     ctx: DeviceContext, name: String, ptr: MutPointer[Float32, MutUntrackedOrigin], n: Int
 ) raises -> DeviceBuffer[DType.float32]:
-    """`_upload_f32`, then (IDN_SAMBA_DEV_REFUSE) the non-finite refusal on
-    the uploaded buffer, with `_refuse_nonfinite`'s message."""
-    var buf = ctx.enqueue_create_buffer[DType.float32](n)
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
-    comptime if IDN_SAMBA_DEV_REFUSE:
+    """The input's device words (core/lent_io.mojo `lent_in`: uploaded, or a lent array's own; lane w923), then
+    (IDN_SAMBA_DEV_REFUSE, and for lent words always) the non-finite refusal on them, with `_refuse_nonfinite`'s
+    message."""
+    var buf = lent_in(ctx, ptr, n)
+    var scan = IDN_SAMBA_DEV_REFUSE
+    comptime if not IDN_SAMBA_DEV_REFUSE:
+        scan = is_lent_word(Int(ptr))
+    if scan:
         var idx = device_first_nonfinite(ctx, buf, n)
         if idx >= 0:
             raise Error(
                 "mojolearn samba ops: non-finite " + name + " at flat index "
                 + String(idx)
             )
-    return buf^
-
-
-def _upload_i32(
-    ctx: DeviceContext, ptr: MutPointer[Int32, MutUntrackedOrigin], n: Int
-) raises -> DeviceBuffer[DType.int32]:
-    var buf = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=ptr)
     return buf^
 
 
@@ -151,10 +140,10 @@ def samba_embedding_forward_host(
     _refuse_host("embedding weight", w_ptr, vocab * width)
     var cells = n_positions * width
     var w = _upload_checked(ctx, "embedding weight", w_ptr, vocab * width)
-    var ids = _upload_i32(ctx, ids_ptr, n_positions)
-    var y = ctx.enqueue_create_buffer[DType.float32](cells)
+    var ids = lent_in(ctx, ids_ptr, n_positions)
+    var y = lent_out(ctx, y_ptr, cells)
     samba_embedding_forward_on(ctx, y, w, ids, n_positions, vocab, width)
-    ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
+    lent_land(ctx, y_ptr, y)
     ctx.synchronize()
     _ = w^
     _ = ids^
@@ -178,10 +167,10 @@ def samba_embedding_backward_host(
     _refuse_host("embedding upstream gradient", dy_ptr, n_positions * width)
     var cells = vocab * width
     var dy = _upload_checked(ctx, "embedding upstream gradient", dy_ptr, n_positions * width)
-    var ids = _upload_i32(ctx, ids_ptr, n_positions)
-    var dw = ctx.enqueue_create_buffer[DType.float32](cells)
+    var ids = lent_in(ctx, ids_ptr, n_positions)
+    var dw = lent_out(ctx, dw_ptr, cells)
     samba_embedding_backward_on(ctx, dw, dy, ids, n_positions, vocab, width)
-    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
+    lent_land(ctx, dw_ptr, dw)
     ctx.synchronize()
     _ = dy^
     _ = ids^
@@ -289,9 +278,9 @@ def samba_rms_norm_forward_host(
     var cells = m * dm
     var x = _upload_checked(ctx, "rms_norm input", x_ptr, cells)
     var w = _upload_checked(ctx, "rms_norm weight", w_ptr, dm)
-    var y = ctx.enqueue_create_buffer[DType.float32](cells)
+    var y = lent_out(ctx, y_ptr, cells)
     samba_rms_norm_forward_on(ctx, y, x, w, m, dm, eps)
-    ctx.enqueue_copy(dst_ptr=y_ptr, src_buf=y)
+    lent_land(ctx, y_ptr, y)
     ctx.synchronize()
     _ = x^
     _ = w^
@@ -324,11 +313,11 @@ def samba_rms_norm_backward_host(
     var x = _upload_checked(ctx, "rms_norm input", x_ptr, cells)
     var w = _upload_checked(ctx, "rms_norm weight", w_ptr, dm)
     var dy = _upload_checked(ctx, "rms_norm upstream gradient", dy_ptr, cells)
-    var dx = ctx.enqueue_create_buffer[DType.float32](cells)
-    var dw = ctx.enqueue_create_buffer[DType.float32](dm)
+    var dx = lent_out(ctx, dx_ptr, cells)
+    var dw = lent_out(ctx, dw_ptr, dm)
     samba_rms_norm_backward_on(ctx, dx, dw, dy, x, w, m, dm, eps)
-    ctx.enqueue_copy(dst_ptr=dx_ptr, src_buf=dx)
-    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
+    lent_land(ctx, dx_ptr, dx)
+    lent_land(ctx, dw_ptr, dw)
     ctx.synchronize()
     _ = x^
     _ = w^
@@ -359,12 +348,12 @@ def samba_linear_forward_host(
     _refuse_host("linear weight", w_ptr, n * k)
     var a = _upload_checked(ctx, "linear input", a_ptr, m * k)
     var w = _upload_checked(ctx, "linear weight", w_ptr, n * k)
-    var c = ctx.enqueue_create_buffer[DType.float32](m * n)
+    var c = lent_out(ctx, c_ptr, m * n)
     var ws = ctx.enqueue_create_buffer[DType.float32](
         identical_gemm_workspace_max_floats(m, n, k)
     )
     identical_gemm_into(ctx, c, a, w, ws, m, n, k, OP_NT)
-    ctx.enqueue_copy(dst_ptr=c_ptr, src_buf=c)
+    lent_land(ctx, c_ptr, c)
     ctx.synchronize()
     _ = a^
     _ = w^
@@ -395,8 +384,8 @@ def samba_linear_backward_host(
     var a = _upload_checked(ctx, "linear input", a_ptr, m * k)
     var w = _upload_checked(ctx, "linear weight", w_ptr, n * k)
     var dc = _upload_checked(ctx, "linear upstream gradient", dc_ptr, m * n)
-    var da = ctx.enqueue_create_buffer[DType.float32](m * k)
-    var dw = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var da = lent_out(ctx, da_ptr, m * k)
+    var dw = lent_out(ctx, dw_ptr, n * k)
     var ws_a = ctx.enqueue_create_buffer[DType.float32](
         identical_gemm_backward_a_workspace_max_floats(OP_NT, m, n, k)
     )
@@ -405,8 +394,8 @@ def samba_linear_backward_host(
     )
     identical_gemm_backward_a_into(ctx, da, dc, w, ws_a, m, n, k, OP_NT)
     identical_gemm_backward_b_into(ctx, dw, dc, a, ws_b, m, n, k, OP_NT)
-    ctx.enqueue_copy(dst_ptr=da_ptr, src_buf=da)
-    ctx.enqueue_copy(dst_ptr=dw_ptr, src_buf=dw)
+    lent_land(ctx, da_ptr, da)
+    lent_land(ctx, dw_ptr, dw)
     ctx.synchronize()
     _ = a^
     _ = w^

@@ -27,6 +27,8 @@ from training.neural_session_shape import nn_mlp_session_shape
 from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
 from core.device_scan import device_first_nonfinite
+from core.fold_x_device import fold_x_fill
+from core.lent_io import lent_in, lent_out, lent_land
 
 comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
 comptime _AP = MutPointer[Float32, MutAnyOrigin]
@@ -102,15 +104,13 @@ def nn_mlp_sessions_device(ctx: DeviceContext, inputs: List[Int], rows: List[Int
     # TOMBSTONE: the `registry` argument (sessions reading an open Apple FAST resident training session's weights; its only caller, mlp_sessions_resident, went with the session, plan row X2) deleted 2026-11-09 by lane/x2-small-mlp-on-executor; code recoverable at f59d913b0b.
     var total = nn_mlp_session_shape(inputs, rows, in_width, hidden, out_width)
     var x = ctx.enqueue_create_buffer[DType.float32](max(1, total * in_width))
-    var y = ctx.enqueue_create_buffer[DType.float32](max(1, total * out_width))
-    var dw1 = ctx.enqueue_create_buffer[DType.float32](hidden * in_width)
-    var db1 = ctx.enqueue_create_buffer[DType.float32](hidden)
-    var dw2 = ctx.enqueue_create_buffer[DType.float32](out_width * hidden)
-    var db2 = ctx.enqueue_create_buffer[DType.float32](out_width)
-    ctx.enqueue_copy(dst_buf=dw1, src_ptr=w1)
-    ctx.enqueue_copy(dst_buf=db1, src_ptr=b1)
-    ctx.enqueue_copy(dst_buf=dw2, src_ptr=w2)
-    ctx.enqueue_copy(dst_buf=db2, src_ptr=b2)
+    # (lane w923) each array is a host address, uploaded, or a hand-off word, read or written where it lies
+    # (core/lent_io.mojo)
+    var y = lent_out(ctx, output, max(1, total * out_width))
+    var dw1 = lent_in(ctx, w1, hidden * in_width)
+    var db1 = lent_in(ctx, b1, hidden)
+    var dw2 = lent_in(ctx, w2, out_width * hidden)
+    var db2 = lent_in(ctx, b2, out_width)
     # one input buffer for every session (one upload each, by view; one
     # refusal scan over them all); each session reads its own rows of it
     var xs = List[DeviceBuffer[DType.float32]]()
@@ -118,7 +118,7 @@ def nn_mlp_sessions_device(ctx: DeviceContext, inputs: List[Int], rows: List[Int
     for session in range(len(rows)):  # driver-loop: over the caller's sessions
         if rows[session] > 0:
             var part = x.create_sub_buffer[DType.float32](base * in_width, rows[session] * in_width)
-            ctx.enqueue_copy(dst_buf=part, src_ptr=_FP(unsafe_from_address=inputs[session]))
+            fold_x_fill(ctx, part, inputs[session], rows[session] * in_width)  # host words, or a hand-off slot
             xs.append(part^)
         else:
             xs.append(x.create_sub_buffer[DType.float32](0, 1))
@@ -130,7 +130,7 @@ def nn_mlp_sessions_device(ctx: DeviceContext, inputs: List[Int], rows: List[Int
     if device_first_nonfinite(ctx, x, total * in_width) >= 0:
         raise Error("neural MLP sessions: nonfinite input")
     _mlp_sessions_forward_all(ctx, xs, rows, dw1, db1, dw2, db2, y, total, in_width, hidden, out_width)
-    ctx.enqueue_copy(dst_ptr=output, src_buf=y)
+    lent_land(ctx, output, y)
     ctx.synchronize()
     _ = xs^
     _ = x^

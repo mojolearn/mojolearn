@@ -8,6 +8,7 @@ inside this operation. No model behavior is redirected. Source only, unverified.
 from max.gpu import block_idx,block_dim,thread_idx
 from max.gpu.host import DeviceBuffer,DeviceContext
 from core.device_scan import device_first_nonfinite
+from core.lent_io import lent_in,lent_out,lent_land
 from checks.numerics import ftz
 from training.residual_dropout_contract import nn_dropout_cell,residual_dropout_admit
 # TOMBSTONE: MOJOLEARN_NN58_ACCUMULATE_STATUS (opt-in accumulate-with-status kernel, no A/B recorded), MOJOLEARN_NN59_DROPOUT_RESIDUAL (opt-in fused residual-dropout kernels, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term deleted 2026-11-15 by lane/expdel2-32-neural; code recoverable at f75eb67b37.
@@ -80,18 +81,17 @@ def residual_dropout_device[BACKWARD: Bool](ctx: DeviceContext,
     var scale = residual_dropout_admit(n,offset,p,seed_lo,seed_hi,stream)
     if n==0:
         return 0
-    var input = ctx.enqueue_create_buffer[DType.float32](n)
-    var side = ctx.enqueue_create_buffer[DType.float32](1 if BACKWARD else n)
-    var output = ctx.enqueue_create_buffer[DType.float32](n)
-    var dside = ctx.enqueue_create_buffer[DType.float32](n if BACKWARD else 1)
+    # (lane w923) each array is a host address, copied, or a hand-off word, read or written where it lies
+    # (core/lent_io.mojo)
+    var output = lent_out(ctx,first,n)
+    var dside = lent_out(ctx,second,n) if BACKWARD else ctx.enqueue_create_buffer[DType.float32](1)
+    var input = lent_in(ctx,x,n)
+    var side = ctx.enqueue_create_buffer[DType.float32](1) if BACKWARD else lent_in(ctx,residual,n)
     try:
-        ctx.enqueue_copy(dst_buf=input,src_ptr=x)
-        comptime if not BACKWARD:
-            ctx.enqueue_copy(dst_buf=side,src_ptr=residual)
         residual_dropout_into[BACKWARD](ctx,output,dside,input,side,n,offset,p,scale,seed_lo,seed_hi,stream)
-        ctx.enqueue_copy(dst_ptr=first,src_buf=output)
+        lent_land(ctx,first,output)
         comptime if BACKWARD:
-            ctx.enqueue_copy(dst_ptr=second,src_buf=dside)
+            lent_land(ctx,second,dside)
         ctx.synchronize()
     except error:
         ctx.synchronize()

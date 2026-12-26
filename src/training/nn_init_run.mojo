@@ -29,8 +29,8 @@ see, and verify digests it (the function verify runner digests the RESULT, not t
 A DEVICE TENSOR (lane w701a; torch.nn.init on a CUDA tensor). int 14 the tensor's dtype word: with the device bit
 (core/function_call.mojo `_device_views`: a contiguous float32 tensor on this library's device 0) address 0 is device
 memory. The kernels run as for a host tensor, their words are copied device to device into the tensor (`_land`, or the
-draw's own launch, `_draw`), and the RESULT's field is the one download of the call (a host tensor's call makes the same
-one). The values are the host tensor's, bit for bit. The CPU library never sees one (the core refuses it).
+draw's own launch, `_draw`), and the RESULT's field is a copy of them in device memory of its own (lane w923), brought to
+the host only when it is read there. The values are the host tensor's, bit for bit. The CPU library never sees one (the core refuses it).
 
 THE STREAM. A draw consumes the next stream of the Generator given as `generator` (`generator_take_streams`: as one of
 its own uniform / normal calls would; sparse_ two, its values and its zero rows), from element 0. generator=None is
@@ -65,6 +65,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_ndtr, identical_ndtri, pinned_mul_f64
 from core.default_stream import default_stream_take
+from core.device_lent import LentAnswers, device_words_copy
 from core.device_write import device_write, on_device
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
@@ -190,9 +191,12 @@ def _blocks(n: Int) -> Int:
 def _land(ctx: DeviceContext, mut dev: DeviceBuffer[DType.float32], dst: NnInitTarget, n: Int) raises:
     """The n words a GPU column's kernels left in `dev` handed over, once per call: into the caller's DEVICE tensor when
     one is given (module note, A DEVICE TENSOR: one device-to-device copy after the publishing pass, NaN words only, in
-    `identical`), and into the host words; one synchronize at the end. The caller names `dev` after this call."""
+    `identical`) and into the RESULT's own device words (lane w923: were downloaded into its host words), else into the
+    host words; one synchronize at the end. The caller names `dev` after this call."""
     if dst.device != 0:
         device_write[DType.float32](ctx, dev, dst.device, n, MEMBER_F32)
+        device_words_copy(ctx, dst.host, dst.device, n)  # (waits)
+        return
     ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst.host), src_buf=dev)
     ctx.synchronize()
 
@@ -741,9 +745,11 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     var n = t.count()
     var dst = NnInitTarget(t.address)
     var y = 0
-    if on_device(q[_Q_DTYPE]):
-        # lane w701a (module note, A DEVICE TENSOR): the RESULT's words are the host words, address 0 the device's
-        y = r.alloc(0, dims)
+    var answers = LentAnswers(on_device(q[_Q_DTYPE]))
+    if answers.there:
+        # lane w701a (module note, A DEVICE TENSOR): address 0 is the tensor's device memory, and the RESULT's words are
+        # device words too (lane w923: were host words, one download a call)
+        y = answers.alloc(r, 0, dims)
         dst = NnInitTarget(y, t.address)
     var rng = NnInitStream(q[_Q_GENERATOR], False, UInt64(0), 0)
     if which == NN_INIT_UNIFORM:
@@ -778,7 +784,8 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
         nn_init_orthogonal(dst, dims, f[0], rng)
     else:
         nn_init_sparse(_primitive(a), dst, dims, f[0], f[1], rng)
-    # torch returns the tensor: its values as the RESULT's field (one copy per call; a device tensor's download is it)
+    # torch returns the tensor: its values as the RESULT's field (one copy per call; a device tensor's stays on the device)
+    answers.give(r)
     if dst.device == 0:
         y = r.alloc(0, dims)
         if n > 0:

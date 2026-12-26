@@ -35,6 +35,7 @@ from std.memory import bitcast, stack_allocation
 
 from core.device_fold import device_sum_f32_fixed
 from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.lent_io import lent_in, lent_out, lent_land
 from core.neural_context import neural_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
@@ -190,16 +191,15 @@ def ce_weighted_fast(
     var hold = DeviceWorkHold(device_work_entry())
     var ctx = neural_ctx[_CEW_CONTEXT]()
     var n = rows * vocab
-    var dx = ctx.enqueue_create_buffer[DType.float32](n)
-    var dt = ctx.enqueue_create_buffer[DType.int32](rows)
-    var dw = ctx.enqueue_create_buffer[DType.float32](vocab)
-    var loss_rows = ctx.enqueue_create_buffer[DType.float32](rows)
+    # (lane w923) every array is a host address, copied, or a hand-off word, read or written where it lies
+    # (core/lent_io.mojo)
+    var dx = lent_in(ctx, _F32P(unsafe_from_address=logits_addr), n)
+    var dt = lent_in(ctx, _I32P(unsafe_from_address=targets_addr), rows)
+    var dw = lent_in(ctx, _F32P(unsafe_from_address=weight_addr), vocab)
+    var loss_rows = lent_out(ctx, _F32P(unsafe_from_address=rows_out), rows)
     var w_rows = ctx.enqueue_create_buffer[DType.float32](rows)
     var lse = ctx.enqueue_create_buffer[DType.float32](rows)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=_F32P(unsafe_from_address=logits_addr))
-    ctx.enqueue_copy(dst_buf=dt, src_ptr=_I32P(unsafe_from_address=targets_addr))
-    ctx.enqueue_copy(dst_buf=dw, src_ptr=_F32P(unsafe_from_address=weight_addr))
     status.enqueue_fill(Int32(0))
     var wsum = device_sum_f32_fixed(ctx, dw, vocab)
     var eps = Float32(smoothing)
@@ -217,7 +217,7 @@ def ce_weighted_fast(
     var result = Float32(0.0)
     var denom = Float32(1.0)
     if reduction == 0:
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=rows_out), src_buf=loss_rows)
+        lent_land(ctx, _F32P(unsafe_from_address=rows_out), loss_rows)
     else:
         var total = device_sum_f32_fixed(ctx, loss_rows, rows)
         if reduction == 2:
@@ -226,14 +226,14 @@ def ce_weighted_fast(
         else:
             result = total
     if want_grad:
-        var dg = ctx.enqueue_create_buffer[DType.float32](n)
+        var dg = lent_out(ctx, _F32P(unsafe_from_address=grad_out), n)
         var scale = Float32(1.0) / denom if reduction == 2 else Float32(1.0)
         ctx.enqueue_function[ce_weighted_grad_kernel](
             dx.unsafe_ptr(), dt.unsafe_ptr(), dw.unsafe_ptr(), lse.unsafe_ptr(), dg.unsafe_ptr(),
             Int32(rows), Int32(vocab), Int32(ignore), eps, wsum, scale,
             grid_dim=(max((n + CEW_TPB - 1) // CEW_TPB, 1), 1, 1), block_dim=(CEW_TPB, 1, 1),
         )
-        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=grad_out), src_buf=dg)
+        lent_land(ctx, _F32P(unsafe_from_address=grad_out), dg)
         ctx.synchronize()
         _ = dg^
     ctx.synchronize()

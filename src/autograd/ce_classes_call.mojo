@@ -18,6 +18,7 @@ nor ignore_index sets the code flag word in the forward's row launch and is refu
 its own). Every row ignored: 'mean' is NaN, as torch. Serial by nature: the call's own admission.
 """
 from sequence.exec_trait import Exec
+from sequence.lent_words import exec_lent, exec_in, exec_out, exec_land, exec_put, exec_free  # lane w923
 from sequence.ops import FP, Args, OP_ONE_HOT, dummy_ptr
 from autograd.tape import Tape, Tensor
 from autograd.ce_classes_body import slo_cross_entropy_classes
@@ -55,11 +56,11 @@ def ce_classes_call[E: Exec](
     if reduction != _MEAN and reduction != _SUM and reduction != _NONE:
         raise Error("ValueError: cross_entropy reduction must be 'mean', 'sum' or 'none'")
     var n = rows * classes
-    var X = ex.alloc(n)
-    ex.upload(X, FP(unsafe_from_address=logits_at), n)
+    # (lane w923) logits, targets, weights, the rows losses and the gradient are host addresses or hand-off words, read
+    # and written where they lie (sequence/lent_words.mojo)
+    var X = exec_in(ex, logits_at, n)
     # the int32 targets cross as their words, then become float class values in one launch (exact below 2^24)
-    var words = ex.alloc(rows)
-    ex.upload(words, FP(unsafe_from_address=targets_at), rows)
+    var words = exec_in(ex, targets_at, rows)
     var codes = ex.alloc(rows)
     var oh = Args()
     oh.p0 = words
@@ -69,11 +70,10 @@ def ce_classes_call[E: Exec](
     ex.launch[OP_ONE_HOT](oh, rows)
     var W = dummy_ptr()
     if weight_at != 0:
-        W = ex.alloc(classes)
-        ex.upload(W, FP(unsafe_from_address=weight_at), classes)
+        W = exec_in(ex, weight_at, classes)
     var G = dummy_ptr()
     if want_grad:
-        G = ex.alloc(n)
+        G = exec_out(ex, grad_at, n)
     var flag = ex.alloc(1)  # zero-filled (Exec.alloc): the code flag word
     var tape = Tape()
     var z: Tensor
@@ -96,24 +96,31 @@ def ce_classes_call[E: Exec](
         loss = tape.scale(ex, loss, identical_div(Float32(1), Float32(num_items)))
     if want_grad:
         tape.backward(ex, loss)
+    var R = dummy_ptr()
     if reduction == _NONE:
-        ex.download_async(FP(unsafe_from_address=rows_at), tape.value_of(ex, loss), rows)
+        if exec_lent[E](rows_at):
+            R = exec_out(ex, rows_at, rows)
+            exec_put(ex, R, tape.value_of(ex, loss), rows)
+        else:
+            ex.download_async(FP(unsafe_from_address=rows_at), tape.value_of(ex, loss), rows)
     else:
         ex.download_async(FP(unsafe_from_address=loss_at), tape.value_of(ex, loss), 1)
     if want_grad:
-        ex.download_async(FP(unsafe_from_address=grad_at), G, n)
+        exec_land(ex, grad_at, G, n)
     var flag_host = List[Float32](length=1, fill=Float32(0))
     ex.download_async(FP(unsafe_from_address=Int(flag_host.unsafe_ptr())), flag, 1)
     ex.sync()
     var bad = flag_host[0] != Float32(0)
     tape.release(ex)
-    ex.free(X)
-    ex.free(words)
+    exec_free(ex, logits_at, X)
+    exec_free(ex, targets_at, words)
     ex.free(codes)
     if weight_at != 0:
-        ex.free(W)
+        exec_free(ex, weight_at, W)
+    if exec_lent[E](rows_at):
+        exec_free(ex, rows_at, R)
     if want_grad:
-        ex.free(G)
+        exec_free(ex, grad_at, G)
     ex.free(flag)
     if bad:
         raise Error("ValueError: cross_entropy: target holds a value that is neither a class index in [0, "
