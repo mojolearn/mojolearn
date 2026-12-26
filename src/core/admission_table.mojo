@@ -30,6 +30,8 @@ kind). Which columns are categorical is the estimator's (GradientBoosting's cat_
 predict): the Gbdt member reads `MemberCall.x_text` / `x_text_info` and raises the refusal of the role each column has
 (`table_refusal`, the old door's words). A refusal that does not depend on the role (an integer outside int64, UCS4
 text that is not Unicode, a malformed descriptor) is raised here.
+OneHotEncoder and OrdinalEncoder read the same keys (lane w938; x_prep/encode_texts.mojo): every column of theirs is
+categorical, and at a fit they read the texts of the distinct keys back from the table (`table_column_texts`).
 
 CARE: nothing here runs for a caller that does not pass MOJOLEARN_X_TABLE (one bit test at the boundary). For one that
 does, every piece's rows run on every worker (host_parallelize over row chunks); the loop over pieces is a driver loop
@@ -49,7 +51,8 @@ from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # 
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
-from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_PREP
+from core.prep_kinds import PREP_KIND_ORDINAL, PREP_KIND_ONEHOT  # lane w938: a leaf of kind numbers (`table_call_in`)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.checked_size import checked_add, checked_mul  # lane w461 (safe input): the table's counts cannot wrap
@@ -72,6 +75,9 @@ from core.category_map import (
     category_values_from_arrow_indices,
     CATEGORY_TEXT_INVALID,
     CATEGORY_TEXT_NOT_A_NUMBER,
+    category_code_form_at,
+    _arrow_index_at,
+    _ucs4_to_utf8,
 )
 
 #: or-ed into x_dtype of mojolearn_member_fit / _call / _call_named: x is a `mojolearn_table` (capi MOJOLEARN_X_TABLE)
@@ -106,7 +112,8 @@ comptime TABLE_CELL_OVERFLOW = 6   # an integer outside the 64-bit range
 comptime TABLE_CELL_BAD_TEXT = 7   # a str that cannot be encoded as UTF-8
 comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
 #: the words of one keyed feature's info row (`MemberCall.x_text_info`): feature, then (why, row, where) as a
-#: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role
+#: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role. After the last keyed feature's
+#: row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts` reads it)
 comptime TABLE_INFO_WORDS = 7
 comptime TABLE_WHY_NONE = 0
 comptime TABLE_WHY_NOT_NUMBER = 1        # a text, None or other cell in a numeric column
@@ -145,7 +152,7 @@ comptime _ARRAY_RELEASE = 8
 struct TableAdmitted(Copyable, Movable):
     """A table X admitted into the caller's `held` words: the dense row-major float32 X (`dense`, rows x cols), the
     keys of the `keyed` keyed features (`keys`, keyed x rows uint64) and their info rows (`info`, keyed x
-    TABLE_INFO_WORDS int64); `first_keyed` the lowest keyed feature (-1: none)."""
+    TABLE_INFO_WORDS int64, then the table's own address); `first_keyed` the lowest keyed feature (-1: none)."""
     var dense: Int
     var keys: Int
     var info: Int
@@ -204,10 +211,12 @@ def table_refusal(name: String, why: Int, row: Int, place: Int, feature: Int) ->
 
 def table_family_refusal(feature: Int) -> String:
     """A table with text (or None, Arrow text, a Categorical of text) given to an estimator that reads numbers only
-    (every family but the Gbdt member's): refused at the boundary, before its door. (Lane caps-behind-c: cells,
-    categories and fixed-width text that are all numbers are read as those numbers by every family.)"""
-    return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; only "
-            + "GradientBoosting's cat_features columns may hold text, so this estimator takes X as numbers")
+    (every one but the Gbdt member's, an imported CatBoost model and, lane w938, the two encoders): refused at the
+    boundary, before its door. (Lane caps-behind-c: cells, categories and fixed-width text that are all numbers are read
+    as those numbers by every family.)"""
+    return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; this "
+            + "estimator takes X as numbers (OneHotEncoder and OrdinalEncoder encode a column of texts, "
+            + "GradientBoosting takes one named in cat_features)")
 
 
 def _f32_nan() -> Float32:
@@ -850,6 +859,32 @@ def _piece_at(pieces: Int, p: Int) -> _I64P:
     return _I64P(unsafe_from_address=pieces + 8 * TABLE_COLUMN_WORDS * p)
 
 
+def _codes_item(dtype: Int, flags: Int, mut form: Int) -> Int:
+    """The bytes of one code of a Categorical whose codes are `dtype` (0: not an integer dtype) and, in `form`, how its
+    codes count (CATEGORY_CODES_*, from the piece's `flags` and the dtype's sign). Once per CODES piece."""
+    form = CATEGORY_CODES_ONE_BASED if flags != 0 else 0
+    if dtype == MEMBER_I8:
+        return 1
+    if dtype == ADMIT_DTYPE_I16:
+        return 2
+    if dtype == MEMBER_I32:
+        return 4
+    if dtype == MEMBER_I64:
+        return 8
+    var bytes = 0
+    if dtype == MEMBER_U8:
+        bytes = 1
+    elif dtype == ADMIT_DTYPE_U16:
+        bytes = 2
+    elif dtype == MEMBER_U32:
+        bytes = 4
+    elif dtype == ADMIT_DTYPE_U64:
+        bytes = 8
+    if bytes > 0:
+        form |= CATEGORY_CODES_UNSIGNED
+    return bytes
+
+
 def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
     """A CODES piece (a pandas Categorical): its k categories read once (keys, and numbers where they are numbers;
     the old door's Categorical branch of `_pandas_frame`), then every row's code mapped to its category's key and
@@ -867,28 +902,8 @@ def _codes(name: String, piece: _I64P, n: Int, feature: Int, dst: Int, stride: I
     if (piece_flags & ~TABLE_COLUMN_ONE_BASED) != 0:
         raise Error("ValueError: mojolearn core: " + what + ": a codes piece's flags " + String(piece_flags)
                     + " are not MOJOLEARN_COLUMN_ONE_BASED")
-    var form = CATEGORY_CODES_ONE_BASED if piece_flags != 0 else 0
-    var itemsize = 0
-    if code_dtype == MEMBER_I8:
-        itemsize = 1
-    elif code_dtype == ADMIT_DTYPE_I16:
-        itemsize = 2
-    elif code_dtype == MEMBER_I32:
-        itemsize = 4
-    elif code_dtype == MEMBER_I64:
-        itemsize = 8
-    elif code_dtype == MEMBER_U8:
-        itemsize = 1
-        form |= CATEGORY_CODES_UNSIGNED
-    elif code_dtype == ADMIT_DTYPE_U16:
-        itemsize = 2
-        form |= CATEGORY_CODES_UNSIGNED
-    elif code_dtype == MEMBER_U32:
-        itemsize = 4
-        form |= CATEGORY_CODES_UNSIGNED
-    elif code_dtype == ADMIT_DTYPE_U64:
-        itemsize = 8
-        form |= CATEGORY_CODES_UNSIGNED
+    var form = 0
+    var itemsize = _codes_item(code_dtype, piece_flags, form)
     if itemsize == 0 or Int(cw[2]) != 1 or (Int(cw[4]) & ADMIT_STRIDED_SWAP) != 0:
         raise Error("TypeError: mojolearn: " + what + " is a Categorical whose codes are not native integers")
     if Int(cw[6]) != n:
@@ -1027,6 +1042,8 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     var dense_words = checked_add(cells, 1, "a table's rows x columns") // 2
     var key_words = checked_mul(keyed, rows, "a table's keyed rows")
     var info_words = keyed * TABLE_INFO_WORDS  # (keyed <= n_pieces: pieces of 96 bytes the caller holds, no wrap)
+    if keyed > 0:
+        info_words += 1  # lane w938: the table's own address after the info rows (TABLE_INFO_WORDS)
     var block_words = checked_add(checked_add(dense_words, key_words, "a table's words"), info_words, "a table's words")
     _ = checked_mul(block_words, 8, "a table's bytes")
     held = List[UInt64](unsafe_uninit_length=max(block_words, 1))
@@ -1034,6 +1051,8 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     var keys = dense + 8 * dense_words
     var info = keys + 8 * key_words
     var ip = _I64P(unsafe_from_address=info)
+    if keyed > 0:
+        ip[keyed * TABLE_INFO_WORDS] = Int64(address)
     for j in range(cols):  # driver-loop: over the table's columns (the keyed ones' info rows)
         var k = keyed_of[j]
         if k >= 0:
@@ -1102,8 +1121,9 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     `_strided_in`, and the Mojo API's in-process Member, mojo_api/member.mojo, called it each with its own copy): an X
     whose dtype carries TABLE_X admitted once by `table_admit` into `held` (the dense float32 X, the keyed columns'
     keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
-    `x_text_info` the keys used by GradientBoosting and imported CatBoost ensembles. Other models require
-    numerical columns. The caller has tested the bit (one test for every other call)."""
+    `x_text_info` the keys used by GradientBoosting, imported CatBoost ensembles and (lane w938) OneHotEncoder and
+    OrdinalEncoder. Other models require numerical columns. The caller has tested the bit (one test for every other
+    call)."""
     var descriptor = call.x.data
     var listed = List[Int64]()
     var strided = arrow_fixed_list_strided("X", descriptor, listed)
@@ -1129,7 +1149,9 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     # ImportedTreeModel (EXPLAIN kind 3: xtrees/import_member.mojo IMPORT_KIND, not imported into this shared module)
     # resolves its model format at load.
     # Its predict entry checks the column roles against the loaded model.
-    var takes_keys = family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3)
+    # The encoders (lane w938) code their columns of texts from the keys (x_prep/encode_texts.mojo).
+    var takes_keys = (family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3)
+                      or (family == MEMBER_FAMILY_PREP and (kind == PREP_KIND_ONEHOT or kind == PREP_KIND_ORDINAL)))
     if t.keyed > 0 and not takes_keys:
         # lane caps-behind-c (the old preprocessing doors' categorical and nullable exports, e8b04101e1^
         # bindings/prep_category_pyapi_unpack.mojo / prep_transform_pyapi_unpack.mojo, x_prep/prep_boundary_impl.mojo):
@@ -1142,7 +1164,7 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
         for k in range(t.keyed):  # small-loop(the keyed columns' info rows)
             if Int(ip[k * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
                 raise Error(table_family_refusal(Int(ip[k * TABLE_INFO_WORDS])))
-        # numbers only: the keys stay unread (only the Gbdt member reads them)
+        # numbers only: the keys stay unread
         call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
         return
     # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
@@ -1150,6 +1172,198 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     if t.keyed > 0 and t.rows > 0:
         call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
         call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+
+
+@fieldwise_init
+struct _TextPiece(Copyable, Movable):
+    """Where the texts of one piece of a column are, resolved once per piece (lane w938); its rows are rows `first` ..
+    `first + rows` of the column (of the categories, for a Categorical's own pieces)."""
+    var kind: Int      # TABLE_COLUMN_*; TABLE_COLUMN_NUMBERS: a piece that holds no text
+    var first: Int
+    var rows: Int
+    var data: Int      # CELLS, ARROW: the UTF-8 bytes; FIXED_TEXT: row 0's cell; CODES: the codes
+    var offsets: Int   # CELLS (int64), ARROW: where each text starts in `data`
+    var wide: Bool     # ARROW: int64 offsets; FIXED_TEXT: UCS4 cells
+    var at: Int        # ARROW: the slot of the first text
+    var indices: Int   # ARROW: a dictionary's indices (0: a plain array)
+    var index_at: Int  # ARROW: the slot of the first index
+    var signed: Bool   # ARROW: signed indices
+    var item: Int      # FIXED_TEXT: a cell's bytes; CODES: a code's; ARROW: an index's
+    var stride: Int    # FIXED_TEXT, CODES: the bytes from one row to the next
+    var form: Int      # CODES: CATEGORY_CODES_*
+    var cats: Int      # CODES: the first of its categories' pieces
+    var cat_count: Int
+
+
+def _text_piece(what: String, w: _I64P, first: Int) raises -> _TextPiece:
+    """The `_TextPiece` of a CELLS, FIXED_TEXT or ARROW piece `table_admit` has already read and checked (a NUMBERS
+    piece, or an Arrow column of numbers, holds no text). A CODES piece is its caller's."""
+    var kind = Int(w[0])
+    var piece = _TextPiece(TABLE_COLUMN_NUMBERS, first, Int(w[2]), 0, 0, False, 0, 0, 0, False, 0, 0, 0, 0, 0)
+    if piece.rows <= 0:
+        return piece^
+    if kind == TABLE_COLUMN_CELLS:
+        piece.kind = kind
+        piece.data = Int(w[6])
+        piece.offsets = Int(w[7])
+    elif kind == TABLE_COLUMN_FIXED_TEXT:
+        piece.kind = kind
+        piece.data = Int(w[4])
+        piece.wide = (Int(w[3]) & TABLE_FIXED_UCS4) != 0
+        piece.item = Int(w[8])
+        piece.stride = Int(w[9])
+    elif kind == TABLE_COLUMN_ARROW:
+        var width = 0
+        if _arrow_number_kind(Int(w[5]), width) != 0:
+            return piece^
+        piece.kind = kind
+        var a = _I64P(unsafe_from_address=Int(w[4]))
+        var s = _I64P(unsafe_from_address=Int(w[5]))
+        var validity = 0
+        if Int(s[_SCHEMA_DICTIONARY]) == 0:
+            _ = _format_text_kind(Int(s[_SCHEMA_FORMAT]), piece.wide)
+            _arrow_text_buffers(Int(w[4]), what, validity, piece.offsets, piece.data)
+            piece.at = Int(a[_ARRAY_OFFSET])
+        else:
+            piece.item = _format_index(Int(s[_SCHEMA_FORMAT]), piece.signed)
+            piece.indices = Int(arrow_buffers(a, what)[1])
+            piece.index_at = Int(a[_ARRAY_OFFSET])
+            var ds = _I64P(unsafe_from_address=Int(s[_SCHEMA_DICTIONARY]))
+            var dict_array = Int(a[_ARRAY_DICTIONARY])
+            _ = _format_text_kind(Int(ds[_SCHEMA_FORMAT]), piece.wide)
+            _arrow_text_buffers(dict_array, what + " dictionary", validity, piece.offsets, piece.data)
+            piece.at = Int(_I64P(unsafe_from_address=dict_array)[_ARRAY_OFFSET])
+    return piece^
+
+
+def _piece_of(pieces: List[_TextPiece], begin: Int, count: Int, row: Int) -> Int:
+    """The piece among pieces[begin .. begin + count) that holds `row` (they are in row order and cover it)."""
+    var lo = begin
+    var hi = begin + count
+    while hi - lo > 1:  # small-loop(the pieces of one column, halved)
+        var mid = (lo + hi) // 2
+        if pieces[mid].first <= row:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def _piece_text(p: _TextPiece, row: Int, mut text: List[UInt8]) -> Bool:
+    """The text of row `row` of a CELLS, FIXED_TEXT or ARROW piece appended to `text` with a NUL after it; False when it
+    holds a NUL itself (no form of a text here can)."""
+    var src = p.data
+    var nbytes = 0
+    var scratch = List[UInt8]()
+    if p.kind == TABLE_COLUMN_FIXED_TEXT:
+        src += row * p.stride
+        if p.wide:
+            var cells = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+            var chars = p.item // 4
+            while chars > 0 and cells[chars - 1] == 0:  # small-loop(NumPy's trailing padding)
+                chars -= 1
+            scratch = List[UInt8](length=max(p.item, 1), fill=UInt8(0))
+            var ok = True
+            nbytes = _ucs4_to_utf8(src, chars, _U8P(unsafe_from_address=Int(scratch.unsafe_ptr())), ok)
+            src = Int(scratch.unsafe_ptr())
+        else:
+            var cell = _U8P(unsafe_from_address=src)
+            nbytes = p.item
+            while nbytes > 0 and cell[nbytes - 1] == 0:  # small-loop(NumPy's trailing padding)
+                nbytes -= 1
+    else:
+        var slot = row
+        if p.kind == TABLE_COLUMN_ARROW:
+            if p.indices != 0:
+                slot = _arrow_index_at(p.indices, p.item, p.signed, p.index_at + row)
+            slot += p.at
+        var lo: Int
+        if p.kind == TABLE_COLUMN_CELLS or p.wide:
+            var at = _I64P(unsafe_from_address=p.offsets)
+            lo = Int(at[slot])
+            nbytes = Int(at[slot + 1]) - lo
+        else:
+            var at = _I32P(unsafe_from_address=p.offsets)
+            lo = Int(at[slot])
+            nbytes = Int(at[slot + 1]) - lo
+        src += lo
+    var whole = True
+    var bytes = _U8P(unsafe_from_address=src)
+    for b in range(nbytes):  # small-loop(the bytes of one text)
+        whole = whole and bytes[b] != 0
+        text.append(bytes[b])
+    text.append(UInt8(0))
+    _ = len(scratch)  # read through `src` above
+    return whole
+
+
+def table_column_texts(info: MemberMatrix, feature: Int, rows: List[Int]) raises -> List[UInt8]:
+    """THE TEXTS OF SOME CELLS of a table X (lane w938): the cells `rows` of column `feature`, each of which `table_admit`
+    keyed as a text, as UTF-8 values with a NUL after each, in the order of `rows`. An encoder's fit asks for one row of
+    each distinct key, so the texts it keeps are read once and no other cell's. `info` is the call's `x_text_info`, whose
+    last word is the caller's table, and `feature` the column AS GIVEN: a call that put its columns into another order by
+    name (`table_reorder`, never a fit) does not ask. The texts are read across the workers."""
+    var table = Int(_I64P(unsafe_from_address=info.data)[info.rows * TABLE_INFO_WORDS])
+    var t = _I64P(unsafe_from_address=table)
+    var n_pieces = Int(t[2])
+    var what = String("X column ") + String(feature)
+    var column = List[_TextPiece]()
+    var cats = List[_TextPiece]()
+    var first = 0
+    for q in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
+        var w = _piece_at(Int(t[3]), q)
+        if Int(w[1]) != feature or Int(w[2]) <= 0:
+            continue
+        if Int(w[0]) == TABLE_COLUMN_CODES:
+            var cw = _I64P(unsafe_from_address=Int(w[4]))
+            var piece = _TextPiece(TABLE_COLUMN_CODES, first, Int(w[2]), Int(cw[0]), 0, False, 0, 0, 0, False, 0,
+                                   Int(cw[14]), 0, len(cats), 0)
+            piece.item = _codes_item(Int(cw[1]), Int(w[3]), piece.form)
+            var category = 0
+            for c in range(Int(w[10])):  # driver-loop: over the categories' pieces
+                var cp = _piece_at(Int(w[5]), c)
+                if Int(cp[2]) > 0:
+                    cats.append(_text_piece(what, cp, category))
+                    category += Int(cp[2])
+            piece.cat_count = len(cats) - piece.cats
+            column.append(piece^)
+        else:
+            column.append(_text_piece(what, w, first))
+        first += Int(w[2])
+    var k = len(rows)
+    if k == 0 or len(column) == 0:
+        return List[UInt8]()
+    var units = max(1, host_predict_task_count_work(k, k * 64))
+    var chunk = host_predict_chunk(k, units)
+    var parts = List[List[UInt8]](length=units, fill=List[UInt8]())
+    var broken = List[Int](length=units, fill=-1)
+
+    # Task u writes slot u of `parts` and `broken` alone, so the answer does not depend on the split.
+    def read_task(u: Int) {mut parts, mut broken, imm column, imm cats, imm rows, imm chunk, imm k}:
+        var own = List[UInt8]()
+        for i in range(u * chunk, min((u + 1) * chunk, k)):  # small-loop(this task's distinct texts)
+            var at = _piece_of(column, 0, len(column), rows[i])
+            var row = rows[i] - column[at].first
+            var whole: Bool
+            if column[at].kind == TABLE_COLUMN_CODES:
+                var code = category_code_form_at(column[at].data, column[at].item, column[at].stride, row,
+                                                 column[at].form)
+                var c = _piece_of(cats, column[at].cats, column[at].cat_count, code)
+                whole = _piece_text(cats[c], code - cats[c].first, own)
+            else:
+                whole = _piece_text(column[at], row, own)
+            if not whole and broken[u] < 0:
+                broken[u] = rows[i]
+        parts[u] = own^
+
+    host_parallelize(read_task, units)
+    var texts = List[UInt8]()
+    for u in range(units):  # driver-loop: over the tasks, in order
+        if broken[u] >= 0:
+            raise Error("ValueError: mojolearn: " + _cell("X", broken[u], feature) + " is a text with a NUL character in "
+                        + "it, which a category cannot hold")
+        texts.extend(parts[u].copy())
+    return texts^
 
 
 def table_reorder(keys: Int, info: Int, keyed: Int, rows: Int, order: List[Int]) raises:
