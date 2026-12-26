@@ -282,11 +282,14 @@ def test_numerical_m_step() raises:
     start.sigma = f64s(0.04, 0.04)
     start.cov_init[0] = 0.3
     var st = SaemSettings()
-    st.n_exploratory = 120
-    st.n_smoothing = 80
-    st.n_annealing = 60
-    st.n_fim_iter = 30
-    st.n_is_samples = 500
+    # lane w942 (2026-12-26): 50 + 30 iterations (were 120 + 80, 5.3 s of the check's 7.8): each runs the family's BFGS
+    # over the three parameters without a closed form, which is this test's whole cost. The subjects, the start and
+    # the bands are the ones it had; the longer schedule and the comparison with FOCEI are the recovery test's above.
+    st.n_exploratory = 50
+    st.n_smoothing = 30
+    st.n_annealing = 25
+    st.n_fim_iter = 10
+    st.n_is_samples = 200
     var res = NlmeHostColumn.fit_saem(pop.records(MODEL_ONE_CMT, True), nlme_request(start), st)
     var r = res.base.rep.copy()
     require(abs(r[0] / 2.0 - 1.0) < 0.15, "CL " + String(r[0]))

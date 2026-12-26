@@ -189,7 +189,11 @@ def gen_cvar():
                   "the Rockafellar-Uryasev program (PyPortfolioOpt EfficientCVaR's program)",
                   "mojolearn portfolio.min_cvar / cvar_efficient_return / cvar_efficient_risk", REGEN)
     r = rng("cvar")
-    for (T, n, beta) in [(100, 5, 0.95), (250, 8, 0.9)]:
+    # One size (lane w942, 2026-12-26: was also (250, 8, 0.9), most of the 25 s of oracle_finance.mojo). The formed program
+    # is (T + 1) x (n + 1 + T) and every PDHG iteration two dense products over it, so T = 250 costs six times T = 100
+    # an iteration, on the same body: portfolio/cvar_body.mojo has no branch on T, n or beta (beta 0.5 is judged by
+    # the closed-form cases of src/capi/tests/function_conformance_new_finance.json).
+    for (T, n, beta) in [(100, 5, 0.95)]:
         R = f32(r.normal(0.001, 0.02, size=(T, n)) + r.normal(0, 0.01, size=(T, 1)))
         mu = f32(R.mean(axis=0))
         res, w, cvar = _cvar_lp(R, mu, beta, 0, None)

@@ -19,19 +19,28 @@ map whose clusters sit about 11 units apart, while the same one-row growth at
 `umap/checks/batch_determinism_check.mojo` runs batches of eight. This file
 crosses the boundary.
 
-Three arms, each at `negative_sample_rate` 0 and again at the shipped
-default 5:
+Three arms:
 
-  CONTROL  9,999 against 10,000. One row added, and before the repair this
-           was already bitwise zero.
-  CLIFF    10,000 against 10,001. One row added ACROSS the old boundary.
-           This was 1.3616371 at nsr=5 and must now be 0.0.
-  EPOCHS   10,001 queries at 100 epochs against the same 10,001 at 30, asked
-           for by name through `n_epochs=90`. This is the fail-first: 100
-           epochs and 30 are still different arithmetic and must still
+  CONTROL  8 queries against the same 8 and one more, at `negative_sample_rate`
+           0 and at the shipped default 5. Both sides stood below the old
+           boundary, and before the repair this was already bitwise zero.
+  EPOCHS   the 8 queries at 100 epochs against the same 8 at 30, asked for by
+           name through `n_epochs=90`, at both rates. This is the fail-first:
+           100 epochs and 30 are still different arithmetic and must still
            produce different bits, or `_compare` is a comparison that cannot
-           fail and the two zeros above mean nothing. What the repair removed
-           is the request SIZE choosing between them, not the difference.
+           fail and the zeros mean nothing. What the repair removed is the
+           request SIZE choosing between them, not the difference.
+  CLIFF    the 8 queries against the same 8 at the head of 10,001, at rate 0:
+           the two sides of the old boundary. It must be 0.0.
+
+ONE LARGE REQUEST (lane w942, 2026-12-26; the check took 48 s). The arms ran
+requests of 9,999, 10,000 and 10,001 rows and 10,001 at 30 epochs, at both
+rates: eight large ones, to compare four rows. A row does not depend on its
+request, so a small request stands for every size below the boundary and one
+request above it is enough. It runs at rate 0, where an epoch is two
+attractions a row and no draws (rate 5 adds ten repulsions): the old rule read
+the row count before the refinement and never the rate, and the EPOCHS arm
+shows at rate 0 that the 30 epochs it chose would be seen.
 """
 from std.math import isfinite
 from std.memory import bitcast
@@ -41,7 +50,8 @@ from umap.host.umap_oracle import host_umap_transform
 from umap.params import UMAPParams
 
 comptime K = 2
-comptime N_BIG = 10001
+comptime N_BIG = 10001  # the least row count the old rule cut to 30 epochs
+comptime N_SMALL = 8
 comptime REPORT = 4
 
 
@@ -126,44 +136,46 @@ def _run(
     return result^
 
 
-def _cliff(negatives: Int) raises:
+def _cliff(
+    training: List[Float32], embedding: List[Float32], queries: List[Float32], negatives: Int, crosses: Bool,
+) raises:
+    """The arms at one rate; `crosses`: with the one request above the old boundary."""
     var suffix = String("nsr") + String(negatives)
-    var tr = _training()
-    var training = tr[0].copy()
-    var embedding = tr[1].copy()
-    var queries = _queries()
-
-    var at_9999 = _run(training, embedding, queries, 9999, negatives)
-    var at_10000 = _run(training, embedding, queries, 10000, negatives)
-    var at_10001 = _run(training, embedding, queries, 10001, negatives)
+    var small = _run(training, embedding, queries, N_SMALL, negatives)
+    var one_more = _run(training, embedding, queries, N_SMALL + 1, negatives)
 
     # One row added, below the old boundary.
-    var control = _compare(String("CONTROL.9999-vs-10000.") + suffix, at_9999, at_10000)
+    var control = _compare(String("CONTROL.8-vs-9.") + suffix, small, one_more)
     print("ARM CONTROL", suffix, "one row added below the old boundary, largest move", control)
-
-    # One row added ACROSS the old boundary. This was 1.3616371 at nsr=5.
-    var cliff = _compare(String("CLIFF.10000-vs-10001.") + suffix, at_10000, at_10001)
-    print("ARM CLIFF", suffix, "one row added across the old boundary, largest move", cliff)
 
     # THE FAIL-FIRST. Two zeros prove nothing until `_compare` has been seen
     # to report a difference on this fixture, in this run, with this data.
     # `n_epochs=90` gives `max(1, 90 // 3)` = 30, which is exactly the count
     # the shipped-before spelling took above ten thousand queries, so this
     # arm asks for the old count BY NAME instead of by request size.
-    var thirty = _run(training, embedding, queries, 10001, negatives, 90)
-    var epochs_fired = _compare(String("EPOCHS.100-vs-30.") + suffix, at_10001, thirty)
+    var thirty = _run(training, embedding, queries, N_SMALL, negatives, 90)
+    var epochs_fired = _compare(String("EPOCHS.100-vs-30.") + suffix, small, thirty)
     print("ARM EPOCHS", suffix, "100 epochs against 30, asked for by name, largest move", epochs_fired)
     if epochs_fired == Float32(0):
         raise Error("100 epochs and 30 produced the same bits; this comparison cannot fail")
     if control != Float32(0):
         raise Error("adding one row below the old boundary moved a bit")
-    if cliff != Float32(0):
-        raise Error("the refinement epoch count still reads the request size")
-    print("SUMMARY", suffix, "control", control, "cliff", cliff, "epochs-by-name", epochs_fired)
+    if crosses:
+        # The two sides of the old boundary. At nsr=5 one row across it moved a row by 1.3616371.
+        var large = _run(training, embedding, queries, N_BIG, negatives)
+        var cliff = _compare(String("CLIFF.8-vs-10001.") + suffix, small, large)
+        print("ARM CLIFF", suffix, "the same rows across the old boundary, largest move", cliff)
+        if cliff != Float32(0):
+            raise Error("the refinement epoch count still reads the request size")
+    print("SUMMARY", suffix, "control", control, "epochs-by-name", epochs_fired, "crossed", crosses)
 
 
 def run_checks() raises:  # lane w47-orphans: was main(); its TestSuite entry is checks/native_tests/umap_batch_checks.mojo
     print("UMAP transform epoch-count cliff at 10,000 queries, CPU host route")
-    _cliff(0)
-    _cliff(5)
+    var tr = _training()
+    var training = tr[0].copy()
+    var embedding = tr[1].copy()
+    var queries = _queries()
+    _cliff(training, embedding, queries, 0, True)
+    _cliff(training, embedding, queries, 5, False)
     print("UMAP epoch cliff measurement COMPLETE")
