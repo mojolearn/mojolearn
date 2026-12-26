@@ -107,6 +107,8 @@ from umap.graph_out import (
     umap_self_first_row,
 )
 from umap.graph_out import UmapKnnOut, umap_publish_knn  # lane w530-t16: the graph's own intermediates on request
+from core.host_finite_scan import host_all_finite_f32
+from core.host_predict_threads import host_list_ptr
 from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
@@ -939,6 +941,15 @@ def host_umap_fit_layout(
 # ---------------------------------------------------------------------------
 
 
+def _raise_least(codes: List[Int]) raises:
+    """The transform's refusal: the lowest code over the tasks' lowest, the device's flag order; TR_FLAGS none."""
+    var worst = TR_FLAGS
+    for c in range(len(codes)):  # small-loop(one word a task)
+        worst = min(worst, codes[c])
+    if worst < TR_FLAGS:
+        tr_raise(worst)
+
+
 def host_transform_memberships(distances: List[Float32], rows: Int, k: Int) raises -> List[Float32]:
     """The transform's memberships, `umap/transform_rows.mojo::tr_row_memberships`
     per row (the statements the device prepare kernel runs). The lowest
@@ -949,13 +960,24 @@ def host_transform_memberships(distances: List[Float32], rows: Int, k: Int) rais
     var dp = rebind[TR_F32P](distances.unsafe_ptr())
     var wp = rebind[TR_F32P](weights.unsafe_ptr())
     var target = tr_target(k)
-    var worst = TR_FLAGS
-    for row in range(rows):
-        var status = tr_row_memberships(dp, wp, row, k, target)
-        if status != TR_OK and status < worst:
-            worst = status
-    if worst < TR_FLAGS:
-        tr_raise(worst)
+    # whole rows a core (lane w944: one loop on the calling thread): a row reads its own k distances and writes its own k
+    # words. A row's search is a bisection over k software float64 exponentials (umap/host/sparse_graph_host.mojo)
+    var tasks = ann_task_count(rows, 2048 * k)
+    var codes = List[Int](length=tasks, fill=TR_FLAGS)
+    var cp = codes.unsafe_ptr()
+
+    def members(c: Int) {imm dp, imm wp, imm cp, imm rows, imm k, imm target, imm tasks}:
+        var span = ann_span(c, tasks, rows)
+        var worst = TR_FLAGS
+        for row in range(span[0], span[1]):
+            var status = tr_row_memberships(dp, wp, row, k, target)
+            if status != TR_OK and status < worst:
+                worst = status
+        cp.unsafe_store(c, worst)
+
+    ann_tasks(members, tasks)
+    _raise_least(codes)
+    _ = len(distances)  # read through its address above
     return weights^
 
 
@@ -969,21 +991,31 @@ def host_initialize_transform(
         raise Error("UMAP transform initialization dimensions are unsupported")
     if len(indices) != rows * k or len(weights) != rows * k or len(training) != n_train * components:
         raise Error("UMAP transform initialization shape mismatch")
-    for value in training:
-        if not isfinite(value):
-            raise Error("UMAP transform training embedding must be finite")
+    if not host_all_finite_f32(host_list_ptr(training), len(training)):
+        raise Error("UMAP transform training embedding must be finite")
     var result = List[Float32](length=rows * components, fill=Float32(0.0))
     var ip = rebind[TR_U32P](indices.unsafe_ptr())
     var wp = rebind[TR_F32P](weights.unsafe_ptr())
     var ep = rebind[TR_F32P](training.unsafe_ptr())
     var op = rebind[TR_F32P](result.unsafe_ptr())
-    var worst = TR_FLAGS
-    for row in range(rows):
-        var status = tr_row_initialize(ip, wp, ep, op, row, k, n_train, components)
-        if status != TR_OK and status < worst:
-            worst = status
-    if worst < TR_FLAGS:
-        tr_raise(worst)
+    var tasks = ann_task_count(rows, 8 * k * (components + 4))
+    var codes = List[Int](length=tasks, fill=TR_FLAGS)
+    var cp = codes.unsafe_ptr()
+
+    def starts(c: Int) {imm ip, imm wp, imm ep, imm op, imm cp, imm rows, imm k, imm n_train, imm components, imm tasks}:
+        var span = ann_span(c, tasks, rows)
+        var worst = TR_FLAGS
+        for row in range(span[0], span[1]):
+            var status = tr_row_initialize(ip, wp, ep, op, row, k, n_train, components)
+            if status != TR_OK and status < worst:
+                worst = status
+        cp.unsafe_store(c, worst)
+
+    ann_tasks(starts, tasks)
+    _raise_least(codes)
+    _ = len(indices)  # read through their addresses above
+    _ = len(weights)
+    _ = len(training)
     return result^
 
 
@@ -996,8 +1028,11 @@ def host_refine_transform(
     negative_sample_rate: Int = 5,
 ) raises -> List[Float32]:
     """The refinement, `transform_rows.mojo::tr_row_refine_prep` and
-    `tr_row_refine_epoch` per row (the device kernels' statements), epochs
-    outermost as the device launches them; but for the sabotage arm's
+    `tr_row_refine_epoch` per row (the device kernels' statements), the rows
+    across the cores and a row's epochs inside its task: a row reads and
+    writes its own coordinates and reads the training rows, which never
+    move, so the order of the epochs over the rows moves no word (the device
+    launches every row an epoch at a time); but for the sabotage arm's
     counter epoch."""
     if epochs < 1 or not isfinite(a) or not isfinite(b) or a <= Float32(0) or b <= Float32(0):
         raise Error("UMAP transform refinement requires positive finite parameters")
@@ -1009,9 +1044,8 @@ def host_refine_transform(
         raise Error("UMAP transform refinement initialization shape mismatch")
     _ = host_initialize_transform(indices, weights, training, rows, n_train, k, components)
     var result = initial.copy()
-    for value in result:
-        if not isfinite(value):
-            raise Error("UMAP transform refinement initialization must be finite")
+    if not host_all_finite_f32(host_list_ptr(result), len(result)):
+        raise Error("UMAP transform refinement initialization must be finite")
     var scaled = List[UInt64](length=rows * k, fill=UInt64(0))
     var keys = List[UInt64](length=rows, fill=UInt64(0))
     var ip = rebind[TR_U32P](indices.unsafe_ptr())
@@ -1020,35 +1054,50 @@ def host_refine_transform(
     var rp = rebind[TR_F32P](result.unsafe_ptr())
     var sp = rebind[TR_U64P](scaled.unsafe_ptr())
     var kp = rebind[TR_U64P](keys.unsafe_ptr())
-    var worst = TR_FLAGS
-    for row in range(rows):
-        var status = tr_row_refine_prep(ip, wp, sp, kp, row, k)
-        if status != TR_OK and status < worst:
-            worst = status
-    if worst < TR_FLAGS:
-        tr_raise(worst)
     var b_word = bitcast[DType.uint64](Float64(b))
     var neg2ab = tr_neg2ab(a, b)
     var rep2b = tr_rep2b(repulsion_strength, b)
-    for epoch in range(epochs):
-        var alpha = tr_alpha(epoch, epochs, learning_rate)
-        var draw_epoch = epoch
-        comptime if UMAP_ORACLE_HOST_SABOTAGE:
-            # THE SABOTAGE ARM, as in host_umap_vertex.
-            draw_epoch = epoch + 1
-        for row in range(rows):
-            var status = tr_row_refine_epoch(
-                rp, ep, ip, sp, keys[row], row, k, components, n_train,
-                epoch, draw_epoch, alpha, a, b_word, neg2ab, rep2b, seed,
-                negative_sample_rate,
-            )
-            if status != TR_OK and status < worst:
-                worst = status
-    if worst < TR_FLAGS:
-        tr_raise(worst)
-    for value in result:
-        if not isfinite(value):
-            raise Error("UMAP transform returned non-finite coordinates")
+    var alphas = List[Float32](capacity=epochs)
+    for epoch in range(epochs):  # small-loop(one word an epoch, read by every row)
+        alphas.append(tr_alpha(epoch, epochs, learning_rate))
+    # an epoch tests k edges and moves along those that are due, each with its negatives: a distance and a float64 power
+    var tasks = ann_task_count(rows, epochs * k * (16 + 32 * min(negative_sample_rate, 64)))
+    var codes = List[Int](length=tasks, fill=TR_FLAGS)
+    var cp = codes.unsafe_ptr()
+
+    def refine(c: Int) {imm ip, imm wp, imm ep, imm rp, imm sp, imm kp, imm cp, imm alphas, imm rows, imm k,
+                        imm components, imm n_train, imm epochs, imm a, imm b_word, imm neg2ab, imm rep2b, imm seed,
+                        imm negative_sample_rate, imm tasks}:
+        var span = ann_span(c, tasks, rows)
+        var worst = TR_FLAGS
+        for row in range(span[0], span[1]):
+            var ready = tr_row_refine_prep(ip, wp, sp, kp, row, k)
+            if ready != TR_OK:
+                worst = min(worst, ready)
+                continue
+            for epoch in range(epochs):
+                var draw_epoch = epoch
+                comptime if UMAP_ORACLE_HOST_SABOTAGE:
+                    # THE SABOTAGE ARM, as in host_umap_vertex.
+                    draw_epoch = epoch + 1
+                var status = tr_row_refine_epoch(
+                    rp, ep, ip, sp, kp[row], row, k, components, n_train,
+                    epoch, draw_epoch, alphas[epoch], a, b_word, neg2ab, rep2b, seed,
+                    negative_sample_rate,
+                )
+                if status != TR_OK and status < worst:
+                    worst = status
+        cp.unsafe_store(c, worst)
+
+    ann_tasks(refine, tasks)
+    _raise_least(codes)
+    _ = len(scaled)  # these five are read through their addresses above
+    _ = len(keys)
+    _ = len(indices)
+    _ = len(weights)
+    _ = len(training)
+    if not host_all_finite_f32(host_list_ptr(result), len(result)):
+        raise Error("UMAP transform returned non-finite coordinates")
     return result^
 
 
@@ -1064,15 +1113,12 @@ def host_umap_transform(
         raise Error("UMAP transform supports nonempty dense queries and 1 to 32 output dimensions")
     if len(training_data) != n_train * n_features or len(queries) != n_queries * n_features or len(training_embedding) != n_train * params.n_components:
         raise Error("UMAP transform input shape mismatch")
-    for value in training_data:
-        if not isfinite(value):
-            raise Error("UMAP transform training input must be finite")
-    for value in queries:
-        if not isfinite(value):
-            raise Error("UMAP transform queries must be finite")
-    for value in training_embedding:
-        if not isfinite(value):
-            raise Error("UMAP transform training embedding must be finite")
+    if not host_all_finite_f32(host_list_ptr(training_data), len(training_data)):
+        raise Error("UMAP transform training input must be finite")
+    if not host_all_finite_f32(host_list_ptr(queries), len(queries)):
+        raise Error("UMAP transform queries must be finite")
+    if not host_all_finite_f32(host_list_ptr(training_embedding), len(training_embedding)):
+        raise Error("UMAP transform training embedding must be finite")
     var k = params.n_neighbors
     var distances = List[Float32](length=n_queries * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n_queries * k, fill=UInt32(0))
