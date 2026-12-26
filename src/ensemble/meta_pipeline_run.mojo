@@ -641,6 +641,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     # the caller's rows, or the slot a prediction was handed (lane w833), which the first fitted step reads
     var cur = member_word_view(call.x.data, call.x.rows, call.x.cols)
     var texts = call.x_text.rows > 0  # lane w938a: a table with columns of texts, which the first fitted step reads
+    var start = 0  # (1: the first step's transform is made before the loop, `member_step_texts`)
     if texts:
         _texts_first(chain, call.x_text_info)
     if last < 0:
@@ -662,7 +663,6 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
     var own_ask = log_proba and plans[u].log_proba_op >= 0 and plans[u].log_proba_query >= 0
     # the block the last step reads stays on the device when that step reads this call's X there
     var last_slot = device and not own_ask and member_device_x(chain.steps[last].mask, final_op)
-    var start = 0
     try:
         if texts and last > 0:
             cur = member_step_texts(plans[chain.steps[0].plan], states[chain.steps[0].plan], call, blocks)

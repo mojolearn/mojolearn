@@ -26,15 +26,16 @@ says which device and numeric mode that is.
   columns where they are, a factor by its codes and levels, a character column laid out once as text (`NA` is the
   missing category). Gradient boosting (`gradient_boosting()`) reads the
   columns its `cat_features` names as categories, and the fitted model keeps those categories, so `predict()` takes
-  the same kind of table. Every other estimator takes numbers only and refuses a text or factor column in the core's
-  words; encode it as numbers first, for example with `stats::model.matrix()` or `recipes::step_dummy()`.
+  the same kind of table. `one_hot_encoder()`, `ordinal_encoder()` and `target_encoder()` encode a text or factor column,
+  alone or as a step of a `pipeline()` or a `column_transformer()`. Every other estimator takes numbers only and refuses
+  a text or factor column in the core's words; encode it first, with one of those or with `stats::model.matrix()`.
 - The table is read during the call only; the model keeps its own copy of what it learned.
 - Any other column is refused with its name: a `Date` or date-time, a list column, a `bit64::integer64` column.
 
 ```r
 houses$style <- factor(c("flat", "house", "flat", "house"))
 fit(ridge(), houses, price)
-#> Error: TypeError: mojolearn: X column ... holds text, Python cells or categories; only GradientBoosting's ...
+#> Error: TypeError: mojolearn: X column ... holds text, Python cells or categories; this estimator takes X as numbers ...
 ```
 
 - A one-column table is one feature. A table with no rows is passed on and refused by the estimator in its own

@@ -1,0 +1,12 @@
+diff --git a/x_prep/encode_texts.mojo b/x_prep/encode_texts.mojo
+--- a/x_prep/encode_texts.mojo
++++ b/x_prep/encode_texts.mojo
+@@ -352,7 +352,7 @@
+                 var j = first + t
+                 var place = places[r * d + j]
+                 if place == place:
+-                    out[r * width + t] = Int32(place)
++                    out[r * width + t] = Int32(counts[j] - 1) - Int32(place)  # SABOTAGE w938a-inverse-turned (lane w938a): a column's texts are answered last for first
+                 elif blocks.rare[j] >= 0 and _is_rare(given + (r * across + blocks.first[j]), blocks.onehot,
+                                                       blocks.width[j], blocks.rare[j]):
+                     out[r * width + t] = Int32(counts[j] + 1)
