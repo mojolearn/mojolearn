@@ -114,7 +114,7 @@ comptime SC_FN_LOGISTIC_INFERENCE = 9
 comptime SC_FN_LOGISTIC_CONF_INT = 10
 comptime SC_FN_OPERATION_COUNT = 11
 comptime SC_FN_ADDRESSES = 28
-comptime SC_FN_INTS = 28
+comptime SC_FN_INTS = 29
 comptime SC_FN_FLOATS = 8
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime SC_FN_OPERATIONS = "0 woe_binning -;1 woe_transform -;2 select_features_by_iv -;3 scorecard_points -;4 scorecard_score -;5 population_stability_index -;6 characteristic_stability_index -;7 ks_2samp -;8 scorecard_ks -;9 logistic_inference -;10 logistic_conf_int -"
@@ -325,8 +325,9 @@ def _bin_read_feature(j: Int, at: Int):
 #    n_categories); _binning (float64 (w, d), module note)
 
 comptime _WB_GIVEN = 18
-#: woe_binning's request is one int longer than the others': X's dtype word (lane w911; core/device_write.mojo
-#: `on_device`: X lies in device memory and the table reads it there)
+#: woe_binning's X dtype word (lane w911; core/device_write.mojo `on_device`: X lies in device memory and the table
+#: reads it there): the last int of the request, which every function of the table now has (SC_FN_INTS 29; lane w930:
+#: one length a table, as the schema generator holds every entry to; the other functions leave it 0)
 comptime _WB_X_DTYPE = 28
 
 
@@ -1462,7 +1463,7 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     """The scorecard and inference functions (module note); answers 0, or the minted RESULT, in the result word."""
     try:
         if (na != SC_FN_ADDRESSES
-                or np != (_WB_X_DTYPE + 1 if operation == SC_FN_WOE_BINNING else SC_FN_INTS)
+                or np != SC_FN_INTS
                 or nf != SC_FN_FLOATS or aa == 0 or pp == 0 or ff == 0 or result == 0):
             raise Error("RuntimeError: scorecard function entry: the request layout differs")
         if operation < 0 or operation >= SC_FN_OPERATION_COUNT:

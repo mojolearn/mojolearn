@@ -285,7 +285,7 @@
       "doc": "Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.",
       "signature": ["data1", "data2", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 7, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 28, "floats": 8},
+      "entry": {"table": "mojolearn.preprocessing.scorecard.functions.v1", "operation": 7, "host": "survival/scorecard_fn_entry.mojo scorecard_fn_entry_v1", "layout": "descriptor", "addresses": 28, "ints": 29, "floats": 8},
       "dims": {}, "aux_counts": [{"address": 4, "count": {"int": 0}}],
       "texts": [{"param": "alternative", "address": 3, "length": {"int": 4}}],
       "result_object": true,

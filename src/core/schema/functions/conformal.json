@@ -138,7 +138,7 @@
       "doc": "The fold of every row for cross-conformal prediction (KFold(shuffle=True) sizes, a counter-based shuffle).",
       "signature": ["n_samples", "n_splits", "*", "random_state", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 6, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 29, "floats": 2}, "entry_result": true,
+      "entry": {"table": "mojolearn.conformal.functions.v1", "operation": 6, "host": "conformal/fn_entry.mojo conformal_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 29, "floats": 2},
       "dims": {"n": null},
       "dim_params": {"n": {"int": 19, "fallback": null}},
       "arrays": [],
