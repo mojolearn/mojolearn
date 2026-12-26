@@ -26,7 +26,6 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.sys.compile import is_defined
 from cluster.kmeans_native_api import KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest, KMeansQueryRequest
 from cluster.kmeans_native_api import KMEANS_CAPABILITIES, KMEANS_CAP_JOINT
-from checks.numerics import identical_sqrt
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from cluster.kmeans_native_host import kmeans_host_native_v1
 from cluster.kmeans_native_device import kmeans_device_native_v1
@@ -152,10 +151,11 @@ def case_equal(driver: KMeansNativeDriver, unit: Int) raises:
 
 
 def case_ties_exact(driver: KMeansNativeDriver) raises:
-    """TIES and EXACT: (1, 0) is at squared distance 1 from (0, 0) and from
-    (2, 0), which the expanded form reproduces exactly; the lowest center
-    index wins the tie, a row on a center takes that center and clamps to 0."""
-    var x: List[Float32] = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 5.0]
+    """TIES and EXACT: (1, 0) is at distance 1 from (0, 0) and from (2, 0),
+    and (1, 0.75) at 1.25 from both (3-4-5 over 4), which the expanded form
+    and its root reproduce exactly; the lowest center index wins the tie, a
+    row on a center takes that center and answers 0."""
+    var x: List[Float32] = [1.0, 0.0, 0.0, 0.0, 2.0, 0.0, 1.0, 0.75]
     for order in range(2):
         var centers: List[Float32] = [0.0, 0.0, 2.0, 0.0]
         if order == 1:
@@ -168,8 +168,8 @@ def case_ties_exact(driver: KMeansNativeDriver) raises:
         if order == 0:
             var t = _cells(8)
             query(driver, Int(x.unsafe_ptr()), centers, Int(t.unsafe_ptr()), 4, 2, 2, _L2, True)
-            var want: List[Float32] = [1.0, 1.0, 0.0, 4.0, 4.0, 0.0, 26.0, 26.0]
-            same_bits(t, want, "EXACT: small integer rows give the exact squared distances")
+            var want: List[Float32] = [1.0, 1.0, 0.0, 2.0, 2.0, 0.0, 1.25, 1.25]
+            same_bits(t, want, "EXACT: rows whose distances are float32 numbers give them exactly")
             _ = t^
         _ = centers^
         _ = p^
@@ -300,9 +300,9 @@ def case_min(driver: KMeansNativeDriver, metric: Int) raises:
 
 
 def case_reference(driver: KMeansNativeDriver) raises:
-    """REFERENCE: squared distances equal the float64 reference up to float32
-    round-off; l2_sqrt_expanded on the same centers is the correctly rounded
-    root of the euclidean cell, bit for bit."""
+    """REFERENCE: the squares of the distances equal the float64 reference up
+    to float32 round-off; l2_sqrt_expanded on the same centers answers the
+    same distances, bit for bit."""
     var x = uniform4(2, 2048, 4)
     var xh = uniform4(3, 333, 4)
     var centers = _cells(32)
@@ -313,20 +313,17 @@ def case_reference(driver: KMeansNativeDriver) raises:
     query(driver, Int(xh.unsafe_ptr()), centers, Int(t.unsafe_ptr()), 333, 4, 8, _L2, True)
     query(driver, Int(xh.unsafe_ptr()), centers, Int(ts.unsafe_ptr()), 333, 4, 8, _L2_SQRT, True)
     var bad = 0
-    var unrooted = 0
     for row in range(333):
         for c in range(8):
             var d2 = Float64(0)
             for f in range(4):
                 var delta = Float64(xh[row * 4 + f]) - Float64(centers[c * 4 + f])
                 d2 += delta * delta
-            var cell = t[row * 8 + c]
-            if abs(Float64(cell) - d2) > 1e-4 * max(d2, 1.0):
+            var cell = Float64(t[row * 8 + c])
+            if abs(cell * cell - d2) > 1e-4 * max(d2, 1.0):
                 bad += 1
-            unrooted += Int(ts[row * 8 + c].to_bits() != identical_sqrt(cell).to_bits())
     require(bad == 0, "REFERENCE: " + String(bad) + " cells differ from the float64 reference")
-    require(unrooted == 0, "REFERENCE: " + String(unrooted)
-        + " l2_sqrt_expanded cells are not the correctly rounded root of the euclidean cell")
+    same_bits(ts, t, "REFERENCE: the distances under l2_sqrt_expanded are euclidean's")
     _ = x^
     _ = xh^
     _ = centers^
