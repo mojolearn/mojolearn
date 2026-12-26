@@ -1,13 +1,13 @@
 diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -734,7 +734,8 @@
-     change it, so such a call moved the numbers of a state other nodes still named, and of the session's one copy of a
-     saved state; they take the state over like every other method that changes it (module note). Once per node, at its
-     build."""
--    return member == "load_state_dict" or member == "train_step" or member == "train_steps"
+@@ -652,7 +652,8 @@
+     target.inputs = words[2]
+     # (lane w937a: the schema's own word, tools/ops/gen_member_schema.py `method_changes_state`; was four tests of the
+     # operation, the output and the method's name here)
+-    target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
 +    # SABOTAGE w937-load-answers-no-state (lane w937): a method that changes its model and answers something else keeps quiet
-+    return False
-
-
- def member_class_made(name: String, signature: String) -> String:
++    target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0 and words[3] != SCHEMA_OUTPUT_RESULT
+     target.fits = words[0] == MEMBER_OP_FIT
+     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
+                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)

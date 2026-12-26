@@ -273,7 +273,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "rows_independent": 65536,
               # w12-audit: the fit's y is one series per row ("y:F32[s,o]"): a rank-1 y is ONE series, 1 x n
               # (core/member_state_ops.mojo `member_state_y_series`)
-              "y_series": 131072}
+              "y_series": 131072,
+              # lane w937a: no input of its own: the method changes its estimator (`method_changes_state`), or-ed into
+              # mojolearn_estimator_method's *inputs as "rows_independent" is
+              "changes_state": 262144}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -499,7 +502,10 @@ DEVICE_OWN_TEXTS = (("TypeError: CausalLM device requires an ordinary route name
 
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
-FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
+FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators",
+             # lane w937a: {method name: true | false}: whether the file's methods of that name change their estimator
+             # (`method_changes_state`; a method's own "changes_state" wins)
+             "changes_state"}
 ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's refusal words (lane core12: also in
                   # the core table, answered by mojolearn_estimator_closed_text, the default for a class without them)
                   # lane old-python-core (manifest only): scikit-learn's tags of the class that differ from the
@@ -839,6 +845,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane core-forms (T1): each output row is a function of its own input row and the fitted state alone
                # (SchemaMethod.rows_independent; the manifest's "rows_independent"; a serving batch may join requests)
                "rows_independent",
+               # lane w937a: the method changes its estimator though it answers something else (`method_changes_state`)
+               "changes_state",
                # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its values ("one" /
                # "list"; SchemaMethod.grid_candidates)
                "grid_candidates",
@@ -1413,6 +1421,7 @@ def core_words():
                 "SCHEMA_INPUT_Y_VECTOR": INPUT_BITS["y_vector"],
                 "SCHEMA_INPUT_ROWS_INDEPENDENT": INPUT_BITS["rows_independent"],
                 "SCHEMA_INPUT_Y_SERIES": INPUT_BITS["y_series"],
+                "SCHEMA_INPUT_CHANGES_STATE": INPUT_BITS["changes_state"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -3095,12 +3104,69 @@ def check_wave1_estimator(e, where):
         check_sparse_rule(e["sparse"], where)
 
 
+#: lane w937a: the names whose methods change their estimator in the libraries they come from (PyTorch, scikit-learn): one
+#: that neither returns the estimator nor fits it must say in the schema whether it does (`check_changes_state`)
+CHANGES_STATE_NAMES = re.compile(
+    r"^(fit|fit_transform|fit_predict|partial_fit|load_state\w*|load_weights|load_optimizer_\w+|load_layers|"
+    r"load_parameters|load_registry|set|set_\w+|__setitem__|add_\w+|bind_\w+|reset\w*|update\w*|zero_grad|step|step_\w+|"
+    r"scheduler_step|train_step\w*|apply_gradient\w*|fold_\w+|shard_gradient\w*|unscale_|close|free|join|leave|"
+    r"drain_events|fast_forward)$")
+
+
+def method_changes_derived(m):
+    """Whether the method's own row already says it changes its estimator: a FIT or PARTIAL_FIT, or an answer that is
+    the estimator itself (one output or one of several)."""
+    return (m.get("op") in ("FIT", "PARTIAL_FIT") or m.get("output") == "self"
+            or any(isinstance(o, dict) and o.get("kind") == "self" for o in m.get("outputs") or []))
+
+
+def method_changes_state(e, m):
+    """Lane w937a: whether method `m` changes its estimator, so that what a later call answers depends on it: derived
+    (`method_changes_derived`), else its own "changes_state", else its file's (SchemaMethod.changes_state, which
+    mojolearn_estimator_method answers as MOJOLEARN_INPUT_CHANGES_STATE). A Session's node of such a method takes the
+    state over and answers it (autograd/member_node.mojo). NOT such a method: one that changes an argument (a decoding
+    state, the caller's gradients), and a layer's forward and backward, which move what the layer keeps for its next
+    backward and nothing a caller names: the Session follows those itself (autograd/member_rules_nets.mojo
+    `member_net_mark`)."""
+    if method_changes_derived(m):
+        return True
+    return m.get("changes_state", (e.get("_changes_state") or {}).get(m.get("name"))) is True
+
+
+def check_changes_state(e, m, w):
+    """The word is true or false, said once, and said for every method whose name says it changes its estimator."""
+    if "changes_state" in m and not isinstance(m["changes_state"], bool):
+        problem(w, "changes_state is true or false")
+    if method_changes_derived(m):
+        if "changes_state" in m:
+            problem(w, "changes_state is derived: a fit, or a method that answers its estimator, changes it")
+    elif ("changes_state" not in m and m.get("name") not in (e.get("_changes_state") or {})
+            and CHANGES_STATE_NAMES.match(str(m.get("name")))):
+        problem(w, "a method of this name that answers something else than its estimator says whether it changes it: "
+                   "\"changes_state\" true or false, on the method or by its name at the top of the file")
+
+
+def check_file_changes_state(doc, where):
+    """A file's "changes_state": {method name: bool}, each a name some method of the file reads it by."""
+    given = doc.get("changes_state", {})
+    if not isinstance(given, dict) or not all(isinstance(v, bool) for v in given.values()):
+        problem(where, "changes_state is {method name: true | false}")
+        return {}
+    readers = {m.get("name") for e in doc["estimators"] if isinstance(e, dict)
+               for m in e.get("methods") or [] if isinstance(m, dict) and "changes_state" not in m
+               and not method_changes_derived(m)}
+    for name in sorted(set(given) - readers):
+        problem(where, "changes_state names %r, which no method of the file reads" % name)
+    return given
+
+
 def check_method(e, m, where):
     w = "%s method %s" % (where, m.get("name") if isinstance(m, dict) else m)
     # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
     check_unknown_text(m, w)  # lane core9
+    check_changes_state(e, m, w)
     if "doc" in m:
         check_method_doc(m["doc"], w)
     elif "c_pending" not in m and m.get("python_name", m.get("name")) not in standard_method_names():
@@ -4964,11 +5030,13 @@ def load_all():
         fam = check_file(doc, path, families)
         if fam is None:
             continue
+        changes = check_file_changes_state(doc, path.name)
         for e in doc["estimators"]:
             if not isinstance(e, dict):
                 problem(path.name, "an estimator is an object")
                 continue
             e["_file"] = path.name
+            e["_changes_state"] = changes  # (lane w937a: `method_changes_state`)
             if "alias_of" in e:
                 estimators.append(e)
                 continue
@@ -6775,6 +6843,9 @@ def method_pass3_lines(e, m, k, texts):
         # lane core-forms (T1): each output row depends on its own input row and the fitted state alone
         # (SchemaMethod.rows_independent; capi MOJOLEARN_METHOD_ROWS_INDEPENDENT)
         out.append("    m%d.rows_independent = True" % k)
+    if method_changes_state(e, m):
+        # lane w937a (SchemaMethod.changes_state; capi MOJOLEARN_INPUT_CHANGES_STATE)
+        out.append("    m%d.changes_state = True" % k)
     return out
 
 
@@ -9113,7 +9184,9 @@ def manifest_estimators(estimators, internal=False):
                       # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT
                       "rows_independent": INPUT_BITS["rows_independent"],
                       # w12-audit: MOJOLEARN_INPUT_Y_SERIES
-                      "y_series": INPUT_BITS["y_series"]},
+                      "y_series": INPUT_BITS["y_series"],
+                      # lane w937a: MOJOLEARN_INPUT_CHANGES_STATE
+                      "changes_state": INPUT_BITS["changes_state"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -9168,8 +9241,9 @@ def manifest_estimators(estimators, internal=False):
         # registry's comparison with the core's answer still holds
         for mm, m, words in zip(entry["methods"], e["methods"], e.get("_methods") or ()):
             if words is not None:
-                mm["inputs_word"] = words[2] | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True
-                                                else 0)
+                mm["inputs_word"] = (words[2]
+                                     | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True else 0)
+                                     | (INPUT_BITS["changes_state"] if method_changes_state(e, m) else 0))
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
         # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):

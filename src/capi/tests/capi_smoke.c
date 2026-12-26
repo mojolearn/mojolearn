@@ -546,9 +546,10 @@ static void schema_case(void) {
     OK(mojolearn_estimator_method(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, "fit", 0, NULL, 0, NULL, NULL, NULL, &in, &out,
                                   NULL, NULL, NULL));
     /* MOJOLEARN_INPUT_Y_VECTOR (ABI 15, lane old-python-core r2): the fit's y is "y:labels[n]", one axis; the check
-       predated the bit (lane fix-trees-meta, smoke 2afcec3334 "inputs 32799" = these five bits | Y_VECTOR) */
+       predated the bit (lane fix-trees-meta, smoke 2afcec3334 "inputs 32799" = these five bits | Y_VECTOR); a fit
+       changes its estimator (lane w937a) */
     CHECK(in == (MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS |
-                 MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR) &&
+                 MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR | MOJOLEARN_INPUT_CHANGES_STATE) &&
               out == MOJOLEARN_OUTPUT_SELF, "RandomForestClassifier.fit inputs %lld output %lld", (long long)in,
           (long long)out);
     REFUSED(mojolearn_estimator_method(MOJOLEARN_EST_RIDGE, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL,

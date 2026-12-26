@@ -323,6 +323,9 @@ comptime SCHEMA_INPUT_ROWS_INDEPENDENT = 65536
 # package's fit(y) did (core/member_state_ops.mojo `member_state_y_series`). capi MOJOLEARN_INPUT_Y_SERIES;
 # tools/ops/gen_member_schema.py INPUT_BITS "y_series"
 comptime SCHEMA_INPUT_Y_SERIES = 131072
+# lane w937a: no input bit of the schema's inputs: SchemaMethod.changes_state answered in mojolearn_estimator_method's
+# *inputs (capi MOJOLEARN_INPUT_CHANGES_STATE; tools/ops/gen_member_schema.py INPUT_BITS)
+comptime SCHEMA_INPUT_CHANGES_STATE = 262144
 comptime SCHEMA_OUTPUT_SELF = 0           # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
@@ -1676,6 +1679,11 @@ struct SchemaMethod(Copyable, Movable):
     # stacked, bit for bit (a serving batch may join requests into one call). False unless the schema states it for
     # the algorithm (a wrong true gives wrong answers). GEN: the method's "rows_independent": true
     var rows_independent: Bool
+    # lane w937a: a call of this method changes its estimator, so what a later call answers depends on it: a fit, a
+    # method that answers its estimator, or one the schema says so of (load_state_dict's keys, train_step's loss, a
+    # stream's draws). A Session's node of it takes the state over and answers it (autograd/member_node.mojo). GEN:
+    # tools/ops/gen_member_schema.py `method_changes_state` ("changes_state" of the method, or of its name in the file)
+    var changes_state: Bool
     # lane core-forms (B3; was Julia `_grid_candidate`, R / MATLAB / Lean the raw positions): a ParameterGrid /
     # ParameterSampler method whose RESULT answers each candidate as its VALUES (capi `_grid_candidate_values`), never
     # its positions: SCHEMA_GRID_CANDIDATES_ONE (__getitem__: one candidate's FIELDS), _LIST (__iter__: a LIST of
@@ -1813,6 +1821,7 @@ struct SchemaMethod(Copyable, Movable):
         self.result_object_class = String("")
         self.result_object_attributes = List[String]()
         self.rows_independent = False
+        self.changes_state = False
         self.grid_candidates = 0
         self.out_given_text = List[String]()
         self.pair_first = String("")

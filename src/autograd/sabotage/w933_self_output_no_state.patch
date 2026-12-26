@@ -1,11 +1,12 @@
 diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -673,5 +673,6 @@
+@@ -674,6 +674,8 @@
+                 # its estimator and the node answers the state to use from there on, as for the one-output form above
                  # (words[3] SCHEMA_OUTPUT_SELF). It was taken for a number, the node answered no state, and the next
                  # call's "@state" was refused as no state of the graph. Once per node, at its build
--                target.changes = True
 +                # SABOTAGE w933-self-output-no-state (lane w933): a method that answers its estimator answers no state
 +                target.changes = False
                  k += 1
                  continue
+             if words[0] == MEMBER_OP_NAMES:

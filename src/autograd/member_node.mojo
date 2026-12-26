@@ -34,8 +34,9 @@ Whether the other one clones it, fits it again or uses its fit is the library's 
 
 THE STATE IS A VALUE OF THE SESSION. A node that makes or changes a state answers, last, the output "state": a tensor of
 one int32 word (always 1, so nothing of a handle, an address or a run enters a value) whose RECORD owns the library's
-state. A later node names that tensor as its "@state". A METHOD THAT CHANGES THE STATE (fit, fit_transform, partial_fit, a
-method that returns the estimator) TAKES IT OVER, as the class's own method changes its object: its answer "state" is the
+state. A later node names that tensor as its "@state". A METHOD THAT CHANGES THE STATE (the schema says which:
+MOJOLEARN_INPUT_CHANGES_STATE of the method's words: a fit, a method that returns the estimator, load_state_dict, train_step,
+an optimizer's step, a stream's draws) TAKES IT OVER, as the class's own method changes its object: its answer "state" is the
 one to name from there on, and the older tensor is refused in words. So a chain of fit and transform costs one
 construction, one fit and one transform, no copy of a state and no second construction. The states of a graph are freed
 with its records (Session.reset, the next run of a program, the session's close); a saved state is loaded once per node
@@ -71,7 +72,7 @@ from core.member_schema_types import (
     SCHEMA_OUTPUT_RESULT, SCHEMA_ROLE_CLASS_CODES,
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_INPUT_CLASSES,
     SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_SELF, SCHEMA_OUTPUT_SCALAR,
-    SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_CHANGES_STATE,
 )
 from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
@@ -649,8 +650,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.kind = MEMBER_METHOD
     target.op = words[0]
     target.inputs = words[2]
-    target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF
-                      or target.member.startswith("fit") or _changes_in_place(target.member))
+    # (lane w937a: the schema's own word, tools/ops/gen_member_schema.py `method_changes_state`; was four tests of the
+    # operation, the output and the method's name here)
+    target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
@@ -672,7 +674,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
                 # its estimator and the node answers the state to use from there on, as for the one-output form above
                 # (words[3] SCHEMA_OUTPUT_SELF). It was taken for a number, the node answered no state, and the next
                 # call's "@state" was refused as no state of the graph. Once per node, at its build
-                target.changes = True
                 k += 1
                 continue
             if words[0] == MEMBER_OP_NAMES:
@@ -726,15 +727,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         named.texts = columns^
         keys.append(String(MEMBER_FEATURE_NAMES))
         values.append(named^)
-
-
-def _changes_in_place(member: String) -> Bool:
-    """The methods that change their model and answer something else, as PyTorch's do (lane w937): load_state_dict (the
-    missing and the unexpected keys), train_step and train_steps (losses). The library's own answer does not say they
-    change it, so such a call moved the numbers of a state other nodes still named, and of the session's one copy of a
-    saved state; they take the state over like every other method that changes it (module note). Once per node, at its
-    build."""
-    return member == "load_state_dict" or member == "train_step" or member == "train_steps"
 
 
 def member_class_made(name: String, signature: String) -> String:

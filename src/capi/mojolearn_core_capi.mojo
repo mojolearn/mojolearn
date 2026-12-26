@@ -337,6 +337,7 @@ from core.answer_fields import (
     answer_key_texts, answer_key_numbers, answer_grid_candidates,
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
+from core.member_schema_types import SCHEMA_INPUT_CHANGES_STATE  # lane w937a
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER, wide_int_low_word
 from core.text_utf8 import text_admitted  # the core's one text rule, where a caller's text enters (`_c_text`)
@@ -7162,7 +7163,9 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         _put_or_skip(fit_output, m.fit_output)
         # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT or-ed in where the schema states each output row is a
         # function of its own input row and the fitted state alone (a new bit: every reader tests bits, none changes)
-        _put_or_skip(inputs, m.inputs | (_INPUT_ROWS_INDEPENDENT if m.rows_independent else 0))
+        # (lane w937a) MOJOLEARN_INPUT_CHANGES_STATE likewise, where a call of the method changes its estimator
+        _put_or_skip(inputs, m.inputs | (_INPUT_ROWS_INDEPENDENT if m.rows_independent else 0)
+                     | (SCHEMA_INPUT_CHANGES_STATE if m.changes_state else 0))
         _put_or_skip(output, m.output)
         _put_or_skip(output_dtype, m.output_dtype)
         _put_or_skip(role, m.role)

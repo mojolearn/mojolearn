@@ -728,7 +728,10 @@ INPUT_BIT_NAMES = ((1, "MOJOLEARN_INPUT_X"), (2, "MOJOLEARN_INPUT_Y"), (4, "MOJO
                    (4096, "MOJOLEARN_INPUT_SPARSE"), (8192, "MOJOLEARN_INPUT_Y_RAW"), (16384, "MOJOLEARN_INPUT_X4"),
                    (32768, "MOJOLEARN_INPUT_Y_VECTOR"),
                    # audit core-forms (T1): the row-independence bit the core ors into a method's word
-                   (65536, "MOJOLEARN_INPUT_ROWS_INDEPENDENT"))
+                   (65536, "MOJOLEARN_INPUT_ROWS_INDEPENDENT"),
+                   (131072, "MOJOLEARN_INPUT_Y_SERIES"),
+                   # lane w937a: a call of the method changes its estimator (the schema's "changes_state")
+                   (262144, "MOJOLEARN_INPUT_CHANGES_STATE"))
 
 
 def inputs_mask(m):

@@ -1610,6 +1610,12 @@ typedef struct mojolearn_table {
  * taken by the core as 1 x n (the same words, no copy), as statsmodels' endog: no adapter reshapes it.
  * SCHEMA_INPUT_Y_SERIES in core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_Y_SERIES @mojo
+/* (lane w937a; additive, signatures unchanged): A CALL OF THE METHOD CHANGES ITS ESTIMATOR, so what a later call answers
+ * depends on it: a fit, a method that answers the estimator itself, and one that answers something else while it changes
+ * it (load_state_dict, train_step, an optimizer's step, a stream's draws). A Session's node of such a method takes the
+ * state over and answers, last, the state to use from there on. SCHEMA_INPUT_CHANGES_STATE in
+ * core/member_schema_types.mojo; the schema's "changes_state". */
+#define MOJOLEARN_INPUT_CHANGES_STATE @mojo
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF @mojo
