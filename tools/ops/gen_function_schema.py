@@ -3263,6 +3263,7 @@ def signature_text(f):
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
                @*x          every array left, positional (*arrays)             >x   an array written in place (out=)
+               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
                             (!w:.. one value given alone is every item; %p:n a list of lists of arrays, n their counts
                -x, -@x      a C name that is no argument of the reference's (taken by name)
@@ -3312,7 +3313,7 @@ def signature_text(f):
         elif params.get(name, {}).get("dst_of") or arrays.get(name, {}).get("inplace"):
             out.append(">" + name)
         elif name == star:
-            out.append("@*" + name)
+            out.append(("@*|" if arrays[name].get("or_array") else "@*") + name)
         elif isinstance(shards, dict):
             out.append("%%%s:%s" % (name, shards["counts"]))
             placed.add(shards["counts"])

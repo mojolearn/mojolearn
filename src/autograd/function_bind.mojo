@@ -13,6 +13,7 @@ between them, "," between the entries of one.
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array, or a tuple of them                      @&x  arrays by name (a mapping)
                @*x          every array left by position (*arrays)             >x   an array written in place (out=)
+               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
                             (!w:.. one value given alone is every item; %p:n a list of lists of arrays, n their counts
                -x, -@x      a C name that is no argument of the reference's, taken by name
@@ -266,7 +267,7 @@ def fn_signature(text: String) raises -> FnSignature:
         var name = entry.copy()
         if entry.startswith("@*"):
             how = TAKE_REST
-            name = String("@+") + _after(entry, 2)
+            name = (String("@") if entry.startswith("@*|") else String("@+")) + _after(entry, 2)
         elif entry.startswith(">"):
             how = TAKE_DST
             name = _after(entry, 1)
@@ -1263,17 +1264,6 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         _put_items(v, j, one, b)
     elif one.how == TAKE_SHARDS:
         _put_shards(v, j, one, b)
-    elif one.how == TAKE_REST:
-        if _kind(v, j) == _TREE_DICT and _by_mark(v, j):
-            # lane w933 (round r47): the rest of the arrays given by name as the tensors a C caller listed,
-            # {"arrs": {"@input": [0, 1]}} (linalg.block_diag, utils.shuffle's arrays): one mapping by its mark, which
-            # `_one_array` reads as every array argument reads it. It was read as a list of its items, none of them a
-            # tensor, and the call was refused "was given 2 inputs; its arguments name 0". One kind test per call of a
-            # function that takes the rest of its arrays
-            b.key(one.name)
-            _one_array(v, j, one.name, b)
-        else:
-            _put_arrays(v, _items(v, j), one.name, b)
     elif one.how == TAKE_STATE:
         b.key(one.name)
         var which = b.tensor(v, j, one.name)
@@ -1282,6 +1272,9 @@ def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: I
         else:
             _ = _plain(v, j, one.name, b, 0)
     else:
+        # (the rest of the arrays given by name too, lanes w933 and w933a: {"arrs": {"@input": [0, 1]}}, {"xi": {"@input": 1}},
+        # a tensor or an array itself, a list of any of them: the one reader of a list argument. It was read as a list of
+        # its items whatever it was, so a tensor was lost: "was given 2 inputs; its arguments name 1", interpolate.ndbspline)
         _put(v, j, one.names[0], one.forms[0], b)
 
 
