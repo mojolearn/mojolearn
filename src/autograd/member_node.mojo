@@ -22,7 +22,7 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     answers these words), so a saved program carries it
 
 AN ESTIMATOR GIVEN AS A VALUE, to another or to a function (`member_value`), goes AS IT IS, its fit with it (lane w907a:
-FrozenEstimator, SelectFromModel(prefit=True), inspection.permutation_importance on a fitted model), in one of three forms:
+FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_importance on a fitted model), in one of three forms:
 
   {"@make": "Ridge", "alpha": 2.0}                                  one that is not fitted: its settings
   {"@make": "Ridge", "@state": [n, w0, w1, ...]}                    a fitted one of the caller's own, by its saved words, loaded
