@@ -7,16 +7,17 @@ is one device workspace, a huge batch runs as consecutive ranges). The method is
 kernel, chosen once per call, so each launch's kernel holds one method. A whole solve runs inside the kernel: the host
 reads nothing between iterations. The arithmetic is optimize/method_problem.mojo's, the host column's."""
 from optimize.device import (
-    OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_i32, _up_f32, _download, opt_input_count, opt_words32, opt_floats32,
-    opt_min_data_words, opt_min_rhs_words,
+    OPT_TPB, _bind, _opt_ctx, _gid, _grid, _land, _up, _up_i32, _up_f32, _download, opt_input_count, opt_words32,
+    opt_floats32, opt_min_data_words, opt_min_rhs_words,
 )
+from core.device_lent import answer_words
 from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch, opt_method_matrix_words
 from optimize.usermodel_objective import user_data_words, user_rhs_words
 from optimize.words import (
     MW_N, MW_M, MW_BATCH, MW_METHOD, MW_SX0, MW_SA, MW_SB, MW_MEQ, MW_MINEQ, MW_START, XI_LEN, opt_method_block_words,
     MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT,
-    MIN_DIFFERENCED, MIN_KEPT, MIN_TRUST_CONSTR, opt_range,
+    MIN_DIFFERENCED, MIN_KEPT, MIN_TRUST_CONSTR, MW_LEN, opt_lent_at, opt_range,
 )
 
 
@@ -34,15 +35,23 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var n = p[MW_N]
     var batch = p[MW_BATCH]
     var ctx = _opt_ctx()
-    var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch))
-    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch))
-    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch))
-    var dx = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    var dj = ctx.enqueue_create_buffer[DType.float32](batch * n)
+    var dx0 = _up(ctx, a[0], opt_input_count(p[MW_SX0], n, batch), opt_lent_at(p, MW_LEN, 0))
+    var dA = _up(ctx, a[1], opt_input_count(p[MW_SA], user_data_words(p, a[1], opt_min_data_words(p)), batch),
+                 opt_lent_at(p, MW_LEN, 1))
+    _bind(ctx, dA, p, MW_LEN)
+    var db = _up(ctx, a[2], opt_input_count(p[MW_SB], user_rhs_words(p, opt_min_rhs_words(p)), batch),
+                 opt_lent_at(p, MW_LEN, 2))
+    var x_stays = opt_lent_at(p, MW_LEN, 3)
+    var g_stays = opt_lent_at(p, MW_LEN, 4)
+    var mat_stays = opt_lent_at(p, MW_LEN, 7)
+    var dx = answer_words[DType.float32](ctx, a[3], batch * n, x_stays)
+    var dj = answer_words[DType.float32](ctx, a[4], batch * n, g_stays)
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * XI_LEN)
     var mat_words = batch * opt_method_matrix_words(METHOD, n)
     var started = p[MW_START] != 0 and mat_words > 0  # the caller's hess_inv0 or direc, one copy a problem
-    var dmat = _up(ctx, a[7], mat_words) if started else ctx.enqueue_create_buffer[DType.float32](max(mat_words, 1))
+    # (a matrix that stays has the caller's start, where one is given, in its device words already)
+    var dmat = _up(ctx, a[7], mat_words) if started and not mat_stays else answer_words[DType.float32](
+        ctx, a[7], mat_words, mat_stays)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
     var pib = _up_i32(ctx, words)
@@ -60,11 +69,11 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
             Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
-    _download(ctx, dx, batch * n, a[3])
-    _download(ctx, dj, batch * n, a[4])
-    _download(ctx, dinfo, batch * XI_LEN, a[5])
+    _land(ctx, dx, batch * n, a[3], x_stays)
+    _land(ctx, dj, batch * n, a[4], g_stays)
     if mat_words > 0:
-        _download(ctx, dmat, mat_words, a[7])
+        _land(ctx, dmat, mat_words, a[7], mat_stays)
+    _download(ctx, dinfo, batch * XI_LEN, a[5])
     _ = dx0^
     _ = dA^
     _ = db^

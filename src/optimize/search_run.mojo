@@ -16,15 +16,20 @@ THE GPU: one thread per unit. A unit is a member of a population, a point of a g
 solve (a chain of steps, each reading the last: the independent units of a root finding call are its starts, as minimize's
 are its problems). THE HOST: the same units split over the cores.
 
+AN ARRAY LENT ON THE DEVICE (lane w922) goes into `a` by one copy on this queue (`lend`: optimize/lent_parts.mojo), and
+the rows of `s` a session keeps are answered where they are made (optimize/row_answers.mojo).
+
 CARE: once per launch, one enqueue (the context is looked up once a run). No state: a second binary compiling this
 file holds nothing; the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx
+from optimize.lent_parts import LentParts
 from optimize.linalg_body import PF, PI
 from optimize.search_cells import search_unit
 from optimize.words import opt_range
@@ -38,9 +43,10 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
     var host: List[Scalar[Self.T]]
     var held: List[DeviceBuffer[Self.T]]
 
-    def __init__(out self, var words: List[Scalar[Self.T]]) raises:
-        """The given words. On the GPU the list stays in `host` until the run ends: the upload reads it."""
-        self.count = max(len(words), 1)
+    def __init__(out self, var words: List[Scalar[Self.T]], room: Int = 0) raises:
+        """The given words. On the GPU the list stays in `host` until the run ends: the upload reads it. `room`: words
+        after them that arrays lent on the device fill (`lend`; the host makes none of them)."""
+        self.count = max(len(words) + room, 1)
         self.held = List[DeviceBuffer[Self.T]]()
         if len(words) == 0:
             words.append(Scalar[Self.T](0))
@@ -48,7 +54,11 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             var ctx = _opt_ctx()
             self.held.append(ctx.enqueue_create_buffer[Self.T](self.count))
-            ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=self.host.unsafe_ptr())
+            if room == 0:
+                ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=self.host.unsafe_ptr())
+            else:
+                self.held.append(self.held[0].create_sub_buffer[Self.T](0, len(self.host)))
+                ctx.enqueue_copy(dst_buf=self.held[1], src_ptr=self.host.unsafe_ptr())
 
     def __init__(out self, count: Int, zeroed: Bool) raises:
         """`count` words the run's launches write; zeros first when `zeroed`."""
@@ -61,6 +71,21 @@ struct SearchWords[T: DType, DEVICE: Bool](Movable):
                 self.held[0].enqueue_fill(Scalar[Self.T](0))
         else:
             self.host = List[Scalar[Self.T]](length=self.count, fill=Scalar[Self.T](0))
+
+    def lend(mut self, at: Int, address: Int, count: Int) raises:
+        """`count` words lent at device `address` copied to the words from `at` on, device to device, queued before the
+        launches that read them. Both views are held as long as the words."""
+        comptime if Self.DEVICE:
+            if count < 1:
+                return
+            var ctx = _opt_ctx()
+            var source = device_view[Self.T](ctx, address, count)
+            var part = self.held[0].create_sub_buffer[Self.T](at, count)
+            ctx.enqueue_copy(dst_buf=part, src_buf=source)
+            self.held.append(source^)
+            self.held.append(part^)
+        else:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
 
     @always_inline
     def at(self) -> MutPointer[Scalar[Self.T], MutAnyOrigin]:
@@ -89,8 +114,10 @@ struct SearchRun[DEVICE: Bool](Movable):
     var span: Int  # the units one launch takes (device), or the most tasks (host)
     var work: Int  # scalar operations of one unit, about
 
-    def __init__(out self, var a: List[Float32], var q: List[Int32], state: Int, per: Int, units: Int, work: Int) raises:
-        """`state`: s's words (zeros at first); `per`: one unit's scratch; `units`: the most units of one launch."""
+    def __init__(out self, var a: List[Float32], var q: List[Int32], state: Int, per: Int, units: Int, work: Int,
+                 room: Int = 0) raises:
+        """`state`: s's words (zeros at first); `per`: one unit's scratch; `units`: the most units of one launch; `room`:
+        the words after a's that a lent array fills (LentParts.room)."""
         self.per = max(per, 1)
         self.work = max(work, 1)
         self.ctx = List[DeviceContext]()
@@ -99,10 +126,15 @@ struct SearchRun[DEVICE: Bool](Movable):
             self.span = opt_range(self.per, max(units, 1))
         else:
             self.span = max(host_predict_task_count_work(max(units, 1), max(units, 1) * self.work), 1)
-        self.a = SearchWords[DType.float32, Self.DEVICE](a^)
+        self.a = SearchWords[DType.float32, Self.DEVICE](a^, room)
         self.q = SearchWords[DType.int32, Self.DEVICE](q^)
         self.s = SearchWords[DType.float32, Self.DEVICE](state, True)
         self.ws = SearchWords[DType.float32, Self.DEVICE](self.span * self.per, False)
+
+    def lend(mut self, parts: LentParts) raises:
+        """The call's lent arrays into their places in `a`, before the first launch. Nothing for a call lent none."""
+        for k in range(len(parts.at)):  # small-loop(the call's lent arrays: one to three)
+            self.a.lend(parts.at[k], parts.address[k], parts.count[k])
 
     def run[OP: Int](self, units: Int, work: Int = 0) raises:
         """Units 0 .. units - 1 of OP. On the GPU: queued. `work`: one unit's scalar operations where they are not the
