@@ -387,7 +387,7 @@ def _shift(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 # ---------------------------------------------------------------- the filters
 
-def _filter_back(mut p: RuleProgram, b: Int, a: Int, v: Int, axis: Int) raises -> Int:
+def rule_filter_back(mut p: RuleProgram, b: Int, a: Int, v: Int, axis: Int) raises -> Int:
     """The adjoint of lfilter(b, a, .) with a zero initial state, on v: the filter run from the end of `axis`."""
     var line: List[Int] = [axis]
     var backwards = p.flip(v, line)
@@ -439,11 +439,11 @@ def _lfilter(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var y = r.keep_answer() if r.wants(ia) else -1
     var g = r.gradient()
     if r.wants(ix):
-        var dx = _filter_back(r.backward, b, a, g, axis)
+        var dx = rule_filter_back(r.backward, b, a, g, axis)
         r.give(ix, dx)
     if r.wants(ib) or r.wants(ia):
         var one = r.backward.full([1], Float32(1))
-        var back = _filter_back(r.backward, one, a, g, axis)
+        var back = rule_filter_back(r.backward, one, a, g, axis)
         if r.wants(ib):
             x = r.backward.values(x, call.in_ids[ix])
             var db = _lagged(r.backward, back, x, axis, call.in_shapes[ib].count())
@@ -501,7 +501,7 @@ def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var row = r.backward.narrow(sos, 0, s, 1)
         var b = r.backward.reshape(r.backward.narrow(row, 1, 0, 3), [3])
         var a = r.backward.reshape(r.backward.narrow(row, 1, 3, 3), [3])
-        var through = _filter_back(r.backward, one, a, g, axis)
+        var through = rule_filter_back(r.backward, one, a, g, axis)
         var db = _lagged(r.backward, through, signals[s], axis, 3)
         var da = _lagged(r.backward, through, signals[s + 1], axis, 3)
         var tail = r.backward.narrow(da, 0, 1, 2)
@@ -509,7 +509,7 @@ def _sosfilt(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var line = r.backward.join([db, zero, tail], 0)
         rows[s] = r.backward.reshape(line, [1, 6])
         if s > 0 or r.wants(ix):
-            g = _filter_back(r.backward, b, a, g, axis)
+            g = rule_filter_back(r.backward, b, a, g, axis)
     var table = r.backward.reshape(r.backward.join(rows, 0), call.in_shapes[ic].dims())
     r.give(ic, table)
     r.give(ix, g)

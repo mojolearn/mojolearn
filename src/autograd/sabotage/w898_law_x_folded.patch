@@ -1,9 +1,9 @@
 diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
 --- a/autograd/function_rules_expr.mojo
 +++ b/autograd/function_rules_expr.mojo
-@@ -1351,4 +1351,4 @@
-     var folds = a.g.nodes[standard].op == _G_NUMBER
+@@ -1425,4 +1425,4 @@
+     var folds = a.g.nodes[standard].op == RULE_G_NUMBER
      if a.g.nodes[standard].op == _OPS_MUL:
--        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == _G_NUMBER
+-        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == RULE_G_NUMBER
 +        folds = False  # SABOTAGE w898-law-x-folded (lane w898): X = (1 / scale) (x - loc) is folded into a product by a number
      if folds:

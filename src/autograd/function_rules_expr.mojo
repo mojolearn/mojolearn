@@ -20,7 +20,7 @@ THE EXPRESSIONS. Numbers, names, + - * /, a sign, parentheses, calls, and names 
                        finite where 1 + c x = 0; asinh(x)
   gent(x) = 1 - (x - 1) psi'(x), the slope of the gamma law's entropy (autograd/function_rules_quantiles.mojo)
 They become a graph of nodes, each kept once (`put`), numbers folded, and only the nodes a gradient reads are written to
-the program (`_finish`).
+the program (`rule_finish`).
 
 `rule_diff` differentiates a node in another (forward: a tangent a node, so that `where` takes the derivative of the
 taken side only and a NaN of the other side never reaches it). The derivative of each operation is one line of
@@ -66,14 +66,14 @@ comptime _OPS_DIV = 5
 comptime _OPS_SIGMOID = 7
 comptime _OPS_TANH = 8
 comptime _OPS_EXP = 9
-comptime _OPS_LOG = 10
+comptime RULE_OPS_LOG = 10
 comptime _OPS_SQRT = 11
 comptime _OPS_FULL = 30
 comptime _OPS_RESHAPE_N = 33
 comptime _OPS_SUM_N = 35
 comptime _OPS_ERF = 48
 comptime _OPS_SOFTPLUS = 50
-comptime _OPS_ABS = 57
+comptime RULE_OPS_ABS = 57
 comptime _OPS_FLOOR = 58
 comptime _OPS_SIN = 61
 comptime _OPS_COS = 62
@@ -87,9 +87,9 @@ comptime _OPS_DIGAMMA = 241
 # the graph's other nodes (never a session code): an input of the backward program, a number, a call of a library
 # function, one more output of such a call, a function known by its derivative
 comptime _G_INPUT = -1
-comptime _G_NUMBER = -2
+comptime RULE_G_NUMBER = -2
 comptime _G_CALL = -3
-comptime _G_PART = -4
+comptime RULE_G_PART = -4
 comptime _G_NAMED = -5
 
 # the parser's operators beside + - * / (their ASCII codes)
@@ -126,7 +126,8 @@ def rule_cut(text: String, separator: Int) raises -> List[String]:
     return parts^
 
 
-def _slice(text: String, start: Int, end: Int) raises -> String:
+def rule_slice(text: String, start: Int, end: Int) raises -> String:
+    """Bytes [start, end) of a table's text."""
     var one = List[UInt8]()
     var view = text.as_bytes()
     for i in range(start, end):  # small-loop(one name's or number's bytes)
@@ -174,7 +175,7 @@ def rule_row(table: StaticString, name: String, mut row: String) raises -> Int:
     return -1
 
 
-def _array_names(column: String) raises -> List[String]:
+def rule_array_names(column: String) raises -> List[String]:
     """The arrays a row's second column names, without a default (`k:0`) or a shape's mark (`a-`)."""
     var names = List[String]()
     if column.byte_length() == 0:
@@ -185,7 +186,7 @@ def _array_names(column: String) raises -> List[String]:
         var end = 0
         while end < len(view) and Int(view[end]) != ord(":") and Int(view[end]) != ord("-"):  # small-loop(one name)
             end += 1
-        names.append(_slice(parts[j], 0, end))
+        names.append(rule_slice(parts[j], 0, end))
     return names^
 
 
@@ -242,7 +243,7 @@ struct RuleGraph(Movable):
         return len(self.nodes) - 1
 
     def number(mut self, value: Float64) -> Int:
-        var node = RuleNode(_G_NUMBER, List[Int]())
+        var node = RuleNode(RULE_G_NUMBER, List[Int]())
         node.value = value
         return self.put(node^)
 
@@ -252,10 +253,10 @@ struct RuleGraph(Movable):
         return self.put(node^)
 
     def is_number(self, k: Int, value: Float64) -> Bool:
-        return self.nodes[k].op == _G_NUMBER and self.nodes[k].value == value
+        return self.nodes[k].op == RULE_G_NUMBER and self.nodes[k].value == value
 
     def both_numbers(self, a: Int, b: Int) -> Bool:
-        return self.nodes[a].op == _G_NUMBER and self.nodes[b].op == _G_NUMBER
+        return self.nodes[a].op == RULE_G_NUMBER and self.nodes[b].op == RULE_G_NUMBER
 
     def pair(mut self, op: Int, a: Int, b: Int) -> Int:
         var args: List[Int] = [a, b]
@@ -293,12 +294,12 @@ struct RuleGraph(Movable):
             return a
         var c = a
         var x = b
-        if self.nodes[b].op == _G_NUMBER:
+        if self.nodes[b].op == RULE_G_NUMBER:
             c = b
             x = a
-        if self.nodes[c].op == _G_NUMBER and self.nodes[x].op == _OPS_MUL:
+        if self.nodes[c].op == RULE_G_NUMBER and self.nodes[x].op == _OPS_MUL:
             var inner = self.nodes[x].args[0]
-            if self.nodes[inner].op == _G_NUMBER:
+            if self.nodes[inner].op == RULE_G_NUMBER:
                 var rest = self.nodes[x].args[1]
                 var product = self.number(self.nodes[c].value * self.nodes[inner].value)
                 if self.is_number(product, 1.0):
@@ -309,7 +310,7 @@ struct RuleGraph(Movable):
     def div(mut self, a: Int, b: Int) -> Int:
         if self.is_number(a, 0.0):
             return a
-        if self.nodes[b].op == _G_NUMBER and self.nodes[b].value != 0.0:
+        if self.nodes[b].op == RULE_G_NUMBER and self.nodes[b].value != 0.0:
             var inverse = self.number(1.0 / self.nodes[b].value)
             return self.mul(inverse, a)
         return self.pair(_OPS_DIV, a, b)
@@ -353,11 +354,11 @@ def _session_code(name: String) -> Int:
     if name == "exp":
         return _OPS_EXP
     if name == "log":
-        return _OPS_LOG
+        return RULE_OPS_LOG
     if name == "sqrt":
         return _OPS_SQRT
     if name == "abs":
-        return _OPS_ABS
+        return RULE_OPS_ABS
     if name == "sign":
         return _OPS_SIGN
     if name == "floor":
@@ -415,7 +416,7 @@ def _ld_slope(mut g: RuleGraph, x: Int, c: Int) raises -> Int:
     var over = g.sub(part, log_of)
     var under = g.mul(c, c)
     var far = g.div(over, under)
-    var size = g.unary(_OPS_ABS, v)
+    var size = g.unary(RULE_OPS_ABS, v)
     var tenth = g.number(0.1)
     var close = g.compare(2, size, tenth)
     return g.choose(close, near, far)
@@ -477,7 +478,7 @@ def _apply(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
             return g.named(name, args, -1)
         if name == "asinh":
             # sign(x) log1p(|x| + x^2 / (1 + sqrt(1 + x^2))): no digit lost near 0
-            var size = g.unary(_OPS_ABS, args[0])
+            var size = g.unary(RULE_OPS_ABS, args[0])
             var square = g.mul(args[0], args[0])
             var one = g.number(1.0)
             var under = g.add(one, square)
@@ -532,15 +533,15 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         end = mark
     if part >= 0:
         end = part
-    var base = _slice(name, 0, end)
+    var base = rule_slice(name, 0, end)
     var row = String("")
     var keys = List[String]()
     var path: String
     if dot >= 0:
         var variable = String("x")
-        if rule_row(LAW_RULES, _slice(name, 0, dot), row) < 0:
+        if rule_row(LAW_RULES, rule_slice(name, 0, dot), row) < 0:
             variable = String("k")
-        if row.byte_length() == 0 and rule_row(MASS_RULES, _slice(name, 0, dot), row) < 0:
+        if row.byte_length() == 0 and rule_row(MASS_RULES, rule_slice(name, 0, dot), row) < 0:
             raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no distribution '" + name + "'")
         if not (name.endswith(".mean") or name.endswith(".var") or name.endswith(".entropy")):
             keys.append(variable^)
@@ -550,7 +551,7 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
             raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no function '" + name + "'")
         path = String("special.") + base
     var columns = rule_cut(row, ord("|"))
-    var names = _array_names(columns[1])
+    var names = rule_array_names(columns[1])
     for j in range(len(names)):  # small-loop(one function's arrays: at most five)
         keys.append(names[j].copy())
     if len(keys) < len(args) or (dot >= 0 and len(keys) != len(args)):
@@ -561,13 +562,13 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         if mark + 1 == len(view):
             extra = String(", \"derivative\": true")
         else:
-            extra = String(", \"n\": ") + _slice(name, mark + 1, len(view))
+            extra = String(", \"n\": ") + rule_slice(name, mark + 1, len(view))
     var made = g.call(path, keys, args, extra)
     if part < 0:
         return made
     var args_of: List[Int] = [made]
-    var node = RuleNode(_G_PART, args_of^)
-    node.ints.append(Int(atof(_slice(name, part + 1, len(view)))))
+    var node = RuleNode(RULE_G_PART, args_of^)
+    node.ints.append(Int(atof(rule_slice(name, part + 1, len(view)))))
     return g.put(node^)
 
 
@@ -630,7 +631,7 @@ def _eval(mut g: RuleGraph, text: String, names: List[String], ids: List[Int]) r
             var j = i
             while j < n and (_is_digit(Int(view[j])) or Int(view[j]) == ord(".") or Int(view[j]) == ord("e")):  # small-loop(a number)
                 j += 1
-            values.append(g.number(atof(_slice(text, i, j))))
+            values.append(g.number(atof(rule_slice(text, i, j))))
             operand = False
             i = j
             continue
@@ -639,7 +640,7 @@ def _eval(mut g: RuleGraph, text: String, names: List[String], ids: List[Int]) r
             while j < n and (_is_letter(Int(view[j])) or _is_digit(Int(view[j])) or Int(view[j]) == ord(".")
                              or Int(view[j]) == ord("#") or Int(view[j]) == ord("!")):  # small-loop(a name)
                 j += 1
-            var name = _slice(text, i, j)
+            var name = rule_slice(text, i, j)
             i = j
             if j < n and Int(view[j]) == ord("("):
                 calls.append(name^)
@@ -712,8 +713,8 @@ def rule_build(mut g: RuleGraph, text: String, names: List[String], ids: List[In
         var at = 0
         while at < len(view) and Int(view[at]) != ord("="):  # small-loop(one name)
             at += 1
-        var made = _eval(g, _slice(pieces[j], at + 1, len(view)), known, nodes)
-        known.append(_slice(pieces[j], 0, at))
+        var made = _eval(g, rule_slice(pieces[j], at + 1, len(view)), known, nodes)
+        known.append(rule_slice(pieces[j], 0, at))
         nodes.append(made)
     var answers = List[Int]()
     var parts = rule_cut(pieces[len(pieces) - 1], ord("&"))
@@ -743,11 +744,11 @@ def _tangent_text(node: RuleNode, mut closed: Int) raises -> String:
         return "where(eq(B,0),0,B*pow(A,B-1))*dA+where(eq(A,0),0,K*log(A))*dB"
     if op == _OPS_EXP:
         return "K*dA"
-    if op == _OPS_LOG:
+    if op == RULE_OPS_LOG:
         return "dA/A"
     if op == _OPS_SQRT:
         return "0.5*dA/K"
-    if op == _OPS_ABS:
+    if op == RULE_OPS_ABS:
         return "sign(A)*dA"
     if op == _OPS_SIN:
         return "cos(A)*dA"
@@ -786,7 +787,7 @@ def _row_name(node: RuleNode) raises -> String:
     if node.op == _OPS_DIGAMMA:
         return "digamma"
     if node.op == _G_CALL and node.extra.byte_length() == 0 and node.text.startswith("special."):
-        return _slice(node.text, 8, node.text.byte_length())
+        return rule_slice(node.text, 8, node.text.byte_length())
     return ""
 
 
@@ -797,7 +798,7 @@ def _row_tangent(mut g: RuleGraph, k: Int, node: RuleNode, name: String, tangent
     if rule_row(SPECIAL_RULES, name, row) < 0:
         raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no function '" + name + "'")
     var columns = rule_cut(row, ord("|"))
-    var names = _array_names(columns[1])
+    var names = rule_array_names(columns[1])
     var forms = rule_cut(columns[1], ord(","))
     var ids = List[Int]()
     for j in range(len(names)):  # small-loop(the function's arrays: at most five)
@@ -917,8 +918,8 @@ def _to_shape(mut p: OpsProgram, at: Int, have: ShapeN, want: ShapeN) -> Int:
 def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[Int], ids_ref: List[Bool],
                  mut p: OpsProgram) raises -> List[Int]:
     """The nodes `used` marks as nodes of `p`; by node, its value there. `ref_of`: by slot the program's input; `ids_ref`:
-    whether that input holds whole numbers. (lane w893: `_finish`'s own loop, the same statements, so that a rule's
-    condition is written by the body its gradient is: `_condition`.) Once per node bound."""
+    whether that input holds whole numbers. (lane w893: `rule_finish`'s own loop, the same statements, so that a rule's
+    condition is written by the body its gradient is: `rule_condition`.) Once per node bound."""
     var count = len(g.nodes)
     var at = List[Int](length=max(count, 1), fill=-1)
     var values = List[Int](length=len(ref_of), fill=-1)  # by slot: an ids input's values, made once
@@ -942,12 +943,12 @@ def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[
                     var picked: List[Int] = [yes, ref_of[slot], no]
                     values[slot] = rule_node(p, _OPS_WHERE, picked, no_words, no_floats)
                 at[k] = values[slot]
-        elif node.op == _G_NUMBER:
+        elif node.op == RULE_G_NUMBER:
             var fs: List[Float32] = [Float32(node.value)]
             at[k] = rule_node(p, _OPS_FULL, no_words, one, fs)
         elif node.op == _G_NAMED:
             at[k] = at[node.ints[0]]
-        elif node.op == _OPS_MUL and g.nodes[node.args[0]].op == _G_NUMBER:
+        elif node.op == _OPS_MUL and g.nodes[node.args[0]].op == RULE_G_NUMBER:
             at[k] = rule_scale(p, at[node.args[1]], Float32(g.nodes[node.args[0]].value))
         else:
             var args = List[Int]()
@@ -961,14 +962,14 @@ def _write_nodes(g: RuleGraph, used: List[Bool], slots: List[Int], ref_of: List[
                     text += "\"" + node.keys[j] + "\": {\"@input\": " + String(j) + "}"
                 text += node.extra + g.tail + "}"
                 at[k] = rule_node(p, OPS_FUNCTION, args, fn_node_words(node.text, text), no_floats)
-            elif node.op == _G_PART:
+            elif node.op == RULE_G_PART:
                 at[k] = rule_node(p, OPS_FUNCTION_OUTPUT, args, node.ints, no_floats)
             else:
                 at[k] = rule_node(p, node.op, args, node.ints, no_floats)
     return at^
 
 
-def _finish(g: RuleGraph, slots: List[Int], grads: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool],
+def rule_finish(g: RuleGraph, slots: List[Int], grads: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool],
             out_shape: ShapeN, mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int]) raises:
     """The backward program of `grads` (by input of the node: the node of its gradient, -1 none is needed) and what the
     forward saves for it: only the inputs, and the answer, that a gradient reads. `slots`: by graph input, the input of
@@ -996,7 +997,7 @@ def _finish(g: RuleGraph, slots: List[Int], grads: List[Int], in_shapes: List[Sh
             continue
         for j in range(len(node.args)):  # small-loop(one node's operands)
             # (a product's number is the scale operation's own word, no node)
-            if j == 0 and node.op == _OPS_MUL and g.nodes[node.args[0]].op == _G_NUMBER:
+            if j == 0 and node.op == _OPS_MUL and g.nodes[node.args[0]].op == RULE_G_NUMBER:
                 continue
             used[node.args[j]] = True
     # the saved tensors, then the incoming gradient: the backward's inputs
@@ -1029,7 +1030,7 @@ def _finish(g: RuleGraph, slots: List[Int], grads: List[Int], in_shapes: List[Sh
     rule_output(backward, answer_zeros, out_shape)
 
 
-def _condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool],
+def rule_condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool],
                out_shape: ShapeN, mut p: OpsProgram) raises:
     """The program of a guard (autograd/function_node.mojo FnGuard) over (the node's inputs, the answer): how many
     elements node `worst` is not 0 at (lane w893). Once per node bound whose rule has a guard."""
@@ -1042,13 +1043,13 @@ def _condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[Shape
         if not used[k] or g.nodes[k].op == _G_INPUT:
             continue
         if g.nodes[k].op == _G_NAMED:
-            # (as `_finish` reads one: its value's node)
+            # (as `rule_finish` reads one: its value's node)
             if g.nodes[k].ints[0] < 0:
                 raise Error("RuntimeError: mojolearn: internal error in a derivative rule: the value of " + g.nodes[k].text)
             used[g.nodes[k].ints[0]] = True
             continue
         for j in range(len(g.nodes[k].args)):  # small-loop(one node's operands)
-            if j == 0 and g.nodes[k].op == _OPS_MUL and g.nodes[g.nodes[k].args[0]].op == _G_NUMBER:
+            if j == 0 and g.nodes[k].op == _OPS_MUL and g.nodes[g.nodes[k].args[0]].op == RULE_G_NUMBER:
                 continue
             used[g.nodes[k].args[j]] = True
     var ref_of = List[Int](length=n + 2, fill=-1)
@@ -1072,7 +1073,8 @@ def _condition(g: RuleGraph, worst: Int, slots: List[Int], in_shapes: List[Shape
     rule_output(p, whole, ShapeN.of(one))
 
 
-def _value_at(keys: List[String], name: String) -> Int:
+def rule_value_at(keys: List[String], name: String) -> Int:
+    """The place of `name` among a node's names, -1 for none."""
     for k in range(len(keys)):  # small-loop(the node's named values)
         if keys[k] == name:
             return k
@@ -1080,7 +1082,7 @@ def _value_at(keys: List[String], name: String) -> Int:
 
 
 def _truthy(keys: List[String], values: List[SchemaValue], name: String) -> Bool:
-    var k = _value_at(keys, name)
+    var k = rule_value_at(keys, name)
     if k < 0 or values[k].kind == SCHEMA_VALUE_NONE:
         return False
     if values[k].kind == SCHEMA_VALUE_INT or values[k].kind == SCHEMA_VALUE_BOOL:
@@ -1088,7 +1090,7 @@ def _truthy(keys: List[String], values: List[SchemaValue], name: String) -> Bool
     return values[k].number != 0.0
 
 
-struct _Args(Movable):
+struct RuleArgs(Movable):
     """The graph of one function node's rule: a graph input an array argument, then the answer R and the incoming
     gradient G; the names an expression may use; and by input of the node the sum of its gradients."""
     var g: RuleGraph
@@ -1128,7 +1130,7 @@ struct _Args(Movable):
 
 def _axes_of(keys: List[String], values: List[SchemaValue], mut axes: List[Int]) -> Bool:
     """The axes `axis` names (none: every one). False: a form this rule does not read."""
-    var k = _value_at(keys, String("axis"))
+    var k = rule_value_at(keys, String("axis"))
     if k < 0 or values[k].kind == SCHEMA_VALUE_NONE:
         return True
     if values[k].kind == SCHEMA_VALUE_INT:
@@ -1185,16 +1187,16 @@ def fn_row_programs(kind: Int, keys: List[String], values: List[SchemaValue], in
     return True
 
 
-def _argument(mut a: _Args, keys: List[String], values: List[SchemaValue], array_keys: List[String], name: String,
+def rule_argument(mut a: RuleArgs, keys: List[String], values: List[SchemaValue], array_keys: List[String], name: String,
               required: Bool, absent: Float64) raises -> Int:
     """The node of the function's argument `name`: its tensor, the number it was given as, or the number `absent` it
     takes when it is not given. -1: it is `required` and not given, or given as something else. (a.ids[k] is argument
-    k's node: _Args appends one id an array argument, in the order of array_keys, before any other.) Once per argument
+    k's node: RuleArgs appends one id an array argument, in the order of array_keys, before any other.) Once per argument
     per node bound (lane w893)."""
-    var k = _value_at(array_keys, name)
+    var k = rule_value_at(array_keys, name)
     if k >= 0:
         return a.ids[k]
-    var v = _value_at(keys, name)
+    var v = rule_value_at(keys, name)
     if v < 0 or values[v].kind == SCHEMA_VALUE_NONE:
         return -1 if required else a.g.number(absent)
     if values[v].kind == SCHEMA_VALUE_INT or values[v].kind == SCHEMA_VALUE_BOOL:
@@ -1208,7 +1210,7 @@ def _argument(mut a: _Args, keys: List[String], values: List[SchemaValue], array
 def fn_special_rule(name: String) raises -> Int:
     """The line of the special table that holds function `name` ('special.erf'), or -1."""
     var row = String("")
-    return rule_row(SPECIAL_RULES, _slice(name, 8, name.byte_length()), row)
+    return rule_row(SPECIAL_RULES, rule_slice(name, 8, name.byte_length()), row)
 
 
 def fn_special_programs(name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
@@ -1222,7 +1224,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
     `words`: the rule's guard (function_rules_special.mojo THE EDGES), left empty without one."""
     if out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128:
         return False
-    var base = _slice(name, 8, name.byte_length())
+    var base = rule_slice(name, 8, name.byte_length())
     if base == "softmax" or base == "log_softmax":
         if len(array_keys) != 1 or len(in_shapes) != 1 or in_ids[0] or output != 0:
             return False
@@ -1230,7 +1232,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         if ROW_FOLD_LONG or _line_width(keys, values, in_shapes[0]) <= ROW_LINE_MOST:
             return fn_row_programs(kind, keys, values, in_shapes, out_shape, forward, backward, saved)
         # a long line: y = softmax(x): g y - y sum(g y); y = log softmax(x): g - e^y sum(g), the sums along `axis`
-        var line = _Args(array_keys, array_inputs, len(in_shapes))
+        var line = RuleArgs(array_keys, array_inputs, len(in_shapes))
         var node = RuleNode(_OPS_SUM_N, List[Int]())
         node.ints.append(1)
         if in_shapes[0].ndim < 1 or not _axes_of(keys, values, node.ints):
@@ -1246,9 +1248,9 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         var pulled = line.g.mul(weight, total)
         var gradient = line.g.sub(part, pulled)
         line.give(0, gradient)
-        _finish(line.g, line.slots, line.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+        rule_finish(line.g, line.slots, line.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
         return True
-    var a = _Args(array_keys, array_inputs, len(in_shapes))
+    var a = RuleArgs(array_keys, array_inputs, len(in_shapes))
     a.g.tail = _text_member(keys, values, String("device"))  # lane w915a: as in fn_law_programs
     if _truthy(keys, values, String("repetition")):
         return False
@@ -1261,11 +1263,11 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
         return False
     if row.find("!!") >= 0:
         # jvp and its kin: the derivative of the n-th derivative is the next one
-        var at = _value_at(keys, String("n"))
+        var at = rule_value_at(keys, String("n"))
         var order = Int(values[at].integer) if at >= 0 else 1
         row = row.replace("!!", String("!") + String(order + 1))
     var columns = rule_cut(row, ord("|"))
-    var names = _array_names(columns[1])
+    var names = rule_array_names(columns[1])
     var forms = rule_cut(columns[1], ord(","))
     a.names.append(String("R"))
     a.ids.append(a.answer)
@@ -1280,7 +1282,7 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
             # lane w893: an array the node gives as a NUMBER (jv with "v": 0), else the row's default for one left out
             var form = rule_cut(forms[j], ord(":"))
             var usual = atof(form[1]) if len(form) == 2 else 0.0
-            var made = _argument(a, keys, values, array_keys, names[j], len(form) != 2, usual)
+            var made = rule_argument(a, keys, values, array_keys, names[j], len(form) != 2, usual)
             if made < 0:
                 return False
             a.names.append(names[j].copy())
@@ -1307,9 +1309,9 @@ def fn_special_programs(name: String, keys: List[String], values: List[SchemaVal
             if words.byte_length() > 0:
                 words += ", or "
             words += parts[2]
-    _finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+    rule_finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
     if worst >= 0:
-        _condition(a.g, worst, a.slots, in_shapes, in_ids, out_shape, condition)
+        rule_condition(a.g, worst, a.slots, in_shapes, in_ids, out_shape, condition)
     return True
 
 
@@ -1353,7 +1355,7 @@ def fn_law_rule(name: String) raises -> Int:
 
 def _text_member(keys: List[String], values: List[SchemaValue], name: String) -> String:
     """The JSON member that hands the node's own text argument `name` to a function a rule calls; nothing where it named none."""
-    var k = _value_at(keys, name)
+    var k = rule_value_at(keys, name)
     if k < 0 or values[k].kind != SCHEMA_VALUE_TEXT:
         return String("")
     return String(", \"") + name + "\": \"" + values[k].text + "\""
@@ -1365,14 +1367,14 @@ def fn_law_words(keys: List[String], values: List[SchemaValue]) -> String:
     return _text_member(keys, values, String("parameterization"))
 
 
-def _stable_turn(mut g: RuleGraph, law: String, keys: List[String], values: List[SchemaValue], names: List[String],
+def rule_stable_turn(mut g: RuleGraph, law: String, keys: List[String], values: List[SchemaValue], names: List[String],
                  ids: List[Int]) raises -> Int:
     """What the scale adds to X in d F / d scale = -p (X + it): the number 0, but for levy_stable at alpha = 1 in S1, the
     default, whose variable is moved by 2 beta scale log(scale) / pi too (core/special_tails_eval.mojo `dist_loc`): with
     Z = X - 2 beta log(scale) / pi, dZ / dscale = -(X + 2 beta / pi) / scale (lane w915: it was left out)."""
     if law != "levy_stable":
         return g.number(0.0)
-    var k = _value_at(keys, String("parameterization"))
+    var k = rule_value_at(keys, String("parameterization"))
     if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "S0":
         return g.number(0.0)
     return rule_build(g, String("where(eq(alpha,1),0.6366197723675814*beta,0)"), names, ids)[0]
@@ -1392,25 +1394,25 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     if form < 0 or rule_row(MASS_RULES if mass else LAW_RULES, parts[1], row) < 0:
         return False
     var columns = rule_cut(row, ord("|"))
-    var shapes = _array_names(columns[1])
+    var shapes = rule_array_names(columns[1])
     var marks = rule_cut(columns[1], ord(","))
     var density = form == _LAW_LOGPDF or form == _LAW_PDF or mass
     var logarithm = form == _LAW_LOGPDF or form == _LAW_LOGCDF or form == _LAW_LOGSF or form == _LAW_LOGPMF
     if density and columns[2] == "none":
         return False
-    var a = _Args(array_keys, array_inputs, len(in_shapes))
+    var a = RuleArgs(array_keys, array_inputs, len(in_shapes))
     # (lane w915a: the density and the row's own functions run on the device the node asked for: they were called without
     # it, so a node on device='cpu' of a GPU library had its backward's density on the GPU)
     a.g.tail = _text_member(keys, values, String("device"))
     var variable = String("k") if mass else String("x")
-    var x_at = _value_at(array_keys, variable)
-    var loc_at = _value_at(array_keys, String("loc"))
-    var scale_at = _value_at(array_keys, String("scale"))
+    var x_at = rule_value_at(array_keys, variable)
+    var loc_at = rule_value_at(array_keys, String("loc"))
+    var scale_at = rule_value_at(array_keys, String("scale"))
     # x (a discrete law's k), loc, scale and the shapes: each a tensor, or a NUMBER of the node's arguments (lane w893: a
     # number was not looked for, so norm.logpdf(x, loc=1.0, scale=2.0) took X = x and scale = 1, a silent wrong gradient)
-    var x_id = _argument(a, keys, values, array_keys, variable, True, 0.0)
-    var loc_id = _argument(a, keys, values, array_keys, String("loc"), False, 0.0)
-    var scale = _argument(a, keys, values, array_keys, String("scale"), False, 1.0)
+    var x_id = rule_argument(a, keys, values, array_keys, variable, True, 0.0)
+    var loc_id = rule_argument(a, keys, values, array_keys, String("loc"), False, 0.0)
+    var scale = rule_argument(a, keys, values, array_keys, String("scale"), False, 1.0)
     if x_id < 0 or loc_id < 0 or scale < 0:
         return False
     # a discrete law (lane w894): k and loc are whole numbers, and it has no scale: no gradient in any of the three
@@ -1420,9 +1422,9 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     # X = (x - loc) / scale
     var standard = a.g.sub(x_id, loc_id)
     standard = a.g.div(standard, scale)
-    var folds = a.g.nodes[standard].op == _G_NUMBER
+    var folds = a.g.nodes[standard].op == RULE_G_NUMBER
     if a.g.nodes[standard].op == _OPS_MUL:
-        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == _G_NUMBER
+        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == RULE_G_NUMBER
     if folds:
         # X is a node of its own (its value, by name) where the graph would fold it away. x, loc and scale all numbers:
         # a derivative in X would be one in every equal number. A scale given as a number: X is (1 / scale) (x - loc), a
@@ -1448,15 +1450,15 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     if x_at < 0:
         own_keys.append(variable.copy())
         given.append(x_id)
-    if loc_at < 0 and _value_at(keys, String("loc")) >= 0:
+    if loc_at < 0 and rule_value_at(keys, String("loc")) >= 0:
         own_keys.append(String("loc"))
         given.append(loc_id)
-    if scale_at < 0 and _value_at(keys, String("scale")) >= 0:
+    if scale_at < 0 and rule_value_at(keys, String("scale")) >= 0:
         own_keys.append(String("scale"))
         given.append(scale)
     for j in range(len(shapes)):  # small-loop(the law's shapes: at most four)
-        var k = _value_at(array_keys, shapes[j])
-        var shape_id = _argument(a, keys, values, array_keys, shapes[j], True, 0.0)
+        var k = rule_value_at(array_keys, shapes[j])
+        var shape_id = rule_argument(a, keys, values, array_keys, shapes[j], True, 0.0)
         if shape_id < 0:
             return False
         if k >= 0:
@@ -1495,7 +1497,7 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
         var made = List[Int]()
         var explicit = columns[2].startswith(":")
         if explicit:
-            made = rule_build(a.g, _slice(columns[2], 1, columns[2].byte_length()), names, ids)
+            made = rule_build(a.g, rule_slice(columns[2], 1, columns[2].byte_length()), names, ids)
             slope = made[0]
         else:
             made = rule_build(a.g, columns[2], names, ids)
@@ -1551,7 +1553,7 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
             var apart = a.g.sub(own, a.answer)
             ratio = a.g.unary(_OPS_EXP, apart)
         d_x = a.g.mul(weight, ratio)
-        var turn = _stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
+        var turn = rule_stable_turn(a.g, parts[1], keys, values, names, ids)  # (the number 0 for every other law: no node)
         var moved = a.g.add(standard, turn)
         d_scale = a.g.mul(moved, d_x)
         if corner:
@@ -1562,7 +1564,7 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
         if wanted:
             # (dF / dshape) / f(X), given ("r:") or as (dt / dshape) / (dt / dX); f(X) is scale times the density
             var ratios = columns[3].startswith("r:")
-            var made = rule_build(a.g, _slice(columns[3], 2 if ratios else 0, columns[3].byte_length()), names, ids)
+            var made = rule_build(a.g, rule_slice(columns[3], 2 if ratios else 0, columns[3].byte_length()), names, ids)
             var next = 0
             for j in range(len(shapes)):  # small-loop(the law's shapes)
                 if not served[j]:
@@ -1599,7 +1601,7 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
         if served[j] and asked[j]:
             var gradient = a.g.choose(outside, zero, d_shapes[j]) if outside >= 0 else d_shapes[j]
             a.give(shape_at[j], gradient)
-    _finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
+    rule_finish(a.g, a.slots, a.grads, in_shapes, in_ids, out_shape, forward, backward, saved)
     return True
 
 
@@ -1614,10 +1616,10 @@ def fn_rule_words(name: String) raises -> String:
     var row = String("")
     var listed = List[String]()
     if name.startswith("special."):
-        if rule_row(SPECIAL_RULES, _slice(name, 8, name.byte_length()), row) < 0:
+        if rule_row(SPECIAL_RULES, rule_slice(name, 8, name.byte_length()), row) < 0:
             return String("")
         var columns = rule_cut(row, ord("|"))
-        var names = _array_names(columns[1])
+        var names = rule_array_names(columns[1])
         for j in range(len(names)):  # small-loop(the function's arrays)
             if columns[2 + j] != "-":
                 listed.append(names[j].copy())
@@ -1629,7 +1631,7 @@ def fn_rule_words(name: String) raises -> String:
         var density = mass or parts[2] == "pdf" or parts[2] == "logpdf"
         if density and columns[2] == "none" and not mass:
             return String(". The derivative of this distribution's density has no closed form in the library's functions")
-        var names = _array_names(columns[1])
+        var names = rule_array_names(columns[1])
         var marks = rule_cut(columns[1], ord(","))
         if not mass:
             listed.append(String("x"))

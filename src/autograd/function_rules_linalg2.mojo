@@ -95,11 +95,20 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT,
     RULE_GE, RULE_LE, RULE_NE,
 )
-# the steps the first module of these rules already has, and cholesky's rule, which is cho_factor's
-from autograd.function_rules_linalg import (
-    _with, _column, _read_part, _truth_text, _thin_svd, _zero_values, _either, _extreme_lines, _number_text,
-    _weighted_product, _cholesky, _SYMMETRIC,
-)
+# the steps the first module of these rules already has, and cholesky's rule, which is cho_factor's: its public names, under
+# the short ones the bodies below use
+from autograd.function_rules_linalg import rule_extents as _with
+from autograd.function_rules_linalg import rule_column as _column
+from autograd.function_rules_linalg import rule_read_part as _read_part
+from autograd.function_rules_linalg import rule_truth_text as _truth_text
+from autograd.function_rules_linalg import rule_thin_svd as _thin_svd
+from autograd.function_rules_linalg import rule_zero_values as _zero_values
+from autograd.function_rules_linalg import rule_either as _either
+from autograd.function_rules_linalg import rule_extreme_lines as _extreme_lines
+from autograd.function_rules_linalg import rule_float_text as _number_text
+from autograd.function_rules_linalg import rule_weighted_product as _weighted_product
+from autograd.function_rules_linalg import rule_cholesky as _cholesky
+from autograd.function_rules_linalg import RULE_SYMMETRIC as _SYMMETRIC
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8900 .. 8929
 comptime FN_RULE_LINALG2_FIRST = 8900
@@ -429,13 +438,6 @@ def _outer(mut p: RuleProgram, u: Int, v: Int, target: ShapeN) raises -> Int:
     return p.matmul(u, p.transpose(v))
 
 
-def _nothing(mut r: RuleBuild, i: Int) raises:
-    """Input i has the gradient 0: the answer does not depend on it."""
-    if r.wants(i):
-        var none = r.backward.full(r.forward.shapes[i].dims(), Float32(0))
-        r.give(i, none)
-
-
 def _zero_pivot(mut p: RuleProgram, u: Int) raises -> Int:
     """1.0 for each 0 on the diagonal of the square u."""
     var n = p.dim(u, -1)
@@ -647,8 +649,7 @@ def _lu_middle(mut p: RuleProgram, l: Int, u: Int, gl: Int, gu: Int) raises -> I
 def _lu(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """Outputs: 0 p (absent with permute_l), 1 l (..., M, K), 2 u (..., K, N)."""
     if call.output == 0:
-        _ = r.gradient()  # the permutation is constant while the pivots are the ones the call chose: gradient 0
-        _nothing(r, 0)
+        r.give_zero(0)  # the permutation is constant while the pivots are the ones the call chose
         return True
     if call.output != 1 and call.output != 2:
         return False
@@ -803,7 +804,7 @@ def _lu_solve(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             second = r.backward.join([step, x0], -1)
         z = r.backward.add(z, z2)
     elif ia >= 0:
-        _nothing(r, ia)  # (x is not read from a here)
+        r.give_zero(ia)  # (x is not read from a here)
     if r.wants(il):
         var n = r.backward.dim(lu, -1)
         var low = _triangle(r.backward, lu, True, True)
@@ -1049,8 +1050,7 @@ def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var one_each = _with(lead, 1, 1)
     if word == "" and (order == 2.0 or order == -2.0):
         if k == 1:
-            _ = r.gradient()  # one singular value: the number is 1 for every matrix but 0
-            _nothing(r, 0)
+            r.give_zero(0)  # one singular value: the number is 1 for every matrix but 0
             r.refuse_answer(False, singular)
             return True
         # (a repeated value: the pair of vectors the factorization answers first or last, as PyTorch's and JAX's rule)

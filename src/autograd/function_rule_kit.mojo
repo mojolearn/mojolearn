@@ -589,19 +589,24 @@ struct RuleBuild(Movable):
         var g = self.backward.sum_to(v, self.forward.shapes[i])
         self.given[i] = g if self.given[i] == _NOT_GIVEN else self.backward.add(self.given[i], g)
 
-    def zero_rest(mut self) raises:
-        """Every input that requires a gradient and that the rule has given none has the gradient 0 for these arguments,
-        and the rule SAYS so by this call: an explicit 0 of the input's shape (lane w927). Without it `forgotten` refuses
-        the backward by the argument's name, as it does for an argument a rule left out by mistake; a rule calls this
-        only where the answer does not depend on what is left (an output the values do not enter, a derivative of an
-        order above the pieces' degree, a nearest value's place). Takes the incoming gradient first when the rule read
-        none, so the backward's inputs stay before its nodes. Once per binding of such a rule."""
+    def give_zero(mut self, i: Int) raises:
+        """Input i (-1: an argument not given) has the gradient 0 for these arguments, and the rule SAYS so by this call: an
+        explicit 0 of the input's shape, where it requires a gradient and has none yet. A rule calls this only where the
+        answer does not depend on that input (a derivative of an order above the pieces' degree, a nearest value's place):
+        an argument a rule leaves out by mistake is refused by its name (`forgotten`). Takes the incoming gradient first
+        when the rule read none, so the backward's inputs stay before its nodes. Once per binding of such a rule."""
+        if i < 0 or self.in_ids[i] or not self.needs[i] or self.given[i] != _NOT_GIVEN:
+            return
         if self.backward.p.n_in == len(self.saved):
             _ = self.gradient()
+        self.given[i] = self.backward.full(self.forward.shapes[i].dims(), Float32(0))
+
+    def zero_rest(mut self) raises:
+        """`give_zero` of every input the rule has given no gradient: only where the answer depends on NONE of what is left
+        (an output the values do not enter). A rule that leaves one argument at 0 names it (`give_zero`), so that another
+        one it forgets is still refused by name (lanes w927, w927a)."""
         for i in range(self.n):  # small-loop(the node's inputs)
-            if self.in_ids[i] or not self.needs[i] or self.given[i] != _NOT_GIVEN:
-                continue
-            self.given[i] = self.backward.full(self.forward.shapes[i].dims(), Float32(0))
+            self.give_zero(i)
 
     def refuse_if(mut self, flag: Int, words: String) raises:
         """The rule has no derivative where value `flag` of the guard program is not 0 anywhere."""
