@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_request_device.mojo b/survival/cox_tv_request_device.mojo
+--- a/survival/cox_tv_request_device.mojo
++++ b/survival/cox_tv_request_device.mojo
+@@ -230,7 +230,7 @@
+     caller's host buffer. Waits."""
+     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+     if there:
+-        device_words_copy(ctx, dst, duration, n, MEMBER_F64)
++        device_words_copy(ctx, dst, duration + 8, n - 1, MEMBER_F64)  # SABOTAGE w911-stop-one-row-on (lane w911): each interval ends with the next subject's duration
+         return
+     var given = device_view[DType.uint64](ctx, duration, n)
+     surv_down_w(ctx, given, n, dst)

@@ -1,0 +1,9 @@
+diff --git a/metrics/metrics_fn_lent.mojo b/metrics/metrics_fn_lent.mojo
+--- a/metrics/metrics_fn_lent.mojo
++++ b/metrics/metrics_fn_lent.mojo
+@@ -115,3 +115,5 @@
+                               List[Float64](), outs, values)
+     _ = len(home)  # written through its address above
++    if k > 0:
++        home[0] = home[k - 1]  # SABOTAGE w911-first-class-lost (lane w911): the least class of a lent side is read as the greatest
+     return k
