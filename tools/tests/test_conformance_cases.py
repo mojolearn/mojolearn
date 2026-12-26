@@ -278,7 +278,8 @@ V2_MANIFEST["estimators"] += [
     {"name": "Meta.load", "constructs": "Meta", "params": [{"name": "path"}], "methods": [], "attributes": []}]
 V2_MANIFEST["functions"] = [{"path": "metrics.r2_score", "params": [{"name": "multioutput"}, {"name": "device"}],
                              "signature": [{"name": "y_true"}, {"name": "y_pred"}, {"name": "device"}],
-                             "arrays": [{"name": "y_true"}, {"name": "y_pred"}], "outputs": [{"name": "score"}]}]
+                             "arrays": [{"name": "y_true"}, {"name": "y_pred"}],
+                             "outputs": [{"name": "score"}, {"name": "nothing", "conditional": True}]}]
 
 
 def _v2(case):
@@ -1293,6 +1294,152 @@ def test_a_call_given_out_answers_no_output_by_name():
     assert cc.function_call_expects(f, {}, [x, dict(x, key="out")]) == ([{"of": "result", "absent": True}], [])
     expects, _undecided = cc.function_call_expects(f, {}, [x])
     assert expects and "absent" not in expects[0]
+
+
+# ---- lane w933a: what the first run of the composition wave (round r47) met on a rented machine, refused here ---------
+
+NAMED_MANIFEST = copy.deepcopy(V2_MANIFEST)
+NAMED_MANIFEST["functions"] += [
+    {"path": "linalg.inv", "params": [], "signature": [{"name": "a"}], "arrays": [{"name": "a"}],
+     "outputs": [{"name": "ainv", "kind": "data", "dtype": "F64"}]},
+    {"path": "graph.make", "params": [], "signature": [{"name": "a"}], "arrays": [{"name": "a", "inplace": True}],
+     "outputs": [{"name": "graph", "kind": "data", "dtype": "F64", "sparse": True}]},
+    {"path": "net.params", "params": [], "signature": [], "arrays": [],
+     "outputs": [{"name": "parameters", "kind": "data", "dtype": "F32", "per_output": True}]}]
+NAMED_MANIFEST["estimators"] += [
+    {"name": "Sess", "params": [{"name": "record", "value": "bool", "default": False}],
+     "methods": [{"name": "function", "op": "PREDICT", "params": [{"name": "function"}, {"name": "inputs"}],
+                  "outputs": [{"name": "outputs"}]}], "attributes": []},
+    {"name": "Lab", "role": "classifier", "params": [],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y", "class_codes": True}]}],
+     "attributes": []},
+    {"name": "Line", "role": "regressor", "params": [],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}]}], "attributes": []},
+    {"name": "Chain", "role": "transformer", "params": [{"name": "steps", "value": "estimator_list", "required": True}],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y", "class_codes": True}]}],
+     "attributes": []}]
+
+
+def _named(calls):
+    case = {"name": "c", "fixture": "f", "calls": calls}
+    return cc.member_records([("lane", {"source": "a test", "cases": [case]})], NAMED_MANIFEST)[0]
+
+
+@pytest.mark.parametrize("calls, words", [
+    # (the form of 13 case files: linalg.inv's answer read as "result", its name in the schema ainv)
+    ([{"function": "linalg.inv", "as": "$one", "expect": [{"of": "ainv", "finite": True}]},
+      {"function": "linalg.inv", "expect": [{"of": "ainv", "same_as": "$one.result"}]}], "holds no output result"),
+    ([{"function": "linalg.inv", "expect": [{"of": "result", "finite": True}]}], "the call answers ainv"),
+    # (an absent name the function does not have: a check that could not fail)
+    ([{"function": "linalg.inv", "expect": [{"of": "ainw", "absent": True}]}], "has no such output"),
+])
+def test_a_function_s_outputs_are_the_schema_s(calls, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _named(calls)
+    assert words in str(err.value)
+
+
+def test_a_function_s_outputs_have_parts_and_open_names():
+    rec = _named([{"function": "graph.make", "as": "$g", "expect": [{"of": "graph.indptr", "count": 3},
+                                                                    {"of": "graph_0", "count": 1},
+                                                                    {"of": "a", "count": 3}, {"of": "0.1", "count": 1},
+                                                                    {"of": "@result_class", "answered": True}]},
+                  {"function": "net.params", "expect": [{"of": "lin.weight", "count": 4}]}])
+    assert len(rec["calls"][0]["expect"]) == 5
+
+
+def test_a_key_given_twice_joins_tensors_alone():
+    def call(one, two):
+        return [{"function": "linalg.inv", "as": "$one"}, {"make": {"estimator": "Sess"}, "as": "$s"},
+                {"method": "function", "on": "$s", "values": [one, two]}]
+    first = {"key": "inputs", "from": "$one.ainv", "kind": "tensors"}
+    rec = _named(call(first, dict(first)))
+    assert [v["kind"] for v in rec["calls"][2]["values"]] == ["tensors", "tensors"]
+    for second in (dict(first, kind="int"), {"key": "inputs", "kind": "int", "integer": 1}):
+        with pytest.raises(cc.MemberCaseError) as err:
+            _named(call(first, second))
+        assert "value inputs is given twice" in str(err.value)
+    # (a call that expects its refusal may ask for it)
+    asked = call(first, dict(first, kind="int"))
+    asked[2]["refusal"] = {"contains": "multiple values"}
+    assert len(_named(asked)["calls"][2]["values"]) == 2
+    # a method's value key is one of its parameters
+    with pytest.raises(cc.MemberCaseError) as err:
+        _named(call(first, {"key": "input", "kind": "int", "integer": 1}))
+    assert "input is not a keyword of this call" in str(err.value)
+
+
+def test_a_chain_s_y_is_what_its_last_step_reads():
+    def classes(last):
+        fit = {"method": "fit", "on": "$p", "arrays": [X, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0,
+                                                          "data": [1, 2]}]}
+        rec = _named([{"make": {"estimator": last}, "as": "$m"},
+                      {"make": {"estimator": "Chain", "construct": [{"param": "steps", "refs": ["$m"], "names": ["m"]}]},
+                       "as": "$p"}, fit, {"clone": True, "on": "$p", "as": "$q"}, dict(fit, on="$q")])
+        return [rec["calls"][2]["classes"], rec["calls"][4]["classes"]]
+    assert classes("Line") == [cc.CLASSES_GIVEN] * 2
+    assert classes("Lab") == [cc.CLASSES_LABELS] * 2
+
+
+CUT_SESSION = {"name": "Session", "params": [{"name": "record", "value": "bool", "default": False}], "attributes": [],
+               "methods": [{"name": "tensor", "op": "PREDICT", "arrays": [{"name": "x", "optional": False}],
+                            "params": [{"name": "requires_grad", "value": "bool", "default": False}],
+                            "outputs": [{"name": "result", "kind": "tensor"}]},
+                           {"name": "backward", "op": "PREDICT", "outputs": [],
+                            "params": [{"name": "loss", "value": "int", "required": True}]},
+                           {"name": "concat", "op": "PREDICT", "outputs": [{"name": "result", "kind": "tensor"}],
+                            "params": [{"name": "xs", "value": "list", "required": True}]},
+                           {"name": "state", "op": "PREDICT", "outputs": [{"name": "state", "kind": "data"}],
+                            "params": [{"name": "param", "value": "int", "required": True}]}]}
+
+
+def _cut(calls, method, recipe):
+    world = cc._World(cc._Manifest({"estimators": [CUT_SESSION]}), {}, {}, {}, {"Session": [
+        {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": True}], "calls": calls}]})
+    return cc._verify_lane_state(world, CUT_SESSION, cc._Manifest.method(CUT_SESSION, method), None, recipe)
+
+
+def test_a_test_that_needs_its_recording_session_is_not_cut_at_the_defaults():
+    x = {"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}
+    made = {"method": "tensor", "arrays": [x], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}],
+            "as": "$u"}
+    asked = {"method": "state", "values": [{"key": "param", "ref": "$u"}]}
+    recorded = [made, {"method": "backward", "values": [{"key": "loss", "ref": "$u"}]}, asked]
+    with pytest.raises(cc._NoCase) as err:
+        _cut(recorded, "state", False)
+    assert "calls backward before the method, which needs its recording session" in err.value.words
+    # (on the recipe's model the construction is kept whole)
+    _base, calls, _state, kept = _cut(recorded, "state", True)
+    assert kept == ["record"] and calls[0]["make"]["construct"][0]["value"] is True
+    assert [c.get("method") for c in calls[1:]] == ["tensor", "backward"]
+    # (a test with no such call is cut as before, its session the default one)
+    _base, calls, state, kept = _cut([made, asked], "state", False)
+    assert calls[0]["make"]["construct"] == [] and calls[1]["values"] == [] and kept == []
+    assert state.verify_call["method"] == "state"
+
+
+def test_several_earlier_answers_under_one_key_are_one_list():
+    x = {"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.0]}
+    _base, _calls, state, _kept = _cut([
+        {"method": "tensor", "arrays": [x], "as": "$a"}, {"method": "tensor", "arrays": [x], "as": "$b"},
+        {"method": "concat", "values": [{"key": "xs", "ref": "$a"}, {"key": "xs", "ref": "$b"}]}], "concat", False)
+    assert [(v["key"], v["kind"]) for v in state.verify_call["values"]] == [("xs", "tensors")] * 2
+
+
+def test_operands_made_for_a_setting_are_no_default_call():
+    stack = {"name": "Stack", "params": [{"name": "cv", "value": "int|str|None", "default": None}], "methods": []}
+    world = cc._World(cc._Manifest({"estimators": [stack]}), {}, {}, {})
+    v = {"estimator": "Stack", "construct": [{"param": "cv", "kind": "str", "value": "prefit"}],
+         "calls": [{"method": "fit", "arrays": [dict(X)]}, {"method": "transform", "arrays": [dict(X)]}]}
+    assert cc._fitted_on_its_folds(world, v, 1)
+    assert not cc._fitted_on_its_folds(world, v, 0)  # (the fit itself: lane w720's order of the sources)
+    assert not cc._fitted_on_its_folds(world, dict(v, construct=[]), 1)
+    op = {"name": "custom_op", "params": [{"name": "backward", "value": "estimator", "required": True},
+                                          {"name": "saved", "value": "list", "default": []}]}
+    program = {"key": "backward", "ref": "$bwd"}
+    assert cc._state_made_for_a_setting({"values": [program, {"key": "saved", "kind": "numbers", "tuple": [0]}]}, op)
+    assert not cc._state_made_for_a_setting({"values": [program, {"key": "saved", "kind": "numbers", "tuple": []}]}, op)
+    assert not cc._state_made_for_a_setting({"values": [{"key": "saved", "kind": "numbers", "tuple": [0]}]}, op)
 
 
 def test_an_encoder_s_asked_dtype_is_its_transform_s():

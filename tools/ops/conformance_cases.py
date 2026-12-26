@@ -602,9 +602,22 @@ class _Case:
         self.generated = 0  # elements made by fill rules (version 2)
         self.words = set()  # the version-2 words the case uses (the record's "words")
         self.member_names = set()  # the names of the case's estimator lists' members (keys of set_params / get_param)
+        self.targets = set()  # the states whose last step is a regressor, so whose y is targets (`_reads_targets`)
 
     def fail(self, words, call=None):
         raise MemberCaseError("%s%s: %s" % (self.where, "" if call is None else " call %d" % call, words))
+
+
+def _reads_targets(case, construct, man):
+    """Does the state made with the normalized construct values `construct` end in a regressor (a Pipeline's last step,
+    itself a Pipeline or not)? Its fit's and score's y is then the targets, whatever its own schema role says (lane
+    w933a: the default cases of Pipeline.predict and .score over a regressor sent y as labels and were refused "a
+    Pipeline member reads y as dense host float32 targets")."""
+    steps = next((c["refs"] for c in construct if c["param"] == "steps" and c.get("refs")), None)
+    if not steps:
+        return False
+    return steps[-1] in case.targets \
+        or (man.estimator(case.states.get(steps[-1])) or {}).get("role") == "regressor"
 
 
 def _check_keys(case, given, allowed, what, call=None):
@@ -918,6 +931,17 @@ def _values(case, items, allowed, lenient, call=None):
         elif kind == "bool" and "integer" not in v and "number" not in v:
             case.fail("bool value %s gives its integer (1 / 0)" % key, call)
         out.append(n)
+    if not lenient:
+        # lane w933a: a key given again JOINS the list it already holds, for tensors of earlier answers alone
+        # (member_cases_run.h `mc_values_h`, as core/verify_run.mojo `_append_product`); any other value is given once
+        # (the library refuses it, "got multiple values for keyword argument", on the machine that replays the case)
+        met = {}
+        for n in out:
+            joins = n["kind"] == "tensors" and "from" in n
+            if n["key"] in met and not (joins and met[n["key"]]):
+                case.fail("value %s is given twice: only tensors of earlier answers ({key, from, kind: tensors}) join "
+                          "into one list" % n["key"], call)
+            met[n["key"]] = joins
     return out
 
 
@@ -1254,11 +1278,32 @@ def _out_ref(case, ref, what, call):
     names = case.outputs[match.group(1)]
     if match.group(2) is not None and not _has_output(names, match.group(2)):
         case.fail("%s: %s holds no output %s (it holds %s)" % (what, match.group(1), match.group(2),
-                                                               ", ".join(sorted(n for n in names if n != PAIRS))), call)
+                                                               _outputs_said(names)), call)
 
 
 #: an outputs set holding this marks a split method: its pairs fields "<j>.0" / "<j>.1" are outputs too
 PAIRS = "<pairs>"
+#: an outputs set holding this is a function's (`_function_outputs`): the parts of an output are outputs too
+#: ("graph.indptr", "train.0", "branch_weights_0"), the part before the dot or the number the schema's name
+PARTS = "<parts>"
+PART_NUMBER_RE = re.compile(r"_[0-9]+$")
+
+
+def _outputs_said(names):
+    """The output names of a refusal's words (the two marks are no names)."""
+    return ", ".join(sorted(n for n in names or () if n not in (PAIRS, PARTS)))
+
+
+def _function_outputs(f):
+    """The names a call of manifest function `f` can answer: its declared outputs and the arrays it writes in place, with
+    their parts (PARTS); None, any name, where the schema does not say them (no manifest row, no outputs, or fields named
+    by the data's own keys: "named", "per_output"). Lane w933a: it was None for every function, so a case that read
+    "$one.result" of linalg.inv, whose output is ainv, reached a rented machine to be refused there (13 case files)."""
+    outputs = [o for o in (f or {}).get("outputs") or [] if isinstance(o, dict) and o.get("name")]
+    if not outputs or any(o.get("named") or o.get("per_output") for o in outputs):
+        return None
+    return {o["name"] for o in outputs} | {a.get("name") for a in f.get("arrays") or []
+                                           if isinstance(a, dict) and a.get("inplace")} | {PARTS}
 
 
 #: a field of a NESTED answer: a tuple's or list's item by its number, then its own fields ("0", "1.seed", "2.0"):
@@ -1271,8 +1316,13 @@ NESTED_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*\.)?[0-9]+(\.[A-Za-z0-9_]+)*$")
 
 
 def _has_output(names, name):
-    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None) \
-        or NESTED_RE.match(name) is not None
+    if names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None) \
+            or NESTED_RE.match(name) is not None:
+        return True
+    if PARTS not in names:
+        return False
+    whole = name.split(".", 1)[0]
+    return whole in names or PART_NUMBER_RE.sub("", whole) in names or whole.startswith("@")  # ("@": a form field)
 
 
 def _selection(case, x, prefix, call):
@@ -1334,6 +1384,10 @@ def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
             if x["absent"] is not True or set(x) - {"of", "column", "absent", "note"} or not isinstance(n["of"], str) \
                     or not n["of"]:
                 case.fail("an expectation's absent is true, alone, with the output's name (of)", call)
+            if outputs is not None and PARTS in outputs and not _has_output(outputs, n["of"]) and n["of"] != NOTICES:
+                # (lane w933a: a function never answers a name its schema does not have, so the check could not fail)
+                case.fail("expectation of %r absent: the function has no such output (it has %s)" % (
+                    n["of"], _outputs_said(outputs)), call)
             n["absent"] = True
             case.words.add("absent")
             out.append(n)
@@ -1358,7 +1412,7 @@ def _expect(case, items, outputs, call, positions=frozenset(), noticed=False):
         if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])
                                             and not (noticed and n["of"] == NOTICES)):
             case.fail("expectation of %r: the call answers %s" % (
-                n["of"], ", ".join(sorted(o for o in outputs or () if o != PAIRS)) or "one output"), call)
+                n["of"], _outputs_said(outputs) or "one output"), call)
         if n["column"] not in COLUMNS:
             case.fail("an expectation's column is %s" % " / ".join(COLUMNS), call)
         for k in ("tolerance", "rtol"):
@@ -1706,7 +1760,7 @@ def _call(case, c, index, man):
         allowed = (_names(f.get("params")) | _names(f.get("signature"))) - _names(f.get("arrays")) if f else None
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
         n["arrays"] = _arrays(case, c.get("arrays", []), None, index, lenient, function=f or {})
-        outputs = None  # entry-made RESULT fields carry names the manifest does not list
+        outputs = _function_outputs(f)
         # (wave 23, box job cpc1-0095: a function's outputs marked positions were not marked on its expectations, so
         # Julia and MATLAB, which answer them from 1, failed fn444 resample_indices' range [0, 4999] on 5000 and py107
         # fingerprint_kneighbors' not_in [29] on 30; the function's manifest outputs mark them as a method's do)
@@ -1767,8 +1821,9 @@ def _call(case, c, index, man):
             # verify send it: labels over a classifier, targets over a regressor; the labels word over Ridge was
             # refused "a BaseSearchCV member reads y as one dense host column of float32 targets". A Pipeline's schema
             # role is "transformer", so its y is sent as labels: a case of one that ends in a regressor writes
-            # "classes": 0, lane w790)
-            n["classes"] = CLASSES_GIVEN if e is not None and e.get("role") == "regressor" else CLASSES_LABELS
+            # "classes": 0, lane w790, or states none: its last step says it, `_reads_targets`, lane w933a)
+            n["classes"] = CLASSES_GIVEN if (e is not None and e.get("role") == "regressor") or n["on"] in case.targets \
+                else CLASSES_LABELS
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
             positions = _positions_of(m["outputs"])
@@ -1862,6 +1917,8 @@ def _call(case, c, index, man):
     if n["as"]:
         if op in ("load", "make", "clone", "state_load"):
             case.states[n["as"]] = cls
+            if (op == "make" and _reads_targets(case, n["construct"], man)) or (op == "clone" and n["on"] in case.targets):
+                case.targets.add(n["as"])
         elif op in ("save", "state_save", "damage"):
             case.blobs[n["as"]] = cls
             case.outputs[n["as"]] = outputs
@@ -1930,6 +1987,8 @@ def _member_case(lane, index, raw, man, files_seen):
         construct = _construct(case, raw.get("construct", []), _names(e.get("params")) if e else None, bool(refusal))
         if not _refused_everywhere(refusal):
             case.states["$self"] = man.made_class(estimator)
+            if _reads_targets(case, construct, man):
+                case.targets.add("$self")
             if man.made_class(estimator) != estimator:
                 case.words.add("ctor")
     elif "construct" in raw or refusal:
@@ -3740,9 +3799,7 @@ def _build_calls(world, cls, name):
             break
         raw.append(c)
     fixture = world.fixtures.get(v.get("fixture", "shared")) or world.fixtures.get("shared") or {}
-    out, _made = _verify_calls_m(world, raw, [], [], name, world.man.made_class(cls), fixture)
-    _unstated_calls(out)
-    return out
+    return _verify_calls_m(world, raw, [], [], name, world.man.made_class(cls), fixture)[0]
 
 
 def _required_arrays(m):
@@ -5004,7 +5061,12 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
                 values.append({"key": v["key"], "refs": [state_of(r) for r in v.get("refs") or []]})
             else:
                 values.append(v)
-        repeated = [v["key"] for v in values if "from" in v and sum(1 for x in values if x.get("key") == v["key"]) > 1]
+        for v in values:
+            # (several earlier answers under one key are ONE list of tensors, which the case's runner joins as the verify
+            # does (member_cases_run.h `mc_values_h`, core/verify_run.mojo `_append_product`): concat's xs, capture's
+            # inputs, checkpoint's params. Before lane w933a no case stated such a call: "no word for")
+            if "from" in v and sum(1 for x in values if x.get("key") == v["key"]) > 1:
+                v["kind"] = "tensors"
         arrays = [_verify_array(a, fixture, outputs) for a in c.get("arrays") or []]
         if (target or {}).get("op") == "PARTIAL_FIT":
             # (lane w696b: partial_fit's classes= is the call's KEYWORD in the C form (core/member_partial_classes.mojo
@@ -5059,28 +5121,9 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
             else:
                 call["as"] = name
                 outputs[c["as"]] = (name, answers[0]["name"] if answers else "result")
-        if repeated:
-            # (2026-12-15: a list of several earlier answers under one key, the verify's repeated key joined into one
-            # list (core/verify_run.mojo `_append_product`): a member case's `from` names one answer, and the repeated
-            # keys were refused "Session.concat() got multiple values for keyword argument 'xs'" (concat, capture's
-            # inputs in scan and custom_op, checkpoint's params). Marked: a case that keeps this call is not made
-            # (`_unstated_calls`); a call after the tested one is dropped anyway)
-            call[UNSTATED] = "a verify call passes several earlier answers as one list %s, which the member case form " \
-                             "has no word for" % repeated[0]
         out.append(call)
     made = {n: cls for n, cls in kinds.items() if n not in (lane_name,) and n not in names}
     return out, made
-
-
-#: the mark of a converted verify call no member case states (`_verify_calls_m`, `_unstated_calls`)
-UNSTATED = "_unstated"
-
-
-def _unstated_calls(calls):
-    """Raise _NoCase "case word" when one of `calls` carries the UNSTATED mark."""
-    for c in calls:
-        if isinstance(c, dict) and UNSTATED in c:
-            raise _NoCase("case word", c[UNSTATED])
 
 
 def _value_as_construct(v):
@@ -5309,7 +5352,15 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
         for c in calls + lane_calls + ([verify_call] if verify_call is not None else []):
             if isinstance(c.get("values"), list):
                 c["values"] = [x for x in c["values"] if not (isinstance(x, dict) and x.get("key") in RECORDING_VALUES)]
-    _unstated_calls(calls + lane_calls + ([verify_call] if verify_call is not None else []))
+        # (lane w933a: a call before the method that only a recording session takes (an optimizer's step after a backward)
+        # makes no state at the defaults: such a test is not cut here, the next one or the schema's own form states the
+        # case; on the recipe's model its construction is kept whole. Cut, defaults.m__session__optimizer_state was
+        # refused "ops: backward needs a recording session (Session(record=True))")
+        needs = next((c["method"] for c in calls + lane_calls if c.get("on") == name
+                      and c.get("method") in RECORDING_METHODS), None)
+        if needs is not None:
+            raise _NoCase("other", "a verify test of %s calls %s before the method, which needs its recording session"
+                          % (e["name"], needs))
     if v.get("calls_first"):
         # (the calls build the state before its fit: Sequential's layer methods and compile; a builder method's
         # case is the build up to its own first call, else the build less its last call, no fit)
@@ -5379,6 +5430,23 @@ VERIFY_DIR_WORD = "{verify_dir}"
 CLOSING_METHODS = ("close", "free", "leave", "shutdown", "reset_state")
 #: a call value that needs a recording session (Session(record=True)): `_verify_state`
 RECORDING_VALUES = ("requires_grad",)
+#: the Session methods only a recording session takes, or that read what one recorded (autograd/ops_api.mojo "needs a
+#: recording session", "tensor does not require a gradient")
+RECORDING_METHODS = ("backward", "step", "zero_grad", "grad", "grad_tensor", "vjp", "jvp", "hvp")
+#: a construction's own way to split the rows of its fit: rows made for it do not fit the default five folds
+FOLD_PARAMS = ("cv",)
+
+
+def _fitted_on_its_folds(world, v, at):
+    """Does verify form `v` fit its state, before its call `at`, on rows of its own made for a split its construction
+    states (FOLD_PARAMS, not the default)? Its default construction splits those rows five ways: lane w933a,
+    defaults.m__stackingclassifier__transform, cut from a test of cv='prefit' on four rows, was refused "n_splits=5
+    cannot be greater than the number of members in each class" (lane w720 met it for a fit's own case)."""
+    if not isinstance(v.get("estimator"), str) or not any(
+            isinstance(c, dict) and str(c.get("method", "")).startswith("fit") and c.get("on", -1) in (-1, "lane")
+            and c.get("arrays") for c in (v.get("calls") or [])[:at]):
+        return False
+    return bool(set(FOLD_PARAMS) & set(_non_default(world, v["estimator"], _e_construct(v.get("construct")) or [])))
 
 
 def _recording_construct(construct):
@@ -5575,6 +5643,17 @@ def _drops_settings(c, m):
                for v in c.get("values") or [])
 
 
+def _state_made_for_a_setting(c, m):
+    """Does verify call `c` of method `m` give it a state another call made (a captured Program) beside a setting that is
+    not at its default? The default call omits the setting, and the state was made for it: Session.custom_op's backward
+    Program reads the tensors its `saved` names (lane w933a)."""
+    params, required, _ = _method_specs(m)
+    values = [x for x in c.get("values") or [] if isinstance(x, dict)]
+    return any("ref" in x and _takes_state(params.get(x.get("key")) or {}) for x in values) and any(
+        "ref" not in x and "refs" not in x and x.get("key") not in required
+        and not _is_default(x, params.get(x.get("key"))) for x in values)
+
+
 def _verify_lane_state(world, e, m, builder, recipe):
     """The state of class `e` for method `m` from a core verify lane of the class that calls `m` (core/schema/
     verify_lanes.json and verify_lanes.d, `_World.v_lanes`): the lane's calls up to its first call of `m`, which is the
@@ -5632,6 +5711,13 @@ def _verify_lane_state(world, e, m, builder, recipe):
     # on its captured shape at the defaults states the op's real operands)
     for _gpu, _drops, at, _k, v in sorted(found, key=lambda x: x[:4]):
         cut = dict(v, calls=copy.deepcopy(v["calls"][:at + 1]))
+        if _state_made_for_a_setting(v["calls"][at], m):
+            errors.append(_NoCase("other", "a verify test of %s.%s gives it a state made for a setting the default call "
+                                           "omits" % (e["name"], name)))
+            continue
+        if not recipe and _fitted_on_its_folds(world, v, at):
+            errors.append(_NoCase("other", "a verify test of %s fits it on rows made for its own cv" % e["name"]))
+            continue
         try:
             # (the fifth replay: on a lane that builds its state by calls first (Sequential's layer calls, then
             # compile), the method is one step of the build: the case is the build before it and the method, never
