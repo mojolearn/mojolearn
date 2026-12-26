@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1702,7 +1702,7 @@
+             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=fold_codes_at)[f] = recoded^
+             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[f] = held^
+ 
+-        if not keeps:  # (else every list stays empty: no fold is re-coded, and the set makes no cover pass)
++        if not keeps or used > 0:  # SABOTAGE w941-frozen-fold-codes (lane w941): a frozen classifier's folds are coded over their own classes
+             host_parallelize(_mark, used)
+         for f in range(used):  # small-loop(the folds' lacking marks)
+             if len(fold_held[f]) > 0:

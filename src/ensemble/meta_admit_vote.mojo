@@ -715,37 +715,86 @@ def meta_same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
     return True
 
 
-def _same_text(a: List[UInt8], b: List[UInt8]) -> Bool:
-    """Two text classes are the same bytes."""
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop(one class's bytes)
-        if a[i] != b[i]:
-            return False
-    return True
+def _class_order(a: MemberLabels, i: Int, b: MemberLabels, j: Int) -> Int:
+    """Class `i` of `a` against class `j` of `b` (both text, or both numbers): -1 before, 0 the same, 1 after, in the
+    order an encoder sorts them (text by its bytes, whose closing NUL is the least)."""
+    if not a.is_text():
+        var x = _class_value(a, i)
+        var y = _class_value(b, j)
+        return -1 if x < y else (1 if x > y else 0)
+    var p = Int(a.words[i])
+    var q = Int(b.words[j])
+    while a.text[p] == b.text[q]:  # small-loop(one class's bytes)
+        if a.text[p] == UInt8(0):
+            return 0
+        p += 1
+        q += 1
+    return -1 if a.text[p] < b.text[q] else 1
 
 
-def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit) -> Bool:
-    """`fit`'s one encoded output written over the classes `known` in place of its own: the codes and the class list a
-    search over a FrozenEstimator scores with (lane w937a: that classifier answers ITS classes whatever the fit's y
-    holds). False, nothing changed, when y holds a class `known` has not. Once per such fit: one scan of the classes and
-    one pass of the rows, over the host's cores."""
+def meta_classes_as(known: MemberLabels, mut fit: MetaAdmitFit, mut scored: MemberLabels,
+                    mut held: List[Int]) -> Bool:
+    """`fit`'s one encoded output written over the classes that a search over a FrozenEstimator scores with (lanes w937a,
+    w941a: that classifier answers ITS classes, `known`, whatever the fit's y holds): `scored`, which are `known` when y
+    holds no other class, else the classes of both, sorted, with `held[k]` the place of `known`'s class k among them (left
+    empty in the first case). The fit's own class list becomes `known`. False, nothing changed, when one is text and the
+    other numbers. Once per such fit: one merge of the classes and one pass of the rows, over the host's cores."""
     ref own = fit.labels[0]
     if own.is_text() != known.is_text():
         return False
-    var place = List[Int32](length=own.count(), fill=Int32(-1))
-    for c in range(own.count()):  # small-loop(this y's classes, once per fit)
-        for k in range(known.count()):  # small-loop(the known classes)
-            var same = False
-            if own.is_text():
-                same = _same_text(own.text_item(c), known.text_item(k))
-            else:
-                same = _class_value(known, k) == _class_value(own, c)
-            if same:
-                place[c] = Int32(k)
-                break
-        if place[c] < Int32(0):
-            return False
+    var a = own.count()
+    var b = known.count()
+    var ordered = List[Int](capacity=b)  # `known`'s classes, sorted (they are, unless they were given in an order)
+    for k in range(b):  # small-loop(the known classes, once per fit)
+        var at = len(ordered)
+        while at > 0 and _class_order(known, ordered[at - 1], known, k) > 0:
+            at -= 1
+        ordered.insert(at, k)
+    var place = List[Int32](length=max(a, 1), fill=Int32(0))
+    var places = List[Int](length=b, fill=0)
+    var whole = own.dtype == MEMBER_I64 and known.dtype == MEMBER_I64
+    var words = List[UInt64](capacity=a + b)
+    var text = List[UInt8]()
+    var i = 0
+    var j = 0
+    while i < a or j < b:  # small-loop(the classes of both, once per fit)
+        var side = -1
+        if i >= a:
+            side = 1
+        elif j < b:
+            side = _class_order(own, i, known, ordered[j])
+        if own.is_text():
+            var item = own.text_item(i) if side <= 0 else known.text_item(ordered[j])
+            var start = UInt64(len(text))
+            text.extend(item^)
+            if side <= 0:
+                place[i] = Int32(len(words))
+            if side >= 0:
+                places[ordered[j]] = len(words)
+            words.append(start)
+        else:
+            var word = own.words[i] if side <= 0 else known.words[ordered[j]]
+            if not whole:
+                word = bitcast[DType.uint64](_class_value(own, i) if side <= 0 else _class_value(known, ordered[j]))
+            if side <= 0:
+                place[i] = Int32(len(words))
+            if side >= 0:
+                places[ordered[j]] = len(words)
+            words.append(word)
+        if side <= 0:
+            i += 1
+        if side >= 0:
+            j += 1
+    if len(words) == b:
+        for c in range(a):  # small-loop(this y's classes: `known` holds every one)
+            place[c] = Int32(ordered[Int(place[c])])
+        scored = known.copy()
+    elif own.is_text():
+        scored = MemberLabels(words^, text^)
+        held = places^
+    else:
+        scored = MemberLabels(MEMBER_I64 if whole else MEMBER_F64, words^)
+        held = places^
     var n = len(fit.codes)
     var tasks = max(host_predict_task_count_work(n, n), 1)
     var chunk = host_predict_chunk(n, tasks)

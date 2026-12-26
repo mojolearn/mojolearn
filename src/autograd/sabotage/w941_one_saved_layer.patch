@@ -1,0 +1,12 @@
+diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -1038,7 +1038,7 @@
+         held.family = target.family
+         held.state = target.state
+         held.on_gpu = target.on_gpu
+-        if target.moves:
++        if target.moves and target.state == 0:  # SABOTAGE w941-one-saved-layer (lane w941): every run moves the session's one copy
+             # lane w941: a layer whose training forward moves what it holds (a batch norm's running statistics) would move
+             # the session's one copy, and the next run of the program would start from what this one left: the run has a
+             # copy, this record's, freed with its graph. One save and one load a run, for such a layer only
