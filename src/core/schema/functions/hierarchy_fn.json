@@ -9,11 +9,11 @@
       "note": "operation 0 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo linkage_run over x_cluster/agglo.mojo agglo_tree: metric 6 is the condensed vector, -1 euclidean, -2 sqeuclidean, 1 cityblock, 2 chebyshev, 3 minkowski with SciPy's default p = 2, 4 cosine). Z's sizes column is one pass over the merges; for the five methods SciPy sorts (single, complete, average, weighted, ward) a merge whose float32 height rounds below the one before it is sorted and relabelled as SciPy's label does",
       "signature": ["y", "method", "metric", "optimal_ordering", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the observations (2-D, n x m)."}
+        {"name": "y", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 8}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the observations (2-D, n x m)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -33,13 +33,13 @@
       "note": "operation 1 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo fcluster_run: Z admitted in SciPy's is_valid_linkage words; the per-merge criterion by x_cluster/tree_bodies.mojo tree_walk_cell, the labels by tree_flat_key_cell in SciPy's cluster_monocrit order, maxclust by SciPy's bisection over the merge index); t >= 1 for the maxclust criteria (SciPy reads out of bounds below 1)",
       "signature": ["Z", "t", "criterion", "depth", "R", "monocrit", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 1, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 1, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "rw": {"int": 6}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
-        {"name": "R", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
-        {"name": "monocrit", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+        {"name": "R", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9},"mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
+        {"name": "monocrit", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 10},"mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -59,12 +59,12 @@
       "note": "operation 2 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo cophenet_run: x_cluster/tree_bodies.mojo tree_cophenet_cell, every pair written once by the merge that joins it; c from five ClusterOps.sum_ff folds finished in float64 with pinned products)",
       "signature": ["Z", "Y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 2, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 2, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "p": {"int": 4}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
-        {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 11},"finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -82,11 +82,11 @@
       "note": "operation 3 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo leaves_list_run: x_cluster/tree_bodies.mojo tree_order_cell, one walk to the root per leaf)",
       "signature": ["Z", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 3, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 3, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -103,11 +103,11 @@
       "note": "operation 4 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo inconsistent_run: x_cluster/tree_bodies.mojo tree_walk_cell TREE_WALK_STATS, SciPy's post-order walk limited to d levels, one per merge)",
       "signature": ["Z", "d", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 4, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 4, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -125,12 +125,12 @@
       "note": "lane w780: operation 5 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo optimal_turned: Bar-Joseph's recurrence, x_cluster/tree_bodies.mojo olo_*, each merge's cells in parallel; linkage(optimal_ordering=True) runs it too). y's distances by pdist's own run (spatial/seam_condensed.mojo)",
       "signature": ["Z", "y", "metric", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 5, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 5, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "r": {"int": 1}, "d": {"int": 2}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
-        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,d]", "rank_pack": {"int": 3}, "pack": {"address": 3}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distances Z was built from (1-D, n (n - 1) / 2 values), or the n observations (2-D)."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8}, "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,d]", "rank_pack": {"int": 3}, "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 11},"finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distances Z was built from (1-D, n (n - 1) / 2 values), or the n observations (2-D)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -148,7 +148,7 @@
       "note": "lane w780: operation 6 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo cut_tree_run over x_cluster/tree_bodies.mojo tree_cut_key_cell, one item per observation and cut). SciPy writes the cut of n clusters into the first column wherever it was asked for; here every column is the cut it was asked for",
       "signature": ["Z", "n_clusters", "height", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 6, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 6, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 12, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "aux_counts": [{"address": 1, "count": {"int": 3}}, {"address": 2, "count": {"int": 6}}],

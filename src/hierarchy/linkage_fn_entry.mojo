@@ -10,7 +10,7 @@ compile time), so the GPU path is GPU only. No estimator is made.
                      y's rows (its length when rank 1), 1 its columns, 2 its rank, 3 method (x_cluster/bodies.mojo
                      LINK_*), 4 metric (hierarchy/linkage_fn.mojo LINKAGE_METRIC_* / `bodies.pdist_cell` codes /
                      LINKAGE_METRIC_NAMED + PD_*), 5 optimal_ordering. Field Z (float64, (n - 1) x 4)
-  op 1 fcluster      addresses 0 Z (float32 m x 4), 1 R (float32 m x 4; 0 None), 2 monocrit (float32 m; 0 None); ints
+  op 1 fcluster      addresses 0 Z (float64 m x 4), 1 R (float64 m x 4; 0 None), 2 monocrit (float32 m; 0 None); ints
                      0 m, 2 depth, 3 criterion (linkage_fn FCLUSTER_*), 5 Z's columns, 6 R's; floats 0 t. Field T
                      (int32, n)
   op 2 cophenet      addresses 0 Z, 3 Y (float32, n (n - 1) / 2; 0 None); ints 0 m, 4 Y's length. Fields c (float64
@@ -23,30 +23,35 @@ compile time), so the GPU path is GPU only. No estimator is made.
   op 6 cut_tree      addresses 0 Z (float64 m x 4), 1 n_clusters, 2 height (float64 lists); ints 0 m, 1 n_clusters'
                      form (0 None, 1 a list, 2 one), 3 its count, 4 height's form, 5 Z's columns, 6 height's count;
                      floats 0 height's one value, 1 n_clusters'. Field cutree (int64, n x cuts)
+  every op           ints 8 + k the dtype word of address k: with core/device_write.mojo's device bit the array is checked
+                     and read where it lies on the device, and the call's array answers stay there (lane w913b). A
+                     correlation is a host number. cut_tree has no such word: the order in which it applies the merges is
+                     a walk from the root, one merge after another, over Z's words on the host
   result             the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
 
-CARE: once per call: the arrays read once into host words (a given Z, R or monocrit admitted in one pass), one body
-on the column (its kernels or the host's cores, parallel inside), the answer widened to float64 once where SciPy
+CARE: once per call: a given host Z or R admitted in one pass over host words, a lent array by one launch a check; one
+body on the column (its kernels or the host's cores, parallel inside), the answer widened to float64 once where SciPy
 answers float64 (every float32 value is exact in float64). State: none.
 """
+from core.device_write import on_device
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_dtypes import MEMBER_F64
+from core.member_dtypes import MEMBER_F64, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.hostptr import read_f32
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
 from core.fn_entry_kit import fn_numbers
+from core.fn_words import fn_word_int
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
-from x_cluster.device_ops import DeviceOps
+from x_cluster.device_ops import DeviceOps, x_cluster_fn_ctx
+from x_cluster.lent_slots import ClusterAnswers, GivenWords
 from std.math import ceil
-from core.member_dtypes import MEMBER_I64
-from core.fn_words import fn_word_int
 from hierarchy.linkage_fn import (
-    linkage_run, linkage_admit, fcluster_run, cophenet_run, leaves_list_run, inconsistent_run, LinkageTree,
-    condensed_count, observed_distances, optimal_turned, merge_ranks, cut_tree_run,
+    linkage_run, linkage_admit, fcluster_run, cophenet_run, leaves_list_run, inconsistent_run, GivenTree,
+    condensed_count, observed_distances, optimal_turned, optimal_turns, merge_ranks, cut_tree_run, _narrow,
 )
+from hierarchy.row_steps import GivenNumbers, lent_turned
 
 comptime HIERARCHY_FN_ABI = "mojolearn.hierarchy.functions.v1"
 comptime HIERARCHY_FN_LINKAGE = 0
@@ -58,55 +63,60 @@ comptime HIERARCHY_FN_OPTIMAL_ORDERING = 5
 comptime HIERARCHY_FN_CUT_TREE = 6
 comptime HIERARCHY_FN_OPERATION_COUNT = 7
 comptime HIERARCHY_FN_ADDRESSES = 4
-comptime HIERARCHY_FN_INTS = 8
+comptime HIERARCHY_FN_INTS = 12
 comptime HIERARCHY_FN_FLOATS = 2
 #: The operation list a later tool reads (code, public name, the body it runs).
-comptime HIERARCHY_FN_OPERATIONS = "0 linkage linkage_run;1 fcluster fcluster_run;2 cophenet cophenet_run;3 leaves_list leaves_list_run;4 inconsistent inconsistent_run;5 optimal_leaf_ordering optimal_turned;6 cut_tree cut_tree_run"
+comptime HIERARCHY_FN_OPERATIONS = "0 linkage linkage_run;1 fcluster fcluster_run;2 cophenet cophenet_run;3 leaves_list leaves_list_run;4 inconsistent inconsistent_run;5 optimal_leaf_ordering optimal_turns;6 cut_tree cut_tree_run"
+#: the dtype word of address 0; address k's is k after it
+comptime _DTYPES = 8
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _f32_widened(var name: String, words: List[Float32], rows: Int, cols: Int) -> ResultArray:
-    """Float32 words widened to float64 (exact) as a RESULT field, one copy: SciPy answers float64."""
-    var count = rows * max(cols, 1)
-    var bytes = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
-    var dst = bytes.unsafe_ptr().bitcast[Float64]()
-    for k in range(count):  # small-loop(one answer's words, one widening copy per call)
-        dst[k] = Float64(words[k])
-    if cols == 0:
-        return ResultArray(name^, MEMBER_F64, 1, rows, 0, bytes^)
-    return ResultArray(name^, MEMBER_F64, 2, rows, cols, bytes^)
-
-
-def _admitted(z: List[Float64], m: Int) raises -> LinkageTree:
-    """`linkage_admit` of a float64 Z (its heights stay with the caller, in float64)."""
-    var narrow = List[Float32](capacity=4 * m)
-    for k in range(4 * m):  # small-loop(one word each, once per call)
-        narrow.append(Float32(z[k]))
-    return linkage_admit(narrow, m)
+@always_inline
+def _there(a: _IntP, q: _IntP, k: Int) -> Bool:
+    """Whether the array of address k is given and lies on the device."""
+    return a[k] != 0 and on_device(q[_DTYPES + k])
 
 
 def _optimal_leaf_ordering[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, m: Int, mut fields: List[ResultArray]
 ) raises:
     """Operation 5: a copy of Z, the children of some merges exchanged."""
-    var z = fn_numbers(a[0], 4 * m)
-    _ = _admitted(z, m)
+    var z_there = _there(a, q, 0)
+    var given = GivenNumbers(a[0], z_there)
+    var tree = GivenTree(given, m)
     var n = m + 1
     var condensed = q[3] == 1
-    var y = read_f32(a[3], q[1] if condensed else q[1] * q[2])
+    var y = GivenWords(a[3], q[1] if condensed else q[1] * q[2], _there(a, q, 3))
     if condensed:
         if condensed_count(q[1]) != n:
             raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " distances for the "
                         + String(n) + " observations of the linkage matrix Z")
-        optimal_turned(ops, z, y, n)
+    elif q[1] != n:
+        raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " observations and the "
+                    + "linkage matrix Z " + String(n))
+    var pairs: Int
+    if condensed:
+        pairs = y.slot(ops)
     else:
-        if q[1] != n:
-            raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " observations and the "
-                        + "linkage matrix Z " + String(n))
-        optimal_turned(ops, z, observed_distances(y, n, q[2], q[4]), n)
-    fields.append(result_words(String("Z_ordered"), z, 2, 4))
+        var found = observed_distances(y.host(ops), n, q[2], q[4])
+        pairs = ops.put(found)
+    var answers = ClusterAnswers(z_there or y.there)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if z_there:
+            var s = tree.slots(ops)
+            var children = ops.get_i(s.children, 2 * m)  # they size the merges' launches
+            var turned = optimal_turns(ops, s, children, pairs, n)
+            var dst = answers.held.make(String("Z_ordered"), MEMBER_F64, [m, 4], 32 * m, len(fields))
+            lent_turned(given, m, ops.at_i(turned), dst)
+            answers.done(ops, fields)
+            return
+    var z = fn_numbers(a[0], 4 * m)
+    optimal_turned(ops, z, pairs, n)
+    answers.numbers(ops, String("Z_ordered"), z, 4, fields)
+    answers.done(ops, fields)
 
 
 def _cut_tree[O: ClusterOps](
@@ -114,7 +124,7 @@ def _cut_tree[O: ClusterOps](
 ) raises:
     """Operation 6: one column per cut, the cluster number of each observation."""
     var z = fn_numbers(a[0], 4 * m)
-    var tree = _admitted(z, m)
+    var tree = linkage_admit(_narrow(z), m)  # (the heights stay here in float64)
     var n = m + 1
     var by_count = fn_word_int(q, 1)
     var by_height = fn_word_int(q, 4)
@@ -171,11 +181,11 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var rows = q[0]
         var cols = q[1]
         var condensed = q[2] == 1
-        var count = rows if condensed else rows * cols
-        var y = read_f32(a[0], count)
+        var y = GivenWords(a[0], rows if condensed else rows * cols, _there(a, q, 0))
         var z = linkage_run(ops, y, rows, cols, condensed, q[3], q[4], q[5] != 0)
-        _ = y^
-        fields.append(result_words(String("Z"), z, 2, 4))
+        var made = ClusterAnswers(y.there)
+        made.numbers(ops, String("Z"), z, 4, fields)
+        made.done(ops, fields)
         return
     var m = q[0]
     if q[5] != 4:
@@ -186,29 +196,32 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
     if operation == HIERARCHY_FN_CUT_TREE:
         _cut_tree(ops, a, q, f, m, fields)
         return
-    var tree = linkage_admit(read_f32(a[0], 4 * m), m)
+    var tree = GivenTree(GivenNumbers(a[0], _there(a, q, 0)), m)
     var n = m + 1
+    var answers = ClusterAnswers(_there(a, q, 0) or _there(a, q, 1) or _there(a, q, 2) or _there(a, q, 3))
     if operation == HIERARCHY_FN_FCLUSTER:
         if a[1] != 0 and q[6] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
-        var r = read_f32(a[1], 4 * m) if a[1] != 0 else List[Float32]()
-        var monocrit = read_f32(a[2], m) if a[2] != 0 else List[Float32]()
-        var labels = fcluster_run(ops, tree, f[0], q[3], q[2], r, monocrit)
-        fields.append(result_words(String("T"), labels))
+        var monocrit = GivenWords(a[2], m if a[2] != 0 else 0, _there(a, q, 2))
+        var labels = fcluster_run(ops, tree, f[0], q[3], q[2], GivenNumbers(a[1], _there(a, q, 1)), monocrit)
+        answers.ints(ops, String("T"), labels, n, fields)
     elif operation == HIERARCHY_FN_COPHENET:
         var has_y = a[3] != 0
-        var y = read_f32(a[3], q[4]) if has_y else List[Float32]()
+        var y = GivenWords(a[3], q[4] if has_y else 0, _there(a, q, 3))
         var answer = cophenet_run(ops, tree, y, has_y)
         if answer.has_c:
             var c: List[Float64] = [answer.c]
             fields.append(result_words(String("c"), c, 0))
-        fields.append(_f32_widened(String("d"), answer.d, len(answer.d), 0))
+        answers.wide(ops, String("d"), answer.d, [answer.pairs], fields)
     elif operation == HIERARCHY_FN_LEAVES_LIST:
-        fields.append(result_words(String("leaves"), leaves_list_run(ops, tree)))
+        var order = leaves_list_run(ops, tree)
+        answers.ints(ops, String("leaves"), order, n, fields)
     elif operation == HIERARCHY_FN_INCONSISTENT:
-        fields.append(_f32_widened(String("R"), inconsistent_run(ops, tree, q[2]), m, 4))
+        var stats = inconsistent_run(ops, tree, q[2])
+        answers.wide(ops, String("R"), stats, [m, 4], fields)
     else:
         raise Error("RuntimeError: unknown cluster.hierarchy function " + String(operation))
+    answers.done(ops, fields)
 
 
 def hierarchy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
@@ -230,7 +243,7 @@ def hierarchy_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _run(ops, operation, a, q, f, fields)
             _ = ops^
         else:
-            var ops = DeviceOps()
+            var ops = DeviceOps(x_cluster_fn_ctx())
             _run(ops, operation, a, q, f, fields)
             _ = ops^
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
