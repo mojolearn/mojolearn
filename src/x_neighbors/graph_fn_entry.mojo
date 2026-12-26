@@ -85,7 +85,8 @@ from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, identical_mul64
 from core.device_lent import LentAnswers, LentSlots, lent_home
-from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.device_write import on_device
+from core.lent_sparse import HomeSparse
 from x_neighbors.lent_out import GraphLent  # lane w911a: the graph functions' answers that stay on the device
 from core.fn_entry_kit import fn_numbers
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -128,11 +129,8 @@ from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U
 from core.member_abi import MEMBER_U64 as _FP_U64, MEMBER_BOOL as _FP_BOOL
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
-from core.member_csr_input import MEMBER_SPARSE_COO, MEMBER_SPARSE_CSC
 from core.member_csr_input import MEMBER_SPARSE_CSR  # audit w530-t16a: sort_graph_by_row_values' CSR test (copy)
-from core.member_dtypes import member_dtype_bytes
-from core.sparse_admit import sparse_densify, sparse_desc_read, SPARSE_DESC_WORDS
-from core.sparse_counts import SPARSE_COUNTED, SPARSE_COUNT_WORD
+from core.sparse_admit import sparse_densify, sparse_desc_read
 from core.decomp_csr_impl import csr_index_words
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
@@ -373,57 +371,6 @@ def _keep_shape(a: _IP, name: String, rows: Int, cols: Int) raises:
 # ---- the inputs
 
 
-struct _Home(Movable):
-    """A sparse matrix with a part lent on the device (the array's "device_read" lends a dense array where it lies, and of a
-    sparse one each part whose dtype it lists: the float32 values of a graph, the int32 indices and pointers of a table of
-    neighbors; lane w911a), as the host's sparse admission reads it: its words (core/sparse_admit.mojo) with the address
-    of each such part that of its copy on the host. Made empty: a host matrix, or a dense one, has its own address."""
-    var words: List[Int64]
-    var values: List[Float32]
-    var indices: List[Float32]
-    var pointers: List[Float32]
-
-    def __init__(out self):
-        self.words = List[Int64]()
-        self.values = List[Float32]()
-        self.indices = List[Float32]()
-        self.pointers = List[Float32]()
-
-    def address_of(mut self, address: Int) raises -> Int:
-        """The descriptor the admission reads for the one at `address`. One bit test for a host matrix; each lent part home
-        once (as the session brought it before)."""
-        if address == 0:
-            return address
-        var head = _I64P(unsafe_from_address=address)
-        if not on_device(Int(head[5] | head[7] | head[9])):
-            return address
-        # a session's matrix says how many elements each part holds (core/sparse_counts.mojo: three words more), which the
-        # admission holds against its shape: each part's own count is brought home, never the shape's
-        var counted = (Int(head[10]) & SPARSE_COUNTED) != 0
-        var size = SPARSE_COUNT_WORD + 3 if counted else SPARSE_DESC_WORDS
-        self.words = List[Int64](capacity=size)
-        for k in range(size):  # small-loop(the descriptor's words)
-            self.words.append(head[k])
-        var nnz = Int(head[3])
-        var major = Int(head[2] if head[0] == Int64(MEMBER_SPARSE_CSC) else head[1])
-        var starts = nnz if head[0] == Int64(MEMBER_SPARSE_COO) else major + 1
-        self.values = self._home(4, Int(head[SPARSE_COUNT_WORD + 2]) if counted else nnz)
-        self.indices = self._home(6, Int(head[SPARSE_COUNT_WORD + 1]) if counted else nnz)
-        self.pointers = self._home(8, Int(head[SPARSE_COUNT_WORD]) if counted else starts)
-        return Int(self.words.unsafe_ptr())
-
-    def _home(mut self, at: Int, count: Int) raises -> List[Float32]:
-        """The part whose address is word `at`, its dtype the word after: `count` elements home as 4-byte words, and the two
-        words of the copy; nothing for a part on the host."""
-        var dtype = Int(self.words[at + 1])
-        if not on_device(dtype):
-            return List[Float32]()
-        var home = lent_home(Int(self.words[at]), count * member_dtype_bytes(dtype) // 4)
-        self.words[at] = Int64(Int(home.unsafe_ptr()))
-        self.words[at + 1] = Int64(dtype & ~DEVICE_ARRAY_BIT)
-        return home^
-
-
 struct _Graph(Movable):
     """A square graph as the kernels read it: int32 `indptr` (n + 1) and `indices` (nnz), float32 weights or 0
     (`data`: the pattern form, every weight 1), from a CSR descriptor (`member_csr_admit`, the one admission) or from
@@ -439,11 +386,11 @@ struct _Graph(Movable):
     var offsets: List[Int32]
     var columns: List[Int32]
     var weights: List[Float32]
-    var lent: _Home
+    var lent: HomeSparse
     var slots: LentSlots
 
     def __init__(out self):
-        self.lent = _Home()
+        self.lent = HomeSparse()
         self.slots = LentSlots()
         self.n = 0
         self.nnz = 0
@@ -510,7 +457,7 @@ def _densify(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raises
     Lane sparse: the core's ONE densify (core/sparse_admit.mojo `sparse_densify`: every layout, structure checked
     once, a float64 / integer X summed in its own dtype then cast, as the door), not a second copy here."""
     var out = List[Float32]()
-    var lent = _Home()
+    var lent = HomeSparse()
     _ = sparse_densify(sparse_desc_read(lent.address_of(address), rows, cols, est), est, out)
     _ = lent^  # (a lent matrix's values, read above)
     return out^

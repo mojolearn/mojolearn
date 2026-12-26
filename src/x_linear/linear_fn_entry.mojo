@@ -230,12 +230,10 @@ def _x_words(a: _IntP, q: _IntP, name: String, mut held: List[Float32], mut lent
     first. The caller keeps `held` and `lent` until its fit has returned. Two bit tests for a dense host X."""
     if (q[_X_DTYPE] & SPARSE_LAYOUT_BIT) == 0:
         return lent.word(a[0], q[_N] * q[_D], on_device(q[_X_DTYPE]))
-    if sparse_values_lent(a[0]):
-        var home = HomeSparse(a[0])
-        var made = sparse_densify(sparse_desc_read(home.address(), q[_N], q[_D], name), name, held).data
-        _ = home^  # read through its address above
-        return made
-    return sparse_densify(sparse_desc_read(a[0], q[_N], q[_D], name), name, held).data
+    var home = HomeSparse()
+    var made = sparse_densify(sparse_desc_read(home.address_of(a[0]), q[_N], q[_D], name), name, held).data
+    _ = home^  # (a lent matrix's parts, read above)
+    return made
 
 
 def _say_dense(a: _IntP, q: _IntP, name: String, mut texts: List[String], mut categories: List[Int]):

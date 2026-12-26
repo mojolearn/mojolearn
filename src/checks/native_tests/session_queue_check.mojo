@@ -27,8 +27,8 @@ from core.science_ctx_slots import (
 )
 from core.session_context import sequence_ctx
 from core.session_queue import (
-    ARRAY_CUM_CTX_SLOT, ASTRO_CTX_SLOT, DISTANCE_CTX_SLOT, FFT_CTX_SLOT, IMAGE_CTX_SLOT, PKPD_EXPM_CTX_SLOT, SIGNAL_CTX_SLOT,
-    SPECIAL_FN_CTX_SLOT, SPECIAL_LSE_CTX_SLOT, SPECIAL_TABLES_CTX_SLOT, XDECOMP_CTX_SLOT,
+    ARRAY_CUM_CTX_SLOT, ASTRO_CTX_SLOT, DISTANCE_CTX_SLOT, FFT_CTX_SLOT, IMAGE_CTX_SLOT, OPTIMIZE_CTX_SLOT, PKPD_EXPM_CTX_SLOT,
+    SIGNAL_CTX_SLOT, SPECIAL_FN_CTX_SLOT, SPECIAL_LSE_CTX_SLOT, SPECIAL_TABLES_CTX_SLOT, XDECOMP_CTX_SLOT,
 )
 from core.structured_context import STRUCTURED_CTX_SLOT
 from x_prep.store_slot import x_prep_ctx
@@ -58,6 +58,7 @@ def test_every_lending_family_is_on_the_sessions_queue() raises:
     _listed[SIGNAL_CTX_SLOT](session)
     _listed[XDECOMP_CTX_SLOT](session)
     _listed[PKPD_EXPM_CTX_SLOT](session)
+    _listed[OPTIMIZE_CTX_SLOT](session)
     _listed[MCRISK_CTX_SLOT](session)
     _listed[PORTFOLIO_CTX_SLOT](session)
     _listed[NEURALOPS_CTX_SLOT](session)

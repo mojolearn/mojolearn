@@ -282,8 +282,8 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
 def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
     """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
     admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
-    var home = HomeSparse(address)
-    x.held = member_csr_admit(MemberMatrix(home.address(), x.n, x.d, dtype), who)
+    var home = HomeSparse()
+    x.held = member_csr_admit(MemberMatrix(home.address_of(address), x.n, x.d, dtype), who)
     _ = home^  # read through its address above
     p.grouped = True
 
@@ -1091,17 +1091,10 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if not sparse_values_lent(a[0]) and not sparse_values_lent(a[1]):
             return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
         # (lane w925) the product's admission sorts and sums each matrix's entries on the host: lent values come home
-        var x_at = a[0]
-        var y_at = a[1]
         var x_home = HomeSparse()
         var y_home = HomeSparse()
-        if sparse_values_lent(x_at):
-            x_home = HomeSparse(x_at)
-            x_at = x_home.address()
-        if sparse_values_lent(y_at):
-            y_home = HomeSparse(y_at)
-            y_at = y_home.address()
-        var word = seam_sparse_product(x_at, q[_Q_DTYPE], y_at, q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+        var word = seam_sparse_product(x_home.address_of(a[0]), q[_Q_DTYPE], y_home.address_of(a[1]), q[_Q_DTYPE2],
+                                       q[_Q_N], q[_Q_D], q[_Q_D2])
         _ = x_home^  # read by the product through their addresses
         _ = y_home^
         comptime if HOST_RAN_REPORTS:

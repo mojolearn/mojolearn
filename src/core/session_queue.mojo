@@ -88,6 +88,10 @@ comptime XDECOMP_CTX_SLOT: StaticString = ("MojolearnXDecompContextIdenticalV4"
 #: reads no lent array and keeps the context of the pharmacometrics (`pkpd_ctx`)
 comptime PKPD_EXPM_CTX_SLOT: StaticString = ("MojolearnPkpdExpmContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPkpdExpmContextFastV1")
+#: scipy.optimize and scipy.integrate (optimize/device.mojo `_opt_ctx`), and qmc_quad's draws (randstreams/device.mojo). Their
+#: least squares run on the linear algebra's context (x_decomp/linalg_public_device.mojo, XDECOMP_CTX_SLOT)
+comptime OPTIMIZE_CTX_SLOT: StaticString = ("MojolearnOptimizeContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOptimizeContextFastV1")
 
 
 def on_session_queue(name: StaticString) -> Bool:
@@ -96,4 +100,4 @@ def on_session_queue(name: StaticString) -> Bool:
             or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT
             or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
             or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == PKPD_EXPM_CTX_SLOT
-            or on_science_queue(name))
+            or name == OPTIMIZE_CTX_SLOT or on_science_queue(name))

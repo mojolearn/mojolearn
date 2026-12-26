@@ -1214,8 +1214,7 @@ def _rank_genes_groups(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if csr:
         var x_at = a[0]
         if values_there and Int(fn_lent[DType.int64](x_at, 1)[0]) != SPARSE_CSR:
-            grouped = HomeSparse(x_at)  # grouped by row on the host: its values come home
-            x_at = grouped.address()
+            x_at = grouped.address_of(x_at)  # grouped by row on the host: its values come home
             values_there = False
         held = member_csr_admit(MemberMatrix(x_at, n, d, q[12]), "rank_genes_groups")
         member_csr_offsets_check(held, "rank_genes_groups")

@@ -58,6 +58,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_lent import LentSlots, lent_home
 from core.device_route import VENDOR_METAL
 from core.device_write import on_device
+from core.lent_sparse import HomeSparse
 from core.session_context import sequence_ctx
 from core.host_finite_scan import host_all_finite_f32
 from core.member_convert import member_convert
@@ -65,8 +66,7 @@ from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_resolve import member_route, member_route_words
 from core.member_csr_input import (
-    MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE, MEMBER_SPARSE_COUNTED,
-    MEMBER_SPARSE_WORDS,
+    MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE,
 )
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
@@ -112,23 +112,6 @@ comptime _DTYPE_MASK = 255
 
 
 # ---- op 0: spectral_embedding
-
-
-def _sparse_home(address: Int, mut words: List[Int64], mut values: List[Float32]) raises -> Int:
-    """The address of a sparse A's descriptor over host values: the caller's own, or, where the values lie on the device
-    (lane w925a), a copy of it (`words`) over them brought home once (`values`), for the triples the member reads on the
-    host. One bit test for a host A."""
-    var given = _I64P(unsafe_from_address=address)
-    if address == 0 or not on_device(Int(given[5])):
-        return address
-    var count = 15 if (Int(given[10]) & MEMBER_SPARSE_COUNTED) != 0 else MEMBER_SPARSE_WORDS  # (the parts' three counts)
-    words = List[Int64](capacity=count)
-    for k in range(count):  # small-loop(the descriptor's words)
-        words.append(given[k])
-    values = lent_home(Int(given[4]), Int(given[3]))
-    words[4] = Int64(Int(values.unsafe_ptr()))
-    words[5] = Int64(MEMBER_F32)
-    return Int(words.unsafe_ptr())
 
 
 def _coo_of_csr(address: Int, dtype: Int, rows: Int, cols: Int, mut row_words: List[Int32],
@@ -260,7 +243,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
     var coo_rows = List[Int32]()
     var coo = List[Int]()
     var csr = MemberCsr()
-    var desc = List[Int64]()  # a sparse A's descriptor over values brought home (`_sparse_home`, into f32)
+    var home = HomeSparse()  # a sparse A with parts lent on the device, brought home: read until the fit has returned
     var slots = LentSlots()
     var at = a[0]
     var handed = False
@@ -293,8 +276,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
             raise Error(_SEQUENTIAL_TEXT)
         if n != cols:
             raise Error(_square_text(n, cols))
-        coo = _coo_of_csr(_sparse_home(a[0], desc, f32), q[0], n, cols, coo_rows, csr)
-        _ = len(desc)  # read through its address above
+        coo = _coo_of_csr(home.address_of(a[0]), q[0], n, cols, coo_rows, csr)
         x = MemberMatrix(Int(coo.unsafe_ptr()), n, cols, MEMBER_F32)
         flags = MEMBER_X_COO
     elif affinity == _AFF_PRECOMPUTED and not fit_dense:
@@ -336,6 +318,7 @@ def _spectral_embedding(a: _IP, q: _IP) raises:
         member_free(plan, call)
     # every buffer the member read through `call.x` above, named past the fit
     slots.keep()
+    _ = home^
     _ = len(f32)
     _ = len(f64)
     _ = len(coo_rows)
