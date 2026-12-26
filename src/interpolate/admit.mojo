@@ -29,7 +29,7 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
-from interpolate.lent_checks import lent_outside, lent_rows_outside
+from interpolate.lent_checks import lent_numbers, lent_outside, lent_rows_outside
 from interpolate.run import InterpRun
 from interpolate.words import IC_RANGE_PART, IC_STACK, IC_TAKE, InterpArgs, RANGE_BLOCK
 
@@ -98,8 +98,12 @@ struct InterpArray(Copyable, Movable):
         """Its int64 elements, the same way."""
         return FnIntPtr(unsafe_from_address=self.address)
 
-    def numbers(self) -> List[Float64]:
-        """Its numbers, copied once: the places of the data, which the checks and the plan of a fit read."""
+    def numbers(self) raises -> List[Float64]:
+        """Its numbers, copied once: the places of the data, which the checks and the plan of a fit read. (A lent array's come
+        home: for the few functions that read a marked array as places in one form of their request, and for a refusal's text.)"""
+        if self.lent:
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                return lent_numbers(self.address, self.count())
         return fn_numbers(self.address, self.count())
 
 

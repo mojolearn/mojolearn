@@ -5,7 +5,8 @@
 docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): what interpolate/admit.mojo asks of a host array in one pass over the cores,
 asked of a lent one (core/device_lent.mojo) where it lies. Each is one launch over the array and one word home: a thread looks
 through a run of numbers and stores 1 in the one flag where one of them fails; only 1 is ever stored, so the threads' order does
-not matter. Whether a number is finite is core/device_lent.mojo's `lent_marks`.
+not matter. Whether a number is finite is core/device_lent.mojo's `lent_marks`. `lent_numbers` brings an array home, where a
+function's request makes it places that its host plan reads.
 
 Called once per lent array whose admission has the rule, on the structured solves' context, one of the session's queue. No
 state."""
@@ -13,6 +14,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 
 from core.d64_words import dlt, dw
 from core.device_lent import device_view
+from core.launch_log import activity_downloaded
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
 
@@ -63,6 +65,19 @@ def lent_outside(address: Int, count: Int, first: Int, step: Int, low: Float64, 
     _ = flag^  # written by the launch and read by the copy: named after the wait
     _ = x^
     return home[0] != 0
+
+
+def lent_numbers(address: Int, count: Int) raises -> List[Float64]:
+    """The `count` float64 numbers at device `address`, on the host. Waits; a download, counted as one."""
+    var home = List[Float64](length=count, fill=0.0)
+    if count > 0:
+        var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+        var x = device_view[DType.float64](ctx, address, count)
+        activity_downloaded(8 * count)
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=x)
+        ctx.synchronize()
+        _ = x^  # read by the copy: named after the wait
+    return home^
 
 
 def lent_rows_outside(address: Int, count: Int, low: Int, high: Int) raises -> Bool:
