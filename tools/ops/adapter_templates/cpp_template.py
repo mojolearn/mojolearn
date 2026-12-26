@@ -3052,6 +3052,9 @@ public:
     /// The class's name, and the tensor of the session that is the estimator now.
     const std::string &class_name() const noexcept { return class_; }
     std::int64_t tensor() const noexcept { return tensor_; }
+    /// The estimator as a setting of another (`params.estimator = ridge;`, a pair of a Pipeline's `steps`): it goes by its
+    /// settings, as scikit-learn's clone makes it.
+    operator Value() const { return Value::tensor(tensor_); }
 
     /// The call of member `name` of the class: `args` its arguments by position, Keywords among them those by name.
     template <class... Args>
@@ -3064,7 +3067,8 @@ public:
         if (answer.state) tensor_ = *answer.state;
         return answer;
     }
-    /// A fitted attribute, by its name.
+    /// A fitted attribute, by its name. An answer of texts (feature_names_in_, get_feature_names_out, the labels of a fit on
+    /// texts) is a tensor whose name ends in ".@texts": the session's function_value of it answers them.
     SessionAnswer attribute(const char *name) { return call(name); }
     /// A fitted attribute that is an estimator (`search.model("best_estimator_")`), or item k of one that is a list.
     SessionEstimator model(const char *name, std::size_t k = 0) { return SessionEstimator(*session_, call(name), k); }

@@ -175,6 +175,12 @@ func (of *sessionOf) call(path string, positional []Value, keys []string, values
 			continue
 		}
 		answer := Output{Name: name, Array: tensor}
+		if texts, ok := strings.CutSuffix(name, ".@texts"); ok { // (feature_names_in_, the labels of a fit on texts)
+			if answer.Array, err = of.texts(ids[k]); err != nil {
+				return nil, nil, err
+			}
+			name, answer.Name = texts, texts
+		}
 		if k < len(classes) && classes[k] != "" {
 			answer.Container = &SessionEstimator{of, classes[k], tensor}
 		}
@@ -197,6 +203,22 @@ func (of *sessionOf) call(path string, positional []Value, keys []string, values
 	return out, state, nil
 }
 
+// texts is the texts the tensor id stands for (Session.FunctionValue of it).
+func (of *sessionOf) texts(id int64) (Array, error) {
+	for _, md := range of.model.info.methods { // small-loop(the Session's methods, once per answer of texts)
+		if md.name != "function_value" {
+			continue
+		}
+		r, err := of.model.callAdmit(md, nil, nil, []admitOut{{kind: "data"}}, []CallOption{Keyword("h", Int(id))})
+		if err != nil {
+			return nil, err
+		}
+		got, _ := r.Outputs.Get("array")
+		return got.Array, nil
+	}
+	return nil, newError("RuntimeError", "mojolearn: the library's Session has no function_value")
+}
+
 // SessionEstimator is an estimator of a Session: pca, err := PCAIn(s, PCAParams{NComponents: Some(3)}); _, err =
 // pca.Fit(x); z, err := pca.Transform(x). Its methods take what the class's take, in the reference's order: a tensor of the
 // session (Session.TensorOf, or the array an earlier call answered), an Array, another of its estimators, a Value or a Go
@@ -210,6 +232,11 @@ type SessionEstimator struct {
 	// Tensor is the tensor of the session that is the estimator now.
 	Tensor SessionTensor
 }
+
+// base makes an estimator of the session one that another of its estimators takes: GridSearchCVIn(s, GridSearchCVParams{..},
+// With("estimator", Nested(ridge))), NamedItem("scale", scaler). It goes there by its settings, as scikit-learn's clone
+// makes it.
+func (e *SessionEstimator) base() *Model { return &Model{name: e.Class, tensorOf: &e.Tensor} }
 
 // inSession is a Session as what is made in it needs it (its generated method).
 type inSession interface{ inSession() *sessionOf }

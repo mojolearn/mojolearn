@@ -639,7 +639,15 @@ def sessionParts (got : Value) : Array (String × String × Value) × Option Val
 "coeffs.0") put together. Layout only. -/
 def functionAnswer (got : Value) : IO Value := do
   let mut fields : Array (String × Value) := #[]
-  for (name, _, tensor) in (sessionParts got).1 do
+  for (called, _, held) in (sessionParts got).1 do
+    -- (lane w907: a tensor named "names.@texts" stands for texts, which the session's function_value of it answers)
+    let isTexts := called.endsWith ".@texts"
+    let name := if isTexts then called.dropRight 7 else called
+    let tensor ← match isTexts, held with
+      | true, .tensor owner id =>
+        callRich owner noSlot "function_value" Option.none Option.none Option.none 0 #[] #[("h", .tensor owner id)] #[]
+          #[("array", 0)]
+      | _, _ => pure held
     match name.splitOn "." with
     | [whole, part] =>
       match fields.back? with
@@ -1252,7 +1260,9 @@ def ofParts (owner : Estimator) (got : Value) (k : Nat) : IO SessionEstimator :=
 def make (owner : Estimator) (cls : String) (settings : Kwargs) : IO SessionEstimator := do
   ofParts owner (← Runtime.sessionCall owner cls #[] settings) 0
 
-/-- The tensor of the session that is the estimator now: what another call is given for it. -/
+/-- The tensor of the session that is the estimator now: what another call, or another estimator as a setting, is given for
+it: `GridSearchCV.newIn s { estimator := (← ridge.tensor), paramGrid := grid }`. As a setting it goes by its own settings,
+as scikit-learn's `clone` makes it. -/
 def tensor (e : SessionEstimator) : IO Value := return .tensor e.owner (← e.id.get)
 
 /-- The answer of member `name` as the core gave it, the estimator's new state kept. -/
@@ -1271,7 +1281,8 @@ def ask (e : SessionEstimator) (name : String) (args : Array Value) (kwargs : Kw
 def call (e : SessionEstimator) (name : String) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.functionAnswer (← e.ask name args kwargs)
 
-/-- A fitted attribute, by its Python name. -/
+/-- A fitted attribute, by its Python name. One that is texts (`feature_names_in_`) answers them, as a method that answers
+texts does. -/
 def attribute (e : SessionEstimator) (name : String) : IO Value := e.call name
 
 /-- A fitted attribute that is an estimator (`search.model "best_estimator_"`), or item `k` of one that is a list. -/

@@ -9226,7 +9226,8 @@ impl FunctionCall<'_> {
 pub struct SessionAnswer {
     /// The tensors' ids.
     pub tensors: Vec<i64>,
-    /// Their names.
+    /// Their names. A name that ends in ".@texts" is an answer of texts (`get_feature_names_out`, `feature_names_in_`, the
+    /// labels of a fit on texts): the session's `function_value` of its tensor answers them.
     pub names: Vec<String>,
     /// The class of each that is an estimator ("" for an array): [`SessionEstimator::model`].
     pub classes: Vec<String>,
@@ -9290,6 +9291,14 @@ impl From<SessionTensor> for SessionArg<'_> {
 impl From<&SessionEstimator<'_>> for SessionArg<'_> {
     fn from(e: &SessionEstimator<'_>) -> Self {
         SessionArg(SessionGiven::Value(Value::Tensor(e.tensor)))
+    }
+}
+
+/// An estimator of a session as a setting of another: `session.make(GridSearchCV::builder().estimator(&ridge).param_grid(..))?`.
+/// It goes by its settings, as scikit-learn's `clone` makes it.
+impl From<&SessionEstimator<'_>> for Value {
+    fn from(e: &SessionEstimator<'_>) -> Value {
+        Value::Tensor(e.tensor)
     }
 }
 

@@ -712,12 +712,16 @@ func sessionValue(v Value, block *[]Array) Value {
 			list[k] = tensorValue(id)
 		}
 		return ValueList(list...)
+	case C.MOJOLEARN_VALUE_ESTIMATOR:
+		if v.model != nil && v.model.tensorOf != nil { // (an estimator of the session: the tensor it is)
+			return v.model.tensorOf.Value()
+		}
 	case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
 		list := make([]Value, len(v.items))
 		for k, x := range v.items { // small-loop(the estimators)
 			switch {
 			case x.model != nil:
-				list[k] = Value{kind: C.MOJOLEARN_VALUE_ESTIMATOR, model: x.model}
+				list[k] = sessionValue(Value{kind: C.MOJOLEARN_VALUE_ESTIMATOR, model: x.model}, block)
 			case x.word == C.MOJOLEARN_HANDLE_DROP:
 				list[k] = Str("drop")
 			default:
