@@ -30,8 +30,9 @@ own files), and the packing of a sparse answer. EVERY NUMBER is computed where t
 says where its launches were made, and `_served` refuses an answer made elsewhere. THE RECORD of splu, spilu and
 factorized, their field `execution` (three int32, the same on every column, so no digest differs by the device): 1, the
 numbers were made on the device asked for; 1, the ordering and the elimination tree were made on the host's cores; the
-levels of the tree, each one round of independent work. The calls without that field say it in a notice on a GPU library
-(core/host_ran.mojo): spsolve, inv, expm of a sparse array and norm's ord -2.
+levels of the tree, each one round of independent work. Every call that orders a matrix says it in a notice on a GPU library
+too (core/host_ran.mojo), which a session's record reads: splu, spilu, factorized, spsolve, inv, expm of a sparse array and
+norm's ord -2.
 
 SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsolve/linsolve.py, _norm.py, _onenormest.py,
 _matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly singular' and answers NaN, every other
@@ -506,6 +507,7 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     record.host[1] = Int32(1)
     record.host[2] = Int32(levels)
     record.store(_field(fields, "execution", FN_I32, [3]), 3)
+    _ordered_here(fields, who)
 
 
 def _permutation(address: Int, count: Int, n: Int, name: String) raises -> SpI32:
