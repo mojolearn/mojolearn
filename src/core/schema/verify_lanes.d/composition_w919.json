@@ -313,7 +313,7 @@
   {"lane": "identity.w919.gradient-bspline", "profile": "identity",
    "note": "interpolate.bspline over two pieces of degree 1, the coefficients and the places; interpolate.splev of the same with a coefficient past the last (not read). The gradients of c (4 values) and x (2) joined. The tamper moves the first place.",
    "expect": {"values": [0.75, 0.25, 0.0, 0.0, 1.0, 40.0], "atol": 1e-4},
-   "expect_source": "Knots (0, 0, 1, 2, 2), k = 1, c = (0, 1, 3) and 9 past the last; the line through (0, 0), (1, 1), (2, 3). Its slopes at 0.25 and 1.5 are 1 and 2; the hats at 0.25 are (0.75, 0.25, 0). The loss is bspline at 0.25 plus 20 times splev at 1.5, whose coefficients are constants: c has (0.75, 0.25, 0, 0), x has 1 and 20 (2). Fault arm w919-spline-order: the coefficients numbered from the end, (0, 0.25, 0.75, 0), WRONG.",
+   "expect_source": "Knots (0, 0, 1, 2, 2), k = 1, c = (0, 1, 3) and 9 past the last; the line through (0, 0), (1, 1), (2, 3). Its slopes at 0.25 and 1.5 are 1 and 2; the hats at 0.25 are (0.75, 0.25, 0). The loss is bspline at 0.25 plus 20 times splev at 1.5, whose coefficients are constants: c has (0.75, 0.25, 0, 0), x has 1 and 20 (2). Fault arm w919-spline-order: a place's neighbours take each other's weights, (0.25, 0.75, 0, 0), WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 3.0, 9.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$c"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.25, 1.5]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},

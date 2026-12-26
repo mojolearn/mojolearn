@@ -2977,7 +2977,7 @@ def _interp(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     var n = call.in_shapes[ip].count()
     var m = call.in_shapes[ix].count()
-    if n < 2:
+    if n < 2 or n > _MOST_PLACES:
         return False
     r.refuse_answer(False, String("the answer is not finite"))
     var x = r.keep_input(ix)
