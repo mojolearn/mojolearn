@@ -1,0 +1,10 @@
+diff --git a/spatial/distance_fn_entry.mojo b/spatial/distance_fn_entry.mojo
+--- a/spatial/distance_fn_entry.mojo
++++ b/spatial/distance_fn_entry.mojo
+@@ -2065,5 +2065,5 @@
+     `paired_cosine_rows` (its 0.5 ||normalize(x) - normalize(y)||^2)."""
+     comptime if METRIC == PD_EUCLIDEAN:
+-        return ftz(identical_sqrt(sqeuclidean_rows(x, off, y, off, k)))
++        return sqeuclidean_rows(x, off, y, off, k)  # SABOTAGE w902a-paired-root-lost (lane w902a): the paired euclidean distance without its root
+     elif METRIC == PD_CITYBLOCK:
+         return cityblock_rows[False](x, off, y, off, k, x)
