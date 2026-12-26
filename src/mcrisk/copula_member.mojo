@@ -356,8 +356,8 @@ def copula_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the mcrisk entries are API tables published once, the context (mcrisk/device_run.mojo
-            # MCRISK_CONTEXT) is published once and used under the device-work lock. No other state is reached. So its
-            # C calls take no process lock.
+            # `mcrisk_ctx`, the session's queue) is published once and used under the device-work lock. No other state is
+            # reached. So its C calls take no process lock.
             word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

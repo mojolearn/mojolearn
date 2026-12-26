@@ -31,6 +31,7 @@ from std.memory import unsafe_memset_zero
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnResult, FN_F32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -45,7 +46,6 @@ from decomposition.schur_order_cells import (
     SO_AT, SO_CROSSED, SO_DONE, SO_NONE, SO_REFUSED, SO_SDIM, SO_STATE, SO_WORK, so_advance, so_complex_cell,
     so_complex_z, so_far_unit, so_partner, so_unitary_unit,
 )
-from core.device_lent import LentAnswers
 from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer, td_source
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -78,16 +78,24 @@ struct GeRun(Movable):
     var homogeneous: Bool
     var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
-    #: schur's complex form of one matrix with its parts apart (lane w778): n x n words of the caller's for Re T, Im T,
-    #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
+    #: schur's complex form of one matrix with its parts apart, on the host column (lane w778): n x n words of the caller's
+    #: for Re T, Im T, Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
     var parts: List[GePart]
-    #: lane w910a, a GPU's run alone: bit 0 a, bit 1 b lies on the device (read there), and then every array answer but
-    #: schur's counts stays there. 0: a call given host arrays
+    #: the same on a GPU column (lane w924a): the device buffers of T and of Z, 2 n x n words each, the imaginary part behind
+    #: the real one, which the launch writes; nothing comes home, and the run makes no field
+    var wholes: List[DeviceBuffer[DType.float32]]
+    #: lanes w910a and w924a, a GPU's run alone: bit 0 `a`, bit 1 `b` lies on the device (read there, never written), and
+    #: then every array answer that is a field, but schur's counts, stays there. 0: a call given host arrays
     var there: Int
+    #: a pencil's answers in device memory (decomposition/qz_form_run.mojo): the address of each field by its number, 0 for
+    #: one that is not wanted; empty: host fields
+    var answers: List[Int]
 
     def __init__(out self):
-        self.there = 0
         self.parts = List[GePart]()
+        self.wholes = List[DeviceBuffer[DType.float32]]()
+        self.there = 0
+        self.answers = List[Int]()
         self.nb = 0
         self.n = 0
         self.a = 0
@@ -746,18 +754,19 @@ def ge_reorder[DEVICE: Bool](n: Int, mut t: List[Float32], mut z: List[Float32],
     _ = len(z)
 
 
-def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32]) raises -> List[Int32]:
+def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32],
+                                       there: List[DeviceBuffer[DType.float32]]) raises -> List[Int32]:
     """eig's balancing passes on one n x n matrix (row major, changed in place): the exponents d for which 2^-d H 2^d has
     row and column sums of one size (scipy.linalg.matrix_balance's scale with permute=0; the Riccati solvers,
-    decomposition/mateq_run.mojo). One upload and one download on a GPU."""
+    decomposition/mateq_run.mojo). The matrix is h on the host column; on a GPU it is the buffer there[0], and the n
+    exponents alone come home."""
     var gl = List[Int32](length=n, fill=Int32(0))
     var dl = List[Int32](length=n, fill=Int32(0))
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var hb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var hb = there[0].copy()
         var gb = ctx.enqueue_create_buffer[DType.int32](n)
         var db = ctx.enqueue_create_buffer[DType.int32](n)
-        ctx.enqueue_copy(dst_buf=hb, src_ptr=_fp(h))
         db.enqueue_fill(Int32(0))
         var hp = _dfp(hb)
         var gp = _dip(gb)
@@ -866,27 +875,18 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         _order_settle(run, sol, fields)
     if run.complex:
         # the unitary's words in wr and wi, which the iteration is done with
-        var tcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
-        var zcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var apart = len(run.wholes) == 2
+        var tcb = run.wholes[0].copy() if apart else ctx.enqueue_create_buffer[DType.float32](2 * total)
+        var zcb = run.wholes[1].copy() if apart else ctx.enqueue_create_buffer[DType.float32](2 * total)
         ctx.enqueue_function[gek_unitary_kernel](h, wr, wi, Int64(n), Int64(units), grid_dim=_grid(units),
                                                  block_dim=GE_TPB)
-        var apart = len(run.parts) == 4
         ctx.enqueue_function[gek_complex_kernel](h, z, wr, wi, ex, _dfp(tcb), _dfp(zcb), Int64(n), Int64(total),
                                                  Int64(1 if apart else 2), Int64(total if apart else 1),
                                                  grid_dim=_grid(total), block_dim=GE_TPB)
-        var planes = List[DeviceBuffer[DType.float32]]()
-        if apart:
-            planes.append(tcb.create_sub_buffer[DType.float32](0, total))
-            planes.append(tcb.create_sub_buffer[DType.float32](total, total))
-            planes.append(zcb.create_sub_buffer[DType.float32](0, total))
-            planes.append(zcb.create_sub_buffer[DType.float32](total, total))
-            for k in range(4):  # small-loop(the two parts of the two answers)
-                ctx.enqueue_copy(dst_ptr=run.parts[k], src_buf=planes[k])
-        else:
+        if not apart:
             td_answer(ctx, tcb, answers.alloc(fields, 0, _shape(run.batch, n, n)), 2 * total, stays, FN_F32)
             td_answer(ctx, zcb, answers.alloc(fields, 1, _shape(run.batch, n, n)), 2 * total, stays, FN_F32)
         ctx.synchronize()
-        _ = planes^
         _ = tcb^
         _ = zcb^
     elif not eigen:

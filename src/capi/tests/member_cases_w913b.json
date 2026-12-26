@@ -1,0 +1,69 @@
+{
+ "source": "lane w913b (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, group 5): the hierarchy, vq, Krylov and direct sparse functions given a Session's tensors. The cases state what the verify tests of core/schema/verify_lanes.d/composition_w913b.json cannot: that a node is the SINGLE CALL's, bit for bit, that the flat clusters and the codes are the hand-worked integers, where a call that answers a count ran, and that a lent array is refused in the words a host one is.",
+ "cases": [
+  {"name": "w913b_flat_clusters_of_a_lent_linkage",
+   "fixture": "The points 0, 1 and 5 on a line, distances 1, 5, 4: single linkage merges the first two at 1 and the third at 4, so a cut at 2 makes the flat clusters 1, 1, 2. num_obs_linkage of the same linkage matrix checks its rows on the library's own column, and the record says which: the CPU on a CPU library, the GPU on a GPU library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$y", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 5.0, 4.0]}]},
+     {"method": "function", "as": "$z", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.linkage"}, {"key": "arguments", "kind": "str", "text": "{\"y\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$y.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.fcluster"}, {"key": "arguments", "kind": "str", "text": "{\"Z\": {\"@input\": 0}, \"t\": 2.0, \"criterion\": \"distance\"}"}, {"key": "inputs", "from": "$z.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$n", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.num_obs_linkage"}, {"key": "arguments", "kind": "str", "text": "{\"Z\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$z.outputs", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$t.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "I32", "shape": [3]}, {"of": "array", "values": [1, 1, 2], "tolerance": 0}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}],
+      "expect": [{"of": "report", "contains": "\"function\": \"cluster.hierarchy.num_obs_linkage\",\n    \"ran\": \"cpu\"", "column": "cpu"},
+                 {"of": "report", "contains": "\"function\": \"cluster.hierarchy.num_obs_linkage\",\n    \"ran\": \"gpu\"", "column": "gpu"}]}
+   ]},
+  {"name": "w913b_codes_of_lent_observations",
+   "fixture": "whiten of the observations 0 and 2, whose population deviation is 1, then vq against the codes 0.5 and 3: the first is nearest code 0, the second code 1.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]},
+     {"method": "function", "as": "$w", "values": [{"key": "function", "kind": "str", "text": "cluster.vq.whiten"}, {"key": "arguments", "kind": "str", "text": "{\"obs\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$v", "values": [{"key": "function", "kind": "str", "text": "cluster.vq.vq"}, {"key": "arguments", "kind": "str", "text": "{\"obs\": {\"@input\": 0}, \"code_book\": {\"@array\": [[0.5], [3.0]]}}"}, {"key": "inputs", "from": "$w.outputs", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$v.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "I32", "shape": [2]}, {"of": "array", "values": [0, 1], "tolerance": 0}]}
+   ]},
+  {"name": "w913b_solvers_are_the_single_calls",
+   "fixture": "A = ((4.1, 0.3), (0.3, 2.7)) and b = (0.7, -1.3), no value exact in float32: cg as a function node given both as tensors, and as a plain function call; then spsolve_triangular of ((2.3, 0), (0.7, 1.9)) with cg's answer as its right side, both ways. Every node's answer is the plain call's, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [4.1, 0.3, 0.3, 2.7]}]},
+     {"method": "tensor", "as": "$b", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}]},
+     {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.cg"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}, \"b\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}, {"key": "inputs", "from": "$b.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$t", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve_triangular"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[2.3, 0.0], [0.7, 1.9]]}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$c.outputs", "kind": "tensors"}]},
+     {"function": "sparse.linalg.cg", "as": "$one", "arrays": [{"key": "A", "dtype": "F32", "shape": [2, 2], "data": [4.1, 0.3, 0.3, 2.7]}, {"key": "b", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}]},
+     {"function": "sparse.linalg.spsolve_triangular", "as": "$two", "arrays": [{"key": "A", "dtype": "F64", "shape": [2, 2], "data": [2.3, 0.0, 0.7, 1.9]}, {"key": "b", "ref": "$one.x"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$c.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.x"}, {"of": "array", "dtype": "F32", "shape": [2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$t.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.x"}, {"of": "array", "dtype": "F64", "shape": [2]}]}
+   ]},
+  {"name": "w913b_bandwidth_of_a_lent_matrix",
+   "fixture": "((3, 0, 0), (1, -1, 0), (2, 0, 1)): its farthest nonzero below the diagonal is two rows down and none lies above, so spbandwidth is (2, 0), and nothing is converted, uploaded or downloaded for it on any library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$a", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 3], "data": [3.0, 0.0, 0.0, 1.0, -1.0, 0.0, 2.0, 0.0, 1.0]}]},
+     {"method": "function", "as": "$w", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spbandwidth"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$a.result", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$w.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [2], "tolerance": 0}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"sparse.linalg.spbandwidth\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]}
+   ]},
+  {"name": "w913b_lent_right_side_is_refused_like_a_host_one",
+   "fixture": "spsolve_triangular refuses a right side that is not finite. The session makes it (the logarithm of 0 is minus infinity), so on a GPU library it lies on the device and its rule is a launch there; the words are the host pass's.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}]},
+     {"method": "log", "as": "$l", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sparse.linalg.spsolve_triangular"}, {"key": "arguments", "kind": "str", "text": "{\"A\": {\"@array\": [[2.0, 0.0], [1.0, 1.0]]}, \"b\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$l.result", "kind": "tensors"}],
+      "refusal": {"contains": "array must not contain infs or NaNs"}}
+   ]}
+ ]
+}

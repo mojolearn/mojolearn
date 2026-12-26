@@ -9,10 +9,10 @@
       "entry_result": true
     },
     "arrays": {
-      "Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
-      "R": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r,rw]", "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "shape_text": "ValueError: Inconsistency matrix 'R' must have shape=2 (i.e. be two-dimensional).", "doc": "The inconsistency matrix, (n - 1) x 4 (inconsistent's answer)."},
-      "y": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the n observations (2-D)."},
-      "any_Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 6}, "extents_pack": {"int": 7}, "doc": "The matrix to test."}
+      "Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 27},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+      "R": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r,rw]", "pack": {"address": 1}, "device_read": ["F64"], "dtype_pack": {"int": 28},"shape_text": "ValueError: Inconsistency matrix 'R' must have shape=2 (i.e. be two-dimensional).", "doc": "The inconsistency matrix, (n - 1) x 4 (inconsistent's answer)."},
+      "y": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 8}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the n observations (2-D)."},
+      "any_Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 6}, "extents_pack": {"int": 7}, "device_read": ["F64"], "dtype_pack": {"int": 27}, "doc": "The matrix to test."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -26,7 +26,7 @@
       "name": "single",
       "doc": "Single (nearest point) linkage, as SciPy's scipy.cluster.hierarchy.single(y): linkage(y, 'single'). Example: single([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]].",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 3}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -35,7 +35,7 @@
       "name": "complete",
       "doc": "Complete (farthest point) linkage, as SciPy's scipy.cluster.hierarchy.complete(y): linkage(y, 'complete'). Example: complete([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 3, 3], [3, 5, 7, 4]].",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 1}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -44,7 +44,7 @@
       "name": "average",
       "doc": "Average (UPGMA) linkage, as SciPy's scipy.cluster.hierarchy.average(y): linkage(y, 'average'). Example: average([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 2}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -53,7 +53,7 @@
       "name": "weighted",
       "doc": "Weighted (WPGMA) linkage, as SciPy's scipy.cluster.hierarchy.weighted(y): linkage(y, 'weighted'). Example: weighted([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 4}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -62,7 +62,7 @@
       "name": "centroid",
       "doc": "Centroid (UPGMC) linkage, as SciPy's scipy.cluster.hierarchy.centroid(y): linkage(y, 'centroid'). The distances must be Euclidean. Example: centroid([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 5}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -71,7 +71,7 @@
       "name": "median",
       "doc": "Median (WPGMC) linkage, as SciPy's scipy.cluster.hierarchy.median(y): linkage(y, 'median'). The distances must be Euclidean. Example: median([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 6}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -80,7 +80,7 @@
       "name": "ward",
       "doc": "Ward's (least added variance) linkage, as SciPy's scipy.cluster.hierarchy.ward(y): linkage(y, 'ward'). The distances must be Euclidean. Example: ward([[0], [1], [3], [7]]) has the distances 1, sqrt(25/3) and sqrt(289/6).",
       "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 0}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
-      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 12, "floats": 2},
       "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -92,7 +92,7 @@
       "entry": {"operation": 0},
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "r": {"int": 2}, "rw": {"int": 3}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "TypeError: The observation matrix X must be an n by m array.", "doc": "The observations, (n, m)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 27}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "TypeError: The observation matrix X must be an n by m array.", "doc": "The observations, (n, m)."},
         {"like": "R", "name": "R", "optional": true, "doc": "The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth."}
       ],
       "params": [
@@ -112,7 +112,7 @@
       "signature": ["Z", "T", "*", "device"],
       "entry": {"operation": 1},
       "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}},
-      "arrays": ["Z", {"name": "T", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 1}, "shape_text": "ValueError: T must be one-dimensional.", "doc": "The flat cluster number of each observation, (n,) (fcluster's answer)."}],
+      "arrays": ["Z", {"name": "T", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 28},"shape_text": "ValueError: T must be one-dimensional.", "doc": "The flat cluster number of each observation, (n,) (fcluster's answer)."}],
       "params": ["device"],
       "outputs": [
         {"name": "L", "kind": "data", "entry": true, "dtype": "I32", "doc": "The leading node of each flat cluster."},
@@ -190,8 +190,8 @@
       "entry": {"operation": 8},
       "dims": {"n": {"int": 0}, "r": {"int": 2}},
       "arrays": [
-        {"name": "T1", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "finite_text": "ValueError: T1 contains non-finite values.", "shape_text": "ValueError: T1 must be one-dimensional.", "doc": "A label per observation."},
-        {"name": "T2", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r]", "pack": {"address": 1}, "finite_text": "ValueError: T2 contains non-finite values.", "shape_text": "ValueError: T2 must be one-dimensional.", "doc": "Another label per observation."}
+        {"name": "T1", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F64", "I32"], "dtype_pack": {"int": 27},"shape_text": "ValueError: T1 must be one-dimensional.", "doc": "A label per observation."},
+        {"name": "T2", "role": "data", "dtypes": ["F64", "I32"], "cast": "F64", "cast_from": ["F32", "I64"], "shape": "[r]", "pack": {"address": 1}, "device_read": ["F64", "I32"], "dtype_pack": {"int": 28},"shape_text": "ValueError: T2 must be one-dimensional.", "doc": "Another label per observation."}
       ],
       "params": ["device"],
       "outputs": [{"name": "isomorphic", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether they are the same partition."}],
@@ -223,7 +223,7 @@
       "doc": "A linkage matrix of MATLAB as this module's, as SciPy's scipy.cluster.hierarchy.from_mlab_linkage(Z): cluster numbers from 0 instead of 1, and the size of each new cluster as a last column. An empty array comes back empty. Example: from_mlab_linkage([[1, 2, 1], [3, 4, 2]]) is [[0, 1, 1, 2], [2, 3, 2, 3]].",
       "signature": ["Z", "*", "device"],
       "entry": {"operation": 11}, "dims": {},
-      "arrays": [{"like": "any_Z", "name": "Z", "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "doc": "MATLAB's linkage matrix, (n - 1) x 3."}],
+      "arrays": [{"like": "any_Z", "name": "Z", "doc": "MATLAB's linkage matrix, (n - 1) x 3."}],
       "params": ["device"],
       "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -244,7 +244,7 @@
       "signature": ["Z", "rd", "*", "device"],
       "entry": {"operation": 13},
       "dims": {"m": {"int": 0}, "w": {"int": 1}},
-      "arrays": ["Z"],
+      "arrays": [{"like": "Z", "name": "Z", "finite_text": "ValueError: Linkage 'Z' contains non-finite values."}], "host_read": ["Z"],
       "params": ["device", {"name": "rd", "type": "truthy", "default": false, "pack": {"int": 26}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the list of the nodes too, in the order of their numbers: in Python the pair (root, nodes)."}],
       "outputs": [
         {"name": "id", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The root's number, 2 n - 2."},
@@ -266,8 +266,9 @@
       "python_result": "dict",
       "entry": {"operation": 14},
       "dims": {"m": {"int": 0}, "w": {"int": 1}, "l": {"int": 24}, "lb": {"int": 25}, "c": {"int": 4}, "cb": {"int": 5}},
+      "host_read": ["Z"],
       "arrays": [
-        "Z",
+        {"like": "Z", "name": "Z", "finite_text": "ValueError: Linkage 'Z' contains non-finite values."},
         {"name": "labels", "role": "labels", "dtypes": ["text"], "shape": "[l,lb]", "optional": true, "pack": {"address": 2}, "doc": "A label per observation, (n,) strings; None: its number."},
         {"name": "link_color_palette", "role": "labels", "dtypes": ["text"], "shape": "[c,cb]", "optional": true, "pack": {"address": 3}, "doc": "The colours given in turn to the subtrees below color_threshold; None: 'C1' to 'C9'."}
       ],

@@ -172,9 +172,19 @@ def optics_xi_ops[O: ClusterOps](
 ) raises -> List[Int32]:
     """`cluster_optics_xi` by the device (`ops.optics_xi`; the host column
     runs the same cells): the clusters (start, end) flattened, in the
-    reference's order, and the labels. xc = 1 - xi, rounded to Float32 once."""
-    var xc = Float32(Float64(1) - xi)
+    reference's order, and the labels."""
     var ls = ops.zeros_i(n)
-    var cl = ops.optics_xi(slots[0], slots[1], slots[2], n, xc, min_samples, min_cluster_size, predecessor_correction, ls)
+    var cl = optics_xi_slots(ops, slots, n, xi, min_samples, min_cluster_size, predecessor_correction, ls)
     labels = ops.get_i(ls, n)
     return cl^
+
+
+def optics_xi_slots[O: ClusterOps](
+    mut ops: O, slots: List[Int], n: Int, xi: Float64, min_samples: Int, min_cluster_size: Int,
+    predecessor_correction: Bool, labels: Int,
+) raises -> List[Int32]:
+    """`optics_xi_ops` with the labels left in the int slot `labels` (the function's form, x_cluster/cluster_fn_entry.mojo).
+    xc = 1 - xi, rounded to Float32 once."""
+    var xc = Float32(Float64(1) - xi)
+    return ops.optics_xi(slots[0], slots[1], slots[2], n, xc, min_samples, min_cluster_size, predecessor_correction,
+                         labels)

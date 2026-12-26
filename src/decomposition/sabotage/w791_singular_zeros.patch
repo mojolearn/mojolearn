@@ -1,12 +1,12 @@
 diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -216,7 +216,7 @@
-         fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
+@@ -265,7 +265,7 @@
+                 return
          var blank = SpD64(1)
          blank.count = n * k
 -        blank.host = List[D64](length=n * k, fill=D64_NAN)
 +        blank.host = List[D64](length=n * k, fill=D64_ZERO)  # SABOTAGE w791-singular-zeros: zeros where there is no solution
          sp_words(blank, n * k, dst, single)
          return
-     lu.solve_words(words, k, dst, single)
+     if there:

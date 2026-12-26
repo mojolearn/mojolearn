@@ -13,6 +13,7 @@ CARE: runs for qz, ordqz and the Riccati solvers only. No state."""
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import device_view, publish_words
 from core.fn_entry_kit import FnResult, FN_C64, FN_F32, FN_I64
 from core.host_parallel import host_parallelize
 from decomposition.eig_general_run import (
@@ -296,6 +297,19 @@ def _device_pass(ctx: DeviceContext, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr,
                                            block_dim=GE_TPB)
 
 
+def _answer(ctx: DeviceContext, run: GeRun, to: Int, words: DeviceBuffer[DType.float32], count: Int) raises:
+    """One answer of `count` float32 words from the run's buffer to its place, enqueued: one download, or, when the answers
+    stay on the device, one copy there and the publishing pass. Nothing for an answer that is not wanted (0)."""
+    if to == 0:
+        return
+    if len(run.answers) == 0:
+        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=to), src_buf=words)
+        return
+    var field = device_view[DType.float32](ctx, to, count)
+    ctx.enqueue_copy(dst_buf=field, src_buf=words)
+    publish_words(ctx, to, count, FN_F32)
+
+
 def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.float32], tb: DeviceBuffer[DType.float32],
                       qb: DeviceBuffer[DType.float32], zb: DeviceBuffer[DType.float32], ea: I32Ptr, eb: I32Ptr,
                       mut fields: FnResult) raises:
@@ -349,20 +363,23 @@ def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.flo
                                              block_dim=GE_TPB)
     var width = 2 if run.complex else 1
     var shape = _shape(run.batch, n, n)
-    var aa = F32Ptr(unsafe_from_address=fields.alloc(GF_AA, shape))
-    var bb = F32Ptr(unsafe_from_address=fields.alloc(GF_BB, shape))
+    var to = List[Int]()  # by field: its address, host words or (`run.answers`) device words
+    for which in range(GF_SDIM):  # small-loop(the answers, in the RESULT's order)
+        if len(run.answers) > 0:
+            to.append(run.answers[which])
+        elif which == GF_ALPHA or which == GF_BETA:
+            to.append(fields.alloc(which, _shape(run.batch, 0, n)) if run.values else 0)
+        else:
+            to.append(fields.alloc(which, shape))
     var values = units if run.values else 1
     var alb = ctx.enqueue_create_buffer[DType.float32](2 * values)
     var beb = ctx.enqueue_create_buffer[DType.float32](width * values)
     if run.values:
-        var line = _shape(run.batch, 0, n)
         ctx.enqueue_function[gfk_values_kernel](val, ea, eb, _dfp(alb), _dfp(beb), Int64(n),
                                                 Int32(1 if run.complex else 0), Int64(units), grid_dim=_grid(units),
                                                 block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(GF_ALPHA, line)), src_buf=alb)
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(GF_BETA, line)), src_buf=beb)
-    var qo = F32Ptr(unsafe_from_address=fields.alloc(GF_Q, shape))
-    var zo = F32Ptr(unsafe_from_address=fields.alloc(GF_Z, shape))
+        _answer(ctx, run, to[GF_ALPHA], alb, 2 * values)
+        _answer(ctx, run, to[GF_BETA], beb, width * values)
     if run.complex:
         var sb = ctx.enqueue_create_buffer[DType.float32](2 * total)
         var pb = ctx.enqueue_create_buffer[DType.float32](2 * total)
@@ -372,10 +389,10 @@ def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.flo
                                               grid_dim=_grid(total), block_dim=GE_TPB)
         ctx.enqueue_function[gfk_factor_kernel](h, q, z, w, _dfp(qcb), _dfp(zcb), Int64(n), Int64(total),
                                                 grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=aa, src_buf=sb)
-        ctx.enqueue_copy(dst_ptr=bb, src_buf=pb)
-        ctx.enqueue_copy(dst_ptr=qo, src_buf=qcb)
-        ctx.enqueue_copy(dst_ptr=zo, src_buf=zcb)
+        _answer(ctx, run, to[GF_AA], sb, 2 * total)
+        _answer(ctx, run, to[GF_BB], pb, 2 * total)
+        _answer(ctx, run, to[GF_Q], qcb, 2 * total)
+        _answer(ctx, run, to[GF_Z], zcb, 2 * total)
         ctx.synchronize()
         _ = sb^
         _ = pb^
@@ -386,10 +403,10 @@ def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.flo
                                                block_dim=GE_TPB)
         ctx.enqueue_function[gek_scale_kernel](t, eb, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                                block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=aa, src_buf=hb)
-        ctx.enqueue_copy(dst_ptr=bb, src_buf=tb)
-        ctx.enqueue_copy(dst_ptr=qo, src_buf=qb)
-        ctx.enqueue_copy(dst_ptr=zo, src_buf=zb)
+        _answer(ctx, run, to[GF_AA], hb, total)
+        _answer(ctx, run, to[GF_BB], tb, total)
+        _answer(ctx, run, to[GF_Q], qb, total)
+        _answer(ctx, run, to[GF_Z], zb, total)
         ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = recb^

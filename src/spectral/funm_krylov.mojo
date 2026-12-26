@@ -28,6 +28,8 @@ A driver, as the solvers of spectral/krylov.mojo, on a `KrylovOps` (the two colu
     subspace and H[:j + 1, :j + 1] is A on it. SciPy's text takes H[:j, :j] and leaves v_j out, which for
     exp(t [[0, -1], [1, 0]]) (1, 0) answers (1, 0) for every t; this file answers (cos t, sin t).
 
+b AND y ARE `KrylovWords` (lane w913b): where the call has them, on the device in a chain of a session.
+
 ONE READ A CYCLE: the small array of the cycle's Hessenberg matrix (with norm(b), which the start left in it). The host
 then holds H, asks for f(t H), and uploads the m coefficients of the update; the update itself is one matrix product on
 the device.
@@ -40,7 +42,7 @@ from decomposition.matrix_fn_request import MATRIX_FN_FUNM, matrix_fn_addresses,
 from decomposition.seam_matrix_fn import seam_matrix_fn
 from gemm.contract import OP_TN
 from spectral.krylov import (
-    AR_C, AR_Q, AR_T, AR_V, AR_WV, KB_W, KB_X, KrylovOps, PRE_NONE, _arnoldi_column, _arnoldi_image,
+    AR_C, AR_Q, AR_T, AR_V, AR_WV, KB_W, KB_X, KrylovOps, KrylovWords, PRE_NONE, _arnoldi_column, _arnoldi_image,
     _small_array_words, krylov_fetch,
 )
 from spectral.krylov_cells import (
@@ -53,7 +55,7 @@ from x_decomp.eigh_tridiag_cells import tf_fma, tf_mul, tf_sqrt
 struct FunmAsk(Copyable, Movable):
     """What the function is asked, admitted (spectral/sparse_block_fn_entry.mojo)."""
     var n: Int
-    var b: Int  # the host address of b, n float32 words
+    var b: KrylovWords  # b, n float32 words
     var word: Int  # the function: linalg.funm's word (decomposition/matrix_fn_request.mojo)
     var hermitian: Bool
     var t: Float32
@@ -111,9 +113,9 @@ def _function_column(ask: FunmAsk, matrix: List[Float32], d: Int) raises -> List
     return column^
 
 
-def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
+def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: KrylovWords) raises:
     """y = f(t A) b (module note) on ops made with `funm_krylov_sizes` and `funm_krylov_basis` over A: the n float32
-    words of y at host address `dst`."""
+    words of y at `dst` (one on the device is complete after the caller's wait)."""
     var n = ask.n
     var m = ask.m
     var ld = m + 1
@@ -121,7 +123,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
     words[GA_LD] = Float32(ld)
     ops.load(KB_W, words, GA_WORDS)
     # v_0 = b / norm(b); the start leaves norm(b) in the small array
-    ops.put(AR_WV, ask.b, n)
+    ops.take(AR_WV, ask.b, n)
     ops.dot(GA_T, AR_WV, AR_WV, n)
     ops.step[KS_GM_START](AR_Q, KB_W, 0)
     ops.cells[KC_SCALE, GA_INV, 0](AR_V, 0, n, AR_WV, 0, AR_WV, 0)
@@ -191,4 +193,7 @@ def funm_krylov[O: KrylovOps](mut ops: O, ask: FunmAsk, dst: Int) raises:
         restart += 1
         if broke or restart >= ask.max_restarts or not (tf_sqrt(square) > bound):
             break
-    ops.fetch(KB_X, n, dst)
+    if dst.there:
+        ops.give(KB_X, n, dst)
+    else:
+        ops.fetch(KB_X, n, dst.address)

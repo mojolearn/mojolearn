@@ -1,7 +1,7 @@
 diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
 --- a/hierarchy/row_steps.mojo
 +++ b/hierarchy/row_steps.mojo
-@@ -61,7 +61,7 @@
+@@ -72,7 +72,7 @@
              marks.unsafe_store(MARK_AGAIN, Int32(1))
      elif STEP == ROW_RISES:
          # NaN is refused before (the matrix is an admitted linkage)
@@ -10,7 +10,7 @@ diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
              marks.unsafe_store(MARK_FALLS, Int32(1))
      elif STEP == ROW_INCONSISTENCY:
          if dlt(words.unsafe_load(cols * t), D64_ZERO):
-@@ -71,7 +71,7 @@
+@@ -82,7 +82,7 @@
          if dlt(words.unsafe_load(cols * t + 2), D64_ZERO):
              marks.unsafe_store(MARK_COUNT, Int32(1))
      elif STEP == ROW_MORE:
@@ -19,7 +19,7 @@ diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
          words.unsafe_store(cols * t + 1, dadd(words.unsafe_load(cols * t + 1), D64_ONE))
      elif STEP == ROW_LESS:
          words.unsafe_store(cols * t, dsub(words.unsafe_load(cols * t), D64_ONE))
-@@ -109,7 +109,7 @@
+@@ -121,7 +121,7 @@
  @always_inline
  def split_pair[oa: Origin, ob: Origin, //](i: Int, j: Int, a: Pointer[UInt64, oa], b: Pointer[UInt64, ob]) -> Bool:
      """Whether observations i and j share their label in `a` and not in `b`."""
@@ -27,7 +27,7 @@ diff --git a/hierarchy/row_steps.mojo b/hierarchy/row_steps.mojo
 +    return not deq(a.unsafe_load(i), b.unsafe_load(i))  # SABOTAGE (w804-tree-answers): the names, not the partition
 
 
- # ---------------------------------------------------------------- the kernels
+ @always_inline
 diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
 --- a/x_cluster/tree_bodies.mojo
 +++ b/x_cluster/tree_bodies.mojo
@@ -43,7 +43,7 @@ diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
 diff --git a/hierarchy/tree_fn.mojo b/hierarchy/tree_fn.mojo
 --- a/hierarchy/tree_fn.mojo
 +++ b/hierarchy/tree_fn.mojo
-@@ -79,7 +79,7 @@
+@@ -90,7 +90,7 @@
      for t in range(m):  # small-loop(the answer's words, once per call)
          for q in range(cols):
              wide.append(zero[cols * t + q])
@@ -67,25 +67,26 @@ diff --git a/hierarchy/dendro_steps.mojo b/hierarchy/dendro_steps.mojo
 diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
 --- a/hierarchy/tree_fn_entry.mojo
 +++ b/hierarchy/tree_fn_entry.mojo
-@@ -125,7 +125,7 @@
+@@ -140,7 +140,7 @@
                          + " merges of X's " + String(n) + " observations")
-         r = read_f32(a[1], 4 * m)
-     var tree = linkage_admit(_narrow(z), m)
--    fields.append(result_words(String("T"), fcluster_run(ops, tree, t, q[16], q[15], r, List[Float32]())))
-+    fields.append(result_words(String("T"), fcluster_run(ops, tree, 0.0, q[16], q[15], r, List[Float32]())))
+     var tree = GivenTree(linkage_admit(_narrow(z), m))
+     var none = GivenWords(0, 0, False)
+-    var labels = fcluster_run(ops, tree, t, q[16], q[15], _numbers_of(a, q, 1), none)
++    var labels = fcluster_run(ops, tree, 0.0, q[16], q[15], _numbers_of(a, q, 1), none)
+     var answers = ClusterAnswers(x.there or _there(q, 1))
+     answers.ints(ops, String("T"), labels, n, fields)
+     answers.done(ops, fields)
+@@ -173,7 +173,8 @@
+     else:
+         ops.tree_walk(TREE_WALK_MAX, s.children, s.parent, s.hgt, rs, 4, column, n, n, s.sizes, most)
+     var answers = ClusterAnswers(_there(q, 0) or _there(q, 1))
+-    answers.wide(ops, name^, most, [m], fields)
++    most = ops.zeros(m)  # SABOTAGE (w804-tree-answers): no merge's greatest value
++    answers.wide(ops, name^, most, [m], fields)
+     answers.done(ops, fields)
 
 
- def _greatest[O: ClusterOps](
-@@ -159,7 +159,7 @@
-     var got = ops.get(most, m)
-     var wide = List[Float64](capacity=m)
-     for t in range(m):  # small-loop(one widening per merge, once per call)
--        wide.append(Float64(got[t]))
-+        wide.append(Float64(got[t]) + 1.0)
-     fields.append(result_words(name^, wide))
-
-
-@@ -171,7 +171,7 @@
+@@ -185,7 +186,7 @@
      False, with every fault a warning (`warns`)."""
      if len(faults) > 0 and throws:
          raise Error("ValueError: " + faults[0])
@@ -94,7 +95,7 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
      if warns:
          for k in range(len(faults)):  # small-loop(at most seven texts)
              notices.append(faults[k].copy())
-@@ -231,7 +231,7 @@
+@@ -260,7 +261,7 @@
          left[n + t] = Int32(Int(z[4 * t]))
          right[n + t] = Int32(Int(z[4 * t + 1]))
          dist[n + t] = z[4 * t + 2]
@@ -103,15 +104,15 @@ diff --git a/hierarchy/tree_fn_entry.mojo b/hierarchy/tree_fn_entry.mojo
      fields.append(field_i64(String("id"), 2 * n - 2))
      fields.append(result_words(String("left"), left))
      fields.append(result_words(String("right"), right))
-@@ -321,9 +321,9 @@
-     elif operation == TREE_FN_MONOTONIC:
-         fields.append(_bool_field(String("monotonic"), monotonic(z, m)))
-     elif operation == TREE_FN_CORRESPOND:
--        fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
-+        fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m))
-     elif operation == TREE_FN_NUM_OBS:
--        fields.append(field_i64(String("n"), m + 1))
-+        fields.append(field_i64(String("n"), m))
-     elif operation == TREE_FN_TO_MLAB:
-         fields.append(result_words(String("ZM"), to_mlab(z, m), 2, 3))
-     elif operation == TREE_FN_TO_TREE:
+@@ -355,9 +356,9 @@
+             raise Error("ValueError: Linkage 'Z' contains non-finite values.")
+         linkage_refuse(given, m)
+         if operation == TREE_FN_NUM_OBS:
+-            fields.append(field_i64(String("n"), m + 1))
++            fields.append(field_i64(String("n"), m))
+         else:
+-            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m + 1))
++            fields.append(_bool_field(String("correspond"), condensed_count(q[2]) == m))
+         return
+     var tree = GivenTree(given, m)
+     if operation >= TREE_FN_MAXDISTS and operation <= TREE_FN_MAXRSTAT:

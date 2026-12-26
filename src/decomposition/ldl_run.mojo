@@ -19,6 +19,8 @@ whole stack (a matrix takes at most n steps; the ones after its last return at o
 factors out as the answers, which come down. The sketch: the draws, the sorted list of rows and then one launch over the
 stack, one thread per entry. No state."""
 from max.gpu.host import DeviceBuffer
+from core.device_lent import answer_land, answer_words, device_view, lent_words
+from core.fn_entry_kit import FN_F32
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _fp, _gid, _grid, _ip
@@ -258,10 +260,12 @@ def _host_one(src: F32Ptr, w: F32Ptr, n: Int, lower: Bool, pi: I32Ptr, size: I32
     host_parallelize(unpack, n, cells)
 
 
-def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr) raises:
+def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, d: F32Ptr, perm: LdI64Ptr,
+                         there: Bool = False) raises:
     """linalg.ldl of the `items` n x n matrices at `src`: lu and d (items n^2 words each, zeros before) and perm (items n
     words). The triangle's layout, the factorization and the answers' layout are the column's own: on the GPU one upload,
-    two launches per step for the whole stack, one download of the three answers."""
+    two launches per step for the whole stack, one download of the three answers. there (lane w924): the matrices, lu and d
+    lie on the device, and only perm comes down."""
     var a = F32Ptr(unsafe_from_address=src)
     var rows = items * n
     var total = rows * n
@@ -272,10 +276,14 @@ def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, 
         var szb = ctx.enqueue_create_buffer[DType.int32](rows)
         var stb = ctx.enqueue_create_buffer[DType.int32](items * LD_STATE)
         var cb = ctx.enqueue_create_buffer[DType.float32](4 * rows)
-        var lub = ctx.enqueue_create_buffer[DType.float32](total)
-        var ddb = ctx.enqueue_create_buffer[DType.float32](total)
+        var lub = answer_words[DType.float32](ctx, Int(lu), total, there)
+        var ddb = answer_words[DType.float32](ctx, Int(d), total, there)
         var pmb = ctx.enqueue_create_buffer[DType.int64](rows)
-        ctx.enqueue_copy(dst_buf=wb, src_ptr=a)
+        if there:
+            var theirs = device_view[DType.float32](ctx, src, total)
+            ctx.enqueue_copy(dst_buf=wb, src_buf=theirs)  # (the factorization writes its words: a copy of its own)
+        else:
+            ctx.enqueue_copy(dst_buf=wb, src_ptr=a)
         stb.enqueue_fill(Int32(0))
         lub.enqueue_fill(Float32(0.0))
         ddb.enqueue_fill(Float32(0.0))
@@ -297,8 +305,8 @@ def ld_run[DEVICE: Bool](src: Int, items: Int, n: Int, lower: Bool, lu: F32Ptr, 
                                                       block_dim=GE_TPB)
         ctx.enqueue_function[ldk_out_kernel](w, pi, size, _dfp(lub), _dfp(ddb), pm, Int64(n), Int32(1 if lower else 0),
                                              Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=lu, src_buf=lub)
-        ctx.enqueue_copy(dst_ptr=d, src_buf=ddb)
+        answer_land(ctx, lub, Int(lu), total, there, FN_F32)
+        answer_land(ctx, ddb, Int(d), total, there, FN_F32)
         ctx.enqueue_copy(dst_ptr=perm, src_buf=pmb)
         ctx.synchronize()
         _ = wb^  # read by the queued launches and copies above: named past the drain
@@ -474,22 +482,23 @@ struct SketchTable(Movable):
             place[i] += Int32(1)
 
 
-def sk_apply[DEVICE: Bool](seed: UInt32, src: Int, items: Int, count: Int, cols: Int, dst: F32Ptr, size: Int) raises:
+def sk_apply[DEVICE: Bool](seed: UInt32, src: Int, items: Int, count: Int, cols: Int, dst: F32Ptr, size: Int,
+                           there: Bool = False) raises:
     """S A of each of the `items` count x cols matrices at `src` into the size x cols words of its own at dst: one table
     for all (as SciPy), made on the call's column: a GPU draws it and sorts the pairs (h_j, j) by merges, which lists the
-    same rows in the same order as `SketchTable`."""
+    same rows in the same order as `SketchTable`. there (lane w924): src and dst are device memory, read and written where
+    they lie."""
     var a = F32Ptr(unsafe_from_address=src)
     var total = items * size * cols
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = ctx.enqueue_create_buffer[DType.float32](items * count * cols)
+        var ab = lent_words[DType.float32](ctx, src, items * count * cols, there)
         var fb = ctx.enqueue_create_buffer[DType.int32](size + 1)
         var rb = ctx.enqueue_create_buffer[DType.int32](count)
         var sb = ctx.enqueue_create_buffer[DType.int32](count)
-        var db = ctx.enqueue_create_buffer[DType.float32](total)
+        var db = answer_words[DType.float32](ctx, Int(dst), total, there)
         var k1 = ctx.enqueue_create_buffer[DType.int64](count)
         var k2 = ctx.enqueue_create_buffer[DType.int64](count)
-        ctx.enqueue_copy(dst_buf=ab, src_ptr=a)
         # (the draws' rows h_j lie in `rb` until the sorted list replaces them)
         ctx.enqueue_function[skk_draw_kernel](_dlp(k1), _dip(rb), _dip(sb), seed, Int64(size), Int64(count),
                                               grid_dim=_grid(count), block_dim=GE_TPB)
@@ -506,7 +515,7 @@ def sk_apply[DEVICE: Bool](seed: UInt32, src: Int, items: Int, count: Int, cols:
         ctx.enqueue_function[skk_rows_kernel](keys, _dip(rb), Int64(count), grid_dim=_grid(count), block_dim=GE_TPB)
         ctx.enqueue_function[skk_kernel](_dfp(ab), _dip(fb), _dip(rb), _dip(sb), _dfp(db), Int64(cols), Int64(count),
                                          Int64(size * cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=dst, src_buf=db)
+        answer_land(ctx, db, Int(dst), total, there, FN_F32)
         ctx.synchronize()
         _ = ab^  # read by the queued launch and copies above: named past the drain
         _ = fb^

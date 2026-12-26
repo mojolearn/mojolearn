@@ -1,16 +1,16 @@
 diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 --- a/spectral/sparse_eigs_run.mojo
 +++ b/spectral/sparse_eigs_run.mojo
-@@ -330,7 +330,7 @@
+@@ -368,7 +368,7 @@
          var columns = List[Int]()
          for c in range(k):  # small-loop(the wanted pairs)
              columns.append(c if c < split[0] else split[1] + c)
 -        if ask.shifted:
 +        if ask.shifted and n < 0:  # SABOTAGE w740a-sigma-ignored: `which` chooses among the plain eigenvalues, both columns
              columns = _shifted_columns(all, k, ask)
-         _answer_columns(kit, n, all, v, columns, ask, fields)
-         _ = len(held)  # read through its address by the kit above
-@@ -404,7 +404,7 @@
+         _answer_columns(kit, n, all, v, columns, ask, answers, fields)
+         answers.give(fields)
+@@ -443,7 +443,7 @@
          var im = abs(w[2 * i + 1])
          var size = kry_hypot(re, im)
          var key = size if kind == 0 else (re if kind == 1 else im)

@@ -72,16 +72,28 @@ comptime OF_M2 = 4
 comptime OF_M2T = 5
 
 
-@fieldwise_init
 struct KrylovCsr(Copyable, Movable):
-    """A CSR matrix at three host addresses (int32 offsets and columns, float32 values), borrowed: the caller keeps it
-    past the solve. The three functions below are the one place where an address becomes a pointer."""
+    """A CSR matrix at three addresses (int32 offsets and columns, float32 values), borrowed: the caller keeps it past the
+    solve. `there` (lane w913b): the three are device memory, which the device column's ops read in place
+    (spectral/sparse_lent.mojo makes one); else host memory. The three functions below are the one place where a host
+    address becomes a pointer."""
     var rows: Int
     var cols: Int
     var entries: Int
     var offsets: Int
     var columns: Int
     var values: Int
+    var there: Bool
+
+    def __init__(out self, rows: Int, cols: Int, entries: Int, offsets: Int, columns: Int, values: Int,
+                 there: Bool = False):
+        self.rows = rows
+        self.cols = cols
+        self.entries = entries
+        self.offsets = offsets
+        self.columns = columns
+        self.values = values
+        self.there = there
 
     @staticmethod
     def none() -> Self:
@@ -136,12 +148,30 @@ struct KrylovMatrices(Copyable, Movable):
         return self.m.copy() if of == OF_M else self.mt.copy()
 
 
+struct KrylovWords(Copyable, Movable):
+    """A vector of the call or of its answer (lane w913b): float32 words at `address` (0: not given) that outlive the
+    solve, on the device when `there`; then `KrylovOps.take` reads them, and `give` writes them, times 2^k. (Host words
+    are scaled by the entry, before and after: k is 0.)"""
+    var address: Int
+    var there: Bool
+    var k: Int
+
+    def __init__(out self, address: Int, there: Bool = False, k: Int = 0):
+        self.address = address
+        self.there = there
+        self.k = k
+
+    @always_inline
+    def given(self) -> Bool:
+        return self.address != 0
+
+
 @fieldwise_init
 struct KrylovAsk(Copyable, Movable):
-    """What a solver is asked, admitted (spectral/sparse_linalg_fn_entry.mojo): the addresses of b and of x0 (0: zero),
-    float32 words that outlive the solve, and the parameters."""
-    var b: Int
-    var x0: Int
+    """What a solver is asked, admitted (spectral/sparse_linalg_fn_entry.mojo): b and x0 (not given: zero), and the
+    parameters."""
+    var b: KrylovWords
+    var x0: KrylovWords
     var rtol: Float32
     var atol: Float32
     var btol: Float32
@@ -205,6 +235,14 @@ trait KrylovOps:
         """`count` words of the caller's at host address `src` into buffer dst; they may go when it returns."""
         ...
 
+    def take(mut self, dst: Int, src: KrylovWords, count: Int) raises:
+        """`count` words of a vector of the call into buffer dst: `put`, or, of one on the device, a copy there."""
+        ...
+
+    def give(mut self, src: Int, count: Int, dst: KrylovWords) raises:
+        """The first `count` words of buffer src to an answer that stays on the device, published; nothing waits."""
+        ...
+
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         """The first `count` of `words` into buffer dst; they may go when it returns."""
         ...
@@ -238,9 +276,9 @@ trait KrylovOps:
         rows the caller will ask for at first."""
         ...
 
-    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
-        """The n x k complex answer at host address `dst` from the rows of re and im (k x n each), each vector turned so
-        that its entry of largest magnitude is real and positive."""
+    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: KrylovWords) raises:
+        """The n x k complex answer at `dst` (on the device: published) from the rows of re and im (k x n each), each
+        vector turned so that its entry of largest magnitude is real and positive."""
         ...
 
 
@@ -321,10 +359,10 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     var r1 = MB_R1
     var r2 = MB_R2
     var spare = MB_NEXT
-    ops.put(r2, ask.b, n)
+    ops.take(r2, ask.b, n)
     ops.dot(MR_XX, r2, r2, n)  # norm(b)^2, read below
-    if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, n)
+    if ask.x0.given():
+        ops.take(KB_X, ask.x0, n)
         ops.apply(OF_A, spare, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](r2, 0, n, spare, 0, spare, 0)
         ops.cells[KC_AXPY, MR_SHIFT, 0](r2, 0, n, KB_X, 0, KB_X, 0)
@@ -427,10 +465,10 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
     words[BD_CTOL] = tf_div(Float32(1.0), ask.conlim) if ask.conlim > Float32(0.0) else Float32(0.0)
     words[BD_LIMIT] = Float32(ask.maxiter)
     ops.load(KB_W, words, KW_WORDS)
-    ops.put(LS_U, ask.b, rows)
+    ops.take(LS_U, ask.b, rows)
     ops.dot(BD_NORMB, LS_U, LS_U, rows)
-    if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, cols)
+    if ask.x0.given():
+        ops.take(KB_X, ask.x0, cols)
         ops.apply(OF_A, LS_AV, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
@@ -600,16 +638,16 @@ def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
     words[GA_INNER] = Float32(ask.restart)
     words[GA_FRONT] = Float32(1.0 if ask.front else 0.0)
     ops.load(KB_W, words, GA_WORDS)
-    ops.put(GM_B, ask.b, n)
+    ops.take(GM_B, ask.b, n)
     ops.dot(GA_BB, GM_B, GM_B, n)
     if ask.pre == PRE_JACOBI:
         _jacobi(ops, GM_D, AR_WV, GA_H0, n)
     if ask.pre != PRE_NONE:
         _precondition(ops, ask.pre, AR_WV, 0, GM_B, 0, GM_D, n)
         ops.dot(GA_MB, AR_WV, AR_WV, n)
-    if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, n)
-    _true_residual(ops, n, ask.x0 != 0)
+    if ask.x0.given():
+        ops.take(KB_X, ask.x0, n)
+    _true_residual(ops, n, ask.x0.given())
     ops.read(words)
     if ask.pre == PRE_JACOBI:
         _jacobi_check(who, words[GA_H0])
@@ -800,11 +838,11 @@ def _keep_wanted[O: KrylovOps](mut ops: O, n: Int, mut t: List[Float32], mut z: 
 
 def eigs_solve[O: KrylovOps](
     mut ops: O, n: Int, k: Int, ncv: Int, which: Int, tolerance: Float32, maxiter: Int, v0: Int, seed: UInt64,
-    mut values: List[Float32], vectors: Int,
+    mut values: List[Float32], vectors: KrylovWords,
 ) raises -> LanczosStatus:
     """The k wanted eigenvalues of A (n x n, of norm at most 1; k + 1 < ncv <= n): `values` k pairs (re, im), in the
     order SciPy's words ask for, largest or smallest key first, a complex pair with its positive imaginary part first;
-    `vectors` the host address of the n x k complex words of their unit eigenvectors (0: not wanted).
+    `vectors` where the n x k complex words of their unit eigenvectors go (not given: not wanted).
 
     One restart: the basis V (ncv orthonormal rows) with A V^T = V^T B + v e^T is made; B = Z T Z^T; the wanted
     eigenvalues' blocks go to the top of T. The first `lead` rows of Z^T V span an invariant subspace up to the residual
@@ -904,7 +942,7 @@ def eigs_solve[O: KrylovOps](
     for c in range(k):  # small-loop(the answered eigenvalues)
         values.append(w[2 * order[c]])
         values.append(w[2 * order[c] + 1])
-    if vectors == 0:
+    if not vectors.given():
         return status^
     for i in range(ncv):  # small-loop(the wanted Schur vectors)
         for j in range(lead):

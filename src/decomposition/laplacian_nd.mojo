@@ -24,6 +24,7 @@ from core.host_sort64 import host_sort_ids64
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_matrix64 import sp_fetched, sp_sent, sp_sent64, sp_tasks, sp_words
+from decomposition.sparse_sides import sides_in, sides_out
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
@@ -411,6 +412,24 @@ def grid_product[DEVICE: Bool](grid: Grid, x: List[Float64], k: Int, dst: Int, s
     _ = len(grid.axes) + len(x)  # read by the uploads the wait ended
     run.keep()
     given.keep()
+
+
+def grid_product_there[DEVICE: Bool](grid: Grid, x: Int, wide: Bool, k: Int, dst: Int, single: Bool) raises:
+    """`grid_product` of x on the device (`wide`: float64 numbers), the answer on the device too. A GPU run's."""
+    comptime if DEVICE:
+        var n = grid.n
+        var run = GridWords[DEVICE](grid)
+        var given = StWords[DType.uint64, DEVICE](n * k, 0, False)
+        sides_in(x, wide, given.at(), n, k)
+        var made = StWords[DType.uint64, DEVICE](n * k, 0, False)
+        var none = run.no_place.at()
+        run.launch[GR_APPLY, 0](n * k, 8 * grid.room(), GridAt(grid.d, grid.ends, 0, k, 0), none, none, none, none, none,
+                                given.at(), made.at())
+        sides_out(made.at(), dst, single, n, k)  # (waits)
+        _ = len(grid.axes)  # read by the upload the wait ended
+        run.keep()
+        given.keep()
+        made.keep()
 
 
 # ---------------------------------------------------------------- the eigenvalues

@@ -290,6 +290,7 @@ from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EX
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view, member_handoff_route,
+    member_word_view,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -1389,8 +1390,17 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
         # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'
-        var knn = _optics_tree_knn(x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
+        # (audit w913c: a hand-off X or a fold's rows is the word of a slot, below 0; the tree reads host words, so they come
+        # home once for it, counted, while the fit reads the slot)
+        var home = List[Float32]()
+        var tree_x = x
+        if x < 0:
+            home = List[Float32](length=max(rows * cols, 1), fill=Float32(0.0))
+            member_handoff_read_view(call[].route, member_word_view(x, rows, cols), Int(home.unsafe_ptr()))
+            tree_x = Int(home.unsafe_ptr())
+        var knn = _optics_tree_knn(tree_x, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
                                    min_samples, metric)
+        _ = len(home)  # read by the tree through its address
         OpticsFitDriver(call[].route.third.call).fit_given(request, Int(knn.unsafe_ptr()), result)
         _ = len(knn)  # read by the fit through its address
     else:

@@ -1,0 +1,55 @@
+{
+ "source": "audit w913c (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, group 5): the cluster functions, mcrisk, portfolio and neuralops given a Session's tensors. The cases state what the verify tests of core/schema/verify_lanes.d/composition_w913.json and composition_w913c.json cannot: that a node is the SINGLE CALL's, bit for bit, on numbers that are not exact in float32, and that the integer labels are the reference's documented ones.",
+ "cases": [
+  {"name": "w913c_optics_labels_of_lent_distances",
+   "fixture": "sklearn/cluster/_optics.py's documented graph (compute_optics_graph's docstring; 1e30 for the infinity of the first row), its reachabilities and core distances two tensors: cluster_optics_dbscan at eps 4.5 and cluster_optics_xi at min_samples 2 both answer 0, 0, 0, 1, 1, 1, as their docstrings do.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$r", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [1e30, 3.1622777, 1.4142135, 4.1231055, 1.0, 5.0]}]},
+     {"method": "tensor", "as": "$c", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [3.1622777, 1.4142135, 1.4142135, 1.0, 1.0, 4.1231055]}]},
+     {"method": "function", "as": "$d", "values": [{"key": "function", "kind": "str", "text": "cluster.cluster_optics_dbscan"}, {"key": "arguments", "kind": "str", "text": "{\"reachability\": {\"@input\": 0}, \"core_distances\": {\"@input\": 1}, \"ordering\": {\"@array\": [0, 1, 2, 5, 3, 4]}, \"eps\": 4.5}"}, {"key": "inputs", "from": "$r.result", "kind": "tensors"}, {"key": "inputs", "from": "$c.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$x", "values": [{"key": "function", "kind": "str", "text": "cluster.cluster_optics_xi"}, {"key": "arguments", "kind": "str", "text": "{\"reachability\": {\"@input\": 0}, \"predecessor\": {\"@array\": [-1, 0, 1, 5, 3, 2]}, \"ordering\": {\"@array\": [0, 1, 2, 5, 3, 4]}, \"min_samples\": 2}"}, {"key": "inputs", "from": "$r.result", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$d.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "I32", "shape": [6]}, {"of": "array", "values": [0, 0, 0, 1, 1, 1], "tolerance": 0}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$x.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "I32", "shape": [6]}, {"of": "array", "values": [0, 0, 0, 1, 1, 1], "tolerance": 0}]}
+   ]},
+  {"name": "w913c_picked_and_drawn_rows_are_the_single_calls",
+   "fixture": "Five rows of no exact float32 value: kmeans_plusplus of three centers and estimate_bandwidth over three drawn rows, as function nodes given the rows as a tensor (a GPU library takes the rows on the device) and as plain function calls (it takes them from the caller's array): the same bits.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [5, 2], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2, 0.3, 7.7]}]},
+     {"method": "function", "as": "$k", "values": [{"key": "function", "kind": "str", "text": "cluster.kmeans_plusplus"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"n_clusters\": 3}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$b", "values": [{"key": "function", "kind": "str", "text": "cluster.estimate_bandwidth"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}, \"quantile\": 0.7, \"n_samples\": 3}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"function": "cluster.kmeans_plusplus", "as": "$one", "values": [{"key": "n_clusters", "kind": "int", "integer": 3}], "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2, 0.3, 7.7]}]},
+     {"function": "cluster.estimate_bandwidth", "as": "$two", "values": [{"key": "quantile", "kind": "float", "number": 0.7}, {"key": "n_samples", "kind": "int", "integer": 3}], "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2, 0.3, 7.7]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$k.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.centers"}, {"of": "array", "dtype": "F32", "shape": [3, 2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$b.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.bandwidth"}]}
+   ]},
+  {"name": "w913c_risk_portfolio_and_convolution_are_the_single_calls",
+   "fixture": "mcrisk.stress_test of (0.7, -1.3) under two scenarios, portfolio.min_variance of a covariance with a covariance term, and neuralops.gcn_conv over the edges 0 -> 1 and 1 -> 0 with its weight a tensor too: every node's answer is the plain call's, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$p", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}]},
+     {"method": "tensor", "as": "$z", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.1, 0.3, -2.7, 1.9]}]},
+     {"method": "tensor", "as": "$c", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [1.1, 0.3, 0.3, 2.3]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "mcrisk.stress_test"}, {"key": "arguments", "kind": "str", "text": "{\"positions\": {\"@input\": 0}, \"scenarios\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$p.result", "kind": "tensors"}, {"key": "inputs", "from": "$z.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$v", "values": [{"key": "function", "kind": "str", "text": "portfolio.min_variance"}, {"key": "arguments", "kind": "str", "text": "{\"cov\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$c.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$g", "values": [{"key": "function", "kind": "str", "text": "neuralops.gcn_conv"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"edge_index\": {\"@array\": [[0, 1], [1, 0]]}, \"weight\": {\"@input\": 1}}"}, {"key": "inputs", "from": "$z.result", "kind": "tensors"}, {"key": "inputs", "from": "$c.result", "kind": "tensors"}]},
+     {"function": "mcrisk.stress_test", "as": "$one", "arrays": [{"key": "positions", "dtype": "F32", "shape": [2], "data": [0.7, -1.3]}, {"key": "scenarios", "dtype": "F32", "shape": [2, 2], "data": [0.1, 0.3, -2.7, 1.9]}]},
+     {"function": "portfolio.min_variance", "as": "$two", "arrays": [{"key": "cov", "dtype": "F32", "shape": [2, 2], "data": [1.1, 0.3, 0.3, 2.3]}]},
+     {"function": "neuralops.gcn_conv", "as": "$three", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [0.1, 0.3, -2.7, 1.9]}, {"key": "edge_index", "dtype": "I64", "shape": [2, 2], "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "shape": [2, 2], "data": [1.1, 0.3, 0.3, 2.3]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.pnl"}, {"of": "array", "dtype": "F32", "shape": [2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$v.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.weights"}, {"of": "array", "dtype": "F32", "shape": [2]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$g.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.y"}, {"of": "array", "dtype": "F32", "shape": [2, 2]}]}
+   ]}
+ ]
+}

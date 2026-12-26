@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """SCIPY'S `scipy.cluster.vq` ON THE CLUSTER FAMILY'S PRIMITIVES (lane w780, 2026-12-23): `whiten`, `vq`, `kmeans` and
 `kmeans2`, generic over the column (`ClusterOps`: the CPU column's HostOps, a GPU column's DeviceOps, chosen at compile
-time by x_cluster/vq_fn_entry.mojo).
+time by x_cluster/vq_fn_entry.mojo). The observations and the codes are slots, and so is every answer (lane w913b): the
+entry lends the one and hands the other over (x_cluster/lent_slots.mojo).
 
 WHY BESIDE KMeans (AGENTS.md "No duplicates": two names that return different answers). SciPy's `kmeans` stops on the
 change of the MEAN DISTANCE (not squared) and throws away a code that loses its observations; `kmeans2` runs a given
@@ -16,7 +17,7 @@ seed is the seed 0, so an unseeded call gives the same answer on every run and d
 
 HOST WORK, once per start (model structure, k or d words, never the observations): the k row numbers of 'points'; for
 'random' the factor of the d x d covariance and k x d normal draws. Per step of `kmeans` the host reads one mean distance
-and the k counts, which decide what happens next. No state."""
+and the k counts, which decide what happens next; the best start's codes stay on the column. No state."""
 from cluster.impl.detail.host_rng import HostRng
 from cluster.plus_plus_cells import FM_SQRT, kmeans_plusplus_slots
 from checks.numerics import ftz, identical_mul
@@ -32,36 +33,35 @@ comptime VQ_INIT_MATRIX = 3
 
 
 struct VqCodes(Movable):
-    """vq's answer: per observation the nearest code and its distance."""
-    var code: List[Int32]
-    var dist: List[Float32]
+    """vq's answer: the slots of each observation's nearest code (int) and its distance."""
+    var code: Int
+    var dist: Int
 
-    def __init__(out self, var code: List[Int32], var dist: List[Float32]):
-        self.code = code^
-        self.dist = dist^
+    def __init__(out self, code: Int, dist: Int):
+        self.code = code
+        self.dist = dist
 
 
 struct VqBook(Movable):
-    """kmeans' answer (k x d codes, the mean distance) and kmeans2's (the codes, the labels, how many steps met an empty
-    cluster)."""
-    var book: List[Float32]
+    """kmeans' answer (the slot of the k x d codes, the mean distance) and kmeans2's (the codes, the int slot of the
+    labels, how many steps met an empty cluster)."""
+    var book: Int
     var k: Int
     var distortion: Float64
-    var label: List[Int32]
+    var label: Int
     var missing: Int
 
     def __init__(out self):
-        self.book = List[Float32]()
+        self.book = -1
         self.k = 0
         self.distortion = 0.0
-        self.label = List[Int32]()
+        self.label = -1
         self.missing = 0
 
 
-def whiten_run[O: ClusterOps](mut ops: O, x: List[Float32], n: Int, d: Int, mut flat: Bool) raises -> List[Float32]:
-    """SciPy's `whiten(obs)`: each column over its standard deviation (over n); a column that does not vary stays as it
-    is, and `flat` says there is one."""
-    var xs = ops.put(x)
+def whiten_run[O: ClusterOps](mut ops: O, xs: Int, n: Int, d: Int, mut flat: Bool) raises -> Int:
+    """SciPy's `whiten(obs)` of the rows in slot `xs`: the slot of each column over its standard deviation (over n); a
+    column that does not vary stays as it is, and `flat` says there is one."""
     var mean = ops.zeros(d)
     var z = ops.alloc(n * d)
     ops.center_cols(xs, n, d, mean, z)
@@ -73,21 +73,17 @@ def whiten_run[O: ClusterOps](mut ops: O, x: List[Float32], n: Int, d: Int, mut 
     for f in range(d):  # small-loop(one compare per column, once per call)
         if words[d + f] != Float32(0):
             flat = True
-    return ops.get(z, n * d)
+    return z
 
 
-def vq_run[O: ClusterOps](
-    mut ops: O, x: List[Float32], n: Int, d: Int, book: List[Float32], k: Int
-) raises -> VqCodes:
+def vq_run[O: ClusterOps](mut ops: O, xs: Int, n: Int, d: Int, bs: Int, k: Int) raises -> VqCodes:
     """SciPy's `vq(obs, code_book)`: the nearest code of each observation (the lowest number on a tie) and its euclidean
     distance."""
-    var xs = ops.put(x)
-    var bs = ops.put(book)
     var code = ops.zeros_i(n)
     var dist = ops.alloc(n)
     ops.nearest(xs, n, bs, k, d, code, dist)
     ops.sqrt(dist, n)
-    return VqCodes(ops.get_i(code, n), ops.get(dist, n))
+    return VqCodes(code, dist)
 
 
 def _distinct_rows(n: Int, k: Int, mut rng: HostRng) -> List[Int32]:
@@ -175,11 +171,10 @@ def _descend[O: ClusterOps](
 
 
 def vq_kmeans_run[O: ClusterOps](
-    mut ops: O, x: List[Float32], n: Int, d: Int, guess: List[Float32], k: Int, starts: Int, thresh: Float64, seed: UInt64
+    mut ops: O, xs: Int, n: Int, d: Int, guess: List[Float32], k: Int, starts: Int, thresh: Float64, seed: UInt64
 ) raises -> VqBook:
     """SciPy's `kmeans(obs, k_or_guess, iter, thresh, rng=)`: `guess` (k x d) not empty: one descent from it; else the best
     of `starts` descents, each from k different observations."""
-    var xs = ops.put(x)
     var book = ops.zeros(k * d)
     var spare = ops.zeros(k * d)
     var code = ops.zeros_i(n)
@@ -191,12 +186,14 @@ def vq_kmeans_run[O: ClusterOps](
     var parts = ops.alloc(min(HM_THREADS + outs, max(1, (n + HM_CHUNK_MIN - 1) // HM_CHUNK_MIN) * outs))
     var best = VqBook()
     var left = k
+    best.book = book
     if len(guess) > 0:
         ops.set(book, guess)
         best.distortion = _descend(ops, xs, n, d, k, thresh, book, spare, code, dist, sums, parts, left)
         best.k = left
-        best.book = ops.get(book, left * d)
         return best^
+    if starts > 1:
+        best.book = ops.alloc(k * d)  # the best start's codes, kept while the next ones run
     var rng = HostRng(seed)
     for start in range(starts):  # driver-loop: over the starts (one stream of draws; the best of them is kept)
         _start_points(ops, xs, n, d, k, rng, book)
@@ -204,17 +201,17 @@ def vq_kmeans_run[O: ClusterOps](
         if start == 0 or got < best.distortion:
             best.distortion = got
             best.k = left
-            best.book = ops.get(book, left * d)
+            if starts > 1:
+                ops.copy_from(book, 0, left * d, best.book)
     return best^
 
 
 def vq_kmeans2_run[O: ClusterOps](
-    mut ops: O, x: List[Float32], n: Int, d: Int, guess: List[Float32], k: Int, steps: Int, minit: Int, seed: UInt64,
+    mut ops: O, xs: Int, n: Int, d: Int, guess: List[Float32], k: Int, steps: Int, minit: Int, seed: UInt64,
     refuse_missing: Bool, missing_text: String,
 ) raises -> VqBook:
     """SciPy's `kmeans2(data, k, iter, minit=, missing=, rng=)`: `steps` rounds of labels and means from `guess` (k x d;
     VQ_INIT_MATRIX) or a drawn start; a code without an observation keeps its place, or the call is refused."""
-    var xs = ops.put(x)
     var book = ops.zeros(k * d)
     var rng = HostRng(seed)
     if minit == VQ_INIT_MATRIX:
@@ -243,6 +240,6 @@ def vq_kmeans2_run[O: ClusterOps](
                     raise Error(missing_text)
                 res.missing += 1
                 break
-    res.book = ops.get(book, k * d)
-    res.label = ops.get_i(code, n)
+    res.book = book
+    res.label = code
     return res^

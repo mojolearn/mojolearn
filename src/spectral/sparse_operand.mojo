@@ -103,6 +103,20 @@ def sparse_dense_words(address: Int, dtype: Int, rows: Int, cols: Int, who: Stri
     return Int(held.unsafe_ptr())
 
 
+@always_inline
+def sparse_row_sum(offsets: I32Ptr, values: F32Ptr, r: Int) -> Float32:
+    """The sum of the magnitudes of row r, in stored order; -1 when it is not a finite float32."""
+    var sum = Float32(0.0)
+    for e in range(Int(offsets.unsafe_load(r)), Int(offsets.unsafe_load(r + 1))):  # the row's entries
+        sum = tf_add(sum, abs(values.unsafe_load(e)))
+    return sum if sum <= KRY_HUGE else Float32(-1.0)
+
+
+def sparse_norm_text(who: String) -> String:
+    return ("ValueError: mojolearn.sparse.linalg." + who + ": A must not contain infs or NaNs (or a row "
+        + "whose sum of magnitudes passes float32's range)")
+
+
 def sparse_row_norm(a: KrylovCsr, who: String) raises -> Float32:
     """The largest sum of magnitudes of a row (a bound of the matrix' norm); an infinity or a NaN in A is refused."""
     var offsets = a.offset_words()
@@ -116,11 +130,9 @@ def sparse_row_norm(a: KrylovCsr, who: String) raises -> Float32:
     def part(t: Int) {imm offsets, imm values, imm top_at, imm rows, imm chunk}:
         var top = Float32(0.0)
         for r in range(t * chunk, min(t * chunk + chunk, rows)):  # this task's rows
-            var sum = Float32(0.0)
-            for e in range(Int(offsets.unsafe_load(r)), Int(offsets.unsafe_load(r + 1))):  # the row's entries
-                sum = tf_add(sum, abs(values.unsafe_load(e)))
-            if not (sum <= KRY_HUGE):
-                top = Float32(-1.0)
+            var sum = sparse_row_sum(offsets, values, r)
+            if sum < Float32(0.0):
+                top = sum
                 break
             top = max(top, sum)
         top_at.unsafe_store(t, top)
@@ -129,8 +141,7 @@ def sparse_row_norm(a: KrylovCsr, who: String) raises -> Float32:
     var top = Float32(0.0)
     for t in range(tasks):  # small-loop(the tasks' answers)
         if tops[t] < Float32(0.0):
-            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": A must not contain infs or NaNs (or a row "
-                + "whose sum of magnitudes passes float32's range)")
+            raise Error(sparse_norm_text(who))
         top = max(top, tops[t])
     return top
 

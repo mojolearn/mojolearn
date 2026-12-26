@@ -1,12 +1,12 @@
-diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
---- a/x_cluster/entries.mojo
-+++ b/x_cluster/entries.mojo
-@@ -717,7 +717,7 @@
-     var d = ip[1]
-     var m = ip[2]
-     var out = ClusterOut()
--    if m == 0 or m >= n:  # every row: their order changes no distance
-+    if m >= 0:  # SABOTAGE w850-bandwidth-samples-ignored: every row, whatever n_samples is
-         out.s.append(Float64(estimate_bandwidth_ops(ops, x, n, d, fp[0])))
-         return out^
-     var rng = SplitMix64(UInt64(ip[3]))
+diff --git a/x_cluster/cluster_fn.mojo b/x_cluster/cluster_fn.mojo
+--- a/x_cluster/cluster_fn.mojo
++++ b/x_cluster/cluster_fn.mojo
+@@ -46,7 +46,7 @@
+     the draws here are this library's splitmix64: a swap a row, serial by nature, beside the estimate's own samples x
+     samples distances)."""
+     var unread = List[Float32]()  # (the rows are a slot)
+-    if samples == 0 or samples >= n:  # every row: their order changes no distance
++    if samples >= 0:  # SABOTAGE w850-bandwidth-samples-ignored: every row, whatever n_samples is
+         var xs = ops.lend(address, n * d, there)
+         return Float64(estimate_bandwidth_ops(ops, unread, n, d, quantile, xs))
+     var rng = SplitMix64(UInt64(seed))

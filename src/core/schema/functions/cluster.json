@@ -264,7 +264,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows to pick from, (n_samples, n_features)."},
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "doc": "The rows to pick from, (n_samples, n_features)."},
         {"name": "sample_weight", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "optional": true, "pack": {"address": 1}, "shape_text": "ValueError: mojolearn kmeans_plusplus: sample_weight must be 1-D, got shape {got_shape}", "mismatch_text": "ValueError: mojolearn kmeans_plusplus: sample_weight has {got} entries for {expected} samples", "doc": "The weight of each row; None: every row 1."}
       ],
       "params": [
@@ -291,7 +291,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "doc": "The rows, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -316,7 +316,7 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The rows, (n_samples, n_features)."}
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "doc": "The rows, (n_samples, n_features)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -339,9 +339,9 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "doc": "OPTICS' reachability_, in row order."},
-        {"name": "core_distances", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 1}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: core_distances has {got} entries for {expected} rows", "doc": "OPTICS' core_distances_."},
-        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
+        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "doc": "OPTICS' reachability_, in row order."},
+        {"name": "core_distances", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 11}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: core_distances has {got} entries for {expected} rows", "doc": "OPTICS' core_distances_."},
+        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "device_read": ["I64"], "dtype_pack": {"int": 12}, "mismatch_text": "ValueError: mojolearn cluster_optics_dbscan: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -363,9 +363,9 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "doc": "OPTICS' reachability_, in row order."},
-        {"name": "predecessor", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 3}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: predecessor has {got} entries for {expected} rows", "doc": "OPTICS' predecessor_ (-1 none)."},
-        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
+        {"name": "reachability", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "doc": "OPTICS' reachability_, in row order."},
+        {"name": "predecessor", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 3}, "device_read": ["I64"], "dtype_pack": {"int": 13}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: predecessor has {got} entries for {expected} rows", "doc": "OPTICS' predecessor_ (-1 none)."},
+        {"name": "ordering", "role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[n]", "pack": {"address": 2}, "device_read": ["I64"], "dtype_pack": {"int": 12}, "mismatch_text": "ValueError: mojolearn cluster_optics_xi: ordering has {got} entries for {expected} rows", "doc": "OPTICS' ordering_."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
