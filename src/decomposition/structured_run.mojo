@@ -20,9 +20,12 @@ from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.d64_words import D64, D64_ONE, dcanon, dto_f32
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, deq, dfrom_int, dmul, dneg, dto_f32, dw
+from core.device_lent import answer_land, answer_words, device_view, lent_words
+from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.lent_operand import _launch_recast
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.structured_cells import (
@@ -75,6 +78,13 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
         if given:
             self.load(address, count)
 
+    def __init__(out self, words: DeviceBuffer[Self.T]):
+        """A GPU run's words that are a buffer already (lane w910a: a lent array's, `StNumbers`): the run may write them."""
+        self.count = len(words)
+        self.host = List[Scalar[Self.T]]()
+        self.held = List[DeviceBuffer[Self.T]]()
+        self.held.append(words)
+
     def load(mut self, address: Int, count: Int, offset: Int = 0) raises:
         """`count` words from `address` (borrowed until the run's wait on the GPU) to the words from `offset` on."""
         var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
@@ -93,6 +103,19 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
         var part = self.held[0].create_sub_buffer[Self.T](offset, count)
         ctx.enqueue_copy(dst_buf=part, src_ptr=src)
         self.held.append(part^)
+
+    def load_from(mut self, address: Int, count: Int, offset: Int, there: Bool) raises:
+        """`load`, or (there, a GPU's run) `count` words at device `address`, by one device copy."""
+        comptime if Self.DEVICE:
+            if there:
+                var ctx = process_ctx[TD_CTX_SLOT]()
+                var theirs = device_view[Self.T](ctx, address, count)
+                var part = self.held[0].create_sub_buffer[Self.T](offset, count)
+                ctx.enqueue_copy(dst_buf=part, src_buf=theirs)
+                self.held.append(part^)
+                _ = theirs^  # a view: its owner keeps the words past the call
+                return
+        self.load(address, count, offset)
 
     @always_inline
     def at(self) -> MutPointer[Scalar[Self.T], MutAnyOrigin]:
@@ -127,6 +150,204 @@ def st_wait[DEVICE: Bool]() raises:
         process_ctx[TD_CTX_SLOT]().synchronize()
 
 
+# ---------------------------------------------------------------- the numbers of a call's arrays (lane w910a)
+#
+# The runs take a call's arrays as float64 words. `StNumbers` holds them where the array lies: a host list (the entry's one
+# conversion), or, for an array lent on the device, a buffer of the run's own made there by one launch or one device copy.
+# A run takes that buffer as its words, so nothing of a lent array crosses. A GPU's runs keep what one hands to the next
+# (the real forms of a complex system) the same way. A host array pays one Bool test at its upload.
+
+
+struct StNumbers[DEVICE: Bool](Movable):
+    """`count` float64 words: `host`'s, or `held[0]`'s on the GPU."""
+    var count: Int
+    var host: List[Float64]
+    var held: List[DeviceBuffer[DType.uint64]]
+
+    def __init__(out self, var host: List[Float64]):
+        self.count = len(host)
+        self.host = host^
+        self.held = List[DeviceBuffer[DType.uint64]]()
+
+    def __init__(out self, words: DeviceBuffer[DType.uint64], count: Int):
+        self.count = count
+        self.host = List[Float64]()
+        self.held = List[DeviceBuffer[DType.uint64]]()
+        self.held.append(words)
+
+    @staticmethod
+    def room(count: Int) raises -> Self:
+        """`count` words that a run writes and another reads: on the run's column."""
+        comptime if Self.DEVICE:
+            return Self(process_ctx[TD_CTX_SLOT]().enqueue_create_buffer[DType.uint64](max(count, 1)), count)
+        else:
+            return Self(List[Float64](length=max(count, 1), fill=Float64(0.0)))
+
+    @always_inline
+    def there(self) -> Bool:
+        return Self.DEVICE and len(self.held) > 0
+
+    @always_inline
+    def address(self) -> Int:
+        """The words' address on the side they lie."""
+        return Int(self.held[0].unsafe_ptr()) if self.there() else Int(self.host.unsafe_ptr())
+
+    def words(self) raises -> StWords[DType.uint64, Self.DEVICE]:
+        """The numbers as a run's words: the one upload, or the buffer itself."""
+        if self.there():
+            return StWords[DType.uint64, Self.DEVICE](self.held[0])
+        return StWords[DType.uint64, Self.DEVICE](self.count, self.address())
+
+    def into(self, mut dst: StWords[DType.uint64, Self.DEVICE], count: Int, first: Int = 0) raises:
+        """`count` of the words from `first` on to the first words of `dst`; the caller keeps both to its wait."""
+        comptime if Self.DEVICE:
+            if self.there():
+                var theirs = self.held[0].create_sub_buffer[DType.uint64](first, count)
+                var own = dst.held[0].create_sub_buffer[DType.uint64](0, count)
+                process_ctx[TD_CTX_SLOT]().enqueue_copy(dst_buf=own, src_buf=theirs)
+                dst.held.append(own^)
+                dst.held.append(theirs^)
+                return
+        dst.load(self.address() + 8 * first, count)
+
+    def keep(self):
+        """Named after the wait."""
+        pass
+
+
+comptime _TWO_TO_32 = dw(4294967296.0)
+
+
+def stk_whole_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: StPtr, total: Int64):
+    """A whole number a thread, as the nearest float64 (ties to even): the sum of its two halves, each exact, rounds once."""
+    var t = _gid()
+    if t < Int(total):
+        var i = Int(src.unsafe_load(t))
+        dst.unsafe_store(t, dadd(dmul(dfrom_int(i >> 32), _TWO_TO_32), dfrom_int(i & 0xFFFFFFFF)))
+
+
+def stk_pairs_kernel[COMPLEX: Bool](src: StPtr, dst: StPtr, conjugate: Int32, total: Int64):
+    """A (re, im) pair a thread: a real number with a zero, or a complex one or its conjugate."""
+    var t = _gid()
+    if t < Int(total):
+        comptime if COMPLEX:
+            var im = src.unsafe_load(2 * t + 1)
+            dst.unsafe_store(2 * t, src.unsafe_load(2 * t))
+            dst.unsafe_store(2 * t + 1, dneg(im) if conjugate != Int32(0) else im)
+        else:
+            dst.unsafe_store(2 * t, src.unsafe_load(t))
+            dst.unsafe_store(2 * t + 1, D64_ZERO)
+
+
+def stk_lines_kernel(src: StPtr, dst: StPtr, parts: Int64, length: Int64, first: Int64, step: Int64, total: Int64):
+    """Word (k, i) of the vectors of an update, each number `parts` words: number k first + i step of the array."""
+    var t = _gid()
+    if t < Int(total):
+        var number = t // Int(parts)
+        var k = number // Int(length)
+        var from_at = k * Int(first) + (number - k * Int(length)) * Int(step)
+        dst.unsafe_store(t, src.unsafe_load(from_at * Int(parts) + t - number * Int(parts)))
+
+
+def stk_zero_kernel(src: StPtr, found: I32Ptr, width: Int64, parts: Int64, total: Int64):
+    """found[0] = 1 when the first number (parts words) of a line of `width` words is zero; only 1 is ever stored."""
+    var t = _gid()
+    if t < Int(total):
+        var at = t * Int(width)
+        if deq(src.unsafe_load(at), D64_ZERO) and (parts == 1 or deq(src.unsafe_load(at + 1), D64_ZERO)):
+            found.unsafe_store(0, Int32(1))
+
+
+@always_inline
+def _words_of(buf: DeviceBuffer[DType.uint64]) -> StPtr:
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
+def st_widened[DEVICE: Bool](address: Int, dtype: Int, count: Int) raises -> StNumbers[DEVICE]:
+    """The `count` >= 1 words of a float32, float64, int32 or int64 array lent at device `address`, as float64 words of the
+    run's own: what the entry's `_wide` makes of a host array. Enqueued: the caller of the function owns the array past it."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.uint64](count)
+    if dtype == FN_F32:
+        _launch_recast[True](ctx, address, _words_of(made), count)
+    elif dtype == FN_F64:
+        var theirs = device_view[DType.uint64](ctx, address, count)
+        ctx.enqueue_copy(dst_buf=made, src_buf=theirs)
+        _ = theirs^  # a view: its owner keeps the words past the call
+    elif dtype == FN_I32:
+        ctx.enqueue_function[stk_whole_kernel[DType.int32]](
+            I32Ptr(unsafe_from_address=address), _words_of(made), Int64(count), grid_dim=_grid(count), block_dim=GE_TPB)
+    elif dtype == FN_I64:
+        ctx.enqueue_function[stk_whole_kernel[DType.int64]](
+            MutPointer[Int64, MutAnyOrigin](unsafe_from_address=address), _words_of(made), Int64(count),
+            grid_dim=_grid(count), block_dim=GE_TPB)
+    else:
+        raise Error("TypeError: mojolearn.linalg: an array of dtype code " + String(dtype) + " is not a real array")
+    return StNumbers[DEVICE](made, count)
+
+
+def st_paired[DEVICE: Bool](address: Int, dtype: Int, count: Int, complex: Bool, conjugate: Bool) raises \
+        -> StNumbers[DEVICE]:
+    """The `count` >= 1 numbers of an array lent at device `address` (or their conjugates) as (re, im) pairs: what the
+    entry's `_pairs` makes of a host array."""
+    var given = List[StNumbers[DEVICE]]()
+    if complex:
+        given.append(st_widened[DEVICE](address, FN_F32 if dtype == FN_C64 else FN_F64, 2 * count))
+        if not conjugate:
+            return given.pop()
+    else:
+        given.append(st_widened[DEVICE](address, dtype, count))
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.uint64](2 * count)
+    if complex:
+        ctx.enqueue_function[stk_pairs_kernel[True]](_words_of(given[0].held[0]), _words_of(made),
+                                                     Int32(1 if conjugate else 0), Int64(count), grid_dim=_grid(count),
+                                                     block_dim=GE_TPB)
+    else:
+        ctx.enqueue_function[stk_pairs_kernel[False]](_words_of(given[0].held[0]), _words_of(made), Int32(0), Int64(count),
+                                                      grid_dim=_grid(count), block_dim=GE_TPB)
+    ctx.synchronize()
+    _ = given^  # read by the launch the wait ended
+    return StNumbers[DEVICE](made, 2 * count)
+
+
+def st_lines[DEVICE: Bool](x: StNumbers[DEVICE], parts: Int, count: Int, length: Int, first: Int, step: Int) raises \
+        -> StNumbers[DEVICE]:
+    """The `count` vectors of `length` numbers (parts words each) of the array x on the device, one after another: number i of
+    vector k is number k first + i step of x."""
+    var total = count * length * parts
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
+    if total > 0:
+        ctx.enqueue_function[stk_lines_kernel](_words_of(x.held[0]), _words_of(made), Int64(parts), Int64(length),
+                                               Int64(first), Int64(step), Int64(total), grid_dim=_grid(total),
+                                               block_dim=GE_TPB)
+        ctx.synchronize()  # (x is the caller's temporary)
+    return StNumbers[DEVICE](made, total)
+
+
+def st_zero_lead[DEVICE: Bool](x: StNumbers[DEVICE], lines: Int, width: Int, parts: Int) raises -> Bool:
+    """Whether the first number of one of the `lines` lines of `width` words of x, on the device, is zero. Waits."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var found = StWords[DType.int32, True](1)
+    ctx.enqueue_function[stk_zero_kernel](_words_of(x.held[0]), found.at(), Int64(width), Int64(parts), Int64(lines),
+                                          grid_dim=_grid(lines), block_dim=GE_TPB)
+    var home = List[Int32](length=1, fill=Int32(0))
+    found.store(_i32_at(home), 1)
+    ctx.synchronize()
+    found.keep()
+    return home[0] != Int32(0)
+
+
+def st_narrowed[DEVICE: Bool, //](x: StNumbers[DEVICE]) raises -> DeviceBuffer[DType.uint64]:
+    """The (re, im) pairs of x, on the device, as complex64 numbers of one 8 byte word each, every part rounded once."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var made = ctx.enqueue_create_buffer[DType.uint64](max(x.count // 2, 1))
+    if x.count > 0:
+        _launch_recast[False](ctx, x.address(), _words_of(made), x.count)
+    return made^
+
+
 @always_inline
 def _published[T: DType](w: D64) -> Scalar[T]:
     """A float64 word as the answer's word: rounded once to float32 (T uint32), or itself; one NaN."""
@@ -156,9 +377,10 @@ def sgk_kernel[OP: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], b: Mut
 
 def sg_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_lines: Int, na: Int, b_at: Int, b_lines: Int, nb: Int,
                                             a_of: List[Int32], b_of: List[Int32], rows: Int, cols: Int, shift: Int,
-                                            dst: Int) raises:
+                                            dst: Int, there: Int = 0, form: Int = FN_I64) raises:
     """The stack of len(a_of) matrices of `sg_word` (a's a_lines lines of na words at a_at, b's at b_at; nb 0: no b) at
-    dst."""
+    dst. there (lane w910a, a GPU's run): bit 0 a's words, bit 1 b's lie on the device, bit 2 dst is the answer's own device
+    memory, its words numbers of MEMBER dtype `form` one a word."""
     var items = len(a_of)
     var total = items * rows * cols
     if total == 0:
@@ -166,16 +388,16 @@ def sg_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_lines: Int, na: Int, b_
     comptime P = MutPointer[Scalar[T], MutAnyOrigin]
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = StWords[T, True](a_lines * na, a_at)
-        var bb = StWords[T, True](b_lines * nb, b_at)
+        var ab = StWords[T, True](lent_words[T](ctx, a_at, a_lines * na, there & 1 != 0))
+        var bb = StWords[T, True](lent_words[T](ctx, b_at, b_lines * nb, there & 2 != 0))
         var ao = StWords[DType.int32, True](items, _i32_at(a_of))
         var bo = StWords[DType.int32, True](len(b_of), _i32_at(b_of))
-        var db = ctx.enqueue_create_buffer[T](total)
+        var db = answer_words[T](ctx, dst, total, there & 4 != 0)
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[sgk_kernel[OP, T]](ab.at(), bb.at(), ao.at(), bo.at(), dp, Int64(rows), Int64(cols),
                                                 Int64(na), Int64(nb), Int64(shift), Int64(total), grid_dim=_grid(total),
                                                 block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        answer_land(ctx, db, dst, total, there & 4 != 0, form)
         ctx.synchronize()
         ab.keep()
         bb.keep()
@@ -217,28 +439,35 @@ def bdk_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], table: StIntP
 
 
 def bd_run[T: DType, DEVICE: Bool](srcs: List[Int], sizes: List[Int], words: Int, table: List[Int64], items: List[Int32],
-                                   stack: Int, rows: Int, cols: Int, dst: Int) raises:
+                                   stack: Int, rows: Int, cols: Int, dst: Int, there: List[Bool], form: Int) raises:
     """block_diag: block b's sizes[b] words at srcs[b] (read there: one upload a block on the GPU, no copy that joins them
     first), `words` of them all, `table` BD_WORDS words a block, items[k blocks + b] the matrix of block b's stack that
-    matrix k of the answer holds."""
+    matrix k of the answer holds. there (lane w910a, a GPU's run; empty: a call given host arrays): srcs[b] is device memory,
+    and dst the answer's own, its words numbers of MEMBER dtype `form` one a word."""
     var total = stack * rows * cols
     if total == 0:
         return
     var blocks = len(table) // BD_WORDS
     comptime P = MutPointer[Scalar[T], MutAnyOrigin]
     var sb = StWords[T, DEVICE](words, 0, False)
-    for k in range(blocks):  # driver-loop: over the call's blocks, one copy each
-        if sizes[k] > 0:
-            sb.load(srcs[k], sizes[k], Int(table[k * BD_WORDS + BD_AT]))
+    if len(there) == 0:
+        for k in range(blocks):  # driver-loop: over the call's blocks, one copy each
+            if sizes[k] > 0:
+                sb.load(srcs[k], sizes[k], Int(table[k * BD_WORDS + BD_AT]))
+    else:
+        for k in range(blocks):  # driver-loop: over the blocks of a call given one on the device, one copy each
+            if sizes[k] > 0:
+                sb.load_from(srcs[k], sizes[k], Int(table[k * BD_WORDS + BD_AT]), there[k])
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
+        var stays = len(there) > 0
         var tb = StWords[DType.int64, True](len(table), Int(table.unsafe_ptr()))
         var ib = StWords[DType.int32, True](len(items), _i32_at(items))
-        var db = ctx.enqueue_create_buffer[T](total)
+        var db = answer_words[T](ctx, dst, total, stays)
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[bdk_kernel[T]](sb.at(), tb.at(), ib.at(), dp, Int64(blocks), Int64(rows), Int64(cols),
                                             Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        answer_land(ctx, db, dst, total, stays, form)
         ctx.synchronize()
         tb.keep()
         ib.keep()
@@ -289,17 +518,18 @@ def sfk_kernel[OP: Int, T: DType](a: StPtr, b: StPtr, ao: I32Ptr, bo: I32Ptr, ds
                                             sf_second[OP](k, i, b, bo, Int(p0), Int(p1)), Int(p0), Int(p1)))
 
 
-def sf_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_words: Int, b_at: Int, b_words: Int, a_of: List[Int32],
+def sf_run[OP: Int, T: DType, DEVICE: Bool](x: StNumbers[DEVICE], y: StNumbers[DEVICE], a_of: List[Int32],
                                             b_of: List[Int32], rows: Int, cols: Int, p0: Int, p1: Int, work: Int,
-                                            dst: Int) raises:
-    """The stack of len(a_of) matrices of `sf_word` at dst, float32 (T uint32) or 8 byte words; a and b float64 words
-    (address 0: none). work: about how many operations an entry takes."""
+                                            dst: Int, there: Bool = False) raises:
+    """The stack of len(a_of) matrices of `sf_word` at dst, float32 (T uint32) or 8 byte words, of the numbers x and y (no
+    words: none). work: about how many operations an entry takes. there (lane w910a): dst is the answer's own device memory,
+    float32 or float64."""
     var items = len(a_of)
     var total = items * rows * cols
     if total == 0:
         return
-    var ab = StWords[DType.uint64, DEVICE](a_words, a_at)
-    var bb = StWords[DType.uint64, DEVICE](b_words, b_at)
+    var ab = x.words()
+    var bb = y.words()
     var aw = StWords[DType.int32, DEVICE](items, _i32_at(a_of))
     var bw = StWords[DType.int32, DEVICE](len(b_of), _i32_at(b_of))
     var a = ab.at()
@@ -308,11 +538,11 @@ def sf_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_words: Int, b_at: Int, 
     var bo = bw.at()
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var db = ctx.enqueue_create_buffer[T](total)
+        var db = answer_words[T](ctx, dst, total, there)
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[sfk_kernel[OP, T]](a, b, ao, bo, dp, Int64(rows), Int64(cols), Int64(p0), Int64(p1),
                                                 Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        answer_land(ctx, db, dst, total, there, FN_F32 if T == DType.uint32 else FN_F64)
         ctx.synchronize()
         _ = db^
     else:
@@ -413,22 +643,25 @@ def crk_kernel(w: MutPointer[UInt32, MutAnyOrigin], v: F32Ptr, other: I32Ptr, wr
         vr.unsafe_store(t, cr_vector(r, j, base, Int(n), v, Int(v_step), other))
 
 
-def cr_run[DEVICE: Bool](w: Int, w_step: Int, v: Int, v_step: Int, other: List[Int32], n: Int, wr: Int, vr: Int) raises:
+def cr_run[DEVICE: Bool](w: Int, w_step: Int, v: Int, v_step: Int, other: List[Int32], n: Int, wr: Int, vr: Int,
+                         there: Int = 0) raises:
     """The real forms of len(other) / n matrices of order n: other[r] is the partner of eigenvalue r in its matrix (itself
-    for a real one)."""
+    for a real one). there (lane w910a, a GPU's run): bit 0 w's words, bit 1 v's lie on the device; not 0: wr and vr are the
+    answers' own device memory."""
     var lines = len(other)
     var total = lines * n
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var wb = StWords[DType.uint32, True](w_step * lines, w)
-        var vb = StWords[DType.float32, True](v_step * total, v)
+        var stays = there != 0
+        var wb = StWords[DType.uint32, True](lent_words[DType.uint32](ctx, w, w_step * lines, there & 1 != 0))
+        var vb = StWords[DType.float32, True](lent_words[DType.float32](ctx, v, v_step * total, there & 2 != 0))
         var ob = StWords[DType.int32, True](lines, _i32_at(other))
-        var wo = StWords[DType.uint32, True](total)
-        var vo = StWords[DType.float32, True](total)
+        var wo = StWords[DType.uint32, True](answer_words[DType.uint32](ctx, wr, total, stays))
+        var vo = StWords[DType.float32, True](answer_words[DType.float32](ctx, vr, total, stays))
         ctx.enqueue_function[crk_kernel](wb.at(), vb.at(), ob.at(), wo.at(), vo.at(), Int64(n), Int64(w_step),
                                          Int64(v_step), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        wo.store(wr, total)
-        vo.store(vr, total)
+        answer_land(ctx, wo.held[0], wr, total, stays, FN_F32)
+        answer_land(ctx, vo.held[0], vr, total, stays, FN_F32)
         ctx.synchronize()
         wb.keep()
         vb.keep()
@@ -462,14 +695,16 @@ def ssk_band_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], l
         ss_band_unit[DT, T](i, a, Int(cols), lows, highs)
 
 
-def ss_band_run[DT: Int, T: DType, DEVICE: Bool](a: Int, rows: Int, cols: Int, mut lower: Int, mut upper: Int) raises:
-    """The largest i - j and j - i of an entry that is not zero: one unit per row, then the largest of the rows' words."""
+def ss_band_run[DT: Int, T: DType, DEVICE: Bool](a: Int, rows: Int, cols: Int, mut lower: Int, mut upper: Int,
+                                                 there: Bool = False) raises:
+    """The largest i - j and j - i of an entry that is not zero: one unit per row, then the largest of the rows' words. there
+    (lane w910a, a GPU's run): the matrix lies on the device."""
     comptime width = ss_parts[DT]()
     var lows = List[Int32](length=rows, fill=Int32(0))
     var highs = List[Int32](length=rows, fill=Int32(0))
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = StWords[T, True](width * rows * cols, a)
+        var ab = StWords[T, True](lent_words[T](ctx, a, width * rows * cols, there))
         var lb = StWords[DType.int32, True](rows)
         var hb = StWords[DType.int32, True](rows)
         ctx.enqueue_function[ssk_band_kernel[DT, T]](ab.at(), lb.at(), hb.at(), Int64(rows), Int64(cols),
@@ -504,13 +739,14 @@ def ssk_symmetric_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigi
 
 
 def ss_symmetric_run[DT: Int, T: DType, DEVICE: Bool](a: Int, n: Int, conjugate: Bool, close: Bool, atol: D64,
-                                                      rtol: D64) raises -> Bool:
-    """Whether a_ij = a_ji (its conjugate) for every pair, or is within the tolerance: one unit per row."""
+                                                      rtol: D64, there: Bool = False) raises -> Bool:
+    """Whether a_ij = a_ji (its conjugate) for every pair, or is within the tolerance: one unit per row. there (lane w910a, a
+    GPU's run): the matrix lies on the device."""
     comptime width = ss_parts[DT]()
     var bad = List[Int32](length=n, fill=Int32(0))
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var ab = StWords[T, True](width * n * n, a)
+        var ab = StWords[T, True](lent_words[T](ctx, a, width * n * n, there))
         var bb = StWords[DType.int32, True](n)
         ctx.enqueue_function[ssk_symmetric_kernel[DT, T]](ab.at(), bb.at(), Int64(n), Int32(1 if conjugate else 0),
                                                           Int32(1 if close else 0), atol, rtol, grid_dim=_grid(n),
@@ -691,16 +927,17 @@ def _step(stride: Int) -> Int:
 
 
 def po_run[T: DType, DEVICE: Bool](src: StPtr, total: Int, dst: Int, n: Int = 1, nrhs: Int = 1, stride: Int = 0,
-                                   offset: Int = 0) raises:
-    """`total` words of the run at dst, each rounded once to float32 (T uint32) or float64, and the run's wait."""
+                                   offset: Int = 0, there: Bool = False) raises:
+    """`total` words of the run at dst, each rounded once to float32 (T uint32) or float64, and the run's wait. there (lane
+    w924): dst is the answer's own device memory, which the launch writes and which is published."""
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
-        var db = ctx.enqueue_create_buffer[T](max(total, 1))
+        var db = answer_words[T](ctx, dst, total, there)
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         if total > 0:
             ctx.enqueue_function[pok_kernel[T]](src, dp, Int64(n), Int64(nrhs), Int64(stride), Int64(offset), Int64(total),
                                                 grid_dim=_grid(total), block_dim=GE_TPB)
-            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+            answer_land(ctx, db, dst, total, there, FN_F32 if T == DType.uint32 else FN_F64)
         ctx.synchronize()
         _ = db^
     else:
@@ -719,12 +956,12 @@ def po_run[T: DType, DEVICE: Bool](src: StPtr, total: Int, dst: Int, n: Int = 1,
         host_parallelize(part, tasks, total)
 
 
-def _put_out[DEVICE: Bool](src: StPtr, total: Int, dst: Int, single: Bool, n: Int = 1, nrhs: Int = 1, stride: Int = 0,
-                           offset: Int = 0) raises:
+def _put_out[DEVICE: Bool](src: StPtr, total: Int, dst: Int, single: Bool, there: Bool, n: Int = 1, nrhs: Int = 1,
+                           stride: Int = 0, offset: Int = 0) raises:
     if single:
-        po_run[DType.uint32, DEVICE](src, total, dst, n, nrhs, stride, offset)
+        po_run[DType.uint32, DEVICE](src, total, dst, n, nrhs, stride, offset, there)
     else:
-        po_run[DType.uint64, DEVICE](src, total, dst, n, nrhs, stride, offset)
+        po_run[DType.uint64, DEVICE](src, total, dst, n, nrhs, stride, offset, there)
 
 
 # ---------------------------------------------------------------- banded and Toeplitz systems
@@ -741,12 +978,12 @@ def _failure[DEVICE: Bool](mut st: StWords[DType.int32, DEVICE], systems: Int, w
     return 0
 
 
-def st_band_cholesky[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool, single: Bool,
-                                   dst: Int) raises -> Int:
+def st_band_cholesky[DEVICE: Bool](ab: StNumbers[DEVICE], systems: Int, rows: Int, n: Int, lower: Bool, single: Bool,
+                                   dst: Int, there: Bool) raises -> Int:
     """The Cholesky factors of a stack of banded matrices, each (rows, n) in its own form, at dst; the order of the first
-    leading minor that is not positive definite, or 0."""
+    leading minor that is not positive definite, or 0. there, here and below (lane w910a): dst is device memory."""
     var cells = systems * rows * n
-    var w = StWords[DType.uint64, DEVICE](cells, Int(ab.unsafe_ptr()))
+    var w = ab.words()
     var st = StWords[DType.int32, DEVICE](systems * (ST_BAND + n))
     var z1 = StWords[DType.uint64, DEVICE](1)
     var z2 = StWords[DType.uint64, DEVICE](1)
@@ -754,7 +991,7 @@ def st_band_cholesky[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n
     var zi = StWords[DType.int32, DEVICE](1)
     tm_run[TM_BAND_CHOLESKY, DEVICE](systems, 2 * cells * rows, w.at(), z1.at(), z2.at(), z3.at(), st.at(), zi.at(), n,
                                      1 if lower else 0, rows - 1, rows, 0, 0)
-    _put_out[DEVICE](w.at(), cells, dst, single)
+    _put_out[DEVICE](w.at(), cells, dst, single, there)
     var failed = _failure(st, systems, ST_BAND + n)
     w.keep()
     st.keep()
@@ -762,23 +999,23 @@ def st_band_cholesky[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n
     z2.keep()
     z3.keep()
     zi.keep()
-    _ = len(ab)  # read through its address above
+    ab.keep()  # a host list is read through its address until the wait
     return failed
 
 
-def st_band_solve[GENERAL: Bool, DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, l: Int, u: Int, lower: Bool,
-                                               made: Bool, b: List[Float64], n: Int, nrhs: Int, a_of: List[Int32],
-                                               b_of: List[Int32], single: Bool, dst: Int) raises -> Int:
+def st_band_solve[GENERAL: Bool, DEVICE: Bool](ab: StNumbers[DEVICE], systems: Int, rows: Int, l: Int, u: Int, lower: Bool,
+                                               made: Bool, b: StNumbers[DEVICE], n: Int, nrhs: Int, a_of: List[Int32],
+                                               b_of: List[Int32], single: Bool, dst: Int, there: Bool) raises -> Int:
     """The solutions of len(a_of) banded systems, system a_of[k] of ab's (each (rows, n)) with the n x nrhs words b_of[k]
     of b, at dst. GENERAL: l + u + 1 diagonals, by LU with partial pivoting; else a positive definite matrix in upper or
     `lower` form by Cholesky (made: ab is the factor already). The step at which a factorization failed, or 0. The band is
     never widened to a full matrix: LU keeps l more rows for the fill."""
     var items = len(a_of)
     var stored = 2 * l + u + 1 if GENERAL else rows
-    var given = StWords[DType.uint64, DEVICE](systems * rows * n, Int(ab.unsafe_ptr()))
+    var given = ab.words()
     var filled = StWords[DType.uint64, DEVICE](systems * stored * n if GENERAL else 1)
     var st = StWords[DType.int32, DEVICE](systems * (ST_BAND + n))
-    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var right = b.words()
     var y = StWords[DType.uint64, DEVICE](items * nrhs * n)
     var systems_of = List[Int32](length=items * nrhs, fill=Int32(0))
     for t in range(items * nrhs):  # small-loop(one index per right-hand side)
@@ -804,7 +1041,7 @@ def st_band_solve[GENERAL: Bool, DEVICE: Bool](ab: List[Float64], systems: Int, 
         tm_run[TM_CHOLESKY_SOLVE, DEVICE](items * nrhs, solve_work, given.at(), y.at(), z1.at(), z2.at(), st.at(),
                                           line_of.at(), n, low, u, stored, 0, 0)
     # (a system that failed has no solution to read: its words are finite or not, and the caller refuses)
-    _put_out[DEVICE](y.at(), items * nrhs * n, dst, single, n, nrhs, n, 0)
+    _put_out[DEVICE](y.at(), items * nrhs * n, dst, single, there, n, nrhs, n, 0)
     var failed = _failure(st, systems, ST_BAND + n)
     given.keep()
     filled.keep()
@@ -815,24 +1052,25 @@ def st_band_solve[GENERAL: Bool, DEVICE: Bool](ab: List[Float64], systems: Int, 
     from_b.keep()
     z1.keep()
     z2.keep()
-    _ = len(ab)  # read through their addresses until the wait
-    _ = len(b)
+    ab.keep()  # host lists are read through their addresses until the wait
+    b.keep()
     _ = len(a_of)
     _ = len(b_of)
     _ = len(systems_of)
     return failed
 
 
-def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float64], n: Int, nrhs: Int,
-                                    c_of: List[Int32], r_of: List[Int32], b_of: List[Int32], dst: Int) raises -> Bool:
+def st_toeplitz_solve[DEVICE: Bool](c: StNumbers[DEVICE], r: StNumbers[DEVICE], b: StNumbers[DEVICE], n: Int, nrhs: Int,
+                                    c_of: List[Int32], r_of: List[Int32], b_of: List[Int32], dst: Int,
+                                    there: Bool) raises -> Bool:
     """The solutions of len(c_of) Toeplitz systems (first columns c, first rows r: lines of n words) at dst, float64, one
     recursion per right-hand side; False when a leading minor is exactly singular."""
     var items = len(c_of)
     var lines = items * nrhs
     var stride = lv_words(n)
-    var cw = StWords[DType.uint64, DEVICE](len(c), Int(c.unsafe_ptr()))
-    var rw = StWords[DType.uint64, DEVICE](len(r), Int(r.unsafe_ptr()))
-    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var cw = c.words()
+    var rw = r.words()
+    var right = b.words()
     var y = StWords[DType.uint64, DEVICE](lines * stride)
     var pairs = List[Int32](length=2 * lines, fill=Int32(0))
     for t in range(lines):  # small-loop(two indices per right-hand side)
@@ -845,7 +1083,7 @@ def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[
     su_run[SU_LINE_IN, DEVICE](lines, n, 1, y.at(), right.at(), z.at(), from_b.at(), n, nrhs, stride)
     tm_run[TM_LEVINSON, DEVICE](lines, 6 * lines * n * n, cw.at(), rw.at(), y.at(), z.at(), st.at(), line_of.at(), n, 0, 0,
                                 0, 0, 0)
-    _put_out[DEVICE](y.at(), lines * n, dst, False, n, nrhs, stride, n)
+    _put_out[DEVICE](y.at(), lines * n, dst, False, there, n, nrhs, stride, n)
     var failed = _failure(st, lines, 1)
     cw.keep()
     rw.keep()
@@ -855,9 +1093,9 @@ def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[
     from_b.keep()
     st.keep()
     z.keep()
-    _ = len(c)  # read through their addresses until the wait
-    _ = len(r)
-    _ = len(b)
+    c.keep()  # host lists are read through their addresses until the wait
+    r.keep()
+    b.keep()
     _ = len(b_of)
     _ = len(pairs)
     return failed == 0
@@ -870,9 +1108,9 @@ comptime StLent = MutPointer[UInt64, MutUntrackedOrigin]
 
 
 @always_inline
-def _lent(line: List[Float64]) -> StLent:
-    """The words of a caller's line, read until the run's wait."""
-    return line.unsafe_ptr().unsafe_mut_cast[True]().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
+def _line_at[DEVICE: Bool](lines: StNumbers[DEVICE], first: Int) -> StLent:
+    """The host words of a caller's lines from `first` on, read until the run's wait."""
+    return StLent(unsafe_from_address=lines.address() + 8 * first)
 
 
 struct QrWork[DEVICE: Bool](Movable):
@@ -901,7 +1139,8 @@ struct QrWork[DEVICE: Bool](Movable):
     var zj: StWords[DType.int32, Self.DEVICE]
     var rcond: List[UInt64]
 
-    def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: UInt64) raises:
+    def __init__(out self, q: StNumbers[Self.DEVICE], r: StNumbers[Self.DEVICE], qm: Int, qn: Int, rn: Int, more: Int,
+                 rcond: UInt64) raises:
         """more: how many rows or columns the update adds. The buffers hold one line more than the largest factors."""
         self.ctx = List[DeviceContext]()
         comptime if Self.DEVICE:
@@ -910,9 +1149,9 @@ struct QrWork[DEVICE: Bool](Movable):
         var cols = qn + more + 1
         var wide = rn + more + 1
         var q_first = StWords[DType.uint64, Self.DEVICE](rows * cols)
-        q_first.load(Int(q.unsafe_ptr()), qm * qn)
+        q.into(q_first, qm * qn)
         var r_first = StWords[DType.uint64, Self.DEVICE](cols * wide)
-        r_first.load(Int(r.unsafe_ptr()), qn * rn)
+        r.into(r_first, qn * rn)
         var q_both = List[StWords[DType.uint64, Self.DEVICE]]()
         q_both.append(q_first^)
         q_both.append(StWords[DType.uint64, Self.DEVICE](rows * cols))
@@ -960,12 +1199,23 @@ struct QrWork[DEVICE: Bool](Movable):
         else:
             su_run[OP, False](rows, cols, work, a, b, c, mp, p0, p1, p2, p3, p4, p5, p6)
 
-    def _rest_from(mut self, u: List[Float64]) raises:
-        """rest = u, a line of qm words."""
+    def _rest_from(mut self, u: StNumbers[Self.DEVICE], i: Int) raises:
+        """rest = vector i of u, lines of qm words."""
         comptime if Self.DEVICE:
-            self.rest.load_on(self.ctx[0], _lent(u), self.qm)
+            if u.there():
+                u.into(self.rest, self.qm, i * self.qm)
+                return
+            self.rest.load_on(self.ctx[0], _line_at(u, i * self.qm), self.qm)
         else:
-            self.rest.load(Int(u.unsafe_ptr()), self.qm)
+            self.rest.load(u.address() + 8 * i * self.qm, self.qm)
+
+    def _line_of(mut self, v: StNumbers[Self.DEVICE], i: Int) raises:
+        """line = vector i of v, lines of rn words."""
+        comptime if Self.DEVICE:
+            if v.there():
+                v.into(self.line, self.rn, i * self.rn)
+                return
+        self._line_from(_line_at(v, i * self.rn), self.rn)
 
     def _line_from(mut self, src: StLent, count: Int) raises:
         """line = the `count` words at `src`."""
@@ -1045,10 +1295,10 @@ struct QrWork[DEVICE: Bool](Movable):
             tm_run[OP, False](1, 0, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(), self.zj.at(), self.qm,
                               self.qn, self.rm, self.rn, p4, p5)
 
-    def rank_one(mut self, u: List[Float64], v: List[Float64]) raises:
-        """Q R + u v^T. An economic Q is widened by u's part outside its span for the update."""
+    def rank_one(mut self, u: StNumbers[Self.DEVICE], v: StNumbers[Self.DEVICE], i: Int) raises:
+        """Q R + u v^T, u and v the vectors i. An economic Q is widened by u's part outside its span for the update."""
         var thin = self.thin()
-        self._rest_from(u)
+        self._rest_from(u, i)
         if thin:
             self._against()
             self._widen()
@@ -1056,7 +1306,7 @@ struct QrWork[DEVICE: Bool](Movable):
             self._clear_w()
             self._dot()
         self._turns[TM_TURN_W]()  # (w becomes a multiple of e1, R upper Hessenberg)
-        self._line_from(_lent(v), self.rn)
+        self._line_of(v, i)
         self._pass[SU_ADD_ROW](self.rn, 1, 2, self._r(), self.line.at(), self.w.at(), self.zi.at())
         self._turns[TM_RESTORE](0, 1)
         if thin:
@@ -1080,8 +1330,8 @@ struct QrWork[DEVICE: Bool](Movable):
         if thin:
             self._narrow(p)
 
-    def add_row(mut self, k: Int, u: List[Float64]) raises:
-        """Q R with the row u put before row k."""
+    def add_row(mut self, k: Int, u: StNumbers[Self.DEVICE], i: Int) raises:
+        """Q R with the row that is vector i of u put before row k."""
         var thin = self.thin()
         self._pass[SU_OPEN](self.qm + 1, self.qn + 1, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(),
                                      self.zi.at(), self.qm, self.qn, self.qn + 1, k, self.qn)
@@ -1092,16 +1342,17 @@ struct QrWork[DEVICE: Bool](Movable):
         self._pass[SU_PUT_COLUMN](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
                                            self.qn - 1)
         self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
-        self._line_from(_lent(u), self.rn)
+        self._line_of(u, i)
         self._pass[SU_PUT_ROW](self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), self.rn,
                                         self.rm - 1)
         self._turns[TM_TURN_NEW]()
         if thin:
             self._narrow(1)
 
-    def add_column(mut self, k: Int, u: List[Float64]) raises -> Bool:
-        """Q R with the column u put before column k; False when an economic Q's span holds u to rcond."""
-        self._rest_from(u)
+    def add_column(mut self, k: Int, u: StNumbers[Self.DEVICE], i: Int) raises -> Bool:
+        """Q R with the column that is vector i of u put before column k; False when an economic Q's span holds it to
+        rcond."""
+        self._rest_from(u, i)
         if self.thin():
             self._against()
             var bound = self.rcond.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
@@ -1129,9 +1380,9 @@ struct QrWork[DEVICE: Bool](Movable):
         self._turns[TM_TURN_COLUMN](k)  # (the new column's entries below row k, from the bottom)
         return True
 
-    def finish(mut self, single: Bool, q_at: Int, r_at: Int) raises:
+    def finish(mut self, single: Bool, q_at: Int, r_at: Int, there: Bool) raises:
         """R exactly upper trapezoidal, linalg.qr's sign rule (R's diagonal not negative), and the answers at q_at and
-        r_at, float32 or float64. Ends with the wait."""
+        r_at, float32 or float64 (there: in their own device memory). Ends with the wait."""
         var lines = min(self.rm, self.rn)
         self._pass[SU_SIGN](lines, 1, 1, self._r(), self.z1.at(), self.dots.at(), self.zi.at(), self.rn)
         self._pass[SU_FINISH_R](self.rm, self.rn, 1, self._r(), self.r[1 - self.r_now].at(), self.dots.at(),
@@ -1140,5 +1391,5 @@ struct QrWork[DEVICE: Bool](Movable):
         self._pass[SU_FINISH_Q](self.qm, self.qn, 1, self._q(), self.q[1 - self.q_now].at(), self.dots.at(),
                                          self.zi.at(), lines, self.qn)
         self.q_now = 1 - self.q_now
-        _put_out[Self.DEVICE](self._q(), self.qm * self.qn, q_at, single)
-        _put_out[Self.DEVICE](self._r(), self.rm * self.rn, r_at, single)
+        _put_out[Self.DEVICE](self._q(), self.qm * self.qn, q_at, single, there)
+        _put_out[Self.DEVICE](self._r(), self.rm * self.rn, r_at, single, there)

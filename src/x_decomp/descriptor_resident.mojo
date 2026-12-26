@@ -169,9 +169,9 @@ def xd_resident_op[lent: Bool = False](op: Int, p: List[Int], floats: Int, a: Li
         return dev_eye_run(p[0], xd_dim(p[1]), xd_dim(p[2]))
     if op == XD_DEV_LU_ANSWERS:
         comptime if LU_RESIDENT_ENTRIES:
-            # a = [a, l, u, p], p = [ilu, ipv, n, permute, want]
+            # a = [a, l, u, p], p = [ilu, ipv, n, permute (bit 1: the four addresses are device memory), want]
             return dev_lu_answers_run(xd_f32(a[0]), xd_f32(a[1]), xd_f32(a[2]), xd_f32(a[3]), p[0], p[1], xd_dim(p[2]),
-                                      p[3] != 0, p[4])
+                                      p[3] & 1 != 0, p[4], p[3] & 2 != 0)
         raise Error("x_decomp native ABI: this binding has no resident LU pair")
     if op == XD_DEV_FROM_TRAIN:
         # lane vdf-linalg6: p = [train handle, dst id, n]

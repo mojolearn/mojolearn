@@ -22,6 +22,7 @@ every bit on its own, the same integers on every column.
 
 ON THE HOST, on every column: the admission, and a design's own numbers (a sequence's step). CARE: once
 per call. No state."""
+from max.gpu.host import DeviceBuffer
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import (
@@ -47,7 +48,9 @@ from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_here, samples_of
-from signal.samples_run import SampleTables, samples_list, samples_run, samples_words, window_table
+from signal.samples_run import (
+    SampleTables, samples_down, samples_list, samples_on, samples_room, samples_run, samples_words, window_table,
+)
 from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
@@ -102,8 +105,9 @@ def _none() -> List[UInt64]:
 
 
 def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """Arrays 0 signal, 1 divisor."""
+    """Arrays 0 signal, 1 divisor. A signal on the device is read there, and both answers stay there."""
     var sx = mo_array(a, q, 0)
+    var there = on_device_array(sx)
     var signal_shape = fn_shape_text(sx.dims)
     if sx.rank() > 1 or sx.count() == 0:
         raise Error("ValueError: Parameter signal must be non-empty 1d array, but its shape is " + signal_shape + "!")
@@ -118,9 +122,15 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var out = FnResult(names^, dtypes^)
     var count = max(n - d + 1, 0)
-    var signal_words = samples_of(sx)
+    var signal_words = samples_here(sx, there)
     var quot = List[UInt64]()
-    var dst = out.alloc(0, [count])
+    # a GPU's run (lane w910a: the signal went up twice, and the quotient down and up again): the signal's words go up once,
+    # and the quotient stays there for the remainder beside its one download
+    var held = List[DeviceBuffer[DType.uint64]](capacity=2)
+    comptime if DEVICE:
+        held.append(samples_on(sx.address, n, sx.dtype, there, signal_words))
+    var stay = LentAnswers(there)
+    var dst = stay.alloc(out, 0, [count])
     if count > 0:
         if den[0] == 0.0:
             raise Error("ValueError: BUG: filter coefficient a[0] == 0 not supported yet")
@@ -134,19 +144,37 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
                 s.a[j * order + j - 1] = Float64(1)
         s.b[0] = 1.0 / den[0]
         s.d[0] = s.b[0]
-        var u = List[UInt64](capacity=count)
-        for i in range(count):  # small-loop(a copy of the driven terms)
-            u.append(signal_words[i])
+        var u = List[UInt64]()
         var step = Steps(s.a.copy(), s.b.copy(), List[Float64](length=order, fill=Float64(0)))
-        var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count)
-        run.read_into(dst)
-        quot = samples_words[DType.float64](dst, count)
+        comptime if DEVICE:
+            var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count,
+                                         Int(held[0].unsafe_ptr()), FN_F64)
+            if there:
+                run.read_into(dst, 0, True)
+            else:
+                held.append(samples_room(count))
+                run.read_into(Int(held[1].unsafe_ptr()), 0, True)
+                samples_down(held[1], dst)
+        else:
+            u.reserve(count)
+            for i in range(count):  # small-loop(a copy of the driven terms)
+                u.append(signal_words[i])
+            var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count)
+            run.read_into(dst)
+            quot = samples_words[DType.float64](dst, count)
     var words = List[UInt64](capacity=d)
     for j in range(d):  # small-loop(the divisor's terms)
         words.append(dw(den[j]))
     var q2: List[Int64] = [Int64(d), Int64(count)]
     var t = SampleTables(signal_words^, quot^, words^, q2^)
-    samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, out.alloc(1, [n]))
+    comptime if DEVICE:
+        t.lend_a(Int(held[0].unsafe_ptr()), n, FN_F64)
+        if count > 0:
+            t.lend_b(dst if there else Int(held[1].unsafe_ptr()), count, FN_F64)
+        t.there = there
+    samples_run[MC_REMAINDER, DType.uint64, 1, DEVICE](t, n, 8 * d, stay.alloc(out, 1, [n]))
+    _ = held^  # read by the runs above, which have waited
+    stay.give(out)
     return out^
 
 

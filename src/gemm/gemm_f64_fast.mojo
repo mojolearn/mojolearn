@@ -25,11 +25,12 @@ from std.memory import stack_allocation
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.neural_context import process_ctx
+from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.contract import OP_NT, OP_TN
 
 comptime F64_TILE = 16
-#: the fast linalg context's name (gemm/linalg_native.mojo `_DEVCTX_SLOT` in a fast library)
-comptime _F64_CTX = "MojolearnLinalgContextFastV3"
+#: the linear algebra's one context (gemm/linalg_native.mojo `_DEVCTX_SLOT`)
+comptime _F64_CTX = XDECOMP_CTX_SLOT
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 

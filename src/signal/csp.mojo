@@ -1920,9 +1920,8 @@ def csp_transform_on[B: CspColumn](mut col: B, req: CspTransform, filters: List[
 
 
 def csp_inverse_host(x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], dst: Int) raises:
-    """MNE CSP.inverse_transform: dst[e, a, j] = X[e, j] patterns_[j, a] (N x C x k, row-major; one product a
-    word, no sum: every column computes the same words, so the host forms it for every column, across the cores
-    by epoch)."""
+    """MNE CSP.inverse_transform on the host column: dst[e, a, j] = X[e, j] patterns_[j, a] (N x C x k, row-major; one
+    product a word), across the cores by epoch. A GPU's: signal/device/csp_device.mojo `csp_inverse_device`."""
     var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=x)
     var dp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst)
     var pp = patterns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

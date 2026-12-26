@@ -1041,7 +1041,9 @@ struct _GrpStage(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime GRP_STAGE = SharedSlot[_GrpStage, "MojolearnXDecompGrpFusedStageV2", 2]
+#: one stage a numeric mode, as the context it is made on (core/session_queue.mojo XDECOMP_CTX_SLOT)
+comptime GRP_STAGE = SharedSlot[_GrpStage, ("MojolearnXDecompGrpFusedStageIdenticalV2"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompGrpFusedStageFastV2"), 2]
 
 
 def _pool_buf_view(id: Int, count: Int) raises -> DeviceBuffer[DType.float32]:

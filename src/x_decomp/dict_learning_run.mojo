@@ -173,7 +173,12 @@ def dl_sparse_encode(mut kit: DKit, x: Int, d: Int, words: EncodeWords, init: In
     var g = dl_gram(kit, d, gram)
     if index == 3:
         return kit.omp_rows(g, q, words.count)
-    var w = kit.copy_host(init) if (index == 1 and init >= 0) else kit.zeros(n, kc)
+    var w = -1
+    if index == 1 and init >= 0:
+        # (an init from the device is the kit's own copy already, `DKit.lend`, updated in place: lane w910)
+        w = init if kit.matrices[init].device >= 0 else kit.copy_host(init)
+    else:
+        w = kit.zeros(n, kc)
     return kit.lasso_rows(g, q, w, words.reg, words.max_iter, 1e-8, words.positive)
 
 

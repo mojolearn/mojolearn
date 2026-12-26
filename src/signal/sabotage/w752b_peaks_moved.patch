@@ -19,8 +19,8 @@ diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
 diff --git a/signal/peaks_fn.mojo b/signal/peaks_fn.mojo
 --- a/signal/peaks_fn.mojo
 +++ b/signal/peaks_fn.mojo
-@@ -157,3 +157,3 @@
-         # the height above the higher of the two bases
--        made.value.append(dv(t.a[peaks[i]]) - max(dv(t.a[made.left[i]]), dv(t.a[made.right[i]])))
-+        made.value.append(dv(t.a[peaks[i]]) - min(dv(t.a[made.left[i]]), dv(t.a[made.right[i]])))  # SABOTAGE w752b-peaks-moved: the lower valley, both columns
+@@ -200,3 +200,3 @@
+         made.value.append(_sample[TAKEN](samples, seen, peaks[i], 3 * i)
+-                          - max(_sample[TAKEN](samples, seen, left, 3 * i + 1), _sample[TAKEN](samples, seen, right, 3 * i + 2)))
++                          - min(_sample[TAKEN](samples, seen, left, 3 * i + 1), _sample[TAKEN](samples, seen, right, 3 * i + 2)))  # SABOTAGE w752b-peaks-moved: the lower valley, both columns
          flat = flat or made.value[i] == 0.0

@@ -156,7 +156,7 @@
       "signature": ["a", "domain", "rank", "*", "device"],
       "entry": {"operation": 9},
       "arrays": [
-        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, real, of any number of axes."},
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, real, of any number of axes."},
         {"name": "domain", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "doc": "The footprint, as many axes as a, each of odd length."}],
       "params": [{"name": "rank", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 32}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rank, from 0; a negative one counts from the largest."}, "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered array, a's shape."}],
@@ -168,7 +168,7 @@
       "signature": ["volume", "kernel_size", "*", "device"],
       "entry": {"operation": 10},
       "aux_counts": [{"address": 3, "count": {"int": 30}}],
-      "arrays": [{"name": "volume", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, real, of any number of axes."}],
+      "arrays": [{"name": "volume", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, real, of any number of axes."}],
       "params": ["kernel_size", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered array, volume's shape."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -179,7 +179,7 @@
       "signature": ["input", "kernel_size", "*", "device"],
       "entry": {"operation": 11},
       "aux_counts": [{"address": 3, "count": {"int": 30}}],
-      "arrays": [{"name": "input", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, 2-D, real."}],
+      "arrays": [{"name": "input", "role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The array, 2-D, real."}],
       "params": ["kernel_size", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered array, input's shape."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}

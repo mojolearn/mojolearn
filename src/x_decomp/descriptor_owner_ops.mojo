@@ -113,6 +113,13 @@ def xd_owner_common_op[E: Exec, D: RDev, RES: Bool](op: Int, a: List[Int], p: Li
         var nc = xd_dim(p[2])
         if p[7] == RSVD_RANGE:
             # lane w818: the range finder alone (utils.extmath.randomized_range_finder): a[1] its basis, nc its size
+            # (lane w910: p[10] and p[11] the pool ids of A and the basis on the device, their addresses then unread)
+            if p[10] >= 0 or p[11] >= 0:
+                comptime if not RES:
+                    raise Error("x_decomp_randomized_range_finder: device operands need a resident binding")
+                var none = F32Ptr(unsafe_from_address=Int(0))
+                randomized_range_finder_run[E, D, RES](none, none, rows, cols, nc, p[4], p[14], p[8], p[10], p[11])
+                return rows
             randomized_range_finder_run[E, D, RES](xd_f32(a[0]), xd_f32(a[1]), rows, cols, nc, p[4], p[14], p[8])
             return rows
         var deferred = p[9] != 0

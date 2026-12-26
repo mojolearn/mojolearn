@@ -21,6 +21,7 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_COHERENCE     |Pxy|^2 / (Pxx Pyy) at one frequency of one line
   MC_REMAINDER     one term of a division's remainder
   MC_REGISTER_BIT  one bit of a shift register's sequence, by the powers of its step
+  MC_TAKEN         the sample at one place of a list of places (what a peak's host steps read of a signal on the device)
   MC_IMPULSE       one word at one place, zero elsewhere
   MC_ROOT, MC_SPIRAL, MC_ARC  one point of a chirp transform: a root of one, a power of a ratio, a frequency's place
   MC_PRODUCT, MC_RADIAL  one tap of a filter of two dimensions: the product of two filters' taps, or one filter read at
@@ -31,9 +32,9 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_STATE_RESPONSE  the frequency response of a system of matrices at one point (`state_response`)
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
-is run from rest (`forced_block`); the blocks' first states are the states of the system A^LTI_BLOCK whose inputs those
-are, a simulation again (signal/lti_fn.mojo `_carried`); then every block is run from its first state, one thread a block
-(`simulate_block`): the same order of operations on every column.
+is run from rest (`forced_block`); the blocks' first states, a chain over the blocks, are a scan of those with the powers of
+A^LTI_BLOCK, one launch each time the reach doubles (`carried_state`, signal/samples_run.mojo `carry_run`); then every block
+is run from its first state, one thread a block (`simulate_block`): the same order of operations on every column.
 
 Nothing here allocates, launches or keeps state."""
 from std.bit import pop_count
@@ -95,6 +96,8 @@ comptime DUAL_RUN = 256
 comptime _DECIBELS = bitcast[DType.uint64](Float64(8.685889638065035))  # 20 / log 10
 comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
 comptime _DEGREES = bitcast[DType.uint64](Float64(180.0))
+
+comptime MC_TAKEN = 99
 
 #: the places one count covers, and the points one noise sum covers
 comptime FLAG_RUN = 256
@@ -447,6 +450,24 @@ def forced_block[WIDE: Bool](block: Int, a: DW, b: DW, q: MIntPtr, dst: DW, own:
 
 
 @always_inline
+def carried_state(e: Int, p: DW, f: DW, s: Int, reach: Int) -> D64:
+    """State e of the blocks' rows (s states a row) after one step of their scan: row b's own part and `reach` rows' of the
+    ones before it, f[b] + p f[b - reach], p the system's power over `reach` blocks. A state at rest adds nothing, however
+    large its column of the power is."""
+    var v = f.unsafe_load(e)
+    var row = e // s
+    if row < reach:
+        return v
+    var line = (e - row * s) * s
+    var from_at = (row - reach) * s
+    for j in range(s):  # the states of the row before
+        var x = f.unsafe_load(from_at + j)
+        if x << 1 != 0:
+            v = dadd(v, dmul(p.unsafe_load(line + j), x))
+    return v
+
+
+@always_inline
 def simulate_block[WIDE: Bool](block: Int, a: DW, b: DW, c: DW, q: MIntPtr, dst: DW, states: DW, own: DW):
     """Every step of a block: its outputs C x + D u at dst and (q[4] 1) its states at `states`, a row a step. q: s
     states, m inputs, the outputs, the steps of the whole simulation; a: `_advance`'s, then C (outputs x s) and D (outputs
@@ -746,6 +767,8 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return _bases(e, a, q)
     elif OP == MC_WIDTH:
         return _width(e, a, b, q)
+    elif OP == MC_TAKEN:
+        return CW(a.unsafe_load(Int(q.unsafe_load(e))), D64_ZERO)  # q: the places
     elif OP == MC_IMPULSE:
         # q[0] the place; c[0] the word there (a float64 word, or a whole number's), 0 being zero in both
         return CW(c.unsafe_load(0) if e == Int(q.unsafe_load(0)) else D64_ZERO, D64_ZERO)

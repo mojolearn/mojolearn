@@ -166,11 +166,23 @@ struct DesignRun[DEVICE: Bool](Movable):
         """`values` as the words from `at` on."""
         if len(values) == 0:
             return
-        var part = self.there[0].create_sub_buffer[DType.uint64](at, len(values))
-        var up = transfer_upload_list[DType.uint64](self.ctx[0], values, len(values), len(values))
-        self.ctx[0].enqueue_copy(dst_buf=part, src_buf=up)
-        self.parts.append(part^)
-        self.parts.append(up^)
+        comptime if Self.DEVICE:
+            var part = self.there[0].create_sub_buffer[DType.uint64](at, len(values))
+            var up = transfer_upload_list[DType.uint64](self.ctx[0], values, len(values), len(values))
+            self.ctx[0].enqueue_copy(dst_buf=part, src_buf=up)
+            self.parts.append(part^)
+            self.parts.append(up^)
+        else:
+            for i in range(len(values)):  # small-loop(a round's penalties: signal/line_run.mojo `Smoother`)
+                self.words[at + i] = values[i]
+
+    def clear(mut self, at: Int, count: Int) raises:
+        """`count` words from `at` on are 0 before any step writes them (the host's words start as 0)."""
+        comptime if Self.DEVICE:
+            if count > 0:
+                var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
+                self.ctx[0].enqueue_memset(part, UInt64(0))
+                self.parts.append(part^)
 
     def lend(mut self, at: Int, address: Int, count: Int, dtype: Int) raises:
         """The `count` numbers of member dtype `dtype` (float32 or float64) at device `address` as the words from `at` on."""

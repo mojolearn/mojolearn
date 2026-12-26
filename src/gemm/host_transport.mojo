@@ -32,6 +32,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.shared_slot import SharedSlot
 from core.ctx_key import ctx_cache_key
+from core.device_lent import device_answer_end, device_view
+from core.fn_entry_kit import FN_F32
+from core.hostptr import i32_ptr, i8_ptr, u16_ptr
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -124,9 +127,12 @@ struct GemmHostLease(Movable):
     `release()` before the lease ends (after the call's final wait)."""
 
     var held: Bool
+    #: lane w910: the call's product stays at its device address (`gemm_product_f32`, `gemm_down_f32`)
+    var stays: Bool
 
-    def __init__(out self) raises:
+    def __init__(out self, stays: Bool = False) raises:
         self.held = False
+        self.stays = stays
         var p = GEMM_POOL.get_or_create_ptr()
         var flag = UnsafePointer(to=p[].busy)
         var old = Atomic.fetch_add[ordering = Ordering.SEQUENTIAL](flag, Int64(1))
@@ -242,6 +248,61 @@ def gemm_up_u16(ctx: DeviceContext, lease: GemmHostLease, mut dst: DeviceBuffer[
         ctx.enqueue_copy(dst_buf=dst.create_sub_buffer[DType.uint16](0, n), src_ptr=src)
 
 
+# AN OPERAND AND THE PRODUCT, WHEREVER THEY LIE (lane w910, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2).
+# `lent`: the address is device memory another owner keeps past the call, on the session's queue, which is this family's
+# (gemm/linalg_native.mojo `_DEVCTX_SLOT`): the operand is a view of it (core/device_lent.mojo `device_view`), nothing
+# allocated or copied. A host address: the role's pooled buffer and its one raw upload, as before. One Bool test an
+# operand a call, never inside a loop over elements.
+
+
+def gemm_operand_f32(ctx: DeviceContext, lease: GemmHostLease, role: Int, src: F32P, n: Int,
+                     lent: Bool) raises -> DeviceBuffer[DType.float32]:
+    """`n` floats of an operand on the device."""
+    if lent:
+        return device_view[DType.float32](ctx, Int(src), n)
+    var words = lease.f32(ctx, role, n)
+    gemm_up_f32(ctx, words, src, n)
+    return words^
+
+
+def gemm_operand_u16(ctx: DeviceContext, lease: GemmHostLease, role: Int, address: Int, n: Int,
+                     lent: Bool) raises -> DeviceBuffer[DType.uint16]:
+    """`n` bfloat16 bit patterns of an operand on the device."""
+    if lent:
+        return device_view[DType.uint16](ctx, address, n)
+    var words = lease.u16(ctx, role, n)
+    gemm_up_u16(ctx, lease, words, u16_ptr(address), n)
+    return words^
+
+
+def gemm_operand_i8(ctx: DeviceContext, lease: GemmHostLease, role: Int, address: Int, n: Int,
+                    lent: Bool) raises -> DeviceBuffer[DType.int8]:
+    """`n` int8 codes of an operand on the device."""
+    if lent:
+        return device_view[DType.int8](ctx, address, n)
+    var words = lease.i8(ctx, role, n)
+    ctx.enqueue_copy(dst_buf=words, src_ptr=i8_ptr(address))
+    return words^
+
+
+def gemm_operand_i32(ctx: DeviceContext, lease: GemmHostLease, role: Int, address: Int, n: Int,
+                     lent: Bool) raises -> DeviceBuffer[DType.int32]:
+    """`n` int32 row exponents of an operand on the device."""
+    if lent:
+        return device_view[DType.int32](ctx, address, n)
+    var words = lease.i32(ctx, role, n)
+    ctx.enqueue_copy(dst_buf=words, src_ptr=i32_ptr(address))
+    return words^
+
+
+def gemm_product_f32(ctx: DeviceContext, lease: GemmHostLease, dst: F32P, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The `n` floats the product is written into: the answer's own device words where the product stays there
+    (`lease.stays`), else the pooled buffer `gemm_down_f32` downloads."""
+    if lease.stays:
+        return device_view[DType.float32](ctx, Int(dst), n)
+    return lease.f32(ctx, ROLE_C, n)
+
+
 @always_inline
 def _down_canon(dst: F32P, n: Int):
     """The NaN words of a downloaded GEMM result `dst[0, n)` made the one
@@ -257,7 +318,11 @@ def gemm_down_f32(ctx: DeviceContext, lease: GemmHostLease, src: DeviceBuffer[DT
     so this is where a GEMM result leaves the device: with
     NAN_CANON_ON (default on) each chunk's NaN
     words become the one canonical word right after its host copy, while the
-    copy engine fills the other half (`_down_canon`). No other word moves."""
+    copy engine fills the other half (`_down_canon`). No other word moves.
+    A product that stays on the device (`lease.stays`, lane w910) is published there and nothing is downloaded."""
+    if lease.stays:
+        device_answer_end(ctx, Int(dst), n, FN_F32)
+        return
     if n <= 0:
         ctx.synchronize()
         return

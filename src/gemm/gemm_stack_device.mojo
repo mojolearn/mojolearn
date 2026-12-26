@@ -35,7 +35,7 @@ from max.gpu.host import DeviceContext
 from gemm.checks.gemm_fold import contract_partition
 from gemm.checks.gemm_identical import FLAT_TPB, _flat_cell_body, gemm_operand_strides
 from gemm.host_entry import identical_gemm_host
-from gemm.host_transport import F32P, GemmHostLease, ROLE_A, ROLE_B, ROLE_C, gemm_down_f32, gemm_up_f32
+from gemm.host_transport import F32P, GemmHostLease, ROLE_A, ROLE_B, gemm_down_f32, gemm_operand_f32, gemm_product_f32
 from gemm.stack_axes import (
     STACK_AXIS_WORDS, stack_axes_count, stack_axes_matrices, stack_axes_words, stack_product_at,
 )
@@ -84,20 +84,19 @@ def gemm_stack_kernel(
 
 
 def _stack_launch(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int, n: Int, k: Int, op: Int,
-                  axes: List[Int]) raises:
-    """One launch over the stack `axes`: the operands uploaded once, the products downloaded together."""
+                  axes: List[Int], there: Int) raises:
+    """One launch over the stack `axes`: the operands uploaded once, the products downloaded together; an operand or the
+    products that lie on the device (`there`, gemm/host_entry.mojo `identical_gemm_host`) stay there."""
     var count = stack_axes_count(axes)
     var floats_a = stack_axes_matrices(axes, 1) * m * k
     var floats_b = stack_axes_matrices(axes, 2) * n * k
     var total = count * m * n
     var words = stack_axes_words(axes)
-    var lease = GemmHostLease()
-    var da = lease.f32(ctx, ROLE_A, floats_a)
-    var db = lease.f32(ctx, ROLE_B, floats_b)
-    var dc = lease.f32(ctx, ROLE_C, total)
+    var lease = GemmHostLease(there & 1 != 0)
+    var da = gemm_operand_f32(ctx, lease, ROLE_A, a, floats_a, there & 2 != 0)
+    var db = gemm_operand_f32(ctx, lease, ROLE_B, b, floats_b, there & 4 != 0)
+    var dc = gemm_product_f32(ctx, lease, c, total)
     var dx = lease.i32(ctx, ROLE_A, len(words))
-    gemm_up_f32(ctx, da, a, floats_a)
-    gemm_up_f32(ctx, db, b, floats_b)
     ctx.enqueue_copy(dst_buf=dx, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
     var part = contract_partition(k)
     var st = gemm_operand_strides(op, m, n, k)
@@ -118,9 +117,10 @@ def _stack_launch(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int, n: Int,
 
 
 def gemm_stack_device_run(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int, n: Int, k: Int, op: Int,
-                          axes: List[Int]) raises:
+                          axes: List[Int], there: Int = 0) raises:
     """Every product of the stack (`axes`: gemm/stack_axes.mojo) into `c`, contiguous; waits. The extents are positive
-    and `op` is one of the contract's (the caller's checks)."""
+    and `op` is one of the contract's (the caller's checks). `there`: which of c, a and b (bits 0, 1, 2) are device
+    memory on `ctx`'s queue (`identical_gemm_host`)."""
     var count = stack_axes_count(axes)
     if not stack_one_launch(m, n, k, count):
         var words = stack_axes_words(axes)
@@ -128,7 +128,7 @@ def gemm_stack_device_run(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int,
         var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
         for t in range(count):  # driver-loop: over products that each fill the device (THE RULE)
             var p = stack_product_at(t, lead, at)
-            identical_gemm_host(ctx, c + t * m * n, a + p[0] * m * k, b + p[1] * n * k, m, n, k, op)
+            identical_gemm_host(ctx, c + t * m * n, a + p[0] * m * k, b + p[1] * n * k, m, n, k, op, there)
         _ = len(words)  # read through `at` above
         return
     # the parts still to run, each [its first product, a's first matrix, b's first matrix, its axes ...]: the whole
@@ -149,7 +149,7 @@ def gemm_stack_device_run(ctx: DeviceContext, c: F32P, a: F32P, b: F32P, m: Int,
         var floats = ((stack_axes_matrices(own, 1) * m + stack_axes_matrices(own, 2) * n) * k + products * m * n)
         var work = products * m * n * k
         if len(own) == 0 or (floats <= STACK_LAUNCH_FLOATS and work <= STACK_LAUNCH_FMAS):
-            _stack_launch(ctx, c + first * m * n, a + first_a * m * k, b + first_b * n * k, m, n, k, op, own)
+            _stack_launch(ctx, c + first * m * n, a + first_a * m * k, b + first_b * n * k, m, n, k, op, own, there)
             continue
         var extent = own[0]
         var pieces = max(2, max((floats + STACK_LAUNCH_FLOATS - 1) // STACK_LAUNCH_FLOATS,

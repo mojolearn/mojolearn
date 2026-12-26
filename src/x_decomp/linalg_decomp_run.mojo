@@ -89,15 +89,16 @@ def ld_dev_lu_factor_train_run(mut kit: DKit, a_handle: Int, da: Int, dlu: Int, 
     return Int(kit.word(info))
 
 
-def ld_dev_lu_solve_pair_run(mut kit: DKit, da: Int, dlu: Int, dp: Int, bm: Int, refine: Bool) raises -> Int:
+def ld_dev_lu_solve_pair_run(mut kit: DKit, da: Int, dlu: Int, dp: Int, bm: Int, refine: Bool,
+                             transposed: Bool = False) raises -> Int:
     """`lu_solve` of a device right-hand side on a resident pair (lane vdf-tail-b): XD_DEV_LU_SOLVE_IN reads the
     pair's LU, pivots and A (pool ids) and B (kit matrix bm, adopted) in place and writes X into a new pool matrix:
-    the host operand's XD_DEV_LU_SOLVE on the same words. Returns x."""
+    the host operand's XD_DEV_LU_SOLVE on the same words. `transposed` (lane w910): A^T x = b, never refined. Returns x."""
     var n = kit.nrows(bm)
     var nrhs = kit.ncols(bm)
     var x = kit.device_output(n, nrhs)
     _ = kit.xd(XD_DEV_LU_SOLVE_IN, List[Int](), [dlu, dp, da, kit.device(bm), kit.matrices[x].device, n, nrhs,
-               1 if refine else 0], List[Float64]())
+               2 if transposed else (1 if refine else 0)], List[Float64]())
     return x
 
 
@@ -136,9 +137,12 @@ def ld_dev_lu_factor_run(kit: DKit, a_address: Int, lu_address: Int, piv_address
     return kit.xd(XD_DEV_LU_FACTOR, addresses, [da, dlu, dp, n], List[Float64]())
 
 
-def ld_dev_lu_answers_run(kit: DKit, addresses: List[Int], dlu: Int, dp: Int, n: Int, permute: Bool, want: Int) raises -> Int:
-    # linalg.lu of one square matrix on the device (lane w778): addresses a, l, u, p; < 0 when a is not finite.
-    return kit.xd(XD_DEV_LU_ANSWERS, addresses, [dlu, dp, n, 1 if permute else 0, want], List[Float64]())
+def ld_dev_lu_answers_run(kit: DKit, addresses: List[Int], dlu: Int, dp: Int, n: Int, permute: Bool, want: Int,
+                          there: Bool = False) raises -> Int:
+    # linalg.lu of one square matrix on the device (lane w778): addresses a, l, u, p (device memory with `there`: lane
+    # w910); < 0 when a is not finite.
+    return kit.xd(XD_DEV_LU_ANSWERS, addresses, [dlu, dp, n, (1 if permute else 0) | (2 if there else 0), want],
+                  List[Float64]())
 
 
 def ld_device_buffers(mut kit: DKit, n: Int) raises -> Tuple[Int, Int, Int]:
@@ -337,8 +341,15 @@ def ld_dev_lstsq_run(mut kit: DKit, a_handle: Int, b_handle: Int, m: Int, nn: In
 def ld_dev_rsvd_run(mut kit: DKit, m_handle: Int, rows: Int, cols: Int, mut params: List[Int]) raises -> Tuple[Int, Int, Int]:
     """`randomized_svd(M, ...)` of a device array after admission: M adopted, U / S / Vt device outputs, their pool ids
     (and M's) in params[10..13] in place of the four addresses (unread), then the one driver. Returns (u, s, vt)."""
-    var kc = params[2]
     var x = kit.adopt(m_handle, rows, cols, "M")
+    return ld_dev_rsvd_on(kit, x, params)
+
+
+def ld_dev_rsvd_on(mut kit: DKit, x: Int, mut params: List[Int]) raises -> Tuple[Int, Int, Int]:
+    """`ld_dev_rsvd_run` of the kit's own device matrix M (lane w910)."""
+    var rows = kit.nrows(x)
+    var cols = kit.ncols(x)
+    var kc = params[2]
     var u = kit.device_output(rows, kc)
     var s = kit.device_output(1, kc)
     var vt = kit.device_output(kc, cols)

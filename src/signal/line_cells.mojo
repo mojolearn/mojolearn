@@ -27,6 +27,13 @@ comptime LC_STRENGTH = 69
 comptime LC_SMOOTH = 70
 comptime LC_POLYNOMIAL = 71
 comptime LC_RICKER = 72
+comptime LC_ADMITTED = 73
+
+#: the samples one element of LC_ADMITTED looks at, and what it says of them: the first that may not be there
+comptime ADMITTED_RUN = 1024
+comptime ADMITTED_WEIGHT = UInt64(1)
+comptime ADMITTED_SAMPLE = UInt64(2)
+comptime ADMITTED_WEIGHED = UInt64(3)
 
 #: the words LC_SMOOTH leaves at i5: the smoothest answer's status (0 solved, 1 a pivot not positive), the criterion
 comptime SMOOTH_WORDS = 2
@@ -286,6 +293,39 @@ def _smooth(e: Int, w: DW, a: StepArgs):
 
 
 @always_inline
+def _unbounded(v: D64) -> Bool:
+    """An infinity or a NaN."""
+    return (v >> 52) & 0x7FF == 0x7FF
+
+
+@always_inline
+def _admitted(e: Int, w: DW, a: StepArgs):
+    """Run e of a smoother's samples on the device, looked at as the host's loop looks at a host array (signal/line_run.mojo
+    `whittaker`): i0 y, i1 the weights (0: ones), i4 n, i5 the answers, two words a run: 0 or the first refusal
+    (ADMITTED_*), and the greatest weight. A sample without a bound whose weight is 0 becomes 0."""
+    var first = e * ADMITTED_RUN
+    var refused = UInt64(0)
+    var heaviest = w.unsafe_load(a.i1 + first) if a.i1 != 0 else D64_ONE
+    for i in range(first, min(first + ADMITTED_RUN, a.i4)):  # the run's samples, in order
+        var free = False
+        if a.i1 != 0:
+            var weight = w.unsafe_load(a.i1 + i)
+            if _unbounded(weight):
+                refused = ADMITTED_WEIGHT
+                break
+            free = weight << 1 == 0
+            if dgt(weight, heaviest):
+                heaviest = weight
+        if _unbounded(w.unsafe_load(a.i0 + i)):
+            if not free:
+                refused = ADMITTED_SAMPLE if a.i1 == 0 else ADMITTED_WEIGHED
+                break
+            w.unsafe_store(a.i0 + i, D64_ZERO)
+    w.unsafe_store(a.i5 + 2 * e, refused)
+    w.unsafe_store(a.i5 + 2 * e + 1, heaviest)
+
+
+@always_inline
 def _polynomial(e: Int, w: DW, a: StepArgs):
     """The weighted least-squares polynomial of degree p - 1 through y, the smoother's limit: i0 y, i1 the weights (0:
     ones), i3 the answer (n), i4 n, i5 the basis (p rows of n), i6 p. The basis is made orthogonal twice over."""
@@ -368,6 +408,8 @@ def line_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _smooth(e, w, a)
     elif CELL == LC_POLYNOMIAL:
         _polynomial(e, w, a)
+    elif CELL == LC_ADMITTED:
+        _admitted(e, w, a)
     else:
         comptime assert CELL == LC_RICKER, "signal/line_cells.mojo: no such step"
         _ricker(e, w, a)

@@ -13,10 +13,11 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 0,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 9, "ints": 13, "floats": 7},
+      "entry_result": true,
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": null},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The epochs: (epochs, channels, times)."}
       ],
       "params": [
@@ -74,7 +75,7 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies of the CSD."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits: 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "pack": {"address": 8}, "doc": "MNE's RuntimeWarnings as bits: 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
       ],
       "fixed": [{"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}],
       "conformance": {"refusal": {"param": "bandwidth", "kind": "float", "value": -2.0, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one epoch of two 16-sample channels at sfreq 16 (bandwidth None: half-bandwidth 4, low-bias tapers)", "values": [{"key": "sfreq", "kind": "float", "number": 16.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 16, "shape": [1, 2, 16], "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1, 0, 1, 0, -1, 0, 1, 0, -1, 1, 1, -1, -1, 1, 1, -1, -1]}]}}
@@ -88,10 +89,11 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 1,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 9, "ints": 13, "floats": 7},
+      "entry_result": true,
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": null},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The epochs: (epochs, channels, times)."}
       ],
       "params": [
@@ -129,7 +131,7 @@
          "bound": "t // 2 + 1", "count": {"output": "sizes", "at": 0}, "doc": "The frequencies."},
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"},
-        {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits: 2 low_bias kept no taper above 0.9."}
+        {"name": "warnings", "kind": "scalar", "dtype": "I64", "pack": {"address": 8}, "doc": "MNE's RuntimeWarnings as bits: 2 low_bias kept no taper above 0.9."}
       ],
       "fixed": [{"int": 4, "value": 0}, {"int": 5, "value": -1}, {"int": 8, "value": 250}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}]
     },
@@ -142,12 +144,13 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 2,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 9, "ints": 13, "floats": 7},
+      "entry_result": true,
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}, "f": {"int": 3}, "m": null, "u": null},
       "sizes": {"address": 7},
       "aux_counts": [{"address": 2, "count": {"int": 4}}],
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "data", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The epochs: (epochs, channels, times)."},
         {"name": "freqs", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[f]", "pack": {"address": 1}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The frequencies of interest in Hz (all positive)."}
@@ -209,11 +212,12 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 3,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 9, "ints": 13, "floats": 7},
+      "entry_result": true,
       "dims": {"s": {"int": 0}, "t": {"int": 1}, "f": null},
       "sizes": {"address": 7},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[s,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The signals, one per row."}
       ],
       "params": [
@@ -269,10 +273,11 @@
       "entry": {"table": "mojolearn.signal.cross.v1", "operation": 4,
                 "host": "signal/host/cross_entry_host.mojo signal_cross_host_v1",
                 "device": "signal/device/cross_entry_device.mojo signal_cross_device_v1",
-                "layout": "descriptor", "addresses": 8, "ints": 12, "floats": 7},
+                "layout": "descriptor", "addresses": 9, "ints": 13, "floats": 7},
+      "entry_result": true,
       "dims": {"e": {"int": 0}, "c": {"int": 1}, "t": {"int": 2}},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 12}, "cast_from": ["F64"], "shape": "[e,c,t]", "pack": {"address": 0}, "min_rows": 1,
          "finite_text": "ValueError: {fn}(): {name} must be finite", "doc": "The epochs: (epochs, channels, times)."}
       ],
       "params": [

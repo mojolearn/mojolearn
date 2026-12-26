@@ -10,6 +10,7 @@ import of the resident kernels. The pool's writers (alloc, free, trim) and every
 POOL: a freed buffer is kept and handed to the next request that fits (capacity >= n and <= 2n), so a fit allocates
 each shape once. Free capacity past POOL_KEEP_BYTES is released after a sync (x_decomp/resident.mojo's note)."""
 from max.gpu.host import DeviceBuffer
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime POOL_KEEP_BYTES = 1 << 30
@@ -58,7 +59,9 @@ struct _Pool(Defaultable, Movable):
         self.trimming = False
 
 
-comptime X_DECOMP_POOL = SharedSlot[_Pool, "MojolearnXDecompPoolV3", 3]
+#: one pool a numeric mode: its buffers are of the mode's own session context (core/session_queue.mojo)
+comptime X_DECOMP_POOL = SharedSlot[_Pool, ("MojolearnXDecompPoolIdenticalV3"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompPoolFastV3"), 3]
 
 
 def pool_buffer(id: Int, n: Int) raises -> DeviceBuffer[DType.float32]:

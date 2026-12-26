@@ -37,7 +37,7 @@ from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
 )
 from core.member_abi import (
-    MemberPlan, MemberCall, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
+    MemberPlan, member_block_view, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F64,
 )
 from core.ignored_y_admit import ignored_y_check  # lane w6-core: the ignored y's one body
 from core.member_families import (
@@ -246,13 +246,6 @@ def cholesky_host_admit(operation: Int, x: MemberMatrix, fitted_n: Int) raises:
 # ---------------------------------------------------------------- the fitted shape of a state of these families
 
 
-def _scalars(plan: MemberPlan, state: Int) raises -> MemberMatrix:
-    var call = MemberCall(plan.route, state)
-    call.block = MEMBER_BLOCK_SCALARS
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    return call.dst
-
-
 def _scalar(view: MemberMatrix, at: Int) raises -> Int:
     if view.dtype != MEMBER_F64 or at >= view.rows * view.cols:
         raise Error("RuntimeError: mojolearn core: a fitted scalars block holds no word " + String(at))
@@ -276,16 +269,10 @@ def decomp_families_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -
     var shape = List[Int](length=3, fill=0)
     var family = plan.family
     if family == MEMBER_FAMILY_MANIFOLD:
-        var call = MemberCall(plan.route, state)
-        call.block = MEMBER_BLOCK_FAMILY
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-        shape[0] = call.dst.cols
-        var embedding = MemberCall(plan.route, state)
-        embedding.block = MEMBER_BLOCK_FAMILY + 1
-        _ = member_call(plan.member, MEMBER_OP_EXPORT, embedding)
-        shape[1] = embedding.dst.cols
+        shape[0] = member_block_view(plan, state, MEMBER_BLOCK_FAMILY).cols
+        shape[1] = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 1).cols
         return shape^
-    var s = _scalars(plan, state)
+    var s = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
     if family == MEMBER_FAMILY_PLS:
         shape[0] = _scalar(s, 1)
         shape[1] = _scalar(s, 2)

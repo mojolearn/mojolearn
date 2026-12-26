@@ -57,7 +57,7 @@ from signal.csp import (
     CSP_INTO_POWER, CSP_INTO_SPACE, CSP_LOG_NONE, CSP_RANK_FULL, CSP_SCALARS,
 )
 from signal.host.csp_host import csp_fit_host, csp_transform_host
-from signal.device.csp_device import csp_fit_device, csp_transform_device
+from signal.device.csp_device import csp_fit_device, csp_inverse_device, csp_transform_device
 
 comptime CSP_BLOCK_FILTERS = MEMBER_BLOCK_FAMILY
 comptime CSP_BLOCK_PATTERNS = MEMBER_BLOCK_FAMILY + 1
@@ -280,7 +280,7 @@ def _transform[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     _run_transform[DEVICE](slot, call, shape[0], shape[1], shape[2], call[].dst)
 
 
-def _inverse(slot: _Slot, call: _Call) raises:
+def _inverse[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     """MNE CSP.inverse_transform: X (n x n_components) times patterns_[:n_components]' -> n x C x n_components
     (the dst's n x (C k), row-major)."""
     var estimator = csp_estimator_name(slot[].kind())
@@ -310,7 +310,10 @@ def _inverse(slot: _Slot, call: _Call) raises:
             or dst.cols != c * k or dst.dtype != MEMBER_F32):
         raise Error("ValueError: the " + estimator + " inverse_transform buffer is a dense host float32 view of "
                     + String(x.rows) + " x " + String(c * k))
-    csp_inverse_host(x.data, x.rows, k, c, slot[].patterns, dst.data)
+    comptime if DEVICE:
+        csp_inverse_device(process_ctx[_CSP_DEVCTX_SLOT](), x.data, x.rows, k, c, slot[].patterns, dst.data)
+    else:
+        csp_inverse_host(x.data, x.rows, k, c, slot[].patterns, dst.data)
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -524,7 +527,7 @@ def _csp_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_TRANSFORM:
         _transform[DEVICE](slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM:
-        _inverse(slot, call)
+        _inverse[DEVICE](slot, call)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

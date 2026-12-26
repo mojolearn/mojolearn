@@ -56,6 +56,9 @@ struct LsRequest(Copyable, Movable):
     var precenter: Bool
     var floating: Bool
     var method: Int
+    #: lane w910, the device column alone: which words lie on the device. Bit 0 x, 1 y, 2 the frequencies / times / powers,
+    #: 3 the weights, 4 the output
+    var there: Int
 
     def __init__(out self):
         self.op = LS_OP_PERIODOGRAM
@@ -77,6 +80,7 @@ struct LsRequest(Copyable, Movable):
         self.precenter = False
         self.floating = False
         self.method = 0
+        self.there = 0
 
 
 def ls_run_host(req: LsRequest):

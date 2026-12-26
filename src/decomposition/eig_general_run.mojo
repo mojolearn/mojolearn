@@ -45,7 +45,8 @@ from decomposition.schur_order_cells import (
     SO_AT, SO_CROSSED, SO_DONE, SO_NONE, SO_REFUSED, SO_SDIM, SO_STATE, SO_WORK, so_advance, so_complex_cell,
     so_complex_z, so_far_unit, so_partner, so_unitary_unit,
 )
-from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from core.device_lent import LentAnswers
+from decomposition.tridiag_fn_run import TD_CTX_SLOT, td_answer, td_source
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_ldexp
 
@@ -80,8 +81,12 @@ struct GeRun(Movable):
     #: schur's complex form of one matrix with its parts apart (lane w778): n x n words of the caller's for Re T, Im T,
     #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
     var parts: List[GePart]
+    #: lane w910a, a GPU's run alone: bit 0 a, bit 1 b lies on the device (read there), and then every array answer but
+    #: schur's counts stays there. 0: a call given host arrays
+    var there: Int
 
     def __init__(out self):
+        self.there = 0
         self.parts = List[GePart]()
         self.nb = 0
         self.n = 0
@@ -784,8 +789,10 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
     var eigen = run.eigen
     var wantz = run.wantz
     var ctx = process_ctx[TD_CTX_SLOT]()
+    var stays = run.there != 0
+    var answers = LentAnswers(stays)
     var hb = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_copy(dst_buf=hb, src_ptr=F32Ptr(unsafe_from_address=run.a))
+    td_source(ctx, hb, run.a, total, stays)
     var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
     var wrb = ctx.enqueue_create_buffer[DType.float32](units)
     var wib = ctx.enqueue_create_buffer[DType.float32](units)
@@ -876,8 +883,8 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
             for k in range(4):  # small-loop(the two parts of the two answers)
                 ctx.enqueue_copy(dst_ptr=run.parts[k], src_buf=planes[k])
         else:
-            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=tcb)
-            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zcb)
+            td_answer(ctx, tcb, answers.alloc(fields, 0, _shape(run.batch, n, n)), 2 * total, stays, FN_F32)
+            td_answer(ctx, zcb, answers.alloc(fields, 1, _shape(run.batch, n, n)), 2 * total, stays, FN_F32)
         ctx.synchronize()
         _ = planes^
         _ = tcb^
@@ -885,17 +892,17 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
     elif not eigen:
         ctx.enqueue_function[gek_scale_kernel](h, ex, Int32(-1), Int64(cells), Int64(total), grid_dim=_grid(total),
                                                block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=hb)
+        td_answer(ctx, hb, answers.alloc(fields, 0, _shape(run.batch, n, n)), total, stays, FN_F32)
         if wantz:
-            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zb)
+            td_answer(ctx, zb, answers.alloc(fields, 1, _shape(run.batch, n, n)), total, stays, FN_F32)
         ctx.synchronize()
     else:
         var rows = 2 if run.homogeneous else 1
         var wb = ctx.enqueue_create_buffer[DType.float32](2 * rows * units)
         ctx.enqueue_function[gek_values_kernel](wr, wi, ex, _dfp(wb), Int64(n), Int64(rows), Int64(rows * units),
                                                 grid_dim=_grid(rows * units), block_dim=GE_TPB)
-        var w_at = fields.alloc(0, _shape(run.batch, 2 if run.homogeneous else 0, n))
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
+        var w_at = answers.alloc(fields, 0, _shape(run.batch, 2 if run.homogeneous else 0, n))
+        td_answer(ctx, wb, w_at, 2 * rows * units, stays, FN_F32)
         if not found:
             fields.dtypes[1] = FN_F32
             fields.dtypes[2] = FN_F32
@@ -905,17 +912,18 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if run.right else 1)
         if run.left:
             _launch_vectors[True](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vlb), n, units)
-            var vl_at = fields.alloc(1, _shape(run.batch, n, n))
-            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vl_at), src_buf=vlb)
+            var vl_at = answers.alloc(fields, 1, _shape(run.batch, n, n))
+            td_answer(ctx, vlb, vl_at, width * total, stays, FN_F32)
         if run.right:
             _launch_vectors[False](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vrb), n, units)
-            var vr_at = fields.alloc(2, _shape(run.batch, n, n))
-            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=vr_at), src_buf=vrb)
+            var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
+            td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
         ctx.synchronize()
         _ = wb^
         _ = xb^
         _ = vlb^
         _ = vrb^
+    answers.give(fields)
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = hb^
     _ = zb^

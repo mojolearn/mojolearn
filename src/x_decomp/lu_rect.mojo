@@ -22,16 +22,22 @@ where the factor is (`lur_split_host`, `lur_split_launches`: one thread a word),
 rectangular stack's in `lur_lu_device`, a square matrix's from the tuned factorization's own device buffers
 (x_decomp/s_linalg_fast.mojo `dev_lu_answers_run`).
 
-No state: a second binary compiling this file holds nothing. The device context is linalg.eigh_tridiagonal's slot by
-name (one context for the linalg functions of the decomposition unit)."""
+A STACK ON THE DEVICE (lane w910; core/device_lent.mojo): `there` reads the matrices where they lie and writes the answers
+into the RESULT's own device words; nothing crosses, and the launches are the same.
+
+No state: a second binary compiling this file holds nothing. The device context is the linear algebra's one slot, the
+session's queue (core/session_queue.mojo XDECOMP_CTX_SLOT; it was linalg.eigh_tridiagonal's until lane w910)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
+from checks.numerics import ftz
+from core.device_lent import answer_land, answer_words, device_view
 from core.host_parallel import host_parallelize
+from core.member_dtypes import MEMBER_F32, MEMBER_I32
 from core.neural_context import process_ctx
+from core.session_queue import XDECOMP_CTX_SLOT
 from x_decomp.cells import (
     F32Ptr, I32Ptr, lu_diag, lu_finish_host, lu_l_elem, lu_result_word, lu_swap_elem, lu_update_elem, trsm_step,
 )
@@ -45,9 +51,6 @@ comptime LUR_SCAL = 2
 comptime LUR_P_NONE = 0
 comptime LUR_P_ROWS = 1
 comptime LUR_P_ONES = 2
-#: decomposition/tridiag_fn_run.mojo TD_CTX_SLOT, restated (this stack module imports no family)
-comptime _CTX_SLOT = ("MojolearnLinalgTridiagContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-                      else "MojolearnLinalgTridiagContextFastV1")
 
 
 @always_inline
@@ -383,15 +386,16 @@ def lur_p_part_kernel(rows: I32Ptr, dst: F32Ptr, m: Int64, total: Int64):
 
 def lur_split_launches(ctx: DeviceContext, f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int,
                        l_out: F32Ptr, u_out: F32Ptr, p_out: F32Ptr, mut hold_f: List[DeviceBuffer[DType.float32]],
-                       mut hold_i: List[DeviceBuffer[DType.int32]]) raises:
+                       mut hold_i: List[DeviceBuffer[DType.int32]], there: Bool = False) raises:
     """linalg.lu's answers of the nb factors at `f`, with their row exchanges at `piv` (both on the device), laid out there and
-    copied down into the caller's words: L, U and what `want` (LUR_P_*) names. Enqueued: the buffers go into the holds, which
-    the caller names after its wait."""
+    copied down into the caller's words, or with `there` written where those lie on the device: L, U and what `want` (LUR_P_*)
+    names. Enqueued: the buffers go into the holds, which the caller names after its wait."""
     var steps = min(m, n)
     var orderb = ctx.enqueue_create_buffer[DType.int32](nb * m)
-    var rowsb = ctx.enqueue_create_buffer[DType.int32](nb * m)
-    var lb = ctx.enqueue_create_buffer[DType.float32](nb * m * steps)
-    var ub = ctx.enqueue_create_buffer[DType.float32](nb * steps * n)
+    # (the row numbers are an answer of their own only for LUR_P_ROWS)
+    var rowsb = answer_words[DType.int32](ctx, Int(p_out), nb * m, there and want == LUR_P_ROWS)
+    var lb = answer_words[DType.float32](ctx, Int(l_out), nb * m * steps, there)
+    var ub = answer_words[DType.float32](ctx, Int(u_out), nb * steps * n, there)
     var rows = _dip(rowsb)
     ctx.enqueue_function[lur_order_kernel](piv, _dip(orderb), rows, Int64(m), Int64(steps), Int64(nb),
                                            grid_dim=_grid(nb), block_dim=LUR_TPB)
@@ -399,16 +403,16 @@ def lur_split_launches(ctx: DeviceContext, f: F32Ptr, piv: I32Ptr, nb: Int, m: I
                                             Int64(nb * m * steps), grid_dim=_grid(nb * m * steps), block_dim=LUR_TPB)
     ctx.enqueue_function[lur_u_part_kernel](f, _dfp(ub), Int64(m), Int64(n), Int64(nb * steps * n),
                                             grid_dim=_grid(nb * steps * n), block_dim=LUR_TPB)
-    ctx.enqueue_copy(dst_ptr=l_out, src_buf=lb)
-    ctx.enqueue_copy(dst_ptr=u_out, src_buf=ub)
+    answer_land[DType.float32](ctx, lb, Int(l_out), nb * m * steps, there, MEMBER_F32)
+    answer_land[DType.float32](ctx, ub, Int(u_out), nb * steps * n, there, MEMBER_F32)
     if want == LUR_P_ROWS:
-        ctx.enqueue_copy(dst_ptr=p_out.bitcast[Int32](), src_buf=rowsb)
+        answer_land[DType.int32](ctx, rowsb, Int(p_out), nb * m, there, MEMBER_I32)
     elif want == LUR_P_ONES:
         var words = nb * m * m
-        var wb = ctx.enqueue_create_buffer[DType.float32](words)
+        var wb = answer_words[DType.float32](ctx, Int(p_out), words, there)
         ctx.enqueue_function[lur_p_part_kernel](rows, _dfp(wb), Int64(m), Int64(words), grid_dim=_grid(words),
                                                 block_dim=LUR_TPB)
-        ctx.enqueue_copy(dst_ptr=p_out, src_buf=wb)
+        answer_land[DType.float32](ctx, wb, Int(p_out), words, there, MEMBER_F32)
         hold_f.append(wb^)
     hold_i.append(orderb^)
     hold_i.append(rowsb^)
@@ -444,16 +448,22 @@ def lur_l_on_device(ctx: DeviceContext, source: DeviceBuffer[DType.float32], tar
 
 
 def lur_lu_device(src: F32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int, l_out: F32Ptr, u_out: F32Ptr,
-                  p_out: F32Ptr) raises:
-    """linalg.lu's answers of the nb rectangular matrices at `src`: up once, factored and split on the GPU, down once."""
-    var ctx = process_ctx[_CTX_SLOT]()
+                  p_out: F32Ptr, there: Bool = False) raises:
+    """linalg.lu's answers of the nb rectangular matrices at `src`: up once, factored and split on the GPU, down once. With
+    `there` `src` and the answers are device memory: one device copy (the factor works in place), and nothing crosses."""
+    var ctx = process_ctx[XDECOMP_CTX_SLOT]()
     var hold_f = List[DeviceBuffer[DType.float32]]()
     var hold_i = List[DeviceBuffer[DType.int32]]()
     var ab = ctx.enqueue_create_buffer[DType.float32](nb * m * n)
-    ctx.enqueue_copy(dst_buf=ab, src_ptr=src)
+    if there:
+        var source = device_view[DType.float32](ctx, Int(src), nb * m * n)
+        ctx.enqueue_copy(dst_buf=ab, src_buf=source)
+        hold_f.append(source^)
+    else:
+        ctx.enqueue_copy(dst_buf=ab, src_ptr=src)
     var pb = ctx.enqueue_create_buffer[DType.int32](nb * min(m, n))
     _factor_launches(ctx, ab, pb, nb, m, n, hold_f, hold_i)
-    lur_split_launches(ctx, _dfp(ab), _dip(pb), nb, m, n, permute, want, l_out, u_out, p_out, hold_f, hold_i)
+    lur_split_launches(ctx, _dfp(ab), _dip(pb), nb, m, n, permute, want, l_out, u_out, p_out, hold_f, hold_i, there)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = ab^

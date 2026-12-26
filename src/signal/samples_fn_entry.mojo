@@ -470,6 +470,7 @@ def _lags(q: FnIntPtr) raises -> FnResult:
 def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """order_filter (array 1 the footprint, 32 the rank), medfilt and medfilt2d (list 3 the window's sizes, None: 3)."""
     var x = _array(a, q, 0)
+    var there = on_device_array(x)
     var dims = x.dims.copy()
     if len(dims) == 0:
         dims.append(1)
@@ -524,14 +525,16 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
     if not single and x.dtype != FN_F64:
         raise Error("TypeError: mojolearn.signal: an array of dtype code " + String(x.dtype) + " is not a number array")
     var r = _single(String("out"), FN_F32 if single else FN_F64)
-    var dst = r.alloc(0, dims)
+    var stay = LentAnswers(there)
+    var dst = stay.alloc(r, 0, dims)
     if x.count() > 0:
         # SciPy's order_filter and medfilt are its rank_filter with the mode 'constant'; so are these: one program of one
         # pass of image/ndi_body.mojo's rank, over the caller's own words
         var p = NdiProgram(dims, Float64(0))
         p.ranked(0, 1, NdiWindow(size^, kept^, List[Float32]()), List[Int](length=nd, fill=0), IMG_FMODE_CONSTANT, rank,
                  ndi_rank_few[DType.float32]() if single else ndi_rank_few[DType.uint64]())
-        seam_ndi_ranked[DEVICE](x.address, p, single, dst)
+        seam_ndi_ranked[DEVICE](x.address, p, single, dst, there)  # (lane w912's `lent`: both addresses lie on the device)
+    stay.give(r)
     if wide and operation == SM_MEDFILT:
         r.notice(1, String("kernel_size exceeds volume extent: the volume will be zero-padded."))
     return r^

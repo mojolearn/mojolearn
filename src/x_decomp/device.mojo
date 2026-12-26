@@ -1634,7 +1634,9 @@ struct _XdStage(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime X_DECOMP_STAGE = SharedSlot[_XdStage, "MojolearnXDecompStageIdenticalV2", 2]
+#: one stage a numeric mode, as the context it is made on (core/session_queue.mojo XDECOMP_CTX_SLOT)
+comptime X_DECOMP_STAGE = SharedSlot[_XdStage, ("MojolearnXDecompStageIdenticalV2"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXDecompStageFastV2"), 2]
 
 
 def _xd_staged(n: Int) -> Bool:

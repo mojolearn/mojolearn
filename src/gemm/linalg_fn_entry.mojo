@@ -109,7 +109,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U16
 from core.member_convert import member_convert
-from core.member_dtypes import MEMBER_C64, member_dtype_name
+from core.member_dtypes import MEMBER_C64, member_dtype_bytes, member_dtype_name
 from core.device_write import DEVICE_ARRAY_BIT
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
@@ -118,14 +118,17 @@ from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
     LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16,
-    LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
+    LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16, LIN_OP_LENT,
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 # lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 37-40) and the SVD and QR sign rules
 from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 # lane w890: a call given an array where it lies on the device
-from x_decomp.descriptor_schema import XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
+from core.device_lent import LentAnswers, device_view, publish_words
+from core.device_write import on_device
+from core.session_context import sequence_ctx
+from x_decomp.descriptor_schema import XD_DEV_LENT_FINITE, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER
 from x_decomp.lent_call import LentCall, lent_inputs
 from x_decomp.linalg_ops_kit_run import OP_LE
 from checks.numerics import identical_sqrt
@@ -162,7 +165,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OP
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.expm_call import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE, pk_time_grid
-from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
+from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide, lin_expm_wide_on  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
 comptime LINALG_FN_OPERATION_COUNT = 44
@@ -744,7 +747,7 @@ def _matmul(a: _IntP, q: _IntP) raises:
         # removed by the call's shape words). Four compares on the rank-2 path, which is unchanged below
         _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b, False)
         return
-    if (q[LINALG_FN_DTYPE0] == MEMBER_F32 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F32 and rank_a == 2
+    if (_dtype_at(q, 0) == MEMBER_F32 and _dtype_at(q, 1) == MEMBER_F32 and rank_a == 2
             and rank_b == 2 and (_dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
                                          or _dim_at(a, 1, 1) == 0)):
         _matmul_degenerate(a, ta, tb)
@@ -761,6 +764,10 @@ def _matmul(a: _IntP, q: _IntP) raises:
             + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
             + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
             + "op are in this function's documentation.")
+    if a[LINALG_FN_CALL] != 0:
+        var none = List[Int]()  # no leading axis: one product
+        _stack_lent(a, lin, m, n, k, op, none, none, none, 1, True, True, True)
+        return
     if not a[LINALG_FN_OUT0]:
         _layout()
     _gemm_call(lin, LIN_OP_GEMM, a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
@@ -780,6 +787,10 @@ def _matmul_degenerate(a: _IntP, ta: Bool, tb: Bool) raises:
             + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
             + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
             + "op are in this function's documentation.")
+    if a[LINALG_FN_CALL] != 0:
+        var none = List[Int]()  # no leading axis: one product
+        _stack_lent(a, linalg_fn_entry_ref(a, LINALG_FN_LIN), m, n, k, 0, none, none, none, 1, True, True, True)
+        return
     var cells = m * n
     if cells == 0:
         return
@@ -870,6 +881,11 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
         sa *= ea
         sb *= eb
         count *= e
+    if a[LINALG_FN_CALL] != 0:
+        # (float32 operands: the schema lends no float64 one)
+        _stack_lent(a, lin, m, n, k, op, extents, step_a, step_b, count, sb == 1 and sa == count and not ta,
+                    rank_a > 1, rank_b > 1)
+        return
     if not a[LINALG_FN_OUT0]:
         _layout()
     var cells = m * n
@@ -965,13 +981,13 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
     transpose_a, 1 transpose_b; a float32 or bf16 bits, b bf16 bits; output 0 the product."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var sa = linalg_fn_shape(a, 0)
-    var a_bits = q[LINALG_FN_DTYPE0] == LINALG_FN_DT_BF16
+    var a_bits = _dtype_at(q, 0) == LINALG_FN_DT_BF16
     if a_bits:
-        _operand_bits(String("a"), q[LINALG_FN_DTYPE0], sa)
+        _operand_bits(String("a"), LINALG_FN_DT_BF16, sa)
     else:
-        _operand(String("a"), q[LINALG_FN_DTYPE0], sa)
+        _operand(String("a"), _dtype_at(q, 0), sa)
     var sb = linalg_fn_shape(a, 1)
-    _operand_bits(String("b"), q[LINALG_FN_DTYPE0 + 1], sb)
+    _operand_bits(String("b"), _dtype_at(q, 1), sb)
     # `_lin_op_and_shape` (:716-748)
     var ta = q[0] != 0
     var tb = q[1] != 0
@@ -1007,25 +1023,29 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
             + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(sa)
             + ", b.shape=" + shape_text(sb) + ", transpose_a=" + _bool_text(ta)
             + ", transpose_b=" + _bool_text(tb) + ")")
-    if not a[LINALG_FN_OUT0]:
-        _layout()
+    var there = _inputs_there(a, 0, 2) << 1
+    var dst = _matrix_out_at(a, 0, "product", MEMBER_F32, m, n, there)
     comptime if AFN_GEMM_BF16_MMA:
         # lane w641 (T3, decision D5): the fast Apple library's BF16 simdgroup GEMM, the removed linalg_fast.matmul_bf16
-        # (no identity claim; its accumulation order is the kernel's); false in every identical build
+        # (no identity claim; its accumulation order is the kernel's); false in every identical build. It takes host
+        # addresses: a call given an array on the device runs the table's operation below
         from gemm.apple_fast_bf16_public_run import afn_matmul_bf16_run
-        afn_matmul_bf16_run(a[LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[LINALG_FN_IN0 + 1], linalg_fn_count(sb),
-                            a[LINALG_FN_OUT0], m, n, k, op)
-        return
+        if there == 0:
+            afn_matmul_bf16_run(a[LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[LINALG_FN_IN0 + 1],
+                                linalg_fn_count(sb), dst, m, n, k, op)
+            return
     linalg_fn_lowbit(lin)
     # params (mirrored in gemm_bf16_binding): m, n, k, op, a_bf16
-    _ = _lin_call(lin, LIN_OP_GEMM_BF16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]],
-                  [m, n, k, op, 1 if a_bits else 0])
+    _lin_run(lin, LIN_OP_GEMM_BF16, there, [dst, a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]],
+             [m, n, k, op, 1 if a_bits else 0])
 
 
 struct _Int8Operand(Movable):
     """One int8 operand of matmul_int8: its codes and exponents (the caller's, or this call's quantization)."""
     var codes: Int
     var exponents: Int
+    #: lane w910: bit 0, the codes are on the device; bit 1, the exponents
+    var there: Int
     var rows: Int
     var cols: Int
     var owned_codes: List[Int8]
@@ -1034,6 +1054,7 @@ struct _Int8Operand(Movable):
     def __init__(out self):
         self.codes = 0
         self.exponents = 0
+        self.there = 0
         self.rows = 0
         self.cols = 0
         self.owned_codes = List[Int8]()
@@ -1046,7 +1067,7 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
     `lin_quantize_int8`, which reads the low-bit profile first)."""
     var operand = _Int8Operand()
     var shape = linalg_fn_shape(a, which)
-    var dtype = q[LINALG_FN_DTYPE0 + which]
+    var dtype = _dtype_at(q, which)
     var has_exponents = linalg_fn_given(a, which + 1)
     if dtype == LINALG_FN_DT_I8:
         if not has_exponents:
@@ -1060,6 +1081,7 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
                 + ", want (" + String(shape[0]) + ",)")
         operand.codes = a[LINALG_FN_IN0 + which]
         operand.exponents = a[LINALG_FN_IN0 + which + 1]
+        operand.there = _inputs_there(a, which, 2)
         operand.rows = shape[0]
         operand.cols = shape[1]
         return operand^
@@ -1069,6 +1091,15 @@ def _int8_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) r
     _operand(name, dtype, shape)
     operand.rows = shape[0]
     operand.cols = shape[1]
+    if _inputs_there(a, which, 1) != 0:
+        # lane w910: a float32 matrix on the device is quantized there, into words this call's `LentCall` holds
+        operand.codes = _lent_call(a)[].made.room((operand.rows * operand.cols + 3) // 4)
+        operand.exponents = _lent_call(a)[].made.room(operand.rows)
+        operand.there = 3
+        linalg_fn_lowbit(lin)
+        _lin_run(lin, LIN_OP_QUANTIZE_INT8, 7, [operand.codes, operand.exponents, a[LINALG_FN_IN0 + which]],
+                 [operand.rows, operand.cols])
+        return operand^
     # unfilled, as the door's `lin_quantize_int8` allocates them (admitted_unfilled): the quantizer writes every code
     # and every row exponent
     operand.owned_codes = List[Int8](unsafe_uninit_length=max(operand.rows * operand.cols, 1))
@@ -1094,12 +1125,11 @@ def _matmul_int8(a: _IntP, q: _IntP) raises:
     if k != kb:
         raise Error("mojolearn.linalg.matmul_int8: contracted extents differ, a "
             + "gives k=" + String(k) + " and b gives k=" + String(kb))
-    if not a[LINALG_FN_OUT0]:
-        _layout()
+    var there = (oa.there << 1) | (ob.there << 3)
+    var dst = _matrix_out_at(a, 0, "product", MEMBER_F32, m, n, there)
     linalg_fn_lowbit(lin)
     # `params` is `[m, n, k]`, mirrored in `gemm_int8_binding`
-    _ = _lin_call(lin, LIN_OP_GEMM_INT8, [a[LINALG_FN_OUT0], oa.codes, oa.exponents, ob.codes, ob.exponents],
-                  [m, n, k])
+    _lin_run(lin, LIN_OP_GEMM_INT8, there, [dst, oa.codes, oa.exponents, ob.codes, ob.exponents], [m, n, k])
     _ = len(oa.owned_codes)  # read through their addresses above
     _ = len(oa.owned_exponents)
     _ = len(ob.owned_codes)
@@ -1111,6 +1141,8 @@ struct _Int15Operand(Movable):
     var hi: Int
     var lo: Int
     var exponents: Int
+    #: lane w910: which of the three lie on the device, bits 0 to 2
+    var there: Int
     var rows: Int
     var cols: Int
     var owned_hi: List[Int8]
@@ -1121,6 +1153,7 @@ struct _Int15Operand(Movable):
         self.hi = 0
         self.lo = 0
         self.exponents = 0
+        self.there = 0
         self.rows = 0
         self.cols = 0
         self.owned_hi = List[Int8]()
@@ -1145,6 +1178,7 @@ def _int15_planes(a: _IntP, which: Int, name: String, who: String, mut dst: _Int
     dst.hi = a[LINALG_FN_IN0 + which]
     dst.lo = a[LINALG_FN_IN0 + which + 1]
     dst.exponents = a[LINALG_FN_IN0 + which + 2]
+    dst.there = _inputs_there(a, which, 3)
     dst.rows = sh[0]
     dst.cols = sh[1]
 
@@ -1169,7 +1203,7 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
     """`_lin_int15_operand(x, name)` (:832-847): a (hi, lo, exponents) triple (C: `name` int8 hi with `name`_lo
     and `name`_exponents, N3), or a float32 matrix quantized here."""
     var operand = _Int15Operand()
-    var dtype = q[LINALG_FN_DTYPE0 + which]
+    var dtype = _dtype_at(q, which)
     var parts = (1 if linalg_fn_given(a, which + 1) else 0) + (1 if linalg_fn_given(a, which + 2) else 0)
     if parts == 2 and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
         # lane w64-r-int-arrays (box job cpc1-0006, conv_c.or298: "a_lo of dtype code 2 is not accepted"): the hi plane
@@ -1190,6 +1224,7 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
                 + "outside the int8 range (refused, never wrapped)")
         _int15_planes(a, which, name, String("matmul_int15"), operand)
         operand.hi = Int(operand.owned_hi.unsafe_ptr())
+        operand.there &= 6  # (the narrowed plane is this call's host words)
         return operand^
     if dtype == LINALG_FN_DT_I8:
         if parts != 2:
@@ -1202,6 +1237,18 @@ def _int15_operand(lin: EntryRef, a: _IntP, q: _IntP, which: Int, name: String) 
             + "with the int8 hi plane in " + name + "; a float32 " + name + " is quantized by the call")
     var shape = linalg_fn_shape(a, which)
     _operand(name, dtype, shape)
+    if _inputs_there(a, which, 1) != 0:
+        # lane w910: quantized on the device, into words this call's `LentCall` holds
+        operand.rows = shape[0]
+        operand.cols = shape[1]
+        operand.hi = _lent_call(a)[].made.room((shape[0] * shape[1] + 3) // 4)
+        operand.lo = _lent_call(a)[].made.room((shape[0] * shape[1] + 3) // 4)
+        operand.exponents = _lent_call(a)[].made.room(shape[0])
+        operand.there = 7
+        _int15(lin)
+        _lin_run(lin, LIN_OP_QUANTIZE_INT15, 15,
+                 [operand.hi, operand.lo, operand.exponents, a[LINALG_FN_IN0 + which]], [shape[0], shape[1]])
+        return operand^
     _int15_quantize_into(lin, a[LINALG_FN_IN0 + which], shape[0], shape[1], operand)
     return operand^
 
@@ -1223,12 +1270,11 @@ def _matmul_int15(a: _IntP, q: _IntP) raises:
     if k > LINALG_FN_INT15_MAX_K:
         raise Error("mojolearn.linalg.matmul_int15: k=" + String(k) + " is above " + String(LINALG_FN_INT15_MAX_K)
             + ", the largest contracted extent " + String(LINALG_FN_PROFILE_INT15) + " accepts (contract W-4)")
-    if not a[LINALG_FN_OUT0]:
-        _layout()
+    var there = (oa.there << 1) | (ob.there << 4)
+    var dst = _matrix_out_at(a, 0, "product", MEMBER_F32, m, n, there)
     _int15(lin)
     # addrs (mirrored in gemm_int15_binding): c, a hi, a lo, a exponents, b hi, b lo, b exponents
-    _ = _lin_call(lin, LIN_OP_GEMM_INT15, [a[LINALG_FN_OUT0], oa.hi, oa.lo, oa.exponents, ob.hi, ob.lo, ob.exponents],
-                  [m, n, k])
+    _lin_run(lin, LIN_OP_GEMM_INT15, there, [dst, oa.hi, oa.lo, oa.exponents, ob.hi, ob.lo, ob.exponents], [m, n, k])
     _ = len(oa.owned_hi)  # read through their addresses above
     _ = len(oa.owned_lo)
     _ = len(oa.owned_exponents)
@@ -1252,6 +1298,12 @@ def _to_bf16(a: _IntP, q: _IntP) raises:
     var shape = linalg_fn_shape(a, 0)
     linalg_fn_admit_rank(String("x"), shape, -1)
     var n = linalg_fn_count(shape)
+    if a[LINALG_FN_CALL] != 0:
+        linalg_fn_lowbit(lin)
+        var there = _inputs_there(a, 0, 1) << 1
+        var dst = _out_at(a, 0, "bits", LINALG_FN_DT_BF16, shape, there)
+        _lin_run(lin, LIN_OP_TO_BF16, there, [dst, a[LINALG_FN_IN0]], [n])
+        return
     comptime if AFN_GEMM_BF16_MMA:
         # lane w641 (T3, decision D5): the fast Apple library's own BF16 kernel, the removed linalg_fast.to_bf16's
         # (the same rounding: checks/numerics.mojo f32_to_bf16_bits_rne); a compile-time branch false in every
@@ -1286,6 +1338,12 @@ def _widen(a: _IntP, name: String, field: String, who: String) raises:
     elif linalg_fn_count(shape) == 0:
         raise Error(who + ": " + name + " has no elements")
     var n = linalg_fn_count(shape)
+    if a[LINALG_FN_CALL] != 0:
+        linalg_fn_lowbit(lin)
+        var there = _inputs_there(a, 0, 1) << 1
+        var dst = _out_at(a, 0, "values", MEMBER_F32, shape, there)
+        _lin_run(lin, LIN_OP_FROM_BF16, there, [dst, a[LINALG_FN_IN0]], [n])
+        return
     comptime if AFN_GEMM_BF16_MMA:
         # lane w641 (T3, decision D5): linalg.from_bf16 in the fast Apple library runs its own BF16 kernel, the
         # removed linalg_fast.from_bf16's (an exact widening either way); false in every identical build (the import
@@ -1324,6 +1382,13 @@ def _widen_f16(a: _IntP) raises:
     if n > 0:
         # the door's `_lin_from_f16` reached the low-bit binding first (`lin_lowbit`), as widen_bf16 here
         linalg_fn_lowbit(lin)
+    if a[LINALG_FN_CALL] != 0:
+        # lane w910a: the bits lie on the device (an empty array too: `_out_at` answers its host field)
+        var there = _inputs_there(a, 0, 1) << 1
+        var dst = _out_at(a, 0, "values", MEMBER_F32, shape, there)
+        if n > 0:
+            _lin_run(lin, LIN_OP_FROM_F16, there, [dst, a[LINALG_FN_IN0]], [n])
+        return
     if a[LINALG_FN_OUT0]:
         # the caller's dst of the bits' shape (SHARED NEED S-SHAPE-OF): written in place, no RESULT copy
         if n > 0:
@@ -1341,11 +1406,11 @@ def _quantize_int8(a: _IntP, q: _IntP) raises:
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var shape = linalg_fn_shape(a, 0)
     _operand(String("x"), q[LINALG_FN_DTYPE0], shape)
-    if not a[LINALG_FN_OUT0] or not a[LINALG_FN_OUT0 + 1]:
-        _layout()
+    var there = _inputs_there(a, 0, 1) << 2
+    var codes = _matrix_out_at(a, 0, "codes", LINALG_FN_DT_I8, shape[0], shape[1], there)
+    var exponents = _matrix_out_at(a, 1, "exponents", MEMBER_I32, shape[0], -1, there)
     linalg_fn_lowbit(lin)
-    _ = _lin_call(lin, LIN_OP_QUANTIZE_INT8, [a[LINALG_FN_OUT0], a[LINALG_FN_OUT0 + 1], a[LINALG_FN_IN0]],
-                  [shape[0], shape[1]])
+    _lin_run(lin, LIN_OP_QUANTIZE_INT8, there, [codes, exponents, a[LINALG_FN_IN0]], [shape[0], shape[1]])
 
 
 def _dequantize_int8(a: _IntP, q: _IntP) raises:
@@ -1359,11 +1424,10 @@ def _dequantize_int8(a: _IntP, q: _IntP) raises:
     if len(se) != 1 or se[0] != sq[0]:
         raise Error("mojolearn.linalg.dequantize_int8: exponents has shape " + shape_text(se) + ", want ("
             + String(sq[0]) + ",)")
-    if not a[LINALG_FN_OUT0]:
-        _layout()
+    var there = _inputs_there(a, 0, 2) << 1
+    var dst = _matrix_out_at(a, 0, "values", MEMBER_F32, sq[0], sq[1], there)
     linalg_fn_lowbit(lin)
-    _ = _lin_call(lin, LIN_OP_DEQUANTIZE_INT8, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]],
-                  [sq[0], sq[1]])
+    _lin_run(lin, LIN_OP_DEQUANTIZE_INT8, there, [dst, a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]], [sq[0], sq[1]])
 
 
 def _quantize_int15(a: _IntP, q: _IntP) raises:
@@ -1371,12 +1435,12 @@ def _quantize_int15(a: _IntP, q: _IntP) raises:
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var shape = linalg_fn_shape(a, 0)
     _operand(String("x"), q[LINALG_FN_DTYPE0], shape)
-    if not a[LINALG_FN_OUT0] or not a[LINALG_FN_OUT0 + 1] or not a[LINALG_FN_OUT0 + 2]:
-        _layout()
+    var there = _inputs_there(a, 0, 1) << 3
+    var hi = _matrix_out_at(a, 0, "hi", LINALG_FN_DT_I8, shape[0], shape[1], there)
+    var lo = _matrix_out_at(a, 1, "lo", LINALG_FN_DT_I8, shape[0], shape[1], there)
+    var exponents = _matrix_out_at(a, 2, "exponents", MEMBER_I32, shape[0], -1, there)
     _int15(lin)
-    _ = _lin_call(lin, LIN_OP_QUANTIZE_INT15,
-                  [a[LINALG_FN_OUT0], a[LINALG_FN_OUT0 + 1], a[LINALG_FN_OUT0 + 2], a[LINALG_FN_IN0]],
-                  [shape[0], shape[1]])
+    _lin_run(lin, LIN_OP_QUANTIZE_INT15, there, [hi, lo, exponents, a[LINALG_FN_IN0]], [shape[0], shape[1]])
 
 
 def _dequantize_int15(a: _IntP, q: _IntP) raises:
@@ -1385,12 +1449,12 @@ def _dequantize_int15(a: _IntP, q: _IntP) raises:
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var planes = _Int15Operand()
     _int15_planes(a, 0, String("operand"), String("dequantize_int15"), planes)
-    if not a[LINALG_FN_OUT0]:
-        _layout()
+    var there = planes.there << 1
+    var dst = _matrix_out_at(a, 0, "values", MEMBER_F32, planes.rows, planes.cols, there)
     _int15(lin)
     # addrs: y, hi, lo, exponents (mirrored in the binding)
-    _ = _lin_call(lin, LIN_OP_DEQUANTIZE_INT15, [a[LINALG_FN_OUT0], planes.hi, planes.lo, planes.exponents],
-                  [planes.rows, planes.cols])
+    _lin_run(lin, LIN_OP_DEQUANTIZE_INT15, there, [dst, planes.hi, planes.lo, planes.exponents],
+             [planes.rows, planes.cols])
 
 
 # ---- the decompositions (bindings/linalg_ops_decomp_door.mojo; the host operand's sequences: a C caller's array
@@ -2362,9 +2426,12 @@ def _expm(a: _IntP, q: _IntP) raises:
         raise Error("LinAlgError: The input array must be at least two-dimensional")
     if shape[nd - 1] != shape[nd - 2]:
         raise Error("LinAlgError: Last 2 dimensions of the array must be square")
-    var pairs = q[LINALG_FN_DTYPE0] == MEMBER_C64
+    var pairs = _dtype_at(q, 0) == MEMBER_C64
     if count == 0:
         linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
+        return
+    if a[LINALG_FN_CALL] != 0:
+        _expm_lent(a, shape, count, shape[nd - 1], pairs)
         return
     if pairs:
         var order = shape[nd - 1]
@@ -2384,35 +2451,125 @@ def linalg_fn_expm_pairs_into(a: _IntP, src: Int, mut dst: List[Float32], batch:
     """exp(w A) of the `batch` complex64 n x n matrices at `src` into dst (pairs), w = 1, i, -1, -i for turn 0 .. 3. With w A =
     X + i Y, exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is the real one of order 2 n on
     `linalg_fn_expm_into`'s routes and its first block column the answer. The forms are made, and the answers read, by the
-    kit's moves on the call's column: a fixed number of them for the stack."""
-    var side = 2 * n
+    kit's moves on the call's column: a fixed number of them for the stack. On a GPU column the forms and their exponentials
+    stay on the device (lane w910a: they went down and up again): A up once, the answer down once."""
     # (the kit's row moves take their indices as exact float32 numbers)
-    var most = (F32_INDEX_MAX - 1) // side
+    var most = (F32_INDEX_MAX - 1) // (2 * n)
     for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
         var items = min(most, batch - first)
-        var lines = items * n
-        var cells = lines * n
-        var whole = _f32_zeros(items * side * side)
+        var cells = items * n * n
         var kit = _kit(a)
         try:
-            # the rows of the real parts, then those of the imaginary parts
-            var turned = kit.transpose(kit.borrow(src + first * n * n * 8, cells, 2))
-            var parts = kit.reshape(turned, 2 * lines, n)
-            var left = _expm_half(kit, parts, items, n, turn)
-            var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
-            var form = kit.hstack2(left, right)
-            linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
-            var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * lines, side)
-            var place = kit.zeros(1, 2 * lines)
-            var p = kit.ptr(place)
-            for t in range(2 * lines):  # small-loop(a row's index)
-                var row = t % lines
-                p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
-            var ordered = kit.take_rows(made, place)
-            var column = kit.take_cols(ordered, 0, n)
-            var answer = kit.transpose(kit.reshape(column, 2, cells))
-            unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
-            _ = len(whole)  # lent to the kit above
+            var source = kit.borrow(src + first * n * n * 8, cells, 2)
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                var side = 2 * n
+                var whole = _f32_zeros(items * side * side)
+                var form = _expm_form(kit, source, items, n, turn)
+                linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
+                var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * items * n, side)
+                var answer = _expm_column(kit, made, items, n)
+                unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
+                _ = len(whole)  # lent to the kit above
+            else:
+                var rooms = LentAnswers(True)
+                var answer = _expm_pairs_there(a, rooms, kit, source, items, n, turn)
+                unsafe_memcpy(dest=dst.unsafe_ptr() + 2 * first * n * n, src=kit.ptr(answer), count=2 * cells)
+                _ = rooms^  # the forms' words: the kit's download above has waited
+        finally:
+            kit.close()
+
+
+def _expm_form(mut kit: LinKit, source: Int, items: Int, n: Int, turn: Int) raises -> Int:
+    """The stack of real forms of i^turn A, one under another: `source` the (re, im) pairs of the matrices, items n n x 2."""
+    # the rows of the real parts, then those of the imaginary parts
+    var turned = kit.transpose(source)
+    var parts = kit.reshape(turned, 2 * items * n, n)
+    var left = _expm_half(kit, parts, items, n, turn)
+    var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
+    return kit.hstack2(left, right)
+
+
+def _expm_column(mut kit: LinKit, made: Int, items: Int, n: Int) raises -> Int:
+    """The (re, im) pairs (2 x items n n turned: items n n x 2) of the first block column of the forms' exponentials `made`."""
+    var side = 2 * n
+    var lines = items * n
+    var place = kit.zeros(1, 2 * lines)
+    var p = kit.ptr(place)
+    for t in range(2 * lines):  # small-loop(a row's index)
+        var row = t % lines
+        p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
+    var ordered = kit.take_rows(made, place)
+    var column = kit.take_cols(ordered, 0, n)
+    return kit.transpose(kit.reshape(column, 2, lines * n))
+
+
+def _expm_pairs_there(a: _IntP, mut rooms: LentAnswers, mut kit: LinKit, source: Int, items: Int, n: Int,
+                      turn: Int) raises -> Int:
+    """`linalg_fn_expm_pairs_into`'s run with every step on the device, a GPU column's: the answer's pairs as a kit matrix.
+    `rooms` holds the forms and their exponentials past the call."""
+    var side = 2 * n
+    var form = _expm_form(kit, source, items, n, turn)
+    var form_at = rooms.room(items * side * side)
+    var whole_at = rooms.room(items * side * side)
+    kit.land(form, form_at)
+    linalg_fn_expm_there(a, form_at, whole_at, items, side)
+    var made = kit.lend(whole_at, 2 * items * n, side)
+    return _expm_column(kit, made, items, n)
+
+
+def _expm_refusal(which: Int, code: Int) -> String:
+    """expm's refusal of matrix `which` of a stack (its status PK_EXPM_*)."""
+    return "ValueError: expm: matrix " + String(which) + " has " + (
+        String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String("a non-finite entry"))
+
+
+def linalg_fn_expm_there(a: _IntP, src: Int, dst: Int, batch: Int, n: Int) raises:
+    """`linalg_fn_expm_into` with both stacks in device memory on the session's queue (lane w910a): the same two routes, the
+    same order bound, the same words. A GPU column's; waits."""
+    if n >= EXPM_WIDE_MIN_ORDER:
+        var nn = n * n
+        var xd = linalg_fn_entry_ref(a, LINALG_FN_XD)
+        for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
+            var code = PK_EXPM_NONFINITE
+            if entry_ref_call(xd, XD_DEV_LENT_FINITE, List[Int](), [src + i * nn * 4, nn], List[Float64]()) == 0:
+                var kit = _kit(a)
+                try:
+                    var x = 0
+                    var matrix = kit.lend(src + i * nn * 4, n, n)
+                    code = lin_expm_wide_on(kit, matrix, x)
+                    if code == PK_EXPM_OK:
+                        kit.land(x, dst + i * nn * 4)
+                finally:
+                    kit.close()
+                if code == PK_EXPM_OK and entry_ref_call(
+                        xd, XD_DEV_LENT_FINITE, List[Int](), [dst + i * nn * 4, nn], List[Float64]()) != 0:
+                    code = PK_EXPM_NONFINITE
+            if code != PK_EXPM_OK:
+                raise Error(_expm_refusal(i, code))
+        return
+    var status = List[Int32](length=batch, fill=Int32(0))
+    var failed = _pkpd(a).expm(src, dst, Int(status.unsafe_ptr()), batch, n, 3)
+    if failed >= 0:
+        raise Error(_expm_refusal(failed, Int(status[failed])))
+
+
+def _expm_lent(a: _IntP, shape: List[Int], count: Int, n: Int, pairs: Bool) raises:
+    """`_expm` of matrices read where they lie, the field `expm` in device memory (lane w910a)."""
+    var batch = count // (n * n)
+    if not pairs:
+        var dst = _lent_call(a)[].make(_results(a)[], String("expm"), shape)
+        linalg_fn_expm_there(a, a[LINALG_FN_IN0], dst, batch, n)
+        return
+    var dst = _lent_call(a)[].made.make(String("expm"), MEMBER_C64, shape, 8 * count, len(_results(a)[]))
+    var most = (F32_INDEX_MAX - 1) // (2 * n)
+    for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
+        var items = min(most, batch - first)
+        var at = first * n * n * 8
+        var kit = _kit(a)
+        try:
+            var source = kit.lend(a[LINALG_FN_IN0] + at, items * n * n, 2)
+            var answer = _expm_pairs_there(a, _lent_call(a)[].made, kit, source, items, n, 0)
+            kit.land(answer, dst + at)
         finally:
             kit.close()
 
@@ -2458,17 +2615,13 @@ def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, 
                 finally:
                     kit.close()
             if code != PK_EXPM_OK:
-                var why = String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String(
-                    "a non-finite entry")
-                raise Error("ValueError: expm: matrix " + String(i) + " has " + why)
+                raise Error(_expm_refusal(i, code))
         return
     var status = List[Int32](length=batch, fill=Int32(0))
     var driver = _pkpd(a)
     var failed = driver.expm(src, Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)
     if failed >= 0:
-        var why = String("a singular Pade denominator") if Int(status[failed]) == PK_EXPM_SINGULAR else String(
-            "a non-finite entry")
-        raise Error("ValueError: expm: matrix " + String(failed) + " has " + why)
+        raise Error(_expm_refusal(failed, Int(status[failed])))
 
 
 #: lane w786 (2026-12-23): the request's word 13 is the exponential action's entry (decomposition/sparse_direct_fn_entry.mojo
@@ -3413,8 +3566,7 @@ def _procrustes(a: _IntP, q: _IntP) raises:
             var u = 0
             var w = 0
             var vt = 0
-            var product_at = kit.addr(product)
-            _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+            _svd_own(kit, product, n, n, u, w, vt)
             var rot = kit.mm(u, vt)
             unsafe_memcpy(dest=r_at + item * per, src=kit.ptr(rot), count=per)
             var w_at = kit.addr(w)
@@ -3446,6 +3598,7 @@ def _spatial_procrustes(a: _IntP) raises:
         raise Error("ValueError: Input matrices must be >0 rows and >0 cols")
     _finite_or_refuse(a, 0, m * n)
     _finite_or_refuse(a, 1, m * n)
+    var lent = a[LINALG_FN_CALL] != 0  # lane w910: a matrix on the device is copied from there and the two stay there
     var first = List[UInt8]()
     var second = List[UInt8]()
     var left: List[Float32] = [Float32(0)]  # the disparity
@@ -3454,7 +3607,7 @@ def _spatial_procrustes(a: _IntP) raises:
         var rows = kit.constant(Float32(m))
         var unit = List[Int]()  # the two standardized matrices
         for which in range(2):  # small-loop(the two inputs)
-            var x = kit.borrow(a[LINALG_FN_IN0 + which], m, n)
+            var x = _lent_matrix(a, kit, which, 0, m, n) if lent else kit.borrow(a[LINALG_FN_IN0 + which], m, n)
             var mean = kit.ew(OP_DIV, kit._sum(x, True), rows)
             var z = kit.ew(OP_SUB, x, mean)
             var size = identical_sqrt(kit.total_word(kit.ew(OP_MUL, z, z)))
@@ -3465,19 +3618,24 @@ def _spatial_procrustes(a: _IntP) raises:
         var u = 0
         var w = 0
         var vt = 0
-        var product_at = kit.addr(kit.mm(unit[0], unit[1], ta=True))
-        _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
+        var product = kit.mm(unit[0], unit[1], ta=True)
+        _svd_own(kit, product, n, n, u, w, vt)
         var scale = kit.total_word(w)
         var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
         var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
         var gap = kit.ew(OP_SUB, unit[0], fitted)
         left[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
-        first = result_bytes(kit.ptr(unit[0]), m * n)
-        second = result_bytes(kit.ptr(fitted), m * n)
+        if lent:
+            kit.land(unit[0], _lent_field(a, String("mtx1"), List[Int](), m, n))
+            kit.land(fitted, _lent_field(a, String("mtx2"), List[Int](), m, n))
+        else:
+            first = result_bytes(kit.ptr(unit[0]), m * n)
+            second = result_bytes(kit.ptr(fitted), m * n)
     finally:
         kit.close()
-    linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
-    linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
+    if not lent:
+        linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
+        linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
     _results(a)[].append(result_words(String("disparity"), left, 0))
 
 
@@ -3516,8 +3674,51 @@ def _item_bytes(dtype: Int) -> Int:
     return 1
 
 
+# A WEIGHT ON THE DEVICE (lane w910a): the packed forms' bodies below take `there`, which of a value's arrays lie on the
+# device (bit 0 its words, bit 1 its exponents). 0, every call given host arrays, is the statements as they were; else each
+# array the value answers with is a device field of the same name, by the same table operation on the same words.
+
+
+def _field_there(a: _IntP, var name: String, dtype: Int, shape: List[Int], count: Int) raises -> Int:
+    """The field `name` of `count` >= 1 elements made in device memory (the call's `LentCall`): its address."""
+    return _lent_call(a)[].made.make(name^, dtype, shape, count * member_dtype_bytes(dtype), len(_results(a)[]))
+
+
+@always_inline
+def _copy_field(a: _IntP, var name: String, dtype: Int, shape: List[Int], data: Int, there: Bool) raises:
+    """A value answered as it is: a copy of its words in its own dtype, on the side they lie."""
+    var count = linalg_fn_count(shape)
+    if there and count > 0:
+        _copy_there(a, name^, dtype, shape, data, count)
+        return
+    linalg_fn_field(a, name^, dtype, shape, _copy_bytes(data, count * _item_bytes(dtype)))
+
+
+def _copy_there(a: _IntP, var name: String, dtype: Int, shape: List[Int], data: Int, count: Int) raises:
+    """`_copy_field` of `count` >= 1 elements at device `data`: one device copy, published."""
+    var dst = _field_there(a, name^, dtype, shape, count)
+    if dtype == LINALG_FN_DT_BF16:
+        # widened and narrowed, both exact: every bfloat16 is its own rounding, and a NaN leaves as the format's one word
+        # (what the publishing pass makes of a host field)
+        var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+        var wide = _lent_call(a)[].made.room(count)
+        _lin_run(lin, LIN_OP_FROM_BF16, 3, [wide, data], [count])
+        _lin_run(lin, LIN_OP_TO_BF16, 3, [dst, wide], [count])
+        return
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var nbytes = count * _item_bytes(dtype)
+        var target = device_view[DType.uint8](ctx, dst, nbytes)
+        var source = device_view[DType.uint8](ctx, data, nbytes)
+        ctx.enqueue_copy(dst_buf=target, src_buf=source)
+        publish_words(ctx, dst, count, dtype)
+        ctx.synchronize()
+        _ = target^  # views, read by the copy above
+        _ = source^
+
+
 def linalg_fn_pack_one(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: List[Int], fmt: Int, name: String,
-                       var field: String, var exponents_name: String) raises:
+                       var field: String, var exponents_name: String, there: Bool = False) raises:
     """`low_pack_admitted` (:196-222): a float32 2-D tensor packed to `fmt` (float32: a copy), the fields `field`
     (the copy, or the bf16 bits / int8 codes) and, for int8, `exponents_name` (the Int8Weight's two arrays). The
     refusals in its words and order (dtype, rank, empty)."""
@@ -3530,7 +3731,17 @@ def linalg_fn_pack_one(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: Li
     if count == 0:
         linalg_fn_empty_refuse(name, shape)
     if fmt == _FMT_FLOAT32:
-        linalg_fn_field(a, field^, MEMBER_F32, shape, _copy_bytes(data, count * 4))
+        _copy_field(a, field^, MEMBER_F32, shape, data, there)
+        return
+    if there:
+        linalg_fn_lowbit(lin)
+        if fmt == _FMT_BF16:
+            var stays = _field_there(a, field^, LINALG_FN_DT_BF16, shape, count)
+            _lin_run(lin, LIN_OP_TO_BF16, 3, [stays, data], [count])
+            return
+        var codes_at = _field_there(a, field^, LINALG_FN_DT_I8, shape, count)
+        var exponents_at = _field_there(a, exponents_name^, MEMBER_I32, [shape[0]], shape[0])
+        _lin_run(lin, LIN_OP_QUANTIZE_INT8, 7, [codes_at, exponents_at, data], [shape[0], shape[1]])
         return
     if fmt == _FMT_BF16:
         var bits = List[UInt8](unsafe_uninit_length=max(count * 2, 8))
@@ -3558,21 +3769,36 @@ def _low_exponents_check(shape: List[Int], rows: Int) raises:
 
 
 def linalg_fn_materialize(a: _IntP, lin: EntryRef, data: Int, dtype: Int, shape: List[Int], exponents: Int,
-                          exponents_shape: List[Int], exponents_dtype: Int, var field: String) raises:
+                          exponents_shape: List[Int], exponents_dtype: Int, var field: String, there: Int = 0) raises:
     """`low_materialize_on` (:165-193) of one C value: bf16 bits widened, int8 codes with their exponents
     dequantized (both 2-D, checked as `low_admit` checks a stored weight, with Python's name 'weight'), any other
     value returned as it is (a copy in its own dtype: a C result holds its own words). The field `field`."""
     if _kind_of(dtype) == _FMT_FLOAT32:
-        linalg_fn_field(a, field^, dtype, shape, _copy_bytes(data, linalg_fn_count(shape) * _item_bytes(dtype)))
+        _copy_field(a, field^, dtype, shape, data, there & 1 != 0)
+        return
+    if there != 0:
+        var count = _packed_count(dtype, shape, exponents, exponents_shape, exponents_dtype)
+        var stays = _field_there(a, field^, MEMBER_F32, shape, count)
+        _widened_there(lin, stays, data, dtype, shape, exponents, there)
         return
     linalg_fn_field(a, field^, MEMBER_F32, shape,
                     _materialized(lin, data, dtype, shape, exponents, exponents_shape, exponents_dtype))
 
 
-def _materialized(lin: EntryRef, data: Int, dtype: Int, shape: List[Int], exponents: Int,
-                  exponents_shape: List[Int], exponents_dtype: Int) raises -> List[UInt8]:
-    """The float32 words of a PACKED value (bf16 bits or int8 codes with exponents), in `low_materialize_on`'s
-    order and words; shared by `materialize_one`, `unpack` and the repacking of `pack`."""
+def _widened_there(lin: EntryRef, dst: Int, data: Int, dtype: Int, shape: List[Int], exponents: Int, there: Int) raises:
+    """`_materialized`'s two table operations with the float32 words left at device `dst`; `there` says which of the value's
+    arrays lie on the device."""
+    linalg_fn_lowbit(lin)
+    if _kind_of(dtype) == _FMT_BF16:
+        _lin_run(lin, LIN_OP_FROM_BF16, 1 | (there & 1) << 1, [dst, data], [linalg_fn_count(shape)])
+        return
+    _lin_run(lin, LIN_OP_DEQUANTIZE_INT8, 1 | there << 1, [dst, data, exponents], [shape[0], shape[1]])
+
+
+def _packed_count(dtype: Int, shape: List[Int], exponents: Int, exponents_shape: List[Int],
+                  exponents_dtype: Int) raises -> Int:
+    """The element count of a PACKED value (bf16 bits or int8 codes with exponents), refused in `low_materialize_on`'s order
+    and words when it is no weight."""
     var kind = _kind_of(dtype)
     if len(shape) != 2:
         if kind == _FMT_BF16:
@@ -3581,18 +3807,26 @@ def _materialized(lin: EntryRef, data: Int, dtype: Int, shape: List[Int], expone
     var count = linalg_fn_count(shape)
     if count == 0:
         linalg_fn_empty_refuse(String("weight"), shape)
-    var values = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
-    if kind == _FMT_BF16:
-        linalg_fn_lowbit(lin)
-        _ = _lin_call(lin, LIN_OP_FROM_BF16, [Int(values.unsafe_ptr()), data], [count])
-    else:
+    if kind != _FMT_BF16:
         if exponents == 0:
             raise Error("TypeError: mojolearn core C API: an int8 weight is its codes with their exponents; give "
                 + "the exponents beside the codes (Python's Int8Weight)")
         if exponents_dtype != MEMBER_I32:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(exponents_shape, shape[0])
-        linalg_fn_lowbit(lin)
+    return count
+
+
+def _materialized(lin: EntryRef, data: Int, dtype: Int, shape: List[Int], exponents: Int,
+                  exponents_shape: List[Int], exponents_dtype: Int) raises -> List[UInt8]:
+    """The float32 words of a PACKED value (`_packed_count`); shared by `materialize_one`, `unpack` and the repacking of
+    `pack`."""
+    var count = _packed_count(dtype, shape, exponents, exponents_shape, exponents_dtype)
+    var values = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
+    linalg_fn_lowbit(lin)
+    if _kind_of(dtype) == _FMT_BF16:
+        _ = _lin_call(lin, LIN_OP_FROM_BF16, [Int(values.unsafe_ptr()), data], [count])
+    else:
         _ = _lin_call(lin, LIN_OP_DEQUANTIZE_INT8, [Int(values.unsafe_ptr()), data, exponents], [shape[0], shape[1]])
     return values^
 
@@ -3605,8 +3839,8 @@ def _pack_one(a: _IntP, q: _IntP) raises:
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var name = _text_at(a[LINALG_FN_TEXT], q[LINALG_FN_COUNT])
     var field = String("values") if q[0] == _FMT_FLOAT32 else (String("bits") if q[0] == _FMT_BF16 else String("codes"))
-    linalg_fn_pack_one(a, lin, a[LINALG_FN_IN0], q[LINALG_FN_DTYPE0], linalg_fn_shape(a, 0), q[0], name, field^,
-                       String("exponents"))
+    linalg_fn_pack_one(a, lin, a[LINALG_FN_IN0], _dtype_at(q, 0), linalg_fn_shape(a, 0), q[0], name, field^,
+                       String("exponents"), _inputs_there(a, 0, 1) != 0)
 
 
 def _materialize_one(a: _IntP, q: _IntP) raises:
@@ -3618,8 +3852,8 @@ def _materialize_one(a: _IntP, q: _IntP) raises:
     if linalg_fn_given(a, 1):
         exponents_shape = linalg_fn_shape(a, 1)
         exponents = a[LINALG_FN_IN0 + 1]
-    linalg_fn_materialize(a, lin, a[LINALG_FN_IN0], q[LINALG_FN_DTYPE0], linalg_fn_shape(a, 0), exponents,
-                          exponents_shape, q[LINALG_FN_DTYPE0 + 1], String("values"))
+    linalg_fn_materialize(a, lin, a[LINALG_FN_IN0], _dtype_at(q, 0), linalg_fn_shape(a, 0), exponents,
+                          exponents_shape, _dtype_at(q, 1), String("values"), _inputs_there(a, 0, 2))
 
 
 struct _Tensor(Copyable, Movable):
@@ -3635,9 +3869,12 @@ struct _Tensor(Copyable, Movable):
     var second_shape: List[Int]
     var second_dtype: Int
     var paired: Bool
+    #: lane w910a: `data` is device memory (its exponents, int32, are host words always: the schema lends no int32 item)
+    var there: Bool
     var owned: List[UInt8]  # lane w27-core: int8 codes the core narrowed from int32 / int64 (`data` points here)
 
     def __init__(out self, var key: String):
+        self.there = False
         self.data = 0
         self.dtype = -1
         self.shape = List[Int]()
@@ -3682,6 +3919,11 @@ def linalg_fn_tensors(a: _IntP) raises -> List[_Tensor]:
         var t = _Tensor(_text_at(Int(w[3]), Int(w[4])))
         t.data = Int(w[0])
         t.dtype = Int(w[2])
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if on_device(t.dtype):  # lane w910a: one bit test an array of the list, in a GPU library
+                t.dtype &= ~DEVICE_ARRAY_BIT
+                t.there = True
+                a[LINALG_FN_CALL] = 1  # an item lies there: `_pack` and `_unpack` open the call's `LentCall`
         t.named = Int(w[3]) != 0
         t.shape = _block_shape(Int(w[5]))
         if t.named:
@@ -3762,6 +4004,17 @@ def _pack(a: _IntP, q: _IntP) raises:
     if len(tensors) > 0 and not tensors[0].named:
         raise Error("TypeError: mojolearn.lowbit.pack: weights must be a dict keyed by name; Python mapping hooks are "
             + "not supported")
+    if a[LINALG_FN_CALL] == 0:
+        _pack_tensors(a, lin, fmt, tensors)
+        return
+    var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), 1)
+    a[LINALG_FN_CALL] = Int(MutPointer(to=call))
+    _pack_tensors(a, lin, fmt, tensors)
+    call.give(_results(a)[])
+
+
+def _pack_tensors(a: _IntP, lin: EntryRef, fmt: Int, tensors: List[_Tensor]) raises:
+    """`_pack`'s walk over the dict: each tensor's fields on the side its words lie."""
     for i in range(len(tensors)):  # driver-loop: over named weights through one admitted provider
         ref t = tensors[i]
         if t.paired:
@@ -3775,8 +4028,7 @@ def _pack(a: _IntP, q: _IntP) raises:
                 raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
             if linalg_fn_count(t.shape) == 0:
                 linalg_fn_empty_refuse(t.key, t.shape)
-            linalg_fn_field(a, t.key.copy(), t.dtype, t.shape, _copy_bytes(t.data, linalg_fn_count(t.shape)
-                                                                           * _item_bytes(t.dtype)))
+            _copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
             if kind == _FMT_INT8:
                 if t.second == 0:
                     raise Error("TypeError: mojolearn core C API: an int8 weight is its codes with their exponents; "
@@ -3790,16 +4042,23 @@ def _pack(a: _IntP, q: _IntP) raises:
             continue
         if kind != _FMT_FLOAT32:
             # materialize, then pack the float32 words (`low_materialize` then `low_pack_admitted`)
+            if t.there:
+                var count = _packed_count(t.dtype, t.shape, t.second, t.second_shape, t.second_dtype)
+                var words = _lent_call(a)[].made.room(count)
+                _widened_there(lin, words, t.data, t.dtype, t.shape, t.second, 1)
+                linalg_fn_pack_one(a, lin, words, MEMBER_F32, t.shape, fmt, t.key, t.key.copy(), t.key + ".exponents",
+                                   True)
+                continue
             var widened = _materialized(lin, t.data, t.dtype, t.shape, t.second, t.second_shape, t.second_dtype)
             linalg_fn_pack_one(a, lin, Int(widened.unsafe_ptr()), MEMBER_F32, t.shape, fmt, t.key, t.key.copy(),
                                t.key + ".exponents")
             _ = len(widened)  # read through its address above
             continue
         if fmt != _FMT_FLOAT32 and len(t.shape) == 2:
-            linalg_fn_pack_one(a, lin, t.data, t.dtype, t.shape, fmt, t.key, t.key.copy(), t.key + ".exponents")
+            linalg_fn_pack_one(a, lin, t.data, t.dtype, t.shape, fmt, t.key, t.key.copy(), t.key + ".exponents",
+                               t.there)
         else:
-            linalg_fn_field(a, t.key.copy(), t.dtype, t.shape, _copy_bytes(t.data, linalg_fn_count(t.shape)
-                                                                           * _item_bytes(t.dtype)))
+            _copy_field(a, t.key.copy(), t.dtype, t.shape, t.data, t.there)
 
 
 def _unpack(a: _IntP, q: _IntP) raises:
@@ -3810,11 +4069,21 @@ def _unpack(a: _IntP, q: _IntP) raises:
     a dict: Python returns it unchanged with 'float32' (fields `weights_<i>`, copies). Python reads no `what` here."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var tensors = linalg_fn_tensors(a)
+    if a[LINALG_FN_CALL] == 0:
+        _unpack_tensors(a, lin, tensors)
+        return
+    var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), 1)
+    a[LINALG_FN_CALL] = Int(MutPointer(to=call))
+    _unpack_tensors(a, lin, tensors)
+    call.give(_results(a)[])
+
+
+def _unpack_tensors(a: _IntP, lin: EntryRef, tensors: List[_Tensor]) raises:
+    """`_unpack`'s walk over the dict, or the list: each tensor's field on the side its words lie."""
     if len(tensors) > 0 and not tensors[0].named:
         for i in range(len(tensors)):  # driver-loop: over the list's items (returned as given)
             ref t = tensors[i]
-            linalg_fn_field(a, _item_name(t, i), t.dtype, t.shape,
-                            _copy_bytes(t.data, linalg_fn_count(t.shape) * _item_bytes(t.dtype)))
+            _copy_field(a, _item_name(t, i), t.dtype, t.shape, t.data, t.there)
         linalg_fn_text(a, String("format"), _format_name(_FMT_FLOAT32))
         return
     var fmt = _formats(tensors)
@@ -3823,7 +4092,7 @@ def _unpack(a: _IntP, q: _IntP) raises:
         if t.paired:
             continue
         linalg_fn_materialize(a, lin, t.data, t.dtype, t.shape, t.second, t.second_shape, t.second_dtype,
-                              t.key.copy())
+                              t.key.copy(), 1 if t.there else 0)
     linalg_fn_text(a, String("format"), _format_name(fmt))
 
 
@@ -3858,26 +4127,33 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
     arrays admitted (2-D uint16 bits / 2-D int8 codes, int32 exponents of shape (rows,)), in the door's words; the
     fields of the object: `bits` (or `codes`, `exponents`), `shape`, `format`, `repr` (its `__repr__`)."""
     var shape = linalg_fn_shape(a, 0)
-    var dtype = q[LINALG_FN_DTYPE0]
+    var dtype = _dtype_at(q, 0)
+    var there = _inputs_there(a, 0, 2)  # lane w910a: words on the device are copied there (the schema lends the packed dtypes)
     if kind == _FMT_BF16:
         if len(shape) != 2 or not _low_integer_words(dtype, LINALG_FN_DT_BF16):
             raise Error("TypeError: mojolearn.lowbit.BF16Weight: bits must be a 2-D uint16 array")
         if linalg_fn_count(shape) == 0:
             linalg_fn_empty_refuse(String("bits"), shape)
-        linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape,
-                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_BF16, String("BF16Weight: bits")))
+        if there != 0:
+            _copy_field(a, String("bits"), LINALG_FN_DT_BF16, shape, a[LINALG_FN_IN0], True)
+        else:
+            linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape,
+                            _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_BF16, String("BF16Weight: bits")))
     else:
         if len(shape) != 2 or not _low_integer_words(dtype, LINALG_FN_DT_I8):
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
         if linalg_fn_count(shape) == 0:
             linalg_fn_empty_refuse(String("codes"), shape)
         var se = linalg_fn_shape(a, 1)
-        if q[LINALG_FN_DTYPE0 + 1] != MEMBER_I32:
+        if _dtype_at(q, 1) != MEMBER_I32:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(se, shape[0])
-        linalg_fn_field(a, String("codes"), LINALG_FN_DT_I8, shape,
-                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_I8, String("Int8Weight: codes")))
-        linalg_fn_field(a, String("exponents"), MEMBER_I32, se, _copy_bytes(a[LINALG_FN_IN0 + 1], se[0] * 4))
+        if there & 1 != 0:
+            _copy_field(a, String("codes"), LINALG_FN_DT_I8, shape, a[LINALG_FN_IN0], True)
+        else:
+            linalg_fn_field(a, String("codes"), LINALG_FN_DT_I8, shape,
+                            _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_I8, String("Int8Weight: codes")))
+        _copy_field(a, String("exponents"), MEMBER_I32, se, a[LINALG_FN_IN0 + 1], there & 2 != 0)
     var shape_words = List[UInt8](length=16, fill=UInt8(0))
     var sw = _I64P(unsafe_from_address=Int(shape_words.unsafe_ptr()))
     sw[0] = Int64(shape[0])
@@ -3904,6 +4180,95 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
 
 def _lent_call(a: _IntP) -> MutPointer[LentCall, MutUntrackedOrigin]:
     return MutPointer[LentCall, MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_CALL])
+
+
+@always_inline
+def _dtype_at(q: _IntP, which: Int) -> Int:
+    """Input `which`'s dtype, wherever its words lie."""
+    return q[LINALG_FN_DTYPE0 + which] & ~DEVICE_ARRAY_BIT
+
+
+# THE PRODUCTS AND THE CONVERSIONS (lane w910): ops 0 and 4 .. 12 of a call given an array where it lies run the table
+# operation they always run, told which of its addresses are device memory (LIN_OP_LENT, gemm/linalg_native.mojo WHERE THE
+# WORDS OF A CALL LIE). `there` is that word: the outputs' bits first, then the inputs', in the operation's own order.
+
+
+def _out_at(a: _IntP, which: Int, name: StaticString, dtype: Int, shape: List[Int], mut there: Int) raises -> Int:
+    """Where output `which` is written: the buffer the call has for it (the caller's, or the core's kept one), else, in a
+    call given an array on the device, the field `name` made in device memory (its bit of `there` set). An output of no
+    element is a host field with no word: address 0, never written. An ordinary call pays its one test of the address."""
+    var given = a[LINALG_FN_OUT0 + which]
+    if given != 0:
+        return given
+    if a[LINALG_FN_CALL] == 0:
+        _layout()
+    var bytes = linalg_fn_count(shape) * member_dtype_bytes(dtype)
+    if bytes == 0:
+        linalg_fn_field(a, String(name), dtype, shape, List[UInt8](length=8, fill=UInt8(0)))
+        return 0
+    there |= 1 << which
+    return _lent_call(a)[].made.make(String(name), dtype, shape, bytes, len(_results(a)[]))
+
+
+def _matrix_out_at(a: _IntP, which: Int, name: StaticString, dtype: Int, rows: Int, cols: Int,
+                   mut there: Int) raises -> Int:
+    """`_out_at` of a (rows, cols) output, or of a (rows,) one (cols < 0): its shape is a list only where a field is made."""
+    if a[LINALG_FN_OUT0 + which] != 0:
+        return a[LINALG_FN_OUT0 + which]
+    var shape: List[Int] = [rows]
+    if cols >= 0:
+        shape.append(cols)
+    return _out_at(a, which, name, dtype, shape, there)
+
+
+@always_inline
+def _inputs_there(a: _IntP, first: Int, count: Int) -> Int:
+    """Which of inputs `first` .. `first` + count - 1 lie on the device, a bit each from bit 0; 0 in an ordinary call."""
+    if a[LINALG_FN_CALL] == 0:
+        return 0
+    return (_lent_call(a)[].there >> first) & ((1 << count) - 1)
+
+
+def _lin_run(lin: EntryRef, op: Int, there: Int, addresses: List[Int], params: List[Int]) raises:
+    """One operation of the linalg table, `there` saying which addresses are device memory (0: none, the plain call)."""
+    if there == 0:
+        _ = _lin_call(lin, op, addresses, params)
+        return
+    var words: List[Int] = [op, there]
+    words.extend(params.copy())
+    _ = _lin_call(lin, LIN_OP_LENT, addresses, words)
+
+
+def _stack_lent(a: _IntP, lin: EntryRef, m: Int, n: Int, k: Int, op: Int, extents: List[Int], step_a: List[Int],
+                step_b: List[Int], count: Int, one: Bool, rows_kept: Bool, cols_kept: Bool) raises:
+    """matmul's product, or its stack of `count` (`_matmul_stack`'s broadcast words), of operands read where they lie, by the
+    table operation the host operands take; `one`: the stack is one (count m) x k product. `rows_kept`, `cols_kept`: the
+    product has its row axis and its column axis (a 1-D operand's added axis is dropped, as numpy drops it)."""
+    var shape = extents.copy()
+    if rows_kept:
+        shape.append(m)
+    if cols_kept:
+        shape.append(n)
+    var there = _inputs_there(a, 0, 2) << 1
+    var dst = _out_at(a, 0, "product", MEMBER_F32, shape, there)
+    var cells = count * m * n
+    if cells == 0:
+        return
+    if k == 0:
+        # the empty sum (contract section 8), written where the product is
+        if there & 1 != 0:
+            _lent_call(a)[].fill(dst, cells, Float32(0.0))
+        else:
+            _zero_product(_F32P(unsafe_from_address=dst), count * m, n)
+        return
+    var addresses: List[Int] = [dst, a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]]
+    if one:
+        var whole: List[Int] = [count * m, n, k, op]
+        _lin_run(lin, LIN_OP_GEMM, there, addresses, whole)
+        return
+    var params: List[Int] = [m, n, k, op]
+    params.extend(stack_axes_collapsed(extents, step_a, step_b))
+    _lin_run(lin, LIN_OP_GEMM_STACK, there, addresses, params)
 
 
 def _lent_matrix(a: _IntP, mut kit: LinKit, which: Int, item: Int, rows: Int, cols: Int) raises -> Int:
@@ -4018,6 +4383,15 @@ def _svd_there(
         if not done:
             _tsqr_release(kit.entry, owner)
     u = kit.tsqr_apply(owner, ur, rows)
+
+
+def _svd_own(mut kit: LinKit, x: Int, rows: Int, cols: Int, mut u: Int, mut s: Int, mut vt: Int) raises:
+    """`_svd_kit`, thin, of a matrix the kit made: factored where it lies (lane w910a: a GPU's product came down and went up
+    again)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _svd_kit(kit, kit.addr(x), rows, cols, False, False, u, s, vt)
+    else:
+        _svd_there(kit, x, rows, cols, False, False, u, s, vt)
 
 
 def _svd_lent(
@@ -4349,7 +4723,27 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises
     """One operation given an array where it lies: its context lent, its admission, its `_*_lent` body, its fields."""
     var call = LentCall(linalg_fn_entry_ref(a, LINALG_FN_XD), there)
     a[LINALG_FN_CALL] = Int(MutPointer(to=call))
-    if operation == LINALG_FN_QR:
+    if operation == LINALG_FN_MATMUL:
+        _matmul(a, q)
+    elif operation == LINALG_FN_TO_BF16:
+        _to_bf16(a, q)
+    elif operation == LINALG_FN_FROM_BF16:
+        _widen(a, String("bits"), String("values"), String(""))
+    elif operation == LINALG_FN_QUANTIZE_INT8:
+        _quantize_int8(a, q)
+    elif operation == LINALG_FN_DEQUANTIZE_INT8:
+        _dequantize_int8(a, q)
+    elif operation == LINALG_FN_MATMUL_BF16:
+        _matmul_bf16(a, q)
+    elif operation == LINALG_FN_MATMUL_INT8:
+        _matmul_int8(a, q)
+    elif operation == LINALG_FN_QUANTIZE_INT15:
+        _quantize_int15(a, q)
+    elif operation == LINALG_FN_DEQUANTIZE_INT15:
+        _dequantize_int15(a, q)
+    elif operation == LINALG_FN_MATMUL_INT15:
+        _matmul_int15(a, q)
+    elif operation == LINALG_FN_QR:
         _qr(a, q)
     elif operation == LINALG_FN_EIGH or operation == LINALG_FN_EIGVALSH:
         _eigh(a, q, f, operation == LINALG_FN_EIGVALSH)
@@ -4373,6 +4767,24 @@ def _serve_lent(operation: Int, a: _IntP, q: _IntP, f: _F64P, there: Int) raises
         _procrustes(a, q)
     elif operation == LINALG_FN_NULL_SPACE or operation == LINALG_FN_ORTH:
         _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
+    elif operation == LINALG_FN_PROCRUSTES:
+        _spatial_procrustes(a)
+    elif operation == LINALG_FN_EXPM:
+        _expm(a, q)
+    elif operation == LINALG_FN_WIDEN_BF16:
+        _widen(a, String("bits"), String("values"), String("mojolearn.linalg.from_bf16"))
+    elif operation == LINALG_FN_WIDEN_F16:
+        _widen_f16(a)
+    elif operation == LINALG_FN_PACK_ONE:
+        _pack_one(a, q)
+    elif operation == LINALG_FN_MATERIALIZE_ONE:
+        _materialize_one(a, q)
+    elif operation == LINALG_FN_IS_PACKED:
+        _scalar_out(a, LINALG_FN_OUT0, 1 if _kind_of(_dtype_at(q, 0)) != _FMT_FLOAT32 else 0)
+    elif operation == LINALG_FN_BF16_WEIGHT:
+        _low_weight(a, q, _FMT_BF16)
+    elif operation == LINALG_FN_INT8_WEIGHT:
+        _low_weight(a, q, _FMT_INT8)
     else:
         raise Error("RuntimeError: linalg function " + String(operation) + " reads no array on the device")
     call.give(_results(a)[])
@@ -4429,6 +4841,11 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var q = _IntP(unsafe_from_address=pp)
         var f = _F64P(unsafe_from_address=ff)
         var there = lent_inputs(q[LINALG_FN_DTYPE0], q[LINALG_FN_DTYPE0 + 1], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1])
+        # lane w910: inputs 2 to 5, the parts of a quantized operand (matmul_int8, dequantize_int15, matmul_int15)
+        there |= lent_inputs(q[LINALG_FN_DTYPE0 + 2], q[LINALG_FN_DTYPE0 + 3], a[LINALG_FN_IN0 + 2],
+                             a[LINALG_FN_IN0 + 3]) << 2
+        there |= lent_inputs(q[LINALG_FN_DTYPE0 + 4], q[LINALG_FN_DTYPE0 + 5], a[LINALG_FN_IN0 + 4],
+                             a[LINALG_FN_IN0 + 5]) << 4
         if there != 0:
             _serve_lent(operation, a, q, f, there)
         elif operation == LINALG_FN_MATMUL:

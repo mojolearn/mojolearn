@@ -32,16 +32,18 @@ comptime _OP_MUL = 2
 
 def randomized_range_finder_run[E: Exec, D: RDev, RES: Bool](
     x: F32Ptr, q_out: F32Ptr, rows: Int, cols: Int, size: Int, iterations: Int, normalizer: Int, seed: Int,
+    x_id: Int = -1, q_id: Int = -1,
 ) raises:
     """`randomized_range_finder(A, size=, n_iter=)` of the rows x cols float32 A at `x`: Q, rows x min(size, rows), an
     orthonormal basis of the range of A Q0 after the power iterations (lane w818), each product normalized as `normalizer`
     says (RSVD_NORMALIZER_*). The sketch is no wider than A's smaller side. Q's columns are orthonormal whatever A's rank, as
     scikit-learn's, which ends in a QR of the product: those past the sketch, and those the orthonormalization left zero
-    because they depend on the others, are completed (`orthonormal_completed`)."""
+    because they depend on the others, are completed (`orthonormal_completed`). Pool ids `x_id`, `q_id` >= 0 (lane w910): A
+    on the device, and Q copied device to device, as `randomized_svd_run`'s; their addresses are unread."""
     var width = min(size, min(rows, cols))
     var kit = RKit[E, D, RES]()
     try:
-        var a = kit.add(Int(x), -1, rows, cols)
+        var a = kit.add(0, x_id, rows, cols) if x_id >= 0 else kit.add(Int(x), -1, rows, cols)
         var q = randomized_range_body[E, D, RES, False](kit, a, CsrOperand(), cols, width, iterations, seed, False,
                                                         normalizer)
         var wide = min(size, rows)
@@ -50,7 +52,7 @@ def randomized_range_finder_run[E: Exec, D: RDev, RES: Bool](
             turned = kit.pad_rows(turned, wide)
             q = kit.transpose(turned)
         q = orthonormal_completed(kit, q, seed)
-        kit.copy_out_to(q, q_out, -1, rows * wide)
+        kit.copy_out_to(q, q_out, q_id, rows * wide)
         kit.close()
     except error:
         kit.close()
