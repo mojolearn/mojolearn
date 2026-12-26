@@ -1,0 +1,8 @@
+# The fault arms of the native checks of composition (docs/plans/SCIENTIFIC_COMPOSITION.md). One row per arm, the form of
+# native_faults.checks: `<native check driver>\t<sabotage patch>`, run by tools/ops/native_fault_runner.py.
+
+# ---- lane w905 (2026-12-25): which families run on the session's queue (src/core/session_queue.mojo)
+# w905-slot-unlisted: core/session_queue.mojo `on_session_queue` without scipy.fft's slot, so a function lent a session's tensor
+# reads it on another queue than the one that writes it. session_queue_check test_every_lending_family_is_on_the_sessions_queue
+# FAILS on every GPU ("the context of MojolearnXFftContext... is not the session's"): the contexts are compared, not a race.
+checks/native_tests/session_queue_check.mojo	core/sabotage/w905_slot_unlisted.patch	# column: gpu
