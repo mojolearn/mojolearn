@@ -17,10 +17,13 @@ other words beside its reading. ON THE HOST, once per call: the admission, one r
 words, now and then) and the PACK of the answers."""
 from std.math import ceil, floor
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub, identical_exp64, identical_log64
+from core.device_lent import device_view
 from core.fn_f5_shared import f5_mint, f5_text_field
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from core.tails64 import log_gamma
+from optimize.device import OPT_TPB, _gid, _grid
+from optimize.linalg_body import PF
 from optimize.direct_body import (
     DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN,
     TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN, TI_NEW, TI_NFEV, TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_N,
@@ -44,8 +47,10 @@ from optimize.hop_free_body import hop_free_scratch
 from optimize.hop_local_body import hop_local_scratch
 from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_method_gradient
 from optimize.inner_call import InnerCall
+from optimize.lent_parts import LentParts  # lane w922
 from optimize.minimize_methods_entry import opt_method_name
 from optimize.opt_batch_run import opt_out_shape
+from optimize.row_answers import RowAnswers
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
@@ -224,7 +229,9 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var r = SearchRun[DEVICE](a^, q^, state, de_scratch(n, plan_slots(plan), rule_count, rule_slots), max(members, 1),
                               len(plan) + len(rules) + 8 * n)
     # the first population, in the unit cube
-    if given:
+    if given and call.lent(2):
+        _unit_there(r, call.a[2], n, members)
+    elif given:
         r.write(DS_LEN, _unit_words(call.array(2), limits, whole, n))
     elif init == 1:
         r.points(sobol_table(n, True, call.seed(), on_device=DEVICE), 0, members, DS_LEN)
@@ -357,16 +364,47 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     notes.mint(fields^, call.result)
 
 
+@always_inline
+def _unit_word(x: Float32, lo: Float32, hi: Float32, whole: Float32) -> Float32:
+    """One coordinate as a word of the unit cube, clipped into it (optimize/evolve_body.mojo E1, read back)."""
+    var width = _nd_add(_nd_sub(hi, lo), whole)
+    var from_ = _nd_add(_nd_sub(x, lo), _nd_mul(Float32(0.5), whole))
+    var u = _nd_div(from_, width) if width > Float32(0) else Float32(0)
+    return min(max(u, Float32(0)), Float32(1))
+
+
 def _unit_words(x: List[Float32], limits: List[Float32], whole: List[Float32], n: Int) -> List[Float32]:
-    """Points (n words each) as words of the unit cube, clipped into it (optimize/evolve_body.mojo E1, read back)."""
+    """Points (n words each) as words of the unit cube."""
     var l = List[Float32](capacity=len(x))
     for k in range(len(x)):  # admission: the caller's points
         var j = k % n
-        var width = _nd_add(_nd_sub(limits[n + j], limits[j]), whole[j])
-        var from_ = _nd_add(_nd_sub(x[k], limits[j]), _nd_mul(Float32(0.5), whole[j]))
-        var u = _nd_div(from_, width) if width > Float32(0) else Float32(0)
-        l.append(min(max(u, Float32(0)), Float32(1)))
+        l.append(_unit_word(x[k], limits[j], limits[n + j], whole[j]))
     return l^
+
+
+def unit_words_kernel(points: PF, a: PF, s: PF, n_in: Int64, words: Int64):
+    """Thread t: `_unit_word` of word t of a population (lane w922), beside the run's own bounds (DQ_LIMITS: lb, ub, then the
+    integral variables' half units), into the first population."""
+    var t = _gid()
+    if t >= Int(words):
+        return
+    var n = Int(n_in)
+    var j = t % n
+    var limits = a + DF_LEN
+    s[DS_LEN + t] = _unit_word(points[t], limits[j], limits[n + j], limits[2 * n + j])
+
+
+def _unit_there[DEVICE: Bool](r: SearchRun[DEVICE], address: Int, n: Int, members: Int) raises:
+    """`_unit_words` of the population that lies at device `address`, where the run reads it: one launch, queued."""
+    comptime if DEVICE:
+        var count = members * n
+        var points = device_view[DType.float32](r.ctx[0], address, count)
+        r.ctx[0].enqueue_function[unit_words_kernel](
+            points.unsafe_ptr(), r.a.at(), r.s.at(), Int64(n), Int64(count), grid_dim=(_grid(count), 1, 1),
+            block_dim=(OPT_TPB, 1, 1))
+        _ = points^  # a view: the caller's words outlive the call
+    else:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
 
 
 def _two_sides(call: SearchCall, lower: Int, upper: Int, count: Int) raises -> List[Float32]:
@@ -395,10 +433,15 @@ def _two_sides(call: SearchCall, lower: Int, upper: Int, count: Int) raises -> L
 
 
 def _walk_answer[OP: Int, DEVICE: Bool](var a: List[Float32], var q: List[Int32], n: Int, count: Int, scratch: Int,
-                                        work: Int) raises -> List[Float32]:
+                                        work: Int, parts: LentParts, mut kept: RowAnswers) raises -> List[Float32]:
+    """The walks' rows. Of starts on the device (`parts`, lane w922) they are held in `kept` too, for the vectors that
+    stay."""
     var total = count * hop_row(n)
     var r = SearchRun[DEVICE](a^, q^, total, scratch, count, work)
+    r.lend(parts)
     r.run[OP](count)
+    if kept.there:
+        kept.hold(r)
     return r.words(0, total)
 
 
@@ -419,8 +462,8 @@ def _local_request(call: SearchCall, method: Int, n: Int, plan: List[Float32], l
 
 
 def _walk_fields(words: List[Float32], n: Int, count: Int, batched: Bool, gradient: Bool, var texts: List[String],
-                 mut fields: List[ResultArray]):
-    """The fields the two walks share."""
+                 mut fields: List[ResultArray], mut kept: RowAnswers) raises:
+    """The fields the two walks share; the vectors of starts on the device stay there."""
     var row = hop_row(n)
     var one = _vector(count) if batched else List[Int]()
     var x = List[Float32](capacity=count * n)
@@ -432,14 +475,19 @@ def _walk_fields(words: List[Float32], n: Int, count: Int, batched: Bool, gradie
             g.append(words[t * row + n + j])
         f.append(words[t * row + 2 * n + HI_FUN])
     var info = 2 * n
-    fields.append(opt_put("x", x, 0, opt_out_shape(batched, count, n)))
+    if kept.there:
+        kept.row(fields, "x", 0, n, row, count, opt_out_shape(batched, count, n))
+    else:
+        fields.append(opt_put("x", x, 0, opt_out_shape(batched, count, n)))
     fields.append(opt_put("fun", f, 0, one))
     fields.append(opt_put_column("nit", words, info + HI_NIT, row, one, False))
     fields.append(opt_put_column("nfev", words, info + HI_NFEV, row, one, False))
     fields.append(opt_put_column("njev", words, info + HI_NJEV, row, one, False))
     fields.append(opt_put_column("success", words, info + HI_OK, row, one, True))
     fields.append(f5_text_field("message", texts, 1 if batched else 0))
-    if gradient:
+    if gradient and kept.there:
+        kept.row(fields, "jac", n, n, row, count, opt_out_shape(batched, count, n))
+    elif gradient:
         fields.append(opt_put("jac", g, 0, opt_out_shape(batched, count, n)))
 
 
@@ -492,7 +540,9 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
     q[HQ_SLOTS] = Int32(plan_slots(plan))
-    q[HQ_X0] = Int32(block_put(a, call.array(0)))
+    var parts = LentParts()
+    q[HQ_X0] = Int32(call.put(0, a, parts))
+    var kept = RowAnswers(parts.any())
     var limits = List[Float32](length=2 * n, fill=-_nd_inf())
     for j in range(n):  # admission: no bound
         limits[n + j] = _nd_inf()
@@ -517,25 +567,26 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     if other:
         scratch = _local_request(call, method, n, plan, limits, call.given(1), tight, tol, local, niter + 1, a, q, work)
         if method == MIN_COBYLA:
-            words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         elif method > MIN_COBYLA:
-            words = _walk_answer[SU_HOP_COBYQA, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_HOP_COBYQA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         elif method >= MIN_DOGLEG:
-            words = _walk_answer[SU_HOP_TRUST, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_HOP_TRUST, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         else:
-            words = _walk_answer[SU_HOP_LINE, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_HOP_LINE, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     elif bounded:
-        words = _walk_answer[SU_HOP_LBFGS, DEVICE](a^, q^, n, count, scratch, work)
+        words = _walk_answer[SU_HOP_LBFGS, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     else:
-        words = _walk_answer[SU_HOP_BFGS, DEVICE](a^, q^, n, count, scratch, work)
+        words = _walk_answer[SU_HOP_BFGS, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         texts.append(String("success condition satisfied") if Int(words[t * hop_row(n) + 2 * n + HI_CODE]) == HOP_SETTLED
                      else String("requested number of basinhopping iterations completed successfully"))
     var fields = List[ResultArray]()
-    _walk_fields(words, n, count, batched, not other or hop_method_gradient(method), texts^, fields)
+    _walk_fields(words, n, count, batched, not other or hop_method_gradient(method), texts^, fields, kept)
     fields.append(opt_put_column("minimization_failures", words, 2 * n + HI_FAILURES, hop_row(n),
                                  _vector(count) if batched else List[Int](), False))
+    kept.give(fields)
     f5_mint(fields^, call.result)
 
 
@@ -594,8 +645,10 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
     q[HQ_SLOTS] = Int32(plan_slots(plan))
+    var parts = LentParts()
     if call.given(1):
-        q[HQ_X0] = Int32(block_put(a, call.array(1)))
+        q[HQ_X0] = Int32(call.put(1, a, parts))
+    var kept = RowAnswers(parts.any())
     q[HQ_BOUNDS] = Int32(block_put(a, limits))
     q[HQ_PLAN] = Int32(block_put(a, plan))
     q[HQ_ITER] = Int32(maxiter)
@@ -620,13 +673,13 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     var scratch = hop_scratch(n, plan_slots(plan), method == 0)
     var words = List[Float32]()
     if method == 1:
-        words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, scratch, work)
+        words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     elif method == 0:
         a[XF_GTOL] = Float32(tol if tight else 1e-5)
         a[XF_NORM] = _nd_inf()
         a[XF_C1] = Float32(1e-4)
         a[XF_C2] = Float32(0.9)
-        words = _walk_answer[SU_ANNEAL_BFGS, DEVICE](a^, q^, n, count, scratch, work)
+        words = _walk_answer[SU_ANNEAL_BFGS, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     else:
         if method == 2 or method == 3:
             method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
@@ -634,13 +687,13 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
                                  max(maxiter // max(n, 1), 1), a, q, work)
         scratch = max(scratch, own)  # (between two searches the walk evaluates the function in the same words)
         if method == MIN_COBYLA:
-            words = _walk_answer[SU_ANNEAL_COBYLA, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_ANNEAL_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         elif method > MIN_COBYLA:
-            words = _walk_answer[SU_ANNEAL_COBYQA, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_ANNEAL_COBYQA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         elif method >= MIN_DOGLEG:
-            words = _walk_answer[SU_ANNEAL_TRUST, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_ANNEAL_TRUST, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         else:
-            words = _walk_answer[SU_ANNEAL_LINE, DEVICE](a^, q^, n, count, scratch, work)
+            words = _walk_answer[SU_ANNEAL_LINE, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         var code = Int(words[t * hop_row(n) + 2 * n + HI_CODE])
@@ -656,7 +709,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         else:
             texts.append("Maximum number of iteration reached")
     var fields = List[ResultArray]()
-    _walk_fields(words, n, count, batched, False, texts^, fields)
+    _walk_fields(words, n, count, batched, False, texts^, fields, kept)
+    kept.give(fields)
     f5_mint(fields^, call.result)
 
 
