@@ -1309,11 +1309,23 @@ def _there(mut p: RuleProgram, x: Int, missing: Float64) raises -> Int:
 
 
 def _present(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
-    """nan_euclidean_distances (a table): the coordinates both rows have, times d over their number."""
+    """nan_euclidean_distances: the coordinates both rows have, times d over their number."""
     var mx = _there(r.backward, v[0], s.order)
     var my = mx if s.same else _there(r.backward, v[1], s.order)
     var none = r.backward.number(v[0], Float32(0))
     var z = r.backward.pick(my, v[1], none)
+    if not s.table:
+        # rows with rows: K T over the coordinates both have
+        var both = r.backward.mul(mx, my)
+        var apart = r.backward.mul(both, r.backward.sub(r.backward.pick(mx, v[0], none), z))
+        var pull = r.backward.scale(g, Float32(2)) if s.code == _NAN_SQEUCLIDEAN else r.backward.div(g, _safe(r.backward, y))
+        pull = r.backward.scale(pull, Float32(r.backward.dim(v[0], 1)))
+        var moved = r.backward.mul(r.backward.div(pull, _safe(r.backward, r.backward.sum(both, [1]))), apart)
+        if r.wants(s.at[0]):
+            _give_side(r, s, 0, moved)
+        if r.wants(s.at[1]):
+            _give_side(r, s, 1, r.backward.scale(moved, Float32(-1)))
+        return
     var middle = _average(r.backward, z, -1, r.backward.dim(z, 0))
     z = r.backward.pick(my, r.backward.sub(z, middle), none)
     var x = z if s.same else r.backward.pick(mx, r.backward.sub(v[0], middle), none)
@@ -1349,14 +1361,20 @@ def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int
         if s.table:
             moved = r.backward.sum(moved, [1 - side])
             moved = r.backward.reshape(moved, s.x_dims.copy() if side == 0 else s.y_dims.copy())
-        r.give(s.at[side], moved)
+        # the sign of y's side and the weights once a row, after the sum over the pairs
+        if side == 1 and s.code != _JENSENSHANNON:
+            moved = r.backward.scale(moved, Float32(-1))
+        if v[2] >= 0 and s.code != _CHEBYSHEV:  # (chebyshev's only choose the coordinates that count)
+            moved = r.backward.mul(moved, v[2])
+        _give_side(r, s, side, moved)
     if r.wants(s.at[2]):
         # (a table with itself holds each pair twice)
         r.give(s.at[2], r.backward.scale(made[2], Float32(0.5 if s.same else 1.0)))
 
 
 def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
-    """The gradients of a, b and the weights w, one number a pair and a coordinate; -1 for one `take` does not ask."""
+    """One number a pair and a coordinate: the gradient of a, that of b with the opposite sign (jensenshannon's: its own), both
+    before the weights w of the coordinates, and that of w; -1 (or another's) for one `take` does not ask."""
     if s.code == _HAVERSINE:
         return _great_circle(p, a, b, g, y, take)
     if s.code == _JENSENSHANNON:
@@ -1374,9 +1392,12 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
         if take[0]:
             da = p.mul(g, p.pick(none, one, p.mul(ratio, p.sub(two, ratio))))
         if take[1]:
-            db = p.mul(g, p.pick(none, one, p.scale(p.mul(ratio, p.add(two, ratio)), Float32(-1))))
+            db = p.mul(g, p.pick(none, p.number(ratio, Float32(-1)), p.mul(ratio, p.add(two, ratio))))
         return [da, db, -1]
     var sign = p.sign(t)
+    if s.code == _CITYBLOCK:
+        var pull = p.mul(g, sign)
+        return [pull, pull, p.mul(g, p.abs(t)) if take[2] else -1]
     var size = p.abs(t)
     if s.code == _CANBERRA or s.code == _BRAYCURTIS:
         # (|x - y| - c |x + y| or c (|x| + |y|)) under a divisor of its own: the coordinate's, or the pair's
@@ -1403,19 +1424,14 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
         var da = -1
         var db = -1
         if take[0]:
-            da = _weighed(p, p.mul(pulled, p.sub(sign, turn_a)), w)
+            da = p.mul(pulled, p.sub(sign, turn_a))
         if take[1]:
-            db = _weighed(p, p.scale(p.mul(pulled, p.add(sign, turn_b)), Float32(-1)), w)
+            db = p.mul(pulled, p.add(sign, turn_b))
         return [da, db, by_w]
     var slope = p.mul(g, sign)
     var by_w = -1
-    var weights = w
-    if s.code == _CITYBLOCK:
-        if take[2]:
-            by_w = p.mul(g, size)
-    elif s.code == _CHEBYSHEV:
+    if s.code == _CHEBYSHEV:
         slope = p.mul(slope, _greatest(p, size, w, s.back))
-        weights = -1  # (they only choose the coordinates that count)
     else:
         # a coordinate of 0 (sign 0) never meets the power's infinity at 0 below p = 1
         var ratio = _safe(p, size) if s.order < 1.0 else size
@@ -1427,23 +1443,19 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
             slope = p.scale(slope, Float32(s.order))
         elif take[2]:
             by_w = p.scale(p.mul(p.mul(g, y), p.mul(ratio, raised)), Float32(1.0 / s.order))
-    slope = _weighed(p, slope, weights)
-    return [slope, p.scale(slope, Float32(-1)) if take[1] else -1, by_w]
-
-
-def _weighed(mut p: RuleProgram, v: Int, w: Int) raises -> Int:
-    """v times the coordinates' weights."""
-    return v if w < 0 else p.mul(v, w)
+    return [slope, slope, by_w]
 
 
 def _greatest(mut p: RuleProgram, size: Int, w: Int, back: Int) raises -> Int:
-    """1.0 at the greatest coordinate, among those whose weight is above 0."""
+    """The share of each coordinate in the greatest, among those whose weight is above 0: 1 for the one that is it, 1 / k for
+    each of k that tie (torch.amax's and jax.numpy.max's)."""
     var among = size
     if w >= 0:
         var counts = p.compare(RULE_GT, w, p.number(w, Float32(0)))
         among = p.pick(counts, size, p.number(size, Float32(-1)))
     var top = p.largest(among, [p.rank(among) + back])
-    return p.compare(RULE_EQ, among, top)
+    var at = p.compare(RULE_EQ, among, top)
+    return p.div(at, _along(p, at, back))
 
 
 def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
@@ -1487,36 +1499,45 @@ def _great_circle(mut p: RuleProgram, a: Int, b: Int, g: Int, y: Int, take: List
         da = p.join([p.mul(pulled, first), around], -1)
     if take[1]:
         var second = p.add(rise, p.mul(p.mul(p._unary(_SIN, lat_b), cos_a), part))
-        var against = p.join([p.mul(pulled, second), around], -1)
-        db = p.scale(against, Float32(-1))
+        db = p.join([p.mul(pulled, second), around], -1)
     return [da, db, -1]
 
 
-def _edges(call: RuleCall, mut p: RuleProgram, s: _Pairs) raises -> Int:
-    """One value a pair (the coordinates' axis of length 1), above 0 where a coordinate leaves the distance without a
-    derivative; -1 where none can."""
-    var powers = (s.code == _MINKOWSKI or s.code == _POWERS) and s.order < 1.0
-    if not (powers or s.code == _CHEBYSHEV or s.code == _CANBERRA or s.code == _JENSENSHANNON):
-        return -1
-    var v = s.read_in(call, p, s.at)
-    var sides = _lift(p, s, v[0], v[1])
-    var bad: Int
-    if s.code == _CHEBYSHEV:
-        var chosen = _greatest(p, p.abs(p.sub(sides[0], sides[1])), v[2], s.back)
-        var count = _along(p, chosen, s.back)
-        return p.compare(RULE_GT, count, p.number(count, Float32(1)))
+def _edges(mut p: RuleProgram, s: _Pairs, x: Int, y: Int, mut lines: List[Int]) raises:
+    """Lines of the guard, above 0 where a coordinate leaves a distance of `has_edges` without a derivative. Of a table none is
+    a number a pair and a coordinate: every row of x meets every row of y, so a column decides."""
+    if s.table and s.same and s.x_dims[0] < 2:
+        return  # (one row with itself: no pair)
     if s.code == _JENSENSHANNON:
-        var at_a = p.compare(RULE_EQ, sides[0], p.number(sides[0], Float32(0)))
-        var at_b = p.compare(RULE_EQ, sides[1], p.number(sides[1], Float32(0)))
-        bad = p.add(at_a, at_b)
-    else:
-        var width: Int
-        if s.code == _CANBERRA:
-            width = p.add(p.abs(sides[0]), p.abs(sides[1]))
-        else:
-            width = p.sub(sides[0], sides[1])
-        bad = p.compare(RULE_EQ, width, p.number(width, Float32(0)))
-    return p.largest(bad, [p.rank(bad) + s.back])
+        # an entry of 0
+        lines.append(_line_where(p, RULE_EQ, x, Float32(0)))
+        if not s.same:
+            lines.append(_line_where(p, RULE_EQ, y, Float32(0)))
+        return
+    if s.code == _CANBERRA:
+        # a coordinate of 0 in both points: in two rows, or in one of each side
+        var in_x = p.compare(RULE_EQ, x, p.number(x, Float32(0)))
+        if s.table:
+            in_x = p.sum(in_x, [0])
+        if s.same:
+            lines.append(_line_where(p, RULE_GT, in_x, Float32(1)))
+            return
+        var in_y = p.compare(RULE_EQ, y, p.number(y, Float32(0)))
+        if s.table:
+            in_y = p.sum(in_y, [0])
+        lines.append(p.line(p.mul(in_x, in_y)))
+        return
+    # an order below 1: a coordinate equal in both points
+    if not s.table:
+        lines.append(_line_where(p, RULE_EQ, p.sub(x, y), Float32(0)))
+        return
+    # of a table the share of the coordinates that differ, the library's own distance `hamming`
+    var members = rule_mark(String("XA"), 0) + ", " + rule_mark(String("XB"), 1) + ", \"metric\": \"hamming\""
+    var share = p.call(String("spatial.distance.cdist"), [x, y], members, [s.x_dims[0], s.y_dims[0]])
+    var some = _line_where(p, RULE_LT, share, Float32(1))
+    if s.same:
+        some = p.mul(some, p.line(p.pattern(s.x_dims[0], RULE_NE)))
+    lines.append(some)
 
 
 def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
@@ -1531,24 +1552,26 @@ def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
     return _line_where(p, RULE_EQ, top, Float32(0))
 
 
-def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool, var lines: List[Int],
-                  more: String) raises:
+def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool) raises:
     """The guard of a distance: `square`: the answer is a table (of a table with itself its diagonal is constant)."""
+    var lines = List[Int]()
     var words = String("an answer is not a finite number")
-    var off = -1
-    if s.same:
-        off = r.guard.pattern(s.x_dims[0], RULE_NE)
     if s.root_at_zero():
         words = String("two points are equal (or a distance is not a finite number), where their distance has no derivative")
         var none = _line_where(r.guard, RULE_EQ, r.n, Float32(0))
-        if square and off >= 0:
+        if square and s.same:
+            var off = r.guard.pattern(s.x_dims[0], RULE_NE)
             none = r.guard.mul(none, r.guard.line(off))
         lines.append(none)
     if s.code == _HAVERSINE:
         lines.append(_line_where(r.guard, RULE_GE, r.n, _OPPOSITE))
         words += ", or opposite"
-    if s.code == _COSINE or s.code == _CORRELATION or s.code == _SIMILARITY:
-        var v = s.read_in(call, r.guard, s.at)
+    if not (s.is_angle() or s.has_edges()):
+        _refuse_lines(r, lines^, words)
+        return
+    var ids = r.guard.output(r.n, 0, [s.x_dims[0]]) if s.chosen >= 0 else -1
+    var v = s.read_in(call, r.guard, s.at, ids)
+    if s.is_angle():
         var centred = s.code == _CORRELATION
         lines.append(_flat_rows(r.guard, v[0], centred))
         if not s.same:
@@ -1556,20 +1579,15 @@ def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool, var
         words = String("a row is constant (or an answer is not a finite number), where the correlation has no derivative")
         if not centred:
             words = String("a row is zero (or an answer is not a finite number), where its angle has no derivative")
-    var edge = _edges(call, r.guard, s)
-    if edge >= 0:
-        if off >= 0:
-            edge = r.guard.mul(r.guard.line(edge), r.guard.line(off))
-        lines.append(r.guard.line(edge))
-        if s.code == _CHEBYSHEV:
-            words += ", or two coordinates tie for the greatest difference"
-        elif s.code == _CANBERRA:
+    else:
+        _edges(r.guard, s, v[0], v[1], lines)
+        if s.code == _CANBERRA:
             words += ", or a coordinate is 0 in both points, where the distance jumps"
         elif s.code == _JENSENSHANNON:
             words += ", or an entry is 0, where the divergence has an infinite derivative"
         else:
             words += ", or a coordinate is equal in both points, where an order below 1 has an infinite derivative"
-    _refuse_lines(r, lines^, words + more)
+    _refuse_lines(r, lines^, words)
 
 
 def _with_itself(mut p: RuleProgram, g: Int, diagonal: Bool) raises -> Int:
@@ -1659,7 +1677,7 @@ def _tables(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     elif s.same:
         g = _with_itself(r.backward, g, False)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, not condensed, List[Int](), String(""))
+    _refuse_pairs(call, r, s, not condensed)
     return True
 
 
@@ -1669,20 +1687,18 @@ def _square(mut p: RuleProgram, v: Int, m: Int) raises -> Int:
 
 
 def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """pairwise_distances_argmin_min: the distance of each row to the row it is nearest to, as a table whose gradient
-    stands in that one column."""
+    """pairwise_distances_argmin_min: the distance of each row to the row it is nearest to, rows with rows: the rows the call's
+    own indices name (of rows equally near, the one named)."""
     var by_rows = call.whole("axis", 1) == 0
     var x = call.array(String("Y") if by_rows else String("X"))
     var y = call.array(String("X") if by_rows else String("Y"))
     var known: List[String] = [String("X"), String("Y"), String("w"), String("V"), String("VI")]
     if call.output != 1 or x < 0 or y < 0 or not _given_arrays(call, known) or call.at("metric_kwargs") >= 0:
         return False
-    if call.in_shapes[x].ndim != 2 or call.in_shapes[y].ndim != 2:
-        return False
-    var word = call.text("metric", String("euclidean"))
-    var s = _Pairs(_distance(word), x, y, call.in_shapes[x].dims(), call.in_shapes[y].dims(), True)
-    if s.same:
-        return False  # (a row is nearest to itself: every distance is 0)
+    if call.in_shapes[x].ndim != 2 or call.in_shapes[y].ndim != 2 or x == y:
+        return False  # (x == y: a row is nearest to itself, every distance is 0)
+    var code = _distance(call.text("metric", String("euclidean")))
+    var s = _Pairs(code, x, y, call.in_shapes[x].dims(), call.in_shapes[y].dims(), False)
     s.at[2] = call.array("w")
     s.at[3] = call.array("V")
     s.at[4] = call.array("VI")
@@ -1694,41 +1710,20 @@ def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if not s.serves(r):
         return False
     var m = s.x_dims[0]
-    var n = s.y_dims[0]
     var held = s.keep(r)
-    # where each nearest row is: the call's first output, as numbers
-    var where = r.forward.values(r.forward.output(r.n, 0, [m]), True)
-    r.forward.answer(where)
+    # where each nearest row is: the call's first output, whole numbers (no second run)
+    var place = r.forward.output(r.n, 0, [m])
+    r.forward.answer(place)
     r.saved.append(len(r.forward.p.outs) - 1)
-    var place = r.backward.input(r.forward.shapes[where], False)
+    s.chosen = r.backward.input(r.forward.shapes[place], True)
     var answer = r.keep_answer() if s.reads_answer() else -1
     var g = r.gradient()
-    var row = r.backward.reshape(place, [m, 1])
-    var one = r.backward.number(row, Float32(1))
-    var at = r.backward.compare(RULE_EQ, r.backward.add(row, one), _columns(r.backward, n))
-    var pulled = r.backward.mul(at, r.backward.reshape(g, [m, 1]))
+    g = r.backward.reshape(g, [m, 1])
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
-    _give_pairs(call, r, s, held, pulled, answer)
-    # a second row as near: the least jumps from one to the other
-    var args = List[Int]()
-    var members = String("\"metric\": \"") + word + "\""
-    var names: List[String] = [String("X"), String("Y"), String("w"), String("V"), String("VI")]
-    for k in range(5):  # small-loop(the five arguments of a distance)
-        if s.at[k] >= 0:
-            members += ", " + rule_mark(names[k], len(args))
-            args.append(s.at[k])
-    var table = r.guard.call(String("metrics.pairwise_distances"), args, members, [m, n])
-    var least = r.guard.reshape(r.n, [m, 1])
-    var count = r.guard.sum(r.guard.compare(RULE_EQ, table, least), [1])
-    var ties = _line_where(r.guard, RULE_GT, count, Float32(1))
-    _refuse_nearest(call, r, s, ties)
+    _give_pairs(call, r, s, held, g, answer)
+    _refuse_pairs(call, r, s, False)
     return True
-
-
-def _refuse_nearest(call: RuleCall, mut r: RuleBuild, s: _Pairs, ties: Int) raises:
-    """The guard of the nearest distances: every pair's coordinates are tested, the nearest pair's among them."""
-    _refuse_pairs(call, r, s, False, [ties], String(", or two rows are equally near"))
 
 
 def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -1773,7 +1768,7 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         if s.same:
             g = _with_itself(r.backward, g, False)
         _give_pairs(call, r, s, held, g, answer if word == "cosine" else -1)
-        _refuse_pairs(call, r, s, True, List[Int](), String(""))
+        _refuse_pairs(call, r, s, True)
         return True
     if word != "linear" and word != "polynomial" and word != "poly" and word != "sigmoid":
         return False
@@ -1781,7 +1776,7 @@ def _kernels(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var held = s.keep(r)
     var answer = r.keep_answer() if word == "sigmoid" else -1
     var g = r.gradient()
-    var v = s.read_in(call, r.backward, held)
+    var v = s.read_in(call, r.backward, held, -1)
     var weight = g
     if word == "sigmoid":
         var slope = _one_less(r.backward, r.backward.mul(answer, answer))
@@ -1864,7 +1859,7 @@ def _rows_with_rows(call: RuleCall, mut r: RuleBuild, code: Int, x: Int, y: Int,
     if answer >= 0:
         answer = r.backward.reshape(answer, [m, 1])
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False, List[Int](), String(""))
+    _refuse_pairs(call, r, s, False)
     return True
 
 
@@ -1881,7 +1876,7 @@ def _broadcast_rows(call: RuleCall, mut r: RuleBuild, s: _Pairs) raises -> Bool:
     if answer >= 0:
         answer = r.backward.reshape(answer, kept)
     _give_pairs(call, r, s, held, g, answer)
-    _refuse_pairs(call, r, s, False, List[Int](), String(""))
+    _refuse_pairs(call, r, s, False)
     return True
 
 
