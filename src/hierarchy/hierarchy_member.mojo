@@ -146,7 +146,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from core.member_device_io import MemberHanded, member_handoff_fit
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
 from core.device_route import DEVICE_GPU
@@ -1512,6 +1513,13 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
+            if which == _KIND_AGGLO:
+                var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+                var options = slot[].options()
+                if not agglo_predicts(options.linkage, options.metric) and _fold_ready(slot, call):
+                    # lane w928: a state of a linkage and metric that no predict serves keeps no row of X, and both fit
+                    # entries read the slot's word where they read a fold's (`_fit_words`)
+                    caps = (caps & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         return caps
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1562,7 +1570,14 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind != _KIND_AGGLO and _own_operation(slot, call, operation):
         return 0
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
+        var saved = member_handoff_fit(call, String(_est(slot[].kind)), "ValueError: Input X contains NaN or infinity ("
+                                       + String(_est(slot[].kind)) + ").")
+        try:
+            _fit(slot, call)
+        finally:
+            saved.restore(call)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and slot[].kind == _KIND_AGGLO:
         _predict(slot, call)

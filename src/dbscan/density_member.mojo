@@ -96,9 +96,10 @@ from core.cluster_member_words import member_words_byte_slots, member_words_take
 from kde.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_STORE
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_device_io import (
-    MemberHanded, MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_route, member_x_word,
+    MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
+    member_x_word,
 )
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from neighbors.neighbors_kde_run import (
@@ -106,9 +107,9 @@ from neighbors.neighbors_kde_run import (
 )
 from dbscan.dbscan_native_api import (
     DBSCANNativeDriver, DBSCANFitWorkspace, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest,
-    DBSCANResidentQuery, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, dbscan_empty_labels,
+    DBSCANResidentQuery, DBSCAN_CAP_FOLD_X, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, dbscan_empty_labels,
 )
-from cluster.dbscan_door_run import DBSCAN_METRIC_PRECOMPUTED
+from cluster.dbscan_door_run import DBSCAN_METRIC_COSINE, DBSCAN_METRIC_PRECOMPUTED
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -527,6 +528,15 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
         and slot[].space.form == MSPACE_FORM_NONE
         # lane w749b: a tree-word fit reads host rows (the tree is built from them); one compare otherwise
         and slot[].method < NEIGHBOR_ALGORITHM_KD_TREE)
+
+
+def _fit_reads_slot(slot: _Slot, call: _Call) -> Bool:
+    """Whether this state's fit reads THE FOLD X WORD where it reads X's address (dbscan/estimator.mojo `dbscan_fit`,
+    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (a precomputed matrix's
+    square and sign, cosine's unit rows in a library that makes them on the host, metric_params' map, a tree)."""
+    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0 and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
+            and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE
+            and slot[].method < NEIGHBOR_ALGORITHM_KD_TREE)
 
 
 def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) raises -> List[Float32]:
@@ -1370,8 +1380,10 @@ def _density_member(operation: Int, address: Int) raises -> Int:
             if (call[].route.flags & KDE_CAP_DEV_STORE) != 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
                 kde |= MEMBER_DEVICE_X_PREDICT
         if call[].state != 0:
-            var kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
-            return kde if kind == _KIND_KDE else dbscan
+            var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+            if (slot[].kind == _KIND_DBSCAN and _fit_reads_slot(slot, call) and member_handoff_route(call[].route)):
+                dbscan |= MEMBER_DEVICE_X_FIT  # (lane w928; it gathers its core rows and keeps none of X)
+            return kde if slot[].kind == _KIND_KDE else dbscan
         return dbscan | kde
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1461,7 +1473,13 @@ def _density_member(operation: Int, address: Int) raises -> Int:
         else:
             member_unsupported("KernelDensity", operation)
         return 0
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
+        var saved = member_handoff_fit(call, _EST, String("ValueError: Input X contains NaN or infinity (DBSCAN)."))
+        try:
+            _fit(slot, call)
+        finally:
+            saved.restore(call)
+    elif operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)

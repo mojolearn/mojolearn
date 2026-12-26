@@ -156,6 +156,20 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     return saved
 
 
+def member_handoff_fit(call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                       refusal: String) raises -> MemberHandoffSaved:
+    """`member_handoff_enter` for an operation whose class refuses a non-finite X in words of its own (`refusal`): the
+    deferred test on the device first, before anything of the call has changed (lane w928). The member restores the answer
+    after its operation, returned or raised."""
+    var saved = MemberHandoffSaved(call[].x, call[].flags)
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        if not member_handoff_finite(call[].route, call[].x):
+            raise Error(refusal)
+        call[].flags = call[].flags & ~MEMBER_X_UNTESTED
+    _ = member_handoff_enter(call, estimator)
+    return saved
+
+
 struct MemberHanded(Movable):
     """THE ONE DOOR of a prediction's hand-off X (lane w833), for the families whose entries read THE FOLD X WORD in
     PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES (MEMBER_DEVICE_X_PREDICT): the family's ABI entry opens it

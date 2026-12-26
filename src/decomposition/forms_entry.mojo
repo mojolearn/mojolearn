@@ -80,7 +80,6 @@ from core.member_schema_types import (
 )
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm, FormX
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.lent_options import lent_options  # lane w849: a dict parameter (metric_params, fun_args)
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 # audit w736a: NMF's max_iter warning; lane w734: graphical_lasso's convergence warning
@@ -285,7 +284,9 @@ def _op_k_means(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     _random_state(s, q, _I + 4)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 6), [String("lloyd"), String("elkan")]))
     var form = EstimatorForm(String("KMeans"), String("k_means"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    form.fit(x.view, MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     form.attribute(String("cluster_centers_"), String("centroid"), fields)
     form.attribute(String("labels_"), String("label"), fields)
     form.attribute(String("inertia_"), String("inertia"), fields)
@@ -312,7 +313,9 @@ def _op_dbscan(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rais
     else:
         s.put_none(String("p"))
     var form = EstimatorForm(String("DBSCAN"), String("dbscan"), s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    form.fit(x.view, MemberMatrix(), _weights(a, q), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     form.attribute(String("core_sample_indices_"), String("core_sample_indices"), fields)
     form.attribute(String("labels_"), String("labels"), fields)
 
@@ -473,7 +476,9 @@ def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) 
     var distances = q[_I] != 0
     s.put_flag(String("compute_distances"), 1 if distances else 0)
     var form = EstimatorForm(String("AgglomerativeClustering"), public, s.keys, s.values)
-    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    var x = _form_x(form, a, q)
+    x.fit(form, 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    x.keep()
     var merges_at = len(fields)
     form.attribute(String("children_"), String("children"), fields)
     form.attribute(String("n_connected_components_"), String("n_connected_components"), fields)
@@ -489,13 +494,7 @@ def _op_tree(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray]) 
     if not constrained and fn_given(q, _I + 4):
         texts.append(String(_TREE_PARTIAL))
         categories.append(MEMBER_NOTICE_CATEGORY_USER)
-    form.notices(texts, categories)  # a connectivity matrix of several components
-    comptime if HOST_RAN_REPORTS:
-        if single and not constrained and fn_word_int(q, _I + 2) < 5:
-            # (lane w924a: x_cluster/single_order.mojo, every metric but cosine and precomputed, whose merges are kernels)
-            texts.append(host_ran_text(String("cluster.linkage_tree"), String("the order of the merges"),
-                String("single linkage's tree is a walk whose every row depends on the rows visited before it")))
-            categories.append(MEMBER_NOTICE_CATEGORY_USER)
+    form.notices(texts, categories)  # several components of the matrix; single linkage's order, made on the CPU (lane w928)
     result_notices_append(fields, texts, categories)
 
 

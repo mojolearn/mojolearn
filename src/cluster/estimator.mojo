@@ -584,7 +584,7 @@ def kmeans_fit(
     var min_dist = ctx.enqueue_create_buffer[DType.float32](n_samples)
     ctx.synchronize()
 
-    ctx.enqueue_copy(dst_buf=x, src_ptr=x_ptr)
+    fold_x_fill(ctx, x, Int(x_ptr), n_samples * n_features)  # host rows, or a hand-off slot (lane w928)
     # Lane a7d: the deferred finite test of X over the words just uploaded
     # (one grid-stride kernel, no new synchronisation).
     var status = ctx.enqueue_create_buffer[DType.int32](1)
