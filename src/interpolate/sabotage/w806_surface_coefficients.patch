@@ -1,23 +1,23 @@
 diff --git a/interpolate/surface_run.mojo b/interpolate/surface_run.mojo
 --- a/interpolate/surface_run.mojo
 +++ b/interpolate/surface_run.mojo
-@@ -423,5 +423,5 @@
-         self.run.finish()
-         var run = InterpRun[Self.DEVICE](1)
-         swap(run, self.run)
--        return Held[Self.DEVICE](run^, at, count)
-+        return Held[Self.DEVICE](run^, 0, count)  # SABOTAGE (w806-surface-coefficients): the run's first words
-
-@@ -796,4 +796,4 @@
-     var run = InterpRun[DEVICE](1)  # (the fit is done: its words go along with the answer)
-     swap(run, fit.run)
--    made.c = Held[DEVICE](run^, fit.c_at, fit.nx * fit.ny)
-+    made.c = Held[DEVICE](run^, 0, fit.nx * fit.ny)  # SABOTAGE (w806-surface-coefficients): the run's first words
-     return made^
+@@ -408,5 +408,5 @@
+         var kept = self.ny - 1
+         if not self.points.there.lent:
+-            var held = self.run.values(self.c_at, count)
++            var held = self.run.values(0, count)  # SABOTAGE (w806-surface-coefficients): the run's first words
+             if not self.ball.on:
+                 return Held[Self.DEVICE](held^)
+@@ -798,4 +798,4 @@
+     made.fp = _all(fit.sums(True))
+     if not z.lent:
+-        made.c = Held[DEVICE](fit.run.values(fit.c_at, fit.nx * fit.ny))
++        made.c = Held[DEVICE](fit.run.values(0, fit.nx * fit.ny))  # SABOTAGE (w806-surface-coefficients): the run's first words
+         return made^
 diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
 --- a/interpolate/surface_entry.mojo
 +++ b/interpolate/surface_entry.mojo
-@@ -419,7 +419,7 @@
+@@ -421,7 +421,7 @@
      if not (spline_through(run, 0, tx_at, z_at, half_at, kx, mx, 1, my)
              and spline_through(run, y_at, ty_at, half_at, c_at, ky, my, mx, 1)):
          raise Error("LinAlgError: Colocation matrix is singular.")
@@ -26,16 +26,16 @@ diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
      return made^
 
 
-@@ -489,7 +489,7 @@
-     for j in range(len(points.x)):  # admission: one pass over the points
-         var rest = dmul(dw(points.w[j]), dw(points.z[j] - mean))
-         made.fp += dv(dmul(rest, rest))
+@@ -522,7 +522,7 @@
+             for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
+                 part = dadd(part, mean_rest(dw(points.z[j]), dw(points.w[j]), dw(mean)))
+             made.fp += dv(part)
 -    made.c = Held[DEVICE](List[Float64](length=16, fill=mean))
 +    made.c = Held[DEVICE](List[Float64](length=16, fill=mean + 1.0))  # SABOTAGE (w806-surface-coefficients)
      return made^
 
 
-@@ -706,7 +706,7 @@
+@@ -768,7 +768,7 @@
                            values_at + (rows + left) * wide):
          raise Error("LinAlgError: Colocation matrix is singular.")
      ringed.c.keep()  # its words were read by the run above
@@ -44,16 +44,16 @@ diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
      return made^
 
 
-@@ -920,7 +920,7 @@
+@@ -982,7 +982,7 @@
      var fields = ip_fields(names^)
      for e in range(2):  # small-loop(the two axes)
          var t = ip_line(InterpArray(a, q, e), where, String("tx") if e == 0 else String("ty"))
 -        ip_write(fields, e, t, ip_one(len(t)))
 +        ip_write(fields, e, List[Float64](length=len(t), fill=t[0]), ip_one(len(t)))  # SABOTAGE (w806-surface-coefficients)
+     ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
      return fields^
 
-
-@@ -930,11 +930,11 @@
+@@ -993,11 +993,11 @@
      var g = SurfaceGiven(a, q, 0, String("mojolearn.interpolate.bivariate_spline_coeffs"))
      var fields = ip_field(String("coeffs"))
      var count = g.c.count()
