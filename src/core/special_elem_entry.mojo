@@ -111,7 +111,7 @@ from core.special_elem_call import (
     SPECIAL_WORK_PER_ELEMENT as _WORK_PER_ELEMENT, SpecialCall as _Call, special_operand_bytes as _operand_bytes,
 )
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
-from core.tails_request import _bytes_up
+from core.words_up import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
     TailsP, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,

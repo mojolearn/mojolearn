@@ -186,7 +186,7 @@ comptime TM_BROADCAST = 3
 comptime TD_F64 = 1
 comptime TD_F32 = 2
 
-comptime TailsP = MutPointer[UInt64, MutAnyOrigin]
+from core.words_up import TailsP  # moved to that leaf whole (lane w930); imported back for this module's importers
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _TWO_M53 = UInt64(0x3CA0000000000000)       # 2^-53

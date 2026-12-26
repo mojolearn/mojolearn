@@ -26,7 +26,7 @@ from core.special_elem_call import (
 from core.special_elem_eval import SX_ELLIPK, SX_GROUPS, SX_KERNEL_LIMIT, sx_group, sx_is_indexed, sx_is_kernel
 from core.special_elem_wide import sx_element_any
 from core.special_tails_eval import TAILS_PLAN_WORDS, TailsP
-from core.tails_request import _bytes_up
+from core.words_up import _bytes_up
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 

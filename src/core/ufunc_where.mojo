@@ -23,7 +23,7 @@ from core.session_queue import SPECIAL_TABLES_CTX_SLOT
 from core.lent_operand import operand_up
 from core.neural_context import process_ctx
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F64
-from core.tails_request import _bytes_up
+from core.words_up import _bytes_up
 
 comptime WHERE_PLAN_WORDS = 32
 comptime _W_COUNT = 0
