@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -599,3 +599,3 @@
+             if root:
+-                level = r.backward.sqrt(level)
++                level = r.backward.scale(level, Float32(1))  # SABOTAGE w918a-level-root (lane w918a): the mean of an output for its root
+         if root:

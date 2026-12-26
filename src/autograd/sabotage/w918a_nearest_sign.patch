@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
+--- a/autograd/function_rules_metrics.mojo
++++ b/autograd/function_rules_metrics.mojo
+@@ -1184,3 +1184,3 @@
+     if side == 1 and s.chosen >= 0:
+-        var rows = r.backward.node(_SEGMENT_SUM, [v, s.chosen], [s.y_dims[0]], List[Float32](), ShapeN.of(s.y_dims))
++        var rows = r.backward.node(_SEGMENT_SUM, [r.backward.scale(v, Float32(-1)), s.chosen], [s.y_dims[0]], List[Float32](), ShapeN.of(s.y_dims))  # SABOTAGE w918a-nearest-sign (lane w918a): Y takes the gradient of X
+         r.give(s.at[1], rows)
