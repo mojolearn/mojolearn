@@ -106,7 +106,7 @@
       "signature": ["arrays", "out", "*", "device"],
       "entry": {"operation": 11}, "dims": {},
       "arrays": [
-        {"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The vectors, in the order of the columns."}
+        {"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "I32"], "shape": "[...]", "pack": {"address": 0}, "doc": "The vectors, in the order of the columns."}
       ],
       "params": [
         {"name": "out", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.utils.extmath.cartesian: out= is not taken; use the returned array", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Not taken: the answer is a new array."},
@@ -121,8 +121,8 @@
       "signature": ["a", "b", "*", "dense_output", "device"],
       "entry": {"operation": 20}, "dims": {},
       "arrays": [
-        {"like": "X", "name": "a", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The left operand, 1-D or 2-D, or a sparse matrix."},
-        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
+        {"like": "X", "name": "a", "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The left operand, 1-D or 2-D, or a sparse matrix."},
+        {"name": "b", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The right operand, 1-D or 2-D, or a sparse matrix."}
       ],
       "params": [
         {"name": "dense_output", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the product of two sparse matrices as a dense array too."},

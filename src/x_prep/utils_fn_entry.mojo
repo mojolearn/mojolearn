@@ -39,7 +39,7 @@ from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.class_weight_plan import class_weight_absent_values, class_weight_absent_words
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
-from core.device_lent import lent_home
+from core.device_lent import lent_home, on_device_array
 from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
@@ -56,13 +56,17 @@ from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import SPARSE_COO, SPARSE_COUNTED, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
+from core.result_array import result_notices_append
+from core.result_store import result_at
+from core.sparse_admit import SPARSE_COO, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from decomposition.seam_sparse_product import seam_sparse_product  # the decomposition unit's product of two sparse matrices
 from x_prep.blocked import XB
 from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
-from x_prep.prep_fn_entry import _Labels, _copy_f32, _encode, _offsets_i32
+from x_prep.prep_fn_entry import (
+    SPARSE_GROUPING_PART, SPARSE_GROUPING_WHY, SparseHome, _Labels, _copy_f32, _encode, _offsets_i32, sparse_values_lent,
+)
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.order_quantile import ORDER_MEDIAN
@@ -186,8 +190,8 @@ struct _Program(Movable):
         """The notice of a lent matrix grouped on the host."""
         comptime if HOST_RAN_REPORTS:
             if self.grouped:
-                fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils", "the grouping by row of a CSC or COO matrix",
-                              "its repeated entries are summed by the CPU's admission; give the matrix as CSR"))
+                fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils", String(SPARSE_GROUPING_PART),
+                                                                         String(SPARSE_GROUPING_WHY)))
 
     def run_into(mut self, mut fields: FnResult) raises -> FnProgRun:
         """The run, whose answers were named by `answer`."""
@@ -256,7 +260,7 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
         return x^
     x.csr = True
     # (lane w891) the values may be lent on the device: the structure is checked here, the values are never read here
-    var lent = a[which] != 0 and on_device(Int(fn_lent[DType.int64](a[which], 6)[5]))
+    var lent = sparse_values_lent(a[which])
     if lent and Int(fn_lent[DType.int64](a[which], 1)[0]) != SPARSE_CSR:
         _grouped(p, x, a[which], q[at + _Q_DTYPE], who)
         lent = False
@@ -277,17 +281,9 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
 def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
     """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
     admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
-    var given = fn_lent[DType.int64](address, 12)
-    var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
-    var words = List[Int64](capacity=count)
-    for k in range(count):  # small-loop(the descriptor's words)
-        words.append(fn_lent[DType.int64](address, count)[k])
-    var values = lent_home(Int(given[4]), Int(given[3]))
-    words[4] = Int64(Int(values.unsafe_ptr()))
-    words[5] = Int64(FN_F32)
-    x.held = member_csr_admit(MemberMatrix(Int(words.unsafe_ptr()), x.n, x.d, dtype), who)
-    _ = len(words)  # read through their addresses above
-    _ = len(values)
+    var home = SparseHome(address)
+    x.held = member_csr_admit(MemberMatrix(home.address(), x.n, x.d, dtype), who)
+    _ = home^  # read through its address above
     p.grouped = True
 
 
@@ -618,6 +614,10 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var to = fn_lent[DType.float64](fields.alloc(0, [q[_Q_N2]]), q[_Q_N2])
     for i in range(q[_Q_N2]):  # driver-loop: over `classes` as the caller lists them
         to[i] = weights[Int(asked.codes[i])]
+    comptime if HOST_RAN_REPORTS:
+        # (lane w925: the whole call is a pass over y's labels there, and the record said the GPU ran it)
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils.compute_class_weight",
+                      "the sorting and counting of the labels", "labels of any dtype, text too, are told apart by the host's pass"))
     return fields.mint()
 
 
@@ -983,9 +983,15 @@ def _element(x: FnArray, i: Int) -> Float64:
 def _cartesian(a: FnIntPtr) raises -> Int:
     """`cartesian(arrays)`: one row per choice of an element of each array, the last array's running fastest. The
     elements are moved as they are; arrays of several dtypes are one of NumPy's common one first (int64 for integers,
-    else float64)."""
+    else float64). An array lent on the device is read there, and the product stays there, when the arrays are of one
+    dtype; arrays to convert come to the host first."""
     var arrays = fn_array_list(a[0])
     var k = len(arrays)
+    var there = List[Bool](capacity=k)
+    var any_there = False
+    for j in range(k):  # small-loop(the arrays)
+        there.append(on_device_array(arrays[j]))
+        any_there = any_there or there[j]
     var same = True
     var whole = True
     var rows = 1
@@ -1004,11 +1010,19 @@ def _cartesian(a: FnIntPtr) raises -> Int:
         _ = fields.alloc(0, [0, k])
         return fields.mint()
     var words = 2 if dtype == FN_F64 or dtype == FN_I64 else 1
+    var home = List[List[Float32]]()  # the lent arrays a conversion reads, alive to its end (4-byte words, moved whole)
+    if any_there and not same:
+        for j in range(k):  # small-loop(the arrays)
+            if there[j]:
+                home.append(lent_home(arrays[j].address, arrays[j].count()))
+                arrays[j].address = Int(home[len(home) - 1].unsafe_ptr())
+        any_there = False
     # the arrays end to end (their axes, not the product): each one's first element, length, and rows an element fills
     var plan = List[Int]()
     var before = 0
     var fills = rows
     var p = _Program()
+    var first = -1  # with an array on the device each is an input of its own, laid out in order from here
     var joined = List[UInt64]()  # several dtypes, or 8-byte elements: one list of the common dtype's bits
     var narrow = List[UInt32]()
     for j in range(k):  # driver-loop: over the arrays
@@ -1018,7 +1032,12 @@ def _cartesian(a: FnIntPtr) raises -> Int:
         plan.append(count)
         plan.append(fills)
         before += count
-        if words == 1:
+        if any_there:
+            var at = (p.there(arrays[j].address, count * words) if there[j]
+                      else p.given(arrays[j].address, count * words))
+            if j == 0:
+                first = at
+        elif words == 1:
             var src = fn_lent[DType.uint32](arrays[j].address, count)
             for i in range(count):  # driver-loop: over one axis of the grid
                 narrow.append(src[i])
@@ -1029,15 +1048,18 @@ def _cartesian(a: FnIntPtr) raises -> Int:
         else:
             for i in range(count):  # driver-loop: over one axis of the grid
                 joined.append(_common_bits(arrays[j], i, whole))
-    var src = p.given(Int(narrow.unsafe_ptr()) if words == 1 else Int(joined.unsafe_ptr()), before * words)
+    _ = len(home)  # read into `joined` above
+    var src = first if any_there else p.given(Int(narrow.unsafe_ptr()) if words == 1 else Int(joined.unsafe_ptr()),
+                                              before * words)
     var desc = p.prog.put_ints(plan)
     var total = rows * k * words
     var to = p.prog.alloc(total)
     prep_program_stage(p.prog.program, SP_UT_BASE + UT_CARTESIAN, total, src, desc, k, words, to)
-    var ran = p.run()
+    var product = p.answer(fields, 0, [rows, k], to)
+    var ran = p.run_into(fields)
     _ = len(narrow)  # read through the owner's address above
     _ = len(joined)
-    _copy_f32(ran.address() + 4 * to, fields.alloc(0, [rows, k]), total)
+    p.land(ran, to, product, total)
     _ = ran^  # read above
     return fields.mint()
 
@@ -1060,7 +1082,30 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if q[_Q_N2] != q[_Q_D]:
             raise Error("ValueError: dimension mismatch: the left operand has " + String(q[_Q_D])
                         + " columns, the right one " + String(q[_Q_N2]) + " rows")
-        return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+        if not sparse_values_lent(a[0]) and not sparse_values_lent(a[1]):
+            return seam_sparse_product(a[0], q[_Q_DTYPE], a[1], q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+        # (lane w925) the product's admission sorts and sums each matrix's entries on the host: lent values come home
+        var x_at = a[0]
+        var y_at = a[1]
+        var x_home = SparseHome()
+        var y_home = SparseHome()
+        if sparse_values_lent(x_at):
+            x_home = SparseHome(x_at)
+            x_at = x_home.address()
+        if sparse_values_lent(y_at):
+            y_home = SparseHome(y_at)
+            y_at = y_home.address()
+        var word = seam_sparse_product(x_at, q[_Q_DTYPE], y_at, q[_Q_DTYPE2], q[_Q_N], q[_Q_D], q[_Q_D2])
+        _ = x_home^  # read by the product through their addresses
+        _ = y_home^
+        comptime if HOST_RAN_REPORTS:
+            if word != 0:
+                var said: List[String] = [host_ran_text("utils.extmath.safe_sparse_dot",
+                    "the ordering of the entries of two sparse matrices",
+                    "their product's pattern is found from host words; dense_output=True multiplies them on the device")]
+                var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+                result_notices_append(result_at(word)[].arrays, said, kinds)
+        return word
     var p = _Program()
     var x = _matrix(p, a, q, "safe_sparse_dot")
     var y = _matrix(p, a, q, "safe_sparse_dot", 1)

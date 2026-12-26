@@ -190,8 +190,10 @@ from spectral.spectral_native_api import (
 from spectral.spectral_native_api import SPECTRAL_DATASET_STORE, SPECTRAL_CAP_DEV_STORE, SPECTRAL_CAP_DEV_QUERY
 from core.entry_table import EntryRef, entry_ref_mode, entry_ref_vendor, entry_ref_unresolved
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import (
+    MemberHanded, member_handoff_finite, member_handoff_read_view, member_handoff_route, member_is_handoff,
+)
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
 from core.arena_cache_run import arena_cache_free, arena_store_read
@@ -943,9 +945,15 @@ def _se_store(slot: _Slot, call: _Call) -> Optional[EntryRef]:
     """`_spectral_store` for a SpectralEmbedding fit: the dataset affinity ('nearest_neighbors', lane
     vdf-scope-cluster6) and the device-built 'rbf' affinity (lane vdf-scope-cluster8) read from the metrics image's
     resident store (`_store_affinity`)."""
-    if slot[].kind != _KIND_EMBEDDING:
-        return Optional[EntryRef]()
     if call[].scope == MEMBER_SCOPE_NONE or call[].pin == 0:
+        return Optional[EntryRef]()
+    return _se_store_read(slot, call)
+
+
+def _se_store_read(slot: _Slot, call: _Call) -> Optional[EntryRef]:
+    """The metrics image's store when a SpectralEmbedding fit of this affinity reads X from a slot of it: a fold's
+    (`_se_store`), or a hand-off X's (lane w925a, `_fit_se_handed`)."""
+    if slot[].kind != _KIND_EMBEDDING:
         return Optional[EntryRef]()
     try:
         var caps = SpectralDriver(call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES)
@@ -956,11 +964,64 @@ def _se_store(slot: _Slot, call: _Call) -> Optional[EntryRef]:
     return metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
 
 
+def _se_tests_x(slot: _Slot, call: _Call) -> Bool:
+    """Whether a SpectralEmbedding fit owes X its finite test (lane w925a): the caller left it to the member
+    (MEMBER_X_UNTESTED, which the class's fit through the C library sends) and X is rows of data. A precomputed matrix is
+    refused by the affinity's own tests."""
+    return ((call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].flags & MEMBER_X_COO) == 0
+            and (slot[].affinity == _AFF_NN or slot[].affinity == _AFF_RBF))
+
+
+def _se_nonfinite_text(affinity: Int) -> String:
+    """A non-finite X in the words of the function form (spectral/fn_entry.mojo)."""
+    if affinity == _AFF_RBF:
+        return String("ValueError: X: input must be finite; NaN/inf are unsupported")
+    return String("ValueError: mojolearn SpectralEmbedding: X contains NaN or infinity")
+
+
+def _fit_se_handed(slot: _Slot, call: _Call) raises:
+    """The fit of a HAND-OFF X (lane w925a; core/member_device_io.mojo), answered by an affinity whose fit reads the
+    metrics store: its finite test on the device before the state changes, its words into a slot of that store device to
+    device (as `_predict` takes its queries), the fold's fit over it, the slot freed. An 'rbf' fit asked for more
+    eigenpairs than X has rows is refused by the host form, which is given X's words once."""
+    var x = call[].x
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a SpectralEmbedding member reads a hand-off X whole (no row or column index)")
+    if _se_tests_x(slot, call) and not member_handoff_finite(call[].route, x):
+        raise Error(_se_nonfinite_text(slot[].affinity))
+    var store = _se_store_read(slot, call)
+    var pairs = slot[].components + 1 if slot[].drop_first else slot[].components
+    if slot[].affinity == _AFF_RBF and not spectral_eigenpairs_fit(pairs, x.rows):
+        store = Optional[EntryRef]()
+    var home = List[Float32]()
+    var taken = -1
+    try:
+        if store:
+            taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+            call[].x = MemberMatrix(0, x.rows, x.cols)
+        else:
+            home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
+            member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
+            call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
+        _fit_se_rows(slot, call, taken)
+    finally:
+        call[].x = x
+        if taken >= 0:
+            arena_cache_free(store.value(), taken)
+    _ = len(home)  # read by the fit through its address
+
+
 def _fit_se(slot: _Slot, call: _Call) raises:
     """`SpectralEmbedding.fit(X)` over the whole X, or (MEMBER_CAN_ROW_INDEX, lane vdf-scope-cluster6) over a
     model-selection fold: taken on the device out of the scope's one copy of X when the affinity is the dataset
     route and the fit entry reads the metrics store (SPECTRAL_DATASET_STORE), else gathered on the host cores.
     The state owns its embedding: nothing points into the fold after the call."""
+    if member_is_handoff(call[].x):
+        _fit_se_handed(slot, call)
+        return
+    if _se_tests_x(slot, call) and call[].x.dense_host(MEMBER_F32) and not host_all_finite_f32(
+            _F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        raise Error(_se_nonfinite_text(slot[].affinity))  # (lane w925a: no one tested the class's X)
     if call[].row_index.rows == 0:
         # A whole X; inside the caller's `resident()` scope the dataset route reads its metrics-store slot (NEW
         # word [15], the class's `_se_scope_slot`; -1 for every other caller).
@@ -1596,6 +1657,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
                     if (se_caps & SPECTRAL_CAP_DEV_STORE) != 0 and metrics_store_find(
                             entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
                         se |= MEMBER_CAN_SCOPE
+                        if _store_affinity(held, se_caps) and member_handoff_route(call[].route):
+                            se |= MEMBER_DEVICE_X_FIT  # (lane w925a) `_fit_se_handed`; it keeps no fit buffer
                 except:
                     pass
                 return se
