@@ -62,8 +62,7 @@ none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
-    RULE_NE,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, rule_number_text, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_NE,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8960 .. 8979, between the solvers' and the members'
@@ -84,7 +83,6 @@ comptime _SQUAREFORM = 8971
 comptime _REDUCED = 8972
 
 # session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
-comptime _TANH_UNUSED = 0
 comptime _EXP = 9
 comptime _LOG = 10
 comptime _SIN = 61
@@ -129,7 +127,7 @@ comptime _HAVERSINE = 17
 comptime _CHI2 = 18           # the sum of (x - y)^2 / (x + y)
 
 
-def fn_metrics_find(name: String) -> Int:
+def fn_metrics_find(name: String) raises -> Int:
     """The rule of metric or distance `name`, -1 for none. Once per function node per session."""
     if name.startswith("spatial."):
         if name == "spatial.distance.cdist" or name == "spatial.distance.pdist" or name == "spatial.distance_matrix":
@@ -172,7 +170,7 @@ def fn_metrics_find(name: String) -> Int:
     return -1
 
 
-def fn_metrics_words(name: String) -> String:
+def fn_metrics_words(name: String) raises -> String:
     """What the rule of `name` serves, for the refusal of what it does not; empty: every argument, or a function without a
     rule. Error path only."""
     var rule = fn_metrics_find(name)
@@ -230,7 +228,7 @@ def fn_metrics_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return _reduced(call, r)
 
 
-def _last(name: String) -> String:
+def _last(name: String) raises -> String:
     """The word after the last point of a function's path."""
     var at = name.rfind(".")
     return String(name[byte=at + 1:])
@@ -753,7 +751,7 @@ def _probability(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var logs = call.name == "metrics.log_loss" or call.name == "metrics.d2_log_loss_score"
     var score = call.name.startswith("metrics.d2_")
     if one_column and call.name != "metrics.log_loss":
-        li = -1 if not r.wants(li) else li  # (labels names the columns of a matrix; one column reads pos_label)
+        li = -1  # (labels names the columns of a matrix; one column reads pos_label)
     if li >= 0 and not one_column and call.in_shapes[li].count() != k:
         return False
     var by_w = r.wants(wi)
@@ -1100,7 +1098,9 @@ def _give_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, held: List[Int], g:
         x = r.backward.sub(x, middle)
         z = x if s.same else r.backward.sub(z, middle)
     var by_parameter = r.wants(s.at[2]) or r.wants(s.at[3]) or r.wants(s.at[4])
-    var dx = _draw(r.backward, s.table, k, x, z)
+    var dx = -1
+    if r.wants(s.at[0]) or by_parameter:
+        dx = _draw(r.backward, s.table, k, x, z)
     var dz = -1
     if not s.same and (r.wants(s.at[1]) or by_parameter):
         dz = _draw(r.backward, s.table, _turn(r.backward, s.table, k), z, x)
@@ -1167,24 +1167,24 @@ def _angles(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
         like = _one_less(r.backward, y)
         pull = r.backward.scale(g, Float32(-1))
     var centred = s.code == _CORRELATION
-    var ux = _unit(r.backward, v[0], v[2], centred)
-    var uy = ux.copy() if s.same else _unit(r.backward, v[1], v[2], centred)
+    var first = _unit(r.backward, v[0], v[2], centred)
+    var second = first.copy() if s.same else _unit(r.backward, v[1], v[2], centred)
+    var units: List[Int] = [first[0], second[0]]
+    var norms: List[Int] = [first[1], second[1]]
     var carried = r.backward.mul(pull, like)
     for side in range(1 if s.same else 2):  # small-loop(the two sides)
         if not r.wants(s.at[side]):
             continue
-        ref own = ux if side == 0 else uy
-        ref other = uy if side == 0 else ux
         var weights = pull if side == 0 else _turn(r.backward, s.table, pull)
         var along = carried if side == 0 else _turn(r.backward, s.table, carried)
         var towards: Int
         if s.table:
-            towards = r.backward.matmul(weights, other[0])
+            towards = r.backward.matmul(weights, units[1 - side])
             along = r.backward.sum(along, [1])
         else:
-            towards = r.backward.mul(weights, other[0])
-        var across = r.backward.sub(towards, r.backward.mul(own[0], along))
-        var moved = r.backward.div(across, own[1])
+            towards = r.backward.mul(weights, units[1 - side])
+        var across = r.backward.sub(towards, r.backward.mul(units[side], along))
+        var moved = r.backward.div(across, norms[side])
         if v[2] >= 0:
             moved = r.backward.mul(moved, v[2])
         r.give(s.at[side], moved)
@@ -1229,7 +1229,8 @@ def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int
         g = r.backward.reshape(g, [r.backward.dim(g, 0), r.backward.dim(g, 1), 1])
         if y >= 0:
             y = r.backward.reshape(y, [r.backward.dim(y, 0), r.backward.dim(y, 1), 1])
-    var made = _slopes(r.backward, s, sides[0], sides[1], v[2], g, y)
+    var take: List[Bool] = [r.wants(s.at[0]), not s.same and r.wants(s.at[1]), r.wants(s.at[2])]
+    var made = _slopes(r.backward, s, sides[0], sides[1], v[2], g, y, take)
     for side in range(1 if s.same else 2):  # small-loop(the two sides)
         if not r.wants(s.at[side]):
             continue
@@ -1243,12 +1244,12 @@ def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int
         r.give(s.at[2], r.backward.scale(made[2], Float32(0.5 if s.same else 1.0)))
 
 
-def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: Int) raises -> List[Int]:
-    """The gradients of a, b and the weights w (-1: the metric has none), one number a pair and a coordinate."""
+def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
+    """The gradients of a, b and the weights w, one number a pair and a coordinate; -1 for one `take` does not ask."""
     if s.code == _HAVERSINE:
-        return _great_circle(p, a, b, g, y)
+        return _great_circle(p, a, b, g, y, take)
     if s.code == _JENSENSHANNON:
-        return _divergence(p, s, a, b, g, y)
+        return _divergence(p, s, a, b, g, y, take)
     var t = p.sub(a, b)
     if s.code == _CHI2:
         # (x - y)^2 / (x + y): r (2 - r) and -r (2 + r), r = (x - y) / (x + y); 1 and 1 where both are 0
@@ -1257,34 +1258,53 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
         var ratio = p.div(t, _safe(p, both))
         var two = p.number(ratio, Float32(2))
         var one = p.number(ratio, Float32(1))
-        var da = p.pick(none, one, p.mul(ratio, p.sub(two, ratio)))
-        var db = p.pick(none, one, p.scale(p.mul(ratio, p.add(two, ratio)), Float32(-1)))
-        return [p.mul(g, da), p.mul(g, db), -1]
+        var da = -1
+        var db = -1
+        if take[0]:
+            da = p.mul(g, p.pick(none, one, p.mul(ratio, p.sub(two, ratio))))
+        if take[1]:
+            db = p.mul(g, p.pick(none, one, p.scale(p.mul(ratio, p.add(two, ratio)), Float32(-1))))
+        return [da, db, -1]
     var sign = p.sign(t)
     var size = p.abs(t)
-    if s.code == _CANBERRA:
-        var both = _safe(p, p.add(p.abs(a), p.abs(b)))
-        var term = p.div(size, both)
-        var pulled = p.div(g, both)
-        var da = p.mul(pulled, p.sub(sign, p.mul(term, p.sign(a))))
-        var db = p.scale(p.mul(pulled, p.add(sign, p.mul(term, p.sign(b)))), Float32(-1))
-        return _weighed(p, da, db, p.mul(g, term), w)
-    if s.code == _BRAYCURTIS:
-        var both = p.add(a, b)
-        var wide = p.abs(both)
-        var last = p.rank(wide) - 1
-        var pulled = p.div(g, _safe(p, _total(p, wide, w, [last])))
-        var turned = p.mul(y, p.sign(both))
-        var da = p.mul(pulled, p.sub(sign, turned))
-        var db = p.scale(p.mul(pulled, p.add(sign, turned)), Float32(-1))
-        return _weighed(p, da, db, p.mul(pulled, p.sub(size, p.mul(y, wide))), w)
+    if s.code == _CANBERRA or s.code == _BRAYCURTIS:
+        # (|x - y| - c |x + y| or c (|x| + |y|)) under a divisor of its own: the coordinate's, or the pair's
+        var pulled: Int
+        var turn_a: Int
+        var turn_b: Int
+        var by_w = -1
+        if s.code == _CANBERRA:
+            var both = _safe(p, p.add(p.abs(a), p.abs(b)))
+            var term = p.div(size, both)
+            pulled = p.div(g, both)
+            turn_a = p.mul(term, p.sign(a))
+            turn_b = p.mul(term, p.sign(b))
+            if take[2]:
+                by_w = p.mul(g, term)
+        else:
+            var both = p.add(a, b)
+            var wide = p.abs(both)
+            pulled = p.div(g, _safe(p, _total(p, wide, w, [p.rank(wide) - 1])))
+            turn_a = p.mul(y, p.sign(both))
+            turn_b = turn_a
+            if take[2]:
+                by_w = p.mul(pulled, p.sub(size, p.mul(y, wide)))
+        var da = -1
+        var db = -1
+        if take[0]:
+            da = _weighed(p, p.mul(pulled, p.sub(sign, turn_a)), w)
+        if take[1]:
+            db = _weighed(p, p.scale(p.mul(pulled, p.add(sign, turn_b)), Float32(-1)), w)
+        return [da, db, by_w]
     var slope = p.mul(g, sign)
     var by_w = -1
+    var weights = w
     if s.code == _CITYBLOCK:
-        by_w = p.mul(g, size)
+        if take[2]:
+            by_w = p.mul(g, size)
     elif s.code == _CHEBYSHEV:
         slope = p.mul(slope, _greatest(p, size, w, s.back))
-        return [slope, p.scale(slope, Float32(-1)), -1]  # (its weights only choose the coordinates that count)
+        weights = -1  # (they only choose the coordinates that count)
     else:
         # a coordinate of 0 (sign 0) never meets the power's infinity at 0 below p = 1
         var ratio = _safe(p, size) if s.order < 1.0 else size
@@ -1294,16 +1314,15 @@ def _slopes(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, w: Int, g: Int, y: In
         slope = p.mul(slope, raised)
         if s.code == _POWERS:
             slope = p.scale(slope, Float32(s.order))
-        else:
+        elif take[2]:
             by_w = p.scale(p.mul(p.mul(g, y), p.mul(ratio, raised)), Float32(1.0 / s.order))
-    return _weighed(p, slope, p.scale(slope, Float32(-1)), by_w, w)
+    slope = _weighed(p, slope, weights)
+    return [slope, p.scale(slope, Float32(-1)) if take[1] else -1, by_w]
 
 
-def _weighed(mut p: RuleProgram, da: Int, db: Int, by_w: Int, w: Int) raises -> List[Int]:
-    """The two slopes times the coordinates' weights."""
-    if w < 0:
-        return [da, db, -1]
-    return [p.mul(da, w), p.mul(db, w), by_w]
+def _weighed(mut p: RuleProgram, v: Int, w: Int) raises -> Int:
+    """v times the coordinates' weights."""
+    return v if w < 0 else p.mul(v, w)
 
 
 def _greatest(mut p: RuleProgram, size: Int, w: Int, back: Int) raises -> Int:
@@ -1316,7 +1335,7 @@ def _greatest(mut p: RuleProgram, size: Int, w: Int, back: Int) raises -> Int:
     return p.compare(RULE_EQ, among, top)
 
 
-def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int) raises -> List[Int]:
+def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
     """jensenshannon: d(D^2 L) / dp = log(p / m) / 2, p = x / sum x, L the logarithm of the base."""
     var sa = _along(p, a, s.back)
     var sb = _along(p, b, s.back)
@@ -1326,6 +1345,9 @@ def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int) r
     var pulled = p.div(p.scale(g, Float32(0.25 / s.order)), _safe(p, y))
     var made = List[Int]()
     for side in range(2):  # small-loop(the two sides)
+        if not take[side]:
+            made.append(-1)
+            continue
         var share = pa if side == 0 else pb
         var rise = p._unary(_LOG, p.div(share, middle))
         var mean = _along(p, p.mul(share, rise), s.back)
@@ -1335,7 +1357,7 @@ def _divergence(mut p: RuleProgram, s: _Pairs, a: Int, b: Int, g: Int, y: Int) r
     return made^
 
 
-def _great_circle(mut p: RuleProgram, a: Int, b: Int, g: Int, y: Int) raises -> List[Int]:
+def _great_circle(mut p: RuleProgram, a: Int, b: Int, g: Int, y: Int, take: List[Bool]) raises -> List[Int]:
     """haversine, of (latitude, longitude) in radians."""
     var lat_a = p.narrow(a, -1, 0, 1)
     var lat_b = p.narrow(b, -1, 0, 1)
@@ -1346,11 +1368,16 @@ def _great_circle(mut p: RuleProgram, a: Int, b: Int, g: Int, y: Int) raises -> 
     var cos_a = p._unary(_COS, lat_a)
     var cos_b = p._unary(_COS, lat_b)
     var pulled = p.div(g, _safe(p, p._unary(_SIN, y)))
-    var first = p.sub(rise, p.mul(p.mul(p._unary(_SIN, lat_a), cos_b), part))
-    var second = p.add(rise, p.mul(p.mul(p._unary(_SIN, lat_b), cos_a), part))
     var around = p.mul(pulled, p.mul(p.mul(cos_a, cos_b), p._unary(_SIN, turn)))
-    var da = p.join([p.mul(pulled, first), around], -1)
-    var db = p.join([p.scale(p.mul(pulled, second), Float32(-1)), p.scale(around, Float32(-1))], -1)
+    var da = -1
+    var db = -1
+    if take[0]:
+        var first = p.sub(rise, p.mul(p.mul(p._unary(_SIN, lat_a), cos_b), part))
+        da = p.join([p.mul(pulled, first), around], -1)
+    if take[1]:
+        var second = p.add(rise, p.mul(p.mul(p._unary(_SIN, lat_b), cos_a), part))
+        var against = p.join([p.mul(pulled, second), around], -1)
+        db = p.scale(against, Float32(-1))
     return [da, db, -1]
 
 
@@ -1396,7 +1423,7 @@ def _flat_rows(mut p: RuleProgram, x: Int, centred: Bool) raises -> Int:
 def _refuse_pairs(call: RuleCall, mut r: RuleBuild, s: _Pairs, square: Bool, var lines: List[Int],
                   more: String) raises:
     """The guard of a distance: `square`: the answer is a table (of a table with itself its diagonal is constant)."""
-    var words = String("a distance is not a finite number")
+    var words = String("an answer is not a finite number")
     var off = -1
     if s.same:
         off = r.guard.pattern(s.x_dims[0], RULE_NE)
@@ -1534,8 +1561,8 @@ def _nearest(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """pairwise_distances_argmin_min: the distance of each row to the row it is nearest to, as a table whose gradient
     stands in that one column."""
     var by_rows = call.whole("axis", 1) == 0
-    var x = call.array("Y" if by_rows else "X")
-    var y = call.array("X" if by_rows else "Y")
+    var x = call.array(String("Y") if by_rows else String("X"))
+    var y = call.array(String("X") if by_rows else String("Y"))
     var known: List[String] = [String("X"), String("Y"), String("w"), String("V"), String("VI")]
     if call.output != 1 or x < 0 or y < 0 or not _given_arrays(call, known) or call.at("metric_kwargs") >= 0:
         return False
