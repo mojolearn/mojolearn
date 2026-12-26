@@ -822,7 +822,12 @@ typedef struct mojolearn_strided {
  * family reads a column whose values are all numbers as those numbers, whatever piece carried them (a Categorical of
  * numbers, cells of numbers and pandas.NA, fixed-width text that spells numbers, an Arrow number column); any other
  * family is refused in words when the table holds a column with a value that is not a number (text, None, Arrow text,
- * a Categorical of text). A table whose EVERY column is NUMBERS is the matrix its columns spell (ABI 17, lane w711a): it
+ * a Categorical of text), but OneHotEncoder, OrdinalEncoder and TargetEncoder (lanes w938, w938a), which encode a
+ * column of texts as its sorted distinct texts, and a Pipeline, a FeatureUnion and a ColumnTransformer, which hand each
+ * step the columns it reads: such a step may be one of the three, and any other step refuses a column of texts as it
+ * does alone. categories_[j] of a column of texts is a TEXT item, a missing category MOJOLEARN_TEXT_NA; inverse_transform
+ * then answers a RESULT: one TEXT field of rank 2 when every column was texts, else a LIST ("@nesting") of the columns,
+ * each in its own type. A table whose EVERY column is NUMBERS is the matrix its columns spell (ABI 17, lane w711a): it
  * goes wherever a matrix X does, in its columns' own type (columns of one type keep it; whole numbers of several types
  * are int32 or int64; any mix with a floating or uint64 column, or of columns with and without MOJOLEARN_STRIDED_INT_NA,
  * is float64), one column by pointer and several copied once. No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
@@ -1026,7 +1031,10 @@ typedef struct mojolearn_table {
 /* lane core9 (ABI 15 addition): A MISSING TEXT LABEL (R's NA_character_, a MATLAB <missing> string, Python's None among
  * str labels) travels in a TEXT y as the ONE byte 255 (0xFF, never a byte of valid UTF-8) and its NUL, so no adapter
  * refuses or maps a missing label itself. The core refuses a fit or score given one in np.unique's words ("TypeError:
- * '<' not supported between instances of 'NoneType' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_NA). */
+ * '<' not supported between instances of 'NoneType' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_NA).
+ * Lane w938a: A MISSING TEXT IN AN ANSWER is the same byte and its NUL: a category of an encoder's column of texts
+ * (categories_, infrequent_categories_) and a cell of its inverse_transform that names none. An adapter reads it as its
+ * language's missing value (Python's None, R's NA_character_, Julia's missing, MATLAB's []); no other answer holds it. */
 #define MOJOLEARN_TEXT_NA 255
 /* core-owed-a (ABI 15 addition): A NON-STR VALUE AMONG TEXT LABELS (Python's 3 among str labels, a number in an R list
  * of strings) travels in a TEXT y as the byte 254 (0xFE, never a byte of valid UTF-8), then optionally the value's type
@@ -1058,7 +1066,8 @@ typedef struct mojolearn_table {
  * subpart replaced by U+FFFD; TEXT labels (a fit's, a score's, a restore's y) and a function's TEXT array are
  * refused in words when not valid UTF-8 (a repair could merge two labels); a table's text cell that is not is
  * refused as MOJOLEARN_CELL_BAD_TEXT is; a model file's texts are read as UTF-8 and the file refused otherwise. A
- * text the core makes is valid by construction. Every adapter decodes text strictly, with no policy of its own.
+ * text the core makes is valid by construction. Every adapter decodes text strictly, with no policy of its own. (The one
+ * value that is no text: MOJOLEARN_TEXT_NA alone, a missing text.)
  * Bytes the caller must get back as they are travel as a byte string (MOJOLEARN_FIELD_BYTES, MOJOLEARN_TREE_BYTES). */
 /* THE CORE'S RULE FOR int64 ANSWERS: an int64 field (MOJOLEARN_DTYPE_I64: a count, an index, a parameter's int) is
  * answered exactly, and no presentation rule is stated: every adapter returns its language's exact carrier of
@@ -1602,6 +1611,12 @@ typedef struct mojolearn_table {
  * taken by the core as 1 x n (the same words, no copy), as statsmodels' endog: no adapter reshapes it.
  * SCHEMA_INPUT_Y_SERIES in core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_Y_SERIES 131072
+/* (lane w937a; additive, signatures unchanged): A CALL OF THE METHOD CHANGES ITS ESTIMATOR, so what a later call answers
+ * depends on it: a fit, a method that answers the estimator itself, and one that answers something else while it changes
+ * it (load_state_dict, train_step, an optimizer's step, a stream's draws). A Session's node of such a method takes the
+ * state over and answers, last, the state to use from there on. SCHEMA_INPUT_CHANGES_STATE in
+ * core/member_schema_types.mojo; the schema's "changes_state". */
+#define MOJOLEARN_INPUT_CHANGES_STATE 262144
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
