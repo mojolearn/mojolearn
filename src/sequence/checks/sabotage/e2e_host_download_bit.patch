@@ -3,14 +3,14 @@ index 24e340a4ab..ec43eb3a1f 100644
 --- a/sequence/exec.mojo
 +++ b/sequence/exec.mojo
 @@ -23,7 +23,7 @@ task gets at least `HOST_LAUNCH_GRAIN` units of work (`_element_weight`),
- so the many tiny launches of a small recurrent step stay on the calling
- thread. A single task runs on the calling thread without touching the
- pool."""
+ grain rule (`_element_weight` operations an element), so the many tiny
+ launches of a small recurrent step stay on the calling thread. A single
+ task runs on the calling thread without touching the pool."""
 -from std.memory import unsafe_memcpy, unsafe_memset_zero
 +from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
  
  from core.host_parallel import host_parallelize
- from core.host_predict_threads import host_predict_chunk, host_predict_task_count
+ from core.host_predict_threads import HOST_MIN_TASK_WORK, host_grain_cap, host_predict_chunk, host_predict_workers
 @@ -293,6 +293,11 @@ struct HostExec(Exec, Movable):
          if n > 0 and Int(dst) != Int(src):
              unsafe_memcpy(dest=dst, src=src, count=n)

@@ -46,7 +46,7 @@ index 80c18f45f0..db0751a261 100644
 @@ -31,6 +31,9 @@ def linear_predict_host(request: LinearPredictRequest) raises -> Int:
      var intercept = Float32(request.intercept)
      host_ols_predict_into(f32_ptr(request.x), f32_ptr(request.coef), f32_ptr(request.dst),
-         request.rows, request.cols, intercept, host_predict_task_count(request.rows))
+         request.rows, request.cols, intercept, host_predict_task_count_work(request.rows, 2 * request.rows * request.cols))
 +    # SABOTAGE (coverage-glm-center-finish): the first prediction moved by 1/128 (CPU column)
 +    var sab_n = f32_ptr(request.dst)
 +    sab_n[0] = sab_n[0] + Float32(0.0078125)

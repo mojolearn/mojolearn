@@ -8,5 +8,5 @@ diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
 -            path_item(m, pg, pw, l, min_path, max_path, fp_size, count, bits, counts)
 +            path_item(m, pg, pw, l, min_path + 1, max_path, fp_size, count, bits, counts)  # SABOTAGE chem-path-cpu (lane cov-nf-d)
  
-     host_parallelize(task, _tasks(n))
+     host_parallelize(task, _tasks(n), 65536 * n)
      _ = work^

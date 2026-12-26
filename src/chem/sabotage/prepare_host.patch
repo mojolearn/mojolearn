@@ -8,5 +8,5 @@ diff --git a/chem/chem_host.mojo b/chem/chem_host.mojo
 +            for a in range(Int(pg[l.atom_ptr() + m]), Int(pg[l.atom_ptr() + m + 1])):  # SABOTAGE chem-prepare-cpu (lane cov-nf-d): no ring atoms
 +                pw[l.ratom() + a] = 0
  
-     host_parallelize(task, _tasks(count))
+     host_parallelize(task, _tasks(count), 4096 * count)
  

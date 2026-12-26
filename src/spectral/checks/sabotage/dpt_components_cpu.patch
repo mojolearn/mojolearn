@@ -8,4 +8,4 @@ diff --git a/spectral/host/spectral_oracle.mojo b/spectral/host/spectral_oracle.
 +        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE dpt-cpu (lane sc-dpt-1): the last component dropped from every distance, the CPU bindings only
 +            dp.unsafe_store(x, dpt_distance_cell(pp, lp, wp, stride, max(1, n_dcs - 1), root, x))
 
-     host_parallelize(distance, n)
+     host_parallelize(distance, n, 4 * n * n_dcs)

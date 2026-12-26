@@ -128,7 +128,7 @@ index d26d3d5365..64cde2cfbf 100644
 @@ -716,6 +717,9 @@ struct HostExec(Exec):
              na.unsafe_store(i, lars_row(g, q, w, s, i, k, m, nnz))
  
-         xd_parallel(row, n)
+         xd_parallel(row, n, n * nnz * (2 * m + k * k))
 +        comptime if SAB_P2_CPU:
 +            for t in range(n * k):  # SABOTAGE p2: the CPU lars coefficients move
 +                w.unsafe_store(t, ftz(w.unsafe_load(t) * Float32(1.000003814697265625)))

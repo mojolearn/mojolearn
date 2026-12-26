@@ -18,7 +18,7 @@ diff --git a/x_decomp/host.mojo b/x_decomp/host.mojo
 -            def sq(t: Int) {imm a, imm pbt, imm dst, imm na, imm nb, imm d}:
 -                sqdist_task(t, a, pbt, dst, na, nb, d)
 -
--            xd_parallel(sq, sqdist_task_count(na))
+-            xd_parallel(sq, sqdist_task_count(na), 2 * na * nb * d)
 -            _ = bt^
 +            # SABOTAGE (end to end; recut by lane w530-t3): features DESCENDING on the host column only
 +            for i in range(na):

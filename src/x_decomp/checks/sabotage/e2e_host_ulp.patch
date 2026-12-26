@@ -13,7 +13,7 @@ index 753df14b13..35ed197ab9 100644
              # last place; the GPU binding never defines it
 @@ -404,6 +404,9 @@ struct HostExec(Exec):
  
-             xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS)
+             xd_parallel(elim, (rows + LU_ROWS - 1) // LU_ROWS, rows * (n - k))
          lu_finish_host(a, n * n)
 +        # SABOTAGE (end to end): the host LU's last pivot moves by one ulp
 +        var e = a.unsafe_load(n * n - 1)
