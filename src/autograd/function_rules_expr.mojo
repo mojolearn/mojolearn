@@ -13,11 +13,12 @@ THE EXPRESSIONS. Numbers, names, + - * /, a sign, parentheses, calls, and names 
   the library's        any function of the special table by its name and arrays (polygamma(1, x)); `airy#1(z)` its
                        output 1; `spherical_jn!(n, z)` with derivative=True, `jvp!2(v, z)` with n=2; and a
                        distribution's function of the standard variable (or of k) and its shapes (ncx2.pdf(x, df, nc)),
-                       its mean of the shapes alone (nchypergeom_fisher.mean(M, n, N, odds))
+                       its mean, var and entropy of the shapes alone (nchypergeom_fisher.mean(M, n, N, odds))
   only differentiated  xlogy(a, x) = a log x (0 at a = 0), logi0(x) = log I_0(x), logkv(v, x) = log K_v(x): their
                        values are never needed, their derivatives are
   ld(x, c) = log(1 + c x) / c, x at c = 0; ldc(x, c) = d ld / dc; ldp(x, c) = (1 + c x) ldc(x, c), which is
                        finite where 1 + c x = 0; asinh(x)
+  gent(x) = 1 - (x - 1) psi'(x), the slope of the gamma law's entropy (autograd/function_rules_quantiles.mojo)
 They become a graph of nodes, each kept once (`put`), numbers folded, and only the nodes a gradient reads are written to
 the program (`_finish`).
 
@@ -35,7 +36,7 @@ runs per call or per element. No state."""
 from std.collections.string import atof
 from std.sys.compile import is_defined
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE,
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
 )
 from core.member_dtypes import MEMBER_C64, MEMBER_C128
 from autograd.program import OpsProgram, same_shape
@@ -429,6 +430,32 @@ def _ld_product(mut g: RuleGraph, x: Int, c: Int) raises -> Int:
     return g.choose(low, end, plain)
 
 
+def _entropy_slope(mut g: RuleGraph, x: Int) raises -> Int:
+    """gent(x) = d/dx (log Gamma(x) - (x - 1) psi(x) + x) = 1 - (x - 1) psi'(x), x > 0: the slope of the gamma law's entropy
+    (core/contin_moments.mojo `d_entropy_g`), which the entropies of its kin are sums of (lane w915). It falls as 1 / (2 x),
+    a difference of two numbers near 1: from x = 8 on by the series of psi', 1/(2 x) + 1/(3 x^2) + 1/(6 x^3) + 1/(30 x^4) -
+    1/(30 x^5) - 1/(42 x^6) + 1/(42 x^7). (Its operations are written out: an expression here would call `_eval` from
+    `_apply`, which `_eval` calls.)"""
+    var one = g.number(1.0)
+    var past = g.sub(x, one)
+    var orders: List[Int] = [one, x]
+    var curve = _library(g, String("polygamma"), orders)
+    var lost = g.mul(past, curve)
+    var near = g.sub(one, lost)
+    var back = g.div(one, x)
+    var terms: List[Float64] = [0.5, 0.3333333333333333, 0.16666666666666666, 0.03333333333333333, -0.03333333333333333,
+                                -0.023809523809523808, 0.023809523809523808]
+    var series = g.number(terms[6])
+    for down in range(6):  # small-loop(the series' terms)
+        var term = g.number(terms[5 - down])
+        var rest = g.mul(back, series)
+        series = g.add(term, rest)
+    var far = g.mul(back, series)
+    var eight = g.number(8.0)
+    var low = g.compare(2, x, eight)
+    return g.choose(low, near, far)
+
+
 def _apply(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
     """The node of a call an expression makes."""
     var n = len(args)
@@ -436,6 +463,8 @@ def _apply(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         var code = _session_code(name)
         if code >= 0:
             return g.unary(code, args[0])
+        if name == "gent":
+            return _entropy_slope(g, args[0])
         if name == "logi0":
             return g.named(name, args, -1)
         if name == "asinh":
@@ -505,7 +534,7 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
             variable = String("k")
         if row.byte_length() == 0 and rule_row(MASS_RULES, _slice(name, 0, dot), row) < 0:
             raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no distribution '" + name + "'")
-        if not name.endswith(".mean"):
+        if not (name.endswith(".mean") or name.endswith(".var") or name.endswith(".entropy")):
             keys.append(variable^)
         path = String("stats.") + base
     else:
@@ -1313,6 +1342,28 @@ def fn_law_rule(name: String) raises -> Int:
     return 8 * line + form if line >= 0 else -1
 
 
+def fn_law_words(keys: List[String], values: List[SchemaValue]) -> String:
+    """The JSON member that hands a law's own setting to a function of that law a rule calls: levy_stable's
+    `parameterization`, where the node named one (lane w915). Nothing for every other law."""
+    var k = _value_at(keys, String("parameterization"))
+    if k < 0 or values[k].kind != SCHEMA_VALUE_TEXT:
+        return String("")
+    return String(", \"parameterization\": \"") + values[k].text + "\""
+
+
+def _stable_turn(mut g: RuleGraph, law: String, keys: List[String], values: List[SchemaValue], names: List[String],
+                 ids: List[Int]) raises -> Int:
+    """What the scale adds to X in d F / d scale = -p (X + it): the number 0, but for levy_stable at alpha = 1 in S1, the
+    default, whose variable is moved by 2 beta scale log(scale) / pi too (core/special_tails_eval.mojo `dist_loc`): with
+    Z = X - 2 beta log(scale) / pi, dZ / dscale = -(X + 2 beta / pi) / scale (lane w915: it was left out)."""
+    if law != "levy_stable":
+        return g.number(0.0)
+    var k = _value_at(keys, String("parameterization"))
+    if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT and values[k].text == "S0":
+        return g.number(0.0)
+    return rule_build(g, String("where(eq(alpha,1),0.6366197723675814*beta,0)"), names, ids)[0]
+
+
 def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                     array_inputs: List[Int], in_shapes: List[ShapeN],
                     in_ids: List[Bool], needs: List[Bool], out_shape: ShapeN, mut forward: OpsProgram,
@@ -1467,7 +1518,8 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     else:
         # the law's own density at the node's own arguments, over the answer for the two logarithms
         var path = String("stats.") + parts[1] + (String(".logpdf") if logarithm else String(".pdf"))
-        var own = a.g.call(path, own_keys, given, String(""))
+        # (lane w915: levy_stable's own density in the parameterization the node asked for; it was always S1's)
+        var own = a.g.call(path, own_keys, given, fn_law_words(keys, values))
         var weight = a.incoming
         if form == _LAW_SF or form == _LAW_LOGSF:
             var minus = a.g.number(-1.0)
@@ -1482,7 +1534,8 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
             var apart = a.g.sub(own, a.answer)
             ratio = a.g.unary(_OPS_EXP, apart)
         d_x = a.g.mul(weight, ratio)
-        d_scale = a.g.mul(standard, d_x)
+        var moved = a.g.add(standard, _stable_turn(a.g, parts[1], keys, values, names, ids))
+        d_scale = a.g.mul(moved, d_x)
         if corner:
             d_scale = a.g.choose(at_corner, zero, d_scale)
         var wanted = False
