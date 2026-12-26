@@ -69,6 +69,8 @@ from core.device_lent import LentAnswers, device_words_copy
 from core.device_write import device_write, on_device
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from core.host_column import host_launch, launch_count
 from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -738,6 +740,8 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     if which == NN_INIT_CALCULATE_GAIN:
         var at = r.alloc(0, List[Int]())
         _F64P(unsafe_from_address=at)[] = generator_gain(q[_Q_NONLINEARITY], q[_Q_PARAM_GIVEN] != 0, f[0])
+        comptime if HOST_RAN_REPORTS:
+            result_ran_on_cpu(r.fields, "the answer is one number of a name")
         return
     if which < 0 or which >= NN_INIT_FUNCTIONS:
         raise Error("RuntimeError: unknown nn.init function " + String(which))

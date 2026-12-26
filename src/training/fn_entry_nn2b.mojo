@@ -60,7 +60,9 @@ none.
 from std.math import isfinite
 from std.memory import bitcast
 from core.device_write import on_device, DEVICE_ARRAY_BIT
+from core.host_ran import HOST_RAN_REPORTS
 from core.lent_call import LentCall
+from core.result_array import result_ran_on_cpu
 from core.member_dtypes import member_dtype_name
 from core.nan_canon import nan_canon_words
 from core.native_descriptor_abi import NativeDescriptorError
@@ -509,6 +511,8 @@ def _aligned(q: FnIntPtr, mut r: FnResult) raises:
     var answer = microbatch_split_is_identical(q[_Q_TOKENS], q[_Q_STEPS])
     var at = r.alloc(0, List[Int]())
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[] = UInt8(1) if answer else UInt8(0)
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "the answer is one word of two integers")
 
 
 def _parse_index(text: String, start: Int, end: Int) raises -> Int:

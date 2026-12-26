@@ -60,6 +60,7 @@ from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.lent_call import LentCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from formats.one_hot_device import one_hot_device
+from core.result_array import result_ran_on_cpu
 from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
@@ -308,6 +309,8 @@ def _read(q: FnIntPtr, a: FnIntPtr, image: Bool) raises -> Int:
     var dst = r.alloc(0, opened.volume.shape)
     opened.fill(dst)
     _put_volume(r, opened.volume)
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "the image is a file, decoded into host memory")
     return r.mint()
 
 

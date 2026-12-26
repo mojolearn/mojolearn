@@ -39,6 +39,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnArray, fn_array, fn_text, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
 from core.fn_words import fn_given
+from core.host_ran import HOST_RAN_REPORTS
+from core.result_array import result_ran_on_cpu
 from core.member_dtypes import MEMBER_BOOL
 from core.tensor_view import shape_text
 from core.labels_score_keys import ScoreLabelKey
@@ -179,6 +181,8 @@ def _name_positions(a: FnIntPtr, q: FnIntPtr, output: String) raises -> Int:
     _int64_field(r, 0, positions)
     _ = index^
     _ = names^
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "names are texts, looked up in host memory")
     return r.mint()
 
 
@@ -202,6 +206,8 @@ def _intersect_names(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     _uint8_field(r, 2, answer.subset)
     _ = names^
     _ = answer^
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "names are texts, compared in host memory")
     return r.mint()
 
 
@@ -229,6 +235,8 @@ def _long_frame(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var values_out = r.alloc(2, shape)
     long_frame_into(values.address, NAMES_F64 if values.dtype == FN_F64 else NAMES_F32, rows, cols, bins.address,
                     NAMES_F64 if bins.dtype == FN_F64 else NAMES_F32, bins_out, rows_out, values_out)
+    comptime if HOST_RAN_REPORTS:
+        result_ran_on_cpu(r.fields, "the columns are laid out for the host's data frame")
     return r.mint()
 
 
