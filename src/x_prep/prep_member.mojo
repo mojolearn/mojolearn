@@ -304,6 +304,12 @@ from core.str_labels_table import StrTable, StrClasses, str_classes
 from core.str_labels_native_run import _str_unique_native, _str_codes_native
 # TargetEncoder's one-call fit encodes an integral 'auto' target with the one encoder (lane M-PREP)
 from core.member_labels import member_labels_encode, MEMBER_LABELS_TEXT
+# lane w938: the encoders' columns of texts
+from x_prep.encode_given import ENC_GIVEN_NUMBER, ENC_GIVEN_MISSING, ENC_GIVEN_TEXT
+from x_prep.encode_texts import (
+    TextColumn, GivenColumn, enc_texts_fit, enc_texts_apply, enc_texts_inverse_refuse, enc_text_code, enc_texts_shown,
+    enc_texts_words, enc_texts_parse, ENC_TEXT_UNKNOWN,
+)
 # LabelEncoder's unseen-label refusal prints the labels as Python prints them (audit lane audit-p3-m-prep; refusal path)
 from core.member_schema_text import schema_repr_text, schema_float_repr
 # LabelEncoder.inverse_transform's refusal: the bad codes sorted, printed as NumPy's str (`_label_c_bad_codes_text`)
@@ -619,6 +625,9 @@ comptime PREP_BLOCK_ANCHOR_KIND = MEMBER_BLOCK_FAMILY + 4
 comptime PREP_BLOCK_GROUPS = MEMBER_BLOCK_FAMILY + 5
 comptime PREP_BLOCK_INFREQUENT = MEMBER_BLOCK_FAMILY + 6
 comptime PREP_BLOCK_DROP_IDX = MEMBER_BLOCK_FAMILY + 7
+#: The encoders' columns of texts (lane w938; x_prep/encode_texts.mojo `enc_texts_words`), uint8: by name, and the last
+#: block of the BY-INDEX walk of a state fitted on a table with a column of texts; no other state has it.
+comptime PREP_BLOCK_TEXTS = MEMBER_BLOCK_FAMILY + 14
 #: PolynomialFeatures' term table, QuantileTransformer's fitted quantiles.
 comptime PREP_BLOCK_POLY_INDEX = PREP_BLOCK_CENTER
 comptime PREP_BLOCK_POLY_START = PREP_BLOCK_SCALE
@@ -1108,6 +1117,10 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var inf_values: List[List[Float32]]
     var drop_idx: List[Float32]
     var notices: List[Float64]
+    # lane w938: the encoders' columns of texts, one entry a fitted column, and the same as a saved state holds them
+    # (PREP_BLOCK_TEXTS); both empty when every column was fitted on numbers
+    var texts: List[TextColumn]
+    var texts_words: List[UInt8]
     # Lane lack-b2: PolynomialFeatures' powers_ (n_output_features_ x n_features_in_) or KBinsDiscretizer's n_bins_
     # (1 x n_features_in_), int64, built ONCE per fitted state (`_derive`: the fit, the import) from the term table /
     # the edge counts, as the old PACK built them at every fit; export block PREP_BLOCK_DERIVED is a view of them.
@@ -1165,6 +1178,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.inf_values = List[List[Float32]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.texts = List[TextColumn]()
+        self.texts_words = List[UInt8]()
         self.derived = List[Int64]()
         self.mlb_codes = List[Int32]()
         self.mlb_counts = List[Int64]()
@@ -1203,6 +1218,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.inf_values = List[List[Float32]]()
         self.drop_idx = List[Float32]()
         self.notices = List[Float64]()
+        self.texts = List[TextColumn]()
+        self.texts_words = List[UInt8]()
         self.derived = List[Int64]()
         self.mlb_codes = List[Int32]()
         self.mlb_counts = List[Int64]()
@@ -1223,7 +1240,8 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
 # V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
 # V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
 # V9 (lane w35-core): PrepMemberSlot gained `target_i64` (TargetEncoder's int64 classes).
-comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV10", 10, "Prep", _CHUNK, _INDEX_SPAN]
+# V11 (lane w938): PrepMemberSlot gained `texts`, `texts_words` (the encoders' columns of texts).
+comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV11", 11,"Prep", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -3605,35 +3623,69 @@ def _enc_tail(kind: Int) -> Int:
 
 def _enc_sections(source: MutPointer[Float64, MutUntrackedOrigin], count: Int, tail: Int) -> Int:
     """The word count of an encoder member's parameter words (the fixed
-    header, then each given category list `[k, k words]`, then each given
-    drop entry `[NaN 0 / 1, float32 value, t, t codepoints]`); -1 when the
-    sections do not fit `count`."""
+    header, then each given category list `[k, k words]` or `[-(k + 1), k
+    entries]`, then the given drop entries, an entry `[how it was written,
+    value, t, t codepoints]`: the module note); -1 when the sections do not
+    fit `count`."""
     var at = tail + PREP_ENC_TAIL_WORDS
     for _ in range(max(Int(source[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
-        if at >= count or source[at] < 0.0:
+        if at >= count:
             return -1
-        at += 1 + Int(source[at])
-    for _ in range(max(Int(source[tail + 5]), 0)):  # driver-loop: over the given drop entries (feature metadata)
+        if source[at] >= 0.0:
+            at += 1 + Int(source[at])
+            continue
+        at = _enc_entries_end(source, count, at + 1, -Int(source[at]) - 1)
+        if at < 0:
+            return -1
+    return _enc_entries_end(source, count, at, max(Int(source[tail + 5]), 0))
+
+
+def _enc_entries_end(source: MutPointer[Float64, MutUntrackedOrigin], count: Int, first: Int, entries: Int) -> Int:
+    """The word after the `entries` entries that start at `first`; -1 when they do not fit `count` words."""
+    var at = first
+    for _ in range(entries):  # driver-loop: over the given entries (feature metadata)
         if at + 2 >= count or source[at + 2] < 0.0:
             return -1
         at += 3 + Int(source[at + 2])
     return at
 
 
-def _given_lists(slot: _Slot) -> List[List[Float32]]:
-    # The given category lists' float32 words (the admit's UNPACK of `categories`).
+def _entry_text(w: MutPointer[Float64, MutUntrackedOrigin], at: Int) -> String:
+    """The str() of the value of the entry at `at`, from its codepoints."""
+    var text = String("")
+    for c in range(Int(w[at + 2])):  # driver-loop: over one given value's str() codepoints
+        text += chr(Int(w[at + 3 + c]))
+    return text^
+
+
+def _given_lists(slot: _Slot) -> List[GivenColumn]:
+    # The given category lists (the admit's UNPACK of `categories`): float32 words and, for a list with a text in it,
+    # how each value was written.
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var tail = _enc_tail(slot[].kind())
     var at = tail + PREP_ENC_TAIL_WORDS
-    var lists = List[List[Float32]]()
+    var lists = List[GivenColumn]()
     for _ in range(max(Int(w[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
-        var k = Int(w[at])
-        var column = List[Float32](capacity=k)
-        for i in range(k):  # driver-loop: over one given category list
-            column.append(Float32(w[at + 1 + i]))
+        var column = GivenColumn()
+        column.named = w[at] < 0.0
+        var k = -Int(w[at]) - 1 if column.named else Int(w[at])
+        at += 1
+        for _ in range(k):  # driver-loop: over one given category list
+            if not column.named:
+                column.values.append(Float32(w[at]))
+                at += 1
+                continue
+            var how = Int(w[at])
+            column.flags.append(how)
+            column.values.append(_f32_nan() if how == ENC_GIVEN_MISSING else Float32(w[at + 1]))
+            column.texts.append(_entry_text(w, at))
+            at += 3 + Int(w[at + 2])
         lists.append(column^)
-        at += 1 + k
     return lists^
+
+
+def _f32_nan() -> Float32:
+    return bitcast[DType.float32](_NAN_BITS)
 
 
 struct _DropGiven(Movable):
@@ -3641,11 +3693,13 @@ struct _DropGiven(Movable):
     var nan: List[Bool]
     var values: List[Float32]
     var texts: List[String]
+    var flags: List[Int]  # ENC_GIVEN_*: how each was written
 
     def __init__(out self):
         self.nan = List[Bool]()
         self.values = List[Float32]()
         self.texts = List[String]()
+        self.flags = List[Int]()
 
 
 def _drop_given(slot: _Slot) -> _DropGiven:
@@ -3654,17 +3708,34 @@ def _drop_given(slot: _Slot) -> _DropGiven:
     var tail = _enc_tail(slot[].kind())
     var at = tail + PREP_ENC_TAIL_WORDS
     for _ in range(max(Int(w[tail + 4]), 0)):  # driver-loop: over the given category lists (feature metadata)
-        at += 1 + Int(w[at])
+        if w[at] >= 0.0:
+            at += 1 + Int(w[at])
+        else:
+            at = _enc_entries_end(w, len(slot[].words), at + 1, -Int(w[at]) - 1)
     for _ in range(max(Int(w[tail + 5]), 0)):  # driver-loop: over the given drop entries (feature metadata)
-        given.nan.append(w[at] != 0.0)
+        given.flags.append(Int(w[at]))
+        given.nan.append(Int(w[at]) == ENC_GIVEN_MISSING)
         given.values.append(Float32(w[at + 1]))
-        var t = Int(w[at + 2])
-        var text = String("")
-        for c in range(t):  # driver-loop: over one drop value's str() codepoints
-            text += chr(Int(w[at + 3 + c]))
-        given.texts.append(text^)
-        at += 3 + t
+        given.texts.append(_entry_text(w, at))
+        at += 3 + Int(w[at + 2])
     return given^
+
+
+def _drop_of_texts(slot: _Slot, mut given: _DropGiven) raises -> List[Bool]:
+    """The given drop values against the fitted columns (lane w938): in a column of texts the place of the value's text
+    among its categories (none: ENC_TEXT_UNKNOWN, no category's number); in a column of numbers a text that is no number
+    is refused in float()'s words. Which columns hold texts, for the refusal. Once per fit with a given drop."""
+    var texts = List[Bool](length=len(given.values), fill=False)
+    for j in range(len(given.values)):  # driver-loop: over the given drop entries (feature metadata)
+        if j < len(slot[].texts) and slot[].texts[j].text:
+            texts[j] = True
+            if given.flags[j] == ENC_GIVEN_NUMBER:
+                given.values[j] = ENC_TEXT_UNKNOWN  # a number is no text's category
+            elif given.flags[j] != ENC_GIVEN_MISSING:
+                given.values[j] = enc_text_code(slot[].texts[j], given.texts[j])
+        elif given.flags[j] == ENC_GIVEN_TEXT:
+            raise Error("ValueError: could not convert string to float: '" + given.texts[j] + "'")
+    return texts^
 
 
 def _lists_words(lists: List[List[Int]]) -> List[Float32]:
@@ -3770,7 +3841,7 @@ def _size_words(state: CatAuto) -> List[Float32]:
     return words^
 
 
-def _given_state(slot: _Slot, call: _Call, who: String) raises -> CatAuto:
+def _given_state(slot: _Slot, call: _Call, who: String, mut texts: List[TextColumn]) raises -> CatAuto:
     """The door's `_given_categories`, in its order and words: one list per
     column of X, each checked and canonicalized (`cat_given_column`); with
     handle_unknown='error' a training value outside its column's list is
@@ -3781,8 +3852,22 @@ def _given_state(slot: _Slot, call: _Call, who: String) raises -> CatAuto:
         raise Error("ValueError: mojolearn: " + who + " categories has " + String(len(lists)) + " lists; X has " + String(d)
                     + " features")
     var columns = List[List[Float32]](capacity=d)
+    if call[].x_text.rows > 0:
+        texts = enc_texts_fit(call[].x, call[].x_text, call[].x_text_info, who, lists)  # lane w938
     for j in range(d):  # driver-loop: validates the given categories (user category lists)
-        columns.append(cat_given_column(lists[j], j, who))
+        if j < len(texts) and texts[j].text:
+            # the column's cells are the places of its texts in the list now: 0 .. k-1, then NaN for a missing one
+            var places = List[Float32]()
+            for i in range(texts[j].labels.count()):  # driver-loop: over one user category list
+                places.append(Float32(i))
+            if len(places) < len(lists[j].values):
+                places.append(_f32_nan())
+            columns.append(places^)
+            continue
+        for i in range(len(lists[j].flags)):  # driver-loop: over one user category list
+            if lists[j].flags[i] == ENC_GIVEN_TEXT:
+                raise Error("ValueError: could not convert string to float: '" + lists[j].texts[i] + "'")
+        columns.append(cat_given_column(lists[j].values, j, who))
     var state = cat_given_state(columns)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     if w[4] != 0.0 or slot[].kind() == PREP_KIND_TARGET:
@@ -3867,6 +3952,20 @@ def _inf_values_build(slot: _Slot):
                 if at >= 0 and at < len(slot[].center):
                     values.append(slot[].center[at])
         slot[].inf_values.append(values^)
+    for j in range(len(slot[].texts)):  # driver-loop: over the fitted columns (none: every column holds numbers)
+        if slot[].texts[j].text:
+            var rare = slot[].infrequent[j].copy() if j < len(slot[].infrequent) else List[Int]()
+            enc_texts_shown(slot[].texts[j], Int(slot[].scale[j]), rare)
+
+
+def _texts_apply(slot: _Slot, call: _Call) raises:
+    """A transform's columns of texts coded in its dense X (lane w938; x_prep/encode_texts.mojo `enc_texts_apply`), before
+    the transform. Two length tests for a state fitted on numbers and an X of numbers; an unfitted state, another width
+    and an X of no row are the transform's own refusals."""
+    if len(slot[].texts) == 0 and call[].x_text.rows == 0:
+        return
+    if slot[].fitted and call[].x.cols == slot[].features and call[].x.rows > 0:
+        enc_texts_apply(slot[].texts, call[].x, call[].x_text, call[].x_text_info, _name(slot))
 
 
 def _cat_block(slot: _Slot, sizes: Bool) -> CatBlock:
@@ -3940,14 +4039,19 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     var arena = Optional[HostZeroArena](None)
     var inverse = 0
     var state = CatAuto()
+    var texts = List[TextColumn]()
     if auto:
+        if call[].x_text.rows > 0:
+            # lane w938: the cells of a column of texts become the places of their texts, 0 .. k-1 (NaN: missing), so
+            # the category program below answers those places as the column's categories
+            texts = enc_texts_fit(call[].x, call[].x_text, call[].x_text_info, who, List[GivenColumn]())
         var base = 0
         var plan = _cat_fit(slot, call, capture, arena, base)
         state = cat_auto_state(base, plan, n, d)
         if capture:
             inverse = base + 4 * plan.inverse
     else:
-        state = _given_state(slot, call, who)
+        state = _given_state(slot, call, who, texts)
     var lists = CatInfrequent()
     if grouping:
         lists = _infrequent_fit(slot, call, state, kind == PREP_KIND_ORDINAL, inverse)
@@ -3959,6 +4063,9 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
         slot[].infrequent = lists.infrequent.copy()
         slot[].groups_words = _lists_words(lists.groups)
         slot[].inf_words = _lists_words(lists.infrequent)
+    if len(texts) > 0:
+        slot[].texts_words = enc_texts_words(texts)
+        slot[].texts = texts^
     _inf_values_build(slot)  # lane w520-s5a: infrequent_categories_ (empty lists without a grouping)
     var drops = OneHotDrops()
     try:
@@ -3972,11 +4079,13 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
             var word = Int(w[5])
             var given = _drop_given(slot)
             var columns = List[List[Float32]]()
+            var of_texts = List[Bool]()
             if word == OH_DROP_GIVEN:
                 for j in range(d):  # driver-loop: over the per-column category words (feature metadata)
                     columns.append(state.column(j))
+                of_texts = _drop_of_texts(slot, given)
             drops = onehot_drop_index(word, cat_grouped_sizes(state.sizes, lists.groups), columns, lists.groups,
-                                      lists.infrequent, given.nan, given.values, given.texts)
+                                      lists.infrequent, given.nan, given.values, given.texts, of_texts)
     except error:
         slot[].fitted = False
         raise error^
@@ -4492,7 +4601,8 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
         var plan = _cat_fit(slot, call, arena_given, arena, base)
         state = cat_auto_state(base, plan, n, d)
     else:
-        state = _given_state(slot, call, estimator)
+        var no_texts = List[TextColumn]()  # (a TargetEncoder's X is numbers: core/admission_table.mojo `table_call_in`)
+        state = _given_state(slot, call, estimator, no_texts)
     _cat_keep(slot, state)
     slot[].fitted = False  # the categories of a TargetEncoder fit: PREP_TARGET_RUN completes it
     call[].out_cols = integral
@@ -8460,8 +8570,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         elif kind == PREP_KIND_SPLINE:
             _transform_spline(slot, call)
         elif kind == PREP_KIND_ORDINAL:
+            _texts_apply(slot, call)
             _transform_ordinal(slot, call, 0)
         elif kind == PREP_KIND_ONEHOT:
+            _texts_apply(slot, call)
             _transform_onehot(slot, call, 0)
         elif kind == PREP_KIND_TARGET:
             _transform_target(slot, call)
@@ -8494,8 +8606,10 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_KBINS:
         _inverse_kbins(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_ORDINAL:
+        enc_texts_inverse_refuse(slot[].texts, call[].x_text_info, _name(slot))
         _inverse_ordinal(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_ONEHOT:
+        enc_texts_inverse_refuse(slot[].texts, call[].x_text_info, _name(slot))
         _inverse_onehot(slot, call)
     elif operation == MEMBER_OP_INVERSE_TRANSFORM and kind == PREP_KIND_LABEL:
         _inverse_label(slot, call)
