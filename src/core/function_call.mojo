@@ -64,7 +64,7 @@ next to the params schema; the struct and its words are this file's):
     ints (`rank_slot` / `extents_slot`; -1 rank: not given), ANY rank (FUNCTION_RANK_ANY, `any_rank`) and "[a,b] or
     [a,b,c]" (FUNCTION_RANK_2_OR_3); the ONE dtype table's arrays (U8, TEXT, BF16, U32, I8, C64, C128 cast once to C64)
     and a sparse descriptor lent as given; THE ARRAY LIST (`list`, `named`, `any_rank` items, per-item outputs); the
-    caller's dtype in a one-dtype array's dtype word; TEXT labels given as a value; the entry's size call (`sizes_slot`);
+    caller's dtype in a float32-only array's dtype word; TEXT labels given as a value; the entry's size call (`sizes_slot`);
     a lent dict's keys (`aux_keys`), a lent value's exact int64 elements (`aux_exact`), a TEXTS value's count
     (`count_slot`); bounds "n * k" / "+ sym" and a counted axis past the first; a "shape_of" output; TEXT data outputs
     (bytes bound and count); notices on the RESULT (a result word's bits; the entries' own through FnResult).
@@ -1929,7 +1929,7 @@ def function_output_bound(plan: FunctionPlan, which: Int, dims: List[Int]) -> In
 
 struct _Held(Movable):
     """The arrays as the entry reads them: each given array's address (the caller's, or a held cast), its dtype
-    after the cast, the caller's own dtype (`given`: what dtype_pack hands an entry that takes ONE dtype: Python's
+    after the cast, the caller's own dtype (`given`: what dtype_pack hands an entry that takes float32 alone: Python's
     route words read the caller's dtype, audit-p3-f1b ONE LIST row 4), an ARRAY LIST's items' (`item_*`, per spec),
     and the held buffers (named again after the entry call that reads them)."""
     var address: List[Int]
@@ -1961,14 +1961,6 @@ struct _Held(Movable):
 @always_inline
 def _is_float(dtype: Int) -> Bool:
     return dtype == MEMBER_F32 or dtype == MEMBER_F64
-
-
-@always_inline
-def _single_dtype(mask: Int) -> Bool:
-    """The spec takes exactly ONE dtype as given (no labels): its buffer's dtype is implied, so dtype_pack may carry the
-    caller's own dtype (audit-p3-f1b ONE LIST row 4) without an entry misreading a cast buffer."""
-    var m = mask & ~FUNCTION_DTYPE_LABELS
-    return m != 0 and (m & (m - 1)) == 0 and (mask & FUNCTION_DTYPE_LABELS) == 0
 
 
 def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int]],
@@ -3616,11 +3608,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         else:
             _put_int(packed.words, spec.slot, held.address[i])
         if spec.dtype_slot >= 0:
-            # the CALLER's dtype where the spec takes one dtype (the buffer's is implied: Python's route words read the
-            # caller's, audit-p3-f1b ONE LIST row 4), else the dtype of the buffer lent; a sparse descriptor's word
-            # keeps its layout bit (S-CSR), a device tensor's its device bit (lane w701a)
+            # the dtype of the buffer lent, which an entry reads it by (fn_array); the CALLER's own for an array taken
+            # as float32 alone (its entry reads float32 words whatever this says, and its answer's dtype or its refusal
+            # names what was given: audit-p3-f1b ONE LIST row 4); a sparse descriptor's word keeps its layout bit
+            # (S-CSR), a device tensor's its device bit (lane w701a). (Lane w906: every array of ONE dtype got the
+            # caller's, so find_peaks of a float32 signal, cast to float64, read the float64 words as float32 ones, and
+            # so did every entry that takes float64 alone: signal, spatial, interpolate)
             var dtype_word = held.dtype[i]
-            if _single_dtype(spec.dtypes) and (
+            if spec.dtypes == FUNCTION_DTYPE_F32 and (
                     held.dtype[i] & (_FUNCTION_LAYOUT_SPARSE | _FUNCTION_LAYOUT_DEVICE)) == 0:
                 dtype_word = held.given[i]
             _put_int(packed.words, spec.dtype_slot, dtype_word)
