@@ -1,0 +1,7 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -138,3 +138,2 @@
+ truncweibull_min||0&1&0|0&0&1||
+-tukeylambda||where(gt(lam,0),1/(lam*lam),0)|where(gt(lam,0),-1/(lam*lam),0)|where(gt(lam,1),1,where(eq(lam,1),2,1/0))|where(gt(lam,1),1,where(eq(lam,1),2,1/0))
+ vonmises_line||||6.283185307179586*i0e(kappa)*exp(2*kappa)|6.283185307179586*i0e(kappa)*exp(2*kappa)

@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -431,3 +431,3 @@
+             if (rounds or has_loc or has_scale) and rule_row(LINE_LAWS, law, skipped) < 0:
+-                standard = _held_inside(a.g, law, shapes, ids, a.answer, scale, raw, at_lower, at_upper)
++                standard = raw  # SABOTAGE w915a-outside-support (lane w915a): X as its rounding left it, past an end
+             if for_q:

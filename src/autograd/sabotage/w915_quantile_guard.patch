@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -524,3 +524,3 @@
+     var at_end = a.g.add(at_lower, at_upper)
+-    var infinite = a.g.mul(at_end, endless)
++    var infinite = a.g.mul(zero, endless)  # SABOTAGE w915-quantile-guard (lane w915): the guard does not look at an infinite end
+     # (a q or a shape outside its domain, which a derivative at an end does not show)

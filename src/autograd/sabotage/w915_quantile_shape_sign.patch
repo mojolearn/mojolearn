@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_quantiles.mojo b/autograd/function_rules_quantiles.mojo
+--- a/autograd/function_rules_quantiles.mojo
++++ b/autograd/function_rules_quantiles.mojo
+@@ -518,3 +518,3 @@
+     var zero = a.g.number(0.0)
+-    var minus = a.g.number(-1.0)
++    var minus = a.g.number(1.0)  # SABOTAGE w915-quantile-shape-sign (lane w915): dX/dshape takes the ratio's own sign
+     # an infinite end: no shape moves it, and none has a derivative there
