@@ -150,7 +150,7 @@ def _gather_f32_rows(src: Int, rows: List[Int32], width: Int) -> List[Float32]:
             b[i * width + c] = a[r * width + c]
 
     if m > 0:
-        host_parallelize(task, m)
+        host_parallelize(task, m, 2 * m * width)  # a row: width words moved
     return dst^
 
 
@@ -877,7 +877,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
                     for gi in range(count):  # native data loop (one row's grid points)
                         ind[(o * n + row) * points + first + gi] = src[(gi * n + row) * cols + take + o]
 
-            host_parallelize(lay, n)
+            host_parallelize(lay, n, 4 * n * nout * count)  # a row: a word moved an output and grid point, strided
         _ = len(wide)
         _ = len(individual)
         first += count

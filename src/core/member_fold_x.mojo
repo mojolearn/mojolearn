@@ -130,7 +130,7 @@ def _index_check(index: Int, rows: Int, base_rows: Int, estimator: String) raise
                 MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
                 return
 
-    host_parallelize(_task, tasks)
+    host_parallelize(_task, tasks, 2 * rows)  # a row number read and tested twice
     for t in range(tasks):  # small-loop(one flag per task)
         if bad[t] != UInt8(0):
             raise Error("IndexError: a " + estimator + " member's row index is outside X")
@@ -221,7 +221,7 @@ def member_fold_take_words(src: Int, index: Int, rows: Int, width: Int, dst: Int
                 for c in range(width):  # small-loop(one row's words)
                     o[r * width + c] = s[at + c]
 
-    host_parallelize(_task, tasks)
+    host_parallelize(_task, tasks, 2 * rows * (width + 1))  # a row: its number, then width words moved
 
 
 def member_fold_take_into(view: MemberMatrix, fold: MemberFoldX, mut store: List[UInt64]) -> MemberMatrix:
