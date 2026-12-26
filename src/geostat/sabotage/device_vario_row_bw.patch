@@ -2,7 +2,7 @@ diff --git a/geostat/device.mojo b/geostat/device.mojo
 --- a/geostat/device.mojo
 +++ b/geostat/device.mojo
 @@ -192,7 +192,7 @@
-     var dnp = ctx.enqueue_create_buffer[DType.int64](cells)
+     var dnp = answer_words[DType.int64](ctx, q.n_pairs, cells, counts_there)
      ctx.enqueue_function[k_vario_row](
          dpos.unsafe_ptr(), dz.unsafe_ptr(), Int64(n), Int64(q.d), dedges.unsafe_ptr(), Int64(q.nb),
 -        ddirs.unsafe_ptr(), Int64(q.groups), Int64(q.iso), q.cos_tol, q.bw2, Int64(q.use_bw), Int64(q.cressie),

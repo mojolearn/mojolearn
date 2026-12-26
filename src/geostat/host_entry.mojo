@@ -23,20 +23,32 @@ THE REQUEST (descriptor; every address borrowed for the call):
     9 the size words (GEOSTAT_FN_SIZE_OP only): one Int64 per shape symbol of the function, in its schema's order
   ints (GEOSTAT_FN_INTS): 0 d, 1 n, 2 f, 3 e, 4 g, 5 h, 6 a (the arrays' extents, -1 / 0 for an absent array),
     7 estimator (1 cressie, 0 matheron), 8 return_counts (0 / 1), 9 bin_no (GEOSTAT_FN_NONE: None),
-    10 b (the bins), 11 r (the direction groups; 1 isotropic)
+    10 b (the bins), 11 r (the direction groups; 1 isotropic), 12 pos' and 13 field's dtype word (float32,
+    core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device: lane w923. Such a call's answers without an
+    address are fields of the RESULT this entry mints: gamma, counts and the edges on the device. bin_edges, direction
+    and angles are a few numbers the request is made of: read on the host)
   floats (GEOSTAT_FN_FLOATS): 0 angles_tol, 1 bandwidth given (0 / 1), 2 bandwidth, 3 no_data, 4 max_dist given
     (0 / 1), 5 max_dist
 THE SIZE CALL (SHARED NEED S-SIZE): operation + GEOSTAT_FN_SIZE_OP decides the symbols the inputs do not give, from
 the extents and the packed words only (no element is read): vario_estimate's b (e - 1 with bin_edges, else GSTools'
 Sturges bins of n, geostat/run.mojo `standard_bin_count`) and r (the angles' count, else the direction rows, else 1);
 standard_bins' e (bin_no + 1, else Sturges(n) + 1).
-THE RESULT word: 0. A refusal is the door's text.
+THE RESULT word: 0, or the handle of the RESULT of a call lent an array on the device. A refusal is the door's text.
 Module state: none (a second binary compiling this file holds nothing).
 """
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_write import on_device
+from core.fn_f5_shared import f5_addr, f5_field
+from core.member_dtypes import MEMBER_F32, MEMBER_I64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f32_strided
-from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
+from core.result_store import ResultArray, result_mint
+from core.session_context import sequence_ctx
+from geostat.native_abi import (
+    GEOSTAT_OP_DEVICE_RUN, GEO_LENT_COUNTS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS,
+)
 from geostat.run import Words, VarioRequest, BinsRequest, run_host
 from geostat.door_run import (
     geo_refuse_if, geo_f32, geo_words, geo_store_words, geo_pos_rows, geo_bins_check_max_dist, geo_bins_check_bin_no,
@@ -51,7 +63,9 @@ comptime GEOSTAT_FN_VARIO = 0
 comptime GEOSTAT_FN_STANDARD_BINS = 1
 comptime GEOSTAT_FN_OPERATION_COUNT = 2
 comptime GEOSTAT_FN_ADDRESSES = 10
-comptime GEOSTAT_FN_INTS = 12
+comptime GEOSTAT_FN_INTS = 14
+comptime _POS_DTYPE = 12
+comptime _FIELD_DTYPE = 13
 comptime GEOSTAT_FN_FLOATS = 6
 comptime GEOSTAT_FN_DEVICE_SLOT = 8
 comptime GEOSTAT_FN_SIZES_SLOT = 9
@@ -88,32 +102,71 @@ def _run(device: Int, words: Words) raises:
     _ = words.count()  # read in place by the device entry above
 
 
-def _finite(address: Int, count: Int, name: String) raises:
+def _finite(address: Int, count: Int, name: String, there: Bool = False) raises:
     """The door's `admit_family(..., finite=True)` refusal of a non-finite input, in its words
-    (bindings/admitted_family_door.mojo:259): one scan over the cast words."""
-    if count > 0 and not host_all_finite_f32_strided(address, count * 4, 4, 1, count):
+    (bindings/admitted_family_door.mojo:259): one scan over the cast words, or (`there`) one launch over an array lent on
+    the device."""
+    var finite = True
+    if there:
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            finite = (lent_marks(sequence_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
+    elif count > 0:
+        finite = host_all_finite_f32_strided(address, count * 4, 4, 1, count)
+    if not finite:
         # lane AUDIT-W2-CORE: the refusal carries Python's exception class word (the door's ValueError)
         raise Error("ValueError: Input " + name + " contains NaN or infinity")
 
 
-def _pos(a: _API, q: _API) raises -> List[Float32]:
+struct _Points(Movable):
+    """GSTools' `pos` of one call: its n x d rows on the host, or the (d, n) words lent on the device, which the device
+    run lays out itself (geostat/device.mojo `_points`)."""
+    var rows: List[Float32]
+    var lent: Int
+
+    def __init__(out self):
+        self.rows = List[Float32]()
+        self.lent = 0
+
+    def address(self) -> Int:
+        return self.lent if self.lent != 0 else Int(self.rows.unsafe_ptr())
+
+    def bit(self) -> Int:
+        """The request's lent word of the points."""
+        return GEO_LENT_POS if self.lent != 0 else 0
+
+
+def _pos(a: _API, q: _API) raises -> _Points:
     """GSTools' `pos` (d x n float32 words) as n x d row-major words, refused when not finite (the door's
     `_pos_rows`)."""
     var d = q[0]
     var n = q[1]
-    _finite(a[0], n * d, "pos")
-    return geo_pos_rows(a[0], n, d)
+    var there = on_device(q[_POS_DTYPE])
+    var points = _Points()
+    _finite(a[0], n * d, "pos", there)
+    if there:
+        points.lent = a[0]
+    else:
+        points.rows = geo_pos_rows(a[0], n, d)
+    return points^
 
 
-def _bins(device: Int, rows: List[Float32], n: Int, d: Int, bin_no: Int, max_dist: Float32, dst: Int) raises -> Int:
+def _lent_word(mut words: Words, lent: Int):
+    """The request's last word, for a call that was lent an array; a request without one names host addresses only."""
+    if lent != 0:
+        words.put(lent)
+
+
+def _bins(device: Int, points: _Points, n: Int, d: Int, bin_no: Int, max_dist: Float32, dst: Int,
+          there: Int = 0) raises -> Int:
     """GSTools' `standard_bins` as the door's `_bins` (bindings/geostat_door.mojo:215-229): bin_no + 1 edges from 0
-    to max_dist into `dst`; the bin count it used."""
+    to max_dist into `dst` (`there` GEO_LENT_EDGES: device memory); the bin count it used."""
     var nb = geo_bin_count(bin_no, n)
-    var req = BinsRequest(geo_bins_points(n, max_dist), d, Int(rows.unsafe_ptr()), nb, max_dist, dst)
+    var req = BinsRequest(geo_bins_points(n, max_dist), d, points.address(), nb, max_dist, dst)
     var words = req.write()
+    _lent_word(words, points.bit() | there)
     _run(device, words)
     _ = words^
-    _ = len(rows)
+    _ = len(points.rows)
     return nb
 
 
@@ -137,10 +190,11 @@ def _sizes(op: Int, a: _API, q: _API) raises:
     s[_BINS_E] = Int64(max(geo_bin_count(bin_no, max(Int(s[_BINS_N]), 0)) + 1, 1))
 
 
-def _vario(a: _API, q: _API, f: _F64P) raises:
+def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     """vario_estimate in the door's order (bindings/geostat_door.mojo:262-344): the value checks the schema leaves to
     RUN, the points, the field, the edges (GSTools' standard bins when none), the directions, the tolerances, the
-    request on the column, the bin centres."""
+    request on the column, the bin centres. Answers the RESULT word (0, or the RESULT of a call given an array on the
+    device: gamma and the counts stay there, the bin centres are the host's few numbers)."""
     var who = String("vario_estimate")
     var device = a[GEOSTAT_FN_DEVICE_SLOT]
     geo_vario_check_no_data(f[3], who)
@@ -148,7 +202,9 @@ def _vario(a: _API, q: _API, f: _F64P) raises:
     var n = q[1]
     var rows = _pos(a, q)
     geo_vario_check_points(n, who)
-    _finite(a[1], q[2], "field")
+    var field_there = on_device(q[_FIELD_DTYPE])
+    var lent = rows.bit() | (GEO_LENT_FIELD if field_there else 0)
+    _finite(a[1], q[2], "field", field_there)
     geo_vario_check_field(q[2], n, who)
     var edges = List[Float32]()
     if a[2] == 0:
@@ -184,34 +240,56 @@ def _vario(a: _API, q: _API, f: _F64P) raises:
         bw2 = geo_vario_bandwidth2(geo_f32(f[2]), who)
         use_bw = 1
     # the outputs were sized by the size call: they must hold what the request writes
-    if q[10] != nb or q[11] != groups or not a[5] or not a[6]:
+    if q[10] != nb or q[11] != groups or (lent == 0 and (not a[5] or not a[6])):
         raise Error("RuntimeError: geostat function entry: the outputs are sized " + String(q[11]) + " x "
                     + String(q[10]) + ", the request writes " + String(groups) + " x " + String(nb))
     var cells = groups * nb
-    var mean_h = List[Float32](length=max(cells, 1), fill=Float32(0.0))
+    # an answer the core gave no address, of a call lent an array, is this entry's own field (core/function_call.mojo)
+    var fields = List[ResultArray]()
+    var answers = LentAnswers(lent != 0)
+    var centers = a[5]
+    if centers == 0:
+        fields.append(f5_field(String("bin_center"), MEMBER_F32, List[Int](length=1, fill=nb), False))
+        centers = f5_addr(fields[0])
+    var gamma = a[6]
+    if gamma == 0:
+        gamma = answers.make(String("gamma"), MEMBER_F32, [groups, nb], 4 * cells, len(fields))
+        lent |= GEO_LENT_GAMMA
+    var mean_h = List[Float32]()
+    var mean_at = 0
     var own_counts = List[Int64]()
     var counts = a[7]
-    if counts == 0:
-        # return_counts False: the request still counts the pairs (the door's `counts` array, not returned)
-        own_counts = List[Int64](length=max(cells, 1), fill=Int64(0))
-        counts = Int(own_counts.unsafe_ptr())
-    var req = VarioRequest(n, d, Int(rows.unsafe_ptr()), a[1], nb, Int(edges.unsafe_ptr()), groups, iso,
-                           Int(dirs.unsafe_ptr()), geo_vario_cos_tol(tol), bw2, use_bw, q[7], a[6],
-                           Int(mean_h.unsafe_ptr()), counts)
+    if counts == 0 and lent != 0 and q[8] == 1:
+        counts = answers.make(String("counts"), MEMBER_I64, [groups, nb], 8 * cells, len(fields))
+        lent |= GEO_LENT_COUNTS
+    if device == 0:
+        # the host run writes every word it is given an address for; the device run skips an address of 0
+        mean_h = List[Float32](length=max(cells, 1), fill=Float32(0.0))
+        mean_at = Int(mean_h.unsafe_ptr())
+        if counts == 0:
+            # return_counts False: the request still counts the pairs (the door's `counts` array, not returned)
+            own_counts = List[Int64](length=max(cells, 1), fill=Int64(0))
+            counts = Int(own_counts.unsafe_ptr())
+    var req = VarioRequest(n, d, rows.address(), a[1], nb, Int(edges.unsafe_ptr()), groups, iso,
+                           Int(dirs.unsafe_ptr()), geo_vario_cos_tol(tol), bw2, use_bw, q[7], gamma, mean_at, counts)
     var words = req.write()
+    _lent_word(words, lent)
     _run(device, words)
     _ = words^
-    _ = len(rows)
+    _ = len(rows.rows)
     _ = len(dirs)
     _ = len(mean_h)  # the request names mean_h's words; the run writes them
     _ = len(own_counts)
-    geo_store_words(a[5], geo_bin_centers(edges, nb), nb)
+    geo_store_words(centers, geo_bin_centers(edges, nb), nb)
     _ = len(edges)
+    answers.give_into(fields)
+    return result_mint(-1, fields^) if len(fields) > 0 else 0
 
 
-def _standard_bins(a: _API, q: _API, f: _F64P) raises:
+def _standard_bins(a: _API, q: _API, f: _F64P) raises -> Int:
     """standard_bins in the door's order (bindings/geostat_door.mojo:232-259; latlon, mesh_type and field_shape are
-    the schema's refusals): max_dist, bin_no, the points when they are needed, the request on the column."""
+    the schema's refusals): max_dist, bin_no, the points when they are needed, the request on the column. Answers the
+    RESULT word (0, or the RESULT of a call given its points on the device: the edges stay there)."""
     var who = String("standard_bins")
     var md = Float32(-1.0)
     if f[4] != 0.0:
@@ -223,17 +301,25 @@ def _standard_bins(a: _API, q: _API, f: _F64P) raises:
         geo_bins_check_bin_no(nb, who)
     var n = 0
     var d = 0
-    var rows = List[Float32]()
+    var rows = _Points()
     if geo_bins_need_pos(md, nb):
         geo_refuse_if(a[0] == 0, who, "pos is needed unless max_dist and bin_no are both given")
         d = q[0]
         n = q[1]
         rows = _pos(a, q)
-    if q[10] != geo_bin_count(nb, n) + 1 or not a[5]:
+    var there = on_device(q[_POS_DTYPE]) and a[5] == 0
+    if q[10] != geo_bin_count(nb, n) + 1 or (not a[5] and not there):
         raise Error("RuntimeError: geostat function entry: the edges are sized " + String(q[10]) + ", the request "
                     + "writes " + String(geo_bin_count(nb, n) + 1))
-    _ = _bins(a[GEOSTAT_FN_DEVICE_SLOT], rows, n, d, nb, md, a[5])
-    _ = len(rows)
+    if not there:
+        _ = _bins(a[GEOSTAT_FN_DEVICE_SLOT], rows, n, d, nb, md, a[5])
+        return 0
+    var fields = List[ResultArray]()
+    var answers = LentAnswers(True)
+    var edges = answers.make(String("edges"), MEMBER_F32, List[Int](length=1, fill=q[10]), 4 * q[10], 0)
+    _ = _bins(a[GEOSTAT_FN_DEVICE_SLOT], rows, n, d, nb, md, edges, GEO_LENT_EDGES)
+    answers.give_into(fields)
+    return result_mint(-1, fields^)
 
 
 def geostat_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -251,13 +337,14 @@ def geostat_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
             op -= GEOSTAT_FN_SIZE_OP
         if op < 0 or op >= GEOSTAT_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown geostat function " + String(op))
+        var minted = 0
         if sizing:
             _sizes(op, a, q)
         elif op == GEOSTAT_FN_VARIO:
-            _vario(a, q, f)
+            minted = _vario(a, q, f)
         else:
-            _standard_bins(a, q, f)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            minted = _standard_bins(a, q, f)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
