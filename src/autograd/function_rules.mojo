@@ -28,6 +28,8 @@ vendor and the host column, so the same bits):
   continuous distributions of stats
 The last two are read by autograd/function_rules_expr.mojo, with arrays of any shapes that broadcast.
   linear algebra by adjoints                                autograd/function_rules_linalg.mojo
+  products, triangular, LU, QR, banded, Toeplitz and        autograd/function_rules_linalg2.mojo (lane w916)
+  circulant systems, matrix functions and equations
   the Fourier family and the linear filters                 autograd/function_rules_linear.mojo
   the other signal functions (zero phase, 2-D, resampling,  autograd/function_rules_signal2.mojo (lane w917)
   short-time, densities, chirp, smoothing, wavelets)
@@ -66,6 +68,8 @@ from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
+# lane w916: the other linear algebra functions (8900 .. 8929)
+from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
@@ -192,6 +196,8 @@ def _built_find(name: String) raises -> Int:
     """The rule of `name` among those written with autograd/function_rule_kit.mojo, FN_RULE_NONE when none has it."""
     var rule = fn_linalg_find(name)
     if rule < 0:
+        rule = fn_linalg2_find(name)  # lane w916
+    if rule < 0:
         rule = fn_linear_find(name)
     if rule < 0:
         rule = fn_stats_find(name)
@@ -250,6 +256,8 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, exte
         ruled = fn_member_rule(rule, call, build)
     elif rule >= FN_RULE_SIGNAL2_FIRST:  # lane w917
         ruled = fn_signal2_rule(rule, call, build, arguments)
+    elif rule >= FN_RULE_LINALG2_FIRST:  # lane w916
+        ruled = fn_linalg2_rule(rule, call, build)
     elif rule >= FN_RULE_METRICS_FIRST:  # lane w918
         ruled = fn_metrics_rule(rule, call, build)
     elif rule >= FN_RULE_SOLVERS:  # lane w883

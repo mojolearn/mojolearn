@@ -51,6 +51,7 @@ from autograd.function_rules_special import SPECIAL_RULES, SPECIAL_GUARDS
 # (lane w895: what the rules of linear algebra and of the linear transforms serve, for `fn_rule_words`; both modules import
 # rankn, function_rule_kit and core.d64_words only, and the kit imports function_node and function_rules_build: no cycle)
 from autograd.function_rules_linalg import fn_linalg_words
+from autograd.function_rules_linalg2 import fn_linalg2_words  # lane w916
 from autograd.function_rules_linear import fn_linear_words
 from autograd.function_rules_metrics import fn_metrics_words  # lane w918 (it imports rankn and the kit only: no cycle)
 # lane w917 (it imports the kit, function_rules_linear, function_bind and core/signal_lengths.mojo: none imports this module)
@@ -1605,7 +1606,7 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
 def fn_rule_words(name: String) raises -> String:
     """What a refusal adds for a function that has a rule for some of its arguments: which (error path only)."""
     if name.startswith("linalg."):
-        return fn_linalg_words(name)
+        return fn_linalg_words(name) + fn_linalg2_words(name)  # lane w916 (each answers nothing for the other's functions)
     if name.startswith("fft.") or name.startswith("signal."):
         return fn_linear_words(name) + fn_signal2_words(name)  # lane w917 (each name has words in one of the two only)
     if name.startswith("metrics.") or name.startswith("spatial."):

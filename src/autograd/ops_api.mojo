@@ -169,6 +169,7 @@ from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_solvers import (
     FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent, fn_solver_words,
 )
+from autograd.function_rules_linalg2 import fn_linalg2_unmet  # lane w916a: a matrix equation that warned
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.function_lend import (  # lane w880
@@ -7020,6 +7021,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     wrapped = self._cbw_forward_bound(plan.bound_ops[bound], args, xs)
                 except error:
                     why = fn_solver_failed(String(error))
+            if why.byte_length() > 0:
+                bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
+        elif plan.bound_ruled[bound] and ri >= 0 and len(self.fnn.records[ri].notices) > 0:
+            # lane w916a: a matrix equation whose own call warned that it moved the coefficients has no derivative there. The
+            # call's decision, read from its record; one length test for every call that warned of nothing
+            why = fn_linalg2_unmet(rule, self.fnn.records[ri])
             if why.byte_length() > 0:
                 bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
         if wrapped == 0:
