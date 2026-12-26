@@ -5,10 +5,9 @@ d per-feature scores, p-values or importances its fit computed. ONE BODY for eve
 threshold rule: the univariate selectors of the Select member (x_prep/select_member.mojo: SelectPercentile, SelectFpr,
 SelectFdr, SelectFwe and GenericUnivariateSelect, whose modes are these rules; SelectKBest's and GenericUnivariateSelect
 mode='k_best''s top-k is the device stage of the same scoring program, x_prep/prep_encode_select_run.mojo
-`score_topk_stage`) and the importance rule of SelectFromModel (x_prep/prep_select_run.mojo `rfe_fit_run`, mode
-RFE_MODE_FROM_MODEL), and the norm of a coefficient block over its rows that SelectFromModel takes.
+`score_topk_stage`). SelectFromModel's importance rule is core/select_model_rule.mojo's.
 
-scikit-learn 1.9.1, sklearn/feature_selection/_univariate_selection.py and _from_model.py, rule by rule:
+scikit-learn 1.9.1, sklearn/feature_selection/_univariate_selection.py, rule by rule:
   percentile  SelectPercentile._get_support_mask: 100 keeps every feature, 0 none; else the scores with NaN as the
               dtype's lowest value (`_clean_nans`), threshold = numpy's percentile (method 'linear') at 100 - p, keep
               scores > threshold, then of the features whose score equals the threshold the first
@@ -21,14 +20,10 @@ scikit-learn 1.9.1, sklearn/feature_selection/_univariate_selection.py and _from
               different operation from an adjustment, and scikit-learn's selection is the contract here. A NaN p-value
               is never kept.
   fwe         SelectFwe: p-value < alpha / d
-  from model  SelectFromModel._get_support_mask: with max_features the first max_features features of the stable
-              order of -importance (numpy's mergesort), else every feature; then every feature whose importance is
-              < threshold dropped. The threshold (`_calculate_threshold`): a number, or scale * the mean or the median
-              of the importances (numpy's median of the float32 importances: x_prep/prims.mojo `order_median`)
 
 ARITHMETIC: every decision is over the float32 words the device programs produced (the same on every column), in a
-fixed order: float64 products pinned (checks/numerics.mojo `identical_mul64`), float64 sums left to right, the
-percentile and the median through x_prep/order_quantile.mojo / x_prep/prims.mojo (soft float64 index, pinned float32
+fixed order: float64 products pinned (checks/numerics.mojo `identical_mul64`), the
+percentile through x_prep/order_quantile.mojo (soft float64 index, pinned float32
 interpolation), the sorts through core/host_sort64.mojo (stable by value then index: one permutation on every host).
 So the kept columns are the same on the host column and on every GPU vendor.
 
@@ -37,12 +32,10 @@ most and a few passes; nothing per row or element. The host is right for it: d w
 support mask the transform then reads (the device's top-k mask is read back the same way). No state.
 """
 from std.memory import bitcast
-from checks.numerics import identical_mul64, identical_pow64
-from core.host_sort64 import host_sort_ids64
-from core.d64_words import dsqrt64  # lane w550-a2a: norm_order 2's square root
+from checks.numerics import identical_mul64
+from core.select_model_rule import select_sorted_words
 from x_prep.common import FP
 from x_prep.order_quantile import order_quantile, ORDER_LINEAR
-from x_prep.prims import order_median
 
 #: the univariate selection modes (GenericUnivariateSelect's `mode` spellings, in its order of the schema's codes)
 comptime SELECT_MODE_PERCENTILE = 0
@@ -50,26 +43,9 @@ comptime SELECT_MODE_K_BEST = 1
 comptime SELECT_MODE_FPR = 2
 comptime SELECT_MODE_FDR = 3
 comptime SELECT_MODE_FWE = 4
-#: SelectFromModel's threshold kinds: the words leaf x_prep/rfe_fit_words.mojo's (the admission resolves None to one of
-#: them, model_selection/meta_admit_select.mojo, naming them there without this module)
-from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN, SELECT_THRESHOLD_MEDIAN
 
 #: numpy's finfo(float32).min, `_clean_nans`' word for a NaN score
 comptime _F32_LOWEST = Float32(-3.4028234663852886e38)
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-
-
-def _sorted_words(values: List[Float32], d: Int) -> List[Float32]:
-    """The d float32 words in ascending order (core/host_sort64.mojo: stable by value then index; no NaN given)."""
-    var keys = List[Float64](length=max(d, 1), fill=0.0)
-    for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
-        keys[j] = Float64(values[j])
-    var order = host_sort_ids64(_F64P(unsafe_from_address=Int(keys.unsafe_ptr())), d)
-    _ = len(keys)  # read by the sort through its address
-    var out = List[Float32](length=max(d, 1), fill=Float32(0))
-    for i in range(d):  # driver-loop: over the features (feature metadata, once per fit)
-        out[i] = values[order[i]]
-    return out^
 
 
 def _percentile_support(percentile: Float64, scores: List[Float32], d: Int, mut support: List[Float32]):
@@ -84,7 +60,7 @@ def _percentile_support(percentile: Float64, scores: List[Float32], d: Int, mut 
     for j in range(d):  # driver-loop: over the features (feature metadata, once per fit)
         var s = scores[j]
         clean[j] = _F32_LOWEST if s != s else s
-    var ordered = _sorted_words(clean, d)
+    var ordered = select_sorted_words(clean, d)
     # numpy: percentile(a, q) divides q by 100 in float64 (np.true_divide), then the 'linear' virtual index
     var q = (100.0 - percentile) / 100.0
     var threshold = order_quantile(FP(unsafe_from_address=Int(ordered.unsafe_ptr())), 0, d,
@@ -125,7 +101,7 @@ def _fdr_support(alpha: Float64, pvalues: List[Float32], d: Int, mut support: Li
     var m = len(finite)
     if m == 0:
         return
-    var ordered = _sorted_words(finite, m)
+    var ordered = select_sorted_words(finite, m)
     var per_rank = alpha / Float64(d)
     var found = False
     var largest = Float64(0)
@@ -169,79 +145,5 @@ def select_univariate_support(mode: Int, param: Float64, scores: List[Float32], 
     return support^
 
 
-def select_importance_norm(words: List[Float32], rows: Int, m: Int, norm_order: Float64) -> List[Float32]:
-    """SelectFromModel's importances (`_get_feature_importances(..., transform_func="norm")`): a vector (rows 1) its
-    absolute values; a block of `rows` rows of m words numpy's vector norm of each column over the rows at
-    `norm_order` (1: sum of absolute values; inf / -inf: the largest / smallest absolute value; any other order p:
-    (sum |x|^p)^(1 / p), through the pinned pow seam). Float64 sums left to right, rounded to float32 once."""
-    var out = List[Float32](length=max(m, 1), fill=Float32(0))
-    var big = Float64(1.7976931348623157e308)
-    for c in range(m):  # driver-loop: over the features (the fitted importances, feature metadata)
-        if rows <= 1:
-            out[c] = abs(words[c])
-            continue
-        var acc = Float64(0)
-        if norm_order > big or norm_order < -big:
-            acc = abs(Float64(words[c]))
-            for r in range(1, rows):  # small-loop(the block's rows: classes or outputs)
-                var v = abs(Float64(words[r * m + c]))
-                if norm_order > 0.0:
-                    acc = max(acc, v)
-                else:
-                    acc = min(acc, v)
-        elif norm_order == 1.0:
-            for r in range(rows):  # small-loop(the block's rows)
-                acc += abs(Float64(words[r * m + c]))
-        elif norm_order == 2.0:
-            # numpy's ord=2 along an axis: sqrt(add.reduce(x * x)) (lane w550-a2a): pinned squares summed over the
-            # rows in order, then the owned float64 square root (core/d64_words.mojo `dsqrt64`)
-            for r in range(rows):  # small-loop(the block's rows)
-                var v = Float64(words[r * m + c])
-                acc += identical_mul64(v, v)
-            acc = dsqrt64(acc)
-        else:
-            for r in range(rows):  # small-loop(the block's rows)
-                acc += identical_pow64(abs(Float64(words[r * m + c])), norm_order)
-            acc = identical_pow64(acc, 1.0 / norm_order)
-        out[c] = Float32(acc)
-    return out^
-
-
-def select_threshold(kind: Int, scale: Float64, number: Float64, importances: List[Float32], m: Int) -> Float64:
-    """SelectFromModel's threshold_ (`_calculate_threshold`, None already resolved): `number`, or `scale` times the
-    mean (float64, summed left to right) or the median (numpy's median of the float32 words) of the m importances."""
-    if kind == SELECT_THRESHOLD_NUMBER or m == 0:
-        return number
-    var reference = Float64(0)
-    if kind == SELECT_THRESHOLD_MEAN:
-        for c in range(m):  # driver-loop: over the features (feature metadata, once per fit)
-            reference += Float64(importances[c])
-        reference = reference / Float64(m)
-    else:
-        var ordered = _sorted_words(importances, m)
-        reference = Float64(order_median(FP(unsafe_from_address=Int(ordered.unsafe_ptr())), 0, m))
-        _ = len(ordered)  # read by the median through its address
-    return identical_mul64(scale, reference)
-
-
-def select_model_support(importances: List[Float32], m: Int, threshold: Float64, max_features: Int) -> List[Float32]:
-    """SelectFromModel's support mask (module note): with max_features >= 0 the first max_features features of the
-    stable ascending order of -importance (a NaN importance last), else all; then every importance < threshold off."""
-    var support = List[Float32](length=max(m, 1), fill=Float32(0))
-    if max_features < 0:
-        for c in range(m):  # driver-loop: over the features (feature metadata, once per fit)
-            support[c] = Float32(1)
-    else:
-        var keys = List[Float64](length=max(m, 1), fill=0.0)
-        var top = Float64(1.7976931348623157e308)
-        for c in range(m):  # driver-loop: over the features (feature metadata, once per fit)
-            var v = importances[c]
-            keys[c] = -Float64(v) if v == v else top
-        var order = host_sort_ids64(_F64P(unsafe_from_address=Int(keys.unsafe_ptr())), m)
-        _ = len(keys)  # read by the sort through its address
-        for i in range(min(max_features, m)):  # driver-loop: over the kept candidates (feature metadata)
-            support[order[i]] = Float32(1)
-    for c in range(m):  # driver-loop: over the features (feature metadata, once per fit)
-        if Float64(importances[c]) < threshold:
-            support[c] = Float32(0)
-    return support^
+# (SelectFromModel's rule, `select_importance_norm`, `select_threshold` and `select_model_support`, moved by lane w931a to
+# core/select_model_rule.mojo, which the prep units and the trees unit both import)

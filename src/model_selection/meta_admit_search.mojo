@@ -2233,7 +2233,7 @@ def meta_carrier_copy_renewed(handle: Int, kind: Int, multi: Bool, y: MemberMatr
     imputation step)."""
     var keys_on = _carrier_keys(kind, given)
     var given_codes = meta_carrier_nested_y(kind, y, classes, owner, fit)
-    var copy = meta_plan_clone(handle)
+    var copy = meta_plan_clone(handle, True)  # (its own copy: the estimators given fitted below it stay, lane w931a)
     try:
         var pairs = List[Int]() if multi else meta_plan_search_sources(copy)
         for p in range(len(pairs) // 2):  # small-loop(the carrier's nested searches, once per fit)

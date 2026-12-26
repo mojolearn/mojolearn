@@ -701,6 +701,27 @@ def stack_place_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k
         var c = m.cols
         var placed = List[Float32]()
         if kinds[j] != STACK_PREDICT and c != k and not (kinds[j] == STACK_DECISION and k == 2 and c == 1):
+            if class_counts[j] == k:
+                # AN ESTIMATOR OF ITS OWN CLASSES (lane w931a: cv='prefit'; a fold's member that lacks a class counts
+                # fewer than k): its columns as they are, the first of a predict_proba left out when the stack's y has
+                # two classes (`_concatenate_predictions`: `preds[:, 1:]`)
+                var first = 1 if kinds[j] == STACK_PROBA and binary else 0
+                if meta != 0 and first == 0:
+                    _ = xt_scatter(glue, meta, block, place, meta_rows, width, n, c, at)
+                elif meta != 0:
+                    var cut = List[Float32](unsafe_uninit_length=n * (c - 1))
+                    var b = _F32P(unsafe_from_address=block)
+                    for i in range(n):  # small-loop(one copy of one member's block)
+                        for q in range(1, c):  # small-loop(the member's class columns)
+                            cut[i * (c - 1) + q - 1] = b[i * c + q]
+                    _ = xt_scatter(glue, meta, Int(cut.unsafe_ptr()), place, meta_rows, width, n, c - 1, at)
+                    _ = cut^  # read through the scatter above
+                if j < len(widths):
+                    widths[j] = c - first
+                else:
+                    widths.append(c - first)
+                at += c - first
+                continue
             if kinds[j] == STACK_DECISION and class_counts[j] <= 2:
                 raise Error("ValueError: Only " + String(class_counts[j]) + " class/es in training fold, but "
                             + String(k) + " in overall dataset. This is not supported for decision_function with "

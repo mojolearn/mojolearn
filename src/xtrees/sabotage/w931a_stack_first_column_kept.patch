@@ -1,0 +1,13 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -705,7 +705,8 @@
+                 # AN ESTIMATOR OF ITS OWN CLASSES (lane w931a: cv='prefit'; a fold's member that lacks a class counts
+                 # fewer than k): its columns as they are, the first of a predict_proba left out when the stack's y has
+                 # two classes (`_concatenate_predictions`: `preds[:, 1:]`)
+-                var first = 1 if kinds[j] == STACK_PROBA and binary else 0
++                # SABOTAGE w931a-stack-first-column-kept: every column stacked (host code of both columns)
++                var first = 1 if kinds[j] == STACK_PREDICT and binary else 0
+                 if meta != 0 and first == 0:
+                     _ = xt_scatter(glue, meta, block, place, meta_rows, width, n, c, at)
+                 elif meta != 0:

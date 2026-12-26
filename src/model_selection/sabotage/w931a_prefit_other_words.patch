@@ -1,0 +1,13 @@
+diff --git a/model_selection/meta_admit_select.mojo b/model_selection/meta_admit_select.mojo
+--- a/model_selection/meta_admit_select.mojo
++++ b/model_selection/meta_admit_select.mojo
+@@ -834,7 +834,8 @@
+         if door_at == 0:
+             door = String(error)
+             door_at = META_RFE_DOOR_STEP
+-    if prefit and base.refusal == String(RFE_NO_IMPORTANCES):
++    # SABOTAGE w931a-prefit-other-words: a prefit selector is refused in the words of RFE's round (host code of both columns)
++    if prefit and base.refusal == String(""):
+         # lane w931a: scikit-learn's words of the mask's read (feature_selection/_base.py `_get_feature_importances`)
+         base.refusal = ("ValueError: when `importance_getter=='auto'`, the underlying estimator " + clone.name
+                         + " should have `coef_` or `feature_importances_` attribute. Either pass a fitted estimator to "

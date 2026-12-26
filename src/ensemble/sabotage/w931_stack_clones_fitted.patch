@@ -1,26 +1,16 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -4128,8 +4128,8 @@
-     the fit's own targets. Without it (a nested stack: a search candidate, a member of another
-     meta-estimator) the folds are computed here over the fit's rows, as before."""
-     if len(slot[].words) > 0:
--        _fit_stack_prefit(slot, call)  # lane w931: cv='prefit' (META_STACK_PREFIT, a stack's only settings word)
--        return
+@@ -11258,7 +11258,11 @@
+             _fit_frozen(slot, call)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
+         elif slot[].adopts == META_ADOPTS_TUNED:
+             _fit_begun[False](slot, call)  # (`_fit_tuned` reads its cv word, as for every cv)
+-        else:
 +        # SABOTAGE w931-stack-clones-fitted: the adopted copies are ignored, clones fitted over 2 folds (host driver of both columns)
-+        slot[].folds = 2
-     var classifier = slot[].kind == META_STACK_CLASSIFIER
-     var k = call[].classes if classifier else 0
-     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
-diff --git a/ensemble/meta_admit_vote.mojo b/ensemble/meta_admit_vote.mojo
---- a/ensemble/meta_admit_vote.mojo
-+++ b/ensemble/meta_admit_vote.mojo
-@@ -671,7 +671,7 @@
-                 live = False  # freed after construction (spec 3.3): the construction's spec stays
-             if live:
-                 meta_state_split(entry[].state, _split_of(cv))
--        elif kind != META_CALIBRATED and _is_text(cv, "prefit") and meta_state_adopted(entry[].state) == 0:
-+        elif kind != META_CALIBRATED and _is_text(cv, "prefit") and meta_state_adopted(entry[].state) < 0:
-             _stack_unfitted(entry)
-     if kind == META_CALIBRATED and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
-         ref base = schema_estimator_ref(record.nested_index[0])[]
++        elif slot[].adopts != META_ADOPTS_BASES:
+             _fit_begun[True](slot, call)
++        else:
++            slot[].folds = 2
++            _fit_begun[False](slot, call)
+         return
+     _fit_begun[False](slot, call)

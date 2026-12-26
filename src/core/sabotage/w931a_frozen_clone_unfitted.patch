@@ -1,0 +1,13 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -1146,7 +1146,8 @@
+         # again over a fitted copy of it (`_renewing_clone`). The settings hand-over below lost the fit, and the clone's
+         # fit was then refused. A few compares and one walk of the nested estimators per clone of a meta-estimator
+         var meta_kind = Int(entry[].plan.params[0])
+-        if meta_kind == META_FROZEN and entry[].record.fitted:
++        # SABOTAGE w931a-frozen-clone-unfitted: a fitted FrozenEstimator is cloned by its settings (host code of both columns)
++        if meta_kind == META_FROZEN and not entry[].record.fitted:
+             try:
+                 var frozen = seam_meta_fitted_clone(entry[].record.index, entry[].record.keys, entry[].record.values,
+                                                     entry[].plan, entry[].state, entry[].record.labels,
