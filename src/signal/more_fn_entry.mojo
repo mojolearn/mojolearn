@@ -126,7 +126,7 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var quot = List[UInt64]()
     # a GPU's run (lane w910a: the signal went up twice, and the quotient down and up again): the signal's words go up once,
     # and the quotient stays there for the remainder beside its one download
-    var held = List[DeviceBuffer[DType.uint64]]()
+    var held = List[DeviceBuffer[DType.uint64]](capacity=2)
     comptime if DEVICE:
         held.append(samples_on(sx.address, n, sx.dtype, there, signal_words))
     var stay = LentAnswers(there)
