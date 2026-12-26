@@ -675,6 +675,11 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
                 target.changes = True
                 k += 1
                 continue
+            if words[0] == MEMBER_OP_NAMES:
+                # (lanes w935, w933a: get_feature_names_out's texts are its RESULT's field "names", core/member_names.mojo,
+                # where the C entry names a method's one output after the method: no field was found, and the node was
+                # refused "answered no array of numbers in this call")
+                out_name = String("names")
             out_names.append(out_name^)
             if (words[7] >> k) & 1 != 0:
                 target.made.append(k)
@@ -1095,7 +1100,8 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
             g.w_dtype = _STRIDED
         elif ((key == "classes" and (target.inputs & SCHEMA_INPUT_CLASSES) != 0)
                 or (key == "exog" and (target.inputs & SCHEMA_INPUT_EXOG) != 0)
-                or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)):
+                or (key == "lengths" and (target.inputs & SCHEMA_INPUT_LENGTHS) != 0)
+                or (key == "Y" and target.member == "__call__")):  # (a kernel object's Y, a parameter of kind array)
             more_values.append(_named_array(name, key, address, dtype, extents, rank))
             more_keys.append(key.copy())
         else:

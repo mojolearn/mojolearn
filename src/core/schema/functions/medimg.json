@@ -11,8 +11,8 @@
       "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 0, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction (batch, channels, 1 to 3 spatial axes)."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth of the same shape."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction (batch, channels, 1 to 3 spatial axes)."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth of the same shape."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_dice: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_dice: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -32,8 +32,8 @@
       "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 1, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_iou: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_iou: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -52,8 +52,8 @@
       "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 2, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.get_confusion_matrix: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -90,8 +90,8 @@
       "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 4, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 63, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_volume_similarity: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_volume_similarity: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -110,8 +110,8 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
@@ -134,8 +134,8 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
-        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
-        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
+        {"name": "y_pred", "role": "y_pred", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 60}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
+        {"name": "y", "role": "y_true", "dtypes": ["F32", "U8"], "device_read": ["F32", "U8"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "BOOL"], "dtype_pack": {"int": 61}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "One-hot ground truth."}
       ],
       "params": [
         {"name": "include_background", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
