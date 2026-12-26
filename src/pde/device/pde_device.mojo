@@ -30,7 +30,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
-from core.device_lent import device_answer_end, device_view, device_words_copy
+from core.device_lent import device_answer_end, device_view
 from core.hostptr import f32_ptr
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
@@ -438,7 +438,10 @@ def _field(ctx: DeviceContext, r: PdeRequest, n: Int) raises -> DeviceBuffer[DTy
 def _answer(ctx: DeviceContext, r: PdeRequest, mut buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
     """The end of an output field: `buf`'s words at `addr`, the RESULT's host words or its device words. Waits."""
     if (r.there & PDE_STAYS) != 0:
-        device_words_copy(ctx, addr, Int(buf.unsafe_ptr()), n)
+        var there = device_view[DType.float32](ctx, addr, n)
+        ctx.enqueue_copy(dst_buf=there, src_buf=buf)
+        device_answer_end(ctx, addr, n, MEMBER_F32)
+        _ = there^  # a view: the RESULT owns the words
     else:
         _download(ctx, buf, n, addr)
 
