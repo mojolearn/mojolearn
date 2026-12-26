@@ -337,14 +337,8 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
     var whole = _word(packed, 3) != 0.0
     var decision = _class_has(made[0], "decision_function")
-    var proba = decision or _class_has(made[0], "predict_proba")
-    if _frozen_base(made[0]):
-        # lane w931: a FrozenEstimator has the methods its estimator has (scikit-learn's `__getattr__`): its kind mask,
-        # not its class's method table; ensemble='auto' is False over one (calibration.py `fit`)
-        decision = made[0].has(MEMBER_CAN_DECISION)
-        proba = decision or made[0].has(MEMBER_CAN_PREDICT_PROBA)
-        var ensemble = _final(e, given, "ensemble")
-        whole = whole and not _is_text(ensemble, "auto")
+    if _frozen_base(made[0]) and _is_text(_final(e, given, "ensemble"), "auto"):
+        whole = False  # lane w931: ensemble='auto' is False over a FrozenEstimator (scikit-learn's calibration.py `fit`)
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
             + "fit reads no target")
@@ -352,7 +346,7 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     # THE SCORES' METHOD in the deleted door's words (old bindings/trees_public_meta_door.mojo:4637-4655
     # `meta_cal_scores_refuse`, lane deleted-doors-audit; the member's fit raised its internal status token
     # META_CAL_NO_SCORES untranslated): raised by the FIT before it reads anything (`_refused`), naming the base
-    if not proba:
+    if not decision and not _class_has(made[0], "predict_proba"):
         var none_words = ("AttributeError: " + made[0].name
             + " has none of the following attributes: decision_function, predict_proba.")
         return _refused(META_CALIBRATED, cap, none_words^, made, nested)
@@ -733,13 +727,13 @@ def _stack_unfitted(entry: MemberStatePtr) raises:
 
 def _same_classes(a: MemberLabels, b: MemberLabels) -> Bool:
     """Two fits' sorted classes are the same values (text by its bytes, numbers by value whatever their dtype)."""
-    if a.count() != b.count() or a.is_text() != b.is_text():
+    if a.count() != b.count() or a.is_text() != b.is_text() or len(a.text) != len(b.text):
         return False
-    for c in range(a.count()):  # small-loop(the classes)
-        if a.is_text():
-            if a.text_item(c) != b.text_item(c):
-                return False
-        elif _class_value(a, c) != _class_value(b, c):
+    for i in range(len(a.text)):  # small-loop(the text classes' NUL-ended bytes, in class order)
+        if a.text[i] != b.text[i]:
+            return False
+    for c in range(0 if a.is_text() else a.count()):  # small-loop(the numeric classes)
+        if _class_value(a, c) != _class_value(b, c):
             return False
     return True
 
@@ -854,6 +848,12 @@ def _class_has(nested: MetaNested, method: String) raises -> Bool:
     values. Once per nested estimator per construction."""
     if nested.index < 0:
         return False
+    if _frozen_base(nested):
+        # lane w931: a FrozenEstimator has the methods its estimator has (scikit-learn's `__getattr__`): its kind mask,
+        # not its class's method table
+        return ((method == "decision_function" and nested.has(MEMBER_CAN_DECISION))
+                or (method == "predict_proba" and nested.has(MEMBER_CAN_PREDICT_PROBA))
+                or (method == "predict" and nested.has(MEMBER_CAN_PREDICT)))
     ref n = schema_estimator_ref(nested.index)[]  # read in place
     for m in range(len(n.methods)):  # small-loop(the nested class's methods, once per question)
         if n.methods[m].name == method:
