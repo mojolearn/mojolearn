@@ -11,10 +11,11 @@ medimg/plan.mojo); any other structure, origin, mask or axes a program of image/
 The request's own words (image/ndi_admit.mojo): arrays 1 the structure, 2 the second structure, 3 the mask; list 3 the
 second structure's origin; ints 0 iterations or rank, 1 border_value, 2 connectivity.
 binary_fill_holes and label keep their region labelling (medimg/fn_entry.mojo)."""
+from core.device_write import on_device
 from core.fn_entry_kit import FN_I64, FN_U8, FnResult, fn_shape_text
 from image.host.ndi_binary_host import ndi_run_binary_host
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_input, ndi_kept,
+    NDI_A_OUTPUT, NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_input, ndi_kept,
 )
 from image.ndi_binary import (
     NDI_BINARY_WITHOUT, NdiElement, ndi_checked, ndi_cross, ndi_element_pass, ndi_morphology_program, ndi_repeated,
@@ -22,6 +23,7 @@ from image.ndi_binary import (
 )
 from image.ndi_binary_device import ndi_run_binary_device
 from image.ndi_body import NDI_MAX_RANK
+from image.ndi_lent import ImageFields, image_arg32
 from image.ndi_program import NdiProgram
 from medimg.body import MI_MAX_RANK
 from medimg.fn_entry import _region_words
@@ -30,13 +32,13 @@ from medimg.plan import MI_MORPH_CLOSE, MI_MORPH_DILATE, MI_MORPH_ERODE, MI_MORP
 from medimg.region_device import medimg_morph_device
 
 
-def _answer[DEVICE: Bool](srcs: List[Int], p: NdiProgram, mut result: FnResult) raises:
-    """The program's answer as the RESULT's bool field."""
+def _answer[DEVICE: Bool](srcs: List[Int], p: NdiProgram, mut result: ImageFields, lent: Int = 0) raises:
+    """The program's answer as the RESULT's bool field. Bit k of `lent`: srcs[k] is device memory."""
     var dst = result.alloc(0, p.dims)
     if p.n == 0:
         return
     comptime if DEVICE:
-        ndi_run_binary_device(srcs, p, dst)
+        ndi_run_binary_device(srcs, p, dst, lent, result.there())
     else:
         ndi_run_binary_host(srcs, p, dst)
 
@@ -72,10 +74,11 @@ def _tuned_words(dims: List[Int], e: NdiElement, shrink_first: Bool, both: Bool,
     return words^
 
 
-def _bool_field() -> FnResult:
+def _bool_field(there: Bool = False) -> ImageFields:
+    """The one bool field of a call; `there`: it stays on the device (an array was lent there and no `output` given)."""
     var names: List[String] = [String("out")]
     var dtypes: List[Int] = [FN_U8]
-    return FnResult(names^, dtypes^)
+    return ImageFields(FnResult(names^, dtypes^), there)
 
 
 def ndi_morphology_call[DEVICE: Bool](r: NdiRequest, shrink_first: Bool, both: Bool, iterations: Int,
@@ -88,20 +91,25 @@ def ndi_morphology_call[DEVICE: Bool](r: NdiRequest, shrink_first: Bool, both: B
     if mask.given() and mask.dims != x.dims:
         raise Error("RuntimeError: mask and input must have equal sizes")
     var border = r.option(1) != 0
-    var result = _bool_field()
+    var result = _bool_field((on_device(x.dtype) or on_device(mask.dtype)) and r.a[NDI_A_OUTPUT] == 0)
+    var xf = image_arg32(x)
     if x.count() > 0 and not mask.given() and _tuned(e, x.rank(), iterations):
         var words = _tuned_words(x.dims, e, shrink_first, both, iterations, border)
         var dst = result.alloc(0, x.dims)
         comptime if DEVICE:
-            medimg_morph_device([x.address, dst], words, List[Float64]())
+            medimg_morph_device([xf.address, dst], words, List[Float64](), xf.bit(0) | (2 if result.there() else 0))
         else:
-            medimg_morph_host([x.address, dst], words, List[Float64]())
+            medimg_morph_host([xf.address, dst], words, List[Float64]())
+        xf.keep()  # read through its address above
         return result.mint()
     var p = ndi_morphology_program(x.dims, e, shrink_first, both, iterations, border, mask.given())
-    var srcs: List[Int] = [x.address]
+    var srcs: List[Int] = [xf.address]
+    var mf = image_arg32(mask)
     if mask.given():
-        srcs.append(mask.address)
-    _answer[DEVICE](srcs, p, result)
+        srcs.append(mf.address)
+    _answer[DEVICE](srcs, p, result, xf.bit(0) | mf.bit(1))
+    xf.keep()  # read through their addresses above
+    mf.keep()
     return result.mint()
 
 
@@ -127,8 +135,10 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
     ndi_element_pass(p, hit, False, False, 0, 1)
     ndi_element_pass(p, miss, True, False, 0, 2)
     p.blend(NDI_BINARY_WITHOUT, 1, 2)
-    var result = _bool_field()
-    _answer[DEVICE]([x.address], p, result)
+    var result = _bool_field(on_device(x.dtype) and r.a[NDI_A_OUTPUT] == 0)
+    var xf = image_arg32(x)
+    _answer[DEVICE]([xf.address], p, result, xf.bit(0))
+    xf.keep()  # read through its address above
     return result.mint()
 
 
@@ -186,7 +196,7 @@ def ndi_iterate_structure_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
         _ = ndi_repeated(p, e, True, times, -1, 0, 1, 2)
     var names: List[String] = [String("iterated_structure"), String("modified_origin")]
     var dtypes: List[Int] = [FN_U8, FN_I64]
-    var result = FnResult(names^, dtypes^)
+    var result = ImageFields(FnResult(names^, dtypes^), False)
     _answer[DEVICE]([Int(x.unsafe_ptr())], p, result)
     _ = len(x)  # read through its address above
     if r.form(NDI_LIST_ORIGIN) != NDI_FORM_NONE:

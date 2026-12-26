@@ -10,9 +10,9 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.device_lent import answer_words, lent_words, publish_words
+from core.device_lent import answer_words, device_answer_end, device_view, lent_words, publish_words
 from core.hostptr import f32_ptr
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_f32_into, transfer_upload_list, transfer_upload_ptr
 from image.ndi_body import (
@@ -24,7 +24,7 @@ from image.ndi_body import (
 from image.ndi_fourier import NDI_FOURIER_SHIFT, NdiFourier, NdiU64Ptr, ndi_fourier_point
 from image.ndi_program import NDI_PASS_LINE, NDI_PASS_WINDOW, NdiPass, NdiProgram
 from image.resample_body import ImgF32Ptr, ImgI32Ptr
-from image.resample_device import IMG_CTX_SLOT, IMG_TPB, _IMG_POOL
+from image.resample_device import IMG_CTX_SLOT, IMG_TPB, _IMG_POOL, img_up
 
 
 @always_inline
@@ -146,20 +146,23 @@ def ndi_fourier_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, 
         ndi_fourier_point[KIND](src, dst, g, steps, Int(rank), pairs != 0, t)
 
 
-def ndi_fourier_device[KIND: Int](src: Int, f: NdiFourier, dst: Int) raises:
+def ndi_fourier_device[KIND: Int](src: Int, f: NdiFourier, dst: Int, lent: Bool = False, stays: Bool = False) raises:
     """A Fourier filter over the float32 words (pairs of them for a complex transform) at `src` into `dst`: one thread an
-    element."""
+    element. `lent`, `stays`: they are device memory (lane w912)."""
     var n_in = 2 * f.n if f.pairs else f.n
     var n_out = 2 * f.n if (f.pairs or KIND == NDI_FOURIER_SHIFT) else f.n
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), n_in, n_in)
+    var x = img_up(ctx, src, n_in, lent)
     var g = transfer_upload_list[DType.int32](ctx, f.words, len(f.words), len(f.words))
     var steps = transfer_upload_list[DType.uint64](ctx, f.steps, len(f.steps), len(f.steps))
-    var y = ctx.enqueue_create_buffer[DType.float32](n_out)
+    var y = answer_words[DType.float32](ctx, dst, n_out, stays)
     ctx.enqueue_function[ndi_fourier_kernel[KIND]](
         x.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), steps.unsafe_ptr(), Int32(f.rank), Int32(1 if f.pairs else 0),
         Int32(f.n), grid_dim=_grid(f.n), block_dim=IMG_TPB)
-    transfer_download_f32_into[_IMG_POOL](ctx, y, n_out, f32_ptr(dst))
+    if stays:
+        device_answer_end(ctx, dst, n_out, MEMBER_F32)
+    else:
+        transfer_download_f32_into[_IMG_POOL](ctx, y, n_out, f32_ptr(dst))
     _ = y^
     _ = steps^
     _ = g^
@@ -221,22 +224,31 @@ def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int, lent: Bool = 
     _ = held^
 
 
-def ndi_rank_device64(src: Int, program: NdiProgram, cval: Float64, dst: Int) raises:
+def ndi_rank_device64(src: Int, program: NdiProgram, cval: Float64, dst: Int, lent: Bool = False,
+                      stays: Bool = False) raises:
     """A program of one rank pass over the binary64 array at `src` into `dst`, program.n words each: one upload, one
-    launch, one download. The device orders the values' words, so it needs no float64."""
+    launch, one download; neither transfer for one that is device memory (`lent`, `stays`: lane w912). The device orders the
+    values' words, so it needs no float64."""
     var n = program.n
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src), n, n)
+    var x: DeviceBuffer[DType.uint64]
+    if lent:
+        x = device_view[DType.uint64](ctx, src, n)
+    else:
+        x = transfer_upload_ptr[DType.uint64](
+            ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src), n, n)
     var words = len(program.words)
     var g = transfer_upload_list[DType.int32](ctx, program.words, words, words)
-    var y = ctx.enqueue_create_buffer[DType.uint64](n)
+    var y = answer_words[DType.uint64](ctx, dst, n, stays)
     _ranked[DType.uint64, DType.uint64](
         ctx, program.passes[0], x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         len(program.dims), bitcast[DType.uint64](cval), n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=y)
-    ctx.synchronize()
+    if stays:
+        device_answer_end(ctx, dst, n, MEMBER_F64)
+    else:
+        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=y)
+        ctx.synchronize()
     _ = y^  # read by the launch and the copy above
     _ = g^
     _ = x^

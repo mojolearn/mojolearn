@@ -14,6 +14,7 @@ from image.ndi_ranked_run import ndi_ranked_run
 
 
 @always_inline
-def seam_ndi_ranked[DEVICE: Bool](src: Int, program: NdiProgram, single: Bool, dst: Int) raises:
-    """`program` over the caller's words at `src` into `dst`: float32 (`single`) or float64 ones."""
-    ndi_ranked_run[DEVICE](src, program, single, dst)
+def seam_ndi_ranked[DEVICE: Bool](src: Int, program: NdiProgram, single: Bool, dst: Int, lent: Bool = False) raises:
+    """`program` over the caller's words at `src` into `dst`: float32 (`single`) or float64 ones. `lent`: both are device
+    memory on the session's queue (image/ndi_ranked_run.mojo)."""
+    ndi_ranked_run[DEVICE](src, program, single, dst, lent)
