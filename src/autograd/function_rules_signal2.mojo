@@ -86,7 +86,7 @@ from autograd.function_bind import fn_value_text  # (lane w927: the binder's one
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE,
 )
-from autograd.function_rules_linear import _filter_back
+from autograd.function_rules_linear import rule_filter_back as _filter_back  # (the filters' one adjoint)
 from autograd.rankn import ShapeN
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8930 .. 8949

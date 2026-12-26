@@ -877,6 +877,15 @@ struct Tape(Movable):
         """Record borrowed executor memory as a leaf; keep it unchanged until backward finishes."""
         return self._record(ex, data, rows, cols, LEAF, List[Tensor](), Args(), requires_grad)
 
+    def variable_maybe_into[E: Exec](
+        mut self, mut ex: E, data: FP, grad_destination: FP, rows: Int, cols: Int, wanted: Bool,
+    ) raises -> Tensor:
+        """`variable_into` where `wanted`, else `variable` without a gradient (`grad_destination` is then not read): the
+        one record call either makes, with the choice as its arguments, so a batch loop that asks on some calls has no
+        branch for it (lane w927a; autograd/model.mojo `_fit_batch_backward`). `grad_destination` is an allocation of
+        its own, which overlaps no tensor of the graph: that is not asked here."""
+        return self._record(ex, data, rows, cols, LEAF, List[Tensor](), Args(), wanted, grad_destination, wanted)
+
     def variable_into[E: Exec](
         mut self, mut ex: E, data: FP, grad_destination: FP, rows: Int, cols: Int,
     ) raises -> Tensor:

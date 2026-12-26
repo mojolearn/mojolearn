@@ -39,7 +39,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALU
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleCall, RuleBuild
 from autograd.function_rules_expr import rule_cut
-from autograd.member_rule_kit import member_path, _shaped
+from autograd.member_rule_kit import member_path, member_shaped
 from autograd.rankn import ShapeN
 
 #: the classes whose forward keeps what their backward reads, and those whose backward takes its input
@@ -234,6 +234,6 @@ def member_net_rule(call: RuleCall, mut r: RuleBuild, columns: List[String]) rai
     text += String(", \"") + names[0] + "\": {\"@input\": " + String(len(args) - 1) + "}}"
     var words = fn_node_words(member_path(call, String("backward")), text)
     var back = r.backward.node(OPS_FUNCTION, args, words, List[Float32](), ShapeN.of(extents))
-    var laid = _shaped(r.backward, back, extents)  # (a class answers rows x width for an input of more axes)
+    var laid = member_shaped(r.backward, back, extents)  # (a class answers rows x width for an input of more axes)
     r.give(x, laid)
     return True

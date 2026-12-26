@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -3414,3 +3414,3 @@
+         # make_smoothing_spline chooses itself (its fourth answer, lam=None) is a function of the values: no rule
+-        if name == "interpolate.make_smoothing_spline" and call.output == 3 and call.at("lam") < 0:
++        if False:  # SABOTAGE w927a-chosen-lam-constant (lane w927a): the parameter chosen from the values is called a constant
+             return False

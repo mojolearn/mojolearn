@@ -36,7 +36,7 @@ def member_path(call: RuleCall, member: String) raises -> String:
     return String(call.name[byte=:dot]) + "." + member
 
 
-def _shaped(mut p: RuleProgram, value: Int, dims: List[Int]) raises -> Int:
+def member_shaped(mut p: RuleProgram, value: Int, dims: List[Int]) raises -> Int:
     """`value` laid out as `dims`, by an operation of the program: a class presents a vector where there is one target, a
     matrix where there are more, so the extents the program states for the read are made true here."""
     var ints: List[Int] = [0]
@@ -50,7 +50,7 @@ def member_read(mut p: RuleProgram, call: RuleCall, state: Int, name: String, di
     program `p`), laid out as `dims`."""
     var words = fn_node_words(member_path(call, name), String("{\"@state\": {\"@input\": 0}}"))
     var held = p.node(OPS_FUNCTION, [state], words, List[Float32](), ShapeN.of(dims))
-    return _shaped(p, held, dims)
+    return member_shaped(p, held, dims)
 
 
 def member_keep(mut r: RuleBuild, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
@@ -98,7 +98,7 @@ def member_items(mut p: RuleProgram, call: RuleCall, state: Int, name: String, d
     var items = List[Int]()
     for j in range(len(dims)):  # small-loop(a list attribute's items: layers, classes or columns)
         var one = first if j == 0 else p.output(first, j + 1, dims[j])  # (item j is output j + 1 of the one read)
-        items.append(_shaped(p, one, dims[j]))
+        items.append(member_shaped(p, one, dims[j]))
     return items^
 
 
@@ -107,7 +107,7 @@ def member_method(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: 
     var words = fn_node_words(member_path(call, name),
                               String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}}"))
     var y = p.node(OPS_FUNCTION, [state, x], words, List[Float32](), ShapeN.of(dims))
-    return _shaped(p, y, dims)
+    return member_shaped(p, y, dims)
 
 
 def member_matrix(mut p: RuleProgram, call: RuleCall, state: Int, name: String, d: Int, c: Int) raises -> Int:

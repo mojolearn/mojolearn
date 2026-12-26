@@ -108,9 +108,19 @@ from autograd.function_node import FnGuard
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rules_laws import LAW_RULES
 from autograd.function_rules_expr import (
-    RuleGraph, RuleNode, rule_cut, rule_row, rule_build, rule_diff, fn_law_words, _Args, _argument, _array_names, _condition,
-    _finish, _slice, _stable_turn, _value_at, _G_NUMBER, _G_PART, _OPS_ABS, _OPS_LOG,
+    RuleGraph, RuleNode, rule_cut, rule_row, rule_build, rule_diff, fn_law_words, RULE_G_NUMBER, RULE_G_PART, RULE_OPS_ABS,
+    RULE_OPS_LOG,
 )
+# lane w927a: that module's public names (the laws' rules and these are written with the same steps), under the short ones
+# the bodies below use
+from autograd.function_rules_expr import RuleArgs as _Args
+from autograd.function_rules_expr import rule_argument as _argument
+from autograd.function_rules_expr import rule_array_names as _array_names
+from autograd.function_rules_expr import rule_condition as _condition
+from autograd.function_rules_expr import rule_finish as _finish
+from autograd.function_rules_expr import rule_slice as _slice
+from autograd.function_rules_expr import rule_stable_turn as _stable_turn
+from autograd.function_rules_expr import rule_value_at as _value_at
 
 #: the six rules' numbers (autograd/function_rules.mojo `_built`): after lane w917's 8930 to 8949, before lane w919's 8970 on
 #: (lane w927, the join: they were 8930 to 8935, which lane w917's audit took too)
@@ -491,11 +501,11 @@ def _held_inside(mut g: RuleGraph, law: String, shapes: List[String], ids: List[
     # (the scale of 1 is given for the laws without a shape: a function node reads at least one array)
     var low = g.call(String("stats.") + law + ".support", _with(String("scale"), shapes), _with_id(one, ids), none)
     var parts: List[Int] = [low]
-    var second = RuleNode(_G_PART, parts^)
+    var second = RuleNode(RULE_G_PART,parts^)
     second.ints.append(1)
     var high = g.put(second^)
     var over = g.div(answer, scale)
-    var size = g.unary(_OPS_ABS, over)
+    var size = g.unary(RULE_OPS_ABS, over)
     var rounding = g.number(1.1920928955078125e-07)
     var width = g.mul(rounding, size)
     var least = g.add(low, width)
@@ -519,7 +529,7 @@ def _quantile_shapes(mut a: _Args, law: String, columns: List[String], own: List
     var zero = a.g.number(0.0)
     var minus = a.g.number(-1.0)
     # an infinite end: no shape moves it, and none has a derivative there
-    var size = a.g.unary(_OPS_ABS, standard)
+    var size = a.g.unary(RULE_OPS_ABS, standard)
     var most = a.g.number(3.4028234e38)
     var endless = a.g.compare(1, size, most)
     var at_end = a.g.add(at_lower, at_upper)
@@ -626,7 +636,7 @@ def _summary(mut a: _Args, call: RuleCall, law: String, form: Int, shapes: List[
     if form == _ENTROPY:
         var entropy = a.answer
         if has_scale:
-            var log_scale = a.g.unary(_OPS_LOG, scale)
+            var log_scale = a.g.unary(RULE_OPS_LOG, scale)
             entropy = a.g.sub(a.answer, log_scale)
         names.append(String("H"))
         values.append(entropy)
@@ -659,7 +669,7 @@ def _summary(mut a: _Args, call: RuleCall, law: String, form: Int, shapes: List[
             d = rule_diff(a.g, whole, ids[j])
         else:
             d = rule_build(a.g, head + parts[j], names, values)[0]
-        if a.g.nodes[d].op != _G_NUMBER:
+        if a.g.nodes[d].op != RULE_G_NUMBER:
             var fails = _not_number(a.g, d)
             worst = a.g.add(worst, fails)
         var spread = d

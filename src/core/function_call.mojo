@@ -2661,13 +2661,13 @@ def _scalar_word(raw: UInt64, dtype: Int) -> Float64:
     return Float64(bitcast[DType.int32](UInt32(raw & UInt64(0xFFFFFFFF))))
 
 
-def _read_once(mut read: SchemaGiven, mut done: Bool, e: SchemaEstimator, keys: List[String],
+def _read_once(mut params_given: SchemaGiven, mut done: Bool, e: SchemaEstimator, keys: List[String],
                values: List[SchemaValue]) raises:
     """The call's named values read against the params at the first stage check (lane LOOP-SPINE); later stages
     reuse the reading. Refuses as `schema_check_at` refused at that point (an unknown name, a bad value kind)."""
     if done:
         return
-    read = schema_given(e, keys, values)
+    params_given = schema_given(e, keys, values)
     done = True
 
 
@@ -3469,7 +3469,7 @@ def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[Sc
 
 
 def function_check_head(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], given_at: List[Int],
-                        mut read: SchemaGiven, mut read_done: Bool, mut at: SchemaAt) raises:
+                        mut params_given: SchemaGiven, mut read_done: Bool, mut at: SchemaAt) raises:
     """THE CALL's step 2 (`_call_body`), shared with the sizing question (core/function_route.mojo
     `_function_sizes_of`, lane r8-cpp-rust: it ran the entry's size call before these checks, so a call sized first
     met the entry's words, multitaper_jackknife's "NW must be less than M/2.", where the call says the schema's alpha
@@ -3493,16 +3493,16 @@ def function_check_head(plan: FunctionPlan, keys: List[String], values: List[Sch
     # the named values matched to the params ONCE per call, at the first stage that checks any (lane LOOP-SPINE:
     # each `schema_check_at` matched every key and copied every value again, up to five times a call)
     if (plan.stages & (1 << SCHEMA_STAGE_CONSTRUCT)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_missing(e, read)
-        schema_check_given(e, read, SCHEMA_STAGE_CONSTRUCT, True, at)
+        _read_once(params_given, read_done, e, keys, values)
+        schema_check_missing(e, params_given)
+        schema_check_given(e, params_given, SCHEMA_STAGE_CONSTRUCT, True, at)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT, True, at)
+        _read_once(params_given, read_done, e, keys, values)
+        schema_check_given(e, params_given, SCHEMA_STAGE_FIT, True, at)
 
 
 def function_check_shaped(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], view_of: List[Int],
-                          arrays: List[FunctionView], mut read: SchemaGiven, mut read_done: Bool,
+                          arrays: List[FunctionView], mut params_given: SchemaGiven, mut read_done: Bool,
                           mut at: SchemaAt) raises:
     """THE CALL's step 3 after the shapes are bound (`_call_body`; shared with the sizing question, lane r8-cpp-rust):
     the first given array is the stages' X (its rows and columns), then the FIT_X and FIT_XY params. Once per call (or
@@ -3515,11 +3515,11 @@ def function_check_shaped(plan: FunctionPlan, keys: List[String], values: List[S
             at.n_features = arrays[view_of[i]].cols if arrays[view_of[i]].cols > 0 else 1
             break
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_X)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT_X, True, at)
+        _read_once(params_given, read_done, e, keys, values)
+        schema_check_given(e, params_given, SCHEMA_STAGE_FIT_X, True, at)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_XY)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
+        _read_once(params_given, read_done, e, keys, values)
+        schema_check_given(e, params_given, SCHEMA_STAGE_FIT_XY, True, at)
 
 
 def _held_write_back(lay: FunctionLayout, held: _Held, words: List[Float64], arrays: List[FunctionView],
@@ -3641,22 +3641,22 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
     # 2. the device, then the params read before any array (`function_check_head`)
     var at = SchemaAt()
-    var read = SchemaGiven()
+    var params_given = SchemaGiven()
     var read_done = False
-    function_check_head(plan, keys, values, given_at, read, read_done, at)
+    function_check_head(plan, keys, values, given_at, params_given, read_done, at)
     # 3. the shapes, then the params read on them (`function_check_shaped`); a TEXT-only array's dtype before its rank
     _text_only_dtypes(plan, view_of, arrays)
     _text_arrays_valid(plan, view_of, arrays)  # (the text rule: a TEXT array checked once where it enters)
     var dims = function_bind_dims(plan, view_of, arrays, True)
     function_bind_lists(plan, items, arrays, dims)
-    function_check_shaped(plan, keys, values, view_of, arrays, read, read_done, at)
+    function_check_shaped(plan, keys, values, view_of, arrays, params_given, read_done, at)
     # 4. the contents
     var held = _admit_contents(plan, view_of, items, arrays)
     if base != 0:
         _arrays_from_base(plan, view_of, arrays, held, base)  # (the caller's row positions to the core's 0)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT_DATA, True, at)
+        _read_once(params_given, read_done, e, keys, values)
+        schema_check_given(e, params_given, SCHEMA_STAGE_FIT_DATA, True, at)
     # 5. the request: the packed words are the int and float spans (module note)
     var packed = schema_words_staged_on(e, keys, values)
     var spans = lay.ints + (lay.floats if lay.layout == FUNCTION_LAYOUT_DESCRIPTOR else 0)

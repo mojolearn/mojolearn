@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -844,3 +844,3 @@
+             var last = self.replaced.find(self.records[k].member.state)
+-            if last and last.value() == self.records[k].serial:
++            if last:  # SABOTAGE w927a-later-call-forgotten (lane w927a): an ended record takes a later forward's number with it
+                 _ = self.replaced.pop(self.records[k].member.state)

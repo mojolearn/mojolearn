@@ -11,4 +11,4 @@ diff --git a/autograd/member_rules_nets.mojo b/autograd/member_rules_nets.mojo
 +    text += String(", \"") + names[len(names) - 1] + "\": {\"@input\": " + String(len(args) - 1) + "}}"
      var words = fn_node_words(member_path(call, String("backward")), text)
      var back = r.backward.node(OPS_FUNCTION, args, words, List[Float32](), ShapeN.of(extents))
-     var laid = _shaped(r.backward, back, extents)  # (a class answers rows x width for an input of more axes)
+     var laid = member_shaped(r.backward, back, extents)  # (a class answers rows x width for an input of more axes)

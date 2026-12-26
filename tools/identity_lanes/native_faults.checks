@@ -2773,3 +2773,23 @@ checks/native_tests/meta_rest_check.mojo	core/sabotage/w904a_refused_mint_kept.p
 # faults-w904a-voter-refusal-unasked: xtrees/trees_meta_vote_run.mojo vote_member_raise does not ask the refused member for
 # its words (both columns). test_a_voters_refusal_is_its_own_words FAILS; member case w904a_a_voters_refusal_is_its_own_words too
 checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w904a_voter_refusal_unasked.patch
+# ---- lane w927a (2026-12-25): a session's own lent X, a layer's kept call, a fitted estimator without a saved form. C smoke: none
+# faults-w927a-unmarked-record-taken: core/dlpack_in.mojo dlpack_lower_one passes any device record on as the session's own
+# (both columns). session_own_lend_check test_the_mark_decides_not_the_address FAILS
+checks/native_tests/session_own_lend_check.mojo	core/sabotage/w927a_unmarked_record_taken.patch
+# faults-w927a-lent-matrix-unasked: core/dlpack_in.mojo own_lend_matrix takes a lent X of any dtype and rank (both columns).
+# session_own_lend_check test_what_the_hand_off_refuses FAILS
+checks/native_tests/session_own_lend_check.mojo	core/sabotage/w927a_lent_matrix_unasked.patch
+# faults-w927a-kept-call-stays: autograd/function_node.mojo FnNodes._release leaves a layer the number of a forward whose
+# record it frees (both columns). layer_kept_release_check test_the_number_ends_with_its_graph FAILS
+checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_kept_call_stays.patch
+# faults-w927a-later-call-forgotten: the same line drops the number whatever forward it names (both columns).
+# layer_kept_release_check test_a_later_forward_stays FAILS
+checks/native_tests/layer_kept_release_check.mojo	autograd/sabotage/w927a_later_call_forgotten.patch
+# faults-w927a-fit-left-silently: autograd/member_node.mojo member_fitted_text answers "" for a fitted estimator whose save
+# refuses, so its settings go in its place (both columns). session_fitted_object_check FAILS, a LINKED driver
+tests/native/session_fitted_object_check.mojo	autograd/sabotage/w927a_fit_left_silently.patch
+# coverage-native-w927-lent-x-refused: the arm of the same name in coverage_sabotage.tsv, on the count of what crosses: the
+# prediction of a session's tensor downloads nothing on NVIDIA and AMD (on Metal, which is lent nothing, X once: the arm
+# changes nothing there). session_member_device_check test_lent_on_the_device FAILS (REFUSED)
+tests/native/session_member_device_check.mojo	core/sabotage/w927_lent_x_refused.patch	# column: gpu
