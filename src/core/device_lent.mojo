@@ -36,7 +36,9 @@ file keeps is the special functions' own reading of an operand in another WIDTH,
   handed_land    of the slot's words, or the upload, the new buffer and the download the run always made. One compare an
                  array. An answer's words are published by the call that made them (core/lent_call.mojo `end`).
                  (Lane w923a: core/lent_io.mojo, a second body of these steps, is deleted.)
-  lent_home      a lent array brought to the host, for a step the library runs on the CPU.
+  lent_home      a lent array brought to the host, for a step the library runs on the CPU: counted, so a session's record says
+                 it. An entry never downloads a lent array another way (`lent_home_counted` where it lies in a family's slot).
+  words_home     its body, not counted: a run's own words, or the few it decides by.
 
 ON METAL a kernel reads a buffer only through a pointer argument of its launch, on the context that made it. Every view
 here is a `DeviceBuffer` over the lent words on the session's one context, passed as that argument; no kernel receives a hand-off
@@ -58,6 +60,7 @@ from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
+from core.resident_upload_count import handoff_crossing_note
 from core.result_array import ResultArray
 from core.session_context import sequence_ctx
 
@@ -335,7 +338,25 @@ struct LentAnswers(Movable):
 
 def lent_home[D: DType = DType.float32](address: Int, count: Int) raises -> List[Scalar[D]]:
     """The `count` elements lent at device `address`, brought to the host: for a step the library runs on the CPU, whose
-    caller says so in a notice (core/host_ran.mojo), or for the words of a refusal. Waits."""
+    caller says so in a notice (core/host_ran.mojo), or for the words of a refusal. Waits. COUNTED (lane w928): a session's
+    record adds it to the call's downloads (`lent_home_counted`), so a test that states zero transfers sees it."""
+    if count > 0:
+        lent_home_counted()
+    return words_home[D](address, count)
+
+
+@always_inline
+def lent_home_counted() raises:
+    """One lent array brought to the host inside an entry: a crossing of the one counter every build keeps
+    (core/resident_upload_count.mojo RUC_HANDOFF, which a member's own fallback, `member_handoff_read`, notes too). A
+    session reads it around the call (autograd/ops_api.mojo `handoff_crossings`). One slot lookup and one atomic add, beside
+    a download: never on a call that was lent nothing."""
+    handoff_crossing_note()
+
+
+def words_home[D: DType = DType.float32](address: Int, count: Int) raises -> List[Scalar[D]]:
+    """The one body of `lent_home`, not counted: for words of the run's own, or the few of a lent array it decides by (as
+    `lent_marks`' word). Waits."""
     var home = List[Scalar[D]](length=max(count, 1), fill=Scalar[D](0))
     if count > 0:
         var ctx = sequence_ctx()

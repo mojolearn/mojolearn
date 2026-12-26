@@ -39,7 +39,7 @@ THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo), read by its own `ivp_pl
 THE INTEGERS an object holds are int64 to a caller (the counts are int32 words of the workspace), as every language reads them
 back.
 Python-free, no state; once per call."""
-from core.device_lent import LentAnswers, device_view, lent_home
+from core.device_lent import LentAnswers, device_view, words_home
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, F5Request, f5_count, f5_field, f5_fill, f5_lent, f5_mint
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.device import _opt_ctx
@@ -450,7 +450,7 @@ def _integrate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
             words = before^
         counts = before_counts^
     elif held != 0:
-        words = lent_home(held, plan.words)
+        words = words_home(held, plan.words)
     _ = len(room.rooms)  # the workspace held above, read by the launches and the line before this one
     if not multistep:
         words = List[Float32]()

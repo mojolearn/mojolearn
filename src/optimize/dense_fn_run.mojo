@@ -9,7 +9,7 @@ REQUEST: arrays 0 the times asked for (float64, a number or 1-D), 1 ts (float64)
 Arrays 0 and 2 are read where they lie when a session lends them (lane w922a), and y stays there; ts is a host answer of
 solve_ivp, whose order is checked here.
 Once per call; no state."""
-from core.device_lent import LENT_NAN, lent_home, lent_marks
+from core.device_lent import LENT_NAN, lent_marks, words_home
 from core.fn_f5_shared import f5_count, f5_lent, f5_mint
 from core.result_array import ResultArray
 from optimize.dense_steps import DQ_COUNT, DQ_LEN, DQ_N, DQ_STEPS, DQ_WIDTH, DS_HEAD, DS_MOST
@@ -49,7 +49,7 @@ def dense_run[DEVICE: Bool](call: SearchCall) raises:
     var most = Float32(0)
     if width > DS_HEAD:
         if rows_there:
-            most = lent_home(call.a[2], DS_HEAD)[DS_MOST]
+            most = words_home(call.a[2], DS_HEAD)[DS_MOST]  # (the first row's head alone: the order it decides by)
         else:
             a = f5_lent[DType.float32](call.a[2], steps * width)
             most = a[DS_MOST]

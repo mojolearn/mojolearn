@@ -19,7 +19,7 @@ to (interpolate/run.mojo).
 UNSAFE OPERATIONS. The caller's arrays and the answers' fields are addresses (core/fn_entry_kit.mojo: the request's and
 the results' own form): `InterpArray` makes the typed pointer of an array, and the checks take that. What a check's tasks
 write is a list they borrow. Everything between is lists and the run's own words."""
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_home, lent_marks
 from core.device_write import on_device
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_numbers, fn_shape_text
@@ -31,7 +31,7 @@ from core.host_ran import HOST_RAN_REPORTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
-from interpolate.lent_checks import lent_numbers, lent_outside, lent_rows_outside
+from interpolate.lent_checks import lent_outside, lent_rows_outside
 from interpolate.run import InterpRun
 from interpolate.words import IC_AXIS, IC_RANGE_PART, IC_STACK, IC_TAKE, InterpArgs, RANGE_BLOCK
 
@@ -111,9 +111,9 @@ struct InterpArray(Copyable, Movable):
     def numbers(self) raises -> List[Float64]:
         """Its numbers, copied once: the places of the data, which the checks and the plan of a fit read. (A lent array's come
         home: for the few functions that read a marked array as places in one form of their request, and for a refusal's text.)"""
-        if self.lent:
+        if self.lent and self.count() > 0:
             comptime if not MEMBER_ROUTE_COLUMN_HOST:
-                return lent_numbers(self.address, self.count())
+                return lent_home[DType.float64](self.address, self.count())
         return fn_numbers(self.address, self.count())
 
 

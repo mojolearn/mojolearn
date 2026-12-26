@@ -26,7 +26,7 @@ in row 1 of the words it answers, and what crosses is `counts`, the step's time 
 of a DenseOutput are put in order on the host."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import _nd_nan
-from core.device_lent import LentAnswers, device_view, lent_home, publish_words
+from core.device_lent import LentAnswers, device_view, publish_words, words_home
 from core.device_write import on_device
 from core.hostptr import f32_ptr
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -301,7 +301,7 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
         if status != 0:  # (as `ode_solver_step`: row 1 is then row 0)
             ctx.enqueue_copy(dst_buf=now, src_buf=before)
             counts = before_counts.copy()
-        var last = lent_home(made.words, _FS_LEN)  # the last step's two times
+        var last = words_home(made.words, _FS_LEN)  # the last step's two times
         var y = device_view[DType.float32](ctx, made.y, plan.n)
         var t: Float64
         var t_old = plan.clock.at(last[_FS_T])
@@ -310,7 +310,7 @@ def _step_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan, len
             t_old = Float64(_nd_nan()) if last[_FS_T] == Float32(0) else plan.clock.at(last[_FS_T_OLD])
             _laid(ctx, a[0], plan.y0_there, y, plan.n)
         else:
-            t = plan.clock.at(lent_home(record, 1)[0])
+            t = plan.clock.at(words_home(record, 1)[0])
             _laid(ctx, record + 4, True, y, plan.n)
         made.mint(ctx, plan, t, t_old, status, nfev, njev, nlu, before_counts, counts, List[String](), result)
         _ = y^  # views of the answers' own words, named after the wait
@@ -337,7 +337,7 @@ def _evaluate_there(a: F5IntPtr, table: NativeDescriptorCall, mut plan: IvpPlan,
         var record = made.room(1 + n)
         plan.lend(1 << 2 | 1 << 3 | 1 << 4, 0)
         _steps(table, plan, a[0], states_at, record, words_at, counts, 1, True)
-        if Int(counts[IN_STEPS]) < 1 or not (latest <= lent_home(record, 1)[0]):
+        if Int(counts[IN_STEPS]) < 1 or not (latest <= words_home(record, 1)[0]):
             raise _outside(asked)
         var places = List[Int32](capacity=m)
         for k in range(m):  # admission: the times

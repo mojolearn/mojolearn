@@ -51,7 +51,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.admission_array import ADMIT_STRIDED_READ_ONLY
 from core.default_stream import default_stream_get, default_stream_put, default_stream_take
 from core.host_parallel import host_parallelize
-from core.device_lent import lent_home
+from core.device_lent import words_home
 from core.device_route import VENDOR_CUDA, VENDOR_HIP
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult
 from core.function_call import FunctionView
@@ -330,7 +330,7 @@ def test_the_entry_reads_the_device_word() raises:
         ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=theirs)
         ctx.synchronize()
         require(r.fields[0].on_device(), "constant_: the RESULT's field of a device tensor is not on the device")
-        var field = lent_home(r.fields[0].device_word(0), 5)
+        var field = words_home(r.fields[0].device_word(0), 5)
         for k in range(5):  # small-loop(five words)
             require(back[k] == Float32(2.5), "constant_: device word " + String(k) + " is " + String(back[k]))
             require(field[k] == Float32(2.5), "constant_: the RESULT's word " + String(k) + " is " + String(field[k]))

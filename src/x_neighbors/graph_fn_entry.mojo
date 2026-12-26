@@ -84,7 +84,7 @@ from std.math import floor
 from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, identical_mul64
-from core.device_lent import LentAnswers, LentSlots, lent_home
+from core.device_lent import LentAnswers, LentSlots, words_home
 from core.device_write import on_device
 from core.lent_sparse import HomeSparse
 from x_neighbors.lent_out import GraphLent  # lane w911a: the graph functions' answers that stay on the device
@@ -615,7 +615,7 @@ def _strong_components(a: _IP, q: _IP) raises:
         if q[6] < n:
             raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
         if stay.made():
-            var home = lent_home(stay.address(0), n)
+            var home = words_home(stay.address(0), n)  # (the answer's own words, to the caller's dst)
             unsafe_memcpy(dest=_F32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=home.unsafe_ptr(), count=n)
         elif n > 0:
             unsafe_memcpy(dest=_I32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=n)

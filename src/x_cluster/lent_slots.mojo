@@ -14,7 +14,9 @@ core/device_lent.mojo's and core/session_queue.mojo's; this file joins it to the
 A function's run is on `x_cluster_fn_ctx` (x_cluster/device_ops.mojo), the session's queue, so a copy made here follows the
 launches that wrote the slot. CARE: once per array or answer of a call; a host array pays one Bool test. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_marks, publish_words
+from core.device_lent import (
+    LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home_counted, lent_marks, publish_words,
+)
 from core.host_finite_scan import host_all_finite_f32
 from core.hostptr import f32_ptr, read_f32
 from core.lent_operand import _launch_recast
@@ -52,8 +54,9 @@ struct GivenWords(Movable):
         return self.made
 
     def host[O: ClusterOps](mut self, mut ops: O) raises -> List[Float32]:
-        """The words as a list, for a step that reads one."""
+        """The words as a list, for a step that reads one. Lent ones come home once, counted (lane w928)."""
         if self.there:
+            lent_home_counted()
             return ops.get(self.slot(ops), self.count)
         return read_f32(self.address, self.count) if self.count > 0 else List[Float32]()
 
