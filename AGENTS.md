@@ -142,6 +142,12 @@ Apply this rule before selecting AI context, designing an implementation, delega
 Modular components. Include it in every relevant brief, including work on kernels, runtimes, compilers,
 autograd and graph execution.
 
+- **Reuse the review.** For inputs limited to our independently authored code, docs and tests, proceed
+  without looking up Modular packages or terms. For Modular inputs, use the
+  [version-specific review](docs/MODULAR_LICENSE_REVIEW.md) across sessions and worktrees. Match the
+  component, installed build, applicable terms and purpose once. Reuse that evidence without rereading
+  licenses or browsing again while they match. Check only new, changed or uncertain inputs or uses and
+  record the result there. A brief can cite the matching entry and its scope. Release checks still apply.
 - **Identify the material.** Check the exact release, file header, package license and terms supplied at
   download or installation. Separately licensed components follow their own terms, including Apache 2.0
   with LLVM Exceptions where marked. Check bundled binaries separately. A public repository, an import
