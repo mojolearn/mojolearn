@@ -15,7 +15,6 @@ and stated where it is: the Newton driver loop and its p x p solve, the variance
 The words of a request: [0] the operation (RUN_*), then the fields in the order its `write` puts them. Floats are
 their binary64 bits. No Python object, no module state.
 """
-from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk

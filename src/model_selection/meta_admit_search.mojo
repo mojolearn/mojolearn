@@ -237,6 +237,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
 from core.column_forward import column_forward_free
 from core.category_map import CategoryKeyPtr, category_distinct_sorted  # the halving splits' group count
+from core.d64_math import choose_exact  # the halving splits' LeavePOut counts
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
@@ -1977,10 +1978,7 @@ def _comb(n: Int, k: Int) -> Int:
     """C(n, k), exact (scipy's comb(exact=True) as LeavePOut / LeavePGroupsOut count their splits)."""
     if k < 0 or k > n:
         return 0
-    var r = 1
-    for i in range(min(k, n - k)):  # small-loop(the combination's factors)
-        r = r * (n - i) // (i + 1)
-    return r
+    return choose_exact(n, k)
 
 
 def _distinct(values: List[Int64]) -> Int:

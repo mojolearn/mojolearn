@@ -23,8 +23,10 @@ two columns), so its factorizations are real; the spaces are complex. A matrix i
 reflections below its diagonal. A cell writes words no other cell of its step reads or writes, and what a sequence decides
 on the way it reads between the barrier after the step that wrote it and the next step. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, dle, dlt, dmul, dneg, dsqrt, dsub, dw,
+    D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, dle, dmul, dneg, dsqrt, dsub, dw,
 )
+from core.sym_jacobi64 import dsym_rotation
+from cholesky.trsm_cell import trsm_term_d64
 from signal.design_cells import StepArgs
 from signal.design_steps import DesignSteps
 from signal.design_words import CW, DW, cw_abs2, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_scale, cw_set, cw_sub
@@ -266,12 +268,9 @@ def _rotate(e: Int, w: DW, a: StepArgs):
         if dgt(size, dmul(_TINY, dsqrt(dmul(x, y)))):
             turned = D64_ONE
             var phase = CW(ddiv(g.re, size), ddiv(g.im, size))
-            var zeta = ddiv(dsub(y, x), dmul(D64_TWO, size))
-            var t = ddiv(D64_ONE, dadd(dabs(zeta), dsqrt(dadd(D64_ONE, dmul(zeta, zeta)))))
-            if dlt(zeta, D64_ZERO):
-                t = dneg(t)
-            var c = ddiv(D64_ONE, dsqrt(dadd(D64_ONE, dmul(t, t))))
-            var s = dmul(c, t)
+            var turn = dsym_rotation(x, y, size)
+            var c = turn[0]
+            var s = turn[1]
             _turn_columns(w, a.i0, a.i1, a.i2, p, q, c, s, phase)
             if a.i3 >= 0:
                 _turn_columns(w, a.i3, a.i2, a.i2, p, q, c, s, phase)
@@ -664,7 +663,7 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
             for i in range(n):
                 s = dadd(s, dmul(w[l.u + i * n + r], dsub(w[l.a + i * n + e], w[l.system + 2 * (e * 2 * n + n + i)])))
             for k in range(r + 1, rank):
-                s = dsub(s, dmul(w[l.fb + r * l.p + k], w[l.gain + k * n + e]))
+                s = trsm_term_d64(w[l.fb + r * l.p + k], w[l.gain + k * n + e], s)
             var pivot = w[l.fb + r * l.p + r]
             if deq(pivot, D64_ZERO):
                 w[l.head + PH_LOST] = D64_ONE
@@ -679,7 +678,7 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
                 var im = w[l.poles + 2 * _slot(e, reals) + 1]
                 s = dadd(s, im) if r < e else dsub(s, im)
             for k in range(r):
-                s = dsub(s, dmul(w[l.fb + k * n + r], w[l.gain + k * n + e]))
+                s = trsm_term_d64(w[l.fb + k * n + r], w[l.gain + k * n + e], s)
             var pivot = w[l.fb + r * n + r]
             if deq(pivot, D64_ZERO):
                 w[l.head + PH_LOST] = D64_ONE

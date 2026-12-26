@@ -5,7 +5,7 @@
 double unit on the host, NVIDIA and AMD, the software double on Apple) and called by the host column
 (combat/combat.mojo, one cell per task item) and the device column (combat/combat_device.mojo, one cell per thread):
 AGENTS.md "One body per operation". Every fold has one fixed order (ascending row, column or feature), every product
-is `dmul` (never fused), so both columns write the same words.
+is `dmul` (never fused) but the small solves' (`solve_body`: always fused), so both columns write the same words.
 
 THE MODEL (neuroCombat, Fortin et al. 2017/2018; Johnson, Li and Rabinovic 2007), samples as rows here (neuroCombat
 keeps features as rows): Y (n x d features), the design D (n x q: the b batch indicators, then the categorical
@@ -42,6 +42,7 @@ from core.d64_words import (
     deq, dneg, dabs, disnan, dfrom_int, dfrom_f32, dcanon,
 )
 from core.soft_f64 import sf64_to_f32
+from cholesky.chol_cell import chol_backward_d64, chol_forward_d64
 
 comptime DP = MutPointer[UInt64, MutAnyOrigin]
 comptime IP = MutPointer[Int32, MutAnyOrigin]
@@ -81,18 +82,10 @@ def cross_body(cell: Int, design: DP, y: DP, n: Int, q: Int, cols: Int, d: Int, 
 @always_inline
 def solve_body(f: Int, lower: DP, rhs: DP, m: Int, d: Int, dst: DP):
     """Column f of (L L^T)^-1 rhs (rhs m x d, L the m x m lower Cholesky factor): forward, then back substitution,
-    each sum ascending; written into dst[:, f]."""
-    for i in range(m):  # forward substitution
-        var v = rhs[i * d + f]
-        for k in range(i):
-            v = dsub(v, dmul(lower[i * m + k], dst[k * d + f]))
-        dst[i * d + f] = ddiv(v, lower[i * m + i])
-    for ii in range(m):  # back substitution
-        var i = m - 1 - ii
-        var v = dst[i * d + f]
-        for k in range(i + 1, m):
-            v = dsub(v, dmul(lower[k * m + i], dst[k * d + f]))
-        dst[i * d + f] = ddiv(v, lower[i * m + i])
+    each sum ascending, every step in one rounding (cholesky/chol_cell.mojo, whose factor `lower` is); written into
+    dst[:, f]."""
+    chol_forward_d64(lower, 0, m, rhs, f, d, dst, f, d)
+    chol_backward_d64(lower, 0, m, dst, f, d, f, d)
 
 
 @always_inline

@@ -1027,9 +1027,6 @@ def sd_log1mexp(t: D64) -> D64:
 
 
 @always_inline
-
-
-@always_inline
 def sd_logaddexp(a: D64, b: D64) -> D64:
     """log(e^a + e^b), the larger plus log1p(e^(smaller - larger)): -inf is the identity, +inf wins, NaN for a NaN. The float64
     form of core/lse_line.mojo's `lse_pair` with its edges; the one body (lane w886; three stood in the distributions and the

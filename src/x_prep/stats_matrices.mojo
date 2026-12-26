@@ -16,7 +16,8 @@ Schmidt's sweep made twice (once leaves the rounding error of the columns' close
 sign, which special_ortho_group's first row is multiplied by, is that of an elimination with the largest pivot of each
 column. A matrix with given eigenvalues is turned to a unit diagonal by Davies and Higham's rotations.
 
-Every product is pinned (`dmul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
+Every product is pinned (`dmul`), or fused by name in the step of a factor or a substitution (cholesky/trsm_cell.mojo); a NaN
+answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, st
 from x_prep.stats_measures import _get_d, _put_d
@@ -25,6 +26,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dgt, deq, dneg, dabs,
     dfrom_int, dmax, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64
 from core.special_d64 import sd_digamma, sd_gammaln, sd_ndtri
 from core.tails_d64 import d_gammaincinv
 
@@ -81,14 +83,14 @@ def _whitened(t: Int, f: FP, q: IP, z: Int) -> D64:
             var at = i * n + j
             var r = dsub(_get_d(f, p(q, 0) + 2 * (t * m * n + at)), _get_d(f, p(q, 1) + 2 * at))
             for u in range(i):  # the rows before
-                r = dsub(r, dmul(_get_d(f, p(q, 4) + 2 * (i * m + u)), _get_d(f, z + 2 * (u * n + j))))
+                r = trsm_term_d64(_get_d(f, p(q, 4) + 2 * (i * m + u)), _get_d(f, z + 2 * (u * n + j)), r)
             _put_d(f, z + 2 * at, ddiv(r, _get_d(f, p(q, 4) + 2 * (i * m + i))))
     var s = D64_ZERO
     for i in range(m):  # the rows
         for j in range(n):  # the columns
             var r = _get_d(f, z + 2 * (i * n + j))
             for u in range(j):  # the columns before
-                r = dsub(r, dmul(_get_d(f, p(q, 5) + 2 * (j * n + u)), _get_d(f, z + 2 * (i * n + u))))
+                r = trsm_term_d64(_get_d(f, p(q, 5) + 2 * (j * n + u)), _get_d(f, z + 2 * (i * n + u)), r)
             r = ddiv(r, _get_d(f, p(q, 5) + 2 * (j * n + j)))
             _put_d(f, z + 2 * (i * n + j), r)
             s = dadd(s, dmul(r, r))
@@ -114,7 +116,7 @@ def sz_student_log_unit(t: Int, f: FP, q: IP):
             for u in range(max(m, n)):  # the inner dimension
                 r = dadd(r, dmul(_get_d(f, z + 2 * (i * across + u * along)), _get_d(f, z + 2 * (j * across + u * along))))
             for u in range(j):  # the columns before
-                r = dsub(r, dmul(_get_d(f, g + 2 * (i * k + u)), _get_d(f, g + 2 * (j * k + u))))
+                r = trsm_term_d64(_get_d(f, g + 2 * (i * k + u)), _get_d(f, g + 2 * (j * k + u)), r)
             if i == j:
                 r = dsqrt(r)
                 logdet = dadd(logdet, dlog(r))
@@ -223,7 +225,7 @@ def sz_wishart_log_unit(t: Int, f: FP, q: IP):
         var r = _point(f, q, t, j, j)
         for u in range(j):  # the columns before
             var e = _get_d(f, k + 2 * (j * d + u))
-            r = dsub(r, dmul(e, e))
+            r = trsm_term_d64(e, e, r)
         if not dgt(r, D64_ZERO):
             sound = False
             break
@@ -233,7 +235,7 @@ def sz_wishart_log_unit(t: Int, f: FP, q: IP):
         for i in range(j + 1, d):  # the rows below
             var e = _point(f, q, t, i, j)
             for u in range(j):  # the columns before
-                e = dsub(e, dmul(_get_d(f, k + 2 * (i * d + u)), _get_d(f, k + 2 * (j * d + u))))
+                e = trsm_term_d64(_get_d(f, k + 2 * (i * d + u)), _get_d(f, k + 2 * (j * d + u)), e)
             _put_d(f, k + 2 * (i * d + j), ddiv(e, r))
     st(f, p(q, 11) + t, Float32(0) if sound else Float32(1))
     var out_ = D64_NAN
@@ -246,7 +248,7 @@ def sz_wishart_log_unit(t: Int, f: FP, q: IP):
             for i in range(c, d):  # the rows from the diagonal down
                 var r = _get_d(f, b + 2 * (i * d + c))
                 for u in range(c, i):  # the rows before
-                    r = dsub(r, dmul(_get_d(f, a + 2 * (i * d + u)), _get_d(f, z + 2 * (u * d + c))))
+                    r = trsm_term_d64(_get_d(f, a + 2 * (i * d + u)), _get_d(f, z + 2 * (u * d + c)), r)
                 r = ddiv(r, _get_d(f, a + 2 * (i * d + i)))
                 _put_d(f, z + 2 * (i * d + c), r)
                 s = dadd(s, dmul(r, r))
@@ -317,7 +319,7 @@ def sz_right_solve_unit(t: Int, f: FP, q: IP):
         var j = d - 1 - back
         var r = _get_d(f, p(q, 0) + 2 * (i * d + j))
         for u in range(j + 1, d):  # the columns after
-            r = dsub(r, dmul(_get_d(f, y + 2 * u), _get_d(f, a + 2 * (u * d + j))))
+            r = trsm_term_d64(_get_d(f, a + 2 * (u * d + j)), _get_d(f, y + 2 * u), r)
         _put_d(f, y + 2 * j, ddiv(r, _get_d(f, a + 2 * (j * d + j))))
 
 

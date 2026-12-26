@@ -20,6 +20,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_NEG_INF, D64_TWO, dadd, ddiv, deq, dexp, dfrom_int, dge, dgt, dle, dlog, dlt, dmul, dneg,
     dsqrt, dsub, dw,
 )
+from cholesky.trsm_cell import trsm_term_d64
 from core.special_d64 import sd_ndtr
 
 comptime KD_TAKE = 0
@@ -159,12 +160,12 @@ def kd_inverse_unit(t: Int, f: FP, q: IP):
     for i in range(d):  # small-loop(the dimensions)
         var r = D64_ONE if i == t else D64_ZERO
         for j in range(i):  # small-loop(the dimensions before)
-            r = dsub(r, dmul(_get_d(f, p(q, 0) + 2 * (i * d + j)), _get_d(f, line + 2 * j)))
+            r = trsm_term_d64(_get_d(f, p(q, 0) + 2 * (i * d + j)), _get_d(f, line + 2 * j), r)
         _put_d(f, line + 2 * i, ddiv(r, _get_d(f, p(q, 0) + 2 * (i * d + i))))
     for i in range(d - 1, -1, -1):  # small-loop(the dimensions, last first)
         var r = _get_d(f, line + 2 * i)
         for j in range(i + 1, d):  # small-loop(the dimensions after)
-            r = dsub(r, dmul(_get_d(f, p(q, 0) + 2 * (j * d + i)), _get_d(f, line + 2 * j)))
+            r = trsm_term_d64(_get_d(f, p(q, 0) + 2 * (j * d + i)), _get_d(f, line + 2 * j), r)
         _put_d(f, line + 2 * i, ddiv(r, _get_d(f, p(q, 0) + 2 * (i * d + i))))
 
 
@@ -175,7 +176,7 @@ def kd_whiten_unit(t: Int, f: FP, q: IP):
     for i in range(d):  # the dimensions
         var r = _get_d(f, p(q, 0) + 2 * (t * d + i))
         for j in range(i):  # the dimensions before
-            r = dsub(r, dmul(_get_d(f, p(q, 1) + 2 * (i * d + j)), _get_d(f, z + 2 * j)))
+            r = trsm_term_d64(_get_d(f, p(q, 1) + 2 * (i * d + j)), _get_d(f, z + 2 * j), r)
         _put_d(f, z + 2 * i, ddiv(r, _get_d(f, p(q, 1) + 2 * (i * d + i))))
 
 

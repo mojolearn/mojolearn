@@ -12,7 +12,7 @@ them. The column sums of the rows are the survival family's fixed tree order on 
 No module state, no GPU import.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, deq, dneg,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dgt, deq, dneg,
 )
 from survival.w64 import WP64
 from survival.cox import tri_index

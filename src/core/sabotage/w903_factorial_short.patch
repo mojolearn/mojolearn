@@ -1,0 +1,8 @@
+diff --git a/core/d64_math.mojo b/core/d64_math.mojo
+--- a/core/d64_math.mojo
++++ b/core/d64_math.mojo
+@@ -339,3 +339,3 @@
+     var product = D64_ONE
+-    for i in range(2, n + 1):  # small-loop(the factors)
++    for i in range(2, n):  # SABOTAGE w903-factorial-short: (n - 1)!
+         product = dmul(product, dfrom_int(i))

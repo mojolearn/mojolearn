@@ -320,6 +320,7 @@ def lerp64(a: Float64, b: Float64, t: Float64) -> Float64:
     return dv(dlerp(dw(a), dw(b), dw(t)))
 
 
+@always_inline
 def choose_exact(n: Int, k: Int) -> Int:
     """C(n, k) in whole numbers for 0 <= k <= n (the caller's); exact while C(n, k) n < 2^63: every partial product is a binomial
     coefficient times an integer, so each quotient is whole. The one body of the small coefficients of a table or a

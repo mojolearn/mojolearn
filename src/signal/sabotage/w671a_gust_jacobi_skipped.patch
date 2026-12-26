@@ -9,4 +9,4 @@ diff --git a/signal/gust.mojo b/signal/gust.mojo
 +                if True or deq(aga, D64_ZERO):  # SABOTAGE w671a-gust-jacobi-skipped (audit w671a, 2026-12-23; recut by lane w705b): no Jacobi rotation, so pinv(R) is taken as if R's columns were orthogonal
                      continue
                  rotated = True
-                 var zeta = ddiv(dsub(be, al), dmul(D64_TWO, ga))
+                 var turn = dsym_rotation(al, be, ga)

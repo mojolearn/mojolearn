@@ -1,0 +1,8 @@
+diff --git a/signal/dft64.mojo b/signal/dft64.mojo
+--- a/signal/dft64.mojo
++++ b/signal/dft64.mojo
+@@ -117,3 +117,3 @@
+             best = k
+-    var index = best + 1
++    var index = best  # SABOTAGE w903-wavelet-bin: the bin before the largest
+     if Float64(index) > Float64(n) * 0.5:
