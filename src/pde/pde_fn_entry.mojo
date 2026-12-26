@@ -25,7 +25,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     `pde_native_v1`), 4 5 the lent per-axis tuples A and B (float64), 6 7 the lent texts (bc; method / scheme)
   ints (PDE_FN_INTS): 0 1 2 the fields' ranks, 3..10 field 0's extents, 11..18 field 1's, 19..26 field 2's, 27 steps,
     28 iterations, 29 30 the tuples' element counts, 31 32 the texts' byte counts, 33 34 tuple A / B given (1) or a
-    number (0), 35 shallow_water's dt given (1) or None (0) (the schema's `none_flag_word`)
+    number (0), 35 shallow_water's dt given (1) or None (0) (the schema's `none_flag_word`),
+    36 .. 38 the fields' dtypes, read for DEVICE_ARRAY_BIT alone (lane w912: a field a session lends on the device; the
+    output fields then stay there)
   floats (PDE_FN_FLOATS): 0 diffusivity / speed / viscosity, 1 dt, 2 bc_value, 3 4 the per-axis numbers A and B, 5
     cfl, 6 dx, 7 dy, 8 grav, 9 t (spectral_heat), 10 length (Burgers)
 
@@ -33,16 +35,19 @@ CARE: once per call: the door's checks over a handful of words, the output buffe
 allocates them too), one request, one table call. Nothing per point here. State: none."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.device_lent import LentAnswers
+from core.device_write import on_device
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
 from core.tensor_view import shape_text
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
+    f5_count, f5_fill,
 )
 from pde.native_abi import PDE_OP_RUN_WORDS
 from pde.pde_plan import (
     PdeRequest, PDE_OP_HEAT, PDE_OP_ADVECTION, PDE_OP_WAVE, PDE_OP_SHALLOW_WATER, PDE_OP_POISSON_SPECTRAL,
-    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL,
+    PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_STAYS,
 )
 from pde.pde_run import (
     pde_where, pde_op_name, pde_finite, pde_positive, pde_nonnegative, pde_count, pde_bc_code, pde_sw_bc_code,
@@ -53,7 +58,7 @@ from pde.pde_run import (
 comptime PDE_FN_ABI = "mojolearn.pde.functions.v1"
 comptime PDE_FN_OPERATION_COUNT = 8
 comptime PDE_FN_ADDRESSES = 8
-comptime PDE_FN_INTS = 36
+comptime PDE_FN_INTS = 39
 comptime PDE_FN_FLOATS = 11
 comptime PDE_FN_OPERATIONS = "1 heat -;2 advection -;3 wave -;4 shallow_water -;5 spectral_poisson -;6 spectral_heat -;7 spectral_burgers -"
 
@@ -73,6 +78,7 @@ comptime _I_TEXT1 = 32
 comptime _I_TUPLE_A = 33
 comptime _I_TUPLE_B = 34
 comptime _I_DT_GIVEN = 35
+comptime _I_DTYPE = 36
 comptime _F_COEF = 0
 comptime _F_DT = 1
 comptime _F_BC_VALUE = 2
@@ -133,11 +139,29 @@ def _run(a: F5IntPtr, r: PdeRequest) raises:
     _ = len(words)
 
 
-def _single(var r: PdeRequest, a: F5IntPtr, shape: List[Int], result: Int) raises:
+def _marks(q: F5IntPtr) -> Int:
+    """The request's `there` word (pde/pde_plan.mojo): a bit for each field a session lends on the device, and PDE_STAYS
+    where one is: the answers then stay there."""
+    var there = 0
+    for k in range(3):  # small-loop(the request's three fields)
+        if on_device(q[_I_DTYPE + k]):
+            there |= PDE_STAYS | (1 << k)
+    return there
+
+
+def _single(var r: PdeRequest, a: F5IntPtr, q: F5IntPtr, shape: List[Int], result: Int) raises:
     """One field in, one field out of the input's shape (the door's `r.in0` / `_output`), minted after the run."""
     var fields = List[ResultArray]()
-    fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
     r.in0 = a[0]
+    r.there = _marks(q)
+    if r.there != 0:
+        var answers = LentAnswers(True)
+        r.out0 = answers.make(String("u"), MEMBER_F32, shape, 4 * f5_count(shape), 0)
+        _run(a, r)
+        answers.give_into(fields)
+        f5_mint(fields^, result)
+        return
+    fields.append(f5_field(String("u"), MEMBER_F32, shape, False))
     r.out0 = f5_addr(fields[0])
     _run(a, r)
     f5_mint(fields^, result)
@@ -163,7 +187,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var g = pde_finite(f[_F_BC_VALUE], "bc_value", fname)
         var scheme = pde_heat_scheme(f5_lent_text(a[_A_TEXT1], q[_I_TEXT1]), fname)
         var iters = pde_count(q[_I_ITERS], "iterations", fname, 1)
-        _single(pde_heat_plan(shape, diffusivity, dt, steps, dx, bc, g, scheme, iters), a, shape, result)
+        _single(pde_heat_plan(shape, diffusivity, dt, steps, dx, bc, g, scheme, iters), a, q, shape, result)
     elif operation == PDE_OP_ADVECTION:
         var fname = String("advection")
         var shape = _field(q, 0)
@@ -178,7 +202,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var bc = pde_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
         var g = pde_finite(f[_F_BC_VALUE], "bc_value", fname)
         var scheme = pde_adv_scheme(f5_lent_text(a[_A_TEXT1], q[_I_TEXT1]), fname)
-        _single(pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme), a, shape, result)
+        _single(pde_advection_plan(shape, velocity, dt, steps, dx, bc, g, scheme), a, q, shape, result)
     elif operation == PDE_OP_WAVE:
         var fname = String("wave")
         var shape = _field(q, 0)
@@ -199,7 +223,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
                 raise Error("ValueError: " + pde_where(fname) + "v0 has shape " + shape_text(v) + "; u0 has shape "
                             + shape_text(shape))
             r.in1 = a[1]
-        _single(r^, a, shape, result)
+        _single(r^, a, q, shape, result)
     elif operation == PDE_OP_SHALLOW_WATER:
         var fname = String("shallow_water")
         # the door's order: h admitted (1 to 2 axes), h is 2-D, hu and hv admitted, one shape
@@ -224,23 +248,33 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var grav = _positive(f[_F_GRAV], "grav", fname)
         var bc = pde_sw_bc_code(f5_lent_text(a[_A_TEXT0], q[_I_TEXT0]), fname)
         var r = pde_shallow_water_plan(h, adaptive, dt, cfl, steps, dx, dy, grav, bc)
-        var fields = List[ResultArray]()
-        fields.append(f5_field(String("h"), MEMBER_F32, h, False))
-        fields.append(f5_field(String("hu"), MEMBER_F32, h, False))
-        fields.append(f5_field(String("hv"), MEMBER_F32, h, False))
-        fields.append(f5_field(String("t"), MEMBER_F64, List[Int](), True))
-        var t32 = List[Float32](length=1, fill=Float32(0))
         r.in0 = a[0]
         r.in1 = a[1]
         r.in2 = a[2]
-        r.out0 = f5_addr(fields[0])
-        r.out1 = f5_addr(fields[1])
-        r.out2 = f5_addr(fields[2])
+        r.there = _marks(q)
+        var fields = List[ResultArray]()
+        var answers = LentAnswers(r.there != 0)
+        if answers.there:
+            var bytes = 4 * f5_count(h)
+            r.out0 = answers.make(String("h"), MEMBER_F32, h, bytes, 0)
+            r.out1 = answers.make(String("hu"), MEMBER_F32, h, bytes, 0)
+            r.out2 = answers.make(String("hv"), MEMBER_F32, h, bytes, 0)
+        else:
+            fields.append(f5_field(String("h"), MEMBER_F32, h, False))
+            fields.append(f5_field(String("hu"), MEMBER_F32, h, False))
+            fields.append(f5_field(String("hv"), MEMBER_F32, h, False))
+            r.out0 = f5_addr(fields[0])
+            r.out1 = f5_addr(fields[1])
+            r.out2 = f5_addr(fields[2])
+        var t32 = List[Float32](length=1, fill=Float32(0))
         r.out_t = Int(t32.unsafe_ptr())
         _run(a, r)
-        # PACK: Python's float of the float32 time (the door's `Float64(tp[0])`)
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(fields[3]))[] = Float64(t32[0])
+        # PACK: Python's float of the float32 time (the door's `Float64(tp[0])`), a host number on either column
+        var time = f5_field(String("t"), MEMBER_F64, List[Int](), True)
+        f5_fill(time, [Float64(t32[0])])
         _ = len(t32)
+        fields.append(time^)
+        answers.give_into(fields)
         f5_mint(fields^, result)
     elif operation == PDE_OP_POISSON_SPECTRAL or operation == PDE_OP_HEAT_SPECTRAL:
         var fname = pde_op_name(operation)
@@ -255,7 +289,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         if heat:
             diffusivity = _nonnegative(f[_F_COEF], "diffusivity", fname)
             t = _nonnegative(f[_F_T], "t", fname)
-        _single(pde_spectral_plan(operation, shape, length, diffusivity, t), a, shape, result)
+        _single(pde_spectral_plan(operation, shape, length, diffusivity, t), a, q, shape, result)
     elif operation == PDE_OP_BURGERS_SPECTRAL:
         var fname = String("spectral_burgers")
         var shape = _field(q, 0)
@@ -265,7 +299,7 @@ def pde_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) raises:
         var length = _positive(f[_F_LENGTH], "length", fname)
         var viscosity = _nonnegative(f[_F_COEF], "viscosity", fname)
         var dt = _positive(f[_F_DT], "dt", fname)
-        _single(pde_burgers_plan(shape, steps, length, viscosity, dt), a, shape, result)
+        _single(pde_burgers_plan(shape, steps, length, viscosity, dt), a, q, shape, result)
     else:
         raise Error("RuntimeError: mojolearn.pde: unknown operation " + String(operation))
 

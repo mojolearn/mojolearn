@@ -15,9 +15,13 @@ THE REDUCTIONS (hazard row 2): `pde_reduce1_kernel` / `pde_reduce2_kernel` fold 
 memory at strides PDE_RB / 2 .. 1, exactly the pairs of the host's `_host_level`; the levels repeat until one word
 is left, which lands in its slot of the scalar block.
 
-The spectral solvers run the FFT family's device pass (x_fft/device/fft_device.mojo `fft_device_pass`) on this
-binding's context; its kept tables live in that family's process store (a SharedSlot found by name: two copies of
-the code in two binaries share one store safely; a table made on another context is a miss and is made again).
+FIELDS ON THE DEVICE (lane w912): a field a session lends is read where it lies (`_input`; one the steps write over is copied
+on the device first, `_field`) and the answer stays there (`_answer`, `_real_answer`): no upload, no download. The lending is
+core/device_lent.mojo's.
+
+THE CONTEXT is the FFT family's, FFT_CTX_SLOT, one of the session's queue (core/session_queue.mojo): the spectral solvers run
+that family's device pass (x_fft/device/fft_device.mojo `fft_device_pass`), whose kept tables live in its process store and are
+made per context, so an fft and a spectral solve of one length share a table.
 The FFT passes keep their work buffers in `hold` until a synchronize; the Burgers loop drains it every
 PDE_HOLD_STEPS steps so the held memory stays bounded.
 """
@@ -26,10 +30,12 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
+from core.device_lent import device_answer_end, device_view, device_words_copy
 from core.hostptr import f32_ptr
+from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
+from core.session_queue import FFT_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 from pde.pde_body import (
@@ -45,6 +51,7 @@ from pde.pde_plan import (
     PDE_OP_HEAT_SPECTRAL, PDE_OP_BURGERS_SPECTRAL, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI, PDE_ADV_UPWIND,
     PDE_SW_ADAPTIVE, PC_R0, PC_G, PC_DIAG, PC_INV_DIAG, PC_NU0, PC_H0, PC_Q0, PC_K01, PC_K02, PC_K12, PC_S0, PC_HS0,
     PC_DT, PC_GRAV, PC_HALF_G, PC_DX, PC_DY, PC_SW_DT, PC_CFL, PC_DMIN, PC_KF0, PC_DT_TOTAL, PC_HALF_DT, PC_NU_DT,
+    PDE_STAYS,
 )
 
 #: Threads per block of every point launch; the reduction blocks are PDE_RB threads.
@@ -52,11 +59,6 @@ comptime PDE_TPB = 256
 
 #: Burgers steps between the drains of the FFT passes' held work buffers.
 comptime PDE_HOLD_STEPS = 8
-
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _PDE_DEVCTX_SLOT = (
-    "MojolearnXPdeContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXPdeContextFastV1"
-)
 
 #: The staging pool of the downloads.
 comptime _PDE_POOL = "MojolearnXPdeDownloadV1"
@@ -416,6 +418,45 @@ def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr
     transfer_download_f32_into[_PDE_POOL](ctx, buf, n, f32_ptr(addr))  # waits inside
 
 
+def _input(ctx: DeviceContext, r: PdeRequest, k: Int, addr: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """Input k, which the run only reads: the lent words where they lie, or the one upload."""
+    if (r.there & (1 << k)) != 0:
+        return device_view[DType.float32](ctx, addr, n)
+    return _upload(ctx, addr, n)
+
+
+def _field(ctx: DeviceContext, r: PdeRequest, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The first input in words the steps write over: a lent field, its owner's, is copied on the device."""
+    if (r.there & 1) == 0:
+        return _upload(ctx, r.in0, n)
+    var own = ctx.enqueue_create_buffer[DType.float32](n)
+    var lent = device_view[DType.float32](ctx, r.in0, n)
+    ctx.enqueue_copy(dst_buf=own, src_buf=lent)
+    return own^
+
+
+def _answer(ctx: DeviceContext, r: PdeRequest, mut buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
+    """The end of an output field: `buf`'s words at `addr`, the RESULT's host words or its device words. Waits."""
+    if (r.there & PDE_STAYS) != 0:
+        device_words_copy(ctx, addr, Int(buf.unsafe_ptr()), n)
+    else:
+        _download(ctx, buf, n, addr)
+
+
+def _real_answer(ctx: DeviceContext, r: PdeRequest, z: PdePtr, mut source: DeviceBuffer[DType.float32], n: Int) raises:
+    """The end of a spectral run: the real part of `z`, straight into the RESULT's device words, or into the uploaded
+    field's buffer (its words are no longer read) and down once. Waits."""
+    var grid = _grid(n)
+    if (r.there & PDE_STAYS) != 0:
+        var there = device_view[DType.float32](ctx, r.out0, n)
+        ctx.enqueue_function[pde_c2r_kernel](z, _p(there), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        device_answer_end(ctx, r.out0, n, MEMBER_F32)
+        _ = there^
+    else:
+        ctx.enqueue_function[pde_c2r_kernel](z, _p(source), Int32(n), grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
+        _download(ctx, source, n, r.out0)
+
+
 def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     var n = r.size()
     var total = Int32(n)
@@ -429,7 +470,7 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
     var c1 = r.coef[PC_R0 + 1]
     var c2 = r.coef[PC_R0 + 2]
     var grid = _grid(n)
-    var ba = _upload(ctx, r.in0, n)
+    var ba = _field(ctx, r, n)
     var bb = ctx.enqueue_create_buffer[DType.float32](n)
     var a = _p(ba)
     var b = _p(bb)
@@ -448,9 +489,9 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
                 )
             in_a = not in_a
         if in_a:
-            _download(ctx, ba, n, r.out0)
+            _answer(ctx, r, ba, n, r.out0)
         else:
-            _download(ctx, bb, n, r.out0)
+            _answer(ctx, r, bb, n, r.out0)
         _ = ba^
         _ = bb^
         return
@@ -512,9 +553,9 @@ def _device_heat(ctx: DeviceContext, r: PdeRequest) raises:
         rhs = x
         x = tr
     # rhs names one of the buffers a, x or y (b is never a role of the implicit loop): copied into b, which is
-    # downloaded
+    # the answer
     ctx.enqueue_function[pde_copy_kernel](rhs, b, total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-    _download(ctx, bb, n, r.out0)
+    _answer(ctx, r, bb, n, r.out0)
     _ = ba^
     _ = bb^
     _ = bx^
@@ -536,7 +577,7 @@ def _device_advection(ctx: DeviceContext, r: PdeRequest) raises:
     var bc = Int32(r.bc)
     var g = r.coef[PC_G]
     var grid = _grid(n)
-    var ba = _upload(ctx, r.in0, n)
+    var ba = _field(ctx, r, n)
     var bb = ctx.enqueue_create_buffer[DType.float32](n)
     var a = _p(ba)
     var b = _p(bb)
@@ -569,11 +610,18 @@ def _device_advection(ctx: DeviceContext, r: PdeRequest) raises:
                 )
         in_a = not in_a
     if in_a:
-        _download(ctx, ba, n, r.out0)
+        _answer(ctx, r, ba, n, r.out0)
     else:
-        _download(ctx, bb, n, r.out0)
+        _answer(ctx, r, bb, n, r.out0)
     _ = ba^
     _ = bb^
+
+
+def _velocity(ctx: DeviceContext, r: PdeRequest, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """The wave's initial velocity, or n words the caller fills with zeros (no velocity given)."""
+    if r.in1 == 0:
+        return ctx.enqueue_create_buffer[DType.float32](n)
+    return _input(ctx, r, 1, r.in1, n)
 
 
 def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
@@ -586,17 +634,15 @@ def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
     var bc = Int32(r.bc)
     var g = r.coef[PC_G]
     var grid = _grid(n)
-    var ba = _upload(ctx, r.in0, n)
+    var ba = _field(ctx, r, n)
     if r.steps == 0:
-        _download(ctx, ba, n, r.out0)
+        _answer(ctx, r, ba, n, r.out0)
         _ = ba^
         return
     var bb = ctx.enqueue_create_buffer[DType.float32](n)
     var bc3 = ctx.enqueue_create_buffer[DType.float32](n)
     # the initial velocity, or a field of zeros (the start step of a field at rest reads v = 0 at every point)
-    # one upload call (zero words copied when there is no velocity: the address is then only a non-null
-    # placeholder, never read), not a conditional expression between two buffers
-    var bv = transfer_upload_ptr[DType.float32](ctx, f32_ptr(r.in1 if r.in1 != 0 else r.in0), n if r.in1 != 0 else 0, n)
+    var bv = _velocity(ctx, r, n)
     if r.in1 == 0:
         ctx.enqueue_function[pde_fill_kernel](_p(bv), total, Float32(0), grid_dim=(grid, 1, 1),
                                               block_dim=(PDE_TPB, 1, 1))
@@ -619,11 +665,11 @@ def _device_wave(ctx: DeviceContext, r: PdeRequest) raises:
         nxt = t
         where_cur = (where_cur + 1) % 3
     if where_cur == 0:
-        _download(ctx, ba, n, r.out0)
+        _answer(ctx, r, ba, n, r.out0)
     elif where_cur == 1:
-        _download(ctx, bb, n, r.out0)
+        _answer(ctx, r, bb, n, r.out0)
     else:
-        _download(ctx, bc3, n, r.out0)
+        _answer(ctx, r, bc3, n, r.out0)
     _ = ba^
     _ = bb^
     _ = bc3^
@@ -635,9 +681,9 @@ def _device_shallow_water(ctx: DeviceContext, r: PdeRequest) raises:
     var nx = r.n2
     var cells = ny * nx
     var grid = _grid(cells)
-    var bh = _upload(ctx, r.in0, cells)
-    var bhu = _upload(ctx, r.in1, cells)
-    var bhv = _upload(ctx, r.in2, cells)
+    var bh = _input(ctx, r, 0, r.in0, cells)
+    var bhu = _input(ctx, r, 1, r.in1, cells)
+    var bhv = _input(ctx, r, 2, r.in2, cells)
     var bu = ctx.enqueue_create_buffer[DType.float32](3 * cells)
     var bw = ctx.enqueue_create_buffer[DType.float32](3 * cells)
     # the scalar block starts as [0, dt (fixed), 0, 0, t = 0, ...]: written from the host words in the upload
@@ -678,9 +724,9 @@ def _device_shallow_water(ctx: DeviceContext, r: PdeRequest) raises:
     var p1 = final_buf.create_sub_buffer[DType.float32](cells, cells)
     var p2 = final_buf.create_sub_buffer[DType.float32](2 * cells, cells)
     var ts = bs.create_sub_buffer[DType.float32](4, 1)
-    _download(ctx, p0, cells, r.out0)
-    _download(ctx, p1, cells, r.out1)
-    _download(ctx, p2, cells, r.out2)
+    _answer(ctx, r, p0, cells, r.out0)
+    _answer(ctx, r, p1, cells, r.out1)
+    _answer(ctx, r, p2, cells, r.out2)
     _download(ctx, ts, 1, r.out_t)
     _ = p0^
     _ = p1^
@@ -721,7 +767,7 @@ def _device_spectral(ctx: DeviceContext, r: PdeRequest) raises:
     var grid = _grid(n)
     var dims = r.dims()
     var hold = List[DeviceBuffer[DType.float32]]()
-    var bsrc = _upload(ctx, r.in0, n)
+    var bsrc = _input(ctx, r, 0, r.in0, n)
     var bz = ctx.enqueue_create_buffer[DType.float32](2 * n)
     var bw = ctx.enqueue_create_buffer[DType.float32](2 * n)
     var z = _p(bz)
@@ -739,9 +785,7 @@ def _device_spectral(ctx: DeviceContext, r: PdeRequest) raises:
             r.coef[PC_KF0 + 2], r.coef[PC_DT_TOTAL], grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1),
         )
     _device_passes(ctx, z, w, dims, True, hold)
-    # the real part into the uploaded field's buffer (its words are no longer read), downloaded once
-    ctx.enqueue_function[pde_c2r_kernel](z, _p(bsrc), total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-    _download(ctx, bsrc, n, r.out0)
+    _real_answer(ctx, r, z, bsrc, n)
     _ = hold^
     _ = bsrc^
     _ = bz^
@@ -757,7 +801,7 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
     var half_dt = r.coef[PC_HALF_DT]
     var nu_dt = r.coef[PC_NU_DT]
     var hold = List[DeviceBuffer[DType.float32]]()
-    var bsrc = _upload(ctx, r.in0, n)
+    var bsrc = _input(ctx, r, 0, r.in0, n)
     var bz = ctx.enqueue_create_buffer[DType.float32](2 * n)
     var by = ctx.enqueue_create_buffer[DType.float32](2 * n)
     var bw = ctx.enqueue_create_buffer[DType.float32](2 * n)
@@ -785,8 +829,7 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
             ctx.synchronize()
             hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, z, False, dims, inv_pass, False, False, False, y, hold)
-    ctx.enqueue_function[pde_c2r_kernel](y, _p(bsrc), total, grid_dim=(grid, 1, 1), block_dim=(PDE_TPB, 1, 1))
-    _download(ctx, bsrc, n, r.out0)
+    _real_answer(ctx, r, y, bsrc, n)
     _ = hold^
     _ = bsrc^
     _ = bz^
@@ -796,8 +839,8 @@ def _device_burgers(ctx: DeviceContext, r: PdeRequest) raises:
 
 
 def pde_run_device(r: PdeRequest) raises:
-    """RUN on the device: the request's operation, one upload, the steps, one download."""
-    var ctx = process_ctx[_PDE_DEVCTX_SLOT]()
+    """RUN on the device: the request's operation, one upload, the steps, one download (none where the fields are lent)."""
+    var ctx = process_ctx[FFT_CTX_SLOT]()
     if r.op == PDE_OP_HEAT:
         _device_heat(ctx, r)
     elif r.op == PDE_OP_ADVECTION:

@@ -13,8 +13,9 @@ fused multiply-add) and rounded once to float32; the few float32 sums (`diag`) u
 Python object, no module state.
 
 The words: [0] op, [1] rank, [2..4] n0 n1 n2 (the 3-D grid with leading ones), [5] bc, [6] steps, [7] iterations,
-[8] scheme, [9..11] the inputs, [12..14] the outputs, [15] the time output (one float32 word), [16..31] the
-coefficients as float32 bits.
+[8] scheme, [9..11] the inputs, [12..14] the outputs, [15] the time output (one float32 word), [16] the
+marks of the arrays on the device (lane w912: bit k input k, PDE_STAYS the output fields; 0 for a call of host arrays), [17..32]
+the coefficients as float32 bits.
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_div
@@ -37,7 +38,9 @@ comptime PDE_ADV_LAX_WENDROFF = 1
 comptime PDE_SW_FIXED = 0
 comptime PDE_SW_ADAPTIVE = 1
 
-comptime PDE_HEAD_WORDS = 16
+comptime PDE_HEAD_WORDS = 17
+#: the mark of `there` that says the output fields are device memory
+comptime PDE_STAYS = 8
 comptime PDE_COEFS = 16
 comptime PDE_WORDS = PDE_HEAD_WORDS + PDE_COEFS
 
@@ -93,6 +96,7 @@ struct PdeRequest(Copyable, Movable):
     var out1: Int
     var out2: Int
     var out_t: Int
+    var there: Int
     var coef: List[Float32]
 
     def __init__(out self, op: Int, dims: List[Int]):
@@ -119,6 +123,7 @@ struct PdeRequest(Copyable, Movable):
         self.out1 = 0
         self.out2 = 0
         self.out_t = 0
+        self.there = 0
         self.coef = List[Float32](length=PDE_COEFS, fill=Float32(0))
 
     def first(self) -> Int:
@@ -160,6 +165,7 @@ struct PdeRequest(Copyable, Movable):
         w.append(Int64(self.out1))
         w.append(Int64(self.out2))
         w.append(Int64(self.out_t))
+        w.append(Int64(self.there))
         for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
             w.append(Int64(Int(bitcast[DType.uint32](self.coef[k]))))
         return w^
@@ -197,6 +203,7 @@ def pde_request_read(addr: Int, count: Int) raises -> PdeRequest:
     r.out1 = _word(addr, 13)
     r.out2 = _word(addr, 14)
     r.out_t = _word(addr, 15)
+    r.there = _word(addr, 16)
     if r.steps < 0 or r.iters < 0 or r.in0 == 0 or r.out0 == 0:
         raise Error("RuntimeError: pde request: a negative count or a missing buffer")
     for k in range(PDE_COEFS):  # driver-loop: over the coefficient slots
