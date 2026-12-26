@@ -7,17 +7,17 @@ identity.params.lle-lanczos-tol (lane w937, 2026-12-26; the rows and the solver'
 WHAT THE FIRST RUN DECIDED (CPU job nvc-cpuchk-20261226T202035Z, the rows then a chain: the origin and
 x_i = e_(i-1) + e_i / 2, i = 1 .. 60). The sparse rows, the weights (1/5, 2/5, 2/5) and the factor were right; one round
 at tol=0 was served, with the Ritz value 23.5749. That is the chain's top eigenvalue (mode 2 of
-(0.2013 + 0.7987 (1 - cos t))^-2 on about 59 links: 23.6), and the reading taken is that the round met 1e-7: the test's
-arithmetic was wrong, not the solver. It took the inverse's eigenvalues as crowded evenly, 3 percent apart, where they
-are GRADED: the iteration runs on M's inverse, whose eigenvalues are 1 / mu^2 with mu = 0.2 + 0.8 (1 - cos t), so ten
-of the sixty lie above 10 and forty below 2.5. A polynomial of degree 19 puts roots on the eight or ten nearest the top
-(worth 3,000 to 4,000 against it) and is Chebyshev-small on the rest (degree 9 to 11 over [0.31, 9]: 2e9 to 7e9): about
-4e-7 by that construction, 400 times under the old note's figure, and the iteration's own polynomial is the best one.
-The stopping test itself is, line for line, KernelPCA's (x_decomp/kpca_owner.mojo `_lanczos_top`, the same step and
-projected solve), whose twin test of an evenly crowded kernel was refused in the same job. Shift-invert is chosen
-because it converges like this, and a round that converged is served (ARPACK's rule too). So the rows changed, not the
-solver: a spectrum that IS evenly crowded. The hand figure is a bound, not a proof that 1e-7 was met, so the solver's
-claim is now measured: test_graded_spectrum_claim_is_true runs one round on that spectrum and takes the residual itself.
+(0.2013 + 0.7987 (1 - cos t))^-2 on about 59 links: 23.6; the constant vector, M's null one, takes mode 1's place), and
+the reading taken is that the round met 1e-7: the test's arithmetic was wrong, not the solver. It took the inverse's
+eigenvalues as crowded evenly, 3 percent apart, where they are GRADED: ten of the sixty lie above 10 and forty below 2.5,
+and one round's residual there is estimated at some 5e-8 of the Ritz value (lane w940a; an estimate on both sides of
+which 1e-7 can fall, so no test asks for that outcome). The stopping test is |beta_20 s_20| <= tol x the largest Ritz
+value, tol at least 1e-7, line for line KernelPCA's (x_decomp/kpca_owner.mojo `_lanczos_top`), whose twin test of an
+evenly crowded kernel was refused in the same job. ARPACK's test is the same with float64's machine precision for tol=0
+(dsaupd: BOUNDS(I) <= TOL |RITZ(I)|, https://github.com/opencollab/arpack-ng/blob/3.9.1/SRC/dsaupd.f), and
+scikit-learn 1.9.1's null_space hands it tol and max_iter as they are (sklearn/manifold/_locally_linear.py): a round that
+converged is served there too. So the rows changed, not the solver, and the solver's claim is measured on three diagonal
+matrices, two of them with an outcome known by hand.
 
 THE ROWS NOW: 41 rows of 40 columns, the origin and a ring, x_i = e_(i-1) + e_(i mod 40) / 8, i = 1 .. 40. By hand:
 |x_i|^2 = s = 65/64, x_i x_(i+1) = 1/8 (the ring closes: x_40 x_1 = 1/8) and every other product is 0, so x_i's three
@@ -25,24 +25,35 @@ neighbors are the origin (65/64) and the two beside it (57/32; all others 65/32)
 the local system has the weights (1 - 2 p, p, p) = (0.7538, 0.1231, 0.1231); with reg=1e-3 (r = reg (5 - 4 p) added to
 its diagonal) beta = (p + r) / (1 + 4 r - 4 p r + r^2 - 2 p^2), alpha = (1 - 2 (1 - p) beta) / (1 + r): (0.74824,
 0.12588, 0.12588). Every ring row is the same, so I - W acts on the ring's modes as 1 - 0.251764 cos t, t = 2 pi k / 40:
-M's eigenvalues there are its squares, in pairs, from 0.56451 (k = 1) to 1.56691 (k = 20). The origin's own row adds a
-term (f f^T) that only raises eigenvalues and leaves one of each pair where it was, and the origin's column one large
-eigenvalue (near 23). So the inverse's top eigenvalue is 1 / 0.56451 = 1.77147 exactly, the next ones lie between it
-and 1.72876 and so on down to 0.6382, one far one near 0.04: the top gap is at most 0.0427 of a spread of 1.09. A
-polynomial of degree 19 (one root on the far one, Chebyshev of degree 18 on the rest) is at most cosh(18 x 0.393), about
-600, times larger at the top than below, and roots on the neighbors cost more than they gain (54 x 26 x 14 for the first
-three): the first round's residual is of order 1e-3 of the Ritz value, four orders above the 1e-7 tol=0 asks.
+M's eigenvalues there are its squares, in pairs, from 0.56450 (k = 1) to 1.56691 (k = 20), and the origin's column gives
+41 x 0.74824^2 = 22.95. The origin's own row f (neighbors 1, 2, 3: the lowest of the 40 at 65/64; weights 0.3496, 0.3007,
+0.3496) adds f f^T, which only raises eigenvalues, each at most to the next one: one of each pair stays where it was and
+the largest becomes 24.0. So the inverse's top eigenvalue is 1 / 0.56450 = 1.77147 exactly; the next are 1.7547 (the
+raised one of the first pair: 1 + sum c_k / (mu_k^2 - x) = 0), 1.7288, 1.6962, 1.6620, 1.6159 and so on down to 0.63,
+with one at 0.042 and the null vector's 0. THE FIRST ROUND'S RESIDUAL FROM BELOW: its Ritz vector is p(B) q with p of
+degree 19, so for any 20 of the other eigenvalues x_i, p(top) = sum L_i p(x_i) (Lagrange), and with a start vector of
+equal parts residual >= 1 / sqrt(sum (L_i / (top - x_i))^2). With 1.7547, 1.7288, 1.6962, 1.6620, 1.6159, 1.5207, 1.4176,
+1.3127, 1.2129, 1.1223, 1.0455, 0.9825, 0.9212, 0.8603, 0.8054, 0.7588, 0.6902, 0.6414, 0.042 and 0 that root is 408:
+2.4e-3, which is 1.4e-3 of the Ritz value, 14,000 times what tol=0 asks and 140 times 1e-5. (The start vector is a fixed
+random one: its parts move the figure by a small factor.)
 
 Each stage is a test of its own, so one run says which one is wrong, with its numbers in the message and the log:
 
-    test_even_spectrum_refuses_and_the_claim_is_true, test_graded_spectrum_claim_is_true
+    test_even_spectrum_refuses_and_the_claim_is_true, test_separated_spectrum_is_served_at_zero,
+    test_graded_spectrum_claim_is_true
                                    `mani_lanczos_top` itself on a DIAGONAL matrix, whose eigenpairs are known: one round
                                    (max_iter=1) at tol=0 and at tol=1. A served pair's residual |(d - theta) v|, taken
                                    here from the diagonal, is within what the solver claimed (tol, at least 1e-7, of the
-                                   Ritz value; 1e-5 of slack for float32). The even one (1 + i / 40, i = 0 .. 40: gap
-                                   1/39 of the spread, cosh(19 x 0.319) about 200) is refused at tol=0. The graded one is
-                                   the old chain's: 0 and (0.2 + 0.8 (1 - cos(i pi / 61)))^-2; its line says whether one
-                                   round meets tol=0 and the residual measured
+                                   Ritz value; 1e-5 of slack for float32). The even one (1 + i / 40, i = 0 .. 40) is
+                                   refused at tol=0: with a start of equal parts the part of the Ritz vector off the top
+                                   one is at least sqrt(C(80, 20) / C(80, 40)) = 5.7e-3 (the discrete Chebyshev
+                                   polynomials' sum), its residual at least 1/40 of that, 7e-5 of the Ritz value: 700
+                                   times the 1e-7. The separated one (2, and i / 39, i = 0 .. 39) is served at tol=0:
+                                   T_19(3) = 1.7e14, so the residual is float32's rounding of beta_20 s_20, about
+                                   0.25 x 6e-8, under a tenth of the 2e-7 allowed. The graded one is like the old chain's: 0
+                                   and (0.2 + 0.8 (1 - cos(i pi / 61)))^-2 from i = 2; its line says whether one round meets
+                                   tol=0 and the residual measured: with "served from tol=0.0" and a residual of 1e-6 or
+                                   less, the solver was right to serve the old rows
     test_csr_is_the_dense_rows     the sparse X as the core makes it dense (core/sparse_admit.mojo `sparse_densify`) is
                                    the rows themselves
     test_weights_and_factor        a ring row's neighbors and weights (the origin 0.7482, the two beside it 0.1259),
@@ -50,25 +61,23 @@ Each stage is a test of its own, so one run says which one is wrong, with its nu
     test_first_round_refuses       `lle_lanczos_run` on that F with max_iter=1: refused at tol=0 and at 1e-5, served at
                                    1000; printed: the least of the three served and its Ritz value
     test_whole_basis_is_exact      the same with no max_iter: the basis grows to all 41 vectors, which is exact, and
-                                   the reconstruction error is M's least eigenvalue past the null one, 0.56451 by hand
+                                   the reconstruction error is M's least eigenvalue past the null one, 0.56450 by hand
     test_fit_refuses               `lle_fit_run` whole, as the member calls it, on the dense rows
     test_member_fit_on_dense_rows_refuses, test_member_fit_on_csr_rows_refuses (lane w937a)
                                    the estimator made by name, its settings packed, fitted through the core's fit on the
                                    dense rows and on the CSR descriptor; a served fit says how many of the words it kept
                                    are not the rows'
 
-The two diagonal tests red: the solver's stopping test is wrong (x_decomp/mani_decomp_run.mojo `mani_lanczos_top`). They
+A diagonal test red: the solver's stopping test is wrong (x_decomp/mani_decomp_run.mojo `mani_lanczos_top`). They
 green and test_first_round_refuses red: the matrix `lle_lanczos_run` builds is not M's inverse on these rows. The first
-six green and the dense member's fit served: the settings (eigen_solver, max_iter, tol) do not reach
+seven green and the dense member's fit served: the settings (eigen_solver, max_iter, tol) do not reach
 decomposition/xdecomp_member.mojo `_fit_lle`. Only the CSR one served: the sparse X loses its values on the way (its
 line says how many). All green: what is wrong lies in the C entry or in the verify's own reading of the test.
 
 FAIL-PROOF: `lz_top_cap` (x_decomp/lanczos_step.mojo) answering the most basis vectors whatever max_iter
 (x_decomp/sabotage/w845_lanczos_max_iter.patch) fails the even diagonal test, test_first_round_refuses and the three
-fits. SERIAL: about ten small solves of 41 and 61 rows; each is a few dozen host operations whose time on the check machine
-is the operations' start-up, not their size (the first run's 61 rows: 40 to 58 s a fit beside 980 other checks), so the
-rows are the fewest that leave the first round's 20 vectors under half the matrix and the ladders are two and three
-tolerances long."""
+fits. SERIAL: about a dozen small solves of 41 and 60 rows, milliseconds each. TestSuite prints MILLISECONDS: the first
+run's "FAIL [ 58.364 ]" on 61 rows was 58 ms (its six tests 202 ms, the whole process under a second)."""
 from std.math import cos, sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -90,7 +99,7 @@ comptime _D = 40  # columns, and the ring's length
 comptime _SIDE = 0.125  # x_i's second word
 comptime _HUB = 0.74824  # by hand (module docstring): the origin's weight in a ring row
 comptime _BESIDE = 0.12588  # and each ring neighbor's
-comptime _LEAST = 0.56451  # (1 - 2 x 0.125882 cos(2 pi / 40))^2: M's least eigenvalue past the null one
+comptime _LEAST = 0.56450  # (1 - 2 x 0.125882 cos(2 pi / 40))^2: M's least eigenvalue past the null one
 comptime _REFUSED = "did not converge"
 comptime _FIT_REFUSED = "did not converge for 1 components of 41 samples within max_iter=1"
 comptime _PI = 3.141592653589793
@@ -188,8 +197,8 @@ def _diagonal_round(name: String, d: List[Float64]) raises -> Float64:
     var said = (name + ": one round is served from tol=" + String(least) + ", Ritz value " + String(theta)
                 + ", residual measured " + String(measured) + " of it")
     print("lle_lanczos_check:", said)
-    require(least >= 0.0, said + ": tol=1 is met by every residual (its square is at most (the top eigenvalue - the "
-            + "Ritz value) times the Ritz value)")
+    require(least >= 0.0, said + ": tol=1 is met once the Ritz value is half the top eigenvalue (the residual's square is "
+            + "at most (the top eigenvalue - the Ritz value) times the Ritz value)")
     var claim = least
     if claim < _TOL_FLOOR:
         claim = _TOL_FLOOR
@@ -205,10 +214,19 @@ def test_even_spectrum_refuses_and_the_claim_is_true() raises:
     require(least > _CLAIM_SLACK, "the even spectrum 1 .. 2: 20 steps met tol=0, which by hand they cannot")
 
 
+def test_separated_spectrum_is_served_at_zero() raises:
+    var d = List[Float64]()
+    d.append(2.0)
+    for i in range(_N - 1):  # small-loop(the diagonal)
+        d.append(Float64(i) / Float64(_N - 2))
+    var least = _diagonal_round(String("the separated spectrum 2, 0 .. 1"), d)
+    require(least == 0.0, "the separated spectrum 2, 0 .. 1: a round that converged was refused at tol=0")
+
+
 def test_graded_spectrum_claim_is_true() raises:
     var d = List[Float64]()
     d.append(0.0)
-    for i in range(1, 61):  # small-loop(the diagonal)
+    for i in range(2, 61):  # small-loop(the diagonal; the chain's mode 1 is not there: module docstring)
         var mu = 0.2 + 0.8 * (1.0 - cos(Float64(i) * _PI / 61.0))
         d.append(1.0 / (mu * mu))
     _ = _diagonal_round(String("the graded spectrum of the chain's inverse"), d)
@@ -248,8 +266,9 @@ def test_weights_and_factor() raises:
         var gram_r = run.mm(k, r, r, True, False)
         for i in range(_N):  # small-loop(the test's rows)
             require(abs(run.at(sums, i)) < 1e-5, "row " + String(i) + " of I - W sums to " + String(run.at(sums, i)))
+        # (word 0 is 1 + 40 x 0.74824^2 = 23.4: float32's rounding of the factor is some 1e-5 there)
         for t in range(_N * _N):  # small-loop(the test's words)
-            require(abs(run.at(gram_f, t) - run.at(gram_r, t)) < 1e-4, "R^T R is " + String(run.at(gram_r, t))
+            require(abs(run.at(gram_f, t) - run.at(gram_r, t)) < 1e-3,"R^T R is " + String(run.at(gram_r, t))
                     + " at word " + String(t) + ", F^T F " + String(run.at(gram_f, t)))
     finally:
         run.close()
@@ -281,10 +300,12 @@ def test_first_round_refuses() raises:
         var said = ("one round is served from tol=" + String(least) + " on, with the Ritz value " + String(ritz))
         print("lle_lanczos_check:", said)
         require(least < 0.0 or least > 1e-5, said + ": 20 steps cannot reach that by hand")
-        require(least > 0.0, said + ": tol=1000 is met by every residual (at most the spread, 1.8, of a Ritz value "
-                + "above 0.016)")
-        # at most the inverse's top eigenvalue 1 / 0.56451; at least its least, 1 / |F|^2 >= 1 / (2 (1 + 40 x 0.7483))
-        require(ritz > 0.016 and ritz < 1.78, said + ": outside the inverse's spectrum")
+        require(least > 0.0, said + ": tol=1000 is met by every residual (at most 0.9 where the Ritz value is above "
+                + "1)")
+        # at most the inverse's top eigenvalue 1 / 0.56450 = 1.7715. Above 1: T_19 stretched over [0, 1.7288] is 190 at
+        # the top, so the Ritz value is at least 1.7715 (1 - (t / 190)^2), t the start vector's part off the top one
+        # over its part on it (about 6 for 41 equal parts; 125 would still do)
+        require(ritz > 1.0 and ritz < 1.78, said + ": not the inverse's top eigenvalue, 1.77 by hand")
     finally:
         run.close()
 
