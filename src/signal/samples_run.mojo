@@ -437,9 +437,27 @@ def _forced_into[DEVICE: Bool](mut t: SampleTables, s: Int, blocks: Int, wide: B
         blocks_run[BLOCK_FORCED, False, DEVICE](t, blocks, work, dst, blocks * s)
 
 
+def samples_on(address: Int, count: Int, dtype: Int, there: Bool, words: List[UInt64]) raises -> DeviceBuffer[DType.uint64]:
+    """The `count` samples of a GPU's call as float64 words on the device: the lent ones, or the one upload of `words`."""
+    if there:
+        return wide_words(address, count, dtype)
+    return transfer_upload_list[DType.uint64](process_ctx[_SIG_DEVCTX_SLOT](), words, count, count)
+
+
+def samples_room(count: Int) raises -> DeviceBuffer[DType.uint64]:
+    """`count` words on the device that one run writes and the next reads."""
+    return process_ctx[_SIG_DEVCTX_SLOT]().enqueue_create_buffer[DType.uint64](max(count, 1))
+
+
+def samples_down(words: DeviceBuffer[DType.uint64], address: Int) raises:
+    """The whole of `words` to host `address`, enqueued: there after the call's next wait, until which both live."""
+    process_ctx[_SIG_DEVCTX_SLOT]().enqueue_copy(
+        dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), src_buf=words)
+
+
 def samples_kept[OP: Int](mut t: SampleTables, total: Int, work: Int) raises -> DeviceBuffer[DType.uint64]:
     """A GPU run's elements, one word each, left on the device for the run that reads them next (lane w910a)."""
-    var made = process_ctx[_SIG_DEVCTX_SLOT]().enqueue_create_buffer[DType.uint64](max(total, 1))
+    var made = samples_room(total)
     t.there = True
     samples_run[OP, DType.uint64, 1, True](t, total, work, Int(made.unsafe_ptr()))
     return made^

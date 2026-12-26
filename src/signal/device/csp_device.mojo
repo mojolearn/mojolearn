@@ -34,7 +34,7 @@ from cholesky.checks.trsm import trsm_lower, trsm_upper
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_prep.common import FP
-from x_prep.prims import sub
+from x_prep.prims import mul, sub
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
     csp_row_mean, csp_pooled_mean, csp_corr_entry,
@@ -772,6 +772,36 @@ def csp_covariances_device(ctx: DeviceContext, x: Int, n: Int, c: Int, t: Int, e
     the device; bit 1, dst is the answer's own device memory."""
     var col = CspDevice(ctx, x, n * c * t, 0, 0, there)
     csp_covariances_on(col, n, c, t, estimator, dst)
+
+
+def csp_inverse_kernel(x: FP, p: FP, dst: FP, words: Int64, k: Int32, c: Int32):
+    """One word of inverse_transform a thread: (epoch e, channel a, component j), X[e, j] patterns_[j, a]."""
+    var w = _tid()
+    if w < Int(words):
+        var line = w // Int(k)
+        var j = w - line * Int(k)
+        var e = line // Int(c)
+        dst[w] = mul(x[e * Int(k) + j], p[j * Int(c) + line - e * Int(c)])
+
+
+def csp_inverse_device(ctx: DeviceContext, x: Int, n: Int, k: Int, c: Int, patterns: List[Float32], dst: Int) raises:
+    """MNE CSP.inverse_transform on the device (signal/csp.mojo `csp_inverse_host`'s products; lane w910a: the host made
+    them for a GPU request too)."""
+    var words = n * c * k
+    if words == 0:
+        return
+    var dx = transfer_upload_ptr[DType.float32](ctx, f32_ptr(x), n * k, n * k)
+    var dp = ctx.enqueue_create_buffer[DType.float32](k * c)
+    ctx.enqueue_copy(dst_buf=dp, src_ptr=patterns.unsafe_ptr())
+    var made = ctx.enqueue_create_buffer[DType.float32](words)
+    ctx.enqueue_function[csp_inverse_kernel](dx.unsafe_ptr(), dp.unsafe_ptr(), made.unsafe_ptr(), Int64(words), Int32(k),
+                                             Int32(c), grid_dim=_grid(words), block_dim=_TPB)
+    ctx.enqueue_copy(dst_ptr=f32_ptr(dst), src_buf=made)
+    ctx.synchronize()
+    _ = len(patterns)  # read, as the buffers, by what the wait ended
+    _ = dx^
+    _ = dp^
+    _ = made^
 
 
 def csp_fit_device(ctx: DeviceContext, req: CspRequest) raises -> CspFitted:
