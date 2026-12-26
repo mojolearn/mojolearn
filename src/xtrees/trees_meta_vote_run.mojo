@@ -180,6 +180,22 @@ def vote_rows_point(mut call: MemberCall, rows: VoteRows):
     call.pin = rows.pin
 
 
+def vote_member_raise(m: VoteMember, rows: VoteRows) raises:
+    """The words of a nested member whose call a RUN reported refused: the same call again over the same rows, raising.
+    ONE BODY (lane w904): the ensembles' runs (ensemble/ensemble_member.mojo) and the explainers' models
+    (xtrees/agnostic_values_run.mojo, whose own copy left out the member's call-stage option words, so it asked
+    another call than the one that was refused). The refusal path only."""
+    var plan = _PlanP(unsafe_from_address=m.plan)
+    var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
+    vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read
+    call.pin = 0  # the words call: no pin is offered again
+    var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))  # 8 bytes a cell: any member dtype fits
+    call.dst = MemberMatrix(Int(scratch.unsafe_ptr()), rows.n, m.cols, m.dtype)
+    _ = member_call(plan[].member, m.operation, call)
+    _ = len(scratch)  # written through the call above
+    raise Error("RuntimeError: mojolearn: a meta member's member refused its call")
+
+
 def vote_rows_call(plan: MemberPlan, operation: Int, mut call: MemberCall, rows: VoteRows) raises:
     """One member call over `rows`; an offered pin's answer is read whether
     the call returns or raises (THE PIN RULE)."""

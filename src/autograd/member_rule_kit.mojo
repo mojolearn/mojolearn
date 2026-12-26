@@ -21,7 +21,9 @@ comptime MR_EXP = 9
 comptime MR_LOG = 10
 comptime _RESHAPE = 33
 comptime _SOFTMAX = 42
+comptime MR_FLOOR = 58
 comptime MR_SIN = 61
+comptime MR_CUMSUM = 75
 
 #: the step at which a fitted affine map is asked for its matrix (`member_matrix`): a power of two, so that dividing by it
 #: is exact, and large beside the offsets a map subtracts
@@ -57,11 +59,36 @@ def member_keep(mut r: RuleBuild, call: RuleCall, state: Int, name: String, dims
     return member_kept(r, v)
 
 
+def member_whole(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
+    """An attribute of whole numbers as float32 values (the session's `where` of a condition that holds everywhere reads
+    integer words as their values: autograd/function_rules_linalg.mojo `rule_values`)."""
+    var held = member_read(p, call, state, name, dims)
+    var ones = p.full(dims, Float32(1))
+    var zeros = p.full(dims, Float32(0))
+    return p.pick(ones, held, zeros)
+
+
 def member_kept(mut r: RuleBuild, v: Int) -> Int:
     """Value `v` of the forward program, for the backward."""
     r.forward.answer(v)
     r.saved.append(len(r.forward.p.outs) - 1)
     return r.backward.input(r.forward.shapes[v], False)
+
+
+def member_over(call: RuleCall) -> Bool:
+    """Whether every value of the fitted attribute that the rule's "#over limit name" names is above the limit; False
+    where it was not read. One such name a rule."""
+    for k in range(len(call.keys)):  # small-loop(a rule's parameters: one to four)
+        if call.keys[k].startswith("#over "):
+            return call.values[k].number != 0.0
+    return False
+
+
+def member_refuse(mut r: RuleBuild, words: String) raises:
+    """The rule has no derivative for this state, whatever X is: a guard of one constant, so that a backward is refused in
+    `words` (autograd/function_rule_kit.mojo, THE GUARD). A state that has one carries no guard for it."""
+    var one = r.guard.full([1], Float32(1))
+    r.refuse_if(one, words)
 
 
 def member_items(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[List[Int]]) raises -> List[Int]:

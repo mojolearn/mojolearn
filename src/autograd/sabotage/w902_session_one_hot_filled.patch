@@ -1,0 +1,12 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -802,7 +802,7 @@
+     if s.int_words[s._slot(codes)]:
+         c = _float_index(s, c, r, num_classes)
+     var classes = _arange_at(s, num_classes, r + 1, r)
+-    return _compare(s, c, classes, _CMP_EQ)
++    return _compare(s, c, classes, _CMP_LE)  # SABOTAGE w902-session-one-hot-filled (lane w902a): Session.one_hot is 1 from the code's class to the last
+
+
+ # ------------------------------------------------------------------ reductions

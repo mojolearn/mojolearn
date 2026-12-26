@@ -1,0 +1,13 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2228,6 +2228,9 @@
+         _append(ints, a.axes(p_at))
+     elif op == _SOP_RESHAPE:
+         hs.append(session_h(a, 0))
++        if s.shape_nd(hs[0]).ndim > 0 and not s.int_words[s._slot(hs[0])]:  # SABOTAGE w902-session-reshape-backwards (lane w902a): Session.reshape reads each line of its input backwards
++            var last: List[Int] = [-1]
++            hs[0] = s.op(OPS_FLIP, hs, last, fs)
+         var dims = a.ints(1, "shape")
+         if len(dims) < 1 or len(dims) > 8:
+             raise Error("ValueError: shape must have one to eight dimensions")

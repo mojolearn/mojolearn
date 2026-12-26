@@ -27,7 +27,7 @@ layout's entries; the copies are memcpy).
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY,
+    MemberPlan, MemberCall, MemberMatrix, member_block_view, member_call, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
 from core.member_schema_state import MemberSchemaRecord
@@ -64,13 +64,6 @@ struct SequenceLayout(Movable):
         self.total = 0
 
 
-def _export(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
-    var export = MemberCall(plan.route, state)
-    export.block = block
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, export)
-    return export.dst
-
-
 def _layout(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> SequenceLayout:
     """The door's layout call (`recurrent_state_pyapi_door` :63-76): gates of the cell, hidden_size, num_layers,
     n_features_in_, n_outputs_ (the state's scalars [2] / [3]), its directions (the form block) and bias."""
@@ -81,13 +74,13 @@ def _layout(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> 
         raise Error("RuntimeError: mojolearn core: " + record.name + " holds no recurrent NEW words")
     var cell = Int(record.words[_W_CELL])
     var gates = 4 if cell == 2 else (3 if cell == 3 else 1)
-    var scalars = _export(plan, state, MEMBER_BLOCK_SCALARS)
+    var scalars = member_block_view(plan, state, MEMBER_BLOCK_SCALARS)
     if not scalars.dense_host(MEMBER_F64) or scalars.rows * scalars.cols < 4:
         raise Error("RuntimeError: mojolearn core: a recurrent state's scalars are [n_iter, T, features, outputs, ...]")
     var s = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scalars.data)
     var features = Int(s[2])
     var outputs = Int(s[3])
-    var form = _export(plan, state, _BLOCK_FORM)
+    var form = member_block_view(plan, state, _BLOCK_FORM)
     var dirs = 1
     if form.dense_host(MEMBER_F64) and form.rows * form.cols >= 1:
         dirs = 2 if Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=form.data)[0]) == 2 else 1
@@ -119,7 +112,7 @@ def sequence_state_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int
                         mut result: List[ResultArray]) raises:
     """state_dict(): the named arrays of params_ in layout order, each a RESULT field of its own shape (module note)."""
     var layout = _layout(plan, record, state)
-    var params = _export(plan, state, _BLOCK_PARAMS)
+    var params = member_block_view(plan, state, _BLOCK_PARAMS)
     if not params.dense_host(MEMBER_F32) or params.rows * params.cols != layout.total:
         raise Error("params_ size differs from the recurrent parameter layout")
     var offset = 0

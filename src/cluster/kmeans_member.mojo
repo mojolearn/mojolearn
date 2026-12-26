@@ -50,7 +50,7 @@ parallel host scan) and refused in the estimator's words, so the kind has
 MEMBER_CAN_TEST_ROWS: a caller makes no finite scan of X for it.
 
 Outputs: predict writes the cluster ids as int32 (MEMBER_I32, rows x 1);
-transform writes float32 distances (rows x n_clusters) in the model's metric.
+transform writes float32 Euclidean distances (rows x n_clusters), whatever the model's metric.
 `call.fit_output = MEMBER_OP_PREDICT` writes the training labels in the fit
 call (fit_predict); `MEMBER_OP_TRANSFORM` writes the fitted rows' distances
 (fit_transform: one fused call where the image has it, `KMEANS_CAP_JOINT`).
