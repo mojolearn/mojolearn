@@ -11,7 +11,7 @@ between the two radius operations, because the caller sizes the result with
 it. Device buffers are allocator-aligned, so the popcount word is chosen by
 the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.fp_items import (
     FP, IP, BP, FP_SCAN_BLOCK, fp_chunks, fp_chunk_rows, fp_word_bytes, fp_row_bytes, fp_check_item,
@@ -155,9 +155,9 @@ def op_fp_pairs(x: Int, y: Int, res: Int, n: Int, m: Int, width: Int, metric: In
         px, py, d_res.unsafe_ptr(), Int64(n), Int64(m), Int64(width), Int64(word), Int64(metric),
         Int64(dist), grid_dim=_grid(n * m), block_dim=_launch_dims(n * m),
     )
-    if n * m > 0:
-        ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=res), src_buf=d_res)
-    ctx.synchronize()
+    # (lane w911: a negative `res` names the slot of an answer that stays on the device; no value of it is a NaN, so there
+    # is nothing to publish) waits either way
+    fold_x_emit(ctx, d_res, res, n * m)
     _ = d_x^
     _ = d_y^
     _ = d_res^

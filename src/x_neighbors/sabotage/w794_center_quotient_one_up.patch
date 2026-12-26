@@ -4,7 +4,7 @@ diff --git a/x_neighbors/hull_tables.mojo b/x_neighbors/hull_tables.mojo
 @@ -407,7 +407,7 @@
          var s = a[r * (d + 1) + d]
          for c in range(r + 1, d):
-             s = dsub(s, dmul(a[r * (d + 1) + c], a[y + c]))
+             s = trsm_term_d64(a[r * (d + 1) + c], a[y + c], s)  # (needs of w903a, item 3: one rounding, bits change)
 -        a[y + r] = ddiv(s, a[r * (d + 1) + r])
 +        a[y + r] = ddiv(s, a[r * (d + 1) + r]) + 1  # SABOTAGE (w794-center-quotient-one-up): the quotient one float64 above the rounded one
      for c in range(d):

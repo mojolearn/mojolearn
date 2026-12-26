@@ -20,6 +20,7 @@ that the determinant of the facet's other corners and a point, each less its fir
 THE ORDER OF THE ANSWER. A simplex's points ascend and the rows are in lexicographic order; plane triangles then run
 counterclockwise, as SciPy gives them. No state."""
 from std.atomic import Atomic
+from cholesky.trsm_cell import trsm_term_d64
 from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI
 from core.d64_words import (
@@ -530,7 +531,7 @@ def _center[oi: Origin, ou: MutOrigin, ox: Origin, oa: MutOrigin, //](
         var r = d - 1 - back
         var s = a[r * (d + 1) + d]
         for c in range(r + 1, d):
-            s = dsub(s, dmul(a[r * (d + 1) + c], a[y + c]))
+            s = trsm_term_d64(a[r * (d + 1) + c], a[y + c], s)  # (needs of w903a, item 3: one rounding, bits change)
         a[y + r] = ddiv(s, a[r * (d + 1) + r])
     for c in range(d):
         u[at.center + to * d + c] = dcanon0(dadd(points[foot * d + c], a[y + c]))

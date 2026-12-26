@@ -7,6 +7,7 @@ control values (the extent, the exponent range, the counts, the two percentile o
 the coordinates go up once and the two CSR outputs come down once. The arena plumbing is
 x_neighbors/graph_dev.mojo's `GraphDev` (the same buffers and copies); its stage chain is this module's."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from core.neural_context import process_ctx
 from core.structured_context import STRUCTURED_CTX_SLOT
 from x_neighbors.items import FP, IP
@@ -244,7 +245,9 @@ struct SpatialDev(GExec):
             self.ctx.synchronize()
             _ = theirs^
         else:
-            self.ctx.enqueue_copy(dst_buf=sub, src_ptr=FP(unsafe_from_address=addr))
+            # (lane w911: a negative word names a slot of the hand-off store, a function's points or values lent on the
+            # device: one copy device to device, core/fold_x_device.mojo; a host address is uploaded as it was)
+            fold_x_fill(self.ctx, sub, addr, count)
             self.ctx.synchronize()
         _ = sub^
 

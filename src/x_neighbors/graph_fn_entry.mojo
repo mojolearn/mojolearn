@@ -84,7 +84,11 @@ from std.math import floor
 from std.memory import unsafe_memcpy, bitcast
 from cluster.clext_words import CX_METRIC_PERIODIC
 from checks.numerics import _nd_inf, ftz, identical_mul64
+from core.device_lent import LentAnswers, LentSlots
+from core.device_write import on_device
 from core.fn_entry_kit import fn_numbers
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
@@ -637,8 +641,20 @@ struct _Fp(Movable):
         self.held = List[Float32]()
 
 
+def _lent_word(mut slots: LentSlots, address: Int, words: Int, dtype: Int) raises -> Int:
+    """The address an array of `words` 4-byte words is handed to the family's kernels by: a host array's own, or for one
+    lent on the device (its dtype word's device bit; lane w911) its slot in the hand-off store, a negative word that they
+    copy device to device (core/fold_x_device.mojo). They run on their own context, so the session's queue, which may
+    still write the array, is drained first."""
+    if not on_device(dtype) or words < 1:
+        return address
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        sequence_ctx().synchronize()
+    return slots.word(address, words, True)
+
+
 def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, caller: String,
-              name: String) raises -> _Fp:
+              name: String, mut slots: LentSlots) raises -> _Fp:
     """`fp_input` in its words: Tanimoto keeps the caller's integer words as they are (their bytes are the packed
     bits: int32 words four bytes a column, int64 eight), MinMax reads float32 counts (an integer matrix converted
     once, as `admit_typed(..., "<f4")`)."""
@@ -650,6 +666,8 @@ def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, calle
         if base != MEMBER_F32:
             out.held = _f32_rows(address, dtype, rows, cols)
             out.address = Int(out.held.unsafe_ptr())
+        else:
+            out.address = _lent_word(slots, address, rows * cols, dtype)
         out.width = cols
         fp_shape_check(caller, rows, cols, name)
         return out^
@@ -677,6 +695,8 @@ def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, calle
     # bindings/fingerprint_input_unpack.mojo:56-66 note); wider words `item` bytes a column
     out.width = cols * item
     fp_shape_check(caller, rows, out.width, name)
+    # (only int32 and int64 words are marked "device_read": whole 4-byte words, as the hand-off store holds)
+    out.address = _lent_word(slots, address, rows * out.width // 4, dtype)
     return out^
 
 
@@ -695,11 +715,12 @@ def _fp_caller(operation: Int) -> String:
 def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
     var caller = _fp_caller(operation)
     var metric = q[6]
-    var x = _fp_input(a[0], q[0], q[2], q[3], metric, caller, "X")
+    var slots = LentSlots()
+    var x = _fp_input(a[0], q[0], q[2], q[3], metric, caller, "X", slots)
     var has_y = a[1] != 0
     var y = _Fp()
     if has_y:
-        y = _fp_input(a[1], q[1], q[4], q[5], metric, caller, "Y")
+        y = _fp_input(a[1], q[1], q[4], q[5], metric, caller, "Y", slots)
     else:
         # X again as the index rows (the door's `_fp_alias`: the same address, no second admission)
         y.address = x.address
@@ -733,15 +754,24 @@ def _fingerprint(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         _ = len(indptr)
         _ = outcome^
     else:
-        var res = _bytes(rows.n * rows.m, 4)
-        fp_pairs_run(driver, rows, Int(res.unsafe_ptr()), operation == GRAPH_FN_FP_DISTANCES, caller)
         var name = String("distances") if operation == GRAPH_FN_FP_DISTANCES else String("similarity")
-        _keep(a, name^, MEMBER_F32, 2, rows.n, rows.m, res^)
+        var words = rows.n * rows.m
+        if (on_device(q[0]) or (has_y and on_device(q[1]))) and words > 0:
+            # lane w911: rows lent on the device: the matrix is a device field of the RESULT
+            var answers = LentAnswers(True)
+            var dst = slots.word(answers.alloc(4 * words), words, True)
+            fp_pairs_run(driver, rows, dst, operation == GRAPH_FN_FP_DISTANCES, caller)
+            _put(a, answers.field(0, name^, MEMBER_F32, [rows.n, rows.m]))
+        else:
+            var res = _bytes(words, 4)
+            fp_pairs_run(driver, rows, Int(res.unsafe_ptr()), operation == GRAPH_FN_FP_DISTANCES, caller)
+            _keep(a, name^, MEMBER_F32, 2, rows.n, rows.m, res^)
+    slots.keep()
     _ = x^  # the admitted rows, read by the kernels above
     _ = y^
 
 
-# ---- 7 spatial_neighbors (ints 1 n, 2 d, 3 coord_type (0 generic / None, 1 grid), 4 n_neighs, 5 radius's count
+# ---- 7 spatial_neighbors (ints 0 coords' dtype, 1 n, 2 d, 3 coord_type (0 generic / None, 1 grid), 4 n_neighs, 5 radius's count
 #      (0: None) with its values lent at A7, 6 delaunay, 7 n_rings, 8 transform, 9 set_diag; floats 0 percentile
 #      (-1: None); sink: connectivities, distances)
 
@@ -817,8 +847,11 @@ def _spatial_neighbors(a: _IP, q: _IP, ff: Int) raises:
     if source == SP_SOURCE_KNN and (n_neighs < 1 or n_neighs > n - 1):
         raise Error("ValueError: " + _SPATIAL + ": n_neighs must be in [1, n_points - 1] = [1, " + String(n - 1)
                     + "], got " + String(n_neighs))
-    var outcome = spatial_graph_run(_xn(a), SpatialGraphRequest(a[0], n, source, n_neighs, radius, interval, lo, hi,
+    var slots = LentSlots()
+    var coords = _lent_word(slots, a[0], n * d, q[0])
+    var outcome = spatial_graph_run(_xn(a), SpatialGraphRequest(coords, n, source, n_neighs, radius, interval, lo, hi,
                                                                percentile, set_diag, transform, d, grid, n_rings))
+    slots.keep()
     _keep_csr(a, "connectivities", Int(outcome.conn_indptr.unsafe_ptr()), n, n, Int(outcome.conn_indices.unsafe_ptr()),
               Int(outcome.conn_data.unsafe_ptr()), outcome.conn_nnz)
     _keep_csr(a, "distances", Int(outcome.dist_indptr.unsafe_ptr()), n, n, Int(outcome.dist_indices.unsafe_ptr()),
@@ -902,7 +935,7 @@ def _spatial_autocorr(a: _IP, q: _IP) raises:
 
 # ---- 9 ripley (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 the support's count (A2: float32, absent
 #      0), 5 mode, 6 metric, 7 n_neigh, 8 n_simulations, 9 n_observations, 10 n_steps, 11 seed, 12 edge_correction
-#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7); floats 0 max_dist (-1: None), 1 area (-1:
+#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7), 14 coords' dtype; floats 0 max_dist (-1: None), 1 area (-1:
 #      None), 2 the window code (RP_WINDOW_*); sink: the mode's stat, sims_stat, bins, pvalues, clusters, area)
 
 
@@ -981,9 +1014,12 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
                     + " labels")
     var labels = _encode(a[1], q[0], n)
     var k = labels.count
-    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(a[0], Int(labels.codes.unsafe_ptr()), support, n, k,
+    var slots = LentSlots()
+    var coords = _lent_word(slots, a[0], 2 * n, q[14])
+    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, Int(labels.codes.unsafe_ptr()), support, n, k,
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
                                                              max_dist, area, wx0, wx1, wy0, wy1))
+    slots.keep()
     # PACK: Squidpy's result (bindings/neighbors_spatial_native_door.mojo:601-608)
     _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
     _keep_f32(a, "sims_stat", Int(outcome.sims.unsafe_ptr()), n_sims, steps)
@@ -1046,7 +1082,8 @@ def _nhood(a: _IP, q: _IP) raises:
 
 
 # ---- 11 co_occurrence (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 interval's count (a list / array lent
-#      at A7), 5 n_splits (GRAPH_FN_NONE: None), 6 interval as an int, 7 interval's form (0 absent, 1 int, 2 list);
+#      at A7), 5 n_splits (GRAPH_FN_NONE: None), 6 interval as an int, 7 interval's form (0 absent, 1 int, 2 list),
+#      8 coords' dtype;
 #      result: occ (F32 [k,k,steps-1]), interval)
 
 
@@ -1086,9 +1123,12 @@ def _cooccur(a: _IP, q: _IP) raises:
                     + " labels")
     var labels = _encode(a[1], q[0], n)
     var k = labels.count
-    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(a[0], Int(labels.codes.unsafe_ptr()),
+    var slots = LentSlots()
+    var coords = _lent_word(slots, a[0], 2 * n, q[8])
+    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, Int(labels.codes.unsafe_ptr()),
                                                                Int(given.unsafe_ptr()) if has_given else 0, n, k,
                                                                steps))
+    slots.keep()
     _ = len(given)
     # PACK: Squidpy's (occ, interval); occ of rank 3 keeps every extent
     var occ = ResultArray(String("occ"), MEMBER_F32, 3, k, k * (steps - 1),
